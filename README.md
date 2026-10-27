@@ -41,7 +41,7 @@ Ten apps.
 - Calendar
 - Trip Planner
 
-Twenty-one languages.
+Twenty-two languages.
 - Mostly the ones we speak in NYC.
 
 Utterly fine with AI agents.

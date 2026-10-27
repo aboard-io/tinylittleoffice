@@ -25,6 +25,9 @@ const ALLOW: { lang: string; term: string; key?: string; why: string }[] = [
   { lang: 'de', term: 'Insert', key: 'trip-insert-place-by-name', why: 'einfügen is a separable verb: "Füge … ein"' },
   { lang: 'nl', term: 'Insert', key: 'trip-insert-place-by-name', why: 'invoegen is a separable verb: "Voeg … in"' },
   { lang: 'pt-br', term: 'Insert', key: 'trip-insert-place-by-name', why: 'the imperative of inserir is insira' },
+  // Save in browser is a setting that keeps saving: Czech says it in the imperfective, ukládat, not uložit.
+  { lang: 'cs', term: 'save', key: 'drawer-save-in-browser', why: 'the imperfective ukládat for saving that goes on (Ukládat v prohlížeči), uložit for one save' },
+  { lang: 'cs', term: 'save', key: 'shell-turn-on-save-in-browser', why: 'the imperfective ukládat for saving that goes on (Ukládat v prohlížeči), uložit for one save' },
   { lang: 'fr', term: 'chart', key: 'cal-chart-scrolls-sideways', why: 'a Gantt chart: in French a diagramme de Gantt' },
   // Counted things: Japanese counts cards with 枚 and does not say the word.
   { lang: 'zh-hans', term: 'slide', key: 'deck-slide-n-of-total', why: 'counted with the counter 张 (第 {n} 张，共 {total} 张), the word left out' },

@@ -1,0 +1,3259 @@
+### Tiny Little Office in Czech, as Czech office software writes it: the reader is addressed with vykání (vy, never
+### capitalized), buttons and menu items are infinitives (Kopírovat, Sdílet, Stáhnout), quotation marks are „…“ and
+### ‚…‘. Its ids and groups are en.ftl’s.
+
+
+## the shell: header
+
+# same
+# en: 57f5f5efbc5990f5230aa95359042338b856707b
+shell-menu = Menu
+# en: 768e0c1c69573fb588f61f1308a015c11468e05f
+common-title = Název
+# en: ef9b1a33245907a9a1d7b7c22053168ed660d014
+common-new-noun = Nový: { $noun }
+# en: bd2ce96ba3cfd14a4c62847d4e6bb0b8a3c72d25
+common-untitled-noun = { $noun } bez názvu
+# en: a479c9c34e878d07b4d67a73a48f432ad7dc53c8
+shell-download = Stáhnout
+# en: 33ce417454bfd838897deaeee2355e818a5d4160
+shell-loading = Načítání…
+# en: 22456f903bcbdedb06221ade9b87febb47722e40
+shell-this-link-holds-something-that = Tento odkaz nelze přečíst. Možná se při kopírování zkrátil.
+# en: 7dfd19fef00f41e899fb6e2753b71ae40ba59e6d
+shell-n-of-max-link-characters = Zbývá { $n } z { $max } znaků odkazu
+# en: 51a6857d24b72bee0d1e541448d0f9c8fd5b8697
+shell-n-characters-over-link-limit = { $n ->
+        [one] { $n } znak nad limit odkazu
+        [few] { $n } znaky nad limit odkazu
+        [many] { $n } znaku nad limit odkazu
+       *[other] { $n } znaků nad limit odkazu
+    }
+# en: 1cfbe154225ecb3a01f463f1adde07279f1a454a
+shell-n-characters-over-link-limit-short-link-holds-max = O { $n } znaků nad limit odkazu; krátký odkaz pojme { $max }
+# en: e7722b7943884e579644a3f5bd2b605afd08a156
+shell-n-characters-over-what-short = O { $n } znaků víc, než pojme krátký odkaz
+# en: f0bba930d38a38cacb48e472c8d4856caa4d8fa8
+shell-this-document-lives-in-its = Tento dokument není uložený
+# en: 43454bfced276b8a1b83dea8a0bef1794a9bde60
+shell-nothing-is-saved-on-this = Existuje jen ve svém odkazu. Zkopírujte odkaz, abyste ho neztratili, nebo ho uložte v tomto prohlížeči. Tlačítko Zpět vás k němu také vrátí.
+# en: e0ef0b02c240e569b52e799771dbb4fb07b35818
+shell-copy-link-and-go = Kopírovat odkaz a odejít
+# en: fdb4eeef33355eb9aed9f11d6ddcdfe0c08a29ea
+shell-turn-on-save-in-browser = Ukládat v prohlížeči a odejít
+# en: 634bae7c8177155bc24961f3493f425b66e88c16
+shell-go-without = Odejít bez uložení
+# en: ee7a39c93b7018b92bcff5511a92081df68dd3db
+shell-save-in-browser-is-on = Ukládání v prohlížeči je zapnuté. Dokumenty, které otevřete, se uloží zde. Vypnout ho můžete v nabídce.
+# en: 97c669558589e3b0cf0917cb9caece8844ba65d9
+shell-another-version = Jiná uložená verze
+# en: 87222e82bf5d208052c68fa66c93d131fa18fc67
+shell-kept-on-this-device = Uloženo v tomto zařízení
+# en: 266695479a949eec44dea9db4e15fba00163f04e
+shell-keyboard-shortcuts = Klávesové zkratky
+# en: bc447a3151935ceff76e781c90fb02c45d25f004
+shell-nothing-to-keep-yet = Zatím není co uložit
+# en: 8c00f9130260156b1612126a7cf9a23bb3c553d6
+shell-open-it = Otevřít
+# en: ef6e207cc7cea57220ad9a73fc6040b0085bf63e
+shell-save-in-browser-is-off = Ukládání v prohlížeči je vypnuté, nic se tedy neuloží. Zapnout ho můžete v nabídce.
+# en: 3939d97295147954c5488340b1f427ebbfa51e69
+shell-skip-to-apps = Přejít na aplikace
+# en: 286b3810e407b3cef40b582c8ca4b373a58445bf
+shell-skip-to-document = Přejít na dokument
+# en: 03d9aea1885137ab8ab4d9c24250515cb44161f0
+shell-this-device-keeps-another-version = V tomto zařízení je uložená jiná verze dokumentu „{ $title }“ z { $when }.
+# en: 25c53c58cba7054a3a2ae9e9b575c7888716ae94
+shell-this-link-was-made-by = Tento odkaz vyžaduje novější verzi. Načtěte stránku znovu.
+
+## the home page
+
+# en: 276c9361fff15e60f48af4d733ec83315d2bb251
+home-blank = Prázdný
+# en: f25b700ed9f092123a43acb205a6869342cf9dd6
+common-templates = Šablony
+# en: c647789831582ba7f4b6aad72ea6f425b98aad6f
+home-app-documents = { $app }: dokumenty
+# en: f6fdbe48dc54dd86f63097a03bd24094dedd713a
+common-forget = Smazat
+# en: bbc98cac8e5e1a213d5aa04b3618196a6d28bf49
+home-forget-title = Smazat { $title }
+# en: 84ab0eecfadb6332ee8b1ee5c67852b7df54e66f
+home-n-more = Další: { $n }
+# en: 7f2352058be05faa9a191d7ac6eb2cf0a15b228f
+home-aboard-project-made-with-respect = Projekt společnosti { $aboard }. Vytvořeno s respektem v New Yorku.
+# en: a26ce4e876668bb8cdbd6db05cc668d436b73ba6
+home-beta-version = Beta verze
+# en: 84add5b2952787581cb9a8851eef63d1ec75d22b
+home-email = E-mail
+# en: 5b5d9a510b8eb3d8ca42591036a5fb8c0402a674
+home-templates-for-app = Šablony pro { $app }
+# en: 5c88e1ec022720d6a2199c408f861dd61bfdbb08
+home-app-templates = { $app }: šablony
+# en: 5ea1c79be74b3d7c077d35212d473ca6fbd80c4a
+home-templates-for-app-name = Šablony pro { $app }: { $name }
+# en: 9b96d854dd8e79adb3ee6e1e0e419b50fc1aed43
+home-templates-are-not-saved-in = Šablony zatím nejsou v tomto prohlížeči uložené. Připojte se k internetu, abyste je viděli.
+# en: 25d37d0580af5bc389b9332f3640f6d73ef93e48
+home-documents-found = Nalezené dokumenty
+# en: 5e46670f6fe68987a7e5c94f03e192aff635df77
+home-no-document-here-has-those = Žádný dokument neodpovídá
+# en: 1dfc2a61eb2345a48a2a91b7922b83f580553732
+home-search-your-documents = Hledat ve vašich dokumentech
+# en: 4f5fbd7fb6a16b16ebe3c347bf43c9a2455a1560
+home-n-documents-found = { $n ->
+        [one] Nalezen { $n } dokument
+        [few] Nalezeny { $n } dokumenty
+        [many] Nalezeno { $n } dokumentu
+       *[other] Nalezeno { $n } dokumentů
+    }
+
+## the drawer (hamburger menu)
+
+# en: d9a36850b7f3f78365a998cb16cb68b6fd79400d
+drawer-apps = Aplikace
+# en: bbfa773e5a63a5ea58c9b6207e608ca0120e592a
+common-close = Zavřít
+# en: d6cbbf296e77dd589e704c39eb4d6575d31a1d22
+drawer-default-name = Výchozí: { $name }
+# en: 1660227e6037ceaaaacebea7ba86a1f92071bd39
+drawer-save-in-browser = Ukládat v prohlížeči
+# en: dd8082be77e9211f033a55131c1a6360f12b0e1d
+drawer-what-is-this = Co to je?
+# en: fa7684f5e02290b9144d9d981add78ff873eb052
+drawer-turn-on-to-save-files = Zapněte, chcete-li soubory ukládat v prohlížeči.
+# en: af191ab94c0b2f93d5e90820805b9c7f419ce80d
+drawer-turn-off-to-remove-all = Vypněte, chcete-li odstranit všechny soubory a nastavení.
+# en: db5f691e51583d80782a9c51e78f01c49ccefd02
+common-nothing-saved-in-this-browser = V tomto prohlížeči není nic uloženo
+# en: 15f47f2fab9454be9fab70ba4bd89293fdc40c0a
+common-saving-in-this-browser = Ukládá se v tomto prohlížeči
+# en: 5e543c55dd0832d9cbbdccc9e22011d240080e50
+drawer-remove-all-files-and-settings = Odstranit z tohoto prohlížeče všechny soubory a nastavení?
+# en: 89b86ab0e66f527166d98df92ddbcf5416ed58f6
+drawer-language = Jazyk
+# en: a797e30923ac1be590300ce6b08e63b4e6dc6688
+common-theme = Motiv
+# en: 15360c25a66578ad69e81e4c2fc3f0001e8a2258
+drawer-match-device = Podle zařízení
+# en: a36ef8aba22905e2d2efbf1ac1d6230d5761859d
+drawer-light = Světlý
+# en: ae1ef01432946b8976b9b58575b3390ab7644db2
+drawer-dark = Tmavý
+# en: 6b21fb791ac05170893860c248401cd24a59b732
+drawer-about = O aplikaci
+# en: 515e0d24040d094379cfdc94e3c6c2f63a26f1f6
+common-tiny-little-office = Malinkatá kancelář
+# en: 399d4aacd52f76ac8090ce08a31e550e2123645d
+drawer-about-tiny-little-office = O Malinkaté kanceláři
+# en: 6218d1c0ab69084ed45fb0f022b95f382310184a
+drawer-tiny-little-office-is-experiment = Malinkatá kancelář je experiment společnosti { $aboard }, newyorské firmy zaměřené na digitální a AI strategii a vývoj softwaru.
+# en: 04a1291dcc6e5d304f04516685710a331963f630
+drawer-to-reach-out-with-questions = S dotazy nám { $email }.
+# en: 522edc71559293b5713cff3f13c2dbafd37a56a3
+drawer-email-us = napište e-mail
+# en: 98187f1688112fa57c00a326f526288fa3e6b023
+drawer-if-you-find-bugs-please = Pokud najdete chyby, nahlaste je prosím v našem { $github }.
+# en: c6651994b242228b647fbbd2a83eccefd957abca
+drawer-github-repository = repozitáři na GitHubu
+# en: 0fe421942f09b119f9019d2de286f5a43eefd4f3
+drawer-all-of-these-notes-these = Všechny ty poznámky, kresby a věty psané fixou časem vyblednou. Trvá jen to pomíjivé.
+# same
+# en: 45efc495ed63ce777a86a3f8a9f4475269fb7542
+drawer-eugene-ionesco-book = Eugène Ionesco, { $book }
+# en: be1c21d6fe0ae49ef2cea2d317a4967da26d015c
+drawer-discoveries = Objevy
+# en: 687c82861c956e47456186f6522cfc8dbadb8ef6
+drawer-documents = Dokumenty
+# en: a5c79e56eede8d4e922d461872629a01dd41ab77
+drawer-find-app-template-or-command = Najít aplikaci, šablonu nebo příkaz
+# en: 45e5f3f72e961cb70134ba35f7a27a9620e515f7
+drawer-commands = Příkazy
+# en: b993b0c537190bfc94b21360ac5abe51e56be36f
+drawer-nothing-by-that-name = Žádné výsledky
+# en: 85773bc941e47b21f6cc345b225265e3144489be
+drawer-add-to-home-screen = Přidat na plochu
+# en: 9b3cbed5c490c07473546a88768ba29b787e9e52
+drawer-size-of-everything = Lupa
+# en: 943c5ac9fa7766d7c1ebecbc95c4e0d27b4ef9d4
+drawer-to-add-tiny-little-office = Chcete-li Malinkatou kancelář přidat na plochu: Sdílet a pak Přidat na plochu.
+
+## links that leave the site (kit/ui/link-guard.ts)
+
+# en: 4a48e81d0d023913c2155eb30954f58853a5591d
+leave-tiny-little-office-menu = Nabídka Malinkaté kanceláře
+# en: 92ad7c004fe14dea34666631ff31b016eb39ee40
+leave-do-you-trust-this-link = Důvěřujete tomuto odkazu?
+# en: 8d85feca3f164857fc84014a8f2ed5cc4846d4c9
+leave-you-are-leaving-tiny-little = Opouštíte Malinkatou kancelář a přecházíte na
+# en: 50ef68d5c205237951dae42aa775a66480171c46
+leave-this-link-writes-email-to = Tento odkaz napíše e-mail na adresu
+# en: 102dce223fdc2f3bbdda71f28108e2a6fdf21710
+leave-this-link-calls = Tento odkaz volá na
+# en: afb8b3199e929e5e9f886fdf382599c9d440c71f
+leave-not-secure-address-what-you = Adresa není zabezpečená (HTTPS). Cokoli odešlete, může být cestou přečteno.
+# en: 003e4888e77a22c782047c7d26d028c5eca46f1c
+leave-whole-address = Celá adresa:
+# en: fdb31cf3fb383190c6864d4effd5fd6041b330cb
+leave-someone-wrote-this-link-into = Tento odkaz vložil autor dokumentu. Text odkazu se může lišit od adresy. Pokračujte, jen pokud mu důvěřujete.
+# en: 2e0b45f2a456e8db55f08d7b65e87593a3e9a140
+leave-go = Přejít
+# en: c0f31f8a18b087fc577cbc50e9d37c68cb16c9ae
+leave-links-of-this-kind-do = Tento typ odkazu zde nelze otevřít.
+# en: 0eda2175601e6a4148c1c8b3f85c330bc7fbcabf
+leave-running-commit-commit = Běží revize { $commit }
+# en: 45469d1ce86c199fb2984929d6c2e408178f7032
+leave-this-link-hides-characters-in = Adresa tohoto odkazu obsahuje skryté znaky.
+
+## sharing: the Share dialog (kit/core/shell.ts), where the link fits (kit/share/limits.ts), the arrival banner
+
+# en: 21697833514286cb120912c109ed55e870e44b01
+share-copy-opened-in-new-tab = Kopie se otevřela na nové kartě
+# en: ae7b279c96200b853008a352fa110ac2565f3dc5
+share-edit-link = Odkaz k úpravám
+# en: 12355fc4c6eeb80306a7fe5199240b694bf2b85e
+share-present-link = Odkaz pro prezentování
+# en: bba41b4c62a01956942830c32fc1498945c30fcd
+share-copy-into-new-document = Kopírovat do nového dokumentu
+# en: 2f84eea5d45da4f1ce1760b85db18a854f4e1b39
+share-copy-link = Kopírovat odkaz
+# en: 6e9d1ebfe7124caf277155d2f57b5a6787f30198
+share-copy-of-title = Kopie: { $title }
+# en: 367f9cb75618d64b28286bdc4a5b8a3f4d7092f0
+share-encrypted-here-service-holds-only = Zašifrováno ve vašem prohlížeči. Náš server ukládá jen zašifrovaný odkaz a po vypršení ho smaže.
+# en: db4fb5a00a9a2172e9d45a362ff1b772884f64b5
+share-expires-in-n-days-date = Vyprší za { $n ->
+        [one] { $n } den
+        [few] { $n } dny
+        [many] { $n } dne
+       *[other] { $n } dní
+    } ({ $date })
+# en: ae9d408cb75f0f6745c4a64cb802e6442cc299f4
+share-expires-in-n-hours-date = Vyprší za { $n ->
+        [one] { $n } hodinu
+        [few] { $n } hodiny
+        [many] { $n } hodiny
+       *[other] { $n } hodin
+    } ({ $date })
+# en: a202af448924971f4ffb4dc06ed405775781207e
+share-expires-in-n-minutes-date = Vyprší za { $n ->
+        [one] { $n } minutu
+        [few] { $n } minuty
+        [many] { $n } minuty
+       *[other] { $n } minut
+    } ({ $date })
+# en: 0ef0475467d903f5adb0297bbc7979b7b0792d0c
+share-opens-as-pages-to-read = Otevře se jako stránky ke čtení
+# en: 8744400a02796b44742f8f5e5b66216821eab90d
+share-opens-in-editor = Otevře se v editoru
+# en: 7fbbb75c4e853ef0e42da5fe316344fdf1a6143c
+common-whoever-opens-this-link-gets = Každý, kdo tento odkaz otevře, dostane vlastní kopii. Jeho změny se ve vaší neobjeví. Požádejte ho, ať vám svůj odkaz pošle zpět.
+# en: 94b01acececc033463cc7731d659fbcae11c2b47
+share-short-link-that-expires = Krátký odkaz s omezenou platností
+# en: fed3d23d480dd0bfe5a0cfff4d9f3dae7857fbe6
+share-this-link-expires-in-n = Tento odkaz vyprší za { $n ->
+        [one] { $n } den
+        [few] { $n } dny
+        [many] { $n } dne
+       *[other] { $n } dní
+    }
+# en: 5f55ae03e19eebbbd3a277a7647d0b2ac27c4ec8
+share-this-link-expires-in-n-hours = Tento odkaz vyprší za { $n ->
+        [one] { $n } hodinu
+        [few] { $n } hodiny
+        [many] { $n } hodiny
+       *[other] { $n } hodin
+    }
+# en: a37642996477c73f2e3335a1e06a28d577806b52
+share-this-link-expires-in-n-minutes = Tento odkaz vyprší za { $n ->
+        [one] { $n } minutu
+        [few] { $n } minuty
+        [many] { $n } minuty
+       *[other] { $n } minut
+    }
+# en: 04609a8df41f042b261ed7cf06b80c2667badd0e
+share-this-link-n-characters-fits = Tento odkaz: { $n } znaků, vejde se do SMS
+# en: 822e1dca627d6149b0263bdae6477ca56c62a36c
+share-this-link-n-characters-too = Tento odkaz: { $n } znaků, nevejde se do limitu: { $where }
+# en: f9551d11c51a8da0015b0716e3aab327784b2ec2
+share-discord-message = zpráva na Discordu
+# en: 36dec9aa0b166bef869350675231f78529bbabd8
+share-a-qr-code = QR kód
+# en: 13be5551761c07ae1735af2e3fbcea08dae3dce3
+share-link-in-google-docs = odkaz v Dokumentech Google
+# en: 66ab040bba28a1d3d5307879564a2bf9ff2ae108
+share-telegram-message = zpráva na Telegramu
+# en: aba5163784cd5c92d1a33174634785cace589ca8
+share-a-short-link = krátký odkaz
+# en: c372595cddc6ae62ad3eb2ddfaa7cb6546e4df31
+share-small-nfc-sticker = malá NFC nálepka
+# en: 7be07ec57c401332cca2718a0d4a6a516b77527f
+share-text-message = SMS
+# en: 1efc6b2c2c837a8ce7a9054983d97158307b3c0e
+share-chrome-and-edge = Chrome a Edge
+# en: 777a1e3310cf18433544371b9f5422bf0ba0ac80
+share-nfc-sticker = NFC nálepka
+# en: 219dd04dbbbc2c0867d0f2c748fdc25f6aba89f2
+share-some-browsers = starší prohlížeče
+# en: 77437a6dfcf7562798d4a066e19fd698b357c1a8
+share-n-short-links-kept-here = { $n ->
+        [one] { $n } krátký odkaz uložený zde
+        [few] { $n } krátké odkazy uložené zde
+        [many] { $n } krátkého odkazu uloženého zde
+       *[other] { $n } krátkých odkazů uložených zde
+    }
+# en: fbdda8ea6ae4f71eb78a8bd78fa2746784806ffe
+share-display-link = Odkaz k prohlížení
+# en: 54c374d4a68f528c4c4022d195a62e22b4bf57bb
+share-opens = Otevře se jako
+# en: c2e98476efb5e35f50dae898c1b56d7085eee7da
+share-link-copied = Odkaz zkopírován
+# en: 4dfbe46077fcd9769d6688a682515a0cf12a7d80
+share-could-not-copy = Kopírování se nezdařilo
+# en: 24897bc1ceb803cb3796e491bc10a252f16a950f
+common-share = Sdílet…
+# en: abba02fcdd8b9ce1dde7f39b5b6aa0bd741f0d57
+common-qr-code = QR kód
+# en: 7f8c79bef572d079a2e70de568104a605b4050cf
+common-qr-code-of-this-document = QR kód tohoto dokumentu
+# en: 5987984bd3953aa88448226f480b1c67ad98ab52
+share-this-document-is-n-bytes = Tento dokument má { $n } bajtů; největší QR kód pojme { $max }. Zkraťte ho o { $over } bajtů a vejde se.
+# en: 716ebea121ec7b8a4dd9ea47314131122cf0aab1
+share-this-document-is-n-characters = Tento dokument má { $n } znaků; krátký odkaz pojme { $max }. Zkraťte ho o { $over } a vejde se.
+# en: ae5014875f1eec5203f8744323723d2ee679d1cc
+share-expires-after = Platnost
+# en: 1e1c72c2e33894ad38b820f1d4ed17ef478067be
+share-hour = Hodina
+# en: 4286c1f81faa848587ed38925e9b181e939f4998
+share-day = Den
+# en: 51e2a8b00255a6db1c49b306e7ac28f2e6ac9a23
+share-week = Týden
+# en: 6d17c3840dec7c16f42f223c4a5472efbbff08c1
+share-month = Měsíc
+# en: 38c22f9dbdb41d2131b4324b7722c45a1f543420
+share-make-short-link = Vytvořit krátký odkaz
+# en: 94d7d8ee473f817fa4b57737e7a01ec3cd13d4d4
+share-making = Vytváření…
+# en: 1c6c031b40782efe6b28678fc42d5569cc11e029
+share-hundred-links-day-from-one = Dosažen limit: 100 krátkých odkazů denně z jedné adresy. Zkuste to zítra.
+# en: 0b5140c5b10a2b84301b5ef43056b7d89bd2187c
+share-short-link-cannot-be-changed = Krátký odkaz nelze upravit ani smazat. Vyprší automaticky.
+# en: 4d9182a72e391841c2817e9943cf2b07adf70220
+share-could-not-shorten-link = Odkaz se nepodařilo zkrátit.
+# en: 4c0067d6b6bd96cdab1ae363ce342312a93834fd
+share-this-document-is-too-long = Tento dokument je na krátký odkaz příliš dlouhý.
+# en: a4d0b704a911979249dd2629e81a0205fab0aa44
+share-up-to-hundred-links-day = Až 100 krátkých odkazů denně z jedné adresy.
+# en: e963907dac5cd5c017869b4c96c18021c9bd058b
+share-remove = Odebrat
+# en: d0517071aa376e797705058bbad4b658954b9930
+common-link = Odkaz
+# en: b15dbf0da72e08fcfcf35d2aed0a937335b9cc5e
+common-short-link = Krátký odkaz
+# en: 9095e39b9975250b05476c852d1631a6651924d9
+share-new-noun-date-n = Nový: { $noun } { $date } č. { $n }
+# en: 1c2edb3104c7f2adce9ad2a77f3622d1beb0059a
+share-mastodon-server-like-mastodon-social = Server Mastodonu, např. mastodon.social
+# en: 64fbd995d3b6b156ee26ae3c03e6516434c34c12
+share-change = Změnit
+# en: 2a07ce9a22d8e5dc1031e531518f04e50855319f
+share-copy-embed-code = Kopírovat kód pro vložení
+# en: c3e1c83e5b4172d3c738e37cb69b76d93ce49b8b
+share-copy-show-link = Kopírovat odkaz k promítání
+# en: ad02e14e2841dfbd22ab2caa12b5541c5b01a53a
+share-embed = Vložit na web
+# en: 4eeede7134d362f371fd18b2d63d3199bb24f01a
+share-embed-code-copied = Kód pro vložení zkopírován
+# en: 682cbb0f328f16ee213c6b44d7012512b55506b7
+share-opens-deck-already-presenting = Otevře prezentaci rovnou v režimu promítání.
+# en: 7858ac3ff63354f37161bd349efe11edd13b89cb
+share-post = Publikovat
+# en: c68fca11627c0ac342583c1782892518730cc40b
+share-post-link = Publikovat odkaz
+# en: 82584c3ce64f57a310db6846c65628266a88c44d
+share-show-preview-of-first-page = Zobrazit náhled první stránky
+# en: ac1624e1fa626a4ba8b8ee419f0cf118d53fa480
+share-picture-of-first-page-and = Obrázek první stránky a název zůstanou měsíc čitelné na našem serveru, aby si je sociální síť mohla načíst. Samotný dokument nikoli.
+# en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489
+share-shared-without-preview-reason = Sdíleno bez náhledu: { $reason }
+# en: 4def5924266f682e91bcdff1e5ba510a20a36902
+share-making-preview = Vytváření náhledu…
+# en: b0e8d8d6d97acaeed4ad09f7b25699817638ae6b
+share-page-could-not-be-drawn = stránku se nepodařilo vykreslit
+# en: b3dcb32d0d95afbd62938ff614915e68ba996861
+share-picture-is-over-400-kb = obrázek má přes 400 kB
+# en: 398d796772eebe6fc3207881d76d2cf9f155da3f
+share-server-could-not-be-reached = server není dostupný
+# en: 686fd096a5f35bcfbcdcc5130d1be03e593d7bfa
+share-hundred-previews-day-from-one = sto náhledů denně z jedné adresy
+# en: 959db3cd3ff1a424890a809f9cf7445f37db3289
+share-server-refused-picture = server obrázek odmítl
+# en: af490175b729a82a4315134642a89f1f87681967
+share-pages-in-frame-on-another = Stránky v rámečku na jiném webu, s odkazem pro otevření zde.
+# en: 9377de06278eacbdf4a297a82b8eb9aa3d4220c0
+share-your-mastodon-server = Váš server Mastodonu
+# en: fccb3597262f866e1c1f6a9f20bdd2439a0370b8
+share-this-link-n-characters-n-bytes = Tento odkaz: { $n ->
+        [one] { $n } znak
+        [few] { $n } znaky
+        [many] { $n } znaku
+       *[other] { $n } znaků
+    }, { $bytes ->
+        [one] { $bytes } bajt
+        [few] { $bytes } bajty
+        [many] { $bytes } bajtu
+       *[other] { $bytes } bajtů
+    }
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+share-where = Kde
+# en: 55f653107f261dcc84be0568f5812694250f2e96
+share-max-link-sizes = Maximální délky odkazů
+# same
+# en: 24d948e4bdbe5b8224bbc0dfbab1923fab00b98e
+share-limit = Limit
+# en: f9f775ef8d81d0adcdb54a1de51a58a5ab9d24f6
+share-fits = Vejde se?
+# en: 0e1a1a74c78e1f4b6e8efcb92b18aea677212d76
+share-n-characters = { $n ->
+        [one] { $n } znak
+        [few] { $n } znaky
+        [many] { $n } znaku
+       *[other] { $n } znaků
+    }
+# en: 1991ca167949231900aa143e63134d2584d8de83
+share-n-bytes = { $n ->
+        [one] { $n } bajt
+        [few] { $n } bajty
+        [many] { $n } bajtu
+       *[other] { $n } bajtů
+    }
+# en: 36f6b0318377bb84249e4845275fa2c4e63ebb37
+share-no-published-limit = Nezveřejněn
+# en: 5397e0583f14f6c88de06b1ef28f460a1fb5b0ae
+share-yes = Ano
+# en: f37d6e1b1ff2eeb01d7bee0aadef337300b9db53
+share-yes-n-left = Ano, zbývá { $n }
+# en: 63dfcadd40126551301f363efd454c7d2c610b94
+share-no-n-over = Ne, o { $n } víc
+# en: d2857acb2857d3f0021e0ffbcfc8730c9a6e2548
+share-yes-counts-as-n-of-max = Ano, počítá se jako { $n } z { $max }
+
+## privacy (kit/share/privacy.ts, kit/ui/privacy-dialog.ts): the password, what the device holds
+
+# en: 07fd5d289286fa4714b3f407db7875fac90b9952
+privacy-anyone-with-link-will-need = Každý, kdo má odkaz, bude k otevření potřebovat heslo. Heslo nelze obnovit. Pokud ho zapomenete, dokument je ztracen.
+# en: 8c684290ce0b8a8e6cee79a145e17554064a4760
+privacy-change-password = Změnit heslo
+# en: 5be0d11b94b1ba25b2579314f6af69649a900cde
+privacy-created-date = Vytvořeno { $date }
+# en: 39e64aebf907392389952dded5e20ab4836d876a
+privacy-enter-password-to-open-this = Zadejte heslo k otevření tohoto dokumentu.
+# en: 554393a215e479d023a30091a1394f7ca57690e1
+privacy-forget-everything = Smazat vše
+# en: 715727cdd46f1bd0703c9e846fcdd4f369ef8313
+privacy-preview-sent-with-link-to = Náhled odeslaný s odkazem na sociální síť je obrázek první stránky, název a první slova, čitelné na našem serveru po dobu jednoho měsíce. Samotný dokument tam nikdy nejde.
+# en: a584ece11551d9b1a79856743236c51aba50c44f
+privacy-forget-everything-this-site-keeps = Smazat vše uložené v tomto prohlížeči a přestat ukládat? Vaše dokumenty dál existují ve svých odkazech.
+# en: a798882f1c31099bb9500e2da62c0874d8dbed78
+privacy-locked = Zamčeno
+# en: a543040c9fee74b4b34282797abbf59e9d2c99b7
+common-locked-document = Zamčený dokument
+# en: d850ee188c7c55b64bc3624534de5c5051a57dc6
+privacy-new-password = Nové heslo
+# en: 1851836868be57a15ca3684a090210f53c7a98f8
+privacy-no-password = Bez hesla
+# en: 6eef6648406c333a4035cd5e60d0bf2ecf2606d7
+privacy-none = Žádné
+# en: b1b8530bbd687503cb5486e906942912fb68c231
+privacy-opening = Otevírání…
+# en: 8be3c943b1609fffbfc51aad666d0a04adf83c9d
+common-password = Heslo
+# en: 114bea5817640fe6b9eeec86b939ec0e9a7b6d76
+privacy-password-removed = Heslo odebráno
+# en: ad1909e464528c140bf96a21ce9adda2464956c0
+privacy-password-set-link-holds-only = Heslo nastaveno. Odkaz je nyní zašifrovaný.
+# en: dce69146962b392ae2b157aec604eface36e90c0
+privacy-password-ellipsis = Heslo…
+# en: 9dfd349ebee555eb8d652be20dad971cae439eca
+privacy-preferences = Předvolby
+# en: cf01481f626d5127ec7732fcbdb29504f08abefd
+privacy-privacy = Soukromí
+# en: cefceeebf3cd6d02ddc7aca8c769881a5341e829
+privacy-nothing-saved-in-this-browser = V tomto prohlížeči není nic uloženo. Uvedené položky platí jen pro tuto návštěvu.
+# en: 626a605da9dbcd888eadcad13deebd3a64011c0a
+privacy-protected-by-password = Chráněno heslem
+# en: acef17d00b9a1b6e1e15e76d27ae53635928a7a6
+privacy-remove-password = Odebrat heslo
+# en: 788f55b0957b15918c6aba279f4f0377a5a1db90
+privacy-sealing = Šifrování…
+# en: 94408e41c12e924b82da7ea6e79e5cb69ac9e042
+privacy-set-password = Nastavit heslo
+# en: f897cb67f049674308a073079bd85ad0649f8c82
+privacy-short-links = Krátké odkazy
+# en: c706d94b54ef0b520420dd58063cfc78bc88c7e3
+privacy-set-password-in-share = Nastavit heslo v dialogu Sdílet
+# en: e546afa59de2ec4b23ca6c4fafbaddac7bab9240
+privacy-short-links-made-here-until = Krátké odkazy vytvořené zde, dokud nevyprší.
+# en: b556bf027f9123d39581babef7e15564c24866da
+privacy-their-names-and-links-for = Názvy a odkazy zobrazené na domovské stránce.
+# en: 5300fdca86b5b32fd463f73704e318a2b8fa9961
+privacy-theme-lifetime-of-short-links = Nastavení motivu a krátkých odkazů.
+# en: 0c6a2cfe53459957b6899930a2e5cd46b6541cec
+privacy-this-document-has-password-link = Tento dokument má heslo. Odkaz i každý krátký odkaz z něj vytvořený jsou zašifrované.
+# en: 0d21e52aba49ee4331213463b46c2ece33ad3cf4
+common-this-document-is-locked = Tento dokument je zamčený
+# en: 1dc606b1828a1e2f5bbbed9ed30fa3a80712e3d8
+privacy-this-document-is-locked-with = Tento dokument je zamčený heslem.
+# en: 1526a17ee7570e6235eb76a6fef8ce4b6d9a3486
+privacy-unlock = Odemknout
+# en: 887b0828ec99930408eb32249f1209057b1b234c
+common-unlock-ellipsis = Odemknout…
+# en: ce3661a255464b1b22e6f395685d0e6f9fa077da
+privacy-what-this-device-holds = Uloženo v tomto zařízení
+# en: 8485be9e7b3e998c5f1eef5ce87d2aa67726e3cb
+privacy-your-documents = Vaše dokumenty
+# en: d21905a9907932f7976e1ca96129c0af871f2715
+privacy-your-browsers-history = Historie vašeho prohlížeče
+# en: cdff70e571d4ed7aeb1a43cedaf33299bdcd258e
+privacy-every-document-opened-here-in = Každý otevřený dokument v plném znění, pokud nemá heslo.
+# en: 18b8a03ed6567555edd5005aab5b090984f4b5bd
+privacy-not-ours-to-clear = Toto vymazat nemůžeme
+# en: 3ca2d1d26637d42b974b313bb8ce231333179a9e
+privacy-by-name = autor: { $name }
+# en: a9e72cf83916d4381012a19b329292818f845a43
+common-n-documents = { $n ->
+        [one] { $n } dokument
+        [few] { $n } dokumenty
+        [many] { $n } dokumentu
+       *[other] { $n } dokumentů
+    }
+# en: 1a8f1553a9832c92927784f88f31a89cd991e803
+privacy-n-links = { $n ->
+        [one] { $n } odkaz
+        [few] { $n } odkazy
+        [many] { $n } odkazu
+       *[other] { $n } odkazů
+    }
+# en: 2ddd4097832d991c46023732a889beeb8ec4c29d
+privacy-n-set = Nastaveno: { $n }
+# en: a97ce1edde4ad396d1cff34063087d0bf5d0e1a8
+privacy-copy-this-and-send-it = Zkopírujte toto heslo a pošlete ho odděleně od odkazu. Znovu se už nezobrazí.
+# en: 7640428ae16fc2b673d689ddf6b1ea15eed407d3
+privacy-make-another = Vytvořit další
+# en: 9a0081f0b2bff82fac1961a403734134b9a3b170
+privacy-password-copied = Heslo zkopírováno
+
+## a document locked with a password, placed inside another (kit/share/locked.ts, kit/ui/locked-doc.ts)
+
+# en: db4307e70c2d2722c2af2f79643b28e73325e9be
+common-with-password = Zamčeno heslem
+# en: fa27fac915c0c87aec9006392ae6422f59857f5d
+locked-app-document-locked-with-password = Dokument aplikace { $app }, zamčený heslem
+# en: 49db1d83c8636baba474ad11626b5a7c5260976f
+locked-with-password-unlock = Zamčeno heslem. Odemknout…
+# en: 507e778ae244911abcb05b73967febd0edb425a5
+locked-document-locked-with-password = Dokument zamčený heslem
+# en: 78ed9fb58f4437d5d29cf78ba699a560017abe47
+locked-document = zamčený dokument
+# en: 0c45986cb6755e463398a592a861baaf44018954
+locked-this-document-cannot-be-read = Tento dokument nelze přečíst.
+# en: a2a127edeb3eed5dc264fc299b034db6493e1636
+locked-that-password-does-not-open = Toto heslo tento odkaz neotevře. Pokud jste si jistí, že je správné, odkaz se možná při kopírování zkrátil. Požádejte o něj znovu, nebo o krátký odkaz.
+
+## words several apps share
+
+# en: 6e16ec256749730ccec984c8efeb7804db5b9737
+common-this-document = Tento dokument
+# en: 15f18f71eefc9fedc6fedd434c2edc6a919bf130
+common-done-task = Hotovo: { $task }
+# en: 00c65041972e0368c2c8b452d60c0a0754fcc9bd
+common-drag-to-move-tap-to = Přetažením přesunete, klepnutím vyberete
+# en: 525df57dc3610e74377113b92951476bb9387e4d
+common-move-left = Posunout doleva
+# en: 3a43e56f34dece6eb3d79dee1eff7b2f87db6040
+common-move-right = Posunout doprava
+# en: ae2f98a099fe5855c31126233e9c13641ee7fdba
+common-plan = Plánování
+# en: 9985434cd07212b8dac01f8e015a1fa8adac9a99
+common-chosen-tasks = Vybrané úkoly
+# en: cf9b77061f7b3126b49d50a6fa68f7ca8c26b7a3
+common-open = Otevřít
+# en: 7bb0ddf9221c03b806b03c209e8366000124aa15
+common-task = Úkol
+# en: 090ec5f560fc50377fcd95e5cda128e91b276e98
+common-tasks = Úkoly
+# en: 1835508670fb85faefa88cd88d4f57d3cdb00716
+common-find-app-doc-template-or = Najít aplikaci, dokument, šablonu nebo příkaz
+# en: 0d47323c5ee8dde30a5ca28f6ed6103d42081b97
+common-in-this-document = Najít v tomto dokumentu
+# en: 733a5f2fb910bb704c7993cae3d8224558d405de
+common-indent-or-bring-out-in = Zvětšit nebo zmenšit odsazení položky seznamu; další buňka v tabulce
+# en: bf6e36633c2362cb7fa31a0e8f833388a49ba28c
+common-move-selected-items-up-or = Posunout vybrané položky nahoru nebo dolů
+# en: 989fe994e413c509c03d3dd229b775a3ddc4707b
+common-nudge-shapes-in-hand = Posunout vybrané tvary
+# en: b11d72438f1b00b65769e9b8597829583dc4d631
+common-select-all-words-of-box = Vybrat vše (nejprve toto pole, pak celý dokument)
+# en: be76d0b25853b431767ca5b5d57ef569bbc6ff2a
+common-back-to-words = Zpět k textu
+# en: 0c0b01d469faff60dc3b2d1c035ee0a7caa03852
+common-extend-selection = Rozšířit výběr
+# en: 11a8a25332234992a14424d8aad6fb9ce3d3b287
+common-next-or-one-before = Další nebo předchozí
+# en: b4365b2ed2016713788d08335e5157985010ac28
+common-step-out-close-collapse-let = Zavřít nebo zrušit výběr
+# en: fb2997642419cda8393061543f140d40a9323957
+common-check-or-uncheck-task = Zaškrtnout nebo odškrtnout úkol
+# en: 0a4adf12f01d48ecdb89f5eddf5f19fd89d94522
+common-too-long-for-qr-code = Příliš dlouhé pro QR kód: zkraťte dokument, nebo sdílejte krátký odkaz.
+# en: 1e14a1c5e931f6ef8ce8378377366f3c68cef56c
+common-n-of-count = { $n } z { $count }
+
+## downloads
+
+# en: 5b221e9c2a451799d8f37e2b9874409d5e03ab05
+download-print = Tisk
+# en: f304fc6dd3e87a37a6c53cb62344c10a789a7ad9
+common-print-or-save-as-pdf = Vytisknout nebo uložit jako PDF
+# en: 473b3126e859286ef98d231328fa11a3216823a1
+download-picture-png = Obrázek (PNG)
+# en: 3ad1b6c4e3dcf07e9ac0c95d5303f7ca4f89e55e
+common-web-page-html = Webová stránka (HTML)
+# same
+# en: 1ba61ab4dec3fa0358c9ed0c77d6ac46f598a1f2
+download-text-tlo = Text (TLO)
+# same
+# en: 840a0fda84379bffc2a266a92bbb990672a7c8d2
+download-data-json = Data (JSON)
+# en: f77017c03d9d2be93a74ef7ef7e099dd77976f01
+download-downloaded-name = Staženo: { $name }
+# en: 01125e1be1f56cdaa47c6314a158e1219af819b3
+download-failed = Nepodařilo se stáhnout
+# en: e7f6a6728b280414756d238ae70084720018ba47
+common-open-in-tiny-little-office = Otevřít v Malinkaté kanceláři
+# en: c510d6c04c0951500c8e43f623e9f8886c378aec
+download-see-more = Zobrazit víc
+
+## the bar, shared by every app
+
+# en: 95802daab3a23990338179f72248350c1434cf39
+common-insert = Vložit
+# en: 19e07430eed6d97d6d73cb4a2967b1f316520f54
+bar-bold = Tučné
+# en: 1616e2e5405e69c4e3914c67c644a9bd3ac00956
+bar-italic = Kurzíva
+# en: 39773aa3efa19090c918baedac1fe737dea25b92
+bar-underline = Podtržení
+# en: a93b9a6808a95ca93515164188159659017155cb
+bar-strikethrough = Přeškrtnutí
+# en: e1da9275bc5b420601738531d5e4445b44e0e6e9
+bar-highlight = Zvýraznění
+# en: a3089b7fae27bca3309070e0487079a25b8f1ede
+bar-heading = Nadpis
+# en: dd870cfcae5fa76d524491679a57b27d41ffb462
+bar-bulleted-list = Odrážky
+# en: 8294ea4f78d097513144a9b8ba4e6d545a2a19e1
+bar-numbered-list = Číslování
+# en: 0424f6e7026fa4bc2c4a7043083417315113c79b
+common-table = Tabulka
+# en: 40e31a210a1913fd0a8b28b892780996d154c70d
+bar-footnote = Poznámka pod čarou
+# en: eb9a4bc1c0c153e4e4b042a79113b815b7e3021d
+common-date = Datum
+# en: 39fc72124884d6573e4f9f89585f071ed0782696
+bar-undo = Zpět
+# en: 471b94d402d16a5fe7549d001a68ada1f7ddb16f
+bar-redo = Znovu
+# en: 24345a14377fd821d3932f4e82f6431640955b0b
+common-today = Dnes
+
+## the editor (<to-text>): chips, cards and the bubbles
+
+# en: f91f3abb5afff1229edcc701ea915aadef98aca8
+common-footnote-n = Poznámka pod čarou { $n }
+# en: ae6aebc074024e9de875113693a49f1e19bf555f
+common-app-document = Dokument aplikace { $app }
+# en: 3f77d60418ea2f6a04196c1e67715b3007390e77
+common-noun = Vložený objekt: { $noun }
+# en: adac69379a626c2436948a4ef1792c7d719ef929
+editor-code = Kód
+# en: 6512ee1541e9a6c52d5bf7cf465332e8df25ea3c
+editor-connection = Spojnice
+# en: 86ccb2898e6f07a6967cf007c54e365e26ba776c
+editor-n-rows = { $n ->
+        [one] jeden řádek
+        [few] { $n } řádky
+        [many] { $n } řádku
+       *[other] { $n } řádků
+    }
+# en: 221e4b1822bb3e80534c57d63a89d0f58d85c77b
+editor-notes-words = Text poznámky
+# en: e9b450d14bc2363d292c84f17cfad5cfbd58a458
+common-done = Hotovo
+# en: d70f93df5e8f9b55be44fbeee9d203972e3383d4
+editor-address = Adresa
+# en: 74d3b25667541c75d79e0558305f4bda62229bd7
+editor-not-address = Není adresa
+# en: c8648f259049ce8bdb49529963c37a97f75e8d4b
+editor-set-link = Nastavit odkaz
+# en: d2de1a2831e7fee28d6c8d214b66da0d1bed30c8
+editor-open-link = Otevřít odkaz
+# en: f377ac75602950b2c36449de5bceb3c12333ac77
+editor-change-link = Změnit odkaz
+# en: 8d48d1f9e74c4fecd89a67645ca3593ef0964710
+editor-remove-link = Odebrat odkaz
+# en: 041a5dec481d6bf0724caeaa84bc135d7d9062d4
+common-format = Formát
+# en: e5fd9cfe0e8039111d54b588e77b2bb0cad41c3a
+editor-done-lowercase = hotovo
+# en: 4ed7199b77561b7a7c013f7a8504b6686496302d
+editor-not-done = nedokončeno
+# en: 984cfca8d70e0b1e37a9e70c98a219bb12a05f23
+editor-bold-italic-and-links = Tučné, kurzíva a odkazy
+# en: a983f10d71bb808f58795f6ae728a6e76f08ce78
+editor-one-of-words-column-holds = Jedna z hodnot, které sloupec obsahuje, nebo nová
+# en: e31d972229de381b461860014dd710856361917a
+editor-option = Možnost
+# en: eb883fb88ed57f39b760fee6ee8f5a04a8cdc7ba
+editor-this-browser-lets-page-paste = Tento prohlížeč umožňuje vkládat jen z klávesnice nebo z nabídky Vložit.
+
+## the example in the kit's own documentation
+
+# en: a76d4605993fe042c6e171382b1fba057fa31ff7
+example-n-slides = { $n ->
+        [one] jeden snímek
+        [few] { $n } snímky
+        [many] { $n } snímku
+       *[other] { $n } snímků
+    }
+
+## the Word Processor
+
+# en: e8e834c4d268a3032b26958914d01ef0addf080e
+common-word-processor = Textový editor
+# en: 4f8278c89ad16da05fec4fdfc61fe44798b92720
+write-document-lowercase = dokument
+# en: d26d55c7f815c82cf430c3915b3bb833d3f02e5e
+common-words = Text
+# en: 703864836e29b00a7c7490f714fd2d18474de840
+write-words-on-page-headings-lists = Text na stránce: nadpisy, seznamy, odkazy a poznámky, tabulka, která sčítá, tisk na A4 nebo Letter.
+# en: e214b8a29923056887b7edf6635d90dcbb2abe88
+write-document = Dokument
+# en: c8e96421471b1b78515795f2327d6cc3b45fd88d
+write-here = Začněte psát…
+# en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
+write-subheading = Podnadpis
+# en: 05058e0b630498611ebc41894f7b1670dcd5870e
+write-paragraph = Odstavec
+# en: b4d812c8bee8056808c14f1b31b6765342c8437e
+common-bring-out = Zmenšit odsazení
+# en: aacf42132cce6cf5c1608a5d27f90fcbf93ae851
+common-indent = Zvětšit odsazení
+# en: c83b0ec2d98a2ca38077be2f03102aedeb0ab261
+write-align = Zarovnání
+# en: b442b455b6a5e55f249769068c3fcc4832aea89d
+write-align-left = Zarovnat doleva
+# en: a2391118c8141b7f016207cb0da015ce9b3323e4
+write-center = Na střed
+# en: 9bb446b31da260be7a0206a0e15270eb6bf47255
+write-align-right = Zarovnat doprava
+# en: 536d2746f7f2f88df35515a9cd5e44cb1582b9ca
+write-justify = Do bloku
+# en: 2ed7f99f153a2a3dd123644137db651eb191b2b2
+write-paper-paper = Papír: { $paper }
+# en: c1ccf83eea101ddafb5de4e3dea5f3693ae473c0
+write-sans = Bezpatkové
+# en: 2fa97b3a9a6621a3a887ef5686bf4604fa6804e6
+write-clean-and-plain-throughout = Čisté a prosté
+# en: 56632c1841ab67cf1e7c7179b9c5ea0e32ea81c1
+write-bookish-serif-throughout = Knižní patkové písmo
+# en: 7daed9b46fb34186159d19a2dca5208daf510f54
+write-monospace-ragged-right = Neproporcionální, zarovnané doleva
+# en: 9ec6ab25de9a050b550600a98c5a63e5b2c00bf8
+write-serif-and-sans = Patkové a bezpatkové
+# en: b3ca8ebc46d597ea38c5f4877cf7ae7bfb4e3d68
+write-serif-headings-sans-text = Patkové nadpisy, bezpatkový text
+# en: e0c6a397d49350373ed4d55573e9365c212631bc
+write-sans-and-serif = Bezpatkové a patkové
+# en: d9d9d24d3963e4acfa41725ddd5a228f70b0869f
+write-sans-headings-serif-text = Bezpatkové nadpisy, patkový text
+# en: f69f233005f15802770fd26fbf7ead52ec13d9e6
+write-book = Kniha
+# en: d242210a93b0f91c16b76df2eaf8efc7ae211585
+write-justified-indented-small-caps = Do bloku, odsazené, kapitálky
+# en: 5ebe6500747dd5dbad08cc1b33d55fac89ccbe97
+write-newspaper = Noviny
+# en: ed0ae2181b2137e6b9f63fdbaeed415ac7e73502
+write-narrow-headline-two-columns = Úzký titulek, dva sloupce
+# en: 62fb6cfda0506f0ed73ad066151086d3eed2296d
+write-horizontal-rule = Vodorovná čára
+# en: 830b8871f026d13b7b94d6723471f2b4e152e360
+write-page-break = Konec stránky
+# same
+# en: 9ce3bd4224c8c1780db56b4125ecf3f24bf748b7
+common-ok = OK
+# en: f2dc2c1e1465864ffbc4e8100c86cfeeafc4fffe
+write-this-card = Tato karta
+# en: 1e06557fc0660e50a99fa6eef90bff822411e3ae
+write-open-in-app = Otevřít v aplikaci { $app }
+# en: 108add9c9b3eed03ee5eb57783d780a485840218
+write-locked-worked-out-for-you = Zamčeno: vypočteno
+# en: ec0c3b76630fd745381cc215a284820af75a683a
+common-footnotes = Poznámky pod čarou
+# en: 5c71d5f47999af43b0a80e72abd8e5b79e736f80
+write-back-to-footnote-n-in = Zpět na poznámku { $n } v textu
+# en: 6bc94b9eb554810d980ae7fb5673badbbb0b531c
+write-back-to-text = Zpět na text
+# en: be51f46400fec04e375ba1ea35d98d05b69a1a2e
+write-n-words = { $n ->
+        [one] jedno slovo
+        [few] { $n } slova
+        [many] { $n } slova
+       *[other] { $n } slov
+    }
+# same
+# en: 71d562b7d96e16456a25e7230f3bc08bb796552a
+write-word-docx = Word (DOCX)
+# same
+# en: 23e67fceae0d77dd571dd25695fc0499faf1bb77
+common-markdown = Markdown
+# en: d50fcd6f846a2616a90ec5dd1f67488a993c2743
+write-rich-text-rtf = Formátovaný text (RTF)
+# en: f4344253d823d09db13bc3877d37c9618588506a
+write-add-column-before = Přidat sloupec před
+# en: 9b3acfc74a5d37d699868ade0ed3d142024174cf
+write-column-c-what-it-holds = Sloupec { $c }: typ, název, přidat nebo odebrat
+# en: 1f01479a40aa348fc273d4d09636403f89eff717
+write-table-move-copy-or-take = Tabulka: přesunout, kopírovat nebo smazat
+# en: cfd76febbb671e54b2f280128fb5c317389758a7
+write-a-letter = Dopis
+# en: 7456f1ce5f81c497b66302751f617f60612306f6
+write-your-address-date-greeting-point = Vaše adresa, datum, oslovení, věc a rozloučení.
+# en: ae3cd6584a49de52c70c1e00ae0a02c8abab166b
+write-meeting-notes = Zápis z porady
+# en: 7bbe470d4a5d9510c0fcb6844b519d118681beb7
+write-agenda-what-was-said-what = Program, co se řeklo, co se rozhodlo, kdo co udělá.
+# en: 9fb58963c66db0c8ca7c638f491e82246e226d30
+write-resume = Životopis
+# en: 3f3c7baad1c18a4ab23412f60d65b5179346006d
+write-name-and-contact-experience-education = Jméno a kontakt, praxe, vzdělání, dovednosti: životopis na jednu stránku.
+# en: 5a0ba3bb83f0992ba00ae94db6a7464210c40711
+write-contract = Smlouva
+# en: 50899f480b3395ee509689b06672ad9d8719e082
+write-plain-words-agreement-what-each = Dohoda srozumitelnými slovy: co kdo z vás udělá a jak skončí.
+# en: f9f38818c406d0878defb17a2356e1a2c658861a
+write-invoice = Faktura
+# en: 4e056cf73efd0995ce1e7c5fd88900894935896c
+write-who-what-and-how-much = Kdo, co a kolik, součty spočítané v tabulce; k vytištění a odeslání.
+# en: 80c40a5c8be53118fd8a9fc487b43f20c3014fbc
+write-cover-letter = Motivační dopis
+# en: fe727759e1b85df4a1d71348a1a6dfd6ef8e135d
+write-applying-for-job-position-what = Žádost o místo: pozice, co jste dokázali, proč právě oni, ve čtyřech krátkých odstavcích.
+# en: 1fd79b9555ddf59862d60aa0aa3bb74fb74aae78
+write-memo = Interní sdělení
+# en: cfa5a189ad757d015661acb500917a198d8a13e1
+write-to-from-date-and-subject = Komu, od koho, datum a věc; změna v jedné větě, proč a co potřebujete zpět.
+# en: 092f99ea11a34a8490e7a767a83a42fc45634f82
+write-minutes = Zápis ze schůze
+# en: 34dbbbeddd62f120a000701c56adebc8bae95352
+write-formal-meeting-who-came-treasurers = Formální schůze: kdo přišel, zpráva pokladníka, návrh a hlasování, úkoly.
+# en: e04a25d1f69061bfe7770b16891fca2c413bcbe0
+write-one-page-cv = Životopis na stránku
+# en: 11628c83c5de19d1338628ed7153b648f496b27c
+write-typewriter-set-cv-now-before = Životopis jako ze psacího stroje: teď, dřív, vzdělání, jazyky a nástroje.
+# en: 6ed05e720ccc3ef269db1b38201da8b873acc895
+write-newsletter = Zpravodaj
+# en: e583899cf44dbc07e6d8d4e7a252d39552e4e3d4
+write-block-associations-month-dates-in = Měsíc sousedského spolku: termíny v tabulce, uvítání, novinky a poděkování.
+# en: 1dcda804c96da3cc7e73e8a1672d4379a741f11a
+write-recipe = Recept
+# en: 72490fa559ee9ce5ed498b58b3e2cad900af7155
+write-what-you-need-in-table = Co potřebujete, v tabulce, která přepočítá ze čtyř porcí na šest, a postup krok za krokem.
+# en: aa3ddab4d749b73414ddd65201f9c6553b98a49b
+write-questions-and-answers = Otázky a odpovědi
+# en: 1854b96dd11603bed03cce723369ef661a6f34f8
+write-questions-people-ask-each-heading = Otázky, které lidé kladou, každá jako nadpis s odpovědí pod ním.
+# en: 6d234a17fecd5048e790eb4d1c415e17899a0e56
+write-press-release = Tisková zpráva
+# en: ba41d12bbba317bcacf230155abba7ce9e400379
+write-news-in-first-line-detail = Novinka v prvním řádku, podrobnosti, citace, otevírací doba a komu volat.
+# en: 0c30f8a886ae8207e0702b4daf5eda405b19a131
+write-news-article = Novinový článek
+# en: 66280b179ec208e759c8fd7e05a4b1171c355c9f
+write-headline-byline-story-in-two = Titulek, autor, článek ve dvou sloupcích na papíře a graf s čísly.
+# en: 19ad8ec7231e0cc9d9ea7e0684742672018e1f05
+write-interview = Rozhovor
+# en: a8d0cc9ab05d2f4925e897a47c9c9554e289fb4e
+write-introduction-then-questions-and-answers = Úvod, pak otázky a odpovědi, u každé jméno mluvčího.
+# en: 94a18e60341a34b6feec02442ec2d70ee1244900
+write-book-review = Recenze knihy
+# en: a8ccbb45148f664a9800e533e32902524ce8217a
+write-book-stars-what-it-is = Kniha, hvězdičky, o čem je, co fungovalo a co ne.
+# en: 1eb36cb79b31a29c161965efdbb310289b4e5814
+write-music-review = Recenze alba
+# en: 75857043416829c78af6afbfcd886ea90847e06c
+write-album-label-and-length-stars = Album: vydavatelství a délka, hvězdičky, skladby, nejlepší písně.
+# en: fae48a8f67fd81fb5d54b5a9c2d60929cd5da2f7
+write-thesis = Diplomová práce
+# en: 8dd8017f140560c80229f7d051a8fb2376183e9a
+write-title-page-abstract-chapters-with = Titulní strana, výtah, kapitoly s poznámkami pod čarou a tabulkou a seznam literatury, vysázené jako kniha.
+# en: 42921f1b739a62eb82bc6f16ce47ff5ce5fd4da4
+write-grant-proposal = Žádost o grant
+# en: 381d823ac8ecdff832331120748c151a113b2464
+write-ask-need-plan-budget-that = O co žádáte, proč, plán, rozpočet, který sedí, a jak poznáte, že to fungovalo.
+# en: 1b731d688386e2e229d1c2b671e96c2bfce768a4
+write-syllabus = Sylabus
+# en: fc9a91d648763f9cd04a596f372b833e76f709f8
+write-course-when-and-where-what = Kurz: kdy a kde, o čem je, jednotlivé týdny a hodnocení, které dá dohromady 100 %.
+# en: 3c847b9cd456626c998b9d2793f7701117ee4c80
+write-formal-complaint = Formální stížnost
+# en: f98daa2b60c626279045f82029a9e58dfcd90f4b
+write-what-happened-in-order-what = Co se stalo, po pořádku; co chcete; a do kdy, než podniknete další kroky.
+# en: f74c6bc075b1961f73f45729ce6281dc84fb3ccf
+write-letter-to-politician = Dopis politikovi
+# en: 2e754026e13e7ebe41d9513e31f94d8268341243
+write-ask-your-representative-for-vote = Požádejte svého poslance, aby hlasoval: kdo jste, proč na tom tady záleží a otázka.
+# en: de21096f37522d15740e7a4acd69efc811f9b5ce
+write-love-letter = Milostný dopis
+# en: a6977a11c96b06575fd8359e1bb9e3dea5a21fcf
+write-ordinary-things-missed-letter-across = Obyčejné věci, které chybí: dopis na dálku, patkovým písmem.
+# en: 1af339528a1814a5f1dc409f2d108e0308035b87
+write-wedding-speech = Svatební proslov
+# en: b040a94a7bd386ebaee15aa4c4535da004fadc4c
+write-how-they-met-what-you = Jak se poznali, co jste od té doby viděli, slovo pro každého z nich a přípitek.
+# en: c88c994e6c6c50db17576753df90aac55138155f
+write-eulogy = Smuteční řeč
+# en: cdc87e623e95678f786543dd272ba279df15e8ee
+write-life-in-few-minutes-where = Život v několika minutách: kde začal, kdo byl, co vám bude chybět.
+# en: 6c63ce6d4727a3fb46c16a62ac8d536b0b61fd08
+write-zine-essay = Esej do zinu
+# en: ecce024c73aadb2150552b3419d5aa1c3cb72c17
+write-personal-essay-for-small-magazine = Osobní esej pro malý časopis, psaná na stroji.
+# en: 563a631aba8690962836c99d15886672eb96ef62
+write-petition = Petice
+# en: 6d3ace089783eb6cf5e5fe47a7d74a3ee5c21f39
+write-what-you-ask-why-and = Co žádáte, proč a jména těch, kdo souhlasí.
+# en: a6a1d25b018c9318540556e3fe374fdf8b23aff8
+write-terms-of-service = Obchodní podmínky
+# en: 79b220d914e24eb7ac79428e72639e8547d8ab9a
+write-small-businesss-terms-in-plain = Podmínky malé firmy srozumitelnými slovy: rezervace, ceny, klíče, co když, ukončení.
+# en: fe3b114dccf2739f949d65ac4101037eb8f92543
+write-open-as-outline = Otevřít jako osnovu
+# same
+# en: de69a629f9c30af3f481110f0f42a7c0c5efacfb
+write-a4 = A4
+# same
+# en: ee14050617b7b58e17aabccd61c241ccdafc6379
+write-letter = Letter
+# en: c036e85b63c6818f6732a2898cf85f30f8074bfb
+write-name-this-column = Pojmenovat tento sloupec
+
+## Insert's dialog (kit/ui/insert-dialogs.ts): Tiny Little Office Doc
+
+# en: d5674bb4dcb8c5fe378eb9cd0bb9d1849ed37581
+insert-tiny-little-office-link = Odkaz Malinkaté kanceláře
+# en: cdea71ff947c2b49dd7d7ea146fd3efeb9fa5677
+insert-opening-short-link = Otevírání krátkého odkazu…
+# en: 9d2d34c4b04d8410e0025beb7899a31d1bc57c04
+insert-paste-link-of-another-tiny = Vložte odkaz na jiný dokument Malinkaté kanceláře, dlouhý nebo krátký: zobrazí se zde jeho první stránka.
+# en: 7e4861cdc8de2c0c4cf87ca37c9130a92051b5b0
+insert-this-is-not-tiny-little = Toto není odkaz Malinkaté kanceláře, nebo už vypršel.
+# en: 1eb05dc15f4e90a6a61c46b111812e974555cd81
+insert-tiny-little-office-doc = Dokument Malinkaté kanceláře
+# en: 7bb236efe4e244196e506d65542626cfe368bb09
+common-tiny-little-office-doc-ellipsis = Dokument Malinkaté kanceláře…
+# en: f9f93f3f14cfa3eea1bfcfee97ae22cd15b25e0d
+common-new-document = Nový dokument
+
+## another document edited in place (kit/ui/doc-dialog.ts); a table's size is Rows × Columns
+
+# en: 77dfd2135f4db726c47299bb55be26f7f4525a46
+common-cancel = Zrušit
+# en: 52d0b35277ee4b2b66ec4016620c658d99c7b57a
+doc-rows = Řádky
+
+## charts (kit/draw/chart.ts)
+
+# en: 7b6451ab3171ebc15cd43dfe0d80c1a0062c902e
+chart-empty-chart = Prázdný graf
+# en: ad5fb3b6084bf40286ee5437a7f894e0088a499d
+chart-bars = Sloupce
+# en: eb911036281c4d6d5c0b067a7951e39b0aca7b63
+chart-flows-sankey = Toky (Sankey)
+# en: ecbdb15a7119ffa05cdc38ee38e20c129e28a8bc
+chart-flows-list = Toky: { $list }.
+# en: c6fd3870c86e7422a0146e1e2a052437fb8e51e2
+common-lines = Čáry
+# en: 5a2f5ac996eef952d239a22e8d68296faf975994
+chart-nothing-to-chart-yet = Graf zatím nemá data
+# en: 7631740b7c7b5a09ad168ae28580b5c9ca4b8c06
+chart-nothing-to-chart-yet-rows = Zatím není co zobrazit: řádky Odkud | Kam | Množství
+# en: 9318d4f63aeffddc47d4520c722ad70f0ec6c63a
+chart-pie = Koláč
+# en: 40c20d94e78fa142819df8cc9440d30e65329975
+chart-series = Řada
+# en: 79b2c4ce6295c191bf1031160055f59fb8174174
+chart-kind-chart-data = Graf: { $kind }. { $data }
+
+## the Spreadsheet
+
+# en: 12acc4f41c4ad8ed5996ac33a2f066e024ba1c65
+sheet-clear-these-cells = Vymazat buňky
+# en: c527ea0aeba3f2d0104802279fed7e595157b78e
+sheet-fit-this-column-to-its = Přizpůsobit sloupec textu
+# en: b92fe41ac34453cd0368f0fa5d00d1e9b0279c12
+sheet-cells-in-hand = Vybrané buňky
+# en: 119faf17cd1de268ce34ade4f9bae4520774f640
+sheet-check-ref = Zaškrtnout { $ref }
+# same
+# en: c3328c39b0e29f78e9ff45db674248b1d245887d
+common-text = Text
+# en: cc6fdf1b0963eceb567d2f5b641f4950751636eb
+common-spreadsheet = Tabulkový procesor
+# en: 469342764c059045df7b47882a77d96ceb261898
+sheet-spreadsheet-lowercase = sešit
+# en: 7e53821f70ae16079c4a6a64c52a91fae645bc5f
+common-numbers = Čísla
+# en: 05634091c29d83162cee95ca003dc222a3bab8ea
+sheet-spreadsheet-with-formulas-named-cells = Sešit se vzorci, pojmenovanými buňkami a grafy; na začátek tři sloupce, další podle potřeby.
+# en: 7aeba4cd15b1afc5015285c0854f0edae2380d36
+sheet-budget = Rozpočet
+# en: d99860b75cc866415325dd845f03e65f1b9fc648
+sheet-planned-against-actual-line-each = Plán proti skutečnosti, řádek po řádku, s rozdílem a součty.
+# en: 0a0a7c3be7656f55cd259d558c2d0eb59b893b88
+sheet-expense-log = Výdaje
+# en: c2effbb05c6382e67befb796de9be3ad264a1cbb
+sheet-date-what-how-much-which = Datum, co, kolik, jaký druh; průběžný součet dole.
+# en: a2d841e763d975477b0e1a51d15e6f25c9023d4a
+sheet-training-log = Tréninkový deník
+# en: d5b29b7fbac7da4d79a420a8108f0c98bb1ab61a
+sheet-what-you-did-and-how = Co jste dělali a kolik, řádek za každý trénink; součet za každý druh.
+# en: 4d89a20e90ff128c4329c067414e272156b4b196
+sheet-project-tracker = Sledování projektu
+# en: a9f287fb1ede11b35e739a207cac5eddcfd2116d
+sheet-tasks-with-owners-start-and = Úkoly s odpovědnými osobami, začátky a termíny počítané od dneška, dny pro každý, jak který pokračuje, a zaškrtnutí po dokončení.
+# en: 83c8cb0557f1a8ab76094b2801ae0b4cd23e4741
+sheet-loans-compared = Porovnání úvěrů
+# en: 8ae3fb1476eab673ec96c9e2614cad18cbd6f497
+sheet-amount-rate-and-years-for = Částka, úrok a počet let pro každý úvěr; měsíční splátka (PMT), kolik stojí celkem a úroky.
+# en: 53f4e4eb1a489c6a14658993062fc985a80bd775
+sheet-subscription-business = Firma s předplatným
+# en: f14ffb32b12ec6d73e3971054ddf5248de50852a
+sheet-visitors-who-sign-up-pay = Návštěvníci, kteří se zaregistrují, zaplatí a zůstanou: model jako toky, s předpoklady vedle ke změně.
+# en: 2f6636a8892aa5d7f9781b630c2131dc8652a7f1
+sheet-cafe = Kavárna
+# en: ce157b2ac144f603ec936234eb69d9d524c3354f
+sheet-customers-day-what-they-spend = Zákazníci za den, kolik utratí a kam jdou měsíční tržby: zásoby, nájem, mzdy, zisk.
+# en: 27f8244e11467491805da5dcaace666e1176df07
+sheet-freelancer = Živnostník
+# en: c7da5aec39e9bdd23c061f2f34a9ecb65f9f20a2
+sheet-hours-rate-and-weeks-make = Hodiny, sazba a týdny dávají roční fakturaci; odečtou se náklady a daně; co zbude, je čistý příjem.
+# en: 53ca3d56131df7985cdd58b24a369278bce0d723
+sheet-mutual-aid-fund = Fond vzájemné pomoci
+# en: 4df80f44a8c21f77f84393546555c9ab3224fe85
+sheet-monthly-donors-and-one-off = Pravidelní dárci a jednorázové dary plní fond; granty, trocha administrativy a rezerva z něj odcházejí.
+# en: 992dbb972d7850082f91f3f43d7b68391091a32e
+sheet-month-by-month-with-chart = Měsíc po měsíci, s grafem
+# en: 876c69fa93189c4e89f57aeec964d0573e61be81
+sheet-this-year-against-last-line = Letošek proti loňsku, řádek za každý měsíc, vykreslené jako čáry.
+# en: 467dda8775e7e01a3dacd9ff5d247da7caf931d3
+sheet-household-budget-by-month = Rodinný rozpočet po měsících
+# en: f61119c5b20c1ed2360f6aa2b583872a1fc9c474
+sheet-six-months-of-homes-bills = Šest měsíců účtů a výdajů domácnosti, sloupec za měsíc, sečtené oběma směry proti výplatě.
+# en: 2c2609efcdcac42f94b3d73758d40d3f2f79dfd8
+sheet-savings-goal = Cíl spoření
+# en: 49ff61e9d2d6e99106df2e02e7a626aa5186c112
+sheet-what-went-in-each-month = Kolik přibylo každý měsíc, kolik je naspořeno a kolik ještě chybí, cíl vedle ke změně.
+# en: ca1ec97c50f7647ef3588d5de58af33939c01646
+sheet-habit-tracker = Sledování návyků
+# en: 7a2638dee7c38146953a64566dbd8fc8ea77d8d4
+sheet-four-habits-checked-off-day = Čtyři návyky odškrtávané den po dni po dva týdny; kolik se každý den dodrželo a kolik dní u každého.
+# en: d80f6ec7eac0c80248e2c7b452e21f89673449f2
+sheet-reading-list = Seznam četby
+# en: c809293d68f1061cf7062072d2efc8fe95fe9262
+sheet-books-read-being-read-and = Knihy přečtené, rozečtené a na řadě, s počtem dní u každé a stránkami přečtenými letos.
+# en: 6e14850d9abea09c879f881a4773537f91cf2ac2
+sheet-workout-log = Deník posilování
+# en: b2a1db48bce10aa5ac4b8eb894555098ecbaac30
+sheet-sets-reps-and-weight-for = Série, opakování a váha u každého cviku, spočítaný objem a pocit z každého cviku.
+# en: 5be9810c81e208adc153f7aa0cc70f64c988d737
+sheet-time-sheet = Výkaz práce
+# en: df9c77cdd1cdf96f00633ef7f822543a7185dbc6
+sheet-weeks-hours-by-client-and = Týdenní hodiny podle klienta a úkolu; fakturovatelné oceněné sazbou a součty.
+# en: da7a3e11a9c1686127720177adfd2bbfed7224e0
+sheet-trip-costs-split = Rozdělení nákladů na výlet
+# en: bcc455f94ab37c41dad441a4152ac7961c3118ad
+sheet-who-paid-for-what-on = Kdo co zaplatil na výletě pro čtyři; spravedlivý podíl každého a kolik kdo dluží (minus znamená peníze zpět).
+# en: 3fcd3bd6c3c0517dc23b7c9c8a424a6ba7c30c9a
+sheet-schedule-with-dates = Harmonogram s daty
+# en: 9cfdf52e38ee970ebd6feac438c7d2cb6abd25c5
+sheet-job-in-steps-each-starting = Zakázka v krocích, každý začne, když skončí předchozí: kdo, kolik dní, datum konce a pracovní dny.
+# en: 2a3b772f6e347425b5a235a2e956004ed5177213
+sheet-grade-book = Přehled známek
+# en: 0e6fce40b16529c27d306da8834f33a391a5ca5b
+sheet-classs-grades-for-essays-quizzes = Známky třídy za slohové práce, testy a projekt; průměr a známka každého žáka a průměr třídy.
+# en: 7d9ac107a69e997e571bd6906b535f6802bc5569
+sheet-membership-roll = Seznam členů
+# en: 3bc0a32ca3d296ee9217f44adf3cf4d3c3dbd080
+sheet-who-belongs-their-plot-and = Kdo je členem, jeho záhon a úloha, kdy zaplatil a kdy obnovuje, kdo má klíč a vybrané příspěvky.
+# en: b884fda377a19ce445f8ec49bd90f2784834978c
+sheet-seating-count = Obsazení stolů
+# en: 4e00db4efd970061e8ff6cd63f723c7385ad1637
+sheet-tables-for-wedding-seats-guests = Stoly na svatbu: místa, hosté, volná místa a vybraná jídla, s kontrolou, že jídla sedí.
+# en: 8a535a1def73648a0a55a9bfa21c9d370e434ce5
+sheet-poll-results = Výsledky ankety
+# en: df60ac32ce5b04bf11e53f97d296db53c2a2cda2
+sheet-answers-and-votes-for-each = Odpovědi a hlasy pro každou, vykreslené nad nimi jako koláč.
+# en: bfee938677dd9bf5dab2de4f9558c07a06d616fd
+sheet-fundraising-thermometer = Teploměr sbírky
+# en: f6873b16e788104f3e409c1c06243db77d2a6e04
+sheet-what-has-come-in-week = Co přišlo, týden po týdnu, proti cíli: graf nahoře, dosavadní součet velkým písmem.
+# en: 20ded69e290360ef0be6b1fd22e648ca398d7ed3
+sheet-invoice-ledger = Kniha faktur
+# en: 2404f6c1a633f188d6395d7b35f7dd1486c597b6
+sheet-every-invoice-sent-when-to = Každá odeslaná faktura: kdy, komu, na kolik, kdy byla zaplacena, kolik se ještě dluží a jak dlouho po splatnosti.
+# en: 300d29fd5f327e8c7a0f4614d4125d93570eeeff
+sheet-inventory = Skladové zásoby
+# en: cca3ceb6d79e8c2e922aa21c8675223c1b96c275
+sheet-stock-on-hand-against-point = Zásoby skladem proti hranici pro objednání; co objednat, jakou to má hodnotu a upozornění, když dochází.
+# en: ba8d2875e56e1ee2a745057f4de807182be4bb9b
+sheet-petty-cash = Příruční pokladna
+# en: 8c7a0a9d0703152466c522d2d8bbd55cfcea218d
+sheet-money-in-and-out-of = Peníze do pokladny a z ní, kdo je utratil a za co, zůstatek po každé položce a zaškrtnutí za doklad.
+# en: dca1686c53daf52f46495f2a961a3346006e41ac
+sheet-rate-card = Ceník služeb
+# en: 1a3c8694038b9c6d56a26e131d62c3616e165a77
+sheet-freelancers-services-with-hours-each = Služby živnostníka s hodinami, které každá zabere; ceny a expresní ceny spočítané z jedné hodinové sazby.
+# en: b9d1a465f75615e0b55ff620ec057c608971b8ed
+sheet-mortgages-compared = Porovnání hypoték
+# en: 43ecdf4a244c2e1c022c6c08a3ba1c07f107ece3
+sheet-four-offers-on-one-house = Čtyři nabídky na jeden dům: úvěr po odečtení vlastních zdrojů, měsíční splátka, celkem s daní a úroky.
+# en: 54695e5df6ef00663252186d998a600f9bac4c58
+sheet-unit-converter = Převodník jednotek
+# en: d2e0c086c77046805d1cc8934044bb315bf00aec
+sheet-miles-and-kilometers-pounds-and = Míle a kilometry, libry a kilogramy, teploty trouby, hrnky a galony: zadejte množství a přečtěte druhou jednotku.
+# en: 9d2911edf283fc08872808d554a1017460fbe86f
+sheet-tournament-bracket = Pavouk turnaje
+# en: ad907a82b59f9d64761c80d6b2fe13c2a3b04fc2
+sheet-eight-teams-single-elimination-each = Osm týmů, vyřazovací systém: skóre každého zápasu, spočítaný vítěz a vítězové postupující až do finále.
+# same
+# en: 0e2d6a433d926deb1903e03f166c76cd50bd542d
+sheet-excel-xlsx = Excel (XLSX)
+# same
+# en: 3281188351b89c8e2db28d6da7af4992d415de90
+common-csv = CSV
+# en: 795a4ad3f904388d715a0384382b361f16342610
+sheet-chart-svg = Graf (SVG)
+# en: 3001366084e5b141572a5a7b708f24fc835d2720
+sheet-chart-png = Graf (PNG)
+# en: 492630372c601d63c25590ebdc75ab6f34a2ff74
+sheet-empty-sheet = Prázdný list
+# en: 2decd02b722b692c9d30d7de5e0c1191d1968de7
+sheet-n-of-max-shown = (zobrazeno { $n } z { $max })
+# en: 9e85be5a97dd107512bd06368b695b4265a662c9
+sheet-50-more-rows = Dalších 50 řádků
+# en: 46dd847f36799647b69659ed71327486c70728ea
+common-add-column = Přidat sloupec
+# en: dff758e7f1104295adde7af1bb92396f6c7c88a7
+common-add-column-after = Přidat sloupec za
+# en: 66c7734789e19cbeef3a5ac185ea732139aed213
+sheet-chart = Graf
+# en: a0e276f06261f873cb144d086a0f3c33941f43f7
+sheet-chart-of-table = Graf tabulky
+# en: 1d66c3d0758e71b315e012814dc35df62cfab9d2
+sheet-checkbox = Zaškrtávací pole
+# en: 3c5512cb6f54f5f5483d681781a71d95982c8769
+sheet-column-after = Sloupec za
+# en: 6d36997d9f52785865f243c2436502c328d12b1f
+common-column-c = Sloupec { $c }
+# en: b4a57f5f40871854cb181f17a04c4e72c5c4048a
+common-column-c-holds = Typ sloupce { $c }
+# en: b657e2a4e550834ea13d1026bf21694fb9a65c3c
+sheet-column-c-type-what-it = Sloupec { $c }: { $type }. Typ, řazení, přidat nebo odebrat
+# en: cf723c59b62a173547c39c3d661c4ee7c240bab1
+common-columns = Sloupce
+# en: 40c14f884fe7e5b4e58ea4bd6f6d522bae43134b
+common-delete-which = Smazat { $which }
+# en: 51f5ba33dabbc2c8aa4e3e640e0b27cb55aea1be
+common-drag-to-fill = Přetažením vyplníte
+# en: 87b8f44339c3a345782b1fa838bfa3b0406567b3
+sheet-abc-or-123-for-this = Typ sloupce
+# en: 69ff8ba19299f697ed3f5401bb7c03f0abbc4c67
+sheet-drag-to-resize-double-click = Přetažením změníte šířku, dvojklikem přizpůsobíte
+# en: 363a9922cf56c76397d7b72ae8425d30d0438b33
+sheet-fill-down-from-top-row = Vyplnit dolů z horního řádku
+# en: 549a401f55bc461388a4f5f8554db5e0749d0a28
+sheet-fill-right-from-first-column = Vyplnit doprava z prvního sloupce
+# en: 51f5ba33dabbc2c8aa4e3e640e0b27cb55aea1be
+common-fill-drag-to-carry-these = Přetažením vyplníte
+# en: 4425eb9442fea0435d290b7a34f1ad8a6980e789
+sheet-fit-columns-to-page = Přizpůsobit sloupce stránce
+# en: 720f58fb1f9353ab3c904b888ccb774c40393e06
+sheet-formula = Vzorec
+# en: f1e410ad1472b42cb42cc98962428637290b6706
+sheet-function = Funkce
+# en: 4c0ab96e8dd44e528589261be865f136fcbae564
+sheet-high-to-low = Od největšího
+# en: 22c03da74b04607929f25258870ac2571a1b46bf
+common-insert-n-rows-above = Vložit { $n ->
+        [one] řádek
+        [few] { $n } řádky
+        [many] { $n } řádku
+       *[other] { $n } řádků
+    } nad
+# en: 5e3141f35e5d110b9f6303876cf866971f689046
+common-insert-n-rows-below = Vložit { $n ->
+        [one] řádek
+        [few] { $n } řádky
+        [many] { $n } řádku
+       *[other] { $n } řádků
+    } pod
+# en: ae3b3fa65ff4f34adbaf5d76e694293bb2059fbf
+sheet-letters-keyboard = Klávesnice s písmeny
+# en: 7177342b32d961e7d51feb4571231982a48a0772
+sheet-lock-these-cells-so-reader = Zamknout tyto buňky, aby je čtenáři nemohli změnit
+# en: 893190219ca26f4bad6f2395b91da6295cab23b6
+sheet-locked-part-of-model = Zamčeno: součást vzorců modelu
+# en: b1b588e8ffba9c37d560f4b4d63c6344d009ce2e
+sheet-low-to-high = Od nejmenšího
+# en: 1dc043bb8eb5646851ff808477bb5d3573739f1c
+sheet-money = Peníze
+# en: 709a23220f2c3d64d1e1d6d18c4d5280f8d82fca
+common-name = Název
+# en: 3f37ebdc04c6216818bd5bbf8724175546a880c8
+common-name-of-column-c = Název sloupce { $c }
+# en: c103a2458adcf85547000188a915ccb91f45ee9c
+sheet-names-cell-to-its-right = Název buňky vpravo
+# en: d02550533b8780a7e646803c3b7b9cb7a78ba756
+sheet-symbol-like-or-code-like = Symbol, např. Kč, nebo kód, např. CZK. Prázdné znamená měnu dokumentu.
+# en: 1224b5538c873fc11d856120fedeb76e516529c6
+sheet-symbol-of-up-to-three = Symbol o nejvýše třech znacích, nebo kód ze tří písmen.
+# en: 630470a61228c20119f270074f1e0b6a4c2d9151
+sheet-no-chart = Bez grafu
+# en: b7baa1d40c4ea29afc9098732bffee2a861a6c44
+sheet-number = Číslo
+# en: 80838be5576c4b333f764e352ef9e6c5292b2b78
+sheet-open-link = Otevřít { $link }
+# en: 1d6f3ce763f138e0025747a9d3ae7f30efc75531
+sheet-opens-when-clicked = Otevře se kliknutím
+# en: ac556cf5938d2104533c38103305f6cf60ba245d
+sheet-percent = Procenta
+# en: 4f9fa8ea1af8cde7cca877c50ca723eeadee35dc
+common-remove-this-column = Odebrat tento sloupec
+# en: 12ee6fe44798c4fe94090bef612f25e903d9cd15
+sheet-resize-column-c = Změnit šířku sloupce { $c }
+# en: fa84cb8f7793313625378f4a9caa43b1abbf650b
+sheet-rich-text = Formátovaný text
+# en: 45c89f220501dfd15e267bf7d636dc7a76526971
+sheet-row-above = Řádek nad
+# en: 9be9bf4f94705d404df5c715fda96ae93fda7494
+sheet-row-below = Řádek pod
+# en: 95d5eb6f6a50994282979432eb3c4dc5836db2e2
+common-row-n = Řádek { $n }
+# en: 7d69f57d4baecc18e3e40be8d939c9d2cbc2e2f1
+common-row-n-lowercase = řádek { $n }
+# en: 8fcfbe7f09950cb9105bd4280c43ee2524090dcf
+common-row-n-insert-or-delete = Řádek { $n }: vložit nebo smazat řádky
+# en: 767a59f7f0079a019b266853b864269f92d10d82
+common-rows-b = řádky { $a }–{ $b }
+# en: b92fe41ac34453cd0368f0fa5d00d1e9b0279c12
+sheet-selected-cells = Vybrané buňky
+# en: 26b30f90bad8aab892824738a0dc60bd11d082be
+sheet-show-all-text = Zobrazit celý text
+# en: 9580fcbce0c31ceaa47eb583e5f7ce637fdc8a0a
+sheet-shown-as-typed = Prostý text
+# en: a2a5bdeca9391be1e0cdff1c19895bae7fadc2c2
+sheet-sort-rows-by-it = Seřadit podle
+# en: ff87bd67a9f3709f0a4247baa8ba4de4a5bd5fd2
+sheet-suggested = navrženo
+# en: eda0b8f3c389658a7369166fd4c36099e380adff
+sheet-is-as-wide-as-it = List už má maximum 26 sloupců.
+# en: 0f54b98f336606a21f0bcbdc77afa4474b2b1966
+sheet-is-full-its-last-rows = Řádky nelze přidat: poslední řádky nejsou prázdné.
+# en: 7a74dff615ee3bcbc90d8c31886f01082413c776
+sheet-three-at-least = Nejméně 3
+# en: c97ecbf8fed8c8a3a0d51412e2e9bd4c8539ba26
+sheet-unlock-these-cells = Odemknout tyto buňky
+# en: 7e592be640ccac5b2bdf24df5b74d19326b5094a
+sheet-what-it-holds-sort-columns = Typ, řazení, sloupce
+# en: 63362bbc585e9e03cbf63abe945bcf99aa4d8cc5
+sheet-keeps-one-column = List musí mít aspoň jeden sloupec
+# en: 7208e66f41dd004e736a1840e2a99d288a4c2060
+sheet-choices = Možnosti
+# en: 38b6d89278519f90efb25eb841096bc63d9095e0
+sheet-choices-for-ref = Možnosti pro { $ref }
+# en: a871e2c9206cb4854cc06c30bc6de95cb82f9700
+sheet-has-one = List už graf má
+# en: f0dfb92a1f16391ab3bd5478ce9d8c0f2d74bf95
+sheet-edit-cell-caret-at-its = Upravit buňku s kurzorem na konci
+# en: 28d1a54d2e35ad87c0d19942f68d70ddbf67bcee
+sheet-put-back-what-cell-held = Obnovit hodnotu buňky
+# en: 2b69414b3787eaa8a38f2f1a9c4a48aff7dd78a5
+sheet-put-dated-rows-on-calendar = Přenést řádky s datem do kalendáře
+
+## downloads: hand-offs to another app (kit/file/exports.ts)
+
+# en: f03b6f674b16abfbc970946d0781228b3407655e
+export-open-in = Otevřít v
+# en: 7f7b61c3d0574fa0bae27972834652c8b6f222e6
+export-pdf-file = Soubor PDF
+# en: 20ab05206208a4e9bea088d36c6640c781c6bf65
+export-copy-link-that-downloads-ext = Kopírovat odkaz ke stažení souboru .{ $ext }
+# en: 389a8e30f70f547f507d418d67a8048c7eb2eda4
+export-could-not-share-ext = Soubor .{ $ext } se nepodařilo sdílet
+# en: 5869a7d435c371c52a7c02fe623f625c5062ba1c
+export-could-not-show-ext = Soubor .{ $ext } se nepodařilo zobrazit
+# en: b31bab5111d8c6e8c5b51deffa133f4e7063ec37
+export-download-ext = Stáhnout soubor .{ $ext }
+# en: 6d92cb44456263f51e52b62171b3602b54c5fec0
+export-share-ext = Sdílet soubor .{ $ext }…
+# en: f9b579ae7d7104f25e1800d18a5b3e89343618cb
+export-view-ext = Zobrazit soubor .{ $ext }
+
+## the icon library (kit/ui/icons-picker.ts)
+
+# en: 716f63b96e0c263222949a3b8a00cdb4f46d3183
+common-icon = Ikona
+# en: 07b3e447db02b7cc20a78a57c316febae22ed72b
+icons-favorites = Oblíbené
+# en: a8b63bb6a000ce6560e6126bf0fade0a56fef128
+icons-search-icons = Hledat ikony
+# en: 7fcd8d44c6f295423534073543e6050ddd8cf497
+icons-suggested = Navržené
+# en: edb8f6c14252759cd8673c61a24376d32e17b93a
+common-icons = Ikony
+# en: 7d9b3876b6aa451cf6a99a0323e97ba79d6a4a27
+icons-no-icons-match-q = Výrazu „{ $q }“ neodpovídají žádné ikony.
+# en: 213898967018ae7e0c3b4bf96e59877f9d434ca7
+icons-search-by-name-or-by = Hledejte podle názvu nebo významu („peníze“, „počasí“, „ai“) mezi { $n } ikonami.
+# en: 95553ba8a4056a6f9817d2dbbf0be4c66d9eacd7
+icons-no-icon = Bez ikony
+# en: 1935c7dc9183bd8f7d4987f70ff5592b29d45397
+common-icon-or-emoji = Ikona nebo emoji
+# en: 1699cec34f8ca2d63e0b366fc1fe83d5de3a0c13
+icons-search-icons-and-emoji = Hledat ikony a emoji
+# en: da588993ff27cbb60e3c1cecefb192d389748ef0
+icons-or-emoji = Ikony nebo emoji
+# same
+# en: 5090a9e78c899272a10648b39e7689bc40072825
+icons-emoji = Emoji
+# en: d30201283cf13108c4beeb8c7c1787e5cda37590
+icons-no-icons-or-emoji-match = Výrazu „{ $q }“ neodpovídají žádné ikony ani emoji.
+# en: d883a36d4ea749e2946b208450185bccfbca11c2
+icons-smileys-emotion = Smajlíci a emoce
+# en: 45f4db9fab3599be7af02e3a58af52988789725d
+icons-people-body = Lidé a tělo
+# en: fee7d0c1beea3c67c9a835315496da822a22e839
+icons-animals-nature = Zvířata a příroda
+# en: a9704a2ad9afea5f9d4d1504458f91e253557264
+icons-food-drink = Jídlo a pití
+# en: 4cea7e0a28a73fafbe052e8132f1c86cd07a68ed
+icons-travel-places = Cestování a místa
+# en: e58f7f889902c81b8879128fede278022f0e459c
+icons-activities = Aktivity
+# en: 72a83add2c5ede877c10d23f302d3e17accbadab
+icons-objects = Předměty
+# en: 22ad664e9eb98b75a73333b2b2395fc4b52e6fc9
+icons-symbols = Symboly
+# en: 5d728758adcdd5154d3be55552c1c061ef1489b2
+icons-flags = Vlajky
+
+## the Drawing Tool
+
+# en: bfa50c7a3838fc883b8f4fd701b280e77a3952ea
+draw-draw = Kreslit
+# en: 51c99e5a9ce98b2b6990b55b10a46d2fd23a18f1
+common-drawing-tool = Kreslení
+# en: f4f99578c04e974810cdd12ceb7ae902de7291d3
+draw-drawing = kresba
+# en: 59b035367211a9382930b2a4c13637dbc33c4f32
+common-design = Grafika
+# en: 0077c4c9a2bcb4318b7a85a034bc75912afc3cb5
+draw-boxes-arrows-icons-and-labels = Rámečky, šipky, ikony a popisky v mřížce; nebo pixel art, ze kterého může být dlaždice pozadí.
+# en: b807ee7758852c19e577610f2c56bf3ee0fb29bb
+draw-request-flow = Průběh požadavku
+# en: 00cbc89498c2f280038a754777730896717e8071
+draw-browser-asks-server-which-reads = Prohlížeč se ptá serveru, který čte data: rámečky spojené šipkami.
+# en: 0b2cbbcb4742328b0a7288f1b69223de737b2d15
+draw-flowchart = Vývojový diagram
+# en: f7a7e4b122a1c6db709d59b923a8e915ae67c9b3
+draw-three-tiers = Tři vrstvy
+# en: 8d884dc3538d977a76ea897e377b897d4b3cdc0c
+draw-phone-and-laptop-api-database = Telefon a notebook, API, databáze a mezipaměť: systém nakreslený ikonami a spojnicemi.
+# en: d5786d3d397a91b189e23529401c4f8d35cd09b0
+draw-floor-plan = Půdorys
+# en: fddd68346c75bb66ad003c667e573feb965f7ca4
+draw-one-bedroom-apartment-from-above = Byt 2+kk shora: místnosti jako obdélníky s popisky, dveře jako mezery.
+# en: 38a0d171dc9e21d8e32aacfbb8a170dad9977d9c
+draw-pixel-heart = Pixelové srdce
+# en: 7f51a7b112b9965b1cf5d78f9b43f76de5ad8f0d
+draw-16-by-16-heart-in = Srdce 16 × 16 pixelů, k vybarvení nebo začátku od nuly.
+# en: c65ee0720b3ba1dac7268415c7c987faabecc4a8
+draw-background-tile = Dlaždice pozadí
+# en: e78fb3ca7b230e0df30391c85eec105bf55656bd
+draw-8-by-8-pattern-that = Opakující se vzor 8 × 8: použijte ho jako pozadí kresby nebo jakékoli stránky.
+# en: 99cb45a6f4e975a5a7be78811422b5933dd6598b
+draw-card-for-ninetieth-tilted-on = Přání k devadesátinám, natočené na pozadí z konfet: velký nápis, květiny, s láskou od všech.
+# en: 2020c98a00da0ecd8574350e226b7d4c448a451f
+draw-phone-screen-sketched-in-boxes = Obrazovka telefonu načrtnutá rámečky dřív, než ji někdo naprogramuje, s poznámkami, proč tam která část je.
+# en: 106c289912d69f2f02f64b1c195daa945a29c19f
+draw-rosette-with-ribbons-for-volunteer = Rozeta se stuhami pro dobrovolníka roku, k vytištění, vystřižení a připnutí.
+# en: c9c7469b74c0a43646cb4a46279d9930b271ca19
+draw-block-party-from-above-stage = Sousedská slavnost shora: pódium, stánky, první pomoc a kde se sejít, když se ztratíte.
+# en: 6d12c8adbefeaeacac0d48274df3a195ca9a1d17
+draw-badge = Odznak
+# en: 32787c0201e95e7dd6ca00aa5dd63210e278e3db
+common-birthday-card = Přání k narozeninám
+# en: be3883124104a86065f65c46fcf4edff20e0842f
+draw-can-we-refund-it-stores = Můžeme vrátit peníze? Pravidla obchodu pro vrácení zboží jako otázky, odpovědi a co dělat.
+# en: 619a6e052e5343b8fbad2bfbc5a35d0aa4ec763f
+draw-event-map = Mapa akce
+# en: 6349ac251c1b86c4744c7e0361a5e72ea5e38402
+draw-four-16-by-16-icons = Čtyři ikony 16 × 16 v jedné mřížce, slunce, mrak, déšť a bouřka, ke zkopírování do předpovědi nebo na tlačítko.
+# en: 9c6396f6f0d3ea9cb4720d61fecd3ede243d72c8
+draw-game-sprite = Herní postavička
+# en: 8752fbad4e546cb5ffe343544f280f98fc20d43f
+draw-logo-sketch = Náčrt loga
+# en: 26dbc52edd1d138f4ab006d860b56dee54bf919f
+draw-order-to-doorstep = Od objednávky ke dveřím
+# en: 9bdb2a0b447519986c24ccc21eaf68976587c9fc
+draw-pip-frog-32-by-32 = Žabák Pip, hrdina 32 × 32 v červené šále, obtažený a připravený k animaci.
+# en: d8cca3dd62ad1e4c37a8b10c054464bbcb13e3c9
+draw-room-plan = Plán pokoje
+# en: fcba7b3fe14a456c5dd428b4e0b28552efa25751
+draw-living-room-rearranged-sofa-rug = Přestavěný obývák: pohovka, koberec, knihovna a psací stůl v měřítku, se zakresleným otevíráním dveří.
+# en: 8640aa92343372c68f5d72660821c342598d8b38
+draw-three-ideas-for-coffee-roasters = Tři nápady na značku pražírny kávy vedle sebe, název velkým písmem a datum, do kdy vybrat.
+# en: 68224d905ee1bc5c63082121b1e80cf6fe7d08c1
+draw-weather-icons = Ikony počasí
+# en: 0d07d8bcde49fe88082ab75f75e2fd49bbcef253
+draw-what-happens-to-package-from = Co se děje s balíkem od chvíle nákupu: proces v krocích, s ikonami a spojnicemi.
+# en: a5be156d0e860e683861363db9d3c32c664ca943
+draw-wireframe = Náčrt rozhraní
+# en: 3e8785ece820edb3b53646af4cc1d4e3d40e13cb
+common-picture-svg = Obrázek (SVG)
+# en: 833ba107dc3d58db8b9f35a717d7bd43c83a0817
+draw-background-tile-svg = Dlaždice pozadí (SVG)
+# en: 34f2e94dc9cb747e7afc204c645943fa3ab68196
+draw-background-tile-png = Dlaždice pozadí (PNG)
+# en: 75f5b48c5980dd2997738dd7416aa5fe8ca60e9a
+draw-animate-this-drawing = Animovat tuto kresbu
+# en: a42ec2578a2a55cc28dcfbd53e3c34dee5d31d78
+draw-drawing-of-things = Kresba: { $things }.
+# en: 2759692cb0d64c0c370b6516074bb1de744a31a2
+draw-drawing-of-n-unlabeled-shapes = Kresba: { $n ->
+        [one] jeden tvar bez popisku
+        [few] { $n } tvary bez popisku
+        [many] { $n } tvaru bez popisku
+       *[other] { $n } tvarů bez popisku
+    }.
+# en: f33cdbb01b5b65fe3fe8928669d13ca09b3b5403
+draw-leads-to-b = „{ $a }“ vede k „{ $b }“
+# en: b9e37b62382792094f5463a54183d523118a25a0
+draw-joins-b = Spojení: { $a } a { $b }
+# en: e0883468badf6a5f9c1cfe0ce209a16939a64683
+draw-empty-drawing = Prázdná kresba
+# en: 1f9c4a5ed21a39ed45db86eb13cbff389eede2cf
+draw-pixel-art-n-by-n-filled-squares-filled = Pixel art { $n } × { $n }: { $filled ->
+        [one] vyplněný jeden čtverec
+        [few] vyplněné { $filled } čtverce
+        [many] vyplněno { $filled } čtverce
+       *[other] vyplněno { $filled } čtverců
+    }.
+# en: 2aafc8e9796ba5ac5ccffa1800cf6c5ba65250fb
+draw-pixel-art-n-by-n = Pixel art { $n } × { $n }
+# en: 8598222918d3c6e513d63060cf55e2971ded729a
+draw-select = Vybrat
+# en: c158695a64adb40952c1cf9fde78b62bd6147f42
+draw-rectangle = Obdélník
+# en: 8580e3175f4eb7461a5fac359ee86cd4c559d555
+draw-ellipse = Elipsa
+# en: b3850e04b5cc10929206d2336efa79a041358d57
+draw-diamond = Kosočtverec
+# en: ea9676003762818513c636984faeaa0ae356839a
+draw-line = Čára
+# en: 3a4758c3cc8dac2d76026d0733816741f9b21d43
+draw-arrow = Šipka
+# en: 24421a551f456e8f5bde7180378b590f0337c041
+draw-join-two-shapes = Spojit dva tvary
+# en: cf6c07e7054fad4d6a8affaf62f285e16525c46e
+draw-pen = Pero
+# en: c72e323a57434ede3b6eb0cc235109eb76833c55
+draw-any-shape-tap-for-each = Mnohoúhelník: klepněte na každý roh
+# en: 016a5405a0b425e7d1ac65317df59b45ce5fb1f5
+draw-freehand = Od ruky
+# en: 8a48ec1f6c073fad0326a0e9251a18e4c88660b5
+draw-drag-to-draw-line-or = Tažením nakreslíte čáru nebo tvar
+# en: dcd096d38fc0be24bd96ac76246e98341b853208
+draw-rounded-box = Zaoblený rámeček
+# en: 08596d60c57fd87e530cbdd2a06052b06d8c4137
+draw-hexagon = Šestiúhelník
+# en: b116d77a368034d3de6ca1dc0414de7dfd49400b
+draw-parallelogram = Rovnoběžník
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+draw-cylinder = Válec
+# en: 2c924e3088204ee77ba681f72be3444357932fca
+common-note = Poznámka
+# en: b406fb57b29fc76f71864fbb37f0238045f84d9d
+common-black = Černá
+# en: cc9db3a795571c7e71f45670a1da7ff49b5f1557
+common-red = Červená
+# en: 09fb6aaba7940a7b7ffdbc9cbb9b3498303c1bad
+common-orange = Oranžová
+# en: 933bf21afdd55a0d2283845fed0e7bbdd1f5db49
+common-green = Zelená
+# en: 7d44bc449c2a26374800a503f10f3d8949505f40
+common-blue = Modrá
+# en: 32576f4fedc07f63020353af6a8aac66c4452c4c
+common-purple = Fialová
+# en: 3b4e294693563cc45de95b9db8b4abeabfac77db
+common-indigo = Indigová
+# en: 3526f607bcd4f51ad0bc05f814579a42c2c0ba57
+common-yellow = Žlutá
+# en: b3d97fd6dece388a968e367f3ac4b9e64d739f52
+draw-sky = Nebeská
+# en: 54076359fdc7f1f0e000b9ae15b96f8b09866acb
+draw-pink = Růžová
+# en: 168cbb2ea52b9e34d271accecfa7d7951e948a99
+draw-clear = průhledná
+# en: b1985e387405e4d4afb40d5dac9b2656f5d6f770
+draw-shapes = Tvary
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+draw-more = Další
+# en: 34f9968677e8b728f4405bf338fba32c66bd2a77
+draw-icon = Ikona…
+# en: 64dd60fe1a049fe6db3eb1369dec2e42bf428e21
+draw-background = Pozadí
+# en: e1946387893c804aeadc93e5df5af3416cf1dc53
+draw-remove-background-tile = Odebrat pozadí
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+draw-color = Barva
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+draw-arrange = Uspořádat
+# en: 8c4e184c7224521ecdb958ef6eb40a05b5171f9a
+draw-no-fill = Bez výplně
+# en: 7adb6736cf2c9ae017b128f98738ffbae0e58655
+draw-fill = Výplň
+# en: 1f65ed95fba62cd5b74b58c2ca9ba63448117160
+draw-bring-to-front = Přenést dopředu
+# en: e259d4e19e695a41e2f10680f2e3f5693711382a
+draw-send-to-back = Přesunout dozadu
+# en: 972d57379db3e5be76d4ead709fef1ad71ff03d6
+common-duplicate = Duplikovat
+# en: 5301648dcf6b53cefc9ed52999aaa92d4603cae0
+common-edit = Upravit
+# en: f6fdbe48dc54dd86f63097a03bd24094dedd713a
+common-delete = Smazat
+# en: d7bc7e98ec7a8acfd61dabe29e1e9156adf86fb9
+draw-put-icon-on-this-shape = Umístit ikonu na tento tvar
+# en: 33bde816f0f7a53b8de67b8f8d6981f47e28159b
+draw-place-icon = Umístit ikonu
+# en: 4fc05f2763ba31e2d3be5f08e7d0bab5d5dcbf78
+common-zoom-in = Přiblížit
+# en: a4ae4b24a1f5369c2bff61abdbc221170e4b27d8
+common-zoom-out = Oddálit
+# same
+# en: e30eff925100b7c3e119ed678e39009e962455b0
+draw-alt = Alt
+# en: f978200b112084eef0c088e1d0075ad2fbca39cf
+draw-alt-text = Alternativní text
+# en: 5cb1c64554b7e1dc72e12360f2d04f33dc206b1d
+draw-alt-text-alt = Alternativní text: { $alt }
+# en: d039700b1af48db561cd71c056aed2737e8fae32
+draw-add-alt-text-describe-this = Přidat alternativní text: popište kresbu pro lidi, kteří ji nevidí
+# en: 676f1e162fc4f58007821f7c1a55b893e9a04715
+draw-what-does-this-drawing-show = Co tato kresba zobrazuje?
+# en: c8636572fb4b9e79bae4c9fef82fc8109961c471
+draw-diagram-of = Diagram…
+# en: 5a33f2e7e84274a5291191ca3105e62d897eee0e
+draw-read-aloud-to-people-who = Předčítá se lidem, kteří kresbu nevidí, a zůstává s ní všude, kam se vloží nebo stáhne.
+# en: 988c63b77eade4f718f9d469cb36e35bff976839
+draw-describe-from-shapes = Vytvořit z tvarů
+# en: ac302ae45938c985822f097507602d624128f1d0
+draw-tap-or-drag-to-paint = Klepnutím nebo tažením malujte; šipky posouvají, Enter maluje.
+# en: ea263dc45b04f2755ac61a51deecc96ade3fb6a9
+draw-tap-each-corner-tap-first = Klepněte na každý roh; tvar uzavřete opětovným klepnutím na první roh nebo klávesou Enter.
+# en: ccdc55c46a79ea604962ddda9cc010311bdca4fe
+draw-drag-to-draw-end-where = Kreslete tažením; skončete tam, kde jste začali, a tvar se uzavře.
+# en: ef5a6074bd843b506d359711212e8236802d80c4
+draw-press-on-one-shape-and-let-go-on-another = Stiskněte na jednom tvaru a pusťte na jiném.
+# en: 1005cc8c1dafc1f9eb422bf2ac68290b492fdfd1
+draw-now-other-shape-tap-it = Teď druhý tvar: klepněte na něj, nebo ho vyberte šipkami a stiskněte Enter.
+# en: e3686f1c55ec91e31825e1d9510abf592d80b08a
+draw-drag-to-move-them-together = Tažením je přesunete společně. Shift+klepnutí přidá nebo odebere tvar.
+# en: eb36764c60ec7a17dd6ac3ec7dbbd22ee401778e
+draw-press-on-one-shape-and = Stiskněte na jednom tvaru a pusťte na jiném
+# en: 199f4e86afea4f2d42eb40b63ce8599168575e06
+draw-tap-where-icon-goes = Klepněte tam, kam má ikona přijít.
+# en: 86da5e24511bad8c1cace935e830c0625b04b607
+draw-drag-on-canvas-to-draw = Nakreslete tvar tažením po plátně, nebo ho umístěte klepnutím.
+# en: a5742851f0f81d3bdcf184cb2a164390f3e989bb
+draw-eraser = Guma
+# en: 5136ae1b5bfe9175a6ed64915e648bdc240443a7
+draw-pencil = Tužka
+# en: d60e52fb8066ebf1bf1329750c068e7042c783fd
+draw-clear-grid = Vymazat mřížku
+# en: 45ecea7c16e725c14cfec68f5b12d1545f222a73
+draw-use-as-background = Použít jako pozadí
+# en: 507f52dfd67fb731677bb9ae6971f9b5e891bc84
+draw-grid-is-now-background-download = Mřížka je teď pozadím. Stáhněte ji jako dlaždici, nebo ji použijte na jakékoli stránce pomocí tile:.
+# en: 209a1a74ee8eec09b861bc34e5ddb08a1357a364
+draw-pixel-grid-n-by-n = Pixelová mřížka { $n } × { $n }. Šipky posouvají; Enter maluje aktuální barvou.
+# en: a9deda2292f9b3c9a827e2aa71e0da6b4db9f16e
+draw-row-y-column-x-ink = Řádek { $y }, sloupec { $x }: { $ink }
+# en: d316afce8845f59e541c981d07d81bab22858d00
+draw-as-repeating-background = Jako opakované pozadí
+# en: 27bb3dadbebca64cec249a9811a07cd3ea25a520
+draw-dashed-line = Čárkovaná čára
+# en: 8953b1fb5c8eeda2158dfd09bde1a766d4b9079d
+draw-dotted-line = Tečkovaná čára
+# en: 6597b9e38708468a6ada223bbd324b34dd9b8d23
+common-edit-words = Upravit text
+# en: 73a03229ad334f953ab9119481b53f881218d015
+draw-extra-large-text = Velmi velký text
+# en: a489f3e9ff96e710da6f0dad589e2e4f58ba2dde
+draw-gray-fill = Šedá výplň
+# same
+# en: d160e0986aca4714714a16f29ec605af90be704d
+draw-l = L
+# en: d7f442ef62cb3d9ac929d5c992b5daf0ca7721d3
+draw-large-text = Velký text
+# same
+# en: c63ae6dd4fc9f9dda66970e827d13f7c73fe841c
+draw-m = M
+# en: 3142905be6683e711043cf1317f0beb5a495ee4b
+draw-medium-text = Střední text
+# same
+# en: 02aa629c8b16cd17a44f3a0efec2feed43937642
+draw-s = S
+# en: 11cc69c6f994eeb6dd90a55a7ce3bbc682544f87
+draw-small-text = Malý text
+# en: 6e9a379022a3fda2be5039485a0a092130c73f70
+draw-solid-fill = Plná výplň
+# en: dcfb9c041348e0d62c058f37225ad2185472edc8
+draw-solid-line = Plná čára
+# en: b233a397b799e80f21b88a34ae7e30af0528d1c1
+draw-shape-in-hand = Vybraný tvar
+# en: 6be4ddf808de37e8c50aae4f621dd09b03f5a4e6
+draw-words-of-shape = Text tvaru
+# en: 1737205dd1aad709dc2209b2e892ffb8c4de0fc8
+draw-type-words-enter-is-done = Napište text. Enter dokončí, Shift+Enter přidá řádek, Escape zruší.
+# same
+# en: a2f9d0d16d02a20ef369e6029d9e5929c3d70d3e
+draw-xl = XL
+# en: aba6eb7da15924b741fdff98ff19be9915cd84f1
+draw-drag-to-move-corner-handle = Tažením přesunete. Rohový úchyt mění velikost, kulatý otáčí. Enter nebo dvojité klepnutí upraví text.
+# en: 9cacab39109399036915a6b67336853e622472cd
+draw-drawing-canvas-v-selects-r = Kreslicí plátno. V vybírá; R, E, D, L, A, T kreslí; šipky posouvají; [ a ] otáčejí; Enter upraví text; Delete maže.
+# en: 4421c5912fa5d727f23883b0a69028e195e3717b
+draw-tap-shape-to-select-it = Klepnutím vyberete tvar, tažením kolem jich vyberete víc. Ke kreslení zvolte nástroj.
+# en: 6f72f3cd1255e9bb344a1f9adb5fc64770f07cd5
+draw-rotate-left = Otočit doleva
+# en: b75f23d1d0e44603289911e22ad5efd66157913a
+draw-rotate-right = Otočit doprava
+# en: 4e41a56fa9e8996a27760c0b9c78c126b0892d19
+draw-pixels-n-n = Pixely { $n }×{ $n }
+# en: 6469ebd3a4fdb9e64f402eed612d2bfc0e0bf746
+draw-align-center = Zarovnání: na střed
+# en: b25d3dd496584e2c6258aa9c77cc555dfd5988a4
+draw-align-left = Zarovnání: doleva
+# en: e65f83bdf0bfbca6e0efd3f75baa155ab6652113
+draw-align-right = Zarovnání: doprava
+
+## the Animator
+
+# en: a6b8b600c27ce95ddcf867cfc503564c89fe816a
+anim-animation = animace
+# en: ec026663a7e4c23dd850c7f5a96deef71bf8bb81
+anim-lift-off = Start
+# en: 5d15aaf0784e98385ffc925f574edbf1a0657292
+anim-rocket-climbs-away-with-its = Raketa stoupá i se svým stínem a text se zvedá: dva tvary, každý se dvěma klíčovými snímky.
+# en: 1cc22feeb4a82e33a9fd435fbf7c4a927a0408e1
+anim-bouncing-ball = Skákající míček
+# en: 567b2c86aa06b4d0133474a39dc6545196754a25
+anim-ball-falls-faster-and-faster = Míček padá na zem stále rychleji a stín pod ním roste; přehráváno tam a zpět skáče donekonečna.
+# en: 7296aa4a483797a1a82ec05a4598688ca056cd36
+anim-loading-spinner = Indikátor načítání
+# en: ccf7f6eb9188fe228da413a1aaf39c5ee4994346
+anim-eight-dots-in-ring-each = Osm teček v kruhu, každá se postupně zvětší, takže světlý bod obíhá, zatímco se stránka ukládá.
+# en: 691f884e182237907640c6964bda657a5ffec1c0
+anim-title-card = Úvodní titulek
+# en: 56d07df6f27b468d9e3456707110962e1da029c6
+anim-red-curtains-part-on-opening = Červená opona se o premiéře rozestoupí a vystoupí název festivalu: přehrává se jednou a zůstane na titulku.
+# en: 1383ce3b8f642f2c5946975ca61e868e4a504819
+anim-present-hops-stars-and-hearts = Dárek poskakuje, hvězdy a srdíčka se kolem něj houpou a přání září duhovými písmeny.
+# en: fad7f01d931894b10da998319cdc82f1a7d7e4dc
+anim-quick-standup = Rychlý stand-up
+# en: 79d688c0e9e1f3c402c3d6bedae252cfdd0b27aa
+anim-meme-with-caption-above-and = Mem s popiskem nahoře a dole a mezi nimi hodiny, které se točí a kývají.
+# en: 7e9b34abf6e91127f94374508015ad795c91268b
+anim-build-is-green = Build je zelený
+# en: 2015347d0927e36755702bf7ae8677fa8d565545
+anim-meme-in-two-lines-of = Mem na dva řádky písmem Impact a trofej, která přilétne s otočkou, přistane a zazáří.
+# en: 98eb193445404588fd801a26b8383def925748ab
+anim-flash-card = Kartička
+# en: 864aea3fc448ba5b87612d5e8c4c6dafde49b09a
+anim-card-shows-spanish-word-turns = Kartička ukazuje španělské slovo, otočí se a ukáže anglické, a zase zpět: otočení kolem svislé osy.
+# en: 23015d1cbacca964e41f5cbb0021ed050964a9ed
+anim-weather-this-week = Počasí na tento týden
+# en: 8dc082991f9eea4f537ecd34d66858c28b08bcb6
+anim-four-days-of-weather-in = Čtyři dny počasí v Lisabonu, každá ikona živá: slunce se točí, mrak pluje, blesk škubne.
+# en: b8224dd56d927c2c68b1498f39b7a2ed20f88c57
+anim-new-year-countdown = Novoroční odpočet
+# en: 6b46f602f1762ee9ef676cfb3d455fba6a9a07df
+anim-three-two-one-second-each = Tři, dva, jedna, každé na sekundu, a pak přijde nový rok v duhových písmenech: přehrává se jednou a zůstane na přání.
+# en: e004a532912502de514d6c1801dcc60517d6007a
+anim-flight-path = Trasa letu
+# en: 69049056a83981f31dea9f7350b7356570e735b3
+anim-plane-crosses-dotted-route-from = Letadlo přelétá tečkovanou trasu z New Yorku do Lisabonu, za letu stoupá, nad ním časy letu.
+# en: 7de4868fea7340b1b7e0779ba2e81218c703ab57
+anim-neon-sign = Neonový nápis
+# en: c0cba8072586f9c04d65da0f16b714c865f261e1
+anim-cafes-sign-at-night-name = Nápis kavárny v noci: název bliká, pod ním vynikne otevírací doba a hrnek září a pulzuje.
+# en: fadf71c7ea92e6416fd6d89969f8e78a115cd3c1
+anim-sunrise = Východ slunce
+# en: 672c99d7a4f36fb3de226944eb862e3c9faa5663
+anim-sun-comes-up-from-behind = Slunce vychází zpoza kopců a přichází ráno: hloubka, velikost a obrys města kreslený perem.
+# en: dc6828c6d02be5a4b4480bdf9e7f606c74b5ffd1
+anim-animated-gif = Animovaný GIF
+# same
+# en: c81fe6cce809d8d3f0bacf4a00e1c62251061d39
+anim-video-webm = Video (WebM)
+# en: e643c3f72a4f8b13abefb3c30793c8dbb2e124d4
+anim-animated-svg = Animované SVG
+# en: 3b906156eac7b4b957d3a83ab79a3846fa2c900f
+anim-empty-stage = Prázdná scéna
+# same
+# en: 64fe85d796d8c2eda594dbc0b7b3452a4a2c444b
+anim-3d = 3D
+# en: fe12532bd63a2e75713ec69be11e92d48e9db3c8
+anim-add-key-here = Přidat klíčový snímek
+# en: 900aa998d3550d438fc20a414d3938fc3a1630ab
+anim-blur = Rozostření
+# en: df0e298e356261439795d0d435ce0ce576604c65
+anim-depth = Hloubka
+# en: 8f25a859269ca51039632dd6bba28fb061cfb8d4
+anim-effects = Efekty
+# en: b10a3addcfc5d7372c3a6101402e1f910da21188
+anim-frame-n-s-s = Snímek { $n }, { $s } s
+# same
+# en: 62036a7016ec20273ff717698fbad321c4ff002b
+anim-impact = Impact
+# en: 4c0a5de85ac9512b6a503ba785c3f369b5cfbda2
+anim-key-at-s-s = Klíčový snímek v { $s } s
+# en: 74adc5789ce92de7bbb5e3d84a287a1ce6d3e7f5
+anim-mirror = Zrcadlit
+# en: a7b93d2128e820f861fc8dfccd9f5521e89ad21f
+anim-mode = Režim
+# en: 987e5e1f455e03766d3ef3740947f4db46336d53
+anim-moments = Klíčové snímky
+# en: 76cdb950721642b6b8596d36d5a39f7705028b99
+anim-move = Pohyb
+# same
+# en: 00706b5e9ede7f2fb6145370efd20ef72969df11
+anim-neon = Neon
+# en: 781961bc81c25697841ecce5d4d9dad9f6b261c6
+anim-pause = Pozastavit
+# en: 5d12bd53552cafc41ca6146c04870df2e1574e13
+anim-play = Přehrát
+# en: fa968bd1155bd76231814d479bf070ed96cca9bb
+anim-pixel-art-is-made-in = Pixel art se tvoří v Kreslení; Animace pohybuje tvary.
+# en: b4a9395d25398654fd5d000e4b82a1d8273339bd
+anim-rainbow = Duha
+# en: 3d5096b70833fdae355f1ffcf32faf2066123467
+anim-remove-this-key = Odebrat klíčový snímek
+# en: aa0e7e86b7aa21e9851b9db8b752998918d2b608
+anim-shadow = Stín
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+common-size = Velikost
+# en: 4a6c11ab8104f8bcbb26155a8f68688d181f8a4b
+anim-spin = Rotace
+# en: 598549d7818087a7d04d49a7b9c00979c8a35c96
+anim-stage-alt-arrow-keys-move = Scéna: { $alt }. Šipky posouvají vybraný tvar (nebo čas). Čárka a tečka krokují po snímcích. Mezerník přehrává. K přidá klíčový snímek.
+# en: a4277f79218220e03e7d4ebb5b1417cbdff137dc
+anim-shapes-in-hand = Vybrané tvary
+# en: 6c82e6dd86807ee3db07e3c82bec1ae1ce00b08b
+anim-time = Čas
+# en: 4ad8d1291a5b6b81cd03b1408570e1aae781c074
+anim-wobble = Kývání
+# en: ac906b0770d1cc5e8330907f0063ba444eb3cf5b
+anim-now-s-of-all-s = { $now } s z { $all } s
+# en: c7f73bb54d928922c3838bb789ee9fb8a5b1eb37
+anim-settings = Nastavení
+# en: 89798935dfbced66a46a24ee534e23bbf5281faf
+anim-this-frame = Aktuální snímek
+# en: cac09d8898c2435fb48b3b387ff152da7929eab8
+anim-duplicate-this-frame = Duplikovat tento snímek
+# en: 885c46b03eaf682f7c9534f7791ddfc3da84cd6f
+anim-frame-earlier = O snímek dřív
+# en: 2c3d7664e236cb8254795d8ffd3761741ccfff7d
+anim-frame-later = O snímek později
+# en: bb4f3c806dbc9e6d5247da5b492939d83c90cf2b
+anim-delete-this-frame = Smazat tento snímek
+# en: 406ce96669c44a0f4b79e02af1464b6aa7fbf232
+anim-draw-shapes-move-sets-them = Nakreslete tvary a pak je rozpohybujte nástrojem Pohyb.
+# en: b4d477d39704ecbf21ca422aeebffbad5a519fbb
+anim-nothing-here-yet-draw-something = Zatím tu nic není: nejprve něco nakreslete.
+# en: 00f1eed948284854e29d59b2de928756b7f69388
+anim-tap-shape-then-drag-it = Klepněte na tvar a přetáhněte ho, kam má jít.
+# en: e4cabeb67c10b273fc4a1cfba538ac893c850f68
+anim-drag-it-to-where-it = Přetáhněte ho tam, kde má být v čase { $s } s.
+# en: b0d1915925616cc03de525611bfe58839cf5fdff
+anim-anything-from-drawing-tool-moving = Cokoli z Kreslení v pohybu: poloha, hloubka, velikost, rotace a otočení v čase, s efekty pro memy.
+# en: 739720909d046c563acd15a980c916ae9b0a75f7
+anim-back-and-forth = Tam a zpět
+# en: 7753216f948c789b0cbd5cfb16d1f50c1717383b
+anim-forward-then-back = Dopředu, pak zpět
+# en: e3e7a3833d19706ebf33b2c3baf8e05deeed7bca
+anim-frames = Snímky
+# en: 0d0b09dfb5d45add0e2f90ec8b193d96ace76d0c
+anim-frames-second = Snímků za sekundu
+# en: 3570d228949889218e4c7fdb4ad8c942753530a1
+anim-how-large-shape-is-drawn = Jak velký se tvar vykreslí: 1× znamená tak, jak je nakreslený.
+# en: c028f533678015b6ac2e606a9cafef7e050b11aa
+anim-length-speed-and-repeat = Délka, rychlost a opakování
+# en: 72f516ede84adba7283e1f7f5fd8eb787c7d33b0
+anim-loop-forever = Opakovat donekonečna
+# en: 41b5b25a66d56fd91f645cbe6f83603567c3c480
+anim-play-once = Přehrát jednou
+# en: 368e8081b781aac177fd07c2415b694b1f878911
+anim-turn = Otočení
+# en: b2343125992a36aa775f5740930f717a0d1a76d6
+anim-turns-shape-about-its-upright = Otáčí tvar kolem svislé osy jako kartu: při 90° je vidět hrana, nad 90° zrcadlově.
+# en: dbe0717b0567202674ba26238e862ff18b3ffbbc
+anim-turns-shape-around-in-plane = Otáčí tvar v rovině scény jako kolo.
+# en: df7db1873937e8acd60c26ebf93191ad27b738e6
+anim-which-shape-is-in-front = Který tvar je vpředu: bližší tvar se kreslí přes vzdálenější a vzdálený je trochu tmavší. Hloubka nikdy nemění velikost.
+# en: 2931befb0fbc6bdabcff5b420bf41435e4315548
+anim-n-times = { $n }×
+# same
+# en: 4a84fdfdafe66c2c85e3e7d7c434de987984470f
+anim-s-s = { $s } s
+# en: b78baea4121d1dfde75020adb28737da7ea84e59
+anim-frame-back-frame-on = Předchozí nebo další snímek
+# en: ad3441e7c85b25bc4c7f46fd051345a6ba241e58
+anim-nudge-shapes-in-hand-with = Posunout vybrané tvary, nebo o jeden snímek
+# en: fe13ca0956192777b5060b354cf8e5dc5553c328
+anim-play-or-pause = Přehrát nebo pozastavit
+# en: d3b310dc90b3cc480984236a80101888836acfe9
+anim-first-frame-last = První nebo poslední snímek
+
+## the Outliner
+
+# en: e8fb468f67bca1564ff499175d1b146c6ccd5d3a
+outline-named-label = , s popiskem „{ $label }“
+# en: 02d7116f49a426f4a9dba7a6582ae90478795f7d
+outline-book = Kniha
+# en: 8f9c05748f1616a4649174a8917da3ee5f3217e5
+outline-decision = Rozhodnutí
+# en: c35876d5fcc88c6a4c142c7c0e391dda3f92ca08
+common-talk = Přednáška
+# en: 69d33e95f4f69c18d9591a8529f59a6703fc1f85
+outline-empty-outline = Prázdná osnova
+# en: b972f73739624a697a0aa9bdde4289bafc5b6e4b
+outline-outliner-ideas-under-ideas-folded = Osnovy: myšlenky pod myšlenkami, sbalené a rozbalené, přesouvané a propojené; stejný strom, který čte prezentace nebo myšlenková mapa.
+# en: 3d47762769e98192ca611ea7fce028e70e16f174
+outline-arrow-from-from-to-to = Šipka z „{ $from }“ do „{ $to }“
+# en: 081c7d75d7a6b1052f5643338773de8ea68de0dd
+outline-arrows-both-ways = Šipky oběma směry
+# en: 1e1c0cc8db067d827d10382e4329a748d2e3b54d
+outline-as-page = Jako stránka
+# en: 16b6e0c696afc500fe76af1de5165a0563e80afc
+common-calculator = Kalkulačka
+# en: adab5090ac6a1b7b5420faac7be86c41721ba27c
+common-calendar = Kalendář
+# en: ab732cac31bba434b0b59309a30ce46956dc3d54
+outline-cancel-connecting = Zrušit propojování
+# en: 5301648dcf6b53cefc9ed52999aaa92d4603cae0
+outline-change-it = Upravit
+# en: 1ed0b58d18ef647be5de11840bb929ecc8e36446
+common-chosen-items = Vybrané položky
+# en: b65463cb6a42a17de514acc4659f7fd331e0876a
+outline-connect = Propojit
+# en: f2ea879cf86d5519e3459e15ee70080a4a1306ab
+outline-connect-from-words = Propojit z „{ $words }“
+# en: abfb16b3d00afef63f7ed53ad9ababbf2328b5d9
+outline-connect-from-to-to = Propojit „{ $from }“ s „{ $to }“
+# en: 378e916868a3e40a71abc67a748f7faacc94be85
+outline-connection-from-from-to-to = Spojnice z „{ $from }“ do „{ $to }“
+# en: 8f3509b64e0ea82c53329cb49a7756bd1ced3566
+common-connections = Spojnice
+# en: af74f7c5362aaee985bf8cda3dd75fc80751ce51
+common-copy = Kopírovat
+# en: ba97113463234ae7bc314eae6a172572b35b1b71
+common-presentation-builder = Prezentace
+# en: 20dcb3b3184067197035f08a5a3955d51fcd94a3
+common-diagram-maker = Diagramy
+# en: 0d84b3e5992959bf9adbeef94468228a5827605f
+common-drag-to-move = Přetažením přesunete
+# en: 52db9dc3ff903f6d241a91adcbd83848467106c2
+outline-draw-as-mind-map = Nakreslit jako myšlenkovou mapu
+# en: d95a2ad1202ca3e58d94c9782bdcb1e904afe76f
+outline-draw-as-swimlanes = Nakreslit jako plavecké dráhy
+# en: 03683dee41f9db7fad6f8d06c6c6bd776b528ba0
+outline-draw-as-network = Nakreslit jako síť
+# en: c01d65d48941d40cf0e4bad6bc84c525d99421da
+outline-draw-as-org-chart = Nakreslit jako organigram
+# en: 3159fe421b3221381b3c778dc1c3c26e4540be37
+outline-empty = Prázdné
+# en: 4a66d1480779180159cc25c1c5aa9d760467c6a7
+outline-everything = Vše
+# en: 9cf188d3a6779d63b36b10275b0228ae22ec97d6
+outline-fold = Sbalit
+# en: ec898362fe9593764e822dd17c78f1f972c20d90
+outline-fold-all = Sbalit vše
+# en: ecdda59aea5ee67d7d854c969ccf7f4f4b4a4c54
+outline-item = Položka
+# en: 6f8c7dbc09548197b5d210f514dda19a015102b2
+outline-item-n = Položka { $n }
+# en: 120ee44bec923665b04dc825b0307fe159232ce9
+outline-kind-of-line = Styl čáry
+# en: 789062517bc27b8cb5c78b1e88041e5bef69b507
+common-launch-plan = Plán uvedení na trh
+# en: 72eee0aaa10010ae7d362761115dfd7e064dd4d4
+outline-line-from-from-to-to = Čára z „{ $from }“ do „{ $to }“
+# en: 2859ccc92143006360893c2a9cb1aaaa13b3928f
+outline-line-named-label-change-it = Čára s popiskem „{ $label }“: upravit
+# en: 52d55422c1936db72f18f5b9e960c2719a3560d7
+common-animator = Animace
+# en: 260ff8ae7182fc851337b6b2fdb25f8cac2b8d47
+common-move-down = Posunout dolů
+# en: 8a58f7b7ea514cbdf9bb23a231ad4d03f0cd0ca7
+outline-move-this-item-drag-it = Přesunout tuto položku: přetáhněte ji na jinou
+# en: b4f57cd0cd5c7d88461c1718646713dea47a36c9
+common-move-up = Posunout nahoru
+# en: 5b2d4bd98ab95d9eae0b3c956cbf98aefe9d7793
+outline-name-of-line = Popisek čáry
+# en: 3aea913567c437a81d3c153ce49d321f64099651
+outline-numbered = Číslované
+# en: 89db2d16f087d4e687143e9a0071f77af473f9d8
+outline-opml-for-outliners = OPML (pro editory osnov)
+# en: b22f39c9558f672318bf617175bf3daaa236c71f
+common-open-in-new-tab = Otevřít na nové kartě
+# en: cdd6290b6b2860663a3ff7c60cbe70af640e9c39
+common-outline = Osnova
+# en: d7f6278b9a3a511b82633cbd63a4e86e91bab2d1
+outline-outliner = Osnovy
+# en: e57362d579b61ac9d08f5012ee0adf6fde22a855
+outline-outline-lowercase = osnova
+# en: db2483000d154ca9fd74d41fc4e063a4b28faa87
+common-paste = Vložit
+# en: e45795fb6033ae4ecc1e2e3610273fce71a317d7
+outline-plain-line = Prostá čára
+# en: 9580fcbce0c31ceaa47eb583e5f7ce637fdc8a0a
+outline-plain-text = Prostý text
+# en: 67ea25b11508ee37fa6c09bc9d3a1d6aa9a30f96
+common-show-as-slides = Zobrazit jako snímky
+# en: 59df6d7de818cdbeb08aa7f083aff96c1bccd1f5
+outline-show-as-outline = Zobrazit jako osnovu
+# en: b306a7c32ba84dd4adea8612dccc99c15065eb53
+outline-take-away-connection-from-from = Odebrat spojnici z „{ $from }“ do „{ $to }“
+# en: e963907dac5cd5c017869b4c96c18021c9bd058b
+outline-take-it-away = Odebrat
+# en: e92aab82fce62899699581b5597abdda8175f2dd
+outline-statuses = Stavy
+# en: bae7d5be70820ed56467bd9a63744e23b47bd711
+outline-status = Stav
+# en: c206561903295f2cf5944906fdfc55f1e8a5d45b
+outline-no-status = Bez stavu
+# en: 1bcdd54c54c2bbd162c6353f5157804ce2270af5
+outline-status-status-tap-for-next = { $status }. Klepnutím změníte stav
+# en: 4c1aeebc433bcb8eb4b05434619ea3136b785ea8
+outline-due-date = Termín
+# en: bfe11361dd8dc7cc66f5cd6f33d394a95c71c96c
+outline-due-date-ellipsis = Termín…
+# en: 1cfca97d4ac1000c67f7b345992a5b58b3dac4b0
+outline-due-date-change-it = Termín { $date }. Klepnutím změníte
+# en: 6cf55f3558276e2eefff5dd41ec206dc9780bebf
+outline-remove-due-date = Odebrat termín
+# en: 891e9d6d47f1bacfcba2dca1b282afcbcd25d94d
+outline-agenda = Program
+# en: aa73cdd3260a16a41d572c06ee0da42cb4b85286
+outline-by-status = Podle stavu
+# en: 0e719dcbe720c315d66c977072f10251b56bd994
+outline-nothing-to-do-yet = Zatím není co dělat. Zobrazí se zde položky s úkolem, stavem nebo termínem.
+# en: 064c87e25e9cca38db987bafd98c9fc9b3003456
+outline-line-to-parent = Čára k „{ $parent }“
+# en: 99fec066e5bc2f5acc70261b4b5dd4b171fb491a
+outline-arrow-to-parent-item = Šipka k „{ $parent }“
+# en: e37f9b066587aa06d9d2f6df504727599d9f5e4a
+outline-arrow-from-parent-item = Šipka z „{ $parent }“
+# en: 27228d1a3266064e49da7e3949d339b08473e294
+outline-edit-statuses = Upravit stavy…
+# en: 70dfe3298343e43d0c29f07274084a4ce961dd7a
+outline-add-status = Přidat stav
+# en: 4f9beff18cc6852b012093ba97421788466bb3bf
+outline-gray = Šedá
+# en: 23376bab580fd3f3d521c66a65a03e7753da54cc
+outline-last-status-means-done = Poslední stav znamená hotovo. Úkoly s tímto stavem se označí jako hotové.
+# en: 7312a31a2c880f2d456663b6f91ad6da980b3a5e
+outline-take-connection-away = Odebrat spojnici
+# en: 656e5c87ae5cd391807e13c85fb32635c2d441c2
+outline-tap-item-to-connect-from = Klepněte na položku, ze které chcete propojit.
+# en: 7a717eefe223e502e86655b5bf8eb999b867a9dc
+outline-tap-item-to-connect-words = Klepněte na položku, se kterou chcete propojit „{ $words }“.
+# en: 6ca2aebe7601f4f49f7f7df1ac23a0ac4a39abbc
+outline-question-options-under-it-and = Otázka, možnosti pod ní a u každé, co mluví pro a co proti.
+# en: da74cb6baba7a464fd8881af861a8c8d7952aff9
+common-trip-planner = Plánovač cest
+# en: 09ae5dce4d22019190e52d1611d1544becf36489
+outline-twenty-minutes-in-three-parts = Dvacet minut ve třech částech: problém, nápad, co znamená; při zobrazení jako prezentace jeden snímek na položku nejvyšší úrovně.
+# en: 2af9d498f852995329b0033573277dce32d09ba0
+outline-unfold-all = Rozbalit vše
+# en: f5857a77d395db75bc57c2c76b92dc8fa4773053
+outline-unfold-n-inside = Rozbalit ({ $n ->
+        [one] { $n } položka
+        [few] { $n } položky
+        [many] { $n } položky
+       *[other] { $n } položek
+    })
+# en: 621521f9a8788695ec292cbec54d2792cfdf0a7d
+common-untitled = Bez názvu
+# en: 1e65f823e3600c2c4cec7aff6db37af296fca073
+outline-view-as = Zobrazit jako
+# en: 828c360c884f9246750461eea43fee4e42c6b52c
+outline-zoomed-in-on = Zaměřeno na
+# en: 38eca6735f66d186c0bd9c549873e774551dc35f
+outline-a-plain-line = prostá čára
+# en: 884abd948f43aba4e5851b71a20e97aed7a6c96e
+outline-arrow-from-parent = šipka z nadřazené položky
+# en: b1efb9ef91ffdf7d42595fb81fb8b74184a5efbc
+outline-arrow-to-parent = šipka k nadřazené položce
+# en: 54406ea0a263efcf4d3204fff2200f7f4d982c90
+outline-arrows-both-ways-lowercase = šipky oběma směry
+# en: 0048342aeabb8b2918689354650579bb2108a957
+outline-e-g-owns-feeds-reports = např. vlastní, zásobuje, podléhá
+# en: e7292866259d82c2071011b0e5de8b80407998e7
+outline-item-above = položka nad
+# en: 973c239ffbd8d0522cea9cfa9e2664d2a96a2e01
+outline-this-item = tato položka
+# en: 5c3a8ec4fdc8ab96e7ef9f3a0739b0639c6ca926
+outline-company = Firma
+# en: 8a7edf5c70300a3c146de3a15b534939e72226da
+outline-decision-tree = Rozhodovací strom
+# en: c59b4e8c614eaaf02a0ac81499bc50947192118e
+outline-family = Rodina
+# en: 3ac1f9e665cb59f3a08ee0fba150dbbf4aab85a8
+outline-five-minute-retirement-toast-opening = Pětiminutový přípitek na rozloučenou s kolegou do důchodu: úvod, tři historky, přípitek, u každé části čas.
+# en: 9ed550a11b44d369413c1b004a5008d3c127a6c1
+outline-novel = Román
+# en: 35c9710d58daeb1aebb2143cfaeda278f0f67311
+outline-product-launch-product-marketing-and = Uvedení produktu: produkt, marketing a podpora pod ním, se spojnicemi mezi větvemi.
+# en: 79fd5c646ff9b077d10357db663c9b7d59acb64f
+outline-research-plan = Plán výzkumu
+# en: 6a1ae380627dbc8fe79ff6a208c76b89d230979e
+outline-speech = Projev
+# en: f081caaa6b5cd7b0858a4a87cc6f81bdb215fd30
+outline-syllabus = Sylabus
+# en: 5b163ae0d9a3fd9b5ab6a8b6c27374091ceb25de
+outline-ten-week-course-when-and = Desetitýdenní kurz: kdy a kde, každý týden očíslované téma, jak se hodnotí a co číst.
+# en: 9cea5f42a5742d9eef722836a7a7b59c6a5c0c5a
+outline-thesis-two-arguments-with-their = Teze, dva argumenty s důkazy, námitka a odpověď na ni a závěr.
+# en: e5f2a2c3f76b55d5786f1c311773def62d6920f3
+outline-essay-plan = Osnova eseje
+# en: d926d538e1be8112e81292507985514feac5e4c4
+outline-draw-as-family-tree = Nakreslit jako rodokmen
+# en: bfef6f97dfb8178f726a96b8861bc2536e8c6fb4
+outline-five-days-in-lisbon-packed = Pět dní v Lisabonu, sbaleno podle kategorií, s tím, co udělat, než zavřete dveře.
+# en: 987acdf86bb6a373c995aa374c004bb21bf2e576
+outline-indoors-or-out-for-saturday = Sobotní trh uvnitř, nebo venku: odpovědi na každou otázku na jejích řádcích, ano a ne.
+# en: 61390a6b5d7d9268827d91b4a818c6a5fbe2011c
+outline-no-internet-at-home-question = Doma nejde internet: na každém kroku otázka, ano nebo ne, až k telefonátu, který máte udělat.
+# en: b431e4b41d5021ff680bdee33aebda8738cec5b0
+outline-packing-list = Seznam věcí na cestu
+# en: 013532bb7e7d08afa22a3149f8e74b5ee4d9eaf5
+outline-parts-and-chapters-of-book = Části a kapitoly odborné knihy, pod každou kapitolou řádek s tím, co tvrdí.
+# en: 5f646cfc8f40ae2515c9d774ae5ad523f524b998
+outline-people-and-three-acts-of = Postavy a tři dějství kapitol, u každé co se v ní stane, propojené tam, kde postava kapitolu mění.
+# en: dbb00953c7a1565bffce71190cfb90220362c471
+outline-question-method-budget-that-adds = Otázka, metoda, rozpočet, který se sám sečte, harmonogram, rizika a literatura.
+# en: 57b065618d9af543d6fcc5085edd94aa723f8403
+outline-three-generations-and-next-each = Tři generace a ta další, u každého roky života, nakreslené z nabídky jako rodokmen.
+# en: 285ec850c11d78bac10f6bfa31b69a37f1b257c9
+outline-troubleshooting = Řešení potíží
+# en: c126bf3ee80a183d7c300cd69a01e39ab7dd8e53
+outline-who-works-for-whom-at = Kdo pro koho pracuje v pekárně s devíti lidmi, každý se svou rolí, nakreslené z nabídky jako organigram.
+# en: 0c6266451117f0382231513e4c30d38fb976086e
+outline-pdf-sections-and-bullets = PDF: oddíly a odrážky
+# en: 32897da2f696f1ddc73da9ef0575827530a80b1a
+outline-fold-unfold = Sbalit nebo rozbalit
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+outline-name-line = Popisek
+
+## the Presentation Builder
+
+# en: 44467d7b18daac8d8100b68ebc482fe0ee0ac9b6
+deck-choirs-winter-concert-welcome-both = Zimní koncert sboru: přivítání, obě poloviny, poznámky k hudbě, zpěváci a texty ke zpívání.
+# en: a816093d69f08b81c457d818e6d1bd72e0915b10
+deck-lesson = Lekce
+# en: e2d04797e440ee0933d032a29cfbfad5edbc99c7
+deck-lost-pet-poster-in-red = Červený plakát o ztracené kočce: jméno, jak vypadá, kde byla naposledy viděna, číslo, kam volat.
+# en: 4d44cafa1d032ca3ceda90fa9830717ea5cf8491
+deck-morning-workshop-schedule-checklist-of = Dopolední workshop: program, kontrolní seznam, co přinést, postup a kam dál.
+# en: 7dc13283809d7ed9c506873aee1486fd988cfe5c
+deck-pick-your-own-farm-what = Samosběr na farmě: co kdy roste, jak to funguje, ceny, stodola a jak ji najít.
+# en: b822b42bfed453711aed6a262083b2a7aef5cd89
+deck-pitch = Prezentace pro investory
+# en: a9964d2d4aae75e70e2e8dace25022b6679f25d7
+deck-product-in-sentence-what-it = Produkt v jedné větě, co umí, ceny v tabulce, data uvedení a kontakt pro tisk.
+# en: a46e6eb74ae783d7eb35ae76afc5ab984683886f
+deck-trivia-night-in-four-rounds = Kvízový večer ve čtyřech kolech, tabulka bodů a odpovědi na posledním snímku.
+# en: efebc637859160a6f694e66576eebb294de14712
+deck-residents-meeting-about-new-playground = Schůze obyvatel o novém hřišti: proč, co se navrhuje, rozpočet jako koláč, kdy a jak se vyjádřit.
+# en: 02e7a62fc65ed26cb0751706a5ea8f5783414eda
+deck-science-lesson-on-chalkboard-aims = Hodina přírodopisu na tabuli: cíle, co už žáci vědí, model, ověření, úkol; pod každým snímkem poznámky pro učitele.
+# en: f3a66c7b2a6ebda85ea74938fce4c397eae2a131
+deck-seed-pitch-in-eight-slides = Prezentace pro první investory v osmi snímcích: problém, produkt, trakce v grafu, byznys, tým, o co žádáte.
+# en: aab8da6eadee157bba3937e9dc00741cfe48b13f
+deck-bike-shops-quarter-for-its = Čtvrtletí cykloservisu pro partnery: tržby v grafu, úspěchy a nezdary, čísla, na kterých záleží, příští čtvrtletí.
+# en: d0fa5e5696edaf949dfe9e739a7a2eef0d433ae2
+deck-small-story-in-panels-about = Krátký příběh v okénkách o tom, jak půjčit něco sousedovi.
+# en: 6c1ff81a2445a9eab1616588060b483cd5b6cde8
+deck-twenty-minute-talk-with-speaker = Dvacetiminutová přednáška s poznámkami řečníka u každého snímku, grafem výsledků, poznámkou pod čarou a ponaučením.
+# en: 1a2fac58a0b80e771b6d2e526e7d3fee2cf6ef85
+deck-badges-for-conference-each-with = Jmenovky na konferenci, každá s rolí a odkud účastník je, ve vzhledu Oceán.
+# en: 7aa6a43fffd387b34fc7d06c7845de3f5bef745a
+deck-comic-umbrella = Komiks: deštník
+# en: 1796880ad702715de60aad7227c9bdca655f0fff
+deck-concert-program = Program koncertu
+# en: 3843bc86872f81764fe670a10bd1192b5a78018c
+deck-conference-badges = Jmenovky na konferenci
+# en: cae2fc32956e250bfadb1c6411ff593e325cf580
+deck-conference-talk = Přednáška na konferenci
+# en: 27fa527134938f2343573a9c4485c57bc7e6167e
+deck-farm-brochure = Skládačka o farmě
+# en: 6bd753630675cfdfe68c546580b14419bd8e80a4
+deck-lost-cat-poster = Plakát o ztracené kočce
+# en: dd7cf099a356a9e69908104ae2d8c2743ba41fb7
+deck-product-launch = Uvedení produktu
+# en: 68d708c4452b9eaca2d5d38e9d0a5848059fd138
+deck-quarterly-review = Čtvrtletní přehled
+# en: ca40a6181df561c65b71e9ebdf580ccae6b007b7
+deck-recipe-zine = Zin s recepty
+# en: 02bfd82260b75fe685e4e972cb9a3ae9b0a42f5f
+deck-seven-soups-for-cold-week = Sedm polévek na studený týden, jedna na stránku, v zinu složeném z jednoho listu.
+# en: 44b5c7f041391d8b41a8ba365b6f13522877b478
+deck-their-story-for-reception-from = Jejich příběh pro svatební hostinu, od seznámení po žádost o ruku, s časovou osou a poděkováním.
+# en: 2aaeb944a6b05f452d512dc7dd5220adeee294ea
+deck-town-hall-notice = Oznámení o veřejné schůzi
+# en: 14444c384d263fff25ba48b195abb55def791b75
+deck-trivia-night = Kvízový večer
+# en: 0377beb012ed13e1986227ef8915aeab709ad5d9
+deck-wedding-slideshow = Svatební promítání
+# en: f34f4184c545fd4fec60bbc441ead88d1f1fdd1b
+deck-workshop-agenda = Program workshopu
+# en: e4c8d951f1cc300d96873c7cfc850ad0f0ddaab4
+deck-presentation-lowercase = prezentace
+# en: 1e35470a39e5b3ddca4d3b585c9011db9b4c4dc6
+deck-slides = Snímky
+# en: 5075541433d31fb8cf207ced97577686ac3fe961
+deck-chosen-slides = Vybrané snímky
+# en: d7935967cfd3de8f11b33801800bece8d90cb55f
+deck-move-this-slide-drag-it = Přesunout tento snímek: přetáhněte ho na jiný
+# en: 19926fc5c47a7a39dd1435da06e3fc4c027458ea
+deck-slides-titles-bullets-two-columns = Snímky: nadpisy, odrážky, dva sloupce, velké ikony, jiné dokumenty na snímku; nebo zin, brožurka, skládačka, komiks, plakát či jmenovky k vytištění a složení.
+# en: 7509c5747e5db3dfa3373afc42eca9f5b27a8599
+deck-bullets = Odrážky
+# en: 8d8f0f25822179c33b917613ec2d022ef593c340
+deck-two-columns = Dva sloupce
+# en: 1d6bece457daf37f906239468dadfdfb619adb98
+deck-big-icon = Velká ikona
+# en: 5298d08bb7ae7d01f4efcdbb94ff03fc487fd11c
+deck-fade = Prolnutí
+# en: 38d13bda5c40afc32d629f81dec6c156cbea328e
+deck-cut = Střih
+# en: 38d13bda5c40afc32d629f81dec6c156cbea328e
+common-cut = Vyjmout
+# en: a5d5b46a7720824b51da4be0af97f5cfd1168cd0
+deck-slide = Posun
+# en: 9b3cbed5c490c07473546a88768ba29b787e9e52
+deck-zoom = Přiblížení
+# en: d4ff278598ebbd3f36cecf27e68c66de49d2f62f
+deck-zine = Zin
+# en: 8ef5c45547ec6440e6dde4870e3f92d6c08dfbaf
+deck-booklet = Brožurka
+# en: 80dceb58c1f9daca0ebaa066d80e670cfdf1123e
+deck-brochure = Skládačka
+# en: 5549c5222b1b1eb52e37ae3542dcc0f7cb9fd376
+deck-comic = Komiks
+# en: a33539ca77a6c42fd7a1e50aef1516b3a87d7c85
+deck-poster = Plakát
+# en: be13a787e958beeb3139d8e1b3ebc2b879732db2
+deck-name-badges = Jmenovky
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+deck-plain = Prostý
+# en: b6369ed60eb9bda1aa642868ddfb5053547f0206
+deck-boardroom = Zasedačka
+# en: 39973be20679a94e4c998a58c0f6c76daaf6cd11
+deck-ivory = Slonovina
+# en: 558287ddcc3557b09ec00ca17b3e4be7e6645858
+deck-midnight = Půlnoc
+# en: 220c98deb1482e5b5361b123b929ee8e4ac1e18d
+deck-graphite = Grafit
+# en: 79141e063e10bb80a7b799878f12312eb89fbafd
+deck-confetti = Konfety
+# en: 181bcd5760fd32163554c899301a30b2cd381cf4
+deck-sunset = Západ slunce
+# en: 76022a00a16b0482beec04274945ed192a931410
+deck-ocean = Oceán
+# en: 07a59415416c4f5915d5efbe6319ca69450f0a77
+deck-bubblegum = Žvýkačka
+# en: bc727a101b60bbc2b4f96365ecf1ee4bd1db685a
+deck-arcade = Retro hry
+# en: 5efe442a0ed9b1e51ec7e85696d66d6ac3db83a8
+deck-chalkboard = Tabule
+# en: 5f941ab65fbabe87f41cd73c9136f5a4c97087e8
+deck-fun = Zábava
+# en: 0bd48966c3fe51c025c34a472af7fac64b2292dc
+deck-themes-color = Barva motivu
+# en: 4e9f7a31eef4c69e0aacb643f6856372cd6e3247
+common-present = Prezentovat
+# en: 3c47e73f6a8bcb018bdbe91d9312e8e1777050f7
+deck-see-sheets-to-print = Rozvržení tisku
+# en: ca742a9ecf2f35a59704398ead009f1d8e554a0c
+deck-back-to-pages = Zpět na stránky
+# en: 442250df38e5e516ff1c2ce97d051b8997c7d976
+deck-headline = Titulek
+# en: 1cd715cdb2322da76e4ce7f490064782c83337b2
+deck-layout-layout = Rozvržení: { $layout }
+# en: e85e5488b4184d6cfb4c0aa36e169a271068ec0f
+common-look-theme = Vzhled: { $theme }
+# en: 896afdc59964bf4da2b261b6056d23286d186427
+deck-transition-transition = Přechod: { $transition }
+# en: 438dcf262325319835f0d0aefa8a4ecddaf49a16
+deck-format-format = Formát: { $format }
+# en: f16eadab2a72ff13044cc806dbcf2c117b32244f
+deck-printing = Tisk
+# en: d5939283a7a53a72f09e4f327bc22f2872b64257
+deck-one-sided = Jednostranně
+# en: 256dd8b8869a6c72f553a2905aef393f2b39df0d
+deck-fold-and-cut = Složit a rozstřihnout
+# en: 8cb849ee6e612fbad8641d053d8e66b2ba560a1b
+deck-two-sided = Oboustranně
+# en: b82a2c3204554a9c0a82b44aa7eb5f94916b1c13
+deck-cut-and-nest = Rozstřihnout a vložit do sebe
+# en: 6e19d7b7deffd2974f632ec3e697646de978130e
+deck-end-with-qr-code-of = Zakončit QR kódem této prezentace
+# en: 0c7dca360d478b76246b0ddf594aed2299af3ef2
+deck-move-slide-up = Posunout snímek nahoru
+# en: 8e87a8ca3749be93e307f172d62814c1b58865b4
+deck-move-slide-down = Posunout snímek dolů
+# en: 3a260e90c0d893d60ed227c10bfade84b5a2adef
+deck-delete-slide = Smazat snímek
+# en: e984a8f80b4d34ad2ca73e2a3a432a6a08a6db27
+deck-move-page-up = Posunout stránku nahoru
+# en: 21c3799bf3525e9642bab926aa4f81f07a5d8a0f
+deck-move-page-down = Posunout stránku dolů
+# en: 260b69625056e26e4029491cf672306054bf10a6
+deck-delete-page = Smazat stránku
+# en: fffd75e48f61364f8486681ac4213184abd2373f
+deck-bullets-slide = Snímek s odrážkami
+# en: 6e281f49affc0fc305e572fc6d08a6ca82a597a1
+deck-title-slide = Úvodní snímek
+# en: 8401be1cb1b1122b954639aeea6e348e2c709b23
+deck-two-column-slide = Snímek se dvěma sloupci
+# en: ecca8f3f7107aaa37ae2674734c101faac7e3e11
+deck-big-icon-slide = Snímek s velkou ikonou
+# en: fb06270f7c212baabc8749ffc36e49dc8f321548
+deck-page = Stránka
+# en: 31f820710f9d6c3e03e8b9e5996902c45a8816da
+deck-title-page = Titulní stránka
+# en: 9b0d34e9841a2c5fa15e4c9e68c01f338dc34930
+deck-two-column-page = Stránka se dvěma sloupci
+# en: cfdc49e689f75ddfc0372d83f7c9a396b6616dd8
+deck-big-icon-page = Stránka s velkou ikonou
+# en: 17a4bbb4cefcb0a1fccf38f1c561b2a18fe44456
+deck-four-more-pages = Další čtyři stránky
+# en: a59879f8796236335931a0b95f1cb1a1db39e210
+deck-on-slide = Na snímku
+# en: 9bab04556dc2a912d86a00f7b4dcd7c540468b8b
+deck-on-page = Na stránce
+# en: 600584c2d5ccb97c0c0c424d9f32d6b102fcb040
+common-pages = Stránky
+# en: 028137d1d6f1cf21777ce8a83b467b80e04a6168
+deck-add-icon = Přidat ikonu
+# en: f68895d5ec9c6f1865e9ee69f1d423cbfd251599
+common-change-icon = Změnit ikonu
+# en: fd8de0a92eedac5ccdf6c587b3ae177b97da0ae0
+deck-pick-icon = Vybrat ikonu
+# en: 3805391efb1ea53cff43e62a0dc134be9b14bd8d
+deck-left-column = Levý sloupec
+# en: e8965b7c19d1ad62de75e624088e40b37d16f206
+deck-right-column = Pravý sloupec
+# en: 58952208e1b00c3e046eab00b1e20bb448262df9
+deck-one-bullet-line = Jedna odrážka na řádek.
+# en: a32090c9358d8e112f4074c11a76811a50d53d5c
+deck-one-bullet-line-tab-steps = Jedna odrážka na řádek. Tab ji odsadí.
+# en: f8948a4a523b4312c5567f9cff1f6788c757998f
+deck-line-or-two-under-title = Řádek nebo dva pod nadpisem
+# en: 236bcf1c6a83d3b0f85a065c777d7948b22a0c22
+deck-what-this-page-says-type = Text stránky. Zmenší se, aby se na stránku vešel.
+# en: e80e281dac24d9c4c3f60dcdbf8700e9603b825e
+deck-panel-line-what-is-said = Jedno okénko na řádek: co se říká | popisek. Ikona mu dá obrázek.
+# en: 3d6e76c9325034deb76b92c8cc47a2d3c22fcdf3
+deck-speaker-notes = Poznámky řečníka
+# en: f0ea152b4f68c54e5bc3476bae70301bc7fb2523
+deck-n-total = { $n } / { $total }
+# en: 3b73ff036c4ba5dc509f9a2e55189b33fc8013bb
+deck-document-on-slide = Dokument na snímku
+# en: 800ddde9b84d77765694212f6af1a9ed4329c77c
+deck-remove-from-slide = Odebrat ze snímku
+# en: 7e4475e68efd3a93e2aa3ad794afd9388b4c89d1
+deck-slide-n = Snímek { $n }
+# en: 5f78f871f6b48ae876a1dbe89a5b8bff6f6b9849
+deck-front-cover = Přední obálka
+# en: 95842f717432a63230077bc5ea48addf5bc52947
+deck-back-cover = Zadní obálka
+# en: 10e4725d5544e065501162abcf8a53b94451df0c
+common-page-n = Stránka { $n }
+# en: dd19f9887573a9f06294de48329bfb1b3a5ad273
+deck-front = Přední strana
+# en: 6f453fd2a404a86955b0f23219d84f2bcb4e7d06
+deck-inside-left = Uvnitř vlevo
+# en: 4fe87c5667532867fc721531b92a7ca6b391eb8a
+deck-inside-middle = Uvnitř uprostřed
+# en: 3e654f345b202e7b158b2c61ff91fe55b0d3d46d
+deck-inside-right = Uvnitř vpravo
+# en: 418bf9a5530258c65b3dbc1f932667dafa01469c
+deck-inside-flap = Vnitřní chlopeň
+# en: b52b36b7269fbfc58ec24bb724691951a3decbe8
+deck-back = Zadní strana
+# en: 3369aa225b34e01144a4c49dd350db04732a2720
+deck-badge-n = Jmenovka { $n }
+# en: 9cc25309d07de0adfb989faaaaa74f7cb5a06e38
+deck-last-slide-added-for-you = Závěrečný snímek: QR kód této prezentace
+# en: 03c90c8e6a7e028c2e9caeadc1961fb5c0ad4e57
+deck-ends-with-qr-code-of = Prezentace končí QR kódem, aby si ji publikum mohlo odnést. Tlačítko QR to vypne.
+# en: 13c7cb226b093919972f5e423aeb0abae93960cf
+deck-qr-code-of-this-deck = QR kód této prezentace
+# en: 5d5bc5601280c776405941347bbf7e9c63dc3954
+deck-sheet-side-n = List, strana { $n }
+# en: 1982f74c2102a55783a4774ddd4895dc7fec26f0
+deck-cut-along-dashes-this-half = stříhejte podél čárek · tato polovina jde ven
+# en: 0fc0c2932d66df46e1af55ac50d98be2bccd63c3
+deck-print-on-back-flipped-on = tiskněte na zadní stranu, otočenou podél delší hrany
+# en: e0226944c5e9e4df97a3bf718ac488a8a51118fa
+deck-cut-along-dashes-fold-along = stříhejte podél čárek · skládejte podél teček
+# en: b0ccda7ec0d37c14d00e5e9f57eeadcb1045ebd7
+deck-print-it-double-sided-on = Vytiskněte oboustranně na papír Letter s otáčením podél delší hrany, ve skutečné velikosti. Rozstřihněte podél čárek, položte horní polovinu na dolní a složte je společně napůl.
+# en: 7d7f71d31c8968c0555f49f9430133796d626c4f
+deck-print-it-on-one-side = Vytiskněte jednostranně na papír Letter, ve skutečné velikosti. Přeložte napůl podélně, pak na čtvrtiny; uprostřed rozstřihněte čárky; stlačte konce k sobě a složte do knížky.
+# en: ce30358159a7953f092af19e48f7dad47608c83d
+deck-print-it-double-sided-on-letter-paper-flipping-on-short-edge-at-actual-size-stack-sheets-in-order-first-on-outside-and-fold-them-together-down-middle = Vytiskněte oboustranně na papír Letter s otáčením podél kratší hrany, ve skutečné velikosti. Složte listy na sebe popořadě, první navrch, a přeložte je společně napůl.
+# en: 96bf1a2ba3e6d649669efc225b3104521735ff25
+deck-print-it-double-sided-on-letter-paper-flipping-on-short-edge-at-actual-size-fold-right-third-in-then-left-third-over-it-front-is-on-top = Vytiskněte oboustranně na papír Letter s otáčením podél kratší hrany, ve skutečné velikosti. Přeložte pravou třetinu dovnitř a přes ni levou třetinu: přední strana je nahoře.
+# en: 6d4cc8d4405840522000283a7e419c1c93e89392
+deck-print-it-on-letter-paper = Vytiskněte na papír Letter, ve skutečné velikosti.
+# en: f81a8cbfa80cae20e64c2c1dd92fec6cfefba6c9
+deck-print-it-on-letter-paper-at-actual-size-cut-along-dashes-six-badges-sheet = Vytiskněte na papír Letter, ve skutečné velikosti. Rozstřihněte podél čárek: šest jmenovek na list.
+# en: 6e875951a6f9aa1374d93572de657c12ded57355
+deck-presentation = Prezentace
+# en: 50f94286ba30706a19070d3ec0a0c8d34d6cf6eb
+common-previous = Předchozí
+# en: bc981983e7f547dc62e19a1e383acfe00782a6d5
+common-next = Další
+# en: 10225bffa1614015caa499978578b424eb0ee56f
+common-stop-presenting = Ukončit prezentaci
+# en: 1380030776f8bb0e462fd6e828a563e49da50652
+deck-slide-n-of-total = Snímek { $n } z { $total }
+# en: 70440046a3dc2e079f23ee1c57dfa76669b732aa
+common-notes = Poznámky
+# en: bd0dad7cbf71b13b2e545d8ce477027ffc106b45
+deck-n-hides-them = N je skryje
+# en: 45c44dc2566819f835fd788e2b7a6c5bee5177c4
+deck-take-this-deck-home = Vezměte si tuto prezentaci s sebou
+# en: acc1edc431e346786fab17d4f10e195ca72257d6
+deck-take-this-deck-home-title = Vezměte si prezentaci s sebou: { $title }
+# en: 7fc2d8c7fd4164039149b5a9f2063ddf7ab9d76a
+deck-scan-code-whole-deck-is = Naskenujte kód: celá prezentace je v odkazu.
+# en: a0f82f698bc01f5dc90c760db684589e2d8277eb
+deck-a-qr-code-of-this-deck = QR kód této prezentace
+# same
+# en: a149055ecee5f95be2951f0b5454f3d1ef47c786
+deck-powerpoint-pptx = PowerPoint (PPTX)
+# en: 7660a22bdc9507edd353dd61198b9aa86488d936
+deck-picture-of-every-slide-zip = Obrázek každého snímku (ZIP s PNG)
+# en: 98a41f54e049532b6032b88d7656348adc178c2a
+deck-animation-of-deck-gif = Animace prezentace (GIF)
+# en: 3bab526d831e1024e6f8e7d197f9c3d72cc4f0e4
+deck-film-of-deck-webm = Video prezentace (WebM)
+# en: e5604bc465a212ad3d7f4e13ed282f030d9d3a6b
+deck-title-agenda-three-points-with = Nadpis, program, tři body s poznámkami pro řečníka a závěr.
+# en: 60c974074604818e661eff7940285669d1496647
+deck-status-update = Zpráva o stavu
+# en: 34714be3698c31c72afb1d4d4b8a7b0c69f30fc5
+deck-done-and-next-side-by = Hotovo a další kroky vedle sebe, pak rizika, pak požadavky.
+# en: e946db45d2689df95cbac9f8137664409c51f5d8
+deck-proposal = Návrh
+# en: 52ab7599cc26432ef9b492b401d04eee1ca5e699
+deck-what-you-heard-what-you = Co jste slyšeli, co navrhujete, kdy a kolik to stojí.
+# en: b8e1f28fed63f996c8915470a7ee9ce8aef9b75f
+deck-eight-small-pages-from-one = Osm malých stránek z jednoho listu papíru: vytiskněte, složte a rozstřihněte, nebo čtěte klepáním v telefonu.
+# en: 31b11edde49cd1bd80a198f240426c5b2d8cd65f
+deck-booklet-of-half-letter-pages = Brožurka ze stránek o polovině formátu Letter, osm až dvacet, rozvržená k tisku, vložení do sebe a složení.
+# en: ae07389f7b537dbd7eb3007d3f2b36ca3c35c404
+deck-trifold-brochure-six-panels-on = Skládačka na třetiny: šest polí na obou stranách listu, každé tam, kde ho přehyb potřebuje.
+# en: 88c71dbca35b2e7c498adce21174cb1102af384e
+deck-mini-comic-panels-with-picture = Minikomiks: okénka s obrázkem, bublinou a popiskem, složený z jednoho listu.
+# en: e610bb7f6eac1dd5622723ccc779e31e9d9ed190
+deck-poster-or-flyer-headline-and = Plakát nebo leták: titulek a pár řádků, tak velké, jak to jedna stránka dovolí.
+# en: ec024ffdc152af00e77f7219a5293545bdd3bb65
+deck-name-badges-for-meetup-one = Jmenovky na setkání, jedna stránka na osobu, šest na list, připravené k rozstříhání.
+# en: 9a51ba7142888f3e0199896de291a1fb4b4298f1
+deck-edit-this-deck = Upravit tuto prezentaci
+# en: d5947c525ed0d53dce794385a2cc1cd6e2459dbd
+deck-new-slide = Nový snímek
+# en: 720856fcb53d62f79a364c36d8cd2314121430a6
+deck-presenting-back = Zpět (při prezentaci)
+# en: a212c73bb85a53b57609d239c50f170773e07d77
+deck-presenting-next-line-or-slide = Další řádek nebo snímek (při prezentaci)
+# en: e53a09169fa399b79b5b814de5e65669714f9165
+deck-presenting-whole-slide = Celý snímek (při prezentaci)
+# en: 7722768d8b861ddedb1f6400352985ca0cfd4a08
+deck-slide-before-slide-after-on = Předchozí nebo další snímek
+
+## the Calendar app
+
+# en: e4ffacba5591440a14a08eac7aade57c603e17c0
+cal-calendar = kalendář
+# en: 11fcad4bfe2782393e5d2ac5e04d65349890ea94
+cal-name-yours-say = Jméno (třeba vaše)
+# en: e288d42e3bba2f9fc3b7f2287d2ea4f141e72236
+cal-schedule-phases-with-their-tasks = Harmonogram: fáze s úkoly pod sebou, stav každého úkolu, na konci uvedení.
+# en: f0424f3e15f33d07de80ddfd02a4b56f047767d7
+cal-week-earlier = O týden dřív
+# en: 5e63d8681fdc3170ed99fc3abcc3668620f299ca
+cal-week-later = O týden později
+# en: ab455a2fb151da1c7d0c39c7534c2f935e028ce9
+cal-weekend-of-sessions-at-set = Víkend vystoupení v pevně daných časech, poslední po půlnoci.
+# en: 114574336ac7883aebd0653b3fc5e82f9262dc86
+cal-all-day = Celý den
+# en: cbf28df446643f9968f7fe68968bca51be5cf792
+cal-chart-scrolls-sideways = Graf (posouvá se do stran)
+# en: a13d5b9d3da48c8bade3d645e0de9a9bb812c648
+cal-color-for-new-color = Barva pro nové: { $color }
+# en: f6bb0f468a8569c67b3d6826e57e62c5500c3681
+cal-days = Dny
+# en: b50e483c45f8f17795b63f822127ff0171086900
+cal-days-and-times-on-month = Dny a časy v měsíci, roce nebo harmonogramu, v libovolném časovém pásmu.
+# en: 9ccd3e7bb11493f1e93950f7db9148a4794037b7
+cal-done = Hotovo %
+# en: a7028454f240815938eaf701823b7d55dbaf98a9
+cal-edit-event = Upravit událost
+# en: 8a4d4e6eb9a367d616b8a4cbfa2792068482e884
+cal-edit-task = Upravit úkol
+# en: 99570f85bb2bae0dbe3e8f2f3d6d6f765ee7c47e
+cal-choose-task = Vybrat { $task }
+# en: 72b4644a41881ce4e156ce3283119c74f598cbea
+cal-day-earlier = O den dřív
+# en: 8d6915ee723c8b3c01f29002cfed7d597d56c2c7
+cal-day-later = O den později
+# en: 66a755ea0d935aeac763da63deebb69b0eb54ba9
+cal-dates = Upravit data…
+# en: a2bb9d34b8a1a79665858d354585cf147e0dee4e
+cal-end = Konec
+# en: 89d10cd6c1e1437d6318d6fbb25a40e0aaaddd34
+cal-end-date = Datum konce
+# en: cd7800da7f4ff94a0e14445d7f94b6345d1b7b8a
+cal-end-time = Čas konce
+# en: 91856dcb7d93f9c6725649160ab6abe379d8e5c9
+cal-ends = Končí
+# en: ad8919ace091b14011c6439cfd5e1707b58f5abd
+common-event = Událost
+# en: 3b2eb5131055ad07ac1d08de2f11f900286a51b5
+cal-every-day = Každý den
+# en: 7f3932f9cb96cb99072771c992c0ce3c0b342bfb
+cal-every-month = Každý měsíc
+# en: 043058e2050c0345ef7aac78bd9025d3adce099a
+cal-every-week = Každý týden
+# en: cea537cd72239840db0466ba29562d222299f7ce
+cal-every-year = Každý rok
+# en: 557ea666ac9eafe1543ea9c4423073c8be815d79
+cal-family-calendar = Rodinný kalendář
+# en: 05061b43a7c1a210598d8a217347a96fdb45df8d
+cal-festival-weekend = Festivalový víkend
+# en: a3f5851f7cb29b64859b01ec6429ea85811bb192
+cal-how-many-times = Kolikrát
+# same
+# en: 834c5ef85d6fd469b8be75d8685faf6f9e84eaa7
+cal-icalendar-ics = iCalendar (ICS)
+# en: 4bcc328bf3b5b886738db678a175936615491289
+cal-its-own-zone = Časové pásmo kalendáře
+# en: 2a177256a408fa4fc557b301041589b798826d70
+cal-last-day = Poslední den
+# en: 58ef633830b461aa76bf4ee90e3b2831ff588508
+cal-lessons-birthdays-and-holidays-color = Kroužky, narozeniny a svátky, barva pro každého člena rodiny, týdenní věci se opakují.
+# en: 7c7f5d049fad2569721d446c4a811f9bd5da5393
+cal-level = Úroveň
+# en: 082bc378cd60e17a38d99898b21955299c5b60c8
+cal-month = Měsíc
+# en: 770d509550265dba792aa81868b856eb67225e41
+cal-my-zone = Moje časové pásmo
+# en: 80c3052d33ccdee15ffaaa110c5c39072495fe63
+cal-never = Nikdy
+# en: 2ef3795c979293106a6ccf13359d732165fb660a
+cal-new-event = Nová událost
+# en: 25d3553217b2058be97b5339fbe6a576cfeb6856
+cal-new-event-on-day = Nová událost: { $day }
+# en: 17b2b838c5ce22c961a36736534a5029d6ba0087
+cal-new-task = Nový úkol
+# en: 8abf7cf1d0b36ff16ebbe26b8285a65d9d1582f6
+cal-next-month = Příští měsíc
+# en: 22c6f667e4103029954aa28d43a1d4888122b35f
+cal-next-year = Příští rok
+# en: 1562a21cadb04e59b670cb3e32fb54f1777db699
+cal-no-tasks-yet = Zatím žádné úkoly
+# en: 3b2069a4f745374e50f8992752888822ce851db4
+cal-no-tasks-yet-insert-task = Zatím žádné úkoly. Vložte úkol.
+# en: 855dec4a50f5117b51b7f32b59771f28855942ac
+cal-nothing-on-calendar-yet-tap = V kalendáři zatím nic není. Klepněte na den, nebo táhněte přes několik dní.
+# en: 27d7bd5f744f76fc1ad85bbe975e9fdca473eaeb
+cal-nothing-this-month = Tento měsíc nic.
+# en: 46a299215300b3a0de6931f926bc6b0f2283eb99
+cal-previous-month = Předchozí měsíc
+# en: 2f866c70871d37f90c24fefa28d87cc19d8850c3
+cal-previous-year = Předchozí rok
+# en: 580110a84277d369b216be5a01a5ba50868d4d3f
+cal-project-plan = Plán projektu
+# en: 6ae5ee3e66205a8b1a41c80c4db0dcc982e50f44
+cal-repeats = Opakování
+# en: 0a8adac9d6d5f4d14ee887d196cd8618f0f3391a
+cal-schedule = Harmonogram
+# en: e7fe53f0503eb82f8c80f9b233fa566339a9f9e8
+cal-show-times-in = Zobrazit časy v
+# en: 952f375412e89ff213a8aca383d18e5691354347
+cal-start = Začátek
+# en: ff99f5b5f7948dfa71fd545b3d99f5f00856ea29
+cal-start-date = Datum začátku
+# en: 88d8206d586abe4c8e35c8e9adcc649d07c99a1e
+cal-start-time = Čas začátku
+# en: fc612a2fcc722bde9d98ae18bea42764812b6784
+cal-starts = Začíná
+# en: 0e648419ea806b0cc4db81617f95870a094f3639
+cal-stops = Skončí
+# en: 480b9be2834a2278919632171f788a9a80d5d743
+cal-same-dates-as-gantt-chart = Stejná data jako Ganttův diagram
+# en: 7ea6dec71584012ab4044cc464dc601741ff2c50
+cal-this-calendar-is-written-in = Tento kalendář používá časové pásmo { $zone }.
+# en: e10c10f818ac8e510b74062cde201eae4e8d8c66
+cal-this-calendar-names-no-time = Tento kalendář nemá časové pásmo, časy se proto zobrazují ve vašem ({ $zone }).
+# en: 1b4785331db3b08cd8e3cfa4bd36216731a79e54
+cal-this-month = Tento měsíc
+# en: eea79afd832854a3b24153b928ee9c62c7457dbe
+cal-time-zone = Časové pásmo
+# en: bf5efde33adface92f37d1888e904ab70c9ce272
+cal-times-in-zone = Časy v pásmu { $zone }
+# en: 650642b1d6b4b1ecc4ad7d38bbdf110d582c4baf
+cal-times-or-on = krát, nebo do
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+cal-view = Zobrazení
+# en: 97211a8888128314d9ca34d1005f08cb83ed5d9c
+cal-what = Co
+# en: 879e32326c5217968ac8e3a14e4a8a5214957264
+cal-year = Rok
+# en: 6189fbfe149a418e2f6d1af4dd71b04f6aa0c50e
+cal-color-stands-for = { $color } znamená
+# en: 63e5df0eb2fcd351c1d31f23cdf3bf4816e3def5
+cal-every-until-date = { $every } do { $date }
+# en: 519c383aaa892cfff62e992bb947ec79ed5dd57d
+cal-every-n-times = { $every }, { $n }×
+# en: d69842d42eceddee8c62019d22d4f7ca383cf847
+cal-n-days = { $n ->
+        [one] jeden den
+        [few] { $n } dny
+        [many] { $n } dne
+       *[other] { $n } dní
+    }
+# en: 0cf851711322b556de4e3e932cdf083d7444c723
+cal-n-done = Hotovo { $n } %
+# en: 71428a822d08efae1d13babd6073592abec99d1f
+cal-bakerys-posts-and-newsletters-through = Příspěvky a zpravodaje pekárny přes zimu, každý den adventní příběh.
+# en: 91dad831b9be334af672cd6052e37dedde16d06e
+cal-youth-soccer-season-practice-every = Sezóna mládežnického fotbalu: trénink každý týden, domácí a venkovní zápasy v jejich barvách, play-off.
+# en: d7bad656f3b06c3ee989a1f2960214ee15b2f788
+cal-small-teams-time-off-public = Dovolené malého týmu, státní svátky a zavřeno přes Vánoce v jednom kalendáři.
+# en: cd6036648af6d0d5614f0ec65eb732300281e059
+cal-community-garden-plots-year-when = Rok na záhonu komunitní zahrady: kdy sít, sázet, sklízet a prořezávat, každý rok znovu.
+# en: 1b04e3c7d585a3d6297852d158919c9833538a01
+cal-fall-term-from-first-day = Školní podzim od prvního dne do Vánoc: volné dny, kroužky, výlet, třídní schůzky.
+# en: f80b28faa22109c4d14cf7eb7994768abca09ca8
+cal-bills-and-renewals = Platby a předplatná
+# en: 2223281ed9222907f9d00ef35ab71df263d06e46
+cal-conference-agenda = Program konference
+# en: 87695adec8581b20111f35794592bb162c32e800
+cal-content-schedule = Plán obsahu
+# en: 072b8e4f3e23cdd58cf0a4b3f5c47437127f131b
+cal-editorial-calendar = Redakční kalendář
+# en: 26f861d8db0e97575e814ce9799eaf1bcddec28b
+cal-every-autopay-on-its-day = Každá automatická platba v daný den měsíce, roční obnovení předplatných a daňové termíny.
+# en: 2185215436152ae5c1d9429385551e46587c7af8
+cal-garden-calendar = Zahradní kalendář
+# en: 624b49bb82a8487f3ff77d2098b88b1e1ceb6695
+cal-vacation-planner = Plánovač dovolených
+# en: 1ceb786961989ab69eda934e08645ecb19fe5357
+cal-league-schedule = Rozpis ligy
+# en: 5a94fcfb3e67abfdd4e3bab4c3d9a2683801245a
+cal-school-term = Školní pololetí
+# en: 2f88af7308e60cbfbe5482a13acec0983b020e09
+cal-training-plan = Tréninkový plán
+# en: 5ef83b6b17b42f15d49c31f33e46ca8d4427e6ae
+cal-twelve-weeks-to-half-marathon = Dvanáct týdnů k půlmaratonu jako harmonogram: základ, rozvoj, vrchol, ladění, závod.
+# en: fdab2603fde2488e117cca6335baee3c481231b9
+cal-two-days-of-talks-and = Dva dny přednášek a workshopů po hodinách, barva pro každý sál.
+# en: c8bbdc31a9be182914dd6207c08837389224b33a
+cal-two-issues-of-quarterly-from = Dvě čísla čtvrtletníku od textu po prodej, měsíční porada a křest.
+# en: 0e4753002a6b042b841f5296f0cdb7c71110377b
+cal-volunteer-schedule = Rozpis dobrovolníků
+# en: f6003458ea2ce51dfa0efa7d0819ccb57ac35bd1
+cal-who-does-which-shift-color = Kdo má kterou směnu, barva pro každého, v potravinové bance před Vánoci.
+
+## the Diagram Maker
+
+# same
+# en: 8737093597f4fbcf30fb6cb5d44b96f338f143c1
+diagram-diagram = diagram
+# en: a6c5e06888a8fcbcb520ea2a9952009715b62e25
+diagram-mind-maps-org-charts-family = Myšlenkové mapy, organigramy, rodokmeny, plavecké dráhy, časové osy, Vennovy diagramy, zasedací pořádky a sítě, nakreslené z pár řádků.
+# en: 5c943d9da9c2dfa4508b7318865477cb55850904
+diagram-empty-diagram = Prázdný diagram
+# en: fcb9bd322ef2e2b0e304d49bdafd2842995a47e6
+diagram-mind-map = Myšlenková mapa
+# en: 2cd7504a5a56c5729f37aca4d0234b698e0c0afe
+diagram-org-chart = Organigram
+# en: f78fddbccd57da0c8456fd39da6c21cdc0371020
+diagram-family-tree = Rodokmen
+# en: 5a79fb6ed9e87efcbde2485d08845fe16296c303
+diagram-swimlanes = Plavecké dráhy
+# en: 018514a3d58aa08353dd5e387ee29de45981c409
+diagram-timeline = Časová osa
+# en: e5c282f3e15ca1cf6a0b7837f7c7cd8b2bc12783
+diagram-venn = Vennův diagram
+# en: 840cfb1a1746bbb150371dbcf3ed341983a80c11
+diagram-seating-chart = Zasedací pořádek
+# en: 53ebc572b4a44802ba114729f07bdaaf5409a9d7
+diagram-network = Síť
+# en: bd69a4732fe12702d5ff5838852eb29e4a9e2e02
+diagram-idea = Myšlenka
+# en: 8c41ae88467fe5bbad09fcd488662b25c3ec5333
+diagram-person = Osoba
+# en: dc416e1088e4bf094dfc9abe0210e0288f5a169e
+diagram-step = Krok
+# en: e818d1b014a89db82a11b241637378ca44c757d0
+diagram-lane-n = Dráha { $n }
+# en: 449bae38d10ded667eaa2d5371ebdf208f62c0ab
+diagram-top-table = Hlavní stůl
+# en: 688dc78a2b1bd6b72aaff78e4634642596ed3aab
+diagram-table-n = Stůl { $n }
+# en: 448ab73ba1c21e671e218fb91f2644c834f0c16f
+diagram-set = Množina
+# en: ecdda59aea5ee67d7d854c969ccf7f4f4b4a4c54
+diagram-thing = Položka
+# en: c2e45b49b02d2ac7e1baf25d9d0a2f5c257281ad
+diagram-tap-empty-space-for-thing = Klepnutím na prázdné místo přidáte položku. Dvě propojíte tak, že stisknete Spojit a klepnete na obě, nebo jednu přetáhnete na druhou.
+# en: d4b16450c157188d2cf2e3968faee3709ebeca28
+diagram-tap-here-to-add-first = Klepnutím sem přidáte první položku: { $thing }.
+# en: 37373f1290537ea3cee3be3f99534ec4acfd391f
+diagram-tap-in-lane-to-add = Klepnutím do dráhy přidáte krok. Klepnutím na krok ho upravíte, přetažením ho přesunete do jiné dráhy nebo na jiné místo.
+# en: 639d02ad26e5be80f5baf69835b953dfc015178b
+diagram-tap-thing-to-join-name = Klepněte na položku, se kterou chcete propojit { $name }. Klepnutím na prázdné místo zrušíte.
+# en: 5d36f27a0649ac9ae67fb2e66f5be89ebc4719c8
+diagram-tap-first-thing-to-join = Klepněte na první položku, pak na druhou. Klepnutím na prázdné místo zrušíte.
+# en: 8953058d46b225514231aca0b8643f4e72547676
+diagram-this-thing = Tato položka
+# en: 53ea183a6bb5ad2942edd6884230b8f425c0eea6
+diagram-add-under-it = Přidat pod
+# en: e9e7205b6f0bd7d9c8f1a1dfe85ef9d54979662f
+diagram-add-one-more = Přidat další
+# en: be34070c33b5c14155fe70a18891828387dd399d
+diagram-add-after-it = Přidat za
+# en: 5df0e8be499c468b0dab69bb2c4ca50b7721b5e6
+diagram-add-branch = Přidat větev
+# en: ea5c1a20b7cfcfec8a35fb4c6a419a1314233755
+diagram-shape = Tvar
+# en: f0b053e1c812d5a809f3ff9c206287cc97c84877
+diagram-shape-usual = Obvyklý tvar
+# en: 90d24ab49426f19e75a2b6c3fd9196603c2e0852
+diagram-add-step = Přidat krok
+# en: e0d73143de80d17e82de2e017ac156ca3b9c4e01
+diagram-join = Spojit
+# en: e45795fb6033ae4ecc1e2e3610273fce71a317d7
+diagram-make-it-plain-line = Prostá čára
+# en: 3a4758c3cc8dac2d76026d0733816741f9b21d43
+diagram-make-it-arrow = Šipka
+# en: a07496767ed7e5caf20bb803434a1aa088aaa97b
+diagram-what-connection-says = Popisek spojnice
+# en: 7d531617dd394cef59d3cf58fc32b3bc458f6744
+diagram-who = Kdo
+# en: b48a4ad455ccc1431a4d3304864d95fb5de61df2
+diagram-connection = spojnice
+# en: ad87109bfff0765f4dd8cf4943b04d16a4070fea
+diagram-empty = prázdné
+# en: 8b0bc4ee7e0e6e592c5e8812fef8883b9cbc66de
+diagram-empty-kind-to-start-from = Prázdný diagram typu { $kind } pro začátek.
+# en: cc9cfe196eaec8bbe041a0f648039cf31df71bc7
+diagram-browser-api-database-cache-and = Prohlížeč, API, databáze, mezipaměť a worker a jak spolu mluví.
+# en: 87796704431b42da8083f869f5ed707dae8cf8fe
+diagram-building-project = Stavební projekt
+# en: 5accd00ffa799aafee66a6e2e7a77c3e89abdd38
+diagram-launch-and-everything-that-branches = Uvedení na trh a vše, co se z něj větví: produkt, marketing, podpora.
+# en: 9261260de34a3ec89f2846b1c6a53b8adc25bb35
+diagram-package-through-store-warehouse-and = Balík přes obchod, sklad a dopravce, s jedním rozhodnutím.
+# en: 0ef1081dd660cc404f38216048590ca0999c05d2
+diagram-small-company = Malá firma
+# en: 6dea73ecffb81e3db543a664a3ba6e602d58683b
+diagram-wedding-dinner = Svatební hostina
+# en: 1086ae322f0484af87b4a35b9537b35ad53ec68b
+diagram-year-of-dates-from-plans = Rok termínů od schválení plánů po otevření dveří.
+# en: c75834baf2bd8482dbb5a822f4466908244e65fa
+diagram-cats-and-dogs = Kočky a psi
+# en: 9e4600a93df1d0ffd290278244beed2111ac5cff
+diagram-computing-briefly = Počítače ve zkratce
+# en: 4944a571da52f0920a54f002e637dfc6e179603f
+diagram-fast-cheap-good = Rychle, levně, dobře
+# en: 77373004b00a68bf2cad476daa1ef0af2a7e26f0
+diagram-four-tables-and-who-sits = Čtyři stoly a kdo u kterého sedí.
+# en: 1db47899ccb6eda1f1c46cee3c73acb1394c00ca
+diagram-from-lovelace-to-now-spaced = Od Ady Lovelace po dnešek, rozložené podle let, s érami při spodním okraji.
+# en: c973a2e43350a1c09697af1bd39a17f3cfba2c36
+diagram-from-order-to-doorstep = Od objednávky ke dveřím
+# en: 91519d37fd9fe6f0c40b0429e0ed9f8eb8206006
+diagram-from-job-description-to-yes = Od popisu pozice k přijetí, dráha po dráze.
+# en: bfd1a142e965498fd2dbaa45ca87c1cbdc9071c9
+diagram-grandparents-their-children-and-grandchildren = Prarodiče, jejich děti a vnoučata, s letopočty.
+# en: 347a51bd3c26ccac83baeca51966f318d5bb06c4
+diagram-hiring-someone = Přijímání zaměstnance
+# en: f30d75896062b87258051feec53d9f7c05059037
+diagram-how-app-hangs-together = Jak drží aplikace pohromadě
+# en: 70a97689961708e74a02157e6675bbcab893b7a4
+diagram-seven-people-who-reports-to = Sedm lidí, kdo komu podléhá, a jedna tečkovaná čára.
+# en: 45ccf051d72194e5207999d9eeabaf9311e07ec2
+diagram-garden-this-year = Zahrada letos
+# en: 3fa0b6c790e0b44a046fe73aa9cf77f99106074d
+diagram-three-generations = Tři generace
+# en: 206f4033c4733b2b04a85ee0de9d35b1a5acc692
+diagram-three-sets-and-every-overlap = Tři množiny a každý jejich průnik, s tím, co kam patří.
+# en: 762ecdafab9b2868da1121459828ec245b03ac5e
+diagram-two-sets-and-what-they = Dvě množiny a co mají společné.
+# en: f02e532d172e25cb200306e2edda8e4331418dcd
+diagram-what-to-grow-and-jobs = Co pěstovat a jaké práce udělat, jako myšlenková mapa.
+# en: a6847567865dbe1e5266bbcd7f1f4e0049ee9eb1
+diagram-biology-final-in-december-topic = Prosincová zkouška z biologie, téma po tématu, a jak se stihne naučit.
+# en: e32c422ee266430ea9dd0cd2cc78750a1342302a
+diagram-classroom = Třída
+# en: e491ee6c30111d9c51d83d4a19aba47a3c39c769
+diagram-family-with-godmother = Rodina s kmotrou
+# en: c164cf0f878062c2b43b69bf4c1de2c3d6a1f94d
+diagram-principal-her-assistant-principals-classroom = Ředitelka, její zástupci, třídní učitelé a školník.
+# en: f25d2f240d3a52d5361d9b6dd4d8561290566159
+diagram-move-to-lisbon-by-march = Stěhování do Lisabonu do března: papíry, byt, práce a život a co musí být první.
+# en: d2586903dd907f55b8076edbe00b87f4e45ab92f
+diagram-elementary-school = Základní škola
+# en: 3eff234615aa3d538d44f11142e266d62b44ef43
+diagram-restaurant-kitchen = Kuchyně restaurace
+# en: 3fecd5a70de57bb7748a775d7d4c6072bace1e50
+diagram-router-and-everything-on-it = Router a vše, co je k němu připojené: notebook, telefon, tiskárna, televize a zvonek.
+# en: 949c596fb3177561b6f2515cbc92b6b68a4292c2
+diagram-team-by-its-skills-design = Tým podle dovedností: design, psaní a kód, a kdo umí víc než jedno.
+# en: eeb20483d989d9deef42a5ae150f171af0bc6201
+diagram-expense-report = Vyúčtování výdajů
+# same
+# en: ded9774849cab88a3dd08936595ffe270dd397a2
+diagram-apollo-11 = Apollo 11
+# en: b5723994f111884ca2f9a82ecb525fb6992e44c8
+diagram-board-game-night = Večer deskových her
+# en: d69e423520fc900afc06f3d31ab286694fb7d67b
+diagram-class-4b-at-four-tables = Třída 4.B u čtyř stolů podle barev a čtenářský koutek.
+# en: d8d0862686b742040e32f8f3235084ad61fcef28
+diagram-eight-days-in-july-1969 = Osm dní v červenci 1969, den po dni, od startu po přistání na moři.
+# en: ce31ba59543ea424a6019bc67976ace141d62d09
+diagram-four-games-table-each-and = Čtyři hry, každá u jednoho stolu, a kdo co hraje.
+# en: 9d35a9836a6bb4c6180f6c2880c8c19c22ed4ea0
+diagram-from-photo-of-receipt-to = Od fotky účtenky po výplatní pásku, přes vedoucího a účtárnu.
+# en: 1f1489585228c4bf2d9599bdff9fef70f59b4a60
+diagram-moving-abroad = Stěhování do zahraničí
+# en: a04755781fd967ec44d2f47f1ebf6ff83b2fe909
+diagram-patrick-and-maria-their-six = Patrick a Maria, jejich šest dětí s roky života a teta, která je vychovala.
+# en: 56aa5ec3b6a5e62a57ce1e1223c5f1f8148a7e02
+diagram-studying-for-exam = Učení na zkoušku
+# en: d7cda8e6bd3d07fe1968c61d6b068203911ae45c
+diagram-sea-clouds-mountains-rivers-groundwater = Moře, mraky, hory, řeky, podzemní voda a rostliny a jak mezi nimi koluje voda.
+# en: a1da7a04adf4a0189219b39bddb2518c44ba382f
+diagram-brontes = Sestry Brontëovy
+# en: 0c2311a818005e4508a11aa6a888f61a45bd9a3b
+diagram-brigade-under-head-chef-front = Brigáda pod šéfkuchařem, vedle ní obsluha na sále.
+# en: 0c62114de8628cfe00011bba9cc35f003279ac83
+diagram-house-network = Domácí síť
+# en: 1fcf7cc436a073faa316df56cf1a4d3ec2b87d6e
+diagram-water-cycle = Koloběh vody
+# en: cdb628c70ae8584f4098828ec8a65f19d44697b8
+diagram-three-generations-of-morenos-and = Tři generace Morenových a tečkovaná čára ke kmotřenci.
+# en: 0e60bdf5cc3dbaa6c2018bd31c760c1e46e79ab1
+diagram-who-can-do-what = Kdo umí co
+# en: b27a04f87f9d4657107a8dbd89d32eb1dedb41b7
+diagram-tap-empty-space-for-branch = Klepnutím na prázdné místo přidáte větev. Klepnutím na myšlenku ji upravíte, Enter přidá další. Přetažením jedné na druhou ji vnoříte. Spojit propojí dvě napříč mapou.
+# en: fd23500d007e121f9530bb8b530f367ed9e00825
+diagram-place-cards = Jmenovky na stůl
+# en: dd9ef7db14a8bdb18f7a266d6e91711443e71a29
+diagram-print-place-cards = Tisknout jmenovky na stůl
+# en: 030e26916d4c1d1ca0c41b3b447dde54ed891dbd
+diagram-print-place-cards-card-guest = Tisknout jmenovky na stůl: jedna na hosta, osm na list Letter, k vystřižení
+# en: face83ee3014bdc8f98203cc94e2e89222452e90
+diagram-guest = Host
+# en: 5734dbf560e03e0dea1a1bd85af5088238d5d0e4
+diagram-new-idea = Nová myšlenka
+# en: 32c6bde8aa4d539c3b773b1f4cf66e15aa427faa
+diagram-tap-empty-space-for-person = Klepnutím na prázdné místo přidáte osobu. Klepnutím na ni ji upravíte, Shift+Enter pro její roli, Enter pro další. Přetažením na jinou osobu ji pod ni zařadíte.
+# en: 5f7463cc9e2e8a2e25990127091710a286d9765a
+diagram-tap-empty-space-for-event = Klepnutím na prázdné místo přidáte událost. Napište datum, Shift+Enter, pak co se stalo. Data jsou rozložena v měřítku a rozsah se zobrazí jako pruh.
+# en: b6395077670d276b6a207a6eadb6f5a17c1fa854
+diagram-lanes-name = Název dráhy
+# en: 769bb19e615b7f8e2809e5882e2d05a18f57a531
+diagram-when = Kdy
+# en: b23ea75ecf303b9756682c84abecebc7a010f2b1
+diagram-tap-person-to-type-on = Klepnutím na osobu ji upravíte. Přidejte + a jméno partnera, Shift+Enter pro roky, Enter pro další. Přetažením na jinou osobu ji pod ni zařadíte. Spojit nakreslí tečkovanou čáru.
+# en: 14e56ce6d5f3d8d56d2ce979bf2eb20aaa9dd93d
+diagram-tap-empty-space-for-table = Klepnutím na prázdné místo přidáte stůl. Klepnutím na stůl nebo osobu je upravíte. Čárka začne dalšího hosta. Osobu přetáhněte k jinému stolu.
+# en: 7049f105f3a76be9cb8c6d7b74eb3edf60d9a7da
+diagram-tap-inside-circles-to-add = Klepnutím do kruhu přidáte položku. Čárka začne další. Klepnutím na název množiny ji přejmenujete. Položky přetahujte mezi kruhy.
+
+## the Trip Planner
+
+# en: fdd91fbac0e5654a70026a229cc8a5d869157b24
+trip-trip = cesta
+# en: 46644fef83a4f92870b2bda5079d97dae8b05b1f
+trip-route-on-map-stops-in = Trasa na mapě: zastávky popořadě, každá s poznámkou, a vzdálenosti mezi nimi.
+# en: 199cd6e4be673dbec0dfaaa645071e949f5480cc
+trip-gpx-route = Trasa GPX
+# same
+# en: 97eeda258d4d0c87a81a7741038e625eda23a2a6
+trip-geojson = GeoJSON
+# en: 63746c80a9900aa0b9df832d6fe50b7318a88aab
+trip-a-place-by-name = Místo podle názvu…
+# en: c86d6e7640906afe6a57236c004f0b1af53b6ee8
+trip-stop-at-middle-of-map = Zastávka uprostřed mapy
+# en: a52fccf0e1e5beca9d5885f1638d5e9a6a2684f9
+trip-measure-in = Jednotky
+# en: 2458f1444290ced8aefad04d5c947b17bf9a81fb
+trip-hours-of-driving = Hodiny jízdy
+# en: 5fa6c4032be31076212eb57f2fe6ba44d445d501
+trip-miles = Míle
+# en: 87bafdbb82c61625882d74515ef2c7e566177ea5
+trip-kilometers = Kilometry
+# en: 8e49f86b47ba8e4ac259af7b5428623e7332489c
+trip-join-stops-in-order = Spojit zastávky popořadě
+# en: 7bdcf970899e9519b75f2dc24d1909f670b283cb
+trip-show-whole-route = Zobrazit celou trasu
+# en: fa157c9ab413b3c415d7ada7457694a35c7869a1
+trip-where-i-am = Kde jsem
+# en: ab478f3efc840eebab919dff1b9512286f70c10c
+trip-map = Mapa
+# en: 4fa4643900d7a129558f6c34b681a8d419a9ef9d
+trip-map-tap-to-add-stop = Mapa: klepnutím přidáte zastávku
+# en: a481372d94c5d404a0bd0a597cda747c83e952a4
+trip-map-comes-from-openfreemap = Dlaždice mapy se načítají z OpenFreeMap, dokud je mapa otevřená.
+# en: dd1ac7c6150bf40973c618ac841d01f2281dea20
+trip-your-location-is-asked-for = Vaše poloha slouží jen k vystředění mapy a nikdy se neukládá.
+# en: 6c4827a34debc3c12e8a905f5e8025f0d22802cb
+trip-n-stops = { $n ->
+        [one] jedna zastávka
+        [few] { $n } zastávky
+        [many] { $n } zastávky
+       *[other] { $n } zastávek
+    }
+# en: 44896c642dce2a144eb35fdb61cedb762cc44ca1
+trip-stop-n = Zastávka { $n }
+# en: 372c19ab2c53f7582cdbe3823523a8760d0f2807
+trip-stop-n-tap-chooses-it = Zastávka { $n }: klepnutím vyberete, tažením přesunete
+# en: 56f844200d56e1fc382c81f28972a39aab61e019
+trip-chosen-stops = Vybrané zastávky
+# en: 0e648419ea806b0cc4db81617f95870a094f3639
+trip-stops = Zastávky
+# en: a9d55cf1a8a7b85ab9e293fc1e40a440986b0725
+trip-show-on-map = Zobrazit na mapě
+# en: bdea0edfea6bebf4baf952432856faf7b3f43890
+trip-name-of-stop-n = Název zastávky { $n }
+# en: 4dad38541848da253722328a5517dffdda35b4ab
+trip-note-for-stop-n = Poznámka k zastávce { $n }
+# en: 0a8abf5522e2f20b1f976982533aabd909645324
+trip-about-time-by-car = asi { $time } autem
+# en: 7f85e32db6c77473c8b172d1ad1dab75462705a3
+trip-tap-map-to-add-first = Klepnutím do mapy přidáte první zastávku, nebo vložte místo podle názvu.
+# en: 472fd6a8979384a06de401f16cafb9cfdd9a824c
+trip-insert-place-by-name = Vložte místo podle názvu.
+# en: b75a19207f834200f4801a2db37886567baf25bc
+trip-place-by-name = Místo podle názvu
+# en: 7d7388a1d59910888c95c66fed24ad82cb5edbf2
+trip-find-place = Najít místo
+# en: 57d3470391ec96a8442196a4ff85cf39e4f65e98
+trip-town-address-museum = Město, adresa, muzeum
+# en: bce06414177f72ab70e6387b6af9f8ceef0d6049
+trip-search = Hledat
+# en: 1a6a5ba8c23ddb672874a2996abaee1fe933abcd
+trip-searching = Hledání…
+# en: 07a4d61733e108a8ffa6e5753e09227b6a1a0f80
+trip-searching-sends-words-you-type = Hledání odešle službě Nominatim od OpenStreetMap jen to, co napíšete.
+# en: 2b36ec5f26fb5c35fccb5edd05776349d238b677
+trip-places-found = Nalezená místa
+# en: 6c70807e19d1f88aae7d66770719debbaf4ae89b
+trip-nothing-found = Nic nenalezeno.
+# en: ce482808305f25f4c7f63905061b0c411444f12c
+trip-week-in-portugal = Týden v Portugalsku
+# en: 3a4002be5f16560bb462d3f37d8b2caac8a65603
+trip-lisbon-to-porto-by-car = Z Lisabonu do Porta autem, v kilometrech, s tipem na každé zastávce.
+# en: 72fa00e64f1816bfe62cd5e5ebae7ddd8bbc1d59
+trip-down-pacific-coast = Podél tichomořského pobřeží
+# en: 6d871c8c9ed845cfaaafff0c18e335ce6da9ba42
+trip-san-francisco-to-los-angeles = Ze San Franciska do Los Angeles po silnici Highway 1, v mílích.
+# en: 8396776ccda695ac7d6e5f12a1eaa4dd3edecfac
+trip-scottish-highlands = Skotská vysočina
+# en: 7a3f06a64060636652afe5912e0a00016bc3d17f
+trip-loop-from-edinburgh-each-leg = Okruh z Edinburghu, každý úsek v hodinách jízdy.
+# en: 9660e47a7aad398fbc88947cd22e8628b2a92115
+trip-rome-places-to-see = Řím: co vidět
+# en: f01c658cc1c5b1dbfba8045b885174d2f5a3d154
+trip-places-as-dots-not-route = Místa jako body, ne trasa: co vidět a kdy jít.
+# en: e50e4931f42687faef4a226f93981bb38a937ce9
+trip-weekend-in-copenhagen = Víkend v Kodani
+# en: 402e0be1180f76470536e904cec4f7242211bb15
+trip-friday-night-to-sundays-train = Od pátečního večera po nedělní vlak, pěšky, v kilometrech.
+# en: a5594e90d42f49b6ce9e2842193b64f380d1a10c
+trip-icelands-ring-road = Islandský okruh
+# en: b237aa87bc63dccebef93e19a8ef785d96ba69ce
+trip-ten-days-around-island-by = Deset dní kolem ostrova autem, každý úsek v hodinách jízdy.
+# en: 89059cee91b704cf1c0e42de4225df2968a207e7
+trip-dublin-food-crawl = Gurmánská procházka Dublinem
+# en: b934fa6dfc063b38e47ce12ed4622e1cc0d55b75
+trip-seven-places-to-eat-in = Sedm míst k jídlu za jedno odpoledne, ze západu na východ, mezi nimi vždy kousek pěšky.
+# en: 2149c2c628bda1d9ea8522144f7ca59ce2a6bcc8
+trip-yosemites-mist-trail-loop = Okruh Mist Trail v Yosemitech
+# en: 056b43a68d915001b02640fbb4ec910045a406ad
+trip-two-waterfalls-on-day-hike = Dva vodopády na jednodenní túře z Happy Isles a zpět, v mílích.
+# en: b1365d430388f423cf7142e4a78c7470fed8a5fc
+trip-loire-by-bike = Na kole podél Loiry
+# en: e0fc4a0bf8e42cf48f5f6825bc3b8420df625254
+trip-orleans-to-saumur-in-six = Z Orléansu do Saumuru za šest dní, od zámku k zámku, v kilometrech.
+# en: e68d998a80765bfa302dd2b477f31c97db0d51d2
+trip-college-tour = Prohlídka univerzit
+# en: 02b9d4cf509b27e9011826d208a7831782bb08a6
+trip-six-campuses-in-new-england = Šest kampusů v Nové Anglii za týden, v každém zamluvená prohlídka.
+# en: 651b0f889a962febf3a80370511cbc08abac73da
+trip-japan-by-rail = Japonskem vlakem
+# en: f687060ca9b759a7ed4bca61f7a2bf96764f2f8e
+trip-tokyo-to-miyajima-in-cherry = Z Tokia na Mijadžimu v době květu sakur, rychlovlakem.
+# en: afea6c128d27238aad4e11871dfff6f692334301
+trip-last-100-km-of-camino = Posledních 100 km Svatojakubské cesty
+# en: 33d01f381424bbc8bbd1b6a9487b3a53c38d07e9
+trip-sarria-to-santiago-on-foot = Ze Sarrie do Santiaga pěšky, jedna etapa denně.
+# en: b15aca8406aa957e0b92331f3c94b96775672e6b
+trip-new-york-in-movies = New York ve filmu
+# en: cdd506e6983757bd11c62cbbe6a0acbbd4002303
+trip-seven-film-and-tv-locations = Sedm filmových a seriálových míst, od severu Manhattanu na jih, za jeden den.
+# en: 2cf068b9c859d837fbc257f1dc20a64d0d96b2b0
+trip-wedding-on-lake-como = Svatba u jezera Como
+# en: a3dec1f6e3f5856eb26a70a9c329744d499a1afc
+trip-for-guests-where-wedding-is = Pro hosty: kde je svatba, kde přespat, jak se tam dostat.
+# en: 0fbbb28a6e64acfee9300ecf05016dcf149a5a19
+trip-presenting-trip = Prezentace cesty
+# en: 24848d1e92a4b831f8fdae547c2fbfdc0d1e441b
+trip-presenting-next-stop = Další zastávka (při prezentaci)
+# en: a802f6e93c981ee6dd02df366f0141ca3aa085e0
+trip-presenting-stop-before = Předchozí zastávka (při prezentaci)
+# en: 3b14d20764a1fdef5ee74f4defab4ff20b0e7cce
+trip-put-stops-on-calendar-day = Přenést zastávky do kalendáře, jednu na den
+# en: 16fa5ad4958332a6bbb1eae6d1a8c6ee6f2c7752
+trip-first-last = První nebo poslední
+# en: 0aa341109cff3c75e204930fdeac94f52278bb67
+trip-next-stop = Další zastávka
+# en: 35bc0362a4899961a0e878990611c13021c1e549
+trip-stop-before = Předchozí zastávka
+
+## shared: the Word Processor's looks, the header's Home, a money column's currency
+
+# en: 958de540438a0fa530d47d2c072d0d9c22cd2af5
+looks-typewriter = Psací stroj
+# en: a5c78a86fab1c02cd981c23b8bad5dad3e7438e3
+looks-serif = Patkové
+# en: 70f8bb9a8a5393ef080507a89e4b98d139000d65
+common-home = Domů
+# en: e070de224434a2acd352b35cec46f34f9e08e1b2
+looks-currency = Měna
+
+## the Calculator app
+
+# en: a0015ec89d8034b2ca4a8f0219350514e19294a0
+calc-calculation = výpočet
+# en: ab4ea6f8fe06812a128297560bee7aff1be0c040
+calc-calculator-that-shows-its-work = Kalkulačka, která ukazuje postup: názvy, jednotky a převody a grafy y = f(x).
+# en: f146f8e93fc9312f6b8003b048cd24d1574469af
+calc-tape-text = Páska jako text
+# en: 9a7405ebcedde5be8d095a986ea8794e19ee84e2
+calc-graph = Graf
+# en: a3310f1f9bbb12cd753850392faec8453a10c709
+calc-clear-tape = Vymazat pásku
+# en: 14a09e767bb648a339ba82fb609c02f3d9aa4228
+calc-clear-graph = Vymazat graf
+# en: 2b961dea1dc0c60ddf9a2c8e9d090f6f7d082483
+calc-functions = Funkce
+# en: ca0c5d6d0a40f5f2e6f47ee8fc8b934a3eece03f
+calc-sine = Sinus
+# en: c1951ad44359d27f765c0f1c7bfea678577a3fb1
+calc-cosine = Kosinus
+# en: 7ef1446b5f4ac08a82f28ef66bf019af3ed9c3c5
+calc-tangent = Tangens
+# en: f90781f1beba7ea766ef6fddf4672221c99da01f
+calc-natural-log = Přirozený logaritmus
+# en: c4607860d3bb073b2fe96de25c2566b33f6e5610
+calc-log-base-ten = Dekadický logaritmus
+# en: 47a3278f023594b94c900b5d792366be2e8b3d39
+calc-square-root = Druhá odmocnina
+# en: 35e4a1a9ace5e53c1521b13130f3b1fce0bb312b
+calc-absolute-value = Absolutní hodnota
+# en: 8e4e872b30d442c4d7f1edf2cabdff971300b607
+calc-factorial = Faktoriál
+# en: c584662e0778e58334ec2e9f7fc7f58a98d4dca8
+calc-e-number = e, Eulerovo číslo
+# en: f3afae23c74a7d1a42a52c0c47bfeb1191b6b6e9
+calc-x-for-graph = x, pro graf
+# en: 1cfd7bfc7d3d79d7ea28a91bdc6e032559103831
+calc-units-and-algebra = Jednotky a algebra
+# en: de1e4faaa9758db564ba458c3956824881efcd9c
+calc-convert-to = Převést na
+# en: 95562b515314072f0bc7658aa71f2ef77371d893
+calc-derivative = Derivace
+# en: 965a00d9ba9665ad57ca3edefdcca07a61d3ca95
+calc-simplify = Zjednodušit
+# en: c51c55b719457118a73f5732f4dd4772aaba2e20
+calc-tape = Páska
+# en: 1acb1c0448ace57b632dc2d56121f45a18e646be
+calc-line-n = Řádek { $n }
+# en: 43885eadc7bc789d89e6e81db680818d2dd1b223
+calc-put-answer-in-line = Vložit { $answer }
+# en: a9c16dd084ce3781568419133b0fa0c0f57aa727
+calc-no-answer = Bez výsledku
+# en: cf23123f857abeda1d28fc9b85cc7eba8d20f3b1
+calc-take-away-line-n = Smazat řádek { $n }
+# en: fc9ce14b28c6f2c3b72caf056ca604b2b96f7d2b
+calc-sum = Výpočet
+# en: fdb6ecce95257d64ccde93310bf9a9adc8ad249e
+calc-type-or-tap = Pište nebo klepejte
+# same
+# en: e1745e3e21e84b24c379af6f45a18e1a21e56577
+calc-y = y =
+# same
+# en: 97e60be18b1afcca3cde2fc6df4343208cefb0a1
+calc-y-equals-ellipsis = y = …
+# en: 71f2d6a97665cb72b50a6384a06af3e014b96db5
+calc-at-x-1-answer = pro x = 1: { $answer }
+# en: e5651c683f14c95aa972cfdbc300d9fecfe02019
+calc-keys = Klávesy
+# same
+# en: 88d130a66de8e5db01660642d9f23e1f0eef97dd
+calc-backspace = Backspace
+# en: d1149c36a0edcfbeae98bf270da3f543b6c6a866
+calc-clear-line = Vymazat řádek
+# en: 097a41c8c7e58b9b655d7b3e31a3673466595450
+calc-answer-before = Předchozí výsledek
+# en: 2ee9e26d39d7113bd8fea80639d6257ab1bdf8cc
+calc-type-sum-or-3-inch = Napište výpočet, třeba 3 inch to cm, a stiskněte Enter. a = 12 uloží výsledek pod názvem.
+# en: 0bef86b24e006bd994db1509b268156522c7dc2c
+calc-type-curve-in-x-such = Napište křivku v proměnné x, třeba x^2 nebo sin(x), a stiskněte Enter pro vykreslení.
+# en: bcb584ffecef3a17141a771a3ceedbbe6d474ca1
+calc-splitting-bill = Dělení účtu
+# en: 0a45fc60c975ea141733f982179ead17af8767b6
+calc-food-drinks-and-18-tip = Jídlo, pití a 18% spropitné, rozdělené na šest, každý krok uložený pod názvem.
+# en: 2c9e678b58314997051ff2c13d56c92ea6bce7d7
+calc-shopping-total = Součet nákupu
+# en: d8719443b912bfaadd4f5d8fb2f1fc095f58ff52
+calc-tape-of-market-apples-and = Páska z trhu: jablka a sýr na váhu, součet a vrácení z 60 $.
+# en: 56d12d641f4f4177e63e120c8bd10a8e7348357f
+calc-tax-on-price = Daň z ceny
+# en: 8a7d0a08d1e03c2974f84aa039e7871c5b232245
+calc-new-york-city-sales-tax = Newyorská daň z prodeje přičtená k ceně a zase odečtená z účtenky.
+# en: 80296be8eee3142eb634c0045f82e15b5e5373aa
+calc-percentage-change = Procentní změna
+# en: 93650e756cc879e41310d678219f483e5ce2cfd1
+calc-rent-up-from-1-450 = Nájem zvýšený z 1 450 $ na 1 595 $: o kolik, o kolik procent a v porovnání se zvýšením platu.
+# en: 9ff9fc7e0344944578d50820e0326f7bf34f1c8e
+calc-kitchen-conversions = Kuchyňské převody
+# en: c7ccdb52f144fcec56adb8ecb5264f35d03600c0
+calc-cups-ovens-spoons-and-weights = Hrnky, teploty trouby, lžíce a váhy, z jedné míry na druhou.
+# en: 267b3d4696b05cc65039fcf4afb8cd9548ed5a29
+calc-scaling-recipe = Přepočet receptu
+# en: a0e9dcbc29ed1364a4891c3671dd43675af64d11
+calc-banana-bread-for-eight-made = Banánový chlebíček pro osm upravený pro dvanáct: každé množství krát jeden a půl.
+# en: 8639704eb84800c829b41e6fcd833d686dcb41f6
+calc-unit-conversions = Převody jednotek
+# en: 2aef2060ccb74d32576f5b1f936372bdd97252f3
+calc-feet-to-centimeters-miles-to = Stopy na centimetry, míle na kilometry, libry na kilogramy, Fahrenheity na Celsia.
+# en: 7b31203b4780df1cd410c84049ed4d031dacc8e3
+calc-currency-at-rate-you-type = Měna podle zadaného kurzu
+# en: 5f4e47693383fd619db1b39871b821a7fccf86df
+calc-trip-priced-in-euros-and = Výlet naceněný v eurech a převedený na dolary, s poplatkem za kartu navíc.
+# en: 6645ae7e46c209b7ba6f5fb3b6aa707395a2c3d2
+calc-fuel-for-trip = Palivo na cestu
+# en: e2d3235c5cfd9ceffb4e54f0635e4f3841b0c0e1
+calc-boston-to-montreal-and-back = Z Bostonu do Montrealu a zpět: míle, míle na galon, cena, rozpočítáno na čtyři.
+# en: bb294d581aa3512dfdaf06cb5705338f026425ff
+calc-paint-for-room = Barva na pokoj
+# en: 8899142eaeb03e3a2cfc17f5e68f1977478e2ce5
+calc-walls-less-door-and-windows = Stěny bez dveří a oken, dvě vrstvy, v galonových plechovkách.
+# en: fa9aac4028931969e4e43d5926f21c1c02b03737
+calc-time-zones = Časová pásma
+# en: daa6b831387e404e18a932466e1b26486e942c1b
+calc-one-call-at-9-in = Jeden hovor v 9 hodin v New Yorku a kolik je v Londýně, Berlíně, Bombaji, Tokiu a Sydney.
+# en: 4126383a0888802d508caf9f1e9a973554c6eb7e
+calc-running-pace = Běžecké tempo
+# en: 73e59d9404aa7a32f2e7e9ae9ff609c2a74d14cb
+calc-10k-in-52-30-minutes = Desítka za 52:30: minuty na kilometr a na míli a půlmaraton a maraton tímto tempem.
+# en: d1411ae3cdd27fda5ea57577c408be223f586cf0
+calc-body-mass-index = Index BMI
+# en: cf37a053ab6daf8527ff908a4479b6fb38654155
+calc-weight-over-height-squared-in = Hmotnost dělená druhou mocninou výšky, v kilogramech a metrech nebo v librách a palcích.
+# en: 18c8c5aa1c31cb796ef6aa8086b794bc59e4d454
+calc-dose-by-weight = Dávka podle hmotnosti
+# en: a2cdd7739e2ff2b4f1ee78074c5c7981d1b877f9
+calc-milligrams-kilogram-turned-into-milliliters = Miligramy na kilogram převedené na mililitry sirupu; každou dávku si ověřte u lékárníka.
+# en: 4699da98e2d343e04aa2465082aedd4d5053aa11
+calc-electricity-for-appliance = Elektřina pro spotřebič
+# en: d1b1126c73c13b523ce30bd2f563ad1a7b1c0210
+calc-watts-hours-day-and-price = Watty, hodiny denně a cena kilowatthodiny: kolik stojí topení za měsíc.
+# en: 96aeea666f6bd696d83ef3dee80fff1fcc3ff896
+calc-loan-payment = Splátka úvěru
+# en: 9c2f158098b8fc30f79ae0d1db9391a68d8aea9a
+calc-24-000-at-6-9 = 24 000 $ na 6,9 % na šedesát měsíců: měsíční splátka a úroky celkem.
+# en: 3c48bd272b7ad823e277ca649218ae107832bca4
+calc-compound-interest = Složené úročení
+# en: ce79ef1a5e051c360028ef440ccc8258554abe0a
+calc-5-000-and-200-month = 5 000 $ a 200 $ měsíčně při 5 % na deset let, v porovnání s tím, co se vložilo.
+# en: 813161b07c2ed5cab82b09f8c31b3810800bcd26
+calc-break-even = Bod zvratu
+# en: bee9b48a097d165fe0d11f7c3a7175019c158c5e
+calc-costs-against-sales-for-coffee = Náklady proti tržbám kávového vozíku: kde se čáry protnou, tolik kelímků denně potřebuje.
+# en: a9047269b4f64dbbb2df8503315406b2b33fc4e9
+calc-curve-and-its-slope = Křivka a její sklon
+# en: b5f43817a99082555a1fc4891fd2eb5bfaba6e10
+calc-x3-3x-its-derivative-and = x³ − 3x, její derivace a vodorovná tečna na dně prohlubně.
+# en: d4802215f2c0025bd9e3f3fe025230ceda4e830b
+calc-waves-adding-up = Sčítání vln
+# en: 9e46b2d75638fb2ebe905ad0c4be8059be6487cc
+calc-sine-waves-summed-on-their = Sečtené sinusovky na cestě k obdélníkovému signálu.
+# en: fd71cff4626f555a0e69c5b6801a591cabd1d173
+calc-choose-line-n-drag-it = Řádek { $n }: klepnutím vyberete, tažením přesunete
+# en: dab2e3d9cf8c3bfccd20fa34fac6fc738ce9aba7
+calc-chosen-lines = Vybrané řádky
+
+## two links compared (kit/ui/compare.ts)
+
+# en: 8aa57de6dce6ee1c35c6aba7426503281876b258
+compare-changes = Změny
+# en: 8d105cf44d3926289e65c1c83d8e37cb23fd049e
+compare-compare = Porovnat
+# en: 24512a18bc6d2c27213ad28b26ce9271d94175af
+compare-no-difference = Žádný rozdíl
+# en: 8f0fb2d2ece91d9de4ed64f23a12b475c3e18970
+compare-not-link-to-tiny-little = Není odkaz na dokument Malinkaté kanceláře
+# en: e82be1221a13b593fd3fd58ffe24f3c3ba58f783
+compare-paste-second-link-to-see = Vložte druhý odkaz a uvidíte, co se změnilo.
+# en: 442aef6fc360061295985657c4489b3c4d360cc3
+compare-paste-link-to-document-as = Vložte odkaz na dokument v současné podobě
+# en: 7fb07fcb91ba19442009f16f24be4ef85b3eca16
+compare-paste-link-to-document-as-it-was = Vložte odkaz na dokument v dřívější podobě
+# en: 0ae84aa126111ee639f685e9ed05c6895e632a90
+compare-put-in = Přidáno:
+# en: 210dd62a81e43d19e22018878ba665485e0526cb
+compare-swap = Prohodit
+# en: c331654dfaed937af3dc0e72f31b21fdfb1aa325
+compare-taken-out = Odebráno:
+# en: aec0a618ef67ca171ab77615fc7cab57405fea3f
+compare-first-link = První odkaz
+# en: 123bc4a6d63cd1415119c84ed21412a29ef9fbcc
+compare-second-link = Druhý odkaz
+# en: 010030de6a30e85dd769e07201d8373ebff655c8
+compare-two-links-to-documents-side = Dva odkazy na dokumenty vedle sebe: co změnil druhý, je vyznačeno. Nic neopouští tuto stránku.
+# en: 2053662dff5d94e9ea30321321ce6cd0df8f0027
+compare-different-apps = různé aplikace
+# en: f4e4b3a1d739ce43635eb9d75d97403c420c0642
+compare-n-blocks-taken-out = { $n ->
+        [one] odebrán { $n } blok
+        [few] odebrány { $n } bloky
+        [many] odebráno { $n } bloku
+       *[other] odebráno { $n } bloků
+    }
+# en: 0041ce2f8795b8fbc93244ba17b668d115906ef3
+compare-n-put-in = { $n ->
+        [one] přidán { $n }
+        [few] přidány { $n }
+        [many] přidáno { $n }
+       *[other] přidáno { $n }
+    }
+
+## files and zips dropped on the page (kit/file/open.ts)
+
+# en: c99db7abba3f7227854d93a163ad3494de4e1571
+open-opened-name = Otevřeno: { $name }
+# en: f917dee4211bd4af58db8efec79e354e1ffb4912
+open-that-file-is-not-words = Malinkatá kancelář tento soubor neumí přečíst.
+# en: 1d08903947cc83b648f8ad96b1e23466a2dbed11
+open-that-file-is-too-large = Tento soubor je příliš velký.
+# en: 8f432852569edbf7610713a6554e7a61396327d5
+open-keep-them-on-this-device = Uložit je do tohoto zařízení
+# en: c4fe6d8b035f6108e8a7e0037667dacf3d6cca25
+open-nothing-is-saved-on-this = V tomto zařízení není nic uloženo. Uložte je sem, nebo jeden otevřete.
+# en: 0826daee1d616f7de3a2b205eb2360fcaccc77ef
+open-first = Otevřít první
+# en: 59d36bf6c42ab3ae1481fe62abbc67ffef7a8b22
+open-saving-in-this-browser-n = Ukládá se v tomto prohlížeči: { $n ->
+        [one] uložen { $n } dokument
+        [few] uloženy { $n } dokumenty
+        [many] uloženo { $n } dokumentu
+       *[other] uloženo { $n } dokumentů
+    }
+# en: 4fc6621d5b53d413dd1fd42cf7e7834ee3ecba5a
+open-that-zip-holds-no-documents = V tomto ZIPu nejsou žádné čitelné dokumenty.
+# en: ed5d2e1ab481efa92392820d83922b25c236c730
+open-n-documents-kept = { $n ->
+        [one] uložen { $n } dokument
+        [few] uloženy { $n } dokumenty
+        [many] uloženo { $n } dokumentu
+       *[other] uloženo { $n } dokumentů
+    }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Malinkatá kancelář neumí otevřít { $name }
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Zkopírujte raději jeho obsah a vložte ho sem. Text z Wordu nebo Dokumentů Google si zachová nadpisy, seznamy a tabulky; buňky z Excelu nebo Tabulek Google se vloží do Tabulkového procesoru.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = Nebo soubor převeďte do Markdownu pomocí pandocu, bezplatného převodníku, který funguje přímo ve vašem prohlížeči, a soubor Markdown pak přetáhněte sem.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Otevřít převodník pandoc
+
+## a document's QR code (kit/draw/qr-picture.ts)
+
+# en: 775db36d459744f2dc73dcb147ab032f4b6f4a09
+qr-code-of-this-document = QR kód tohoto dokumentu
+
+## the keys, the shortcuts and the size of everything (kit/core/keys.ts, kit/ui/zoom.ts)
+
+# en: e5737972ceac5c184d5009e9ee1746c4b3292f26
+keys-normal-size = Výchozí velikost
+# en: 4fc05f2763ba31e2d3be5f08e7d0bab5d5dcbf78
+keys-everything-larger = Přiblížit
+# en: a4ae4b24a1f5369c2bff61abdbc221170e4b27d8
+keys-everything-smaller = Oddálit
+# en: 67312061f24800b7dc75b07101329959c5c1af88
+keys-keep-this-document-on-device = Uložit do tohoto zařízení
+# en: 4d5e11a737e63d755f4127a0139f235f3794b6c6
+keys-show-these-shortcuts = Zobrazit tyto zkratky
+# en: da05037a43419e15395f52f0ed4dcb0c7f75c1f2
+keys-this-page = Tato stránka
+
+## Find in this document (kit/ui/find.ts)
+
+# en: 475c848673a3f79fa778f01c2bd5a721d4c41707
+find-not-found = Nenalezeno
+
+## a menu narrowed by typing (kit/ui/menu.ts)
+
+# en: a9c25fead588babdd6b90b343a47f716f722312e
+menu-nothing-starts-q = Pro „{ $q }“ nic nenalezeno
+# en: ddf17f8747a6b36489443d6b09c25b429a1ea675
+menu-starting-q = Výsledky pro „{ $q }“
