@@ -3184,6 +3184,14 @@ open-that-zip-holds-no-documents = そのZIPに読み込めるドキュメント
 open-n-documents-kept = { $n ->
        *[other] { $n }件
     }のドキュメントを保存済み
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = ちいさなちいさなオフィスでは{ $name }を開けません
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = 代わりに中身をコピーして、ここに貼り付けてください。WordやGoogle ドキュメントの文章は見出し・リスト・表がそのまま残り、ExcelやGoogle スプレッドシートのセルは表計算に入ります。
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = または、ブラウザの中で動く無料の変換ツールpandocでファイルをMarkdownに変換してから、そのMarkdownをここにドロップしてください。
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = pandocの変換ツールを開く
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

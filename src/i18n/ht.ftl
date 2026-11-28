@@ -3234,6 +3234,14 @@ open-n-documents-kept = { $n ->
         [one] { $n } dokiman kenbe
        *[other] { $n } dokiman kenbe
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Ti Biwo Tou Piti pa ka louvri { $name }
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Kopye sa ki ladan l epi kole l isit la pito. Mo ki soti nan Word oswa Google Docs kenbe tit yo, lis yo ak tablo yo; selil ki soti nan Excel oswa Google Sheets ale nan yon Fèy Kalkil.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = Oswa chanje fichye a an Markdown ak pandoc, yon konvètisè gratis ki mache anndan navigatè w, epi lage Markdown nan isit la.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Louvri konvètisè pandoc la
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

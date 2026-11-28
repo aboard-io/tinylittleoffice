@@ -3298,6 +3298,14 @@ open-n-documents-kept = { $n ->
         [many] { $n } de documents conservés
        *[other] { $n } documents conservés
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Tout Petit Bureau ne peut pas ouvrir { $name }
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Copiez plutôt son contenu et collez-le ici. Le texte de Word ou de Google Docs garde ses titres, ses listes et ses tableaux ; les cellules d’Excel ou de Google Sheets vont dans un Tableur.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = Ou convertissez le fichier en Markdown avec pandoc, un convertisseur gratuit qui fonctionne dans votre navigateur, puis déposez le Markdown ici.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Ouvrir le convertisseur pandoc
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

@@ -3265,6 +3265,14 @@ open-n-documents-kept = { $n ->
         [one] { $n } Dokument gespeichert
        *[other] { $n } Dokumente gespeichert
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Klitzekleines Büro kann { $name } nicht öffnen
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Kopiere stattdessen den Inhalt und füge ihn hier ein. Text aus Word oder Google Docs behält seine Überschriften, Listen und Tabellen; Zellen aus Excel oder Google Sheets kommen in eine Tabellenkalkulation.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = Oder wandle die Datei mit pandoc in Markdown um, einem kostenlosen Konverter, der in deinem Browser läuft, und zieh das Markdown dann hierher.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Konverter von pandoc öffnen
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

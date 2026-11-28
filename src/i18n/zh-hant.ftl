@@ -3193,6 +3193,14 @@ open-that-zip-holds-no-documents = 在那個 zip 裡找不到可讀取的文件�
 open-n-documents-kept = { $n ->
        *[other] 已保留 { $n } 份文件
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = 小小辦公室無法開啟 { $name }
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = 請改為複製裡面的內容，貼上到這裡。來自 Word 或 Google 文件的文字會保留標題、清單和表格；來自 Excel 或 Google 試算表的儲存格會放進試算表。
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = 也可以用 pandoc 把檔案轉成 Markdown，它是在你的瀏覽器裡執行的免費轉換工具，然後把 Markdown 拖到這裡。
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = 開啟 pandoc 轉換工具
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

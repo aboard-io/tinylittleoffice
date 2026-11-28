@@ -3190,6 +3190,14 @@ open-that-zip-holds-no-documents = 这个 zip 中没有可读取的文档。
 open-n-documents-kept = 已保存 { $n ->
        *[other] { $n } 份文档
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = 小小办公室无法打开 { $name }
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = 请改为复制其中的内容，粘贴到这里。来自 Word 或 Google 文档的文字会保留标题、列表和表格；来自 Excel 或 Google 表格的单元格会进入电子表格。
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = 也可以用 pandoc 把文件转换成 Markdown，它是一个在你的浏览器里运行的免费转换工具，然后把 Markdown 拖到这里。
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = 打开 pandoc 转换工具
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

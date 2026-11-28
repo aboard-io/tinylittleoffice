@@ -1779,6 +1779,13 @@ open-n-documents-kept = { $n ->
         [one] { $n } document kept
        *[other] { $n } documents kept
     }
+# The heading of the dialog when another program's file (a .docx, .odt, .pdf…) is dropped on the page; { $name } is the file's name
+open-cant-open-name = Tiny Little Office can’t open { $name }
+open-copy-and-paste-instead = Copy what’s in it and paste it here instead. Words from Word or Google Docs keep their headings, lists and tables; cells from Excel or Google Sheets go into a Spreadsheet.
+# pandoc is a free program's name, written in lowercase; the Markdown file it makes can be dropped here
+open-or-pandoc = Or turn the file into Markdown with pandoc, a free converter that works inside your browser, then drop the Markdown here.
+# A button that opens pandoc's converter in a new tab
+open-pandoc-converter = Open pandoc’s converter
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

@@ -3274,6 +3274,14 @@ open-n-documents-kept = { $n ->
         [one] { $n } document bewaard
        *[other] { $n } documenten bewaard
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Piepklein Kantoortje kan { $name } niet openen
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Kopieer in plaats daarvan wat erin staat en plak het hier. Tekst uit Word of Google Docs houdt zijn koppen, lijsten en tabellen; cellen uit Excel of Google Sheets gaan in een Rekenblad.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = Of zet het bestand om naar Markdown met pandoc, een gratis converter die in je browser werkt, en sleep de Markdown dan hierheen.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Converter van pandoc openen
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

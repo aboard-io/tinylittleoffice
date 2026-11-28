@@ -3349,6 +3349,14 @@ open-n-documents-kept = { $n ->
         [many] { $n } dokumentów zachowanych
        *[other] { $n } dokumentu zachowanego
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Malutkie Biureczko nie może otworzyć pliku { $name }
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Zamiast tego skopiuj jego zawartość i wklej ją tutaj. Tekst z Worda lub Google Docs zachowuje nagłówki, listy i tabele; komórki z Excela lub Google Sheets trafiają do Arkusza kalkulacyjnego.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = Możesz też zamienić plik na Markdown w pandoc, darmowym konwerterze działającym w Twojej przeglądarce, a potem upuścić tu plik Markdown.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Otwórz konwerter pandoc
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

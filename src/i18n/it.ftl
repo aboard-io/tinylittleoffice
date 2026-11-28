@@ -3283,6 +3283,14 @@ open-n-documents-kept = { $n ->
         [many] { $n } di documenti conservati
        *[other] { $n } documenti conservati
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Ufficio Piccolo Piccolo non può aprire { $name }
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Copia invece il contenuto e incollalo qui. Il testo da Word o Google Docs mantiene titoli, elenchi e tabelle; le celle da Excel o Google Sheets vanno in un Foglio di calcolo.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = Oppure converti il file in Markdown con pandoc, un convertitore gratuito che funziona nel tuo browser, poi trascina qui il Markdown.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Apri il convertitore di pandoc
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

@@ -3225,6 +3225,14 @@ open-n-documents-kept = { $n ->
         [one] { $n } दस्तावेज़ रखा गया
        *[other] { $n } दस्तावेज़ रखे गए
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = नन्हा सा दफ़्तर { $name } नहीं खोल सकता
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = इसके बजाय इसमें जो है उसे कॉपी करके यहाँ पेस्ट करें। Word या Google Docs के शब्द अपने शीर्षक, सूचियाँ और तालिकाएँ बनाए रखते हैं; Excel या Google Sheets के सेल स्प्रेडशीट में जाते हैं।
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = या pandoc से फ़ाइल को Markdown में बदलें, यह एक मुफ़्त कनवर्टर है जो आपके ब्राउज़र के अंदर ही चलता है, फिर Markdown को यहाँ छोड़ें।
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = pandoc का कनवर्टर खोलें
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

@@ -3160,6 +3160,14 @@ open-that-zip-holds-no-documents = 이 zip 파일에서 읽을 수 있는 문서
 open-n-documents-kept = 문서 { $n ->
        *[other] { $n }
     }개 보관됨
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = 아주 작은 오피스에서 { $name } 파일을 열 수 없습니다
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = 대신 내용을 복사해서 여기에 붙여넣으세요. Word나 Google Docs의 글은 제목, 목록, 표가 그대로 유지되고, Excel이나 Google Sheets의 셀은 스프레드시트에 들어갑니다.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = 또는 브라우저 안에서 작동하는 무료 변환기 pandoc으로 파일을 Markdown으로 바꾼 다음, 그 Markdown 파일을 여기에 끌어다 놓으세요.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = pandoc 변환기 열기
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

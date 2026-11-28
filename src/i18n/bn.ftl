@@ -3138,6 +3138,14 @@ open-n-documents-kept = { $n ->
         [one] { $n }
        *[other] { $n }
     }টি ডকুমেন্ট রাখা আছে
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = ছোট্টমোট্ট অফিস { $name } খুলতে পারে না
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = এর বদলে ভেতরের লেখা কপি করে এখানে পেস্ট করুন। Word বা Google Docs-এর লেখা তার শিরোনাম, তালিকা আর টেবিল ধরে রাখে; Excel বা Google Sheets-এর সেল স্প্রেডশিটে যায়।
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = অথবা pandoc দিয়ে ফাইলটিকে Markdown-এ বদলে নিন, এটি একটি ফ্রি কনভার্টার যা আপনার ব্রাউজারের ভেতরেই চলে, তারপর Markdown ফাইলটি এখানে ছেড়ে দিন।
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = pandoc-এর কনভার্টার খুলুন
 
 ## two links compared (kit/ui/compare.ts)
 

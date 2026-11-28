@@ -3271,6 +3271,14 @@ open-n-documents-kept = { $n ->
         [many] { $n } de documentos guardados
        *[other] { $n } documentos guardados
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Oficinita Diminuta no puede abrir { $name }
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Copia lo que tiene y pégalo aquí. El texto de Word o Google Docs conserva sus títulos, listas y tablas; las celdas de Excel o Google Sheets van a una Hoja de cálculo.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = O convierte el archivo a Markdown con pandoc, un conversor gratuito que funciona dentro de tu navegador, y luego suelta el Markdown aquí.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Abrir el conversor de pandoc
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 
