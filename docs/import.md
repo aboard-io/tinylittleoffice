@@ -27,6 +27,21 @@ So the first gap is not parsing. It is a door.
 4. **Paste.** A CSV pasted into the Spreadsheet (a table copied from Excel or Numbers arrives as
    tab-separated text) goes through the same parser. Today paste is the cell's own.
 
+## Paste is already an importer
+
+The Word Processor reads pasted HTML (`kit/text/clipboard.ts` `htmlToBlocks`): Word's list paragraphs, Google
+Docs' items, headings, tables and links, and the Spreadsheet reads a pasted table. Copying everything in a Word
+or Google document and pasting it is an import today, with no new code; the dialog below says so.
+
+## What we do not read
+
+Paul (2026-11-28): "for obscure stuff we can link to the official pandoc hosted instance for people! We don't
+have to do everything." Another program's file dropped here (`.docx`, `.rtf`, `.odt`, `.pdf`, `.epub`, `.pptx`,
+`.xlsx` and their kin) is never read as text: a dialog says to copy what is in it and paste it, or to turn it
+into Markdown with pandoc's converter (pandoc.org/app, a new tab; it converts in the reader's browser) and drop
+that. Running pandoc inside this site was measured and set aside: its WebAssembly is 58.6 MB (12.8 MB brotli),
+and pandoc.org serves it without CORS, so a page here cannot load theirs.
+
 ## The formats, lightest first
 
 | Format | Reader | Weight | Where it lands |
@@ -36,7 +51,9 @@ So the first gap is not parsing. It is a door.
 | `.csv`, `.tsv` | a small parser, lazily loaded (below) | under 1 KB gzipped | Spreadsheet, `putRect` from row 1, column types guessed by the sheet's own rules |
 | `.ics` | ours, a small reader (VEVENT lines: DTSTART, DTEND, SUMMARY, RRULE's common forms) | about 2 KB | Calendar |
 | `.opml` | ours, the browser's `DOMParser` | about 1 KB | Outliner |
+| `.html` | ours, already: the paste reader (`kit/text/clipboard.ts` `htmlToBlocks`); built 2026-11-28 | 0 | Word Processor: headings, lists, tables, links |
 | `.docx`, `.xlsx`, `.pptx` | later, each its own branch: a zip of XML, read with the kit's unzip and `DOMParser` | per format | the matching app |
+| everything else (`.odt`, `.rtf`, `.epub`, `.pdf`…) | not ours: a dialog says to paste, or links pandoc's converter (built 2026-11-28) | 0 | wherever the Markdown or the paste lands |
 
 Everything above `.csv` is a native API and a few dozen lines. The decision is the CSV parser.
 
