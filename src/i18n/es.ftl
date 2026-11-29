@@ -3574,3 +3574,169 @@ graph-damped-wave-blurb = Una curva que pasa por cero en ejes que se cruzan en e
 graph-hike-profile = Perfil de una ruta
 # en: ded320f056884c7f08f3fb5c247e17897fd09cff
 graph-hike-profile-blurb = Altura según la distancia como curva rellena, la cima con una estrella, una flecha y una nota.
+
+## the 3D Builder
+
+# en: f8f6f0eba31a194491dde49168c86a9f1d698e24
+common-3d-builder = Creador 3D
+# en: 1d06a0d76f000e6edd18de492383983feefced4e
+solid-model = modelo
+# en: 23bf6283c6b00db89e28ed239d7285f525e708ba
+solid-blurb = Construye en 3D con cajas, esferas, cilindros y conos: gíralo, ponlo en una diapositiva o descárgalo para imprimirlo.
+# same
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+solid-color = Color
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+solid-view = Vista
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+solid-arrange = Ordenar
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+solid-show = Mostrar
+# en: 70d15fd4980a406cd9662fc719775152017a684c
+solid-size-and-place = Tamaño y posición
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+solid-label = Etiqueta
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+solid-where = Dónde
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+solid-size = Tamaño
+# en: a58ddf50c5ea5c03802da919dd5953bbf82ebd74
+solid-width = Ancho
+# en: df0e298e356261439795d0d435ce0ce576604c65
+solid-depth = Profundidad
+# en: 3f608b4935ead643d43b2642dc4ec863d170aa1d
+solid-height = Alto
+# en: eccb3de65a029a474883a691fe35a603aebceff1
+solid-turn-degrees = Giro, en grados
+# en: 239ca5767afac9641593464ce02bc454d6ac07a9
+solid-shape-box-cap = Caja
+# en: 0446c388357cab81d46e66a31d5d9027ad43b6b3
+solid-shape-sphere-cap = Esfera
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+solid-shape-cylinder-cap = Cilindro
+# en: 90bd7b949241349cf7be92ea54e98d6eb282106f
+solid-shape-cone-cap = Cono
+# en: 38d1f195f5e8773874200e74a28ab6c7fd257580
+solid-shape-pyramid-cap = Pirámide
+# en: 3f43a7562d8ad575b438bc851af5501162ad1355
+solid-shape-wedge-cap = Cuña
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+solid-shape-torus-cap = Anillo
+# en: c7d8a6d722a1ec9a16fae165177c418d4fd63175
+solid-shape-box = caja
+# en: f29544086ea860cead72e52b2bdef700f87656ed
+solid-shape-sphere = esfera
+# en: 24a1ee580226194f3d83936e5f5b569d2f9c3edf
+solid-shape-cylinder = cilindro
+# en: be60dc73b521441d68ed9e6f23e3b28cf3c17920
+solid-shape-cone = cono
+# en: 94da2f4c97cd7580d04059b630347e1cfcd0b51d
+solid-shape-pyramid = pirámide
+# en: fdf3115b607a6c6c6be0e476dbc3eff195b287d0
+solid-shape-wedge = cuña
+# en: 5c7d283db5846bba7f892a55ece205a74d7cfd98
+solid-shape-torus = anillo
+# en: 78988010b890ce6f4d2136481f392787ec6d6106
+solid-color-red = rojo
+# en: ef0ebbb77298e1fbd81f756a4efc35b977c93dae
+solid-color-orange = naranja
+# en: 96de5543d183d7de52ac5fa21c46fc811f673f89
+solid-color-yellow = amarillo
+# en: bc74f4f071a5a33f00ab88a6d6385b5e6638b86c
+solid-color-green = verde
+# en: 4c9a82ce72ca2519f38d0af0abbb4cecb9fceca9
+solid-color-blue = azul
+# en: afaed75406bd414820cea4a5119f90c259c05755
+solid-color-purple = morado
+# en: 61e2f51ca8bab57ee8ea8bf4e59be45caf1b4dd9
+solid-color-gray = gris
+# en: 528cef87d0bfb947548ab94679d1e5765f19089a
+solid-color-white = blanco
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+solid-color-plain = Neutro
+# en: e8cd22beeb823428e7e0ae83fc7e3656b6bafc6f
+solid-colored-thing = { $thing } de color { $color }
+# en: c2d11a74d4620eabde1a946804c7eb037614b85b
+solid-on-the-floor = { $thing }, en el suelo
+# en: 9a26cff0fcf30d9c3b667e5935a14bec0284264b
+solid-on-top-of = { $thing }, sobre { $other }
+# en: 6bad05972d57d26495adcaf87f193f9878ef0971
+solid-empty-model = Un modelo vacío.
+# en: 9feac15b3d9111fff0458ee52e0ad753035a6f68
+solid-model-of = Un modelo de { $things }.
+# en: b71dbf7fee3712ed110f8e1777752ffef30ec384
+solid-model-of-n = { $n ->
+        [one] Un modelo de una pieza.
+        [many] Un modelo de { $n } de piezas.
+       *[other] Un modelo de { $n } piezas.
+    }
+# en: f6a623dfba4b963d58831387f5177381c1814016
+solid-n-chosen = { $n ->
+        [one] Una pieza seleccionada.
+        [many] { $n } de piezas seleccionadas.
+       *[other] { $n } piezas seleccionadas.
+    }
+# en: 5238933d8da41985024a52546cf7447dd94be22c
+solid-n-chosen-hint = { $n ->
+        [one] Una pieza seleccionada: arrástrala, o Alt+arrastrar para levantarla; las flechas la mueven, Enter da su tamaño.
+        [many] { $n } de piezas seleccionadas: arrástralas, o Alt+arrastrar para levantarlas; las flechas las mueven.
+       *[other] { $n } piezas seleccionadas: arrástralas, o Alt+arrastrar para levantarlas; las flechas las mueven.
+    }
+# en: 1b6dcc16c0e28d8401709b434636fb32d8288f3f
+solid-hint = Arrastra el espacio vacío para girar la vista; toca una pieza para seleccionarla; añade una desde «Añadir» o con B, S, Y, C, P, W u O.
+# en: 2b47b9491779da87943a2555e7b9e345bb42b59f
+solid-canvas-label = Modelo 3D. Arrastra para girar la vista, toca una pieza para seleccionarla, las flechas la mueven, Q y E giran la vista.
+# en: 0c7351501d82bf4042b77ae5b93b3cac36aa2f2c
+solid-turn-view-left = Girar la vista a la izquierda
+# en: eca3cd943f15f780639db63ad3e10ad7aee94ec8
+solid-turn-view-right = Girar la vista a la derecha
+# en: 9d597493304aed540ed1f806581a50f570082497
+solid-look-from-above = Vista superior
+# en: 8704d0ad6894c3283aeea27477be3e5bfb0868e4
+solid-look-from-front = Vista frontal
+# en: 242cb352c019dfbd6ca9ae01e6f089f6d13e54f2
+solid-reset-view = Restablecer la vista
+# en: cc68ebe643f85c96f5462addce3008c2bdd34f05
+solid-perspective = Perspectiva
+# en: 7db82f74092fc3160e6bc0d9e9bd4849c5c06c0f
+solid-floor = Suelo
+# en: c38f16def27e0cdb199ff2c2bfc9a9d7cfce8a70
+solid-spin-when-presented = Girar al presentar
+# en: b606d0537acf2aa7ab3796e8930a194e06246324
+solid-move-across-floor = Mover las piezas seleccionadas
+# en: e63abbf16141d8372df740c2c2fbbfe2af0199c6
+solid-grow-or-shrink = Agrandar o reducir las piezas seleccionadas
+# en: b7e9586ddd311c70a440880709b23b5f2eb52ace
+solid-show-label = Mostrar la etiqueta
+# en: 8981a907207e6831555a62cf81d7213145831d83
+solid-turn-solid = Girar las piezas seleccionadas
+# en: d9ac1c69e8fe50fcb3542a8de34a5da78348696d
+solid-nothing-to-paste = Aquí no hay nada que pegar: copia piezas de un modelo.
+# en: b3c82845a309ae5e0f47745396bfec50dcca8e50
+solid-stl-for-printing = STL, para impresión 3D
+# en: 964550d5c4dd110634b5ab736b96299e5b4e5332
+solid-obj-for-3d-programs = OBJ, para programas 3D
+# en: 4302de6ea128340a7d0c337c408796fa871f48ae
+solid-tpl-desk = Un escritorio con lámpara
+# en: 27437f9b4c4042dd5de7272c7f19898f0e2a9792
+solid-tpl-desk-blurb = Un tablero sobre cuatro patas, una lámpara, una taza y un cuaderno.
+# en: c850ef1fbbbeb45a1225c9c17b5bfc7ee3e210f9
+solid-tpl-house = Una casita
+# en: 3a2f7af255d8abf743b0fb1a7cf833822f481c80
+solid-tpl-house-blurb = Paredes, un tejado de pirámide, una puerta, ventanas, una chimenea y un árbol.
+# en: d9a600dec3941b931f5f7d8732eae64a2072f959
+solid-tpl-snowman = Un muñeco de nieve
+# en: 961e9318ac636afb31267a6b0e05d2fecf31ab8d
+solid-tpl-snowman-blurb = Tres esferas apiladas, un cono por nariz, un sombrero y un anillo por bufanda.
+# en: a4411b4945d2ea48d628d9abfd0b68203ff9b44e
+solid-tpl-stairs = Escalera hasta un rellano
+# en: 55e8c8b2d084b7e8326c4152136f36fca4fc4fce
+solid-tpl-stairs-blurb = Cuatro escalones hasta un rellano, con postes.
+# en: ca792f4c8ecc54f71f2a33dcc33d2960cf4d2653
+solid-tpl-bracket = Una escuadra para estante
+# en: e08ff9e72a6b49f0b0201cd974391d789f11e23d
+solid-tpl-bracket-blurb = Un brazo, una placa de pared y un refuerzo en milímetros, listo para descargar como STL.
+# en: 265bc03bad41aeadf539d5ff9725ab1d3cb97b6f
+solid-tpl-water = Una molécula de agua
+# en: 77c93bd82b94276d5064d76fe2276e58966cc8dd
+solid-tpl-water-blurb = Oxígeno y dos hidrógenos, vistos de lado, sin suelo.

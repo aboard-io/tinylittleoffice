@@ -16,10 +16,11 @@ const at = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const file = (p: string) => readFileSync(at(p), 'utf8');
 const API = "import { link, read, lint } from 'https://tinylittleoffice.com/api.js'";
 
-test('/llms.txt is short: under 6.5 KB, its first screen under 1,500 tokens, with the link, the API line and the three commands', () => {
+test('/llms.txt is short: under 7 KB, its first screen under 1,500 tokens, with the link, the API line and the three commands', () => {
   const short = file('public/llms.txt');
-  // 6 KB held ten apps with 7 bytes to spare; the eleventh, the Graph Sketcher, adds its one example line (2026-11-29).
-  expect(new TextEncoder().encode(short).length).toBeLessThan(6.5 * 1024);
+  // 6 KB held ten apps with 7 bytes to spare; each app since adds its one example line, about 280 bytes: the Graph
+  // Sketcher and the 3D Builder (2026-11-29).
+  expect(new TextEncoder().encode(short).length).toBeLessThan(7 * 1024);
   const first = short.slice(0, short.indexOf('\n## '));
   expect(Math.ceil(first.length / 4)).toBeLessThan(1500);
   expect(first).toContain('https://tinylittleoffice.com/<app>/#doc=<percent-encoded TLO>');
@@ -77,7 +78,7 @@ test('/llms.txt says a document goes inside another, before the three rules, wit
   expect(at).toBeGreaterThan(short.indexOf('\n## One example per app\n'));
   expect(at).toBeLessThan(short.indexOf('\n## Three rules agents break first\n'));
   const section = short.slice(at, short.indexOf('\n## Three rules'));
-  for (const words of ['a fence named by any of the eleven app ids', '```` ```anim ````', 'an animation moves on its slide', 'edited in place']) expect(section).toContain(words);
+  for (const words of ['a fence named by any of the twelve app ids', '```` ```anim ````', 'an animation moves on its slide', 'edited in place']) expect(section).toContain(words);
   const url = /<(https:\/\/tinylittleoffice\.com\/deck\/#doc=[^>]+)>/.exec(section)![1];
   const r = read(url);
   expect(r.app).toBe('deck');

@@ -1951,3 +1951,97 @@ graph-damped-wave = Damped wave
 graph-damped-wave-blurb = A curve through zero on axes that cross at the origin, inside the envelope it shrinks to.
 graph-hike-profile = Hike profile
 graph-hike-profile-blurb = Height over distance as a filled curve, the summit starred, with an arrow and a note.
+
+## the 3D Builder
+
+common-3d-builder = 3D Builder
+# One document of the app, lower case: "New model", "Untitled model".
+solid-model = model
+solid-blurb = Build in 3D from boxes, spheres, cylinders and cones: turn it round, put it on a slide, or download it to print.
+solid-color = Color
+solid-view = View
+solid-arrange = Arrange
+solid-show = Show
+solid-size-and-place = Size and place
+solid-label = Label
+solid-where = Where
+solid-size = Size
+solid-width = Width
+solid-depth = Depth
+solid-height = Height
+solid-turn-degrees = Turn, in degrees
+solid-shape-box-cap = Box
+solid-shape-sphere-cap = Sphere
+solid-shape-cylinder-cap = Cylinder
+solid-shape-cone-cap = Cone
+solid-shape-pyramid-cap = Pyramid
+solid-shape-wedge-cap = Wedge
+solid-shape-torus-cap = Ring
+# A solid named in a sentence, lower case: "a blue box on the floor".
+solid-shape-box = box
+solid-shape-sphere = sphere
+solid-shape-cylinder = cylinder
+solid-shape-cone = cone
+solid-shape-pyramid = pyramid
+solid-shape-wedge = wedge
+solid-shape-torus = ring
+# A color in a sentence, lower case.
+solid-color-red = red
+solid-color-orange = orange
+solid-color-yellow = yellow
+solid-color-green = green
+solid-color-blue = blue
+solid-color-purple = purple
+solid-color-gray = gray
+solid-color-white = white
+# A color on the Color menu: no color of its own, the light gray every solid starts as.
+solid-color-plain = Plain
+# { $color } is a color, { $thing } a solid: "blue box".
+solid-colored-thing = { $color } { $thing }
+# { $thing } is a solid in words: "blue box (1 × 1 × 1)".
+solid-on-the-floor = { $thing }, on the floor
+# { $other } is the label or the kind of the solid it sits on.
+solid-on-top-of = { $thing }, on { $other }
+solid-empty-model = An empty model.
+solid-model-of = A model of { $things }.
+solid-model-of-n = { $n ->
+        [one] A model of one solid.
+       *[other] A model of { $n } solids.
+    }
+solid-n-chosen = { $n ->
+        [one] One solid selected.
+       *[other] { $n } solids selected.
+    }
+solid-n-chosen-hint = { $n ->
+        [one] One solid selected: drag it, or Alt+drag to lift it; the arrows move it, Enter gives its size.
+       *[other] { $n } solids selected: drag them, or Alt+drag to lift them; the arrows move them.
+    }
+solid-hint = Drag the empty space to turn the view; tap a solid to select it; add one from Add or with B, S, Y, C, P, W or O.
+solid-canvas-label = 3D model. Drag to turn the view, tap a solid to select it, the arrows move it, Q and E turn the view.
+solid-turn-view-left = Turn the view left
+solid-turn-view-right = Turn the view right
+solid-look-from-above = Top view
+solid-look-from-front = Front view
+solid-reset-view = Reset the view
+solid-perspective = Perspective
+solid-floor = Floor
+solid-spin-when-presented = Spin when presented
+solid-move-across-floor = Move the selected solids
+solid-grow-or-shrink = Grow or shrink the selected solids
+solid-show-label = Show the label
+solid-turn-solid = Turn the selected solids
+solid-nothing-to-paste = There is nothing here to paste: copy solids from a model.
+solid-stl-for-printing = STL, for 3D printing
+solid-obj-for-3d-programs = OBJ, for 3D programs
+solid-tpl-desk = A desk with a lamp
+solid-tpl-desk-blurb = A top on four legs, a lamp, a mug and a notebook.
+solid-tpl-house = A small house
+solid-tpl-house-blurb = Walls, a pyramid roof, a door, windows, a chimney and a tree.
+solid-tpl-snowman = A snowman
+solid-tpl-snowman-blurb = Three spheres stacked, a cone for a nose, a hat and a ring for a scarf.
+solid-tpl-stairs = Stairs to a landing
+solid-tpl-stairs-blurb = Four steps up to a landing, with posts.
+solid-tpl-bracket = A shelf bracket
+solid-tpl-bracket-blurb = An arm, a wall plate and a brace in millimeters, ready to download as STL.
+solid-tpl-water = A water molecule
+solid-tpl-water-blurb = Oxygen and two hydrogens, seen from the side, with no floor.

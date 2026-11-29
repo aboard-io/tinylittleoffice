@@ -3452,3 +3452,163 @@ graph-damped-wave-blurb = 원점에서 교차하는 축 위에서 0을 지나는
 graph-hike-profile = 등산 고도표
 # en: ded320f056884c7f08f3fb5c247e17897fd09cff
 graph-hike-profile-blurb = 거리에 따른 높이를 채운 곡선으로, 정상에는 별을 달고 화살표와 메모를 붙였습니다.
+
+## the 3D Builder
+
+# en: f8f6f0eba31a194491dde49168c86a9f1d698e24
+common-3d-builder = 3D 빌더
+# en: 1d06a0d76f000e6edd18de492383983feefced4e
+solid-model = 모델
+# en: 23bf6283c6b00db89e28ed239d7285f525e708ba
+solid-blurb = 상자, 구, 원기둥, 원뿔로 3D 모델을 만듭니다. 돌려 보고, 슬라이드에 넣고, 다운로드해서 출력할 수 있습니다.
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+solid-color = 색상
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+solid-view = 보기
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+solid-arrange = 배치
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+solid-show = 표시
+# en: 70d15fd4980a406cd9662fc719775152017a684c
+solid-size-and-place = 크기와 위치
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+solid-label = 라벨
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+solid-where = 위치
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+solid-size = 크기
+# en: a58ddf50c5ea5c03802da919dd5953bbf82ebd74
+solid-width = 너비
+# en: df0e298e356261439795d0d435ce0ce576604c65
+solid-depth = 깊이
+# en: 3f608b4935ead643d43b2642dc4ec863d170aa1d
+solid-height = 높이
+# en: eccb3de65a029a474883a691fe35a603aebceff1
+solid-turn-degrees = 회전(도)
+# en: 239ca5767afac9641593464ce02bc454d6ac07a9
+solid-shape-box-cap = 상자
+# en: 0446c388357cab81d46e66a31d5d9027ad43b6b3
+solid-shape-sphere-cap = 구
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+solid-shape-cylinder-cap = 원기둥
+# en: 90bd7b949241349cf7be92ea54e98d6eb282106f
+solid-shape-cone-cap = 원뿔
+# en: 38d1f195f5e8773874200e74a28ab6c7fd257580
+solid-shape-pyramid-cap = 각뿔
+# en: 3f43a7562d8ad575b438bc851af5501162ad1355
+solid-shape-wedge-cap = 쐐기
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+solid-shape-torus-cap = 고리
+# en: c7d8a6d722a1ec9a16fae165177c418d4fd63175
+solid-shape-box = 상자
+# en: f29544086ea860cead72e52b2bdef700f87656ed
+solid-shape-sphere = 구
+# en: 24a1ee580226194f3d83936e5f5b569d2f9c3edf
+solid-shape-cylinder = 원기둥
+# en: be60dc73b521441d68ed9e6f23e3b28cf3c17920
+solid-shape-cone = 원뿔
+# en: 94da2f4c97cd7580d04059b630347e1cfcd0b51d
+solid-shape-pyramid = 각뿔
+# en: fdf3115b607a6c6c6be0e476dbc3eff195b287d0
+solid-shape-wedge = 쐐기
+# en: 5c7d283db5846bba7f892a55ece205a74d7cfd98
+solid-shape-torus = 고리
+# en: 78988010b890ce6f4d2136481f392787ec6d6106
+solid-color-red = 빨간색
+# en: ef0ebbb77298e1fbd81f756a4efc35b977c93dae
+solid-color-orange = 주황색
+# en: 96de5543d183d7de52ac5fa21c46fc811f673f89
+solid-color-yellow = 노란색
+# en: bc74f4f071a5a33f00ab88a6d6385b5e6638b86c
+solid-color-green = 초록색
+# en: 4c9a82ce72ca2519f38d0af0abbb4cecb9fceca9
+solid-color-blue = 파란색
+# en: afaed75406bd414820cea4a5119f90c259c05755
+solid-color-purple = 보라색
+# en: 61e2f51ca8bab57ee8ea8bf4e59be45caf1b4dd9
+solid-color-gray = 회색
+# en: 528cef87d0bfb947548ab94679d1e5765f19089a
+solid-color-white = 흰색
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+solid-color-plain = 기본
+# same
+# en: e8cd22beeb823428e7e0ae83fc7e3656b6bafc6f
+solid-colored-thing = { $color } { $thing }
+# en: c2d11a74d4620eabde1a946804c7eb037614b85b
+solid-on-the-floor = { $thing }, 바닥 위
+# en: 9a26cff0fcf30d9c3b667e5935a14bec0284264b
+solid-on-top-of = { $thing }, { $other } 위
+# en: 6bad05972d57d26495adcaf87f193f9878ef0971
+solid-empty-model = 빈 모델입니다.
+# en: 9feac15b3d9111fff0458ee52e0ad753035a6f68
+solid-model-of = { $things }(으)로 된 모델입니다.
+# en: b71dbf7fee3712ed110f8e1777752ffef30ec384
+solid-model-of-n = { $n ->
+       *[other] 입체 { $n }개로 된 모델입니다.
+    }
+# en: f6a623dfba4b963d58831387f5177381c1814016
+solid-n-chosen = { $n ->
+       *[other] 입체 { $n }개를 선택했습니다.
+    }
+# en: 5238933d8da41985024a52546cf7447dd94be22c
+solid-n-chosen-hint = { $n ->
+       *[other] 입체 { $n }개를 선택했습니다. 끌어서 옮기거나 Alt+끌기로 들어 올리세요. 화살표 키로 움직이고, 하나만 선택했을 때는 Enter로 크기를 확인합니다.
+    }
+# en: 1b6dcc16c0e28d8401709b434636fb32d8288f3f
+solid-hint = 빈 곳을 끌어 보기를 돌리세요. 입체를 탭하면 선택합니다. 추가 메뉴나 B, S, Y, C, P, W, O로 입체를 추가하세요.
+# en: 2b47b9491779da87943a2555e7b9e345bb42b59f
+solid-canvas-label = 3D 모델. 끌어서 보기를 돌리고, 입체를 탭해 선택합니다. 화살표 키로 움직이고, Q와 E로 보기를 돌립니다.
+# en: 0c7351501d82bf4042b77ae5b93b3cac36aa2f2c
+solid-turn-view-left = 보기를 왼쪽으로 돌리기
+# en: eca3cd943f15f780639db63ad3e10ad7aee94ec8
+solid-turn-view-right = 보기를 오른쪽으로 돌리기
+# en: 9d597493304aed540ed1f806581a50f570082497
+solid-look-from-above = 위에서 보기
+# en: 8704d0ad6894c3283aeea27477be3e5bfb0868e4
+solid-look-from-front = 앞에서 보기
+# en: 242cb352c019dfbd6ca9ae01e6f089f6d13e54f2
+solid-reset-view = 보기 초기화
+# en: cc68ebe643f85c96f5462addce3008c2bdd34f05
+solid-perspective = 원근감
+# en: 7db82f74092fc3160e6bc0d9e9bd4849c5c06c0f
+solid-floor = 바닥
+# en: c38f16def27e0cdb199ff2c2bfc9a9d7cfce8a70
+solid-spin-when-presented = 발표할 때 회전
+# en: b606d0537acf2aa7ab3796e8930a194e06246324
+solid-move-across-floor = 선택한 입체 이동
+# en: e63abbf16141d8372df740c2c2fbbfe2af0199c6
+solid-grow-or-shrink = 선택한 입체 크기 조절
+# en: b7e9586ddd311c70a440880709b23b5f2eb52ace
+solid-show-label = 레이블 표시
+# en: 8981a907207e6831555a62cf81d7213145831d83
+solid-turn-solid = 선택한 입체 회전
+# en: d9ac1c69e8fe50fcb3542a8de34a5da78348696d
+solid-nothing-to-paste = 붙여넣을 것이 없습니다. 모델에서 입체를 복사하세요.
+# en: b3c82845a309ae5e0f47745396bfec50dcca8e50
+solid-stl-for-printing = STL, 3D 프린팅용
+# en: 964550d5c4dd110634b5ab736b96299e5b4e5332
+solid-obj-for-3d-programs = OBJ, 3D 프로그램용
+# en: 4302de6ea128340a7d0c337c408796fa871f48ae
+solid-tpl-desk = 램프가 있는 책상
+# en: 27437f9b4c4042dd5de7272c7f19898f0e2a9792
+solid-tpl-desk-blurb = 다리 네 개 위의 상판, 램프, 머그잔, 공책.
+# en: c850ef1fbbbeb45a1225c9c17b5bfc7ee3e210f9
+solid-tpl-house = 작은 집
+# en: 3a2f7af255d8abf743b0fb1a7cf833822f481c80
+solid-tpl-house-blurb = 벽, 각뿔 지붕, 문, 창문, 굴뚝, 나무.
+# en: d9a600dec3941b931f5f7d8732eae64a2072f959
+solid-tpl-snowman = 눈사람
+# en: 961e9318ac636afb31267a6b0e05d2fecf31ab8d
+solid-tpl-snowman-blurb = 쌓아 올린 구 세 개, 코가 되는 원뿔, 모자, 목도리가 되는 고리.
+# en: a4411b4945d2ea48d628d9abfd0b68203ff9b44e
+solid-tpl-stairs = 층계참으로 오르는 계단
+# en: 55e8c8b2d084b7e8326c4152136f36fca4fc4fce
+solid-tpl-stairs-blurb = 층계참까지 오르는 네 칸 계단과 기둥.
+# en: ca792f4c8ecc54f71f2a33dcc33d2960cf4d2653
+solid-tpl-bracket = 선반 브래킷
+# en: e08ff9e72a6b49f0b0201cd974391d789f11e23d
+solid-tpl-bracket-blurb = 팔, 벽판, 버팀대를 밀리미터 단위로 만들었습니다. STL로 바로 다운로드할 수 있습니다.
+# en: 265bc03bad41aeadf539d5ff9725ab1d3cb97b6f
+solid-tpl-water = 물 분자
+# en: 77c93bd82b94276d5064d76fe2276e58966cc8dd
+solid-tpl-water-blurb = 산소 하나와 수소 둘을 옆에서 본 모습입니다. 바닥은 없습니다.

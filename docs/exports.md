@@ -59,6 +59,9 @@ there it is drawn still, at its resting moment (`ViewOpts.still`).
 | Animator | `.gif` | Animated GIF |
 | Animator | `.webm` | Video (WebM) |
 | Animator | `.svg` | Animated SVG |
+| 3D Builder | `.svg` | Picture (SVG) |
+| 3D Builder | `.stl` | STL, for 3D printing |
+| 3D Builder | `.obj` | OBJ, for 3D programs |
 | Calendar | `.ics` | iCalendar (ICS) |
 | Calendar | `.csv` | CSV |
 | Trip Planner | `.gpx` | GPX route |

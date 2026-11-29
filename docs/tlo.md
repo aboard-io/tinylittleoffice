@@ -204,6 +204,12 @@ line) holds the row numbers of the two shapes in X and Y; `Points` and `Rot` col
 **anim** (Animator): a drawing, plus a table `Shape | Keys` (the shape's row number; keys
 `frame,dx,dy,depth,size,spin[,effects]` between `; `). Head: `frames`, `fps`, `loop` (`once`, a number, `bounce`).
 
+**solid** (3D Builder): a table `Shape | At | Size | Turn | Style | Label`, a solid a row: `box`, `sphere`, `cylinder`,
+`cone`, `pyramid`, `wedge`, `torus`. At is `x,y,z` of the middle of its bottom, z up; Size its width, depth and
+height; Turn degrees about the vertical, or `x,y,z`; Style a color, and `tag` to draw the label over it. The head: `view: 35 25` (round and above),
+`perspective: yes`, `floor: no`, `grid:` (the floor's step and the snap), `spin: yes` (it turns when presented). Drawn
+without a GPU, a face a path, so it prints and goes on a slide; downloaded as STL and OBJ.
+
 **diagram** (Diagram Maker): list items and connections, the head's `kind:` saying how they are drawn:
 `mind` and `family` (a nested list), `org` (`- Name | Role`, a dotted line an edge `~ Ben -- Eve: advises`),
 `lanes` (`- Who: what they do`, a step a line: the steps on the margin in order, the steps indented under one its

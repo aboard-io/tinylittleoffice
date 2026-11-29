@@ -16,10 +16,11 @@ import anim from '../../apps/anim/def.ts';
 import trip from '../../apps/trip/def.ts';
 import calc from '../../apps/calc/def.ts';
 import graph from '../../apps/graph/def.ts';
+import solid from '../../apps/solid/def.ts';
 import { QR_LANG, qrPicture } from '../draw/qr-picture.ts';
 import { LOCKED_LANG, lockedDoc } from '../share/locked.ts';
 
-const ALL: AppDef[] = [write, outline, deck, sheet, calc, graph, draw, diagram, anim, cal, trip];
+const ALL: AppDef[] = [write, outline, deck, sheet, calc, graph, draw, diagram, anim, solid, cal, trip];
 
 export const apps = (): AppDef[] => ALL;
 export const appOf = (id: string): AppDef | undefined => ALL.find((a) => a.id === id);

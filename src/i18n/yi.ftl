@@ -3538,3 +3538,165 @@ graph-damped-wave-blurb = א קורווע דורך נול אויף אקסן וו
 graph-hike-profile = שפאציר־פראפיל
 # en: ded320f056884c7f08f3fb5c247e17897fd09cff
 graph-hike-profile-blurb = הייך קעגן ווייטקייט ווי אן אנגעפילטע קורווע, דער שפיץ מיט א שטערן, מיט א פייל און א נאטיץ.
+
+## the 3D Builder
+
+# en: f8f6f0eba31a194491dde49168c86a9f1d698e24
+common-3d-builder = 3D־בויער
+# en: 1d06a0d76f000e6edd18de492383983feefced4e
+solid-model = מאדעל
+# en: 23bf6283c6b00db89e28ed239d7285f525e708ba
+solid-blurb = בויט אין 3D פון קעסטלעך, קוילן, צילינדערס און קאנוסן: דרייט עס ארום, לייגט עס אויף א סלייד, אדער דאונלאודט עס צו דרוקן.
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+solid-color = קאליר
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+solid-view = בליק
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+solid-arrange = צוזאמשטעלן
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+solid-show = ווייזן
+# en: 70d15fd4980a406cd9662fc719775152017a684c
+solid-size-and-place = גרייס און ארט
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+solid-label = לעיבל
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+solid-where = וואו
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+solid-size = גרייס
+# en: a58ddf50c5ea5c03802da919dd5953bbf82ebd74
+solid-width = ברייט
+# en: df0e298e356261439795d0d435ce0ce576604c65
+solid-depth = טיפקייט
+# en: 3f608b4935ead643d43b2642dc4ec863d170aa1d
+solid-height = הייך
+# en: eccb3de65a029a474883a691fe35a603aebceff1
+solid-turn-degrees = דרייען, אין גראדן
+# en: 239ca5767afac9641593464ce02bc454d6ac07a9
+solid-shape-box-cap = קעסטל
+# en: 0446c388357cab81d46e66a31d5d9027ad43b6b3
+solid-shape-sphere-cap = קויל
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+solid-shape-cylinder-cap = צילינדער
+# en: 90bd7b949241349cf7be92ea54e98d6eb282106f
+solid-shape-cone-cap = קאנוס
+# en: 38d1f195f5e8773874200e74a28ab6c7fd257580
+solid-shape-pyramid-cap = פיראמידע
+# en: 3f43a7562d8ad575b438bc851af5501162ad1355
+solid-shape-wedge-cap = קייל
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+solid-shape-torus-cap = רינג
+# en: c7d8a6d722a1ec9a16fae165177c418d4fd63175
+solid-shape-box = קעסטל
+# en: f29544086ea860cead72e52b2bdef700f87656ed
+solid-shape-sphere = קויל
+# en: 24a1ee580226194f3d83936e5f5b569d2f9c3edf
+solid-shape-cylinder = צילינדער
+# en: be60dc73b521441d68ed9e6f23e3b28cf3c17920
+solid-shape-cone = קאנוס
+# en: 94da2f4c97cd7580d04059b630347e1cfcd0b51d
+solid-shape-pyramid = פיראמידע
+# en: fdf3115b607a6c6c6be0e476dbc3eff195b287d0
+solid-shape-wedge = קייל
+# en: 5c7d283db5846bba7f892a55ece205a74d7cfd98
+solid-shape-torus = רינג
+# en: 78988010b890ce6f4d2136481f392787ec6d6106
+solid-color-red = רויט
+# en: ef0ebbb77298e1fbd81f756a4efc35b977c93dae
+solid-color-orange = מאראנץ
+# en: 96de5543d183d7de52ac5fa21c46fc811f673f89
+solid-color-yellow = געל
+# en: bc74f4f071a5a33f00ab88a6d6385b5e6638b86c
+solid-color-green = גרין
+# en: 4c9a82ce72ca2519f38d0af0abbb4cecb9fceca9
+solid-color-blue = בלוי
+# en: afaed75406bd414820cea4a5119f90c259c05755
+solid-color-purple = לילא
+# en: 61e2f51ca8bab57ee8ea8bf4e59be45caf1b4dd9
+solid-color-gray = גרוי
+# en: 528cef87d0bfb947548ab94679d1e5765f19089a
+solid-color-white = ווייס
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+solid-color-plain = פשוט
+# en: e8cd22beeb823428e7e0ae83fc7e3656b6bafc6f
+solid-colored-thing = { $thing }, { $color }
+# en: c2d11a74d4620eabde1a946804c7eb037614b85b
+solid-on-the-floor = { $thing }, אויף דער פאדלאגע
+# en: 9a26cff0fcf30d9c3b667e5935a14bec0284264b
+solid-on-top-of = { $thing }, אויף { $other }
+# en: 6bad05972d57d26495adcaf87f193f9878ef0971
+solid-empty-model = א ליידיגער מאדעל.
+# en: 9feac15b3d9111fff0458ee52e0ad753035a6f68
+solid-model-of = א מאדעל פון { $things }.
+# en: b71dbf7fee3712ed110f8e1777752ffef30ec384
+solid-model-of-n = { $n ->
+        [one] א מאדעל פון איין קערפער.
+       *[other] א מאדעל פון { $n } קערפערס.
+    }
+# en: f6a623dfba4b963d58831387f5177381c1814016
+solid-n-chosen = { $n ->
+        [one] איין קערפער אויסגעקליבן.
+       *[other] { $n } קערפערס אויסגעקליבן.
+    }
+# en: 5238933d8da41985024a52546cf7447dd94be22c
+solid-n-chosen-hint = { $n ->
+        [one] איין קערפער אויסגעקליבן: שלעפט אים, אדער Alt+שלעפט אים אויפצוהייבן; די פיילן רוקן אים, Enter ווייזט זיין גרייס.
+       *[other] { $n } קערפערס אויסגעקליבן: שלעפט זיי, אדער Alt+שלעפט זיי אויפצוהייבן; די פיילן רוקן זיי.
+    }
+# en: 1b6dcc16c0e28d8401709b434636fb32d8288f3f
+solid-hint = שלעפט דעם ליידיגן פלאץ צו דרייען דעם בליק; דריקט אויף א קערפער אים אויסצוקלייבן; לייגט צו א נייעם פון צולייגן אדער מיט B, S, Y, C, P, W אדער O.
+# en: 2b47b9491779da87943a2555e7b9e345bb42b59f
+solid-canvas-label = 3D מאדעל. שלעפט צו דרייען דעם בליק, דריקט אויף א קערפער אים אויסצוקלייבן, די פיילן רוקן אים, Q און E דרייען דעם בליק.
+# en: 0c7351501d82bf4042b77ae5b93b3cac36aa2f2c
+solid-turn-view-left = דרייען דעם בליק לינקס
+# en: eca3cd943f15f780639db63ad3e10ad7aee94ec8
+solid-turn-view-right = דרייען דעם בליק רעכטס
+# en: 9d597493304aed540ed1f806581a50f570082497
+solid-look-from-above = פון אויבן
+# en: 8704d0ad6894c3283aeea27477be3e5bfb0868e4
+solid-look-from-front = פון פארנט
+# en: 242cb352c019dfbd6ca9ae01e6f089f6d13e54f2
+solid-reset-view = צוריקשטעלן דעם בליק
+# en: cc68ebe643f85c96f5462addce3008c2bdd34f05
+solid-perspective = פערספעקטיוו
+# en: 7db82f74092fc3160e6bc0d9e9bd4849c5c06c0f
+solid-floor = פאדלאגע
+# en: c38f16def27e0cdb199ff2c2bfc9a9d7cfce8a70
+solid-spin-when-presented = דרייען ביים פרעזענטירן
+# en: b606d0537acf2aa7ab3796e8930a194e06246324
+solid-move-across-floor = רוקן די אויסגעקליבענע קערפערס
+# en: e63abbf16141d8372df740c2c2fbbfe2af0199c6
+solid-grow-or-shrink = גרעסער אדער קלענער מאכן די אויסגעקליבענע
+# en: b7e9586ddd311c70a440880709b23b5f2eb52ace
+solid-show-label = ווייזן דעם צעטל
+# en: 8981a907207e6831555a62cf81d7213145831d83
+solid-turn-solid = דרייען די אויסגעקליבענע קערפערס
+# en: d9ac1c69e8fe50fcb3542a8de34a5da78348696d
+solid-nothing-to-paste = דא איז נישטא וואס אריינצוקלעבן: קאפירט קערפערס פון א מאדעל.
+# en: b3c82845a309ae5e0f47745396bfec50dcca8e50
+solid-stl-for-printing = STL, פאר 3D דרוקן
+# en: 964550d5c4dd110634b5ab736b96299e5b4e5332
+solid-obj-for-3d-programs = OBJ, פאר 3D פראגראמען
+# en: 4302de6ea128340a7d0c337c408796fa871f48ae
+solid-tpl-desk = א טיש מיט א לאמפ
+# en: 27437f9b4c4042dd5de7272c7f19898f0e2a9792
+solid-tpl-desk-blurb = א בלאט אויף פיר פיס, א לאמפ, א טעפל און א העפט.
+# en: c850ef1fbbbeb45a1225c9c17b5bfc7ee3e210f9
+solid-tpl-house = א קליין הייזל
+# en: 3a2f7af255d8abf743b0fb1a7cf833822f481c80
+solid-tpl-house-blurb = ווענט, א פיראמידע־דאך, א טיר, פענסטער, א קוימען און א בוים.
+# en: d9a600dec3941b931f5f7d8732eae64a2072f959
+solid-tpl-snowman = א שניי־מאן
+# en: 961e9318ac636afb31267a6b0e05d2fecf31ab8d
+solid-tpl-snowman-blurb = דריי קוילן איינע אויף דער אנדערער, א קאנוס פאר א נאז, א הוט און א רינג פאר א שאל.
+# en: a4411b4945d2ea48d628d9abfd0b68203ff9b44e
+solid-tpl-stairs = טרעפ צו א פלאטפארמע
+# en: 55e8c8b2d084b7e8326c4152136f36fca4fc4fce
+solid-tpl-stairs-blurb = פיר טרעפ ארויף צו א פלאטפארמע, מיט סלופעס.
+# en: ca792f4c8ecc54f71f2a33dcc33d2960cf4d2653
+solid-tpl-bracket = א פאליצע־האלטער
+# en: e08ff9e72a6b49f0b0201cd974391d789f11e23d
+solid-tpl-bracket-blurb = אן ארעם, א וואנט־פלאטע און א שטיץ אין מילימעטער, גרייט צו דאונלאודן ווי STL.
+# en: 265bc03bad41aeadf539d5ff9725ab1d3cb97b6f
+solid-tpl-water = א וואסער־מאלעקול
+# en: 77c93bd82b94276d5064d76fe2276e58966cc8dd
+solid-tpl-water-blurb = זויערשטאף און צוויי וואסערשטאפן, געזען פון דער זייט, אן א פאדלאגע.

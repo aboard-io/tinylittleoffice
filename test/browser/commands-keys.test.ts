@@ -158,6 +158,12 @@ const PLACES: Record<string, Record<string, Place[]>> = {
       },
     ],
   },
+  solid: {
+    canvas: [
+      { tpl: 'solid:desk', at: (ed) => ed.querySelector('.solid-wrap') },
+      { tpl: 'solid:desk', set: (ed) => (ed.picked = [8]), at: (ed) => ed.querySelector('.solid-wrap') },
+    ],
+  },
   diagram: {
     thing: [1, 2, 3, 5].flatMap((i) => [
       { tpl: 'diagram:mind-launch', at: (ed: Ed) => ed.querySelectorAll('.dg-pic g.dg-thing')[i] },

@@ -652,6 +652,38 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 | `Mod+A` | Select all (this field first, then the whole document) | keys only, at: stage |
 | `Escape` | Close or deselect | keys only, at: stage |
 
+### 3D Builder (`solid`)
+
+| Keys | Command | Where |
+|---|---|---|
+| `B` | Box | add ▾, at: canvas |
+| `S` | Sphere | add ▾, at: canvas |
+| `Y` | Cylinder | add ▾, at: canvas |
+| `C` | Cone | add ▾, at: canvas |
+| `P` | Pyramid | add ▾, at: canvas |
+| `W` | Wedge | add ▾, at: canvas |
+| `O` | Ring | add ▾, at: canvas |
+| `Enter` | Size and place | bar, at: canvas |
+| `Q` | Turn the view left | view ▾, at: canvas |
+| `E` | Turn the view right | view ▾, at: canvas |
+|  | Top view | view ▾ |
+|  | Front view | view ▾ |
+|  | Reset the view | view ▾ |
+|  | Perspective | view ▾ |
+|  | Floor | view ▾ |
+|  | Spin when presented | view ▾ |
+| `Mod+D` | Duplicate | arrange ▾, at: canvas |
+| `Mod+C` | Copy | arrange ▾, at: canvas |
+| `Mod+X` | Cut | arrange ▾, at: canvas |
+| `Mod+V` | Paste | arrange ▾, at: canvas |
+|  | Show the label | arrange ▾ |
+| `Delete`, `Backspace` | Delete | arrange ▾, at: canvas |
+| `Escape` | Close or deselect | keys only, at: canvas |
+| `Mod+A` | Select all (this field first, then the whole document) | keys only, at: canvas |
+| `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`, `PageUp`, `PageDown` | Move the selected solids | keys only, at: canvas |
+| `Mod+ArrowLeft`, `Mod+ArrowRight`, `Mod+ArrowUp`, `Mod+ArrowDown`, `Mod+PageUp`, `Mod+PageDown` | Grow or shrink the selected solids | keys only, at: canvas |
+| `[`, `]` | Turn the selected solids | keys only, at: canvas |
+
 ### Calendar (`cal`)
 
 | Keys | Command | Where |

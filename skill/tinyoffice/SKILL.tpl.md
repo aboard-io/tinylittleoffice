@@ -37,7 +37,7 @@ There is no shared document. Whoever opens a link gets their own copy: what they
 
 ## A document inside a document
 
-Any app's document goes inside a Word Processor page, a slide or an outline item: a fence named by any of the eleven app ids (```` ```sheet ````, ```` ```calc ````, ```` ```anim ````…) holding that document's own TLO. Its own app draws it there, and it is edited in place. A slide with one shows it alone under the headline; an animation moves on its slide and plays when presented. A page's or a deck's PDF, and a deck's PowerPoint, carry it drawn. Put a document inside rather than link to it.
+Any app's document goes inside a Word Processor page, a slide or an outline item: a fence named by any of the twelve app ids (```` ```sheet ````, ```` ```calc ````, ```` ```anim ````…) holding that document's own TLO. Its own app draws it there, and it is edited in place. A slide with one shows it alone under the headline; an animation moves on its slide and plays when presented. A page's or a deck's PDF, and a deck's PowerPoint, carry it drawn. Put a document inside rather than link to it.
 
 Two slides, a cover and then the Moon going around the Earth, an animation on its slide: {{embed}}
 
@@ -68,11 +68,11 @@ Write ordinary Markdown: `#` headings, paragraphs, `- ` and `1. ` lists nested b
 
 ## Choosing an app
 
-- Numbers, a table, a chart, a model: `sheet`. A quick sum or a conversion: `calc`. A graph sketched or plotted, a best-fit line: `graph`.
+- Numbers, a table, a chart, a model: `sheet`. A quick sum or a conversion: `calc`. A graph, sketched or plotted: `graph`.
 - Words to read or print: `write`. Notes in a tree: `outline`. Something to present: `deck`. A poster, a zine, badges: `deck` with a `format`.
 - Ideas branching from one topic: `diagram` `mind`. People and reporting lines: `org`. A process with handoffs: `lanes`. Dates along a line: `timeline`. Overlaps: `venn`. Who sits where: `seating`. What talks to what: `net`.
 - Days and times: `cal`; tasks over weeks: `cal` with `view: gantt`. Places in order: `trip`. Things to tick off: `- [ ]` tasks in `write` or `outline`.
-- Anything else visual: `draw`; moving: `anim`.
+- Anything else visual: `draw`; moving: `anim`; in 3D, or to print: `solid`.
 
 ## Words
 
@@ -153,6 +153,14 @@ Pixel art: `grid: 16` (or 8, 32, 64) in the head, then a line per row and a lett
 {{tpl:draw:heart}}
 
 {{templates:draw}} {{exports:draw}}
+
+### solid: a model in 3D
+
+A table `Shape | At | Size | Turn | Style | Label`, a row per solid. Shapes: `box`, `sphere`, `cylinder`, `cone`, `pyramid`, `wedge`, `torus`. At is `x,y,z` of the middle of the solid's bottom, z up (a solid on the floor has z 0; one on another has the other's top); Size is width, depth, height; Turn is degrees about the vertical (`45`), or `x,y,z`; Style is a color (`red orange yellow green blue purple gray white`), and `tag` to draw the solid's label over it. The head: `view: 35 25` (degrees round the model and above it), `perspective: yes`, `floor: no`, `grid: 0.5` (the floor's step and the snap), `spin: yes` (it turns when presented), `alt:`. The picture always fits.
+
+{{tpl:solid:desk}}
+
+{{templates:solid}} {{exports:solid}}
 
 ### diagram: a diagram drawn from a few lines
 

@@ -23,6 +23,7 @@ import '../src/apps/graph/commands.ts';
 import '../src/apps/draw/commands.ts';
 import '../src/apps/diagram/commands.ts';
 import '../src/apps/anim/commands.ts';
+import '../src/apps/solid/commands.ts';
 import '../src/apps/cal/commands.ts';
 import '../src/apps/trip/commands.ts';
 import { generate } from './generated.ts';

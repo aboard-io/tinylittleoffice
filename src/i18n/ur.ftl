@@ -3518,3 +3518,166 @@ graph-damped-wave-blurb = مبدا پر کٹتے محوروں پر صفر سے �
 graph-hike-profile = ہائیک کا پروفائل
 # en: ded320f056884c7f08f3fb5c247e17897fd09cff
 graph-hike-profile-blurb = فاصلے کے ساتھ اونچائی بھرے ہوئے منحنی کی صورت میں، چوٹی پر ستارہ، ایک تیر اور ایک نوٹ کے ساتھ۔
+
+## the 3D Builder
+
+# en: f8f6f0eba31a194491dde49168c86a9f1d698e24
+common-3d-builder = 3D بلڈر
+# en: 1d06a0d76f000e6edd18de492383983feefced4e
+solid-model = ماڈل
+# en: 23bf6283c6b00db89e28ed239d7285f525e708ba
+solid-blurb = ڈبوں، گولوں، سلنڈروں اور مخروطوں سے 3D میں بنائیں: اسے گھمائیں، سلائیڈ پر لگائیں، یا پرنٹ کرنے کے لیے ڈاؤن لوڈ کریں۔
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+solid-color = رنگ
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+solid-view = منظر
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+solid-arrange = ترتیب دیں
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+solid-show = دکھائیں
+# en: 70d15fd4980a406cd9662fc719775152017a684c
+solid-size-and-place = سائز اور جگہ
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+solid-label = لیبل
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+solid-where = کہاں
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+solid-size = سائز
+# en: a58ddf50c5ea5c03802da919dd5953bbf82ebd74
+solid-width = چوڑائی
+# en: df0e298e356261439795d0d435ce0ce576604c65
+solid-depth = گہرائی
+# en: 3f608b4935ead643d43b2642dc4ec863d170aa1d
+solid-height = اونچائی
+# en: eccb3de65a029a474883a691fe35a603aebceff1
+solid-turn-degrees = گھماؤ، ڈگری میں
+# en: 239ca5767afac9641593464ce02bc454d6ac07a9
+solid-shape-box-cap = ڈبہ
+# en: 0446c388357cab81d46e66a31d5d9027ad43b6b3
+solid-shape-sphere-cap = گولا
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+solid-shape-cylinder-cap = سلنڈر
+# en: 90bd7b949241349cf7be92ea54e98d6eb282106f
+solid-shape-cone-cap = مخروط
+# en: 38d1f195f5e8773874200e74a28ab6c7fd257580
+solid-shape-pyramid-cap = اہرام
+# en: 3f43a7562d8ad575b438bc851af5501162ad1355
+solid-shape-wedge-cap = فانا
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+solid-shape-torus-cap = چھلا
+# en: c7d8a6d722a1ec9a16fae165177c418d4fd63175
+solid-shape-box = ڈبہ
+# en: f29544086ea860cead72e52b2bdef700f87656ed
+solid-shape-sphere = گولا
+# en: 24a1ee580226194f3d83936e5f5b569d2f9c3edf
+solid-shape-cylinder = سلنڈر
+# en: be60dc73b521441d68ed9e6f23e3b28cf3c17920
+solid-shape-cone = مخروط
+# en: 94da2f4c97cd7580d04059b630347e1cfcd0b51d
+solid-shape-pyramid = اہرام
+# en: fdf3115b607a6c6c6be0e476dbc3eff195b287d0
+solid-shape-wedge = فانا
+# en: 5c7d283db5846bba7f892a55ece205a74d7cfd98
+solid-shape-torus = چھلا
+# en: 78988010b890ce6f4d2136481f392787ec6d6106
+solid-color-red = سرخ
+# en: ef0ebbb77298e1fbd81f756a4efc35b977c93dae
+solid-color-orange = نارنجی
+# en: 96de5543d183d7de52ac5fa21c46fc811f673f89
+solid-color-yellow = پیلا
+# en: bc74f4f071a5a33f00ab88a6d6385b5e6638b86c
+solid-color-green = ہرا
+# en: 4c9a82ce72ca2519f38d0af0abbb4cecb9fceca9
+solid-color-blue = نیلا
+# en: afaed75406bd414820cea4a5119f90c259c05755
+solid-color-purple = جامنی
+# en: 61e2f51ca8bab57ee8ea8bf4e59be45caf1b4dd9
+solid-color-gray = سرمئی
+# en: 528cef87d0bfb947548ab94679d1e5765f19089a
+solid-color-white = سفید
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+solid-color-plain = سادہ
+# same
+# en: e8cd22beeb823428e7e0ae83fc7e3656b6bafc6f
+solid-colored-thing = { $color } { $thing }
+# en: c2d11a74d4620eabde1a946804c7eb037614b85b
+solid-on-the-floor = { $thing }، فرش پر
+# en: 9a26cff0fcf30d9c3b667e5935a14bec0284264b
+solid-on-top-of = { $thing }، { $other } پر
+# en: 6bad05972d57d26495adcaf87f193f9878ef0971
+solid-empty-model = ایک خالی ماڈل۔
+# en: 9feac15b3d9111fff0458ee52e0ad753035a6f68
+solid-model-of = { $things } کا ایک ماڈل۔
+# en: b71dbf7fee3712ed110f8e1777752ffef30ec384
+solid-model-of-n = { $n ->
+        [one] ایک شکل کا ماڈل۔
+       *[other] { $n } شکلوں کا ماڈل۔
+    }
+# en: f6a623dfba4b963d58831387f5177381c1814016
+solid-n-chosen = { $n ->
+        [one] ایک شکل چنی گئی۔
+       *[other] { $n } شکلیں چنی گئیں۔
+    }
+# en: 5238933d8da41985024a52546cf7447dd94be22c
+solid-n-chosen-hint = { $n ->
+        [one] ایک شکل چنی گئی: اسے کھینچیں، یا اٹھانے کے لیے Alt+کھینچیں؛ تیر اسے سرکاتے ہیں، Enter اس کا سائز دکھاتا ہے۔
+       *[other] { $n } شکلیں چنی گئیں: انہیں کھینچیں، یا اٹھانے کے لیے Alt+کھینچیں؛ تیر انہیں سرکاتے ہیں۔
+    }
+# en: 1b6dcc16c0e28d8401709b434636fb32d8288f3f
+solid-hint = منظر گھمانے کے لیے خالی جگہ کو کھینچیں؛ کسی شکل کو چننے کے لیے اس پر ٹیپ کریں؛ شامل کریں والے مینو سے یا B، S، Y، C، P، W یا O سے نئی شکل شامل کریں۔
+# en: 2b47b9491779da87943a2555e7b9e345bb42b59f
+solid-canvas-label = 3D ماڈل۔ منظر گھمانے کے لیے کھینچیں، شکل چننے کے لیے اس پر ٹیپ کریں، تیر اسے سرکاتے ہیں، Q اور E منظر گھماتے ہیں۔
+# en: 0c7351501d82bf4042b77ae5b93b3cac36aa2f2c
+solid-turn-view-left = منظر بائیں گھمائیں
+# en: eca3cd943f15f780639db63ad3e10ad7aee94ec8
+solid-turn-view-right = منظر دائیں گھمائیں
+# en: 9d597493304aed540ed1f806581a50f570082497
+solid-look-from-above = اوپر سے منظر
+# en: 8704d0ad6894c3283aeea27477be3e5bfb0868e4
+solid-look-from-front = سامنے سے منظر
+# en: 242cb352c019dfbd6ca9ae01e6f089f6d13e54f2
+solid-reset-view = منظر پہلے جیسا کریں
+# en: cc68ebe643f85c96f5462addce3008c2bdd34f05
+solid-perspective = تناظر
+# en: 7db82f74092fc3160e6bc0d9e9bd4849c5c06c0f
+solid-floor = فرش
+# en: c38f16def27e0cdb199ff2c2bfc9a9d7cfce8a70
+solid-spin-when-presented = پیش کرتے وقت گھمائیں
+# en: b606d0537acf2aa7ab3796e8930a194e06246324
+solid-move-across-floor = چنی ہوئی شکلیں سرکائیں
+# en: e63abbf16141d8372df740c2c2fbbfe2af0199c6
+solid-grow-or-shrink = چنی ہوئی شکلیں بڑی یا چھوٹی کریں
+# en: b7e9586ddd311c70a440880709b23b5f2eb52ace
+solid-show-label = لیبل دکھائیں
+# en: 8981a907207e6831555a62cf81d7213145831d83
+solid-turn-solid = چنی ہوئی شکلیں گھمائیں
+# en: d9ac1c69e8fe50fcb3542a8de34a5da78348696d
+solid-nothing-to-paste = یہاں پیسٹ کرنے کو کچھ نہیں ہے: کسی ماڈل سے شکلیں کاپی کریں۔
+# en: b3c82845a309ae5e0f47745396bfec50dcca8e50
+solid-stl-for-printing = STL، 3D پرنٹنگ کے لیے
+# en: 964550d5c4dd110634b5ab736b96299e5b4e5332
+solid-obj-for-3d-programs = OBJ، 3D پروگراموں کے لیے
+# en: 4302de6ea128340a7d0c337c408796fa871f48ae
+solid-tpl-desk = لیمپ والی میز
+# en: 27437f9b4c4042dd5de7272c7f19898f0e2a9792
+solid-tpl-desk-blurb = چار ٹانگوں پر ایک تختہ، ایک لیمپ، ایک مگ اور ایک نوٹ بک۔
+# en: c850ef1fbbbeb45a1225c9c17b5bfc7ee3e210f9
+solid-tpl-house = ایک چھوٹا گھر
+# en: 3a2f7af255d8abf743b0fb1a7cf833822f481c80
+solid-tpl-house-blurb = دیواریں، اہرام نما چھت، دروازہ، کھڑکیاں، چمنی اور ایک درخت۔
+# en: d9a600dec3941b931f5f7d8732eae64a2072f959
+solid-tpl-snowman = برف کا پتلا
+# en: 961e9318ac636afb31267a6b0e05d2fecf31ab8d
+solid-tpl-snowman-blurb = اوپر تلے تین گولے، ناک کے لیے ایک مخروط، ایک ٹوپی اور مفلر کے لیے ایک چھلا۔
+# en: a4411b4945d2ea48d628d9abfd0b68203ff9b44e
+solid-tpl-stairs = چبوترے تک سیڑھیاں
+# en: 55e8c8b2d084b7e8326c4152136f36fca4fc4fce
+solid-tpl-stairs-blurb = چبوترے تک چار سیڑھیاں، کھمبوں کے ساتھ۔
+# en: ca792f4c8ecc54f71f2a33dcc33d2960cf4d2653
+solid-tpl-bracket = شیلف بریکٹ
+# en: e08ff9e72a6b49f0b0201cd974391d789f11e23d
+solid-tpl-bracket-blurb = ایک بازو، دیوار کی پلیٹ اور ایک سہارا، ملی میٹر میں، STL کے طور پر ڈاؤن لوڈ کے لیے تیار۔
+# en: 265bc03bad41aeadf539d5ff9725ab1d3cb97b6f
+solid-tpl-water = پانی کا ایک مالیکیول
+# en: 77c93bd82b94276d5064d76fe2276e58966cc8dd
+solid-tpl-water-blurb = آکسیجن اور دو ہائیڈروجن، پہلو سے دیکھے ہوئے، بغیر فرش کے۔
