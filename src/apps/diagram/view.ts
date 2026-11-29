@@ -358,7 +358,9 @@ function lanesLayout(doc: Doc, editing = false): Diagram {
     const c = COLOR_CYCLE[i % COLOR_CYCLE.length];
     const band = shape('r', 0, i * ROW, width, ROW - 8, '', 1, c);
     band.region = lane;
-    return [band, shape('t', 8, i * ROW + (ROW - 8) / 2 - 12, LABEL - 12, 24, lane ? asLabel(lane) : '—', 0, c, undefined, { k: 'lane', name: lane })];
+    // A lane one of whose steps says its name (a branch of an outline, made a lane) does not say it twice.
+    const said = !!lane && steps.some((s) => s.lane === lane && same(s.line.words.words, lane));
+    return [band, shape('t', 8, i * ROW + (ROW - 8) / 2 - 12, LABEL - 12, 24, said ? '' : lane ? asLabel(lane) : '—', 0, c, undefined, { k: 'lane', name: lane })];
   });
   // A step that asks a question is a decision; one the flow starts or ends at, a start or an end; any other, a task.
   const boxes = steps.map((s, i) => {
