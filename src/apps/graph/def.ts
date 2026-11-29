@@ -5,15 +5,12 @@
  * (model.ts); the drawing is view.ts; the editor editor.ts.
  */
 import { ChartScatter } from 'lucide';
-import { apply, parse, write } from '../../doc/index.ts';
+import { parse } from '../../doc/index.ts';
 import { defineApp, type Doc } from '../../kit/core/app.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { utf8 } from '../../kit/draw/draw.ts';
 import { graphText, readGraph, num } from './model.ts';
 import { graphPage, graphToSvg } from './view.ts';
-
-export const titleOf = (doc: Doc): string => parse(doc).head.title ?? '';
-export const retitle = (doc: Doc, title: string): Doc => write(apply(parse(doc), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
 
 /** The graph's points as a CSV: a row a point, which mark it is of and the mark's label beside it. */
 function graphCsv(doc: Doc): string {
@@ -42,8 +39,6 @@ export default defineApp({
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),
   commands: () => import('./commands.ts'),
-  title: titleOf,
-  retitle,
   view: (doc) => [graphPage(parse(doc))],
   text: (doc) => graphText(readGraph(parse(doc))),
   exports: [

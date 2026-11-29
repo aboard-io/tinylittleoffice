@@ -1,6 +1,8 @@
 // The outline as a view of the document, and each command as the ops it produces: under node, no DOM. The
 // lines between items (their kinds and names as an item's attributes), joins as edges "~ A -> B: name",
 // documents as fences; loose words listified; the conversions a deck, a network and an org chart read.
+// The registry, which names an app on a card (outline/view.ts appName reads it through `lookup`).
+import '../../../kit/core/apps.ts';
 import { expect, test } from 'vitest';
 import { applyAll, evaluate, parse, write, type Doc, type Op } from '../../../doc/index.ts';
 import {

@@ -15,3 +15,35 @@ export function textLayer(def: AppDef, doc: Doc): TextNode[] {
     },
   });
 }
+
+/** A text node's words, plain: a paragraph's or a heading's, a list's first item's, a document's title. */
+function wordsOf(n: TextNode): string {
+  if (n.k === 'p' || n.k === 'h' || n.k === 'quote') return n.runs.map((r) => r.t).join('');
+  if (n.k === 'list') return n.items[0] ? n.items[0].runs.map((r) => r.t).join('') : '';
+  if (n.k === 'doc') return n.title;
+  return '';
+}
+
+/**
+ * What a document held inside another says in a line, for a card or a listing: its title, else, for an app whose model
+ * is spatial, the first words it gives of it (AppDef.text: a graph's or a model's description, not its table's
+ * header), else its first line. A
+ * document locked with a password says nothing (kit/share/locked.ts). Every host's card reads it, so every app is
+ * summed up as its own app would.
+ */
+export function gistOf(app: string, body: string): string {
+  if (app === 'locked') return '';
+  const def = lookup.appOf(app);
+  const title = def?.title(body).trim();
+  if (title) return title;
+  // An app whose model is spatial says what it shows (AppDef.text); a document of words is its first line.
+  const said = def?.text
+    ? def
+        .text(body)
+        .map(wordsOf)
+        .find((w) => w.trim())
+    : undefined;
+  // Its first line of words, after its head (`---` … `---`, the keys an app reads).
+  const words = body.replace(/^---\n[\s\S]*?\n(?:---|\.\.\.)\n/, '');
+  return (said ?? words.split('\n').find((l) => l.trim() && !/^---/.test(l)) ?? '').replace(/\s+/g, ' ').trim();
+}

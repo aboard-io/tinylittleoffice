@@ -57,7 +57,7 @@ const kindIs = (k: string) => (d: Doc) => d.head.kind === k && items(d) >= 2;
 /** A fence holding another app's document, by the apps it may be: a document inside this one, drawn there by its own app. */
 const fenced = (d: Doc, langs: string[]) => any(d, (b) => b.k === 'fence' && langs.includes(b.lang));
 /** The apps whose documents are pictures: drawn, laid out, mapped or set on days. */
-const PICTURES = ['draw', 'diagram', 'trip', 'cal'];
+const PICTURES = ['draw', 'diagram', 'trip', 'cal', 'graph', 'solid'];
 
 /** Every app's shapes, the one it is most often asked for first. */
 export const SHAPES: Record<string, Shape[]> = {

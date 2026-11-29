@@ -5,18 +5,16 @@
  * prints and goes on a slide; the editor is editor.ts. The files a 3D printer and other programs read, STL and OBJ.
  */
 import { Box } from 'lucide';
-import { apply, parse, write } from '../../doc/index.ts';
-import { defineApp, type Doc } from '../../kit/core/app.ts';
+import { parse } from '../../doc/index.ts';
+import { defineApp, isStill } from '../../kit/core/app.ts';
 import { t } from '../../kit/core/i18n.ts';
-import { utf8 } from '../../kit/draw/draw.ts';
+import { framesPage, utf8 } from '../../kit/draw/draw.ts';
 import { readSolids, solidText, toObj, toStl } from './model.ts';
 import { solidPage, solidToSvg } from './view.ts';
 
-export const titleOf = (doc: Doc): string => parse(doc).head.title ?? '';
-export const retitle = (doc: Doc, title: string): Doc => write(apply(parse(doc), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
-
 /** A spin is a round in 24 frames of 15°. */
 const SPIN = 24;
+const SPIN_MS = 120;
 
 export default defineApp({
   id: 'solid',
@@ -37,11 +35,20 @@ export default defineApp({
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),
   commands: () => import('./commands.ts'),
-  title: titleOf,
-  retitle,
-  view: (doc, opts) => [solidPage(parse(doc), opts?.frame ?? 0)],
+  // A model that spins turns where it may move (a slide, an embed, the Display Link); still, it stands at a frame.
+  view: (doc, opts) => {
+    const d = parse(doc);
+    if (!isStill(opts) && readSolids(d).spin)
+      return [
+        framesPage(
+          Array.from({ length: SPIN }, (_, i) => solidPage(d, i)),
+          SPIN_MS,
+        ),
+      ];
+    return [solidPage(d, opts?.frame ?? 0)];
+  },
   text: (doc) => solidText(readSolids(parse(doc))),
-  motion: (doc) => (readSolids(parse(doc)).spin ? { frames: Array.from({ length: SPIN }, (_, i) => i), delayMs: 120 } : { frames: [0], delayMs: 0 }),
+  motion: (doc) => (readSolids(parse(doc)).spin ? { frames: Array.from({ length: SPIN }, (_, i) => i), delayMs: SPIN_MS } : undefined),
   exports: [
     { ext: 'svg', label: () => t('common-picture-svg'), mime: 'image/svg+xml', shows: 'own', build: (doc) => utf8(solidToSvg(parse(doc))) },
     { ext: 'stl', label: () => t('solid-stl-for-printing'), mime: 'model/stl', shows: null, build: (doc, ctx) => toStl(readSolids(parse(doc)), ctx.title) },

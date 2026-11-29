@@ -4,7 +4,7 @@
  * pictures while it is on view), the drawing (on the same pictures, by the same Map switch) and the files view.ts.
  */
 import { MapPinned } from 'lucide';
-import { apply, parse, textOf, write, type TextNode } from '../../doc/index.ts';
+import { parse, textOf, type TextNode } from '../../doc/index.ts';
 import { defineApp, type Doc } from '../../kit/core/app.ts';
 import { utf8 } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -14,7 +14,6 @@ import { readTrip } from './model.ts';
 
 /** The document's own title ('' for none: a GPX or GeoJSON file falls back to the route's ends). */
 export const titleOf = (doc: Doc): string => parse(doc).head.title ?? '';
-export const retitle = (doc: Doc, title: string): Doc => write(apply(parse(doc), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
 
 /** A trip as text: its stops in order, each its name and its note (where the times are written); loose words as they are. */
 function tripText(doc: Doc): TextNode[] {
@@ -43,7 +42,6 @@ export default defineApp({
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),
   title: titleOf,
-  retitle,
   // On OpenStreetMap's tiles while the Map switch is on, except a thumbnail: a visitor who has not opened a trip tells OpenStreetMap nothing.
   view: (doc, opts) => [tripPage(parse(doc), opts?.small, opts?.upTo, !opts?.thumb && mapOn())],
   text: tripText,
