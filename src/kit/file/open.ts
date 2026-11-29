@@ -10,6 +10,12 @@
  * its .tlo and .md files are documents (kit/core/plain.ts readZip), the rest of it (a README, a picture) left alone. Under Saved they are kept (kit/share/library.ts keepAll),
  * a document already kept with the same text left as it is; under Private a dialog lists them by app and name and
  * offers to keep them (Saved turned on) or open one. A zip of one document opens it, as that file would.
+ *
+ * A web page (.html) opens in the Word Processor as its words would paste (kit/text/clipboard.ts htmlToBlocks): its
+ * headings, lists, tables and links, not its tags. Another program's file (.docx, .rtf, .odt, .pdf, .epub, .xlsx…) is
+ * not read here (Paul, 2026-11-28: "We don't have to do everything"): a dialog says to copy what is in it and paste
+ * it, which keeps a Word or Google document's headings, lists and tables, or to turn it into Markdown with pandoc's
+ * converter, which runs in the browser that opens it, and open that.
  */
 import { html } from 'lit';
 import { appOf } from '../core/apps.ts';
@@ -19,6 +25,7 @@ import { t } from '../core/i18n.ts';
 import { icon, UI } from '../draw/icons.ts';
 import { readFile, readPlain, readZip, type InZip, type Plain } from '../core/plain.ts';
 import { keepDocuments, keeping, setPrivate } from '../share/privacy.ts';
+import { origin } from '../core/network.ts';
 import { go, routeHash } from '../core/route.ts';
 import { toast } from '../core/say.ts';
 import { unzip } from './zip.ts';
@@ -52,17 +59,36 @@ async function jsonHash(name: string, json: string, fallback: string): Promise<s
   }
 }
 
+const isHtml = (file: File) => /\.x?html?$/i.test(file.name) || /^text\/html/.test(file.type);
+
+/** A web page's words as a link's hash: a Word Processor document of what pasting them would give ('' when it holds none). */
+async function htmlHash(name: string, markup: string): Promise<string> {
+  const { htmlToBlocks } = await import('../text/clipboard.ts');
+  const blocks = htmlToBlocks(markup);
+  return blocks.length ? hashFor(name, write({ head: {}, blocks }), 'write') : '';
+}
+
+/** Another program's file, its words held in a form of its own: never opened as text, never guessed at. */
+const FOREIGN = /\.(?:docx?|docm|dotx?|rtf|odt|ott|fodt|pages|wpd|wps|epub|mobi|azw3?|pdf|pptx?|potx|key|odp|xlsx?|xlsm|ods|numbers)$/i;
+
+/** pandoc's converter, which runs in the browser that opens it: the file never leaves the device. */
+const PANDOC = `${origin('pandoc')}/app/`;
+
 const isZip = (file: File) => /\.zip$/i.test(file.name) || /^application\/(?:x-)?zip/.test(file.type);
 
 /** Open a file: its document, in its app, as a new entry in the tab's history (Back returns); a zip's documents, kept or offered. */
 export async function openFile(file: File, fallback: string): Promise<boolean> {
   if (isZip(file)) return openZip(file, fallback);
+  if (FOREIGN.test(file.name)) {
+    void cannotOpen(file.name);
+    return false;
+  }
   if (file.size > 2_000_000) {
     toast(t('open-that-file-is-too-large'));
     return false;
   }
   const words = await file.text();
-  const hash = isJson(file) ? await jsonHash(file.name, words, fallback) : hashFor(file.name, words, fallback);
+  const hash = isJson(file) ? await jsonHash(file.name, words, fallback) : isHtml(file) ? await htmlHash(file.name, words) : hashFor(file.name, words, fallback);
   if (!hash) {
     toast(t('open-that-file-is-not-words'));
     return false;
@@ -171,6 +197,25 @@ async function offer(docs: InZip[]) {
       <button type="button" class="to-btn primary to-zip-keep" @click=${() => void keepThem()}>${icon(UI.device, 16)}<span>${t('open-keep-them-on-this-device')}</span></button>
       <button type="button" class="to-btn to-zip-first" @click=${() => open(opens(docs[0]))}><span>${t('open-first')}</span></button>
       <button type="button" class="to-btn to-zip-cancel" @click=${() => d.close()}><span>${t('common-cancel')}</span></button>
+    </div>`;
+  await d.show();
+}
+
+let unread: ToDialog | null = null;
+
+/** Another program's file: what to do instead, copy and paste, or pandoc's converter and the Markdown it gives. */
+async function cannotOpen(name: string) {
+  if (!unread?.isConnected) {
+    unread = document.createElement('to-dialog') as ToDialog;
+    unread.className = 'to-unread-dialog';
+    document.body.append(unread);
+  }
+  const d = unread;
+  d.heading = t('open-cant-open-name', { name });
+  d.body = html`<p>${t('open-copy-and-paste-instead')}</p>
+    <p>${t('open-or-pandoc')}</p>
+    <div class="to-zip-acts">
+      <a class="to-btn primary to-unread-pandoc" href=${PANDOC} target="_blank" rel="noopener noreferrer" @click=${() => d.close()}><span>${t('open-pandoc-converter')}</span>${icon(UI.open, 16)}</a>
     </div>`;
   await d.show();
 }

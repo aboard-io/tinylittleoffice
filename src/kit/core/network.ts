@@ -79,7 +79,7 @@ export const NETWORK = {
     carries:
       'Which squares of the map are on the screen or in the picture, and the site’s name as the referrer (the origin alone, as OpenStreetMap’s tile policy asks of a web page; never the page’s path or anything of the document)',
     stops: 'Map, in the Trip Planner’s bar, turned off: no map then asks for them, anywhere a trip is drawn; the home page’s pictures of the templates never do',
-    by: 'apps/trip/view.ts, kit/draw/raster.ts',
+    by: 'apps/trip/view.ts, kit/draw/tiles.ts, kit/draw/raster.ts',
     csp: ['img', 'connect'],
   },
   placeSearch: {
@@ -123,6 +123,14 @@ export const NETWORK = {
     carries: 'That the visit came from Tiny Little Office (utm_source=tlo in the address); it opens in a new tab, and nothing of the document goes with it',
     stops: 'Not following the link',
     by: 'kit/ui/home.ts, kit/ui/drawer.ts',
+  },
+  pandoc: {
+    host: 'pandoc.org',
+    what: 'pandoc’s converter, offered when a file from another program (.docx, .odt, .epub…) is dropped here, which this site does not read; it turns the file into Markdown in your browser, and the Markdown opens here',
+    when: 'after a tap',
+    carries: 'Nothing: it opens in a new tab, and the file goes into it only if you choose it there',
+    stops: 'Not following the link',
+    by: 'kit/file/open.ts',
   },
   bskyShare: compose('bsky.app', 'Bluesky’s compose box'),
   xShare: compose('x.com', 'X’s compose box'),

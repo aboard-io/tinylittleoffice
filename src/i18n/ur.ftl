@@ -726,8 +726,8 @@ common-words = الفاظ
 write-words-on-page-headings-lists = صفحے پر الفاظ: سرخیاں، فہرستیں، لنکس اور نوٹس، حساب کرنے والا جدول، لیٹر یا A4 پر پرنٹ کے لیے۔
 # en: e214b8a29923056887b7edf6635d90dcbb2abe88
 write-document = دستاویز
-# en: 6e660ac1c8b81a53e302f6bb0298551ec820eceb
-write-here = یہاں لکھیں۔
+# en: c8e96421471b1b78515795f2327d6cc3b45fd88d
+write-here = لکھنا شروع کریں…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = ذیلی سرخی
 # en: 05058e0b630498611ebc41894f7b1670dcd5870e
@@ -3221,6 +3221,14 @@ open-n-documents-kept = { $n ->
         [one] { $n } دستاویز رکھی ہے
        *[other] { $n } دستاویزات رکھی ہیں
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = ننھا سا دفتر { $name } نہیں کھول سکتا
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = اس کے بجائے اس میں جو ہے اسے کاپی کر کے یہاں پیسٹ کریں۔ Word یا Google Docs کے الفاظ اپنی سرخیاں، فہرستیں اور جدولیں برقرار رکھتے ہیں؛ Excel یا Google Sheets کے خانے اسپریڈ شیٹ میں جاتے ہیں۔
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = یا pandoc سے فائل کو Markdown میں بدل لیں، یہ ایک مفت کنورٹر ہے جو آپ کے براؤزر کے اندر ہی چلتا ہے، پھر Markdown کو یہاں چھوڑ دیں۔
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = pandoc کا کنورٹر کھولیں
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

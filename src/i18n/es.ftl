@@ -747,8 +747,8 @@ common-words = Palabras
 write-words-on-page-headings-lists = Palabras en una página: títulos, listas, enlaces y notas, una tabla que suma; para imprimir en carta o A4.
 # en: e214b8a29923056887b7edf6635d90dcbb2abe88
 write-document = Documento
-# en: 6e660ac1c8b81a53e302f6bb0298551ec820eceb
-write-here = Escribe aquí.
+# en: c8e96421471b1b78515795f2327d6cc3b45fd88d
+write-here = Empieza a escribir…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = Subtítulo
 # en: 05058e0b630498611ebc41894f7b1670dcd5870e
@@ -3271,6 +3271,14 @@ open-n-documents-kept = { $n ->
         [many] { $n } de documentos guardados
        *[other] { $n } documentos guardados
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Oficinita Diminuta no puede abrir { $name }
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Copia lo que tiene y pégalo aquí. El texto de Word o Google Docs conserva sus títulos, listas y tablas; las celdas de Excel o Google Sheets van a una Hoja de cálculo.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = O convierte el archivo a Markdown con pandoc, un conversor gratuito que funciona dentro de tu navegador, y luego suelta el Markdown aquí.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Abrir el conversor de pandoc
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

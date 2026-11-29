@@ -761,8 +761,8 @@ common-words = Текст
 write-words-on-page-headings-lists = Текст на сторінці: заголовки, списки, посилання й виноски, таблиця, що рахує, друк на Letter або A4.
 # en: e214b8a29923056887b7edf6635d90dcbb2abe88
 write-document = Документ
-# en: 6e660ac1c8b81a53e302f6bb0298551ec820eceb
-write-here = Пишіть тут.
+# en: c8e96421471b1b78515795f2327d6cc3b45fd88d
+write-here = Почніть писати…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = Підзаголовок
 # en: 05058e0b630498611ebc41894f7b1670dcd5870e
@@ -3297,6 +3297,14 @@ open-n-documents-kept = { $n ->
         [many] { $n } документів збережено
        *[other] { $n } документа збережено
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Крихітний офіс не може відкрити { $name }
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Натомість скопіюйте його вміст і вставте сюди. Текст із Word або Google Docs зберігає заголовки, списки й таблиці; клітинки з Excel або Google Sheets потрапляють в Електронну таблицю.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = Або перетворіть файл на Markdown за допомогою pandoc — безкоштовного конвертера, що працює просто у вашому браузері, — і перетягніть Markdown сюди.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Відкрити конвертер pandoc
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

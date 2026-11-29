@@ -686,8 +686,8 @@ common-words = 글
 write-words-on-page-headings-lists = 페이지에 쓰는 글입니다. 제목, 목록, 링크, 각주, 합계를 계산하는 표를 넣고 Letter나 A4 용지로 인쇄합니다.
 # en: e214b8a29923056887b7edf6635d90dcbb2abe88
 write-document = 문서
-# en: 6e660ac1c8b81a53e302f6bb0298551ec820eceb
-write-here = 여기에 쓰세요.
+# en: c8e96421471b1b78515795f2327d6cc3b45fd88d
+write-here = 글을 쓰기 시작하세요…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = 소제목
 # en: 05058e0b630498611ebc41894f7b1670dcd5870e
@@ -3160,6 +3160,14 @@ open-that-zip-holds-no-documents = 이 zip 파일에서 읽을 수 있는 문서
 open-n-documents-kept = 문서 { $n ->
        *[other] { $n }
     }개 보관됨
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = 아주 작은 오피스에서 { $name } 파일을 열 수 없습니다
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = 대신 내용을 복사해서 여기에 붙여넣으세요. Word나 Google Docs의 글은 제목, 목록, 표가 그대로 유지되고, Excel이나 Google Sheets의 셀은 스프레드시트에 들어갑니다.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = 또는 브라우저 안에서 작동하는 무료 변환기 pandoc으로 파일을 Markdown으로 바꾼 다음, 그 Markdown 파일을 여기에 끌어다 놓으세요.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = pandoc 변환기 열기
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

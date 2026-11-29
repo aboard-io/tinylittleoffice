@@ -728,8 +728,8 @@ common-words = Mo
 write-words-on-page-headings-lists = Mo sou yon paj: tit, lis, lyen ak nòt, yon tablo ki fè adisyon, enprime sou fòma letter oswa A4.
 # en: e214b8a29923056887b7edf6635d90dcbb2abe88
 write-document = Dokiman
-# en: 6e660ac1c8b81a53e302f6bb0298551ec820eceb
-write-here = Ekri la a.
+# en: c8e96421471b1b78515795f2327d6cc3b45fd88d
+write-here = Kòmanse ekri…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = Sou-tit
 # en: 05058e0b630498611ebc41894f7b1670dcd5870e
@@ -3234,6 +3234,14 @@ open-n-documents-kept = { $n ->
         [one] { $n } dokiman kenbe
        *[other] { $n } dokiman kenbe
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Ti Biwo Tou Piti pa ka louvri { $name }
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Kopye sa ki ladan l epi kole l isit la pito. Mo ki soti nan Word oswa Google Docs kenbe tit yo, lis yo ak tablo yo; selil ki soti nan Excel oswa Google Sheets ale nan yon Fèy Kalkil.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = Oswa chanje fichye a an Markdown ak pandoc, yon konvètisè gratis ki mache anndan navigatè w, epi lage Markdown nan isit la.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Louvri konvètisè pandoc la
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

@@ -733,8 +733,8 @@ common-words = Texte
 write-words-on-page-headings-lists = Text auf einer Seite: Überschriften, Listen, Links und Notizen, eine Tabelle, die rechnet, gedruckt auf Letter oder A4.
 # en: e214b8a29923056887b7edf6635d90dcbb2abe88
 write-document = Dokument
-# en: 6e660ac1c8b81a53e302f6bb0298551ec820eceb
-write-here = Schreib hier.
+# en: c8e96421471b1b78515795f2327d6cc3b45fd88d
+write-here = Fang an zu schreiben…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = Zwischenüberschrift
 # en: 05058e0b630498611ebc41894f7b1670dcd5870e
@@ -3265,6 +3265,14 @@ open-n-documents-kept = { $n ->
         [one] { $n } Dokument gespeichert
        *[other] { $n } Dokumente gespeichert
     }
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = Klitzekleines Büro kann { $name } nicht öffnen
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = Kopiere stattdessen den Inhalt und füge ihn hier ein. Text aus Word oder Google Docs behält seine Überschriften, Listen und Tabellen; Zellen aus Excel oder Google Sheets kommen in eine Tabellenkalkulation.
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = Oder wandle die Datei mit pandoc in Markdown um, einem kostenlosen Konverter, der in deinem Browser läuft, und zieh das Markdown dann hierher.
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = Konverter von pandoc öffnen
 
 ## a document's QR code (kit/draw/qr-picture.ts)
 

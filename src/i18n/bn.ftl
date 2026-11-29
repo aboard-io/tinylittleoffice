@@ -610,8 +610,8 @@ common-words = লেখা
 write-words-on-page-headings-lists = পাতায় লেখা: শিরোনাম, তালিকা, লিংক ও টীকা, হিসাব করা টেবিল, লেটার বা A4 কাগজে ছাপার জন্য।
 # en: e214b8a29923056887b7edf6635d90dcbb2abe88
 write-document = ডকুমেন্ট
-# en: 6e660ac1c8b81a53e302f6bb0298551ec820eceb
-write-here = এখানে লিখুন।
+# en: c8e96421471b1b78515795f2327d6cc3b45fd88d
+write-here = লেখা শুরু করুন…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = উপশিরোনাম
 # en: 05058e0b630498611ebc41894f7b1670dcd5870e
@@ -3138,6 +3138,14 @@ open-n-documents-kept = { $n ->
         [one] { $n }
        *[other] { $n }
     }টি ডকুমেন্ট রাখা আছে
+# en: a9f940f43072595296bad7256aece5f3a0223f43
+open-cant-open-name = ছোট্টমোট্ট অফিস { $name } খুলতে পারে না
+# en: a2b9dd206ab565984be17c8f4a789ccb52474508
+open-copy-and-paste-instead = এর বদলে ভেতরের লেখা কপি করে এখানে পেস্ট করুন। Word বা Google Docs-এর লেখা তার শিরোনাম, তালিকা আর টেবিল ধরে রাখে; Excel বা Google Sheets-এর সেল স্প্রেডশিটে যায়।
+# en: 3cad8e5917c31bc32d4ed9056181c78d6c01f811
+open-or-pandoc = অথবা pandoc দিয়ে ফাইলটিকে Markdown-এ বদলে নিন, এটি একটি ফ্রি কনভার্টার যা আপনার ব্রাউজারের ভেতরেই চলে, তারপর Markdown ফাইলটি এখানে ছেড়ে দিন।
+# en: ef9a1d72eef45ceac07a9447a3961d12c9c83e00
+open-pandoc-converter = pandoc-এর কনভার্টার খুলুন
 
 ## two links compared (kit/ui/compare.ts)
 
