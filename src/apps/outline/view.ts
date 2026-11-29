@@ -5,7 +5,7 @@
  * pages on, and the print and the thumbnail.
  */
 import { listNumbers, markNotes, noteNumbers, noteRuns, notesOf, plainText, type Dir, type Doc, type Run } from '../../doc/index.ts';
-import type { Page } from '../../kit/core/app.ts';
+import { lookup, type Page } from '../../kit/core/app.ts';
 import { ACCENT, INK, LINE, MONO, MUTED, SHADE, clip, monoWidth, r, rect, textWidth, xml } from '../../kit/draw/draw.ts';
 import { glyphNamed } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -150,21 +150,10 @@ export function outlinePage(doc: Doc, w = 720, small = false): Page {
   return { w, h: Math.max(200, y + 40), svg, alt: doc.head.title || (first ? plainText(first.runs).trim() : t('outline-empty-outline')) };
 }
 
-/** An app's id as a person reads it on a card. (The registry is not reachable from a view without a cycle; the few names are said here.) */
+/**
+ * An app's id as a person reads it on a card: the registry's name for it (`lookup`, which reaches it without a cycle),
+ * so an app added to the registry is named here with nothing more; "text" alone, which no app is, is said here.
+ */
 export function appName(id: string): string {
-  const names: Record<string, () => string> = {
-    sheet: () => t('common-spreadsheet'),
-    draw: () => t('common-drawing-tool'),
-    text: () => t('common-text'),
-    write: () => t('common-word-processor'),
-    deck: () => t('common-presentation-builder'),
-    outline: () => t('outline-outliner'),
-    diagram: () => t('common-diagram-maker'),
-    cal: () => t('common-calendar'),
-    trip: () => t('common-trip-planner'),
-    calc: () => t('common-calculator'),
-    anim: () => t('common-animator'),
-    locked: () => t('common-locked-document'),
-  };
-  return names[id]?.() ?? id;
+  return lookup.appOf(id)?.name ?? (id === 'text' ? t('common-text') : id);
 }
