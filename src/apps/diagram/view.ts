@@ -13,7 +13,8 @@ import { t } from '../../kit/core/i18n.ts';
 import { GRID, H, W, describeDrawing, isLink, shapeCells, type Color, type Fill, type Kind, type Shape, type TextSize } from '../draw/model.ts';
 import { cropPage, shapesPage } from '../draw/view.ts';
 import { write, type Dir, type Doc } from '../../doc/index.ts';
-import { asLabel, branchOf, edgesOf, kindOf, labelOf, lanesFlow, linesOf, newLaneName, same, setKey, setNames, shapeOf, shapes, SHAPES, type Hit, type KindId, type Line } from './model.ts';
+import { thingType } from './types.ts';
+import { asLabel, branchOf, edgesOf, kindOf, labelOf, lanesFlow, lineOf, linesOf, newLaneName, same, setKey, setNames, shapeOf, shapes, SHAPES, type Hit, type KindId, type Line } from './model.ts';
 
 /** A shape of a diagram: Draw's, with what it was drawn from, and the region it is (a lane, a set). */
 export type DShape = Shape & {
@@ -944,9 +945,26 @@ export const layout = (doc: Doc, editing = false): Diagram => shaped(doc, LAYOUT
 
 /** Each thing drawn in the shape its line's class gives it ("{.diamond}"), where its kind draws things as boxes. */
 function shaped(doc: Doc, d: Diagram): Diagram {
-  if (!shapes(kindOf(doc))) return d;
-  const named = (s: DShape) => (s.hit?.k === 'line' && s.k !== 't' && s.k !== 'w' && s.k !== 'v' ? shapeOf(doc, s.hit.at) : undefined);
-  return { ...d, shapes: d.shapes.map((s) => ((n) => (n ? { ...s, k: SHAPES[n] } : s))(named(s))) };
+  const kind = kindOf(doc);
+  if (!shapes(kind)) return d;
+  const box = (s: DShape) => s.hit?.k === 'line' && s.k !== 't' && s.k !== 'w' && s.k !== 'v';
+  return {
+    ...d,
+    shapes: d.shapes.map((s) => {
+      if (!box(s) || s.hit?.k !== 'line') return s;
+      const b = doc.blocks[s.hit.at];
+      const n = shapeOf(doc, s.hit.at);
+      if (n) return { ...s, k: SHAPES[n] };
+      if (b?.a?.cls?.includes('plain')) return s;
+      // What its words say it is (types.ts): a question a decision, a date a calendar, a person a person.
+      const l = b?.k === 'li' ? lineOf(b, s.hit.at) : null;
+      const part = s.hit.part === 'words' ? l?.words : l?.all;
+      if (!part) return s;
+      const type = thingType(kind, part.words, b?.k === 'li' ? b.done : undefined);
+      const icon = type.icon && !part.icon && !s.text.startsWith(':') ? `:${type.icon} ${s.text}` : s.text;
+      return { ...s, ...(type.shape ? { k: type.shape } : {}), text: icon };
+    }),
+  };
 }
 
 /** The regions under a point of the picture: a lane by its plain name, or the sets of a Venn whose circles hold it as a key writes them ("Fast & Cheap", "R\&D & Sales"). */

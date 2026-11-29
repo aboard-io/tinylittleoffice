@@ -800,8 +800,8 @@ test('a thumbnail of a family tree more than twice as wide as tall is its middle
   // A diagram no wider than twice its height is drawn whole.
   const mind = templates().find((x) => x.id === 'mind-launch')!.doc;
   expect(def.view(mind, { small: true, thumb: true })).toEqual(def.view(mind, { small: true }));
-  expect(sha1(def.view(BRONTES))).toBe('e39d71aadcedf8365e1a5fc3ab21f445ed072e9f');
-  expect(sha1(def.view(BRONTES, { small: true }))).toBe('e39d71aadcedf8365e1a5fc3ab21f445ed072e9f');
+  expect(sha1(def.view(BRONTES))).toBe('1feb25cbb914c0b0e7e1ded5b921bf18799935e2');
+  expect(sha1(def.view(BRONTES, { small: true }))).toBe('1feb25cbb914c0b0e7e1ded5b921bf18799935e2');
 });
 
 describe("the separators in a thing's words", () => {
