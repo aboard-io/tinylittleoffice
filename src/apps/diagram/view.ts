@@ -71,7 +71,11 @@ export function frame(drawn: DShape[], pad = 44): Diagram {
   const y0 = Math.min(...solid.map((s) => Math.min(s.y, s.y + s.h)));
   const x1 = Math.max(...solid.map((s) => Math.max(s.x, s.x + s.w)));
   const y1 = Math.max(...solid.map((s) => Math.max(s.y, s.y + s.h)));
-  return { shapes: shapes.map((s) => (isLink(s.k) ? s : { ...s, x: s.x - x0 + pad, y: s.y - y0 + pad })), w: Math.max(320, x1 - x0 + 2 * pad), h: Math.max(160, y1 - y0 + 2 * pad) };
+  return {
+    shapes: shapes.map((s) => (isLink(s.k) ? s : { ...s, x: s.x - x0 + pad, y: s.y - y0 + pad })),
+    w: Math.ceil(Math.max(320, x1 - x0 + 2 * pad)),
+    h: Math.ceil(Math.max(160, y1 - y0 + 2 * pad)),
+  };
 }
 
 /* ---------- trees: mind map, org chart, family tree ---------- */
@@ -127,32 +131,68 @@ function branchLine(doc: Doc, parent: number, child: number, at: number, c?: Col
   return join(a, b, dir !== '--', label, c, 0, { k: 'edge', at, branch: true });
 }
 
-/** Org chart (and family tree): who reports to whom, boxes in rows; "~ A -- B: advises" a dotted line beside ("->" with an arrow). */
+/**
+ * Org chart (and family tree): who reports to whom, boxes in rows; "~ A -- B: advises" a dotted line beside ("->" with an
+ * arrow). Below the top, a box with three or more under it who have no one under them stacks them in a column below
+ * it, joined by an elbow down its left side, rather than spreading them along a row: a wide team, or an outline's long
+ * list, stays one column wide and readable. A line with an arrow or words keeps the row, where the line is drawn whole.
+ */
 function orgLayout(doc: Doc): Diagram {
   const BW = 156;
   const BH = 54;
-  const placed = placeTree(forest(linesOf(doc)));
-  const boxes = placed.map((p) =>
-    shape(
-      'o',
-      p.across * (BW + 20),
-      p.node.depth * (BH + 44),
-      BW,
-      BH,
-      labelOf(p.node.line.all),
-      p.node.depth === 0 ? 2 : p.node.depth === 1 ? 1 : 0,
-      p.node.depth < 2 ? 'b' : undefined,
-      undefined,
-      whole(p.node.line),
-    ),
-  );
+  const plain = (n: Node) => ((b) => b.dir === '--' && !b.label)(branchOf(doc, n.line.at));
+  const stacks = (n: Node) => n.depth >= 1 && n.kids.length >= 3 && n.kids.every((k) => !k.kids.length && plain(k));
+  // Leaves in order, each parent over its children; a stacking box is one column, its children in rows under it.
+  const placed: (Placed & { row: number })[] = [];
+  let leaf = 0;
+  const walk = (node: Node, parent: number): number => {
+    const at = placed.length;
+    placed.push({ node, across: 0, parent, row: -1 });
+    if (stacks(node)) {
+      placed[at].across = leaf++;
+      node.kids.forEach((k, row) => placed.push({ node: k, across: placed[at].across, parent: at, row }));
+      return at;
+    }
+    const kids = node.kids.map((k) => walk(k, at));
+    placed[at].across = kids.length ? (placed[kids[0]].across + placed[kids[kids.length - 1]].across) / 2 : leaf++;
+    return at;
+  };
+  for (const r of forest(linesOf(doc))) walk(r, -1);
+  const INDENT = 22;
+  const boxes = placed.map((p) => {
+    const d = p.node.depth;
+    const stacked = p.row >= 0;
+    const x = p.across * (BW + 20) + (stacked ? INDENT : 0);
+    const y = stacked ? placed[p.parent].node.depth * (BH + 44) + BH + 18 + p.row * (BH + 12) : d * (BH + 44);
+    return shape('o', x, y, stacked ? BW - INDENT : BW, BH, labelOf(p.node.line.all), d === 0 ? 2 : d === 1 ? 1 : 0, d < 2 ? 'b' : undefined, undefined, whole(p.node.line));
+  });
   const at = (name: string) => placed.findIndex((p) => same(p.node.line.all.words, name));
   const dotted = edgesOf(doc).flatMap((e) => {
     const [a, b] = [at(e.from), at(e.to)];
     const [x, y] = e.dir === '<-' ? [b, a] : [a, b];
     return a >= 0 && b >= 0 && a !== b ? [join(x, y, e.dir === '->' || e.dir === '<-', e.label, 'p', 2, { k: 'edge', at: e.at })] : [];
   });
-  return frame([...boxes, ...placed.flatMap((p, i) => (p.parent < 0 ? [] : [branchLine(doc, p.parent, i, p.node.line.at)])), ...dotted]);
+  const lines = placed.flatMap((p, i) => {
+    if (p.parent < 0) return [];
+    if (p.row < 0) return [branchLine(doc, p.parent, i, p.node.line.at)];
+    // Down the parent's left side, then across into the child: an elbow, tapped as the line it is.
+    const [up, me] = [boxes[p.parent], boxes[i]];
+    const spine = up.x + INDENT / 2;
+    return [
+      boxed(
+        'w',
+        [
+          [spine, up.y + up.h],
+          [spine, me.y + me.h / 2],
+          [me.x, me.y + me.h / 2],
+        ],
+        0,
+        undefined,
+        { k: 'edge', at: p.node.line.at, branch: true },
+      ),
+    ];
+  });
+  return frame([...boxes, ...lines, ...dotted]);
 }
 
 /** Mind map: the idea in the middle of its left edge, its branches out to the right, each branch its own colour. */
@@ -718,16 +758,164 @@ function netLayout(doc: Doc): Diagram {
     return { a: at(from, { k: 'node', name: from }), b: at(to, { k: 'node', name: to }), arrow: e.dir === '->' || e.dir === '<-', label: e.label, at: e.at };
   });
   if (!names.length) return frame([]);
-  // Round a circle, starting at the top; a lone pair sits side by side.
-  const n = names.length;
-  const radius = n < 3 ? 110 : Math.max(120, (n * 150) / (2 * Math.PI));
-  const nodes = names.map((name, i) => {
-    const a = n < 3 ? Math.PI * i : (i / n) * Math.PI * 2 - Math.PI / 2;
-    // An icon on the thing stands before its name: room for it too, so the name is not wrapped.
-    const w = Math.max(84, Math.min(170, textWidth(name, 14) + 30 + (labels[i].startsWith(':') ? 24 : 0)));
-    return shape('o', Math.cos(a) * radius * 1.35 - w / 2, Math.sin(a) * radius - 20, w, 40, labels[i], 1, 'b', undefined, hits[i]);
+  // An icon on the thing stands before its name: room for it too, so the name is not wrapped.
+  // A long name wraps inside its box, which grows down to hold it, as a mind map's ideas do.
+  const sizes = names.map((name, i) => {
+    const mark = labels[i].startsWith(':') ? 24 : 0;
+    const w = Math.max(84, Math.min(190, textWidth(name, 14) + 30 + mark));
+    const lines = Math.min(4, wrapText(name.replace(/\n/g, ' | '), w - 16 - mark, 14).length);
+    return { w, h: Math.max(40, Math.round(lines * 14 * 1.25 + 16)) };
   });
+  // A line with words is longer by them, so they sit clear of both ends.
+  const where = netPlaces(
+    sizes,
+    links.filter((l) => l.a !== l.b).map((l) => ({ a: l.a, b: l.b, extra: l.label ? textWidth(l.label, 12) + 24 : 0 })),
+  );
+  const nodes = names.map((_, i) => shape('o', where[i][0] - sizes[i].w / 2, where[i][1] - sizes[i].h / 2, sizes[i].w, sizes[i].h, labels[i], 1, 'b', undefined, hits[i]));
   return frame([...nodes, ...links.filter((l) => l.a !== l.b).map((l) => join(l.a, l.b, l.arrow, l.label, undefined, 0, { k: 'edge', at: l.at }))], 30);
+}
+
+/**
+ * Where a network's things go, their middles: each group of things joined to one another laid out on its own, then
+ * the groups side by side. A group starts as a tree out from its best-joined thing (the hub in the middle, what joins
+ * it a ring out, a branch's things in the angle its size earns), so a tree drawn as a network reads as one; then
+ * springs pull joined things to a length that fits their boxes and every two push apart, cooling as they settle
+ * (Fruchterman and Reingold, with the same start every time, so the picture is the same every time); then any two
+ * boxes still overlapping are moved apart. Two things alone sit side by side.
+ */
+function netPlaces(sizes: { w: number; h: number }[], links: { a: number; b: number; extra: number }[]): [number, number][] {
+  const n = sizes.length;
+  const adj: number[][] = Array.from({ length: n }, () => []);
+  for (const { a, b } of links) if (!adj[a].includes(b)) (adj[a].push(b), adj[b].push(a));
+  const pos: [number, number][] = sizes.map(() => [0, 0]);
+  const seen = new Array(n).fill(false);
+  const groups: number[][] = [];
+  for (let s = 0; s < n; s++) {
+    if (seen[s]) continue;
+    const group: number[] = [];
+    const queue = [s];
+    seen[s] = true;
+    while (queue.length) {
+      const i = queue.shift()!;
+      group.push(i);
+      for (const j of adj[i]) if (!seen[j]) ((seen[j] = true), queue.push(j));
+    }
+    groups.push(group);
+  }
+  const half = (i: number) => Math.hypot(sizes[i].w, sizes[i].h) / 2;
+  const boxes: { x0: number; y0: number; x1: number; y1: number; group: number[] }[] = [];
+  for (const group of groups) {
+    // The start: a tree by breadth from the hub, the thing first named breaking a tie.
+    const hub = group.reduce((a, b) => (adj[b].length > adj[a].length ? b : a));
+    const parent = new Map<number, number>([[hub, -1]]);
+    const order = [hub];
+    for (let k = 0; k < order.length; k++) for (const j of adj[order[k]].slice().sort((x, y) => x - y)) if (!parent.has(j)) (parent.set(j, order[k]), order.push(j));
+    const kids = (i: number) => order.filter((j) => parent.get(j) === i);
+    const leaves = new Map<number, number>();
+    for (const i of [...order].reverse())
+      leaves.set(
+        i,
+        Math.max(
+          1,
+          kids(i).reduce((sum, j) => sum + leaves.get(j)!, 0),
+        ),
+      );
+    const depth = new Map<number, number>([[hub, 0]]);
+    for (const i of order.slice(1)) depth.set(i, depth.get(parent.get(i)!)! + 1);
+    const ring = 30 + Math.max(...group.map(half)) * 1.6;
+    const place = (i: number, from: number, to: number) => {
+      const d = depth.get(i)!;
+      const mid = (from + to) / 2;
+      pos[i] = d ? [Math.cos(mid) * d * ring * 1.3, Math.sin(mid) * d * ring] : [0, 0];
+      let at = from;
+      for (const j of kids(i)) {
+        const span = ((to - from) * leaves.get(j)!) / leaves.get(i)!;
+        place(j, at, at + span);
+        at += span;
+      }
+    };
+    place(hub, -Math.PI / 2, (Math.PI * 3) / 2);
+    // The springs: joined things pulled to a length their boxes need, every two pushed apart, a little pull to the middle.
+    const edges = links.filter((l) => group.includes(l.a) && l.a !== l.b);
+    let heat = ring;
+    for (let round = 0; round < 260 && group.length > 2; round++) {
+      const move = new Map<number, [number, number]>(group.map((i) => [i, [0, 0]]));
+      for (let x = 0; x < group.length; x++)
+        for (let y = x + 1; y < group.length; y++) {
+          const [i, j] = [group[x], group[y]];
+          const dx = pos[i][0] - pos[j][0] || 0.01 * (x - y);
+          const dy = pos[i][1] - pos[j][1];
+          const d = Math.max(1, Math.hypot(dx, dy));
+          const want = half(i) + half(j) + 14 + (group.length < 10 ? 24 : 0);
+          const f = (want * want) / d / d;
+          const [mi, mj] = [move.get(i)!, move.get(j)!];
+          mi[0] += (dx / d) * f * 2;
+          mi[1] += (dy / d) * f * 2;
+          mj[0] -= (dx / d) * f * 2;
+          mj[1] -= (dy / d) * f * 2;
+        }
+      // A small network is given more room: a few things far apart read better than packed.
+      const room = group.length < 10 ? 24 : 0;
+      for (const { a, b, extra } of edges) {
+        const dx = pos[b][0] - pos[a][0];
+        const dy = pos[b][1] - pos[a][1];
+        const d = Math.max(1, Math.hypot(dx, dy));
+        const want = half(a) + half(b) + 26 + room + extra;
+        const f = (d - want) * 0.16;
+        const [ma, mb] = [move.get(a)!, move.get(b)!];
+        ma[0] += (dx / d) * f;
+        ma[1] += (dy / d) * f;
+        mb[0] -= (dx / d) * f;
+        mb[1] -= (dy / d) * f;
+      }
+      for (const i of group) {
+        const m = move.get(i)!;
+        m[0] -= pos[i][0] * 0.004;
+        m[1] -= pos[i][1] * 0.006;
+        const l = Math.hypot(m[0], m[1]);
+        const k = l > heat ? heat / l : 1;
+        pos[i] = [pos[i][0] + m[0] * k, pos[i][1] + m[1] * k];
+      }
+      heat = Math.max(2, heat * 0.975);
+    }
+    // No two boxes on each other: each overlapping pair moved apart along the way that moves them least.
+    for (let pass = 0; pass < 60; pass++) {
+      let moved = false;
+      for (let x = 0; x < group.length; x++)
+        for (let y = x + 1; y < group.length; y++) {
+          const [i, j] = [group[x], group[y]];
+          const ox = (sizes[i].w + sizes[j].w) / 2 + 24 - Math.abs(pos[i][0] - pos[j][0]);
+          const oy = (sizes[i].h + sizes[j].h) / 2 + 18 - Math.abs(pos[i][1] - pos[j][1]);
+          if (ox <= 0 || oy <= 0) continue;
+          moved = true;
+          if (ox < oy) {
+            const s = pos[i][0] < pos[j][0] || (pos[i][0] === pos[j][0] && i < j) ? -1 : 1;
+            pos[i][0] += (s * ox) / 2;
+            pos[j][0] -= (s * ox) / 2;
+          } else {
+            const s = pos[i][1] < pos[j][1] || (pos[i][1] === pos[j][1] && i < j) ? -1 : 1;
+            pos[i][1] += (s * oy) / 2;
+            pos[j][1] -= (s * oy) / 2;
+          }
+        }
+      if (!moved) break;
+    }
+    boxes.push({
+      x0: Math.min(...group.map((i) => pos[i][0] - sizes[i].w / 2)),
+      y0: Math.min(...group.map((i) => pos[i][1] - sizes[i].h / 2)),
+      x1: Math.max(...group.map((i) => pos[i][0] + sizes[i].w / 2)),
+      y1: Math.max(...group.map((i) => pos[i][1] + sizes[i].h / 2)),
+      group,
+    });
+  }
+  // The groups side by side, largest first in the order named, their middles level.
+  let x = 0;
+  for (const b of boxes) {
+    const [dx, dy] = [x - b.x0, -(b.y0 + b.y1) / 2];
+    for (const i of b.group) pos[i] = [Math.round(pos[i][0] + dx), Math.round(pos[i][1] + dy)];
+    x += b.x1 - b.x0 + 48;
+  }
+  return pos;
 }
 
 /* ---------- the kinds, and the page ---------- */
