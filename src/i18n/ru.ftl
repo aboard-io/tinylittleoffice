@@ -3517,9 +3517,9 @@ graph-scale-to-fit-hint = Подогнать обе оси под объекты
 # en: a29f0256272e79ca91a1c4e608f09a6264397d12
 graph-scale = Шкала
 # en: 692806f41ffa5069faa8ca1d02903df97f39f4f5
-graph-log-x = Логарифмическая горизонтальная ось
+graph-log-x = Логарифм. ось X
 # en: d90d51801881ae1d96f36d88a14c0cc559690348
-graph-log-y = Логарифмическая вертикальная ось
+graph-log-y = Логарифм. ось Y
 # en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
 graph-show = Показать
 # en: 701c483f813cf119ec80b185a049bcfdc29f9161

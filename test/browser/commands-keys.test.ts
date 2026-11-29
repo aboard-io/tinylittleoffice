@@ -141,6 +141,23 @@ const PLACES: Record<string, Record<string, Place[]>> = {
     ],
     pixels: [{ tpl: 'draw:flowchart', set: (ed) => ed.setMode(8), at: (ed) => ed.querySelector('.draw-wrap') }],
   },
+  graph: {
+    canvas: [
+      { tpl: 'graph:supply', at: (ed) => ed.querySelector('.graph-wrap') },
+      { tpl: 'graph:supply', set: (ed) => (ed.picked = [5]), at: (ed) => ed.querySelector('.graph-wrap') },
+      {
+        tpl: 'graph:supply',
+        set: (ed) => (
+          (ed.tool = 'line'),
+          (ed.pen = [
+            [1, 1],
+            [2, 2],
+          ])
+        ),
+        at: (ed) => ed.querySelector('.graph-wrap'),
+      },
+    ],
+  },
   diagram: {
     thing: [1, 2, 3, 5].flatMap((i) => [
       { tpl: 'diagram:mind-launch', at: (ed: Ed) => ed.querySelectorAll('.dg-pic g.dg-thing')[i] },

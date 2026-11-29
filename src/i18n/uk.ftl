@@ -3519,9 +3519,9 @@ graph-scale-to-fit-hint = Підігнати обидві осі під елем
 # en: a29f0256272e79ca91a1c4e608f09a6264397d12
 graph-scale = Масштаб
 # en: 692806f41ffa5069faa8ca1d02903df97f39f4f5
-graph-log-x = Логарифмічна горизонтальна вісь
+graph-log-x = Логарифм. вісь X
 # en: d90d51801881ae1d96f36d88a14c0cc559690348
-graph-log-y = Логарифмічна вертикальна вісь
+graph-log-y = Логарифм. вісь Y
 # en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
 graph-show = Показати
 # en: 701c483f813cf119ec80b185a049bcfdc29f9161

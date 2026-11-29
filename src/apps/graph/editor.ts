@@ -673,7 +673,7 @@ export class ToGraphEditor extends DocElement<GraphView> {
     return html`<to-bar class="graph-bar">
       ${TOOLS.map((x) => cmdTool(own(`tool.${x.id}`), this, { keep: false }))}
       ${cmdMenu(own('color'), this, COMMANDS, 'graph-color')} ${this.chosen.length ? cmdMenu(own('style'), this, COMMANDS, 'graph-style') : cmdTool(own('style'), this)}
-      ${cmdMenu(own('axes'), this, COMMANDS, 'graph-axes', { words: true, caret: true })} ${cmdTool(own('plot'), this)} ${cmdTool(own('fit'), this)}
+      ${cmdMenu(own('axes'), this, COMMANDS, 'graph-axes')} ${cmdTool(own('plot'), this)} ${cmdTool(own('fit'), this)}
       ${cmdMenu(own('arrange'), this, COMMANDS, 'graph-arrange')} ${this.undoTools()}
     </to-bar>`;
   }
