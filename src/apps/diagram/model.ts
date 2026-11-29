@@ -881,14 +881,74 @@ export function setKind(doc: Doc, kind: KindId): Op[] {
   const head: Op = { op: 'head', key: 'kind', value: kind };
   // A tree keeps the lanes' order in its head (Paul, 2026-10-30: "fix lane order"), for swimlanes again.
   if (kindOf(doc) === 'lanes' && isTree(kind)) {
+    // Lanes the tree's branches gave it go back into the branches: the tree as it was, its words its own.
+    if (byBranches(doc)) return [...lanesAsTree(doc), head, { op: 'head', key: BY }];
     const lanes = lanesIn(linesOf(doc)).filter(Boolean);
     return [...lanesAsTree(doc), head, ...(lanes.length ? [{ op: 'head', key: 'lanes', value: lanes.map((x) => escapeWords(x, { comma: true })).join(', ') } as Op] : [])];
   }
   if (isTree(kindOf(doc)) && kind === 'lanes') {
     const was = splitNames(doc.head.lanes ?? '');
-    return steady(doc, [...treeAsLanes(doc), head, ...(doc.head.lanes === undefined ? [] : [{ op: 'head', key: 'lanes' } as Op])], '', was);
+    // A tree that names no lanes is given its branches as lanes, first (then the lines it draws are kept as ever).
+    const named = byBranch(doc);
+    const from = named ? applyAll(doc, [...named, { op: 'head', key: BY, value: 'branch' }]) : doc;
+    return [
+      ...(named ? [...named, { op: 'head', key: BY, value: 'branch' } as Op] : []),
+      ...steady(from, [...treeAsLanes(from), head, ...(doc.head.lanes === undefined ? [] : [{ op: 'head', key: 'lanes' } as Op])], '', was),
+    ];
   }
   return [head];
+}
+
+/** The head's word for swimlanes whose lanes are a tree's branches (byBranch): their keys are the conversion's, not the words'. */
+const BY = 'lanes-by';
+const byBranches = (doc: Doc) => doc.head[BY] === 'branch';
+
+/**
+ * A tree's lanes, where it names none (Paul, 2026-11-29: "Good proposal"): each branch under the top a lane named by
+ * its own words, the branch the lane's first step and everything under it its steps; the top, before them, in the
+ * first branch's lane. A colon in a sentence ("Margaret Osei: thirty years at the library") is escaped, so it is not
+ * read as a lane. Only an outline's shape (one top, two branches or more, something under one, no line pointing):
+ * a tree whose lines already name lanes (one short name before a colon on two lines or more, as swimlanes made a tree
+ * write them, or a "lanes:" in the head), or whose lines point, is left as it is: null.
+ */
+function byBranch(doc: Doc): Op[] | null {
+  if (doc.head.lanes !== undefined) return null;
+  const lines = linesOf(doc).filter((l) => l.all.words || l.all.icon);
+  if (!lines.length) return null;
+  const keys = lines.flatMap((l) => (l.key && l.key.words.trim().split(/\s+/).length <= 3 ? [l.key.words.trim().toLowerCase()] : []));
+  if (keys.some((k, i) => keys.indexOf(k) !== i)) return null;
+  // Each line's branch: the line at the second level above it (a gap in the depths closes up, as the tree is drawn).
+  const path: Line[] = [];
+  const branchOfLine = new Map<number, Line | null>();
+  for (const l of lines) {
+    const depth = Math.min(l.depth, path.length);
+    path.length = depth;
+    path.push(l);
+    branchOfLine.set(l.at, depth === 0 ? null : path[1]);
+  }
+  const roots = lines.filter((l) => branchOfLine.get(l.at) === null);
+  // An outline's shape: one top, two branches or more under it, and something under a branch.
+  const branches = lines.filter((l) => branchOfLine.get(l.at)?.at === l.at);
+  if (roots.length !== 1 || branches.length < 2 || branches.length === lines.length - 1) return null;
+  // Its lines plain, as an outline's are (words on one, "5 min", are kept on it): a tree whose lines point is drawn as it is.
+  if (lines.some((l) => branchOf(doc, l.at).dir !== '--')) return null;
+  const firstBranch = (root: Line) => lines.find((l) => l.at > root.at && branchOfLine.get(l.at)?.at === l.at && !roots.some((r) => r.at > root.at && r.at < l.at));
+  const plain = (l: Line) =>
+    unescapeWords(l.all.words)
+      .replace(/\s*\n\s*/g, ' ')
+      .trim();
+  const ops: Op[] = [];
+  for (const l of lines) {
+    const b = doc.blocks[l.at] as Extract<Block, { k: 'li' }>;
+    const branch = branchOfLine.get(l.at);
+    // A branch names its lane; the top names the lane of its first branch (its own, with none); the rest follow the line before.
+    const lane = !branch ? plain(firstBranch(l) ?? l) : branch.at === l.at ? plain(l) : '';
+    // A sentence's own colon escaped, once: one already escaped stays as it is.
+    const runs = b.runs.map((r) => (isAtomic(r) ? r : { ...r, t: r.t.replace(/(^|[^\\]):(?=\s|$)/g, '$1\\:') }));
+    const keyed = lane ? [{ t: `${escapeWords(lane, { colon: true })}: ` }, ...runs] : runs;
+    ops.push({ op: 'splice', at: l.at, n: 1, blocks: [{ ...b, runs: normalRuns(keyed) }] });
+  }
+  return ops;
 }
 
 /** Names written one after another, ", " between them, a comma of their own escaped. */
@@ -918,7 +978,7 @@ function lanesRels(doc: Doc): { names: string[]; rels: Rel[] } {
     return rel(a, b, dir === '--' ? '->' : dir, label);
   });
   for (const { e, a, b } of f.joined) rels.push({ ...rel(a, b, e.dir, e.label), e });
-  return { names: f.steps.map((l) => laneName(all, l)), rels };
+  return { names: f.steps.map((l) => (byBranches(doc) ? l.words.words : laneName(all, l))), rels };
 }
 
 /** What a tree draws between its things: each line to the one above (as `branchOf` says it), and every connection. */
@@ -1025,7 +1085,10 @@ function lanesAsTree(doc: Doc): Op[] {
     const l = steps[i];
     const b = doc.blocks[l.at] as Extract<Block, { k: 'li' }>;
     const lane = laneOf(all, l.at);
-    const keyed: Block = { ...b, depth, ...(l.key || !lane ? {} : { runs: normalRuns([...laneRuns(all, lane), { t: ': ' }, ...b.runs]) }) };
+    const mine = byBranches(doc) && l.key && (same(l.key.words, l.words.words) || l.at === steps[0].at);
+    const keyed: Block = mine
+      ? { ...b, depth, runs: normalRuns(unescapeRuns(sliceRuns(b.runs, l.words.from, l.chars.length)).map((r, k) => (k === 0 && !isAtomic(r) ? { ...r, t: r.t.replace(/^\s+/, '') } : r))) }
+      : { ...b, depth, ...(l.key || !lane || byBranches(doc) ? {} : { runs: normalRuns([...laneRuns(all, lane), { t: ': ' }, ...b.runs]) }) };
     return withBranch(keyed, depth ? up(i) : { dir: '--', label: '' });
   });
   const edges = rels.flatMap((r, n) => (used.has(n) ? [] : [relEdge(doc, names, r)]));
@@ -1045,7 +1108,8 @@ function lanesAsTree(doc: Doc): Op[] {
 function treeAsLanes(doc: Doc): Op[] {
   const { lines, rels, parent, up: lineRel } = treeRels(doc);
   if (!lines.length) return [];
-  const names = lines.map((l) => l.all.words);
+  // A step is named by its words; where its lane is the conversion's (byBranch), by its words alone.
+  const names = lines.map((l) => (byBranches(doc) ? l.words.words : l.all.words));
   // A tree's line with no arrow is a swimlane's branch, which is one.
   const branchRel = (r: Rel) => !r.e && r.dir === '--';
   const want = relKeys(
