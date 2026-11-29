@@ -186,6 +186,16 @@ to leave be.
 **calc** (Calculator): a tape, one paragraph, an expression a line (`a = 12` names its answer); `mode: graph` in
 the head draws the lines as curves y = f(x).
 
+**graph** (Graph Sketcher): a table `Kind | Points | Style | Label`, a mark a row, every place in the graph's own
+numbers: `point` (one or more markers), `line` (straight, or `curve` in its Style), `fill` (the area inside its
+points), `text` (its label at its one point) and `fit` (the least-squares line through its points). Points are `x,y`
+pairs with spaces between; Style is words in any order (a color, a marker, `small`/`large`, `thin`/`thick`, `curve`,
+`dashed`/`dotted`, `->`/`<-`/`<->`, `dots`, `equation`, `above`/`below`/`left`). The head holds the axes: `x:` and
+`y:` their titles, `x-range: 0 10` and `y-range:` (absent, they fit the marks in whole ticks), `x-scale: log`,
+`x-step:`, `grid: yes`, `axes: origin` or `axes: none`. Points at the same place are one: they move together. A remake
+of GraphSketcher (Robin Stewart, 2007; OmniGraphSketcher, The Omni Group; open source under the MIT-style Omni Source
+License, 2014).
+
 **draw** (Drawing Tool): a table `Kind | X | Y | W | H | Style | Label` in 8px grid units; a join (`k` arrow, `j`
 line) holds the row numbers of the two shapes in X and Y; `Points` and `Rot` columns appear while needed. Kinds:
 `r o e d h p c n t i l a v w k j`. Head: `alt:`. Pixel art is `grid: 16` in the head and one paragraph of letters

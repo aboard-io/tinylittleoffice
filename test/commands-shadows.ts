@@ -26,6 +26,8 @@ export const SHADOWS: Record<string, string> = {
   'draw.pen.close ~ draw.words': 'Enter closes a pen’s shape while one is being drawn; otherwise it opens the words of the shape in hand',
   'draw.joinkeys ~ draw.words': 'with the Join tool in hand Enter takes an end of the join; otherwise it opens the words',
   'draw.joinkeys ~ draw.pen.close': 'the Join tool and the pen are never in hand together',
+  'graph.pen.done ~ graph.words': 'Enter finishes a line, curve or fill while one is being drawn; otherwise it opens the words of the mark in hand',
+  'graph.delete ~ graph.pen.back': 'Backspace takes back the last point while a line is being drawn; otherwise it deletes the marks in hand',
   'draw.delete ~ draw.pen.back': 'Backspace takes the pen’s last corner back while a shape is being drawn; otherwise it deletes the shapes in hand',
   'draw.out ~ draw.pen.cancel': 'Escape lets the pen’s shape go first (one step a press), then steps out of the rest',
   'draw.joinkeys ~ draw.nudge': 'with the Join tool in hand the arrows go from shape to shape; otherwise they nudge the shapes in hand',

@@ -1,0 +1,248 @@
+{
+  "app": "graph",
+  "name": "Graph Sketcher",
+  "shapes": [
+    {
+      "id": "sketch",
+      "name": "lines through points",
+      "for": "a sketch: line rows through x,y points, a point row on them",
+      "from": "template supply",
+      "text": "Kind | Points | Style | Label\n--- | --- | --- | ---\nline | 0,5 5,5 5,0 | dotted |\npoint | 5,5 | large above | Equilibrium\n",
+      "link": "https://tinylittleoffice.com/graph/#doc=Kind+%7C+Points+%7C+Style+%7C+Label%0A---+%7C+---+%7C+---+%7C+---%0Aline+%7C+0%2C5+5%2C5+5%2C0+%7C+dotted+%7C%0Apoint+%7C+5%2C5+%7C+large+above+%7C+Equilibrium",
+      "json": {
+        "head": {},
+        "blocks": [
+          {
+            "k": "table",
+            "cols": [
+              {
+                "name": "Kind",
+                "type": "text"
+              },
+              {
+                "name": "Points",
+                "type": "text"
+              },
+              {
+                "name": "Style",
+                "type": "text"
+              },
+              {
+                "name": "Label",
+                "type": "text"
+              }
+            ],
+            "rows": [
+              [
+                "line",
+                "0,5 5,5 5,0",
+                "dotted",
+                ""
+              ],
+              [
+                "point",
+                "5,5",
+                "large above",
+                "Equilibrium"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "curve",
+      "name": "a curve",
+      "for": "smooth through its points: curve in the Style",
+      "from": "template wave",
+      "text": "Kind | Points | Style | Label\n--- | --- | --- | ---\nline | 0,10 3,5.5 6,3 9,1.65 12,0.9 | dashed curve |\ntext | 4.5,6.5 |  | The envelope\n",
+      "link": "https://tinylittleoffice.com/graph/#doc=Kind+%7C+Points+%7C+Style+%7C+Label%0A---+%7C+---+%7C+---+%7C+---%0Aline+%7C+0%2C10+3%2C5.5+6%2C3+9%2C1.65+12%2C0.9+%7C+dashed+curve+%7C%0Atext+%7C+4.5%2C6.5+%7C++%7C+The+envelope",
+      "json": {
+        "head": {},
+        "blocks": [
+          {
+            "k": "table",
+            "cols": [
+              {
+                "name": "Kind",
+                "type": "text"
+              },
+              {
+                "name": "Points",
+                "type": "text"
+              },
+              {
+                "name": "Style",
+                "type": "text"
+              },
+              {
+                "name": "Label",
+                "type": "text"
+              }
+            ],
+            "rows": [
+              [
+                "line",
+                "0,10 3,5.5 6,3 9,1.65 12,0.9",
+                "dashed curve",
+                ""
+              ],
+              [
+                "text",
+                "4.5,6.5",
+                "",
+                "The envelope"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fill",
+      "name": "a filled area",
+      "for": "an area shaded: a fill row, its corners",
+      "from": "template supply",
+      "text": "Kind | Points | Style | Label\n--- | --- | --- | ---\nfill | 0,1 0,5 5,5 | blue | Producer surplus\npoint | 5,5 | large above | Equilibrium\n",
+      "link": "https://tinylittleoffice.com/graph/#doc=Kind+%7C+Points+%7C+Style+%7C+Label%0A---+%7C+---+%7C+---+%7C+---%0Afill+%7C+0%2C1+0%2C5+5%2C5+%7C+blue+%7C+Producer+surplus%0Apoint+%7C+5%2C5+%7C+large+above+%7C+Equilibrium",
+      "json": {
+        "head": {},
+        "blocks": [
+          {
+            "k": "table",
+            "cols": [
+              {
+                "name": "Kind",
+                "type": "text"
+              },
+              {
+                "name": "Points",
+                "type": "text"
+              },
+              {
+                "name": "Style",
+                "type": "text"
+              },
+              {
+                "name": "Label",
+                "type": "text"
+              }
+            ],
+            "rows": [
+              [
+                "fill",
+                "0,1 0,5 5,5",
+                "blue",
+                "Producer surplus"
+              ],
+              [
+                "point",
+                "5,5",
+                "large above",
+                "Equilibrium"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fit",
+      "name": "a best-fit line",
+      "for": "the least-squares line through points: a fit row, equation in the Style",
+      "from": "template scatter",
+      "text": "Kind | Points | Style | Label\n--- | --- | --- | ---\npoint | 1,52 2,58 2.5,55 3,64 4,62 4.5,70 5,68 6,75 6.5,73 7,82 8,80 9,88 | blue | Students\nfit | 1,52 2,58 2.5,55 3,64 4,62 4.5,70 5,68 6,75 6.5,73 7,82 8,80 9,88 | blue dashed equation |\n",
+      "link": "https://tinylittleoffice.com/graph/#doc=Kind+%7C+Points+%7C+Style+%7C+Label%0A---+%7C+---+%7C+---+%7C+---%0Apoint+%7C+1%2C52+2%2C58+2.5%2C55+3%2C64+4%2C62+4.5%2C70+5%2C68+6%2C75+6.5%2C73+7%2C82+8%2C80+9%2C88+%7C+blue+%7C+Students%0Afit+%7C+1%2C52+2%2C58+2.5%2C55+3%2C64+4%2C62+4.5%2C70+5%2C68+6%2C75+6.5%2C73+7%2C82+8%2C80+9%2C88+%7C+blue+dashed+equation+%7C",
+      "json": {
+        "head": {},
+        "blocks": [
+          {
+            "k": "table",
+            "cols": [
+              {
+                "name": "Kind",
+                "type": "text"
+              },
+              {
+                "name": "Points",
+                "type": "text"
+              },
+              {
+                "name": "Style",
+                "type": "text"
+              },
+              {
+                "name": "Label",
+                "type": "text"
+              }
+            ],
+            "rows": [
+              [
+                "point",
+                "1,52 2,58 2.5,55 3,64 4,62 4.5,70 5,68 6,75 6.5,73 7,82 8,80 9,88",
+                "blue",
+                "Students"
+              ],
+              [
+                "fit",
+                "1,52 2,58 2.5,55 3,64 4,62 4.5,70 5,68 6,75 6.5,73 7,82 8,80 9,88",
+                "blue dashed equation",
+                ""
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "log",
+      "name": "a logarithmic axis",
+      "for": "growth by a factor: y-scale: log in the head",
+      "from": "template growth",
+      "text": "---\ny-scale: log\n---\nKind | Points | Style | Label\n--- | --- | --- | ---\nline | 0,100 2,1000 4,10000 6,100000 8,1000000 | purple dashed | Ten times every two years\ntext | 6.5,60 |  | Steady growth is a straight line\n",
+      "link": "https://tinylittleoffice.com/graph/#doc=---%0Ay-scale%3A+log%0A---%0AKind+%7C+Points+%7C+Style+%7C+Label%0A---+%7C+---+%7C+---+%7C+---%0Aline+%7C+0%2C100+2%2C1000+4%2C10000+6%2C100000+8%2C1000000+%7C+purple+dashed+%7C+Ten+times+every+two+years%0Atext+%7C+6.5%2C60+%7C++%7C+Steady+growth+is+a+straight+line",
+      "json": {
+        "head": {
+          "y-scale": "log"
+        },
+        "blocks": [
+          {
+            "k": "table",
+            "cols": [
+              {
+                "name": "Kind",
+                "type": "text"
+              },
+              {
+                "name": "Points",
+                "type": "text"
+              },
+              {
+                "name": "Style",
+                "type": "text"
+              },
+              {
+                "name": "Label",
+                "type": "text"
+              }
+            ],
+            "rows": [
+              [
+                "line",
+                "0,100 2,1000 4,10000 6,100000 8,1000000",
+                "purple dashed",
+                "Ten times every two years"
+              ],
+              [
+                "text",
+                "6.5,60",
+                "",
+                "Steady growth is a straight line"
+              ]
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

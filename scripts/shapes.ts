@@ -138,6 +138,13 @@ export const SHAPES: Record<string, Shape[]> = {
     { id: 'units', name: 'units', for: 'conversions: 3 inch to cm, 60 mph in km/h', has: (d) => d.head.mode !== 'graph' && lines(d).some((l) => / to [a-z]/.test(l)) },
     { id: 'graph', name: 'a graph', for: 'curves y = f(x): mode: graph, x from 0 to 10', has: (d) => d.head.mode === 'graph' },
   ],
+  graph: [
+    { id: 'sketch', name: 'lines through points', for: 'a sketch: line rows through x,y points, a point row on them', has: (d) => kinds(d).has('line') && kinds(d).has('point') },
+    { id: 'curve', name: 'a curve', for: 'smooth through its points: curve in the Style', has: (d) => tables(d)[0]?.rows.some((r) => r[0] === 'line' && /\bcurve\b/.test(r[2] ?? '')) ?? false },
+    { id: 'fill', name: 'a filled area', for: 'an area shaded: a fill row, its corners', has: (d) => kinds(d).has('fill') },
+    { id: 'fit', name: 'a best-fit line', for: 'the least-squares line through points: a fit row, equation in the Style', has: (d) => kinds(d).has('fit') },
+    { id: 'log', name: 'a logarithmic axis', for: 'growth by a factor: y-scale: log in the head', has: (d) => d.head['y-scale'] === 'log' || d.head['x-scale'] === 'log' },
+  ],
   draw: [
     { id: 'shapes', name: 'shapes joined by arrows', for: 'a flowchart, a sketch: a row a shape, k rows join two', has: (d) => !d.head.grid && kinds(d).has('k') },
     { id: 'text', name: 'words placed', for: 'a card, a sign: t rows', has: (d) => !d.head.grid && kinds(d).has('t') },

@@ -3236,3 +3236,252 @@ find-not-found = 找不到
 menu-nothing-starts-q = 沒有符合「{ $q }」的結果
 # en: ddf17f8747a6b36489443d6b09c25b429a1ea675
 menu-starting-q = 符合「{ $q }」的結果
+
+## the Graph Sketcher
+
+# en: aa2b023024c629a99cfd1e731f01b6ab45ff3eb9
+common-graph-sketcher = 座標圖
+# en: 29a184b65cab57768dac7fd2bf422bc583ccc38a
+graph-graph = 座標圖
+# en: da7adcf7006aefe0e4bcc843f143b316650b8c38
+graph-blurb = 手繪座標圖，或用你的數字繪製：自動縮放的座標軸、點、線、曲線、填色和標籤。
+# en: 96f4c6acb9205c006dcfd00358c6c64f772684ed
+graph-points-at = { $n ->
+       *[other] { $n } 個點
+    }: { $at }
+# en: ada5c190d817ccc8b62d11a2fffb3e7a33d90e8e
+graph-line-through = 經過 { $at } 的線
+# en: 6bb0c66e3faeb949fc5e9521a1d63bce2791aa05
+graph-curve-through = 經過 { $at } 的曲線
+# en: ec76f329ef921cf9f59080ae14f79f4e715b8274
+graph-area-inside = 由 { $at } 圍成的區域
+# en: 53e71747b181bbaa9da44c92a3060e8ac1c2e2c5
+graph-fit-of = 經過 { $n } 個點的最佳擬合線，{ $equation }，r² = { $r2 }
+# en: 4a7c3de6cd5f26460e6044da97275e1b7e0e0191
+graph-fit-of-none = 一條最佳擬合線，但點太少，畫不出來
+# en: 64548a23c2e52de5b698903a17d49cf373e96911
+graph-text-at = 位於 { $at }
+# en: 34928b3b6590ff43a47969c1978b3e8d788ad57a
+graph-from-to = 從 { $min } 到 { $max }
+# en: 17cc076a1876f7ba71d0e8553d7b5c552a79d6bb
+graph-logarithmic = 對數
+# en: 4477c11436e3603ed40405e8e1aee247e8fbe8ab
+graph-a-graph-of = 縱軸為{ $y }、橫軸為{ $x }的座標圖。
+# en: 9fb8c27ed6cd640bdbf9ff043db79e5ab6892852
+graph-showing = 圖中有{ $things }。
+# en: ce3be77c03c4e3699f0fd72a41b3ed4e3a5f892e
+graph-empty-graph = 空白座標圖。
+# en: 8598222918d3c6e513d63060cf55e2971ded729a
+graph-select = 選取
+# en: a1b715f56c8eaa0da11921be5c57c91fd6f33262
+graph-select-hint = 點一下物件即可選取，拖曳可移動它；拖曳一個點，會移動該點上的所有物件。
+# en: f79a28423ed1ae0232efb54ad41227d0955084f3
+graph-point = 點
+# en: 2cb011f8f0ec83ce3db5a463eb0f4f700af403a7
+graph-point-hint = 點一下即可放置一個點；它會貼齊格線和已有的點。
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line = 直線
+# en: 1bb12300f127520984b850d068759e813ae1d746
+graph-line-hint = 依次點一下直線的每個點，再按 Enter；或從一個點拖曳到下一個點。
+# en: 916f09aff8581def400950df77b1473df959cb52
+graph-curve = 曲線
+# en: 60849aa12b136858f98bebefffe3553950b205d4
+graph-curve-hint = 依次點一下曲線經過的每個點，再按 Enter。
+# en: c62314b8ebe37e8045e9cb9b5e0bfc2990a42f8e
+graph-draw = 手繪
+# en: cfc55a58eea48f674aad5865658df5ca9dc38e23
+graph-draw-hint = 手繪一條線：它會平滑成經過幾個點的曲線。
+# en: 7adb6736cf2c9ae017b128f98738ffbae0e58655
+graph-fill = 填色
+# en: 924fb5a4f77120933e8d73c343ad8183f7f4829e
+graph-fill-hint = 依次點一下要填色區域的各個角，再按 Enter。
+# en: 7c223e513ef22cc035be95c6f951da45bc7ca588
+graph-text-hint = 點一下要放文字的位置，輸入文字，再按 Enter。
+# en: 383b562034b7b1adccbf8411c6382a2e871010ae
+graph-line-going = { $n ->
+       *[other] 目前有 { $n } 個點：點一下下一個，完成時按 Enter。
+    }
+# en: af3bf7c7b462dbba3bed03161f8a75ccd438d28d
+graph-fill-going = { $n ->
+       *[other] 目前有 { $n } 個角：點一下下一個，區域完成時按 Enter。
+    }
+# en: e95453f449cff877bb770f01b6c69c3bd6c1b5c9
+graph-n-chosen = { $n ->
+       *[other] 已選取 { $n } 個物件。
+    }
+# en: b3fc939b27937a99b1790d503c210d425c5dedaf
+graph-n-marks = { $n ->
+       *[other] { $n } 個物件。
+    }
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+graph-color = 顏色
+# en: 99a0efc6cfd85d8ff2732a6718140f822cb90472
+graph-style = 樣式
+# en: 4290a8030a7f070dc4f4687e2e974924ab63761b
+graph-markers = 標記
+# en: 46856bf70223eaada29f04362a03cca97f7cc822
+graph-marker-dot = 圓點
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+graph-marker-ring = 圓圈
+# en: 82810cb97184cf542141f811b63d90bc5de31d1b
+graph-marker-square = 方形
+# en: 73d3ae245f3ce99d23886a01903eea13c1e58bba
+graph-marker-triangle = 三角形
+# en: b3850e04b5cc10929206d2336efa79a041358d57
+graph-marker-diamond = 菱形
+# en: dbfe7362b2b881e1e5fb877d5c3a4872cad26c3a
+graph-marker-x = 叉號
+# en: 2d05d0f179ce47e1e637d115cb0c71e67b625762
+graph-marker-plus = 加號
+# en: 85a7de6e270547e88998d71994b1464d01295177
+graph-marker-star = 星形
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+graph-size = 大小
+# en: c74fd9714e38b26dbf7f58d75f93cfc977a05ba6
+graph-small = 小
+# en: d404968ea90b07f16774ce75c7978d6ff60962f2
+graph-medium = 中
+# en: 738fd1d2452fc31a236c5ad511bfcc46b324365e
+graph-large = 大
+# en: 69c0b81540bd6771fbae52b1e5922cfd40155633
+graph-weight = 粗細
+# en: 027f0b07b1e554f6336a2ee1c76925e8fa897f1a
+graph-thin = 細
+# en: 8d4e4ef3ea5252ec5235e4b1dd463ae9c302422c
+graph-regular = 標準
+# en: 4318f26fa32f5f5e9dd53148b55fa75dbe7f0f2a
+graph-thick = 粗
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line-style = 線條
+# en: 2501c652921085b5ea5f2aade691b421f7b90740
+graph-straight = 直線
+# en: f8d6829ef01efc418c7805a2be2c0305fcf6f07d
+graph-curved = 曲線
+# en: d00635865cda7a6e1f65c03513c7d0ea79557061
+graph-solid = 實線
+# en: 7b0a09ba9cd87d5214cfe43bb3a9c318250bffc4
+graph-dashed = 虛線
+# en: 14949230a35a3ade109a61fdd81af865d29ea1cd
+graph-dotted = 點線
+# en: 0cf604cb001bdc6112fda3affb0c7674d1c4481b
+graph-arrows = 箭頭
+# en: a8877c31bf1baa8eb2c441c78b9010b32dfcae11
+graph-no-arrows = 無箭頭
+# en: f6bea02b147e1caa97c8932b84cbdbeeee02b07d
+graph-arrow-at-end = 終點箭頭
+# en: e437c9ffdfa7528a92d4477bd723a1e718069239
+graph-arrow-at-start = 起點箭頭
+# en: 95731411074f15cfeb488ef727bd7ebb5aad7504
+graph-arrows-at-both-ends = 兩端箭頭
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+graph-more = 更多
+# en: 0ca1bd99757329a9ecb45fd4d56a924456329201
+graph-show-points-on-line = 顯示點
+# en: 28b8251a5a5a54e595974e4fcb030a865682ab40
+graph-show-equation = 顯示方程式
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+graph-label = 標籤
+# en: bc6ddf105538af6666d605bbc28bb1b41c1a3acb
+graph-label-right = 標籤在右
+# en: db106aef9cd2adc10007b2062207c1fe1cf02f45
+graph-label-above = 標籤在上
+# en: ed8a03897584a164a7a31b03afda8b9f3096178e
+graph-label-below = 標籤在下
+# en: 5abe0ba236ce44f6e6265719841ddf7441c13267
+graph-label-left = 標籤在左
+# en: d75f36f88797a19683a1b68037a0b63ba522f4c3
+graph-axes = 座標軸
+# en: 88af6d09750562b6fd7a3441fb83f460ab13ec3f
+graph-axes-and-titles = 座標軸與標題…
+# en: 311b7c952050bf6a2ea79deb8fea27d5425201cc
+graph-scale-to-fit = 縮放至合適
+# en: 0ebbb479df869bd68e612644575f34473ce20bcb
+graph-scale-to-fit-hint = 讓兩條座標軸符合所有物件，以整刻度為單位
+# en: a29f0256272e79ca91a1c4e608f09a6264397d12
+graph-scale = 刻度
+# en: 692806f41ffa5069faa8ca1d02903df97f39f4f5
+graph-log-x = 對數橫軸
+# en: d90d51801881ae1d96f36d88a14c0cc559690348
+graph-log-y = 對數縱軸
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+graph-show = 顯示
+# en: 701c483f813cf119ec80b185a049bcfdc29f9161
+graph-grid = 格線
+# en: 6771a210ef09451a997d5a5f7b0ba76bd6010571
+graph-axes-through-zero = 座標軸通過零點
+# en: 8a9493447349d3f3fc546a55bee9d5b3ea45e5f0
+graph-hide-axes = 隱藏座標軸
+# en: f364135dee5513d928fef0f75fc4683a78943c53
+graph-snap-to-grid = 貼齊格線
+# en: 50dfd2a4108c82e99d49592ef7465bcb8036259d
+graph-plot-data = 用資料繪製
+# en: 988d469951e5c80fdd531dd86c510c648053e4ac
+graph-plot-data-hint = 貼上或輸入數字：第一欄是 x，每個數列各一欄 y
+# en: 551cb33de6b71d6c6cb2115061822be5cf282ade
+graph-connect-points = 用線連接每個數列的點
+# en: 36d4b773518bffc64872b68f81d4007314d1042c
+graph-plot = 繪製
+# en: 0a29fe72024fcfa93d9580c33ea218f86506321f
+graph-no-numbers-found = 沒有可以繪製的數字列。
+# en: a1fce0d5d9499ffcaca49473fd449072da7efb95
+graph-nothing-to-paste = 這裡沒有可貼上的內容：請複製座標圖中的物件，或幾列數字。
+# en: 086f3dfc3b8341b48e8a0c8bfce80a9388b837f8
+graph-best-fit-line = 最佳擬合線
+# en: 2d6e4951541e0a8b1ca9c7701e50e8bd5f06490a
+graph-best-fit-line-hint = 經過已選取點的最小平方直線
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+graph-arrange = 排列
+# en: 1f65ed95fba62cd5b74b58c2ca9ba63448117160
+graph-bring-to-front = 移到最上層
+# en: e259d4e19e695a41e2f10680f2e3f5693711382a
+graph-send-to-back = 移到最下層
+# en: 3596f2799d36895bcbea7331635310bcd9a832aa
+graph-take-back-point = 收回上一個點
+# en: 3716818ced974f594caee3ea5eec6bf303ff9bf9
+graph-canvas-label = 座標圖。V 選取，P 放置點，L 畫直線，C 畫曲線，D 手繪，F 填色，T 輸入文字。
+# en: fdfcd20fe28fb3db80f8d6783695789a1453c75a
+graph-label-words = 標籤文字
+# en: a334cc03b4bc6fcf9890a5547b3af1dc771c9d00
+graph-horizontal-axis = 橫軸
+# en: 956bc3083f17ec61513f6298fc8885f9f4e5462c
+graph-vertical-axis = 縱軸
+# en: 3f66052a107eaf9bae7cad0f61fb462f47ec2c47
+graph-from = 從
+# en: ae79ea1e9c6391a9ed83a2e18a031b835feec0c9
+graph-to = 到
+# en: dc416e1088e4bf094dfc9abe0210e0288f5a169e
+graph-step = 間距
+# en: 89a4a5fdbece4ecd2490fd9392c018fc6dd9524f
+graph-what-it-shows = 用文字說明座標圖呈現的內容
+# en: c7967d3e56cae1f36e9dd66634aa2502992ee7e2
+graph-axes-dialog-hint = 間距留空就會自動取整；清除範圍就會自動符合所有物件。
+# en: 6be0133049936d1d7c78c84adcecfe747fa3114e
+graph-points-csv = 點（CSV）
+# en: b55a9212dee882beeb5939ea081adf654eb1a48c
+graph-supply-and-demand = 供給與需求
+# en: e5586cb6a67314fe12bf23837cef409c806f66ae
+graph-supply-and-demand-blurb = 兩條線在均衡點相交，並為剩餘部分填色。
+# en: 545e0ae29101998ce667a10319526b846c76df45
+graph-scatter-with-fit = 含最佳擬合線的散佈圖
+# en: 42919f306229b24ba8cff621d0b2ac9fe970c260
+graph-scatter-with-fit-blurb = 讀書時數與考試成績，以及經過它們的最小平方直線和它的方程式。
+# en: c02f2799ca92d2952678c1beaa53128c67878afa
+graph-sales-by-quarter = 每季銷售額
+# en: 00cf86d304b7a79e5b36e283b4a8202fa25e1742
+graph-sales-by-quarter-blurb = 兩年的每季銷售額，每年的點連成一條線。
+# en: 8af646bc328e896ece998603c24d9e2e8f11da5e
+graph-growth-on-log-axis = 對數軸上的成長
+# en: e9ced9df598de64b4356e17c986a3d10a64928f4
+graph-growth-on-log-axis-blurb = 在對數軸上比較倍增與十倍成長，穩定成長在對數軸上是一條直線。
+# en: 8550b3bc081e3445523f56057f76d7c29a33b6e8
+graph-cooling-curve = 冷卻曲線
+# en: c185044ed958ddb8c205a04c04a81f75e38f2fca
+graph-cooling-curve-blurb = 一杯咖啡逐漸冷卻到室溫，並標出適合喝的時刻。
+# en: 724a8b82e19b5a9b8a8c011bcec73a5bc3631f07
+graph-damped-wave = 阻尼波
+# en: 773af0a58dcbb4b8eb0a1378bc9b0d3b34dae854
+graph-damped-wave-blurb = 座標軸在原點相交，一條通過零點的曲線位於逐漸收縮的包絡線內。
+# en: fbfedb149030b932500f11119442aefb7947c335
+graph-hike-profile = 健行高度剖面
+# en: ded320f056884c7f08f3fb5c247e17897fd09cff
+graph-hike-profile-blurb = 用填色曲線呈現高度隨距離的變化，山頂標上星形，並附一個箭頭和一則註解。

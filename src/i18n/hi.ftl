@@ -3268,3 +3268,257 @@ find-not-found = नहीं मिला
 menu-nothing-starts-q = “{ $q }” से कुछ नहीं मिला
 # en: ddf17f8747a6b36489443d6b09c25b429a1ea675
 menu-starting-q = “{ $q }” के नतीजे
+
+## the Graph Sketcher
+
+# en: aa2b023024c629a99cfd1e731f01b6ab45ff3eb9
+common-graph-sketcher = ग्राफ़ स्केचर
+# en: 29a184b65cab57768dac7fd2bf422bc583ccc38a
+graph-graph = ग्राफ़
+# en: da7adcf7006aefe0e4bcc843f143b316650b8c38
+graph-blurb = हाथ से ग्राफ़ स्केच करें या अपने नंबर प्लॉट करें: अपने-आप स्केल होने वाले ऐक्सिस, पॉइंट, लाइनें, कर्व, भराव और लेबल।
+# en: 96f4c6acb9205c006dcfd00358c6c64f772684ed
+graph-points-at = { $n ->
+        [one] एक पॉइंट
+       *[other] { $n } पॉइंट
+    }: { $at }
+# en: ada5c190d817ccc8b62d11a2fffb3e7a33d90e8e
+graph-line-through = { $at } से होकर एक लाइन
+# en: 6bb0c66e3faeb949fc5e9521a1d63bce2791aa05
+graph-curve-through = { $at } से होकर एक कर्व
+# en: ec76f329ef921cf9f59080ae14f79f4e715b8274
+graph-area-inside = { $at } के अंदर एक क्षेत्र
+# en: 53e71747b181bbaa9da44c92a3060e8ac1c2e2c5
+graph-fit-of = { $n } पॉइंट से होकर बेस्ट-फ़िट लाइन, { $equation }, r² = { $r2 }
+# en: 4a7c3de6cd5f26460e6044da97275e1b7e0e0191
+graph-fit-of-none = एक बेस्ट-फ़िट लाइन, जिसे बनाने के लिए पॉइंट बहुत कम हैं
+# en: 64548a23c2e52de5b698903a17d49cf373e96911
+graph-text-at = { $at } पर
+# en: 34928b3b6590ff43a47969c1978b3e8d788ad57a
+graph-from-to = { $min } से { $max } तक
+# en: 17cc076a1876f7ba71d0e8553d7b5c552a79d6bb
+graph-logarithmic = लॉगरिदमिक
+# en: 4477c11436e3603ed40405e8e1aee247e8fbe8ab
+graph-a-graph-of = { $x } के सापेक्ष { $y } का ग्राफ़।
+# en: 9fb8c27ed6cd640bdbf9ff043db79e5ab6892852
+graph-showing = इसमें { $things } दिखते हैं।
+# en: ce3be77c03c4e3699f0fd72a41b3ed4e3a5f892e
+graph-empty-graph = एक ख़ाली ग्राफ़।
+# en: 8598222918d3c6e513d63060cf55e2971ded729a
+graph-select = चुनें
+# en: a1b715f56c8eaa0da11921be5c57c91fd6f33262
+graph-select-hint = किसी निशान को चुनने के लिए टैप करें, हिलाने के लिए उसे खींचें; किसी पॉइंट को खींचें तो उस पर के सारे निशान साथ हिलेंगे।
+# en: f79a28423ed1ae0232efb54ad41227d0955084f3
+graph-point = पॉइंट
+# en: 2cb011f8f0ec83ce3db5a463eb0f4f700af403a7
+graph-point-hint = पॉइंट रखने के लिए टैप करें; वह ग्रिड से और पहले से मौजूद पॉइंट से जुड़ जाता है।
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line = लाइन
+# en: 1bb12300f127520984b850d068759e813ae1d746
+graph-line-hint = सीधी लाइन के हर पॉइंट पर टैप करें, फिर Enter दबाएँ; या एक पॉइंट से अगले तक खींचें।
+# en: 916f09aff8581def400950df77b1473df959cb52
+graph-curve = कर्व
+# en: 60849aa12b136858f98bebefffe3553950b205d4
+graph-curve-hint = कर्व जिन पॉइंट से गुज़रे, उन सब पर टैप करें, फिर Enter दबाएँ।
+# en: c62314b8ebe37e8045e9cb9b5e0bfc2990a42f8e
+graph-draw = फ़्रीहैंड
+# en: cfc55a58eea48f674aad5865658df5ca9dc38e23
+graph-draw-hint = हाथ से लाइन बनाएँ: वह कुछ पॉइंट से गुज़रते एक चिकने कर्व में बदल जाती है।
+# en: 7adb6736cf2c9ae017b128f98738ffbae0e58655
+graph-fill = भराव
+# en: 924fb5a4f77120933e8d73c343ad8183f7f4829e
+graph-fill-hint = भरने वाले क्षेत्र के कोनों पर टैप करें, फिर Enter दबाएँ।
+# en: 7c223e513ef22cc035be95c6f951da45bc7ca588
+graph-text-hint = जहाँ शब्द जाने हैं वहाँ टैप करें, उन्हें टाइप करें, फिर Enter दबाएँ।
+# en: 383b562034b7b1adccbf8411c6382a2e871010ae
+graph-line-going = { $n ->
+        [one] अब तक एक पॉइंट: अगले पर टैप करें, या पूरा होने पर Enter दबाएँ।
+       *[other] अब तक { $n } पॉइंट: अगले पर टैप करें, या पूरा होने पर Enter दबाएँ।
+    }
+# en: af3bf7c7b462dbba3bed03161f8a75ccd438d28d
+graph-fill-going = { $n ->
+        [one] अब तक एक कोना: अगले पर टैप करें, या क्षेत्र पूरा होने पर Enter दबाएँ।
+       *[other] अब तक { $n } कोने: अगले पर टैप करें, या क्षेत्र पूरा होने पर Enter दबाएँ।
+    }
+# en: e95453f449cff877bb770f01b6c69c3bd6c1b5c9
+graph-n-chosen = { $n ->
+        [one] एक निशान चुना गया।
+       *[other] { $n } निशान चुने गए।
+    }
+# en: b3fc939b27937a99b1790d503c210d425c5dedaf
+graph-n-marks = { $n ->
+        [one] एक निशान।
+       *[other] { $n } निशान।
+    }
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+graph-color = रंग
+# en: 99a0efc6cfd85d8ff2732a6718140f822cb90472
+graph-style = स्टाइल
+# en: 4290a8030a7f070dc4f4687e2e974924ab63761b
+graph-markers = मार्कर
+# en: 46856bf70223eaada29f04362a03cca97f7cc822
+graph-marker-dot = बिंदु
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+graph-marker-ring = छल्ला
+# en: 82810cb97184cf542141f811b63d90bc5de31d1b
+graph-marker-square = वर्ग
+# en: 73d3ae245f3ce99d23886a01903eea13c1e58bba
+graph-marker-triangle = त्रिभुज
+# en: b3850e04b5cc10929206d2336efa79a041358d57
+graph-marker-diamond = हीरा
+# en: dbfe7362b2b881e1e5fb877d5c3a4872cad26c3a
+graph-marker-x = क्रॉस
+# en: 2d05d0f179ce47e1e637d115cb0c71e67b625762
+graph-marker-plus = प्लस
+# en: 85a7de6e270547e88998d71994b1464d01295177
+graph-marker-star = तारा
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+graph-size = साइज़
+# en: c74fd9714e38b26dbf7f58d75f93cfc977a05ba6
+graph-small = छोटा
+# en: d404968ea90b07f16774ce75c7978d6ff60962f2
+graph-medium = मध्यम
+# en: 738fd1d2452fc31a236c5ad511bfcc46b324365e
+graph-large = बड़ा
+# en: 69c0b81540bd6771fbae52b1e5922cfd40155633
+graph-weight = मोटाई
+# en: 027f0b07b1e554f6336a2ee1c76925e8fa897f1a
+graph-thin = पतली
+# en: 8d4e4ef3ea5252ec5235e4b1dd463ae9c302422c
+graph-regular = सामान्य
+# en: 4318f26fa32f5f5e9dd53148b55fa75dbe7f0f2a
+graph-thick = मोटी
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line-style = लाइन
+# en: 2501c652921085b5ea5f2aade691b421f7b90740
+graph-straight = सीधी
+# en: f8d6829ef01efc418c7805a2be2c0305fcf6f07d
+graph-curved = घुमावदार
+# en: d00635865cda7a6e1f65c03513c7d0ea79557061
+graph-solid = ठोस
+# en: 7b0a09ba9cd87d5214cfe43bb3a9c318250bffc4
+graph-dashed = डैश वाली
+# en: 14949230a35a3ade109a61fdd81af865d29ea1cd
+graph-dotted = डॉट वाली
+# en: 0cf604cb001bdc6112fda3affb0c7674d1c4481b
+graph-arrows = तीर
+# en: a8877c31bf1baa8eb2c441c78b9010b32dfcae11
+graph-no-arrows = तीर नहीं
+# en: f6bea02b147e1caa97c8932b84cbdbeeee02b07d
+graph-arrow-at-end = आख़िर में तीर
+# en: e437c9ffdfa7528a92d4477bd723a1e718069239
+graph-arrow-at-start = शुरू में तीर
+# en: 95731411074f15cfeb488ef727bd7ebb5aad7504
+graph-arrows-at-both-ends = दोनों सिरों पर तीर
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+graph-more = और
+# en: 0ca1bd99757329a9ecb45fd4d56a924456329201
+graph-show-points-on-line = पॉइंट दिखाएँ
+# en: 28b8251a5a5a54e595974e4fcb030a865682ab40
+graph-show-equation = समीकरण दिखाएँ
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+graph-label = लेबल
+# en: bc6ddf105538af6666d605bbc28bb1b41c1a3acb
+graph-label-right = लेबल दाईं ओर
+# en: db106aef9cd2adc10007b2062207c1fe1cf02f45
+graph-label-above = लेबल ऊपर
+# en: ed8a03897584a164a7a31b03afda8b9f3096178e
+graph-label-below = लेबल नीचे
+# en: 5abe0ba236ce44f6e6265719841ddf7441c13267
+graph-label-left = लेबल बाईं ओर
+# en: d75f36f88797a19683a1b68037a0b63ba522f4c3
+graph-axes = ऐक्सिस
+# en: 88af6d09750562b6fd7a3441fb83f460ab13ec3f
+graph-axes-and-titles = ऐक्सिस और शीर्षक…
+# en: 311b7c952050bf6a2ea79deb8fea27d5425201cc
+graph-scale-to-fit = फ़िट करें
+# en: 0ebbb479df869bd68e612644575f34473ce20bcb
+graph-scale-to-fit-hint = दोनों ऐक्सिस को निशानों पर फ़िट करें, पूरे टिक में
+# en: a29f0256272e79ca91a1c4e608f09a6264397d12
+graph-scale = स्केल
+# en: 692806f41ffa5069faa8ca1d02903df97f39f4f5
+graph-log-x = लॉगरिदमिक क्षैतिज ऐक्सिस
+# en: d90d51801881ae1d96f36d88a14c0cc559690348
+graph-log-y = लॉगरिदमिक ऊर्ध्वाधर ऐक्सिस
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+graph-show = दिखाएँ
+# en: 701c483f813cf119ec80b185a049bcfdc29f9161
+graph-grid = ग्रिड
+# en: 6771a210ef09451a997d5a5f7b0ba76bd6010571
+graph-axes-through-zero = शून्य से होकर ऐक्सिस
+# en: 8a9493447349d3f3fc546a55bee9d5b3ea45e5f0
+graph-hide-axes = ऐक्सिस छिपाएँ
+# en: f364135dee5513d928fef0f75fc4683a78943c53
+graph-snap-to-grid = ग्रिड से जोड़ें
+# en: 50dfd2a4108c82e99d49592ef7465bcb8036259d
+graph-plot-data = डेटा प्लॉट करें
+# en: 988d469951e5c80fdd531dd86c510c648053e4ac
+graph-plot-data-hint = नंबर पेस्ट करें या टाइप करें: पहले कॉलम में x, हर सीरीज़ के लिए y का एक कॉलम
+# en: 551cb33de6b71d6c6cb2115061822be5cf282ade
+graph-connect-points = हर सीरीज़ के पॉइंट को लाइन से जोड़ें
+# en: 36d4b773518bffc64872b68f81d4007314d1042c
+graph-plot = प्लॉट करें
+# en: 0a29fe72024fcfa93d9580c33ea218f86506321f
+graph-no-numbers-found = प्लॉट करने के लिए नंबरों की कोई पंक्ति नहीं है।
+# en: a1fce0d5d9499ffcaca49473fd449072da7efb95
+graph-nothing-to-paste = यहाँ पेस्ट करने को कुछ नहीं है: किसी ग्राफ़ से निशान कॉपी करें, या नंबरों की पंक्तियाँ।
+# en: 086f3dfc3b8341b48e8a0c8bfce80a9388b837f8
+graph-best-fit-line = बेस्ट-फ़िट लाइन
+# en: 2d6e4951541e0a8b1ca9c7701e50e8bd5f06490a
+graph-best-fit-line-hint = चुने गए पॉइंट से होकर लीस्ट-स्क्वेयर लाइन
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+graph-arrange = क्रम
+# en: 1f65ed95fba62cd5b74b58c2ca9ba63448117160
+graph-bring-to-front = आगे लाएँ
+# en: e259d4e19e695a41e2f10680f2e3f5693711382a
+graph-send-to-back = पीछे भेजें
+# en: 3596f2799d36895bcbea7331635310bcd9a832aa
+graph-take-back-point = आख़िरी पॉइंट वापस लें
+# en: 3716818ced974f594caee3ea5eec6bf303ff9bf9
+graph-canvas-label = ग्राफ़। V चुनता है, P पॉइंट रखता है, L लाइनें बनाता है, C कर्व, D हाथ से बनाता है, F भरता है और T शब्द लिखता है।
+# en: fdfcd20fe28fb3db80f8d6783695789a1453c75a
+graph-label-words = लेबल के शब्द
+# en: a334cc03b4bc6fcf9890a5547b3af1dc771c9d00
+graph-horizontal-axis = क्षैतिज ऐक्सिस
+# en: 956bc3083f17ec61513f6298fc8885f9f4e5462c
+graph-vertical-axis = ऊर्ध्वाधर ऐक्सिस
+# en: 3f66052a107eaf9bae7cad0f61fb462f47ec2c47
+graph-from = से
+# en: ae79ea1e9c6391a9ed83a2e18a031b835feec0c9
+graph-to = तक
+# en: dc416e1088e4bf094dfc9abe0210e0288f5a169e
+graph-step = अंतराल
+# en: 89a4a5fdbece4ecd2490fd9392c018fc6dd9524f
+graph-what-it-shows = ग्राफ़ क्या दिखाता है, शब्दों में
+# en: c7967d3e56cae1f36e9dd66634aa2502992ee7e2
+graph-axes-dialog-hint = गोल अंतराल के लिए अंतराल ख़ाली छोड़ें; रेंज को निशानों पर फ़िट करने के लिए उसे साफ़ करें।
+# en: 6be0133049936d1d7c78c84adcecfe747fa3114e
+graph-points-csv = पॉइंट (CSV)
+# en: b55a9212dee882beeb5939ea081adf654eb1a48c
+graph-supply-and-demand = मांग और आपूर्ति
+# en: e5586cb6a67314fe12bf23837cef409c806f66ae
+graph-supply-and-demand-blurb = संतुलन पर काटती दो लाइनें, और भरे हुए अधिशेष।
+# en: 545e0ae29101998ce667a10319526b846c76df45
+graph-scatter-with-fit = बेस्ट-फ़िट लाइन के साथ स्कैटर
+# en: 42919f306229b24ba8cff621d0b2ac9fe970c260
+graph-scatter-with-fit-blurb = पढ़ाई के घंटों के सापेक्ष टेस्ट के अंक, और उनसे होकर लीस्ट-स्क्वेयर लाइन, उसके समीकरण के साथ।
+# en: c02f2799ca92d2952678c1beaa53128c67878afa
+graph-sales-by-quarter = तिमाही बिक्री
+# en: 00cf86d304b7a79e5b36e283b4a8202fa25e1742
+graph-sales-by-quarter-blurb = दो साल की तिमाही बिक्री, हर साल के पॉइंट से होकर एक लाइन।
+# en: 8af646bc328e896ece998603c24d9e2e8f11da5e
+graph-growth-on-log-axis = लॉग ऐक्सिस पर बढ़त
+# en: e9ced9df598de64b4356e17c986a3d10a64928f4
+graph-growth-on-log-axis-blurb = लॉगरिदमिक ऐक्सिस पर दोगुनी और दसगुनी बढ़त, जहाँ स्थिर बढ़त एक सीधी लाइन है।
+# en: 8550b3bc081e3445523f56057f76d7c29a33b6e8
+graph-cooling-curve = ठंडा होने का कर्व
+# en: c185044ed958ddb8c205a04c04a81f75e38f2fca
+graph-cooling-curve-blurb = कमरे के तापमान की ओर ठंडी होती एक कप कॉफ़ी, और उसे पीने का सही पल चिह्नित।
+# en: 724a8b82e19b5a9b8a8c011bcec73a5bc3631f07
+graph-damped-wave = अवमंदित तरंग
+# en: 773af0a58dcbb4b8eb0a1378bc9b0d3b34dae854
+graph-damped-wave-blurb = मूल बिंदु पर काटते ऐक्सिस पर शून्य से गुज़रता एक कर्व, उस आवरण के अंदर जिसमें वह सिकुड़ता जाता है।
+# en: fbfedb149030b932500f11119442aefb7947c335
+graph-hike-profile = हाइक प्रोफ़ाइल
+# en: ded320f056884c7f08f3fb5c247e17897fd09cff
+graph-hike-profile-blurb = दूरी के साथ ऊँचाई भरे हुए कर्व के रूप में, चोटी पर तारा, एक तीर और एक नोट के साथ।

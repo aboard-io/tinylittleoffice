@@ -37,7 +37,7 @@ There is no shared document. Whoever opens a link gets their own copy: what they
 
 ## A document inside a document
 
-Any app's document goes inside a Word Processor page, a slide or an outline item: a fence named by any of the ten app ids (```` ```sheet ````, ```` ```calc ````, ```` ```anim ````…) holding that document's own TLO. Its own app draws it there, and it is edited in place. A slide with one shows it alone under the headline; an animation moves on its slide and plays when presented. A page's or a deck's PDF, and a deck's PowerPoint, carry it drawn. Put a document inside rather than link to it.
+Any app's document goes inside a Word Processor page, a slide or an outline item: a fence named by any of the eleven app ids (```` ```sheet ````, ```` ```calc ````, ```` ```anim ````…) holding that document's own TLO. Its own app draws it there, and it is edited in place. A slide with one shows it alone under the headline; an animation moves on its slide and plays when presented. A page's or a deck's PDF, and a deck's PowerPoint, carry it drawn. Put a document inside rather than link to it.
 
 Two slides, a cover and then the Moon going around the Earth, an animation on its slide: {{embed}}
 
@@ -68,7 +68,7 @@ Write ordinary Markdown: `#` headings, paragraphs, `- ` and `1. ` lists nested b
 
 ## Choosing an app
 
-- Numbers, a table, a chart, a model: `sheet`. A quick sum or a conversion: `calc`.
+- Numbers, a table, a chart, a model: `sheet`. A quick sum or a conversion: `calc`. A graph sketched or plotted, a best-fit line: `graph`.
 - Words to read or print: `write`. Notes in a tree: `outline`. Something to present: `deck`. A poster, a zine, badges: `deck` with a `format`.
 - Ideas branching from one topic: `diagram` `mind`. People and reporting lines: `org`. A process with handoffs: `lanes`. Dates along a line: `timeline`. Overlaps: `venn`. Who sits where: `seating`. What talks to what: `net`.
 - Days and times: `cal`; tasks over weeks: `cal` with `view: gantt`. Places in order: `trip`. Things to tick off: `- [ ]` tasks in `write` or `outline`.
@@ -129,6 +129,16 @@ An expression a line (`2+3*4`, `sqrt(16)`, `20!`); `name = expression` keeps its
 {{tpl:calc:bill}}
 
 {{templates:calc}} {{exports:calc}}
+
+### graph: a graph sketched or plotted
+
+A table `Kind | Points | Style | Label`, a row per mark, every place in the graph's own numbers. Kinds: `point` (one or more markers), `line` (through its points), `fill` (the area inside its points), `text` (its label, at its one point) and `fit` (the least-squares line through its points). Points are `x,y` pairs with spaces between: `1,9 5,5 9,1`. Style is words in any order: a color (`red orange green blue purple`), a marker (`ring square triangle diamond x plus star`), `small`/`large`, `thin`/`thick`, `curve`, `dashed`/`dotted`, an arrow (`->`, `<-`, `<->`), `dots` (a line's points marked), `equation` (a fit's equation shown), and where a point's label sits (`above`, `below`, `left`). The head: `x:` and `y:` the axes' titles, `x-range: 0 10` and `y-range:` (absent, the axes fit the marks), `x-scale: log` or `y-scale: log`, `x-step:` and `y-step:` the ticks' spacing, `grid: yes`, `axes: origin` to cross at zero, `alt:` what it shows. Points at the same place are one point: they move together.
+
+{{tpl:graph:supply}}
+
+{{tpl:graph:scatter}}
+
+{{templates:graph}} {{exports:graph}}
 
 ## Pictures
 
