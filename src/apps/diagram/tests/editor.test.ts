@@ -1289,7 +1289,8 @@ test("a plus ending a family's name starts the partner's; inside the words it is
 });
 
 test('at the normal size (a rem kit/ui/zoom.ts BASE × 16px) the words sit on the thing on the screen, not a scale away from it', async () => {
-  const { el } = await editor(ORG);
+  // Eve kept a plain box ({.plain}): a person's mark would set her words beside it, as Draw sets words beside an icon.
+  const { el } = await editor(ORG.replace('- Eve Marsh | Design', '- Eve Marsh | Design {.plain}'));
   expect(remScale()).toBe(BASE);
   const g = thing(el, 'Eve Marsh');
   await tap(el, g);
