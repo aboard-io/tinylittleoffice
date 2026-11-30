@@ -218,7 +218,9 @@ branches, each rejoining at the next step on the margin, unless an edge of its o
 back to an earlier step is a loop, and the flow still goes on; any number of lines may come into one step; a line the
 flow draws that an edge draws too is drawn once; a step at the far end of `<->` edges alone, with no branch, is a
 look-up beside the flow; `- Desk:` alone names a lane, the lanes drawn in the order they are first named, a tree made
-from swimlanes keeping that order in its head, `lanes: Desk, Lab`, for when it is swimlanes again; edges join any two
+from swimlanes keeping that order in its head, `lanes: Desk, Lab`, for when it is swimlanes again; an outline-shaped tree
+that names no lanes (one top, its branches plain) made swimlanes takes each branch as a lane, `lanes-by: branch` in the
+head, and made a tree again is the tree it was; edges join any two
 steps, a step named by its words or by `Who: words` where two have the same),
 `timeline` (`- When: what happened`), `venn` (`- Set: thing, thing`, and `- A & B: thing`), `seating`
 (`- Table: Ann, Bob`; its place cards print eight to a sheet), `net` (edges, and `- name` for a thing on its own).
@@ -226,7 +228,10 @@ An item's line to the one above is written as the Outliner writes it, and a tree
 `lanes` draw it so: `{.from}` an arrow to it, `{.to}` back, `{.both}`, and `{label=Yes}` its words. Where a kind
 draws its things as boxes (the trees, `lanes`, `net`) an item's class gives it Draw's shape: `{.rectangle}`,
 `{.rounded}`, `{.ellipse}`, `{.diamond}`, `{.hexagon}`, `{.parallelogram}`, `{.cylinder}`, `{.note}`; without one,
-`lanes` draws a step where the flow starts or ends round, a step ending in `?` a hexagon, any other a box. A thing's own words never separate: where one of them would read as a separator the
+`lanes` draws a step where the flow starts or ends round, a step ending in `?` a hexagon, any other a box; and in every
+kind that draws boxes a thing is drawn as what its words say (src/apps/diagram/types.ts): a question a hexagon, an
+amount or a share (`$4`, `30%`) a tag, a date a calendar, a time a clock, a name in `family`, or a name with its role after it in `org` (`Hana Kowalski | owner`), a person, a
+task done a check; `{.plain}` keeps the kind's own box. The document is not changed by it. A thing's own words never separate: where one of them would read as a separator the
 code writes a backslash before it, `\,` a comma in a thing of a list, `\:` a colon ending a word in a key (or in a
 line with none), `\|` a bar that is not a second line, `\&` an ampersand in a set's name, `\\` a backslash before
 one of them; the backslash is in the item's words, so the text holds it doubled (`- Top table: Smith\\, Jones, Ann`
