@@ -17,9 +17,10 @@ export interface ThingType {
 }
 
 const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
-const DAY = '(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?';
-/** A date: 2027-03-01, 2027-03, March 4, 4 March, Monday. */
-const DATE = new RegExp(`(?:^|\\b)(?:\\d{4}-\\d{2}(?:-\\d{2})?|${MONTH}\\.? \\d{1,2}(?:st|nd|rd|th)?\\b|\\d{1,2}(?:st|nd|rd|th)? ${MONTH}\\b|${DAY}\\b)`, 'i');
+/** A day: its whole name ("Monday"), or its short one where a date or a stop follows it ("Wed 4", "Sat."): "Sun Valley" is a place. */
+const DAY = '(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day\\b|(?:mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?:\\.|,|\\s+\\d))';
+/** A date: 2027-03-01, 2027-03, March 4, 4 March, Monday, Wed 4. */
+const DATE = new RegExp(`(?:^|\\b)(?:\\d{4}-\\d{2}(?:-\\d{2})?|${MONTH}\\.? \\d{1,2}(?:st|nd|rd|th)?\\b|\\d{1,2}(?:st|nd|rd|th)? ${MONTH}\\b|${DAY})`, 'i');
 /** A time of day: 9:30, 9 am, 14:00. */
 const TIME = /\b(?:\d{1,2}:\d{2}\s?(?:am|pm)?|\d{1,2}\s?(?:am|pm))\b/i;
 /** An amount or a share, first: $4, €60, 30%, 1,200 kg. */
@@ -50,6 +51,9 @@ export function thingType(kind: KindId, words: string, done?: boolean): ThingTyp
   if (AMOUNT.test(text)) return { shape: 'p' };
   if (leads(DATE)) return { icon: 'calendar' };
   if (leads(TIME)) return { icon: 'clock' };
-  if ((kind === 'org' || kind === 'family') && first.length <= 40 && PERSON.test(first)) return { icon: 'user' };
+  // A person: in a family tree, a name; in an org chart, a name with a role after it ("Hana Kowalski | owner"), as a
+  // team's name alone ("Customer Support") is two capitalized words too.
+  const named = first.length <= 40 && PERSON.test(first);
+  if (named && (kind === 'family' || (kind === 'org' && first !== text))) return { icon: 'user' };
   return {};
 }

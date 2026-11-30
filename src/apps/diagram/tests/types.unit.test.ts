@@ -16,4 +16,12 @@ test('a thing is drawn as what its words say it is', () => {
   expect(thingType('org', 'The thin rain jacket')).toEqual({});
   expect(thingType('mind', 'Pack the bag', true)).toEqual({ icon: 'check' });
   expect(thingType('timeline', 'Is it?')).toEqual({});
+  // A team's name alone is not a person, and a place or a word that starts like a day is not a date.
+  expect(thingType('org', 'Customer Support')).toEqual({});
+  expect(thingType('family', 'Hana Kowalski')).toEqual({ icon: 'user' });
+  expect(thingType('mind', 'Sun Valley office')).toEqual({});
+  expect(thingType('mind', 'Wed planning')).toEqual({});
+  expect(thingType('mind', 'Wed 4 March')).toEqual({ icon: 'calendar' });
+  expect(thingType('mind', 'Sat. picnic')).toEqual({ icon: 'calendar' });
+  expect(thingType('mind', 'Wednesday')).toEqual({ icon: 'calendar' });
 });
