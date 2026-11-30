@@ -4,7 +4,7 @@
  * tree a deck, a mind map, an org chart or a network reads: those are hand-offs, shown once the apps exist.
  */
 import { ListTree } from 'lucide';
-import { apply, parse, write, type Doc as Kernel } from '../../doc/index.ts';
+import { parse, write, type Doc as Kernel } from '../../doc/index.ts';
 import { defineApp, type Doc } from '../../kit/core/app.ts';
 import { utf8 } from '../../kit/draw/draw.ts';
 import { textPdf } from '../../kit/file/textpdf.ts';
@@ -16,8 +16,6 @@ import { partOf } from '../../kit/draw/steps.ts';
 const headOf = (doc: Doc): Kernel => parse(doc);
 /** The document's name: its title head field. */
 export const titleOf = (doc: Doc): string => headOf(doc).head.title ?? '';
-/** The document with this name: one head op, written back. */
-export const retitle = (doc: Doc, title: string): Doc => write(apply(headOf(doc), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
 
 /** What the outline is called in a file: its title, else its first words. */
 function nameFor(doc: Doc): string {
@@ -59,7 +57,6 @@ export default defineApp({
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),
   title: titleOf,
-  retitle,
   view: (doc, opts) => {
     const d = parse(doc);
     if (opts?.upTo === undefined) return [outlinePage(d, 720, opts?.small)];

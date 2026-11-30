@@ -6,15 +6,11 @@
  */
 import { Workflow } from 'lucide';
 import { apply, parse, write, type Doc as Kernel, type TextNode } from '../../doc/index.ts';
-import { defineApp, lookup, type Doc } from '../../kit/core/app.ts';
+import { defineApp, lookup } from '../../kit/core/app.ts';
 import { utf8 } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { diagramToOutline, edgesOf, isTree, kindOf, linesOf, setKind, type KindId } from './model.ts';
 import { diagramPage, diagramSvg, layout, toDrawing } from './view.ts';
-
-const headOf = (doc: Doc): Kernel => parse(doc);
-export const titleOf = (doc: Doc): string => headOf(doc).head.title ?? '';
-export const retitle = (doc: Doc, title: string): Doc => write(apply(headOf(doc), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
 
 const ARROWS = { '->': '→', '<-': '←', '<->': '↔', '--': '—' } as const;
 
@@ -63,8 +59,6 @@ export default defineApp({
   blankInTemplates: true,
   editor: () => import('./editor.ts'),
   commands: () => import('./commands.ts'),
-  title: titleOf,
-  retitle,
   view: (doc, opts) => [diagramPage(parse(doc), opts?.upTo, opts?.thumb)],
   text: (doc) => diagramText(parse(doc)),
   // Presented on a slide, a shape a step: the picture builds as its kind lays it out.

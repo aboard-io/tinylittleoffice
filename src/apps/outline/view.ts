@@ -4,8 +4,9 @@
  * and the joins listed under it. Fits a letter page's width; as tall as it needs. What def.ts builds its
  * pages on, and the print and the thumbnail.
  */
+import { innerApp, innerName, innerPage } from '../../kit/draw/inner.ts';
 import { listNumbers, markNotes, noteNumbers, noteRuns, notesOf, plainText, type Dir, type Doc, type Run } from '../../doc/index.ts';
-import type { Page } from '../../kit/core/app.ts';
+import { lookup, type Page } from '../../kit/core/app.ts';
 import { ACCENT, INK, LINE, MONO, MUTED, SHADE, clip, monoWidth, r, rect, textWidth, xml } from '../../kit/draw/draw.ts';
 import { glyphNamed } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -102,9 +103,22 @@ export function outlinePage(doc: Doc, w = 720, small = false): Page {
     const x = margin + it.depth * step;
     if (it.doc) {
       count({ k: 'hr' });
-      // Another document, as a card where its item would be: its app and its first line.
+      // Another document where its item would be, drawn by its own app as every host draws one (kit/draw/inner.ts),
+      // its name beneath; small (a thumbnail, a card), its app and its first line on a card.
       const { app, gist } = docGist(it.doc);
       const cw = Math.min(w - x - margin, 360);
+      const body = it.doc.slice(it.doc.indexOf('\n') + 1);
+      if (!small && innerApp({ k: 'fence', lang: app, body })) {
+        const page = innerPage(app, body, { still: true });
+        const ph = Math.min(240, (page.h * cw) / page.w);
+        const pw = (page.w * ph) / page.h;
+        const named = innerName(app, body);
+        svg += rect(x, y + 4, pw, ph, '#fff', `stroke="${LINE}" rx="6"`);
+        svg += `<svg x="${r(x)}" y="${r(y + 4)}" width="${r(pw)}" height="${r(ph)}" viewBox="0 0 ${page.w} ${page.h}">${page.svg}</svg>`;
+        svg += `<text x="${r(x)}" y="${r(y + ph + 20)}" font-size="${r(px * 0.7)}" fill="${MUTED}">${xml(clip(named.title ? `${named.title} · ${named.app}` : named.app, cw, px * 0.7))}</text>`;
+        y += ph + 36;
+        return;
+      }
       svg += rect(x, y + 4, cw, 44, SHADE, `stroke="${LINE}" rx="6"`);
       svg += `<text x="${r(x + 12)}" y="${r(y + 24)}" font-size="${r(px * 0.75)}" font-weight="600" fill="${INK}">${xml(appName(app))}</text><text x="${r(x + 12)}" y="${r(y + 41)}" font-size="${r(px * 0.7)}" fill="${MUTED}">${xml(clip(gist, cw - 24, px * 0.7))}</text>`;
       y += 60;
@@ -150,21 +164,10 @@ export function outlinePage(doc: Doc, w = 720, small = false): Page {
   return { w, h: Math.max(200, y + 40), svg, alt: doc.head.title || (first ? plainText(first.runs).trim() : t('outline-empty-outline')) };
 }
 
-/** An app's id as a person reads it on a card. (The registry is not reachable from a view without a cycle; the few names are said here.) */
+/**
+ * An app's id as a person reads it on a card: the registry's name for it (`lookup`, which reaches it without a cycle),
+ * so an app added to the registry is named here with nothing more; "text" alone, which no app is, is said here.
+ */
 export function appName(id: string): string {
-  const names: Record<string, () => string> = {
-    sheet: () => t('common-spreadsheet'),
-    draw: () => t('common-drawing-tool'),
-    text: () => t('common-text'),
-    write: () => t('common-word-processor'),
-    deck: () => t('common-presentation-builder'),
-    outline: () => t('outline-outliner'),
-    diagram: () => t('common-diagram-maker'),
-    cal: () => t('common-calendar'),
-    trip: () => t('common-trip-planner'),
-    calc: () => t('common-calculator'),
-    anim: () => t('common-animator'),
-    locked: () => t('common-locked-document'),
-  };
-  return names[id]?.() ?? id;
+  return lookup.appOf(id)?.name ?? (id === 'text' ? t('common-text') : id);
 }

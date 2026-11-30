@@ -10,13 +10,14 @@
  *   skill/tinyoffice/references/    the rest of the guide, a file an app, one for the files and the API, one for the
  *                                   editors' keys, each read when the task needs it (skillFolder)
  *   public/llms-full.txt            the guide whole, without the skill's front matter
- *   public/llms.txt                 the short guide an agent fetches first, under 6 KB (makeShort)
+ *   public/llms.txt                 the short guide an agent fetches first, under 6 KB and a line an app past ten (makeShort)
  *   public/llms/<app>.txt           a page on one app, under 4 KB: its words and rules, its shapes, an example
  *   packages/doc/examples/<app>.json  each shape's example (scripts/shapes.ts), served at /examples/<app>.json
  *
  * `npm run skill` writes them; with --check it writes nothing and fails when one is stale (test/lints.test.ts runs that).
  *
  *   {{apps}}                the apps, a row each: id, name, what for
+ *   {{count}}               how many apps there are, in words ("twelve")
  *   {{tpl:<app>:<id>}}      that template: its TLO, and its plain link
  *   {{templates:<app>}}     the app's templates, by name
  *   {{exports:<app>}}       the app's own files, beyond the ones every app makes
@@ -75,11 +76,38 @@ export function embedLink(all: Templates): string {
   return `<${url}>`;
 }
 
+/** A count of apps in words, as the guide says it ("twelve"); a numeral past twenty. */
+export const countWords = (n: number): string =>
+  [
+    'zero',
+    'one',
+    'two',
+    'three',
+    'four',
+    'five',
+    'six',
+    'seven',
+    'eight',
+    'nine',
+    'ten',
+    'eleven',
+    'twelve',
+    'thirteen',
+    'fourteen',
+    'fifteen',
+    'sixteen',
+    'seventeen',
+    'eighteen',
+    'nineteen',
+    'twenty',
+  ][n] ?? String(n);
+
 /** The template's placeholders filled: the skill whole, or a piece of it (an app's section, for its own page). */
 function fill(text: string, all: Templates): string {
   const table = ['| App | Name | For |', '| --- | --- | --- |', ...apps().map((a) => `| \`${a.id}\` | ${a.name} | ${a.blurb} |`)].join('\n');
   return text
     .replace('{{apps}}', table)
+    .replaceAll('{{count}}', countWords(apps().length))
     .replace('{{functions}}', FUNCTIONS.map(([name]) => `\`${name}\``).join(', '))
     .replace('{{commands}}', () => skillCommands())
     .replace('{{embed}}', () => embedLink(all))
@@ -211,7 +239,7 @@ async function makeExamples(all?: Templates): Promise<Map<string, Example[]>> {
 }
 
 /**
- * /llms.txt: the guide an agent reads first, under 6 KB, the long part a fetch away. Above its first `##`: what
+ * /llms.txt: the guide an agent reads first, under 6 KB and a line an app past ten, the long part a fetch away. Above its first `##`: what
  * Tiny Little Office is (the template's first two sentences), the plain link (a document made with nothing but
  * percent-encoding), the API's line, the three commands that give examples, and where the rest is. Then one
  * example per app as a plain link, how a document goes inside another (with its example link), and the
@@ -249,7 +277,7 @@ export async function makeShort(skill: string, examples?: Map<string, Example[]>
     '## One example per app',
     '',
     // Each app's first example, unless its link runs past 400 characters (the Drawing Tool's and the Animator's tables),
-    // then its shortest: the guide stays under 6 KB, and the app's own page has the rest.
+    // then its shortest: the guide stays within its budget, and the app's own page has the rest.
     ...apps().map((a) => {
       const all = ex.get(a.id)!;
       const e = all.find((x) => x.link.length <= 400) ?? [...all].sort((x, y) => x.link.length - y.link.length)[0];

@@ -21,6 +21,7 @@
  * an undo puts it back.
 
  */
+import { innerApp, innerName, innerPage } from '../../kit/draw/inner.ts';
 import { html, nothing, type PropertyDeclarations, type PropertyValues, type TemplateResult } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { guard } from 'lit/directives/guard.js';
@@ -44,7 +45,6 @@ import {
   PAPERS,
   defaultPaper,
   duplicateBlock,
-  fenceTitle,
   fieldsOf,
   moveBlock,
   paperOf,
@@ -407,12 +407,13 @@ export class ToWriteEditor extends DocElement<Doc> {
       </figure>`;
     }
     if (b.k === 'fence' && b.lang) {
-      const def = lookup.appOf(b.lang);
-      const page = def?.view(b.body, { small: true })[0];
-      const name = fenceTitle(b.body) || def?.name || b.lang;
+      // As every host draws a held document (kit/draw/inner.ts): opened in an editor, so a locked one opened this visit shows.
+      const page = innerApp(b) ? innerPage(b.lang, b.body, { open: true }) : null;
+      const named = innerName(b.lang, b.body);
+      const name = named.title || named.app;
       return html`<figure class="write-doc">
         ${page ? html`<svg viewBox="0 0 ${page.w} ${page.h}" role="img" aria-label=${name}>${unsafeSVG(page.svg)}</svg>` : html`<pre>${b.body.split('\n').slice(0, 6).join('\n')}</pre>`}
-        <figcaption><b>${name}</b><small>${def?.name ?? b.lang}</small></figcaption>
+        <figcaption><b>${name}</b><small>${named.app}</small></figcaption>
       </figure>`;
     }
     if (isRule(b)) return html`<div class="write-rule"><hr aria-label=${t('write-horizontal-rule')} /></div>`;

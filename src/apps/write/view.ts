@@ -8,6 +8,7 @@
  * little room above and below in every one of them, never a new page. The look (look.ts) sets the type in
  * each: its faces, justified lines, indented paragraphs, small capitals, two columns on paper.
  */
+import { innerApp, innerName, innerPage } from '../../kit/draw/inner.ts';
 import { encodeDoc } from '../../kit/core/codec.ts';
 import { siteOf } from '../../kit/core/route.ts';
 import { ACCENT, FAINT, FONT, INK, LINE, MUTED, SHADE, monoWidth, pageSvg, r, rect, text as svgText, textWidth, xml } from '../../kit/draw/draw.ts';
@@ -280,10 +281,10 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
     if (b.k === 'fence') {
       const lang = b.lang;
       if (lang) {
-        // Another document: its own app draws it small; an app not here yet shows its first lines.
-        const def = appOfLazy(lang);
-        const page = def ? def.view(b.body, { small: true, ...(still ? { still } : {}) })[0] : null;
-        const caption = (def ? placedTitle(b.lang, b.body) || def.name : lang) + (def && placedTitle(b.lang, b.body) ? ` · ${def.name}` : '');
+        // Another document, as every host draws one (kit/draw/inner.ts): its own app draws it small, its name beneath.
+        const page = innerApp(b) ? innerPage(lang, b.body, { still }) : null;
+        const named = innerName(lang, b.body);
+        const caption = named.title ? `${named.title} · ${named.app}` : named.app;
         if (page) {
           const h = Math.min(360, (page.h * cw) / page.w);
           bits.push({
@@ -566,10 +567,11 @@ function bodyHtml(doc: Doc, site = '', stem = 'fn', ctx?: Pick<ExportContext, 'i
             const size = `${im.w ? ` width="${im.w}"` : ''}${im.h ? ` height="${im.h}"` : ''}`;
             return `<figure class="picture${im.align ? ` align-${im.align}` : ''}">${href ? `<img src="${xml(href)}" alt="${xml(im.alt)}"${size}>` : `<p class="gone">${xml(t('common-picture-not-kept-here'))}</p>`}${im.alt ? `<figcaption>${xml(im.alt)}</figcaption>` : ''}</figure>`;
           }
-          const def = appOfLazy(b.lang);
-          const name = placedTitle(b.lang, b.body) || def?.name || b.lang;
-          const page = def?.view(b.body, { small: true })[0];
-          return `<figure class="doc">${page ? `<a href="${xml(fenceLink(b.lang, b.body, site))}">${pageSvg(page, `role="img" aria-label="${xml(name)}"`)}</a>` : `<pre>${xml(b.body)}</pre>`}<figcaption><a href="${xml(fenceLink(b.lang, b.body, site))}">${xml(name)}</a>${def ? ` <small>${xml(def.name)}</small>` : ''}</figcaption></figure>`;
+          const def = innerApp(b);
+          const named = innerName(b.lang, b.body);
+          const name = named.title || named.app;
+          const page = def ? innerPage(b.lang, b.body) : null;
+          return `<figure class="doc">${page ? `<a href="${xml(fenceLink(b.lang, b.body, site))}">${pageSvg(page, `role="img" aria-label="${xml(name)}"`)}</a>` : `<pre>${xml(b.body)}</pre>`}<figcaption><a href="${xml(fenceLink(b.lang, b.body, site))}">${xml(name)}</a>${def ? ` <small>${xml(named.app)}</small>` : ''}</figcaption></figure>`;
         }
         default:
           return `<p${alignStyle(b)}>${inner(b) || '<br>'}</p>`;

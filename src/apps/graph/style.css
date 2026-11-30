@@ -1,0 +1,113 @@
+/* The Graph Sketcher: the canvas in a frame, the hint line under the bar, the words over their mark, the dialogs' fields. */
+@layer apps {
+  .to-main:has(> to-graph-editor) {
+    padding-bottom: var(--to-gutter);
+  }
+  to-graph-editor {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  /* One line, always there, so the canvas never jumps when the hand changes. */
+  .graph-hint {
+    margin: 0;
+    padding: 0.25rem 0 0.5rem;
+    min-height: 1.6em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .graph-wrap {
+    margin-left: var(--to-bleed-l);
+    margin-right: var(--to-bleed-r);
+    overflow: auto;
+    max-height: calc(var(--to-col-h) - 5.875rem);
+    min-height: 12.5rem;
+  }
+  .graph-wrap:focus-visible {
+    outline: 0.125rem solid var(--to-accent);
+    outline-offset: -0.125rem;
+  }
+  .graph-stage {
+    position: relative;
+    margin: 0 auto;
+    max-width: calc((var(--to-col-h) - 6rem) * 1.6);
+  }
+  svg.graph-canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--to-surface);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  svg.graph-canvas.tool {
+    cursor: crosshair;
+  }
+  svg.graph-canvas .mark {
+    cursor: move;
+  }
+  svg.graph-canvas .handle {
+    cursor: grab;
+  }
+  svg.graph-canvas text {
+    font-family: var(--to-font);
+    pointer-events: none;
+  }
+  /* The words of a mark, typed over it: 16px, so a phone does not zoom. */
+  .graph-words {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    min-width: 8rem;
+    font: inherit;
+    font-size: 1rem;
+    padding: 0.125rem 0.375rem;
+    color: var(--to-ink);
+    background: var(--to-input-bg);
+    border: 0.0625rem solid var(--to-accent);
+    border-radius: var(--to-radius-sm);
+  }
+  .graph-axis {
+    border: 0;
+    margin: 0 0 0.75rem;
+    padding: 0;
+  }
+  .graph-axis legend {
+    font-weight: 600;
+    padding: 0 0 0.25rem;
+  }
+  .graph-range {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .graph-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 0.5rem;
+  }
+  .graph-field input,
+  .graph-field textarea {
+    font: inherit;
+    font-size: 1rem;
+    min-width: 0;
+    padding: var(--to-field-pad);
+    color: var(--to-ink);
+    background: var(--to-input-bg);
+    border: 0.0625rem solid var(--to-input-border);
+    border-radius: var(--to-radius-sm);
+  }
+  .graph-field textarea {
+    font-family: var(--to-font-mono);
+    font-size: 0.875rem;
+    resize: vertical;
+  }
+  .graph-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+}
