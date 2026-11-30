@@ -3530,3 +3530,420 @@ board-candidates-from-application-to-hire = درخواست سے نوکری تک 
 board-content-calendar = کنٹینٹ کیلنڈر
 # en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
 board-pieces-from-idea-to-published = خیال سے اشاعت تک کی تحریریں، چینل، لکھنے والے اور تاریخ کے ساتھ۔
+
+## the Graph Sketcher
+
+# en: aa2b023024c629a99cfd1e731f01b6ab45ff3eb9
+common-graph-sketcher = گراف ساز
+# en: 29a184b65cab57768dac7fd2bf422bc583ccc38a
+graph-graph = گراف
+# en: da7adcf7006aefe0e4bcc843f143b316650b8c38
+graph-blurb = ہاتھ سے گراف بنائیں یا اپنے اعداد پلاٹ کریں: خود بخود اسکیل ہونے والے محور، نقطے، لائنیں، منحنی، بھراؤ اور لیبل۔
+# en: 96f4c6acb9205c006dcfd00358c6c64f772684ed
+graph-points-at = { $n ->
+        [one] ایک نقطہ
+       *[other] { $n } نقطے
+    }: { $at }
+# en: ada5c190d817ccc8b62d11a2fffb3e7a33d90e8e
+graph-line-through = { $at } سے گزرتی لائن
+# en: 6bb0c66e3faeb949fc5e9521a1d63bce2791aa05
+graph-curve-through = { $at } سے گزرتا منحنی
+# en: ec76f329ef921cf9f59080ae14f79f4e715b8274
+graph-area-inside = { $at } کے اندر کا رقبہ
+# en: 53e71747b181bbaa9da44c92a3060e8ac1c2e2c5
+graph-fit-of = { $n } نقطوں سے گزرتی بہترین فٹ لائن، { $equation }، r² = { $r2 }
+# en: 4a7c3de6cd5f26460e6044da97275e1b7e0e0191
+graph-fit-of-none = بہترین فٹ لائن، جسے بنانے کے لیے نقطے بہت کم ہیں
+# en: 64548a23c2e52de5b698903a17d49cf373e96911
+graph-text-at = { $at } پر
+# en: 34928b3b6590ff43a47969c1978b3e8d788ad57a
+graph-from-to = { $min } سے { $max } تک
+# en: 17cc076a1876f7ba71d0e8553d7b5c552a79d6bb
+graph-logarithmic = لوگارتھمی
+# en: 4477c11436e3603ed40405e8e1aee247e8fbe8ab
+graph-a-graph-of = { $x } کے مقابلے میں { $y } کا گراف۔
+# en: 9fb8c27ed6cd640bdbf9ff043db79e5ab6892852
+graph-showing = اس میں { $things } دکھائے گئے ہیں۔
+# en: ce3be77c03c4e3699f0fd72a41b3ed4e3a5f892e
+graph-empty-graph = خالی گراف۔
+# en: 8598222918d3c6e513d63060cf55e2971ded729a
+graph-select = چنیں
+# en: a1b715f56c8eaa0da11921be5c57c91fd6f33262
+graph-select-hint = کسی نشان کو چننے کے لیے اس پر ٹیپ کریں، سرکانے کے لیے کھینچیں؛ کسی نقطے کو کھینچیں تو اس پر موجود ہر نشان ساتھ سرکے گا۔
+# en: f79a28423ed1ae0232efb54ad41227d0955084f3
+graph-point = نقطہ
+# en: 2cb011f8f0ec83ce3db5a463eb0f4f700af403a7
+graph-point-hint = نقطہ رکھنے کے لیے ٹیپ کریں؛ یہ گرڈ اور پہلے سے موجود نقطوں سے جڑ جاتا ہے۔
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line = لائن
+# en: 1bb12300f127520984b850d068759e813ae1d746
+graph-line-hint = سیدھی لائن کے ہر نقطے پر ٹیپ کریں، پھر Enter دبائیں؛ یا ایک نقطے سے اگلے تک کھینچیں۔
+# en: 916f09aff8581def400950df77b1473df959cb52
+graph-curve = منحنی
+# en: 60849aa12b136858f98bebefffe3553950b205d4
+graph-curve-hint = ہر اس نقطے پر ٹیپ کریں جس سے منحنی گزرتا ہے، پھر Enter دبائیں۔
+# en: c62314b8ebe37e8045e9cb9b5e0bfc2990a42f8e
+graph-draw = ہاتھ سے
+# en: cfc55a58eea48f674aad5865658df5ca9dc38e23
+graph-draw-hint = ہاتھ سے لائن کھینچیں: یہ ہموار ہو کر چند نقطوں سے گزرتا منحنی بن جاتی ہے۔
+# en: 7adb6736cf2c9ae017b128f98738ffbae0e58655
+graph-fill = بھراؤ
+# en: 924fb5a4f77120933e8d73c343ad8183f7f4829e
+graph-fill-hint = جس رقبے کو بھرنا ہو اس کے کونوں پر ٹیپ کریں، پھر Enter دبائیں۔
+# en: 7c223e513ef22cc035be95c6f951da45bc7ca588
+graph-text-hint = جہاں الفاظ لکھنے ہوں وہاں ٹیپ کریں، انہیں ٹائپ کریں، پھر Enter دبائیں۔
+# en: 383b562034b7b1adccbf8411c6382a2e871010ae
+graph-line-going = { $n ->
+        [one] اب تک ایک نقطہ: اگلے پر ٹیپ کریں، یا مکمل ہونے پر Enter دبائیں۔
+       *[other] اب تک { $n } نقطے: اگلے پر ٹیپ کریں، یا مکمل ہونے پر Enter دبائیں۔
+    }
+# en: af3bf7c7b462dbba3bed03161f8a75ccd438d28d
+graph-fill-going = { $n ->
+        [one] اب تک ایک کونا: اگلے پر ٹیپ کریں، یا رقبہ مکمل ہونے پر Enter دبائیں۔
+       *[other] اب تک { $n } کونے: اگلے پر ٹیپ کریں، یا رقبہ مکمل ہونے پر Enter دبائیں۔
+    }
+# en: e95453f449cff877bb770f01b6c69c3bd6c1b5c9
+graph-n-chosen = { $n ->
+        [one] ایک نشان چنا گیا۔
+       *[other] { $n } نشان چنے گئے۔
+    }
+# en: b3fc939b27937a99b1790d503c210d425c5dedaf
+graph-n-marks = { $n ->
+        [one] ایک نشان۔
+       *[other] { $n } نشان۔
+    }
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+graph-color = رنگ
+# en: 99a0efc6cfd85d8ff2732a6718140f822cb90472
+graph-style = انداز
+# en: 4290a8030a7f070dc4f4687e2e974924ab63761b
+graph-markers = مارکر
+# en: 46856bf70223eaada29f04362a03cca97f7cc822
+graph-marker-dot = نقطہ
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+graph-marker-ring = حلقہ
+# en: 82810cb97184cf542141f811b63d90bc5de31d1b
+graph-marker-square = مربع
+# en: 73d3ae245f3ce99d23886a01903eea13c1e58bba
+graph-marker-triangle = مثلث
+# en: b3850e04b5cc10929206d2336efa79a041358d57
+graph-marker-diamond = ہیرا
+# en: dbfe7362b2b881e1e5fb877d5c3a4872cad26c3a
+graph-marker-x = کراس
+# en: 2d05d0f179ce47e1e637d115cb0c71e67b625762
+graph-marker-plus = جمع
+# en: 85a7de6e270547e88998d71994b1464d01295177
+graph-marker-star = ستارہ
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+graph-size = سائز
+# en: c74fd9714e38b26dbf7f58d75f93cfc977a05ba6
+graph-small = چھوٹا
+# en: d404968ea90b07f16774ce75c7978d6ff60962f2
+graph-medium = درمیانہ
+# en: 738fd1d2452fc31a236c5ad511bfcc46b324365e
+graph-large = بڑا
+# en: 69c0b81540bd6771fbae52b1e5922cfd40155633
+graph-weight = موٹائی
+# en: 027f0b07b1e554f6336a2ee1c76925e8fa897f1a
+graph-thin = پتلی
+# en: 8d4e4ef3ea5252ec5235e4b1dd463ae9c302422c
+graph-regular = عام
+# en: 4318f26fa32f5f5e9dd53148b55fa75dbe7f0f2a
+graph-thick = موٹی
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line-style = لائن
+# en: 2501c652921085b5ea5f2aade691b421f7b90740
+graph-straight = سیدھی
+# en: f8d6829ef01efc418c7805a2be2c0305fcf6f07d
+graph-curved = خمدار
+# en: d00635865cda7a6e1f65c03513c7d0ea79557061
+graph-solid = ٹھوس
+# en: 7b0a09ba9cd87d5214cfe43bb3a9c318250bffc4
+graph-dashed = ٹوٹی
+# en: 14949230a35a3ade109a61fdd81af865d29ea1cd
+graph-dotted = نقطوں والی
+# en: 0cf604cb001bdc6112fda3affb0c7674d1c4481b
+graph-arrows = تیر
+# en: a8877c31bf1baa8eb2c441c78b9010b32dfcae11
+graph-no-arrows = بغیر تیر
+# en: f6bea02b147e1caa97c8932b84cbdbeeee02b07d
+graph-arrow-at-end = آخر میں تیر
+# en: e437c9ffdfa7528a92d4477bd723a1e718069239
+graph-arrow-at-start = شروع میں تیر
+# en: 95731411074f15cfeb488ef727bd7ebb5aad7504
+graph-arrows-at-both-ends = دونوں سروں پر تیر
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+graph-more = مزید
+# en: 0ca1bd99757329a9ecb45fd4d56a924456329201
+graph-show-points-on-line = نقطے دکھائیں
+# en: 28b8251a5a5a54e595974e4fcb030a865682ab40
+graph-show-equation = مساوات دکھائیں
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+graph-label = لیبل
+# en: bc6ddf105538af6666d605bbc28bb1b41c1a3acb
+graph-label-right = لیبل دائیں
+# en: db106aef9cd2adc10007b2062207c1fe1cf02f45
+graph-label-above = لیبل اوپر
+# en: ed8a03897584a164a7a31b03afda8b9f3096178e
+graph-label-below = لیبل نیچے
+# en: 5abe0ba236ce44f6e6265719841ddf7441c13267
+graph-label-left = لیبل بائیں
+# en: d75f36f88797a19683a1b68037a0b63ba522f4c3
+graph-axes = محور
+# en: 88af6d09750562b6fd7a3441fb83f460ab13ec3f
+graph-axes-and-titles = محور اور عنوان…
+# en: 311b7c952050bf6a2ea79deb8fea27d5425201cc
+graph-scale-to-fit = فٹ کریں
+# en: 0ebbb479df869bd68e612644575f34473ce20bcb
+graph-scale-to-fit-hint = دونوں محوروں کو نشانوں کے مطابق، پورے درجوں میں فٹ کریں
+# en: a29f0256272e79ca91a1c4e608f09a6264397d12
+graph-scale = پیمانہ
+# en: 692806f41ffa5069faa8ca1d02903df97f39f4f5
+graph-log-x = لوگارتھمی افقی محور
+# en: d90d51801881ae1d96f36d88a14c0cc559690348
+graph-log-y = لوگارتھمی عمودی محور
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+graph-show = دکھائیں
+# en: 701c483f813cf119ec80b185a049bcfdc29f9161
+graph-grid = گرڈ
+# en: 6771a210ef09451a997d5a5f7b0ba76bd6010571
+graph-axes-through-zero = صفر سے گزرتے محور
+# en: 8a9493447349d3f3fc546a55bee9d5b3ea45e5f0
+graph-hide-axes = محور چھپائیں
+# en: f364135dee5513d928fef0f75fc4683a78943c53
+graph-snap-to-grid = گرڈ سے جوڑیں
+# en: 50dfd2a4108c82e99d49592ef7465bcb8036259d
+graph-plot-data = ڈیٹا پلاٹ کریں
+# en: 988d469951e5c80fdd531dd86c510c648053e4ac
+graph-plot-data-hint = اعداد پیسٹ یا ٹائپ کریں: پہلے کالم میں x، اور ہر سیریز کے لیے y کا ایک کالم
+# en: 551cb33de6b71d6c6cb2115061822be5cf282ade
+graph-connect-points = ہر سیریز کے نقطوں کو لائن سے جوڑیں
+# en: 36d4b773518bffc64872b68f81d4007314d1042c
+graph-plot = پلاٹ کریں
+# en: 0a29fe72024fcfa93d9580c33ea218f86506321f
+graph-no-numbers-found = پلاٹ کرنے کے لیے اعداد کی کوئی قطار نہیں ہے۔
+# en: a1fce0d5d9499ffcaca49473fd449072da7efb95
+graph-nothing-to-paste = یہاں پیسٹ کرنے کو کچھ نہیں ہے: کسی گراف سے نشان کاپی کریں، یا اعداد کی قطاریں۔
+# en: 086f3dfc3b8341b48e8a0c8bfce80a9388b837f8
+graph-best-fit-line = بہترین فٹ لائن
+# en: 2d6e4951541e0a8b1ca9c7701e50e8bd5f06490a
+graph-best-fit-line-hint = چنے ہوئے نقطوں سے گزرتی کم از کم مربعات کی لائن
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+graph-arrange = ترتیب دیں
+# en: 1f65ed95fba62cd5b74b58c2ca9ba63448117160
+graph-bring-to-front = سامنے لائیں
+# en: e259d4e19e695a41e2f10680f2e3f5693711382a
+graph-send-to-back = پیچھے بھیجیں
+# en: 3596f2799d36895bcbea7331635310bcd9a832aa
+graph-take-back-point = آخری نقطہ واپس لیں
+# en: 3716818ced974f594caee3ea5eec6bf303ff9bf9
+graph-canvas-label = گراف۔ V چنتا ہے، P نقطے رکھتا ہے، L لائنیں بناتا ہے، C منحنی، D ہاتھ سے بناتا ہے، F بھرتا ہے اور T الفاظ لکھتا ہے۔
+# en: fdfcd20fe28fb3db80f8d6783695789a1453c75a
+graph-label-words = لیبل کے الفاظ
+# en: a334cc03b4bc6fcf9890a5547b3af1dc771c9d00
+graph-horizontal-axis = افقی محور
+# en: 956bc3083f17ec61513f6298fc8885f9f4e5462c
+graph-vertical-axis = عمودی محور
+# en: 3f66052a107eaf9bae7cad0f61fb462f47ec2c47
+graph-from = سے
+# en: ae79ea1e9c6391a9ed83a2e18a031b835feec0c9
+graph-to = تک
+# en: dc416e1088e4bf094dfc9abe0210e0288f5a169e
+graph-step = قدم
+# en: 89a4a5fdbece4ecd2490fd9392c018fc6dd9524f
+graph-what-it-shows = گراف کیا دکھاتا ہے، الفاظ میں
+# en: c7967d3e56cae1f36e9dd66634aa2502992ee7e2
+graph-axes-dialog-hint = گول قدم کے لیے قدم خالی چھوڑ دیں؛ رینج کو نشانوں کے مطابق کرنے کے لیے اسے صاف کر دیں۔
+# en: 6be0133049936d1d7c78c84adcecfe747fa3114e
+graph-points-csv = نقطے (CSV)
+# en: b55a9212dee882beeb5939ea081adf654eb1a48c
+graph-supply-and-demand = طلب اور رسد
+# en: e5586cb6a67314fe12bf23837cef409c806f66ae
+graph-supply-and-demand-blurb = توازن پر ایک دوسرے کو کاٹتی دو لائنیں، اور فاضل حصے بھرے ہوئے۔
+# en: 545e0ae29101998ce667a10319526b846c76df45
+graph-scatter-with-fit = اسکیٹر اور بہترین فٹ لائن
+# en: 42919f306229b24ba8cff621d0b2ac9fe970c260
+graph-scatter-with-fit-blurb = پڑھائی کے گھنٹے بمقابلہ ٹیسٹ کے نمبر، اور ان سے گزرتی کم از کم مربعات کی لائن اپنی مساوات کے ساتھ۔
+# en: c02f2799ca92d2952678c1beaa53128c67878afa
+graph-sales-by-quarter = سہ ماہی فروخت
+# en: 00cf86d304b7a79e5b36e283b4a8202fa25e1742
+graph-sales-by-quarter-blurb = دو سال کی سہ ماہی فروخت، ہر سال کے نقطوں سے گزرتی ایک لائن۔
+# en: 8af646bc328e896ece998603c24d9e2e8f11da5e
+graph-growth-on-log-axis = لوگارتھمی محور پر اضافہ
+# en: e9ced9df598de64b4356e17c986a3d10a64928f4
+graph-growth-on-log-axis-blurb = لوگارتھمی محور پر دگنا بمقابلہ دس گنا اضافہ، جہاں یکساں اضافہ سیدھی لائن ہوتا ہے۔
+# en: 8550b3bc081e3445523f56057f76d7c29a33b6e8
+graph-cooling-curve = ٹھنڈا ہونے کا منحنی
+# en: c185044ed958ddb8c205a04c04a81f75e38f2fca
+graph-cooling-curve-blurb = کمرے کے درجۂ حرارت کی طرف ٹھنڈا ہوتا کافی کا کپ، اور پینے کا صحیح لمحہ نشان زد۔
+# en: 724a8b82e19b5a9b8a8c011bcec73a5bc3631f07
+graph-damped-wave = مدھم ہوتی لہر
+# en: 773af0a58dcbb4b8eb0a1378bc9b0d3b34dae854
+graph-damped-wave-blurb = مبدا پر کٹتے محوروں پر صفر سے گزرتا منحنی، اس لفافے کے اندر جس تک وہ سکڑتا جاتا ہے۔
+# en: fbfedb149030b932500f11119442aefb7947c335
+graph-hike-profile = ہائیک کا پروفائل
+# en: ded320f056884c7f08f3fb5c247e17897fd09cff
+graph-hike-profile-blurb = فاصلے کے ساتھ اونچائی بھرے ہوئے منحنی کی صورت میں، چوٹی پر ستارہ، ایک تیر اور ایک نوٹ کے ساتھ۔
+
+## the 3D Builder
+
+# en: f8f6f0eba31a194491dde49168c86a9f1d698e24
+common-3d-builder = 3D بلڈر
+# en: 1d06a0d76f000e6edd18de492383983feefced4e
+solid-model = ماڈل
+# en: 23bf6283c6b00db89e28ed239d7285f525e708ba
+solid-blurb = ڈبوں، گولوں، سلنڈروں اور مخروطوں سے 3D میں بنائیں: اسے گھمائیں، سلائیڈ پر لگائیں، یا پرنٹ کرنے کے لیے ڈاؤن لوڈ کریں۔
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+solid-color = رنگ
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+solid-view = منظر
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+solid-arrange = ترتیب دیں
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+solid-show = دکھائیں
+# en: 70d15fd4980a406cd9662fc719775152017a684c
+solid-size-and-place = سائز اور جگہ
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+solid-label = لیبل
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+solid-where = کہاں
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+solid-size = سائز
+# en: a58ddf50c5ea5c03802da919dd5953bbf82ebd74
+solid-width = چوڑائی
+# en: df0e298e356261439795d0d435ce0ce576604c65
+solid-depth = گہرائی
+# en: 3f608b4935ead643d43b2642dc4ec863d170aa1d
+solid-height = اونچائی
+# en: eccb3de65a029a474883a691fe35a603aebceff1
+solid-turn-degrees = گھماؤ، ڈگری میں
+# en: 239ca5767afac9641593464ce02bc454d6ac07a9
+solid-shape-box-cap = ڈبہ
+# en: 0446c388357cab81d46e66a31d5d9027ad43b6b3
+solid-shape-sphere-cap = گولا
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+solid-shape-cylinder-cap = سلنڈر
+# en: 90bd7b949241349cf7be92ea54e98d6eb282106f
+solid-shape-cone-cap = مخروط
+# en: 38d1f195f5e8773874200e74a28ab6c7fd257580
+solid-shape-pyramid-cap = اہرام
+# en: 3f43a7562d8ad575b438bc851af5501162ad1355
+solid-shape-wedge-cap = فانا
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+solid-shape-torus-cap = چھلا
+# en: c7d8a6d722a1ec9a16fae165177c418d4fd63175
+solid-shape-box = ڈبہ
+# en: f29544086ea860cead72e52b2bdef700f87656ed
+solid-shape-sphere = گولا
+# en: 24a1ee580226194f3d83936e5f5b569d2f9c3edf
+solid-shape-cylinder = سلنڈر
+# en: be60dc73b521441d68ed9e6f23e3b28cf3c17920
+solid-shape-cone = مخروط
+# en: 94da2f4c97cd7580d04059b630347e1cfcd0b51d
+solid-shape-pyramid = اہرام
+# en: fdf3115b607a6c6c6be0e476dbc3eff195b287d0
+solid-shape-wedge = فانا
+# en: 5c7d283db5846bba7f892a55ece205a74d7cfd98
+solid-shape-torus = چھلا
+# en: 78988010b890ce6f4d2136481f392787ec6d6106
+solid-color-red = سرخ
+# en: ef0ebbb77298e1fbd81f756a4efc35b977c93dae
+solid-color-orange = نارنجی
+# en: 96de5543d183d7de52ac5fa21c46fc811f673f89
+solid-color-yellow = پیلا
+# en: bc74f4f071a5a33f00ab88a6d6385b5e6638b86c
+solid-color-green = ہرا
+# en: 4c9a82ce72ca2519f38d0af0abbb4cecb9fceca9
+solid-color-blue = نیلا
+# en: afaed75406bd414820cea4a5119f90c259c05755
+solid-color-purple = جامنی
+# en: 61e2f51ca8bab57ee8ea8bf4e59be45caf1b4dd9
+solid-color-gray = سرمئی
+# en: 528cef87d0bfb947548ab94679d1e5765f19089a
+solid-color-white = سفید
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+solid-color-plain = سادہ
+# same
+# en: e8cd22beeb823428e7e0ae83fc7e3656b6bafc6f
+solid-colored-thing = { $color } { $thing }
+# en: c2d11a74d4620eabde1a946804c7eb037614b85b
+solid-on-the-floor = { $thing }، فرش پر
+# en: 9a26cff0fcf30d9c3b667e5935a14bec0284264b
+solid-on-top-of = { $thing }، { $other } پر
+# en: 6bad05972d57d26495adcaf87f193f9878ef0971
+solid-empty-model = ایک خالی ماڈل۔
+# en: 9feac15b3d9111fff0458ee52e0ad753035a6f68
+solid-model-of = { $things } کا ایک ماڈل۔
+# en: b71dbf7fee3712ed110f8e1777752ffef30ec384
+solid-model-of-n = { $n ->
+        [one] ایک شکل کا ماڈل۔
+       *[other] { $n } شکلوں کا ماڈل۔
+    }
+# en: f6a623dfba4b963d58831387f5177381c1814016
+solid-n-chosen = { $n ->
+        [one] ایک شکل چنی گئی۔
+       *[other] { $n } شکلیں چنی گئیں۔
+    }
+# en: 5238933d8da41985024a52546cf7447dd94be22c
+solid-n-chosen-hint = { $n ->
+        [one] ایک شکل چنی گئی: اسے کھینچیں، یا اٹھانے کے لیے Alt+کھینچیں؛ تیر اسے سرکاتے ہیں، Enter اس کا سائز دکھاتا ہے۔
+       *[other] { $n } شکلیں چنی گئیں: انہیں کھینچیں، یا اٹھانے کے لیے Alt+کھینچیں؛ تیر انہیں سرکاتے ہیں۔
+    }
+# en: 1b6dcc16c0e28d8401709b434636fb32d8288f3f
+solid-hint = منظر گھمانے کے لیے خالی جگہ کو کھینچیں؛ کسی شکل کو چننے کے لیے اس پر ٹیپ کریں؛ شامل کریں والے مینو سے یا B، S، Y، C، P، W یا O سے نئی شکل شامل کریں۔
+# en: 2b47b9491779da87943a2555e7b9e345bb42b59f
+solid-canvas-label = 3D ماڈل۔ منظر گھمانے کے لیے کھینچیں، شکل چننے کے لیے اس پر ٹیپ کریں، تیر اسے سرکاتے ہیں، Q اور E منظر گھماتے ہیں۔
+# en: 0c7351501d82bf4042b77ae5b93b3cac36aa2f2c
+solid-turn-view-left = منظر بائیں گھمائیں
+# en: eca3cd943f15f780639db63ad3e10ad7aee94ec8
+solid-turn-view-right = منظر دائیں گھمائیں
+# en: 9d597493304aed540ed1f806581a50f570082497
+solid-look-from-above = اوپر سے منظر
+# en: 8704d0ad6894c3283aeea27477be3e5bfb0868e4
+solid-look-from-front = سامنے سے منظر
+# en: 242cb352c019dfbd6ca9ae01e6f089f6d13e54f2
+solid-reset-view = منظر پہلے جیسا کریں
+# en: cc68ebe643f85c96f5462addce3008c2bdd34f05
+solid-perspective = تناظر
+# en: 7db82f74092fc3160e6bc0d9e9bd4849c5c06c0f
+solid-floor = فرش
+# en: c38f16def27e0cdb199ff2c2bfc9a9d7cfce8a70
+solid-spin-when-presented = پیش کرتے وقت گھمائیں
+# en: b606d0537acf2aa7ab3796e8930a194e06246324
+solid-move-across-floor = چنی ہوئی شکلیں سرکائیں
+# en: e63abbf16141d8372df740c2c2fbbfe2af0199c6
+solid-grow-or-shrink = چنی ہوئی شکلیں بڑی یا چھوٹی کریں
+# en: b7e9586ddd311c70a440880709b23b5f2eb52ace
+solid-show-label = لیبل دکھائیں
+# en: 8981a907207e6831555a62cf81d7213145831d83
+solid-turn-solid = چنی ہوئی شکلیں گھمائیں
+# en: d9ac1c69e8fe50fcb3542a8de34a5da78348696d
+solid-nothing-to-paste = یہاں پیسٹ کرنے کو کچھ نہیں ہے: کسی ماڈل سے شکلیں کاپی کریں۔
+# en: b3c82845a309ae5e0f47745396bfec50dcca8e50
+solid-stl-for-printing = STL، 3D پرنٹنگ کے لیے
+# en: 964550d5c4dd110634b5ab736b96299e5b4e5332
+solid-obj-for-3d-programs = OBJ، 3D پروگراموں کے لیے
+# en: 4302de6ea128340a7d0c337c408796fa871f48ae
+solid-tpl-desk = لیمپ والی میز
+# en: 27437f9b4c4042dd5de7272c7f19898f0e2a9792
+solid-tpl-desk-blurb = چار ٹانگوں پر ایک تختہ، ایک لیمپ، ایک مگ اور ایک نوٹ بک۔
+# en: c850ef1fbbbeb45a1225c9c17b5bfc7ee3e210f9
+solid-tpl-house = ایک چھوٹا گھر
+# en: 3a2f7af255d8abf743b0fb1a7cf833822f481c80
+solid-tpl-house-blurb = دیواریں، اہرام نما چھت، دروازہ، کھڑکیاں، چمنی اور ایک درخت۔
+# en: d9a600dec3941b931f5f7d8732eae64a2072f959
+solid-tpl-snowman = برف کا پتلا
+# en: 961e9318ac636afb31267a6b0e05d2fecf31ab8d
+solid-tpl-snowman-blurb = اوپر تلے تین گولے، ناک کے لیے ایک مخروط، ایک ٹوپی اور مفلر کے لیے ایک چھلا۔
+# en: a4411b4945d2ea48d628d9abfd0b68203ff9b44e
+solid-tpl-stairs = چبوترے تک سیڑھیاں
+# en: 55e8c8b2d084b7e8326c4152136f36fca4fc4fce
+solid-tpl-stairs-blurb = چبوترے تک چار سیڑھیاں، کھمبوں کے ساتھ۔
+# en: ca792f4c8ecc54f71f2a33dcc33d2960cf4d2653
+solid-tpl-bracket = شیلف بریکٹ
+# en: e08ff9e72a6b49f0b0201cd974391d789f11e23d
+solid-tpl-bracket-blurb = ایک بازو، دیوار کی پلیٹ اور ایک سہارا، ملی میٹر میں، STL کے طور پر ڈاؤن لوڈ کے لیے تیار۔
+# en: 265bc03bad41aeadf539d5ff9725ab1d3cb97b6f
+solid-tpl-water = پانی کا ایک مالیکیول
+# en: 77c93bd82b94276d5064d76fe2276e58966cc8dd
+solid-tpl-water-blurb = آکسیجن اور دو ہائیڈروجن، پہلو سے دیکھے ہوئے، بغیر فرش کے۔

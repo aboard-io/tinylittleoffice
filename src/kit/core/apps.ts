@@ -21,11 +21,13 @@ import diagram from '../../apps/diagram/def.ts';
 import anim from '../../apps/anim/def.ts';
 import trip from '../../apps/trip/def.ts';
 import calc from '../../apps/calc/def.ts';
+import graph from '../../apps/graph/def.ts';
+import solid from '../../apps/solid/def.ts';
 import { QR_LANG, qrPicture } from '../draw/qr-picture.ts';
 import { IMAGE_LANG, imagePicture } from '../draw/image-picture.ts';
 import { LOCKED_LANG, lockedDoc } from '../share/locked.ts';
 
-const SUITE: AppDef[] = [write, outline, deck, sheet, calc, draw, diagram, anim, cal, trip];
+const SUITE: AppDef[] = [write, outline, deck, sheet, calc, graph, draw, diagram, anim, solid, cal, trip];
 /** The suite's apps, then those registered from outside it. */
 const ALL: AppDef[] = [...SUITE];
 

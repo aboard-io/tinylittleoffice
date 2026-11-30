@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { lint, read, parse, write, example, shapes, tryDraft } from '../src/api.ts';
 import { apps } from '../src/kit/core/apps.ts';
-import { makeLlms, makeShort, makeSkill } from '../scripts/make-skill.ts';
+import { countWords, makeLlms, makeShort, makeSkill } from '../scripts/make-skill.ts';
 import { SHAPES } from '../scripts/shapes.ts';
 import { slidesOf } from '../src/apps/deck/model.ts';
 import { subPage } from '../src/apps/deck/view.ts';
@@ -16,9 +16,11 @@ const at = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const file = (p: string) => readFileSync(at(p), 'utf8');
 const API = "import { link, read, lint } from 'https://tinylittleoffice.com/api.js'";
 
-test('/llms.txt is short: under 6 KB, its first screen under 1,500 tokens, with the link, the API line and the three commands', () => {
+test('/llms.txt is short: under 6 KB and a line an app past ten, its first screen under 1,500 tokens, with the link, the API line and the three commands', () => {
   const short = file('public/llms.txt');
-  expect(new TextEncoder().encode(short).length).toBeLessThan(6 * 1024);
+  // 6 KB held ten apps with 7 bytes to spare; each app since adds its one example line, about 280 bytes (2026-11-29):
+  // the guide's budget grows by that much an app, so the next app needs nothing here.
+  expect(new TextEncoder().encode(short).length).toBeLessThan(6 * 1024 + 320 * Math.max(0, apps().length - 10));
   const first = short.slice(0, short.indexOf('\n## '));
   expect(Math.ceil(first.length / 4)).toBeLessThan(1500);
   expect(first).toContain('https://tinylittleoffice.com/<app>/#doc=<percent-encoded TLO>');
@@ -76,7 +78,7 @@ test('/llms.txt says a document goes inside another, before the three rules, wit
   expect(at).toBeGreaterThan(short.indexOf('\n## One example per app\n'));
   expect(at).toBeLessThan(short.indexOf('\n## Three rules agents break first\n'));
   const section = short.slice(at, short.indexOf('\n## Three rules'));
-  for (const words of ['a fence named by any of the ten app ids', '```` ```anim ````', 'an animation moves on its slide', 'edited in place']) expect(section).toContain(words);
+  for (const words of [`a fence named by any of the ${countWords(apps().length)} app ids`, '```` ```anim ````', 'an animation moves on its slide', 'edited in place']) expect(section).toContain(words);
   const url = /<(https:\/\/tinylittleoffice\.com\/deck\/#doc=[^>]+)>/.exec(section)![1];
   const r = read(url);
   expect(r.app).toBe('deck');

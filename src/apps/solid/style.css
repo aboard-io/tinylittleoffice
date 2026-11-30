@@ -1,0 +1,76 @@
+/* The 3D Builder: the picture in a frame, the hint line under the bar, Size and place's fields. */
+@layer apps {
+  .to-main:has(> to-solid-editor) {
+    padding-bottom: var(--to-gutter);
+  }
+  to-solid-editor {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .solid-hint {
+    margin: 0;
+    padding: 0.25rem 0 0.5rem;
+    min-height: 1.6em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .solid-wrap {
+    margin-left: var(--to-bleed-l);
+    margin-right: var(--to-bleed-r);
+    min-height: 12.5rem;
+  }
+  .solid-wrap:focus-visible {
+    outline: 0.125rem solid var(--to-accent);
+    outline-offset: -0.125rem;
+  }
+  svg.solid-canvas {
+    display: block;
+    width: 100%;
+    max-width: calc((var(--to-col-h) - 6rem) * 1.6);
+    height: auto;
+    margin: 0 auto;
+    background: var(--to-surface);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+  }
+  svg.solid-canvas.held {
+    cursor: grabbing;
+  }
+  svg.solid-canvas .face {
+    cursor: move;
+  }
+  .solid-group {
+    border: 0;
+    margin: 0 0 0.75rem;
+    padding: 0;
+  }
+  .solid-group legend {
+    font-weight: 600;
+    padding: 0 0 0.25rem;
+  }
+  .solid-three {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .solid-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 0.5rem;
+  }
+  .solid-field input {
+    font: inherit;
+    font-size: 1rem;
+    min-width: 0;
+    padding: var(--to-field-pad);
+    color: var(--to-ink);
+    background: var(--to-input-bg);
+    border: 0.0625rem solid var(--to-input-border);
+    border-radius: var(--to-radius-sm);
+  }
+}

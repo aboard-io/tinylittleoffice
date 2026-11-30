@@ -29,7 +29,7 @@ import { cdp, page, userEvent } from 'vitest/browser';
 import fc from 'fast-check';
 import { mount, tick, until } from './helpers.ts';
 import { decodeDoc, encodeDoc } from '../../src/kit/core/codec.ts';
-import { appOf } from '../../src/kit/core/apps.ts';
+import { appOf, apps } from '../../src/kit/core/apps.ts';
 import { inScope, live, register, registered, run, type Command } from '../../src/kit/core/commands.ts';
 import { go, parseHash, routeHash } from '../../src/kit/core/route.ts';
 import { stepSize } from '../../src/kit/ui/zoom.ts';
@@ -792,7 +792,8 @@ test('on a phone, every app’s Undo is on screen wherever its bar is scrolled',
   await page.viewport(...SIZES.phone);
   await coarse(true);
   const all = Object.entries(FAMILIES).flatMap(([family, ids]) => ids.map((app) => [app, family] as const));
-  expect(all.length).toBe(10);
+  // Every app in a family (test/walks.test.ts holds that), so every app's Undo is looked for.
+  expect(all.length).toBe(apps().length);
   for (const [app, family] of all) {
     const { real } = await start(app, family, 'phone');
     current = real;

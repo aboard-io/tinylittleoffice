@@ -5,7 +5,7 @@
  * editor.ts, the drawing view.ts, the commands model.ts.
  */
 import { Table2 } from 'lucide';
-import { apply, asWords, parse, write, type Doc as Kernel } from '../../doc/index.ts';
+import { asWords, parse } from '../../doc/index.ts';
 import { defineApp, type Doc } from '../../kit/core/app.ts';
 import { utf8, pageSvg } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -14,12 +14,6 @@ import { tableToXlsx } from '../../kit/file/xlsx.ts';
 import { readSheet } from './model.ts';
 import { cellText, chartOf, sheetPages, sheetToCsv } from './view.ts';
 import { sheetToCal } from './convert.ts';
-
-const headOf = (doc: Doc): Kernel => parse(doc);
-/** The document's name: its title head field. */
-export const titleOf = (doc: Doc): string => headOf(doc).head.title ?? '';
-/** The document with this name: one head op, written back. */
-export const retitle = (doc: Doc, title: string): Doc => write(apply(headOf(doc), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
 
 export default defineApp({
   id: 'sheet',
@@ -39,8 +33,6 @@ export default defineApp({
   blank: () => '',
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),
-  title: titleOf,
-  retitle,
   view: (doc, opts) => sheetPages(doc, opts?.small, opts?.thumb, opts?.card),
   exports: [
     { ext: 'xlsx', label: () => t('sheet-excel-xlsx'), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', shows: null, build: (doc) => xlsx(doc) },
