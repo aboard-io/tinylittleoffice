@@ -16,6 +16,7 @@ import { LOCKED_LANG, placedLink } from '../../kit/share/locked.ts';
 import { XML_HEAD, zip } from '../../kit/file/zip.ts';
 import { lookup, type ExportContext, type Page } from '../../kit/core/app.ts';
 import {
+  cellLink,
   formatCell,
   isRule,
   listNumbers,
@@ -496,7 +497,7 @@ const alignStyle = (b: Block) => {
   return how ? ` style="text-align:${how}"` : '';
 };
 
-/** A table block as an HTML table: the names over the columns, the values worked out, numbers to the right. */
+/** A table block as an HTML table: the names over the columns, the values worked out, numbers to the right, a Link column's addresses links. */
 function tableHtml(doc: Doc, at: number): string {
   const v = tableView(doc, at);
   if (!v) return '';
@@ -504,7 +505,15 @@ function tableHtml(doc: Doc, at: number): string {
   const named = head.some(Boolean);
   const rows = v.table.rows.map(
     (row, ri) =>
-      `<tr>${row.map((_, c) => `<td${typeof v.values[ri]?.[c] === 'number' ? ' class="n"' : ''}>${xml(formatCell(v.values[ri]?.[c] ?? null, v.cols[c]?.type, currencyAt(v, c)))}</td>`).join('')}</tr>`,
+      `<tr>${row
+        .map((_, c) => {
+          const val = v.values[ri]?.[c] ?? null;
+          const words = xml(formatCell(val, v.cols[c]?.type, currencyAt(v, c)));
+          // A Link column's address is a link here as it is in the editor.
+          const link = v.cols[c]?.type === 'url' ? cellLink(val) : '';
+          return `<td${typeof val === 'number' ? ' class="n"' : ''}>${link ? `<a href="${xml(link)}">${words}</a>` : words}</td>`;
+        })
+        .join('')}</tr>`,
   );
   return `<table>${named ? `<thead><tr>${head.map((h) => `<th scope="col">${xml(h)}</th>`).join('')}</tr></thead>` : ''}<tbody>${rows.join('')}</tbody></table>`;
 }

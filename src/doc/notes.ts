@@ -69,6 +69,8 @@ export function listNumbers(): (b: Block) => number | undefined {
 export const linkTarget = (url: string): string => url.trim().replace(/[\s()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
 /** Whether an address may be a link's target at all. */
 export const linkable = (url: string): boolean => /^(?:https?:\/\/[^\s]+|mailto:[^\s]+|tel:[^\s]+|#\S*)$/.test(linkTarget(url));
+/** A Link column's cell as the address it opens: a web address, an email (mailto:) or a phone number (tel:), else ''. */
+export const cellLink = (value: unknown): string => (typeof value === 'string' && !value.trim().startsWith('#') && linkable(value) ? linkTarget(value) : '');
 
 /** A run's words in pieces, each a link or not: linked words are one link, and a web address in plain words is a link as it stands. */
 export const runLinks = (r: Run): { t: string; url?: string }[] => (r.href ? [{ t: r.t, url: r.href }] : linkify(r.t));

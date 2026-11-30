@@ -22,7 +22,23 @@
  */
 import { LitElement, html, nothing } from 'lit';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, GripVertical, Pencil, Trash2 } from 'lucide';
-import { COL_NAMES, MAX_COLS, clearCells, copyCells, fillCells, formatCell, isLocked, pasteCells, rangeOf, rcToRef, type Cells, type ColType, type Column, type Range } from '../../doc/index.ts';
+import {
+  COL_NAMES,
+  MAX_COLS,
+  cellLink,
+  clearCells,
+  copyCells,
+  fillCells,
+  formatCell,
+  isLocked,
+  pasteCells,
+  rangeOf,
+  rcToRef,
+  type Cells,
+  type ColType,
+  type Column,
+  type Range,
+} from '../../doc/index.ts';
 import { docToHtml, htmlToBlocks } from '../../kit/text/clipboard.ts';
 import { choicesOf, kindItems } from '../../kit/text/columns.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
@@ -469,7 +485,9 @@ export class ToWriteTable extends LitElement {
                 const num = typeof val === 'number' && col.type !== 'check';
                 const inRange = many && r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1;
                 const inFill = !!fill && r >= fill.r0 && r <= fill.r1 && c >= fill.c0 && c <= fill.c1;
-                const cls = `${num ? 'num' : ''} ${locked ? 'locked' : ''} ${typeof val === 'string' && val.startsWith('#') ? 'err' : ''}`;
+                // A Link column's address, while the cell is not being typed in: a small way to open it, as the Spreadsheet has.
+                const link = col.type === 'url' && !here ? cellLink(val) : '';
+                const cls = `${num ? 'num' : ''} ${locked ? 'locked' : ''} ${typeof val === 'string' && val.startsWith('#') ? 'err' : ''} ${link ? 'link' : ''}`;
                 const shown = here ? raw : formatCell(val, col.type, currencyAt(v, c));
                 const title = locked ? t('write-locked-worked-out-for-you') : raw.startsWith('=') ? raw : nothing;
                 const focus = () => this.onFocus(r, c);
@@ -510,6 +528,7 @@ export class ToWriteTable extends LitElement {
                           @keydown=${key}
                         ></textarea>`
                   }
+                  ${link ? html`<a class="wt-go" href=${link} target="_blank" rel="noopener" aria-label=${t('sheet-open-link', { link })} title=${link} tabindex="-1" @pointerdown=${(e: Event) => e.stopPropagation()} @click=${(e: Event) => e.stopPropagation()}>${icon(UI.link, 12)}</a>` : nothing}
                   ${f && r === g.r1 && c === g.c1 ? html`<span class="wt-fill" role="button" aria-label=${t('common-fill-drag-to-carry-these')} title=${t('common-drag-to-fill')} @pointerdown=${this.onFillDown}></span>` : nothing}
                 </td>`;
               })}

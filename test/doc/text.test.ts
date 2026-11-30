@@ -138,3 +138,23 @@ test('the kit’s layer takes an app’s own when it has one, and a fenced docum
   const nodes = textLayer(write, 'Before.\n\n```sheet\nA | B\n--- | ---\n1 | 2\n```\n');
   expect(nodes[1]).toMatchObject({ k: 'doc', app: 'Spreadsheet', nodes: [{ k: 'table', head: ['A', 'B'], rows: [['1', '2']] }] });
 });
+
+test('the text layer’s HTML makes a cell that is an address a link: a web page, an email, a phone; other words stay words', async () => {
+  const { textHtml } = await import('../../src/kit/text/text-view.ts');
+  const html = textHtml([
+    {
+      k: 'table',
+      head: ['Name', 'Link'],
+      rows: [
+        ['Site', 'https://aboard.com'],
+        ['Email', 'mailto:paul@example.com'],
+        ['Phone', 'tel:+12125550100'],
+        ['Role', 'President'],
+      ],
+    },
+  ]);
+  expect(html).toContain('<td><a href="https://aboard.com">https://aboard.com</a></td>');
+  expect(html).toContain('<td><a href="mailto:paul@example.com">mailto:paul@example.com</a></td>');
+  expect(html).toContain('<td><a href="tel:+12125550100">tel:+12125550100</a></td>');
+  expect(html).toContain('<td>President</td>');
+});

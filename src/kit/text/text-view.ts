@@ -1,7 +1,7 @@
 /**
  * The text layer (src/doc/text.ts, kit/text/text-layer.ts) drawn as plain HTML: h1 to h4, paragraphs with their marks,
  * lists (a task's state said before its words, its box drawn and kept from the reader), tables with their column
- * heads, fences as written, a document held in this one as a section of
+ * heads (a cell that is an address, a web page's, an email's or a phone's, a link), fences as written, a document held in this one as a section of
  * its own, the footnotes, and a rule between pages. Nothing styled but by the kit's tokens: the person's size, the
  * theme's colors, reflowed (kit.css .to-display-text).
  *
@@ -9,7 +9,7 @@
  * button shows it instead of the pages. A web page made of a document (kit/file/exports.ts htmlOf) carries it the same
  * way. A link is a plain <a>, asked about by the link guard (kit/ui/link-guard.ts) like every other.
  */
-import { linkable, type TextList, type TextNode, type TextRun } from '../../doc/index.ts';
+import { cellLink, linkable, type TextList, type TextNode, type TextRun } from '../../doc/index.ts';
 import { xml } from '../draw/draw.ts';
 import { t } from '../core/i18n.ts';
 
@@ -53,7 +53,7 @@ function node(n: TextNode): string {
     case 'list':
       return list(n);
     case 'table':
-      return `<table><thead><tr>${n.head.map((h) => `<th scope="col">${xml(h)}</th>`).join('')}</tr></thead><tbody>${n.rows.map((r) => `<tr>${r.map((c) => `<td>${xml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      return `<table><thead><tr>${n.head.map((h) => `<th scope="col">${xml(h)}</th>`).join('')}</tr></thead><tbody>${n.rows.map((r) => `<tr>${r.map((c) => `<td>${cellLink(c) ? `<a href="${xml(cellLink(c))}">${xml(c)}</a>` : xml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     case 'pre':
       return `<pre>${xml(n.body)}</pre>`;
     case 'doc':

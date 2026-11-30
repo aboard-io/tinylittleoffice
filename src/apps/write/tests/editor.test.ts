@@ -1073,3 +1073,20 @@ test('a numbered list’s numbers end before the words past 9 and past 99, at ev
     expect(left + width, `${li.dataset.n}.`).toBeLessThanOrEqual(words - 2);
   }
 });
+
+test('a Link column’s cells open their addresses: a web page, an email or a phone number, in a new tab; words that are no address do not, nor the cell being typed in', async () => {
+  const { el } = await editor('Name | Link:url\n--- | ---\nSite | https://aboard.com\nEmail | mailto:paul@example.com\nPhone | tel:+12125550100\nRole | President\n');
+  await until(() => !!el.querySelector('to-write-table'));
+  const go = (ref: string) => cell(el, ref).closest('td')!.querySelector<HTMLAnchorElement>('a.wt-go');
+  expect(go('B1')!.href).toBe('https://aboard.com/');
+  expect(go('B1')!.target).toBe('_blank');
+  expect(go('B1')!.rel).toBe('noopener');
+  expect(go('B2')!.href).toBe('mailto:paul@example.com');
+  expect(go('B3')!.href).toBe('tel:+12125550100');
+  expect(go('B4')).toBeNull();
+  expect(go('A1')).toBeNull();
+  expect(cell(el, 'B1').classList.contains('link')).toBe(true);
+  cell(el, 'B1').focus();
+  await el.updateComplete;
+  await until(() => go('B1') === null);
+});

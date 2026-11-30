@@ -55,6 +55,7 @@ import { fold } from '../../kit/share/search.ts';
 import {
   COL_NAMES,
   FUNCTIONS,
+  cellLink,
   MAX_COLS,
   ROWS,
   applyAll,
@@ -1333,7 +1334,7 @@ export class ToSheetEditor extends DocElement<SheetView> {
         }
         // What was typed while the cell is edited in place; its value otherwise, selected or not (`typing`).
         const shown = isSel && this.typingIn(r, c) ? raw : cellText(v, type, currencyAt(this.view, c));
-        const link = type === 'url' && /^https?:\/\/\S+$/.test(raw.trim()) ? raw.trim() : '';
+        const link = type === 'url' ? cellLink(v) : '';
         // A checkbox is ticked by a tap on its cell (Space with the keyboard); one worked out by a formula is typed into.
         const tick = type === 'check' && !locked && !raw.startsWith('=');
         const option = type === 'option' && !locked;

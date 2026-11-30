@@ -428,3 +428,10 @@ test("the files wear the look: the web page's CSS, Word's and RTF's font names, 
   expect(docToRtf(doc('news'), ctx)).toContain('\\cols2');
   expect(docToRtf(doc('book'), ctx)).toContain('\\fi360');
 });
+
+test('the web page writes a Link column’s addresses as links, and words that are no address as words', () => {
+  const html = docToHtml(parse('Name | Link:url\n--- | ---\nSite | https://aboard.com\nEmail | mailto:paul@example.com\nRole | President\n'), ctx);
+  expect(html).toContain('<td><a href="https://aboard.com">https://aboard.com</a></td>');
+  expect(html).toContain('<td><a href="mailto:paul@example.com">mailto:paul@example.com</a></td>');
+  expect(html).toContain('<td>President</td>');
+});

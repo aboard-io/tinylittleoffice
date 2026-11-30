@@ -954,3 +954,11 @@ test("a column's name copies, cuts and pastes as the browser's own input does: n
   expect(last()).toBeUndefined();
   expect(cell(el, 'A1').value).toBe('Rent');
 });
+
+test('a Link column’s cell opens a web address, an email or a phone number; words that are no address do not', async () => {
+  const { el } = await editor('Name | Link:url\n--- | ---\nSite | https://aboard.com\nEmail | mailto:paul@example.com\nRole | President\n');
+  const go = (ref: string) => cell(el, ref).closest('td')!.querySelector<HTMLAnchorElement>('a.go');
+  expect(go('B1')!.href).toBe('https://aboard.com/');
+  expect(go('B2')!.href).toBe('mailto:paul@example.com');
+  expect(go('B3')).toBeNull();
+});

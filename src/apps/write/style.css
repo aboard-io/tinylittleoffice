@@ -400,6 +400,27 @@
   table.wt td {
     position: relative;
   }
+  /* A Link column's cell: the address in the accent, and a small way to open it (table.ts), as the Spreadsheet has. */
+  table.wt td :is(input, textarea).link {
+    padding-right: 1.75rem;
+    color: var(--to-paper-accent);
+  }
+  table.wt .wt-go {
+    position: absolute;
+    right: 0.25rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 0.25rem;
+    color: var(--to-ink-3);
+  }
+  table.wt .wt-go:hover {
+    background: var(--to-surface-2);
+    color: var(--to-paper-accent);
+  }
   table.wt td.in {
     background: color-mix(in srgb, var(--to-paper-accent) 14%, transparent);
   }
