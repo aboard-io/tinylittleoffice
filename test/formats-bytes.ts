@@ -19,6 +19,9 @@ export function looksLike(mime: string, out: Uint8Array | string): boolean {
   if (base === 'text/calendar') return text.startsWith('BEGIN:VCALENDAR');
   if (base === 'application/geo+json' || base === 'application/json') return !!JSON.parse(text);
   if (/xml/.test(base)) return text.trimStart().startsWith('<?xml');
+  // A 3D model: an ASCII STL opens with `solid` and closes with `endsolid`; an OBJ is lines of comments, objects, corners and faces.
+  if (base === 'model/stl') return /^solid\b/.test(text) && /endsolid\b[^\n]*\n?$/.test(text);
+  if (base === 'model/obj') return text.split('\n').every((l) => !l || /^(#|o |v |f )/.test(l));
   // A text: words, and no stray decoding.
   return base.startsWith('text/') && !text.includes('�');
 }

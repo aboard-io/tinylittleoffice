@@ -3744,3 +3744,162 @@ graph-damped-wave-blurb = 坐标轴在原点相交，一条穿过零点的曲线
 graph-hike-profile = 徒步高度剖面
 # en: ded320f056884c7f08f3fb5c247e17897fd09cff
 graph-hike-profile-blurb = 用填充曲线表示随距离变化的高度，山顶标有星形，并附一个箭头和一条注释。
+
+## the 3D Builder
+
+# en: f8f6f0eba31a194491dde49168c86a9f1d698e24
+common-3d-builder = 3D 建模工具
+# en: 1d06a0d76f000e6edd18de492383983feefced4e
+solid-model = 模型
+# en: 23bf6283c6b00db89e28ed239d7285f525e708ba
+solid-blurb = 用长方体、球体、圆柱体和圆锥体搭建 3D 模型：可以旋转查看、放到幻灯片上，或下载后打印。
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+solid-color = 颜色
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+solid-view = 视图
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+solid-arrange = 排列
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+solid-show = 显示
+# en: 70d15fd4980a406cd9662fc719775152017a684c
+solid-size-and-place = 大小和位置
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+solid-label = 标签
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+solid-where = 位置
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+solid-size = 大小
+# en: a58ddf50c5ea5c03802da919dd5953bbf82ebd74
+solid-width = 宽度
+# en: df0e298e356261439795d0d435ce0ce576604c65
+solid-depth = 深度
+# en: 3f608b4935ead643d43b2642dc4ec863d170aa1d
+solid-height = 高度
+# en: eccb3de65a029a474883a691fe35a603aebceff1
+solid-turn-degrees = 旋转（度）
+# en: 239ca5767afac9641593464ce02bc454d6ac07a9
+solid-shape-box-cap = 长方体
+# en: 0446c388357cab81d46e66a31d5d9027ad43b6b3
+solid-shape-sphere-cap = 球体
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+solid-shape-cylinder-cap = 圆柱体
+# en: 90bd7b949241349cf7be92ea54e98d6eb282106f
+solid-shape-cone-cap = 圆锥体
+# en: 38d1f195f5e8773874200e74a28ab6c7fd257580
+solid-shape-pyramid-cap = 棱锥
+# en: 3f43a7562d8ad575b438bc851af5501162ad1355
+solid-shape-wedge-cap = 楔形
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+solid-shape-torus-cap = 圆环
+# en: c7d8a6d722a1ec9a16fae165177c418d4fd63175
+solid-shape-box = 长方体
+# en: f29544086ea860cead72e52b2bdef700f87656ed
+solid-shape-sphere = 球体
+# en: 24a1ee580226194f3d83936e5f5b569d2f9c3edf
+solid-shape-cylinder = 圆柱体
+# en: be60dc73b521441d68ed9e6f23e3b28cf3c17920
+solid-shape-cone = 圆锥体
+# en: 94da2f4c97cd7580d04059b630347e1cfcd0b51d
+solid-shape-pyramid = 棱锥
+# en: fdf3115b607a6c6c6be0e476dbc3eff195b287d0
+solid-shape-wedge = 楔形
+# en: 5c7d283db5846bba7f892a55ece205a74d7cfd98
+solid-shape-torus = 圆环
+# en: 78988010b890ce6f4d2136481f392787ec6d6106
+solid-color-red = 红色
+# en: ef0ebbb77298e1fbd81f756a4efc35b977c93dae
+solid-color-orange = 橙色
+# en: 96de5543d183d7de52ac5fa21c46fc811f673f89
+solid-color-yellow = 黄色
+# en: bc74f4f071a5a33f00ab88a6d6385b5e6638b86c
+solid-color-green = 绿色
+# en: 4c9a82ce72ca2519f38d0af0abbb4cecb9fceca9
+solid-color-blue = 蓝色
+# en: afaed75406bd414820cea4a5119f90c259c05755
+solid-color-purple = 紫色
+# en: 61e2f51ca8bab57ee8ea8bf4e59be45caf1b4dd9
+solid-color-gray = 灰色
+# en: 528cef87d0bfb947548ab94679d1e5765f19089a
+solid-color-white = 白色
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+solid-color-plain = 默认
+# en: e8cd22beeb823428e7e0ae83fc7e3656b6bafc6f
+solid-colored-thing = { $color }{ $thing }
+# en: c2d11a74d4620eabde1a946804c7eb037614b85b
+solid-on-the-floor = { $thing }，在地面上
+# en: 9a26cff0fcf30d9c3b667e5935a14bec0284264b
+solid-on-top-of = { $thing }，在{ $other }上
+# en: 6bad05972d57d26495adcaf87f193f9878ef0971
+solid-empty-model = 空模型。
+# en: 9feac15b3d9111fff0458ee52e0ad753035a6f68
+solid-model-of = 模型：{ $things }。
+# en: b71dbf7fee3712ed110f8e1777752ffef30ec384
+solid-model-of-n = { $n ->
+       *[other] 由 { $n } 个物体组成的模型。
+    }
+# en: f6a623dfba4b963d58831387f5177381c1814016
+solid-n-chosen = { $n ->
+       *[other] 已选中 { $n } 个物体。
+    }
+# en: 5238933d8da41985024a52546cf7447dd94be22c
+solid-n-chosen-hint = { $n ->
+       *[other] 已选中 { $n } 个物体：拖动可移动，按住 Alt 拖动可抬高；方向键可移动。
+    }
+# en: 1b6dcc16c0e28d8401709b434636fb32d8288f3f
+solid-hint = 拖动空白处可旋转视图；点按物体即可选择；从“添加”菜单或按 B、S、Y、C、P、W、O 添加物体。
+# en: 2b47b9491779da87943a2555e7b9e345bb42b59f
+solid-canvas-label = 3D 模型。拖动可旋转视图，点按物体即可选择，方向键移动物体，Q 和 E 旋转视图。
+# en: 0c7351501d82bf4042b77ae5b93b3cac36aa2f2c
+solid-turn-view-left = 向左旋转视图
+# en: eca3cd943f15f780639db63ad3e10ad7aee94ec8
+solid-turn-view-right = 向右旋转视图
+# en: 9d597493304aed540ed1f806581a50f570082497
+solid-look-from-above = 俯视图
+# en: 8704d0ad6894c3283aeea27477be3e5bfb0868e4
+solid-look-from-front = 正视图
+# en: 242cb352c019dfbd6ca9ae01e6f089f6d13e54f2
+solid-reset-view = 重置视图
+# en: cc68ebe643f85c96f5462addce3008c2bdd34f05
+solid-perspective = 透视
+# en: 7db82f74092fc3160e6bc0d9e9bd4849c5c06c0f
+solid-floor = 地面
+# en: c38f16def27e0cdb199ff2c2bfc9a9d7cfce8a70
+solid-spin-when-presented = 放映时旋转
+# en: b606d0537acf2aa7ab3796e8930a194e06246324
+solid-move-across-floor = 移动所选物体
+# en: e63abbf16141d8372df740c2c2fbbfe2af0199c6
+solid-grow-or-shrink = 放大或缩小所选物体
+# en: b7e9586ddd311c70a440880709b23b5f2eb52ace
+solid-show-label = 显示标签
+# en: 8981a907207e6831555a62cf81d7213145831d83
+solid-turn-solid = 旋转所选物体
+# en: d9ac1c69e8fe50fcb3542a8de34a5da78348696d
+solid-nothing-to-paste = 这里没有可粘贴的内容：请复制模型中的物体。
+# en: b3c82845a309ae5e0f47745396bfec50dcca8e50
+solid-stl-for-printing = STL，用于 3D 打印
+# en: 964550d5c4dd110634b5ab736b96299e5b4e5332
+solid-obj-for-3d-programs = OBJ，用于 3D 软件
+# en: 4302de6ea128340a7d0c337c408796fa871f48ae
+solid-tpl-desk = 带台灯的书桌
+# en: 27437f9b4c4042dd5de7272c7f19898f0e2a9792
+solid-tpl-desk-blurb = 四条腿的桌面、一盏台灯、一个马克杯和一本笔记本。
+# en: c850ef1fbbbeb45a1225c9c17b5bfc7ee3e210f9
+solid-tpl-house = 小房子
+# en: 3a2f7af255d8abf743b0fb1a7cf833822f481c80
+solid-tpl-house-blurb = 墙壁、棱锥屋顶、门、窗户、烟囱和一棵树。
+# en: d9a600dec3941b931f5f7d8732eae64a2072f959
+solid-tpl-snowman = 雪人
+# en: 961e9318ac636afb31267a6b0e05d2fecf31ab8d
+solid-tpl-snowman-blurb = 三个叠起来的球、一个圆锥当鼻子、一顶帽子和一个圆环当围巾。
+# en: a4411b4945d2ea48d628d9abfd0b68203ff9b44e
+solid-tpl-stairs = 通往平台的楼梯
+# en: 55e8c8b2d084b7e8326c4152136f36fca4fc4fce
+solid-tpl-stairs-blurb = 四级台阶通往平台，带立柱。
+# en: ca792f4c8ecc54f71f2a33dcc33d2960cf4d2653
+solid-tpl-bracket = 搁板支架
+# en: e08ff9e72a6b49f0b0201cd974391d789f11e23d
+solid-tpl-bracket-blurb = 一根支臂、一块墙板和一根斜撑，单位为毫米，可直接下载为 STL。
+# en: 265bc03bad41aeadf539d5ff9725ab1d3cb97b6f
+solid-tpl-water = 水分子
+# en: 77c93bd82b94276d5064d76fe2276e58966cc8dd
+solid-tpl-water-blurb = 一个氧原子和两个氢原子，从侧面看，没有地面。

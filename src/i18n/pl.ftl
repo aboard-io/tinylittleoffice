@@ -3930,3 +3930,172 @@ graph-damped-wave-blurb = Krzywa przez zero na osiach przecinających się w poc
 graph-hike-profile = Profil wycieczki
 # en: ded320f056884c7f08f3fb5c247e17897fd09cff
 graph-hike-profile-blurb = Wysokość względem dystansu jako wypełniona krzywa, szczyt z gwiazdką, ze strzałką i notatką.
+
+## the 3D Builder
+
+# en: f8f6f0eba31a194491dde49168c86a9f1d698e24
+common-3d-builder = Kreator 3D
+# same
+# en: 1d06a0d76f000e6edd18de492383983feefced4e
+solid-model = model
+# en: 23bf6283c6b00db89e28ed239d7285f525e708ba
+solid-blurb = Buduj w 3D z prostopadłościanów, kul, walców i stożków: obracaj model, wstaw go na slajd albo pobierz, żeby go wydrukować.
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+solid-color = Kolor
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+solid-view = Widok
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+solid-arrange = Ułóż
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+solid-show = Pokaż
+# en: 70d15fd4980a406cd9662fc719775152017a684c
+solid-size-and-place = Rozmiar i położenie
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+solid-label = Etykieta
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+solid-where = Gdzie
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+solid-size = Rozmiar
+# en: a58ddf50c5ea5c03802da919dd5953bbf82ebd74
+solid-width = Szerokość
+# en: df0e298e356261439795d0d435ce0ce576604c65
+solid-depth = Głębokość
+# en: 3f608b4935ead643d43b2642dc4ec863d170aa1d
+solid-height = Wysokość
+# en: eccb3de65a029a474883a691fe35a603aebceff1
+solid-turn-degrees = Obrót w stopniach
+# en: 239ca5767afac9641593464ce02bc454d6ac07a9
+solid-shape-box-cap = Prostopadłościan
+# en: 0446c388357cab81d46e66a31d5d9027ad43b6b3
+solid-shape-sphere-cap = Kula
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+solid-shape-cylinder-cap = Walec
+# en: 90bd7b949241349cf7be92ea54e98d6eb282106f
+solid-shape-cone-cap = Stożek
+# en: 38d1f195f5e8773874200e74a28ab6c7fd257580
+solid-shape-pyramid-cap = Ostrosłup
+# en: 3f43a7562d8ad575b438bc851af5501162ad1355
+solid-shape-wedge-cap = Klin
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+solid-shape-torus-cap = Pierścień
+# en: c7d8a6d722a1ec9a16fae165177c418d4fd63175
+solid-shape-box = prostopadłościan
+# en: f29544086ea860cead72e52b2bdef700f87656ed
+solid-shape-sphere = kula
+# en: 24a1ee580226194f3d83936e5f5b569d2f9c3edf
+solid-shape-cylinder = walec
+# en: be60dc73b521441d68ed9e6f23e3b28cf3c17920
+solid-shape-cone = stożek
+# en: 94da2f4c97cd7580d04059b630347e1cfcd0b51d
+solid-shape-pyramid = ostrosłup
+# en: fdf3115b607a6c6c6be0e476dbc3eff195b287d0
+solid-shape-wedge = klin
+# en: 5c7d283db5846bba7f892a55ece205a74d7cfd98
+solid-shape-torus = pierścień
+# en: 78988010b890ce6f4d2136481f392787ec6d6106
+solid-color-red = czerwonym
+# en: ef0ebbb77298e1fbd81f756a4efc35b977c93dae
+solid-color-orange = pomarańczowym
+# en: 96de5543d183d7de52ac5fa21c46fc811f673f89
+solid-color-yellow = żółtym
+# en: bc74f4f071a5a33f00ab88a6d6385b5e6638b86c
+solid-color-green = zielonym
+# en: 4c9a82ce72ca2519f38d0af0abbb4cecb9fceca9
+solid-color-blue = niebieskim
+# en: afaed75406bd414820cea4a5119f90c259c05755
+solid-color-purple = fioletowym
+# en: 61e2f51ca8bab57ee8ea8bf4e59be45caf1b4dd9
+solid-color-gray = szarym
+# en: 528cef87d0bfb947548ab94679d1e5765f19089a
+solid-color-white = białym
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+solid-color-plain = Zwykły
+# en: e8cd22beeb823428e7e0ae83fc7e3656b6bafc6f
+solid-colored-thing = { $thing } w kolorze { $color }
+# en: c2d11a74d4620eabde1a946804c7eb037614b85b
+solid-on-the-floor = { $thing }, na podłodze
+# en: 9a26cff0fcf30d9c3b667e5935a14bec0284264b
+solid-on-top-of = { $thing }, na bryle „{ $other }”
+# en: 6bad05972d57d26495adcaf87f193f9878ef0971
+solid-empty-model = Pusty model.
+# en: 9feac15b3d9111fff0458ee52e0ad753035a6f68
+solid-model-of = Model: { $things }.
+# en: b71dbf7fee3712ed110f8e1777752ffef30ec384
+solid-model-of-n = { $n ->
+        [one] Model z jednej bryły.
+        [few] Model z { $n } brył.
+        [many] Model z { $n } brył.
+       *[other] Model z { $n } bryły.
+    }
+# en: f6a623dfba4b963d58831387f5177381c1814016
+solid-n-chosen = { $n ->
+        [one] Zaznaczono jedną bryłę.
+        [few] Zaznaczono { $n } bryły.
+        [many] Zaznaczono { $n } brył.
+       *[other] Zaznaczono { $n } bryły.
+    }
+# en: 5238933d8da41985024a52546cf7447dd94be22c
+solid-n-chosen-hint = { $n ->
+        [one] Zaznaczono jedną bryłę: przeciągnij ją albo przeciągnij z Alt, żeby ją podnieść; strzałki ją przesuwają, Enter podaje jej rozmiar.
+        [few] Zaznaczono { $n } bryły: przeciągnij je albo przeciągnij z Alt, żeby je podnieść; strzałki je przesuwają.
+        [many] Zaznaczono { $n } brył: przeciągnij je albo przeciągnij z Alt, żeby je podnieść; strzałki je przesuwają.
+       *[other] Zaznaczono { $n } bryły: przeciągnij je albo przeciągnij z Alt, żeby je podnieść; strzałki je przesuwają.
+    }
+# en: 1b6dcc16c0e28d8401709b434636fb32d8288f3f
+solid-hint = Przeciągnij puste miejsce, żeby obrócić widok; stuknij bryłę, żeby ją zaznaczyć; dodaj nową z menu Dodaj albo klawiszem B, S, Y, C, P, W lub O.
+# en: 2b47b9491779da87943a2555e7b9e345bb42b59f
+solid-canvas-label = Model 3D. Przeciągnij, żeby obrócić widok, stuknij bryłę, żeby ją zaznaczyć, strzałki ją przesuwają, Q i E obracają widok.
+# en: 0c7351501d82bf4042b77ae5b93b3cac36aa2f2c
+solid-turn-view-left = Obróć widok w lewo
+# en: eca3cd943f15f780639db63ad3e10ad7aee94ec8
+solid-turn-view-right = Obróć widok w prawo
+# en: 9d597493304aed540ed1f806581a50f570082497
+solid-look-from-above = Widok z góry
+# en: 8704d0ad6894c3283aeea27477be3e5bfb0868e4
+solid-look-from-front = Widok z przodu
+# en: 242cb352c019dfbd6ca9ae01e6f089f6d13e54f2
+solid-reset-view = Przywróć widok
+# en: cc68ebe643f85c96f5462addce3008c2bdd34f05
+solid-perspective = Perspektywa
+# en: 7db82f74092fc3160e6bc0d9e9bd4849c5c06c0f
+solid-floor = Podłoga
+# en: c38f16def27e0cdb199ff2c2bfc9a9d7cfce8a70
+solid-spin-when-presented = Obracaj w prezentacji
+# en: b606d0537acf2aa7ab3796e8930a194e06246324
+solid-move-across-floor = Przesuń zaznaczone bryły
+# en: e63abbf16141d8372df740c2c2fbbfe2af0199c6
+solid-grow-or-shrink = Powiększ lub pomniejsz zaznaczone bryły
+# en: b7e9586ddd311c70a440880709b23b5f2eb52ace
+solid-show-label = Pokaż etykietę
+# en: 8981a907207e6831555a62cf81d7213145831d83
+solid-turn-solid = Obróć zaznaczone bryły
+# en: d9ac1c69e8fe50fcb3542a8de34a5da78348696d
+solid-nothing-to-paste = Nie ma tu nic do wklejenia: skopiuj bryły z modelu.
+# en: b3c82845a309ae5e0f47745396bfec50dcca8e50
+solid-stl-for-printing = STL, do druku 3D
+# en: 964550d5c4dd110634b5ab736b96299e5b4e5332
+solid-obj-for-3d-programs = OBJ, do programów 3D
+# en: 4302de6ea128340a7d0c337c408796fa871f48ae
+solid-tpl-desk = Biurko z lampą
+# en: 27437f9b4c4042dd5de7272c7f19898f0e2a9792
+solid-tpl-desk-blurb = Blat na czterech nogach, lampa, kubek i notes.
+# en: c850ef1fbbbeb45a1225c9c17b5bfc7ee3e210f9
+solid-tpl-house = Mały dom
+# en: 3a2f7af255d8abf743b0fb1a7cf833822f481c80
+solid-tpl-house-blurb = Ściany, dach w kształcie ostrosłupa, drzwi, okna, komin i drzewo.
+# en: d9a600dec3941b931f5f7d8732eae64a2072f959
+solid-tpl-snowman = Bałwan
+# en: 961e9318ac636afb31267a6b0e05d2fecf31ab8d
+solid-tpl-snowman-blurb = Trzy kule jedna na drugiej, stożek zamiast nosa, kapelusz i pierścień zamiast szalika.
+# en: a4411b4945d2ea48d628d9abfd0b68203ff9b44e
+solid-tpl-stairs = Schody na podest
+# en: 55e8c8b2d084b7e8326c4152136f36fca4fc4fce
+solid-tpl-stairs-blurb = Cztery stopnie w górę na podest, ze słupkami.
+# en: ca792f4c8ecc54f71f2a33dcc33d2960cf4d2653
+solid-tpl-bracket = Wspornik półki
+# en: e08ff9e72a6b49f0b0201cd974391d789f11e23d
+solid-tpl-bracket-blurb = Ramię, płytka ścienna i zastrzał w milimetrach, gotowe do pobrania jako STL.
+# en: 265bc03bad41aeadf539d5ff9725ab1d3cb97b6f
+solid-tpl-water = Cząsteczka wody
+# en: 77c93bd82b94276d5064d76fe2276e58966cc8dd
+solid-tpl-water-blurb = Tlen i dwa wodory widziane z boku, bez podłogi.

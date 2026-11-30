@@ -72,7 +72,7 @@ Write ordinary Markdown: `#` headings, paragraphs, `- ` and `1. ` lists nested b
 - Words to read or print: `write`. Notes in a tree: `outline`. Something to present: `deck`. A poster, a zine, badges: `deck` with a `format`.
 - Ideas branching from one topic: `diagram` `mind`. People and reporting lines: `org`. A process with handoffs: `lanes`. Dates along a line: `timeline`. Overlaps: `venn`. Who sits where: `seating`. What talks to what: `net`.
 - Days and times: `cal`; tasks over weeks: `cal` with `view: gantt`. Places in order: `trip`. Things to tick off: `- [ ]` tasks in `write` or `outline`.
-- Anything else visual: `draw`; moving: `anim`.
+- Anything else visual: `draw`; moving: `anim`; in 3D, or to print: `solid`.
 
 ## Words
 
@@ -153,6 +153,14 @@ Pixel art: `grid: 16` (or 8, 32, 64) in the head, then a line per row and a lett
 {{tpl:draw:heart}}
 
 {{templates:draw}} {{exports:draw}}
+
+### solid: a model in 3D
+
+A table `Shape | At | Size | Turn | Style | Label`, a row per solid. Shapes: `box`, `sphere`, `cylinder`, `cone`, `pyramid`, `wedge`, `torus`. At is `x,y,z` of the middle of the solid's bottom, z up (a solid on the floor has z 0; one on another has the other's top); Size is width, depth, height; Turn is degrees about the vertical (`45`), or `x,y,z`; Style is a color (`red orange yellow green blue purple gray white`), and `tag` to draw the solid's label over it. The head: `view: 35 25` (degrees round the model and above it), `perspective: yes`, `floor: no`, `grid: 0.5` (the floor's step and the snap), `spin: yes` (it turns when presented), `alt:`. The picture always fits.
+
+{{tpl:solid:desk}}
+
+{{templates:solid}} {{exports:solid}}
 
 ### diagram: a diagram drawn from a few lines
 

@@ -57,7 +57,7 @@ const kindIs = (k: string) => (d: Doc) => d.head.kind === k && items(d) >= 2;
 /** A fence holding another app's document, by the apps it may be: a document inside this one, drawn there by its own app. */
 const fenced = (d: Doc, langs: string[]) => any(d, (b) => b.k === 'fence' && langs.includes(b.lang));
 /** The apps whose documents are pictures: drawn, laid out, mapped or set on days. */
-const PICTURES = ['draw', 'diagram', 'trip', 'cal', 'graph'];
+const PICTURES = ['draw', 'diagram', 'trip', 'cal', 'graph', 'solid'];
 
 /** Every app's shapes, the one it is most often asked for first. */
 export const SHAPES: Record<string, Shape[]> = {
@@ -167,6 +167,13 @@ export const SHAPES: Record<string, Shape[]> = {
     { id: 'seating', name: 'a seating chart', for: 'who sits where: kind: seating, - Table: Ann, Bob', has: kindIs('seating') },
     { id: 'net', name: 'a network', for: 'what talks to what: kind: net, ~ A -> B: label', has: (d) => d.head.kind === 'net' && any(d, (b) => b.k === 'edge') },
     { id: 'dotted', name: 'a dotted line', for: 'a tie outside the tree: ~ Ben -- Eve: advises', has: (d) => !!d.head.kind && d.head.kind !== 'net' && any(d, (b) => b.k === 'edge') },
+  ],
+  solid: [
+    { id: 'blocks', name: 'boxes', for: 'a model of blocks: box rows, At x,y,z and Size width,depth,height', has: (d) => kinds(d).has('box') },
+    { id: 'round', name: 'round solids', for: 'a ball, a can, a cone: sphere, cylinder and cone rows', has: (d) => ['sphere', 'cylinder', 'cone'].some((k) => kinds(d).has(k)) },
+    { id: 'stacked', name: 'one solid on another', for: 'its At z the other one’s top', has: (d) => tables(d)[0]?.rows.some((r) => Number((r[1] ?? '').split(',')[2]) > 0) ?? false },
+    { id: 'turned', name: 'a turned solid', for: 'degrees about the vertical: 45 in Turn', has: (d) => tables(d)[0]?.rows.some((r) => !!(r[3] ?? '').trim()) ?? false },
+    { id: 'camera', name: 'the camera', for: 'where it is seen from: view: 20 15 in the head', has: (d) => !!d.head.view || !!d.head.perspective },
   ],
   anim: [
     { id: 'motion', name: 'a shape that moves', for: 'a drawing’s table, then Shape | Keys: frame,dx,dy,depth,size,spin', has: (d) => tables(d).length >= 2 },

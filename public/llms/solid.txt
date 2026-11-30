@@ -1,0 +1,28 @@
+# 3D Builder (`solid`), Tiny Little Office
+
+Build in 3D from boxes, spheres, cylinders and cones: turn it round, put it on a slide, or download it to print. A document is a link: https://tinylittleoffice.com/solid/#doc=<percent-encoded TLO>
+
+A table `Shape | At | Size | Turn | Style | Label`, a row per solid. Shapes: `box`, `sphere`, `cylinder`, `cone`, `pyramid`, `wedge`, `torus`. At is `x,y,z` of the middle of the solid's bottom, z up (a solid on the floor has z 0; one on another has the other's top); Size is width, depth, height; Turn is degrees about the vertical (`45`), or `x,y,z`; Style is a color (`red orange yellow green blue purple gray white`), and `tag` to draw the solid's label over it. The head: `view: 35 25` (degrees round the model and above it), `perspective: yes`, `floor: no`, `grid: 0.5` (the floor's step and the snap), `spin: yes` (it turns when presented), `alt:`. The picture always fits.
+
+Templates: A desk with a lamp, A small house, A snowman, Stairs to a landing, A shelf bracket, A water molecule. Its own files: `.svg`, `.stl`, `.obj`.
+
+## Shapes
+
+- `blocks` boxes, a model of blocks: box rows, At x,y,z and Size width,depth,height
+- `round` round solids, a ball, a can, a cone: sphere, cylinder and cone rows
+- `stacked` one solid on another, its At z the other one’s top
+- `turned` a turned solid, degrees about the vertical: 45 in Turn
+- `camera` the camera, where it is seen from: view: 20 15 in the head
+
+## Example: boxes
+
+```
+Shape | At | Size | Turn | Style | Label
+--- | --- | --- | --- | --- | ---
+box | -27.5,0,5 | 5,20,55 |  | blue | Wall plate
+wedge | -15,0,5 | 20,20,20 | 90 | blue | Brace
+```
+
+As a link: <https://tinylittleoffice.com/solid/#doc=Shape+%7C+At+%7C+Size+%7C+Turn+%7C+Style+%7C+Label%0A---+%7C+---+%7C+---+%7C+---+%7C+---+%7C+---%0Abox+%7C+-27.5%2C0%2C5+%7C+5%2C20%2C55+%7C++%7C+blue+%7C+Wall+plate%0Awedge+%7C+-15%2C0%2C5+%7C+20%2C20%2C20+%7C+90+%7C+blue+%7C+Brace>
+
+Every shape as a document, a link and JSON: https://tinylittleoffice.com/examples/solid.json. The whole description: https://tinylittleoffice.com/llms-full.txt

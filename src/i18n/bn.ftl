@@ -3716,3 +3716,166 @@ graph-damped-wave-blurb = মূলবিন্দুতে ছেদ করা 
 graph-hike-profile = হাইকের উচ্চতা
 # en: ded320f056884c7f08f3fb5c247e17897fd09cff
 graph-hike-profile-blurb = দূরত্বের সাথে উচ্চতা ভরাট বক্ররেখায়, চূড়ায় তারা, সাথে একটি তীর আর একটি নোট।
+
+## the 3D Builder
+
+# en: f8f6f0eba31a194491dde49168c86a9f1d698e24
+common-3d-builder = 3D বিল্ডার
+# en: 1d06a0d76f000e6edd18de492383983feefced4e
+solid-model = মডেল
+# en: 23bf6283c6b00db89e28ed239d7285f525e708ba
+solid-blurb = বাক্স, গোলক, সিলিন্ডার আর শঙ্কু দিয়ে 3D-তে বানান: ঘুরিয়ে দেখুন, স্লাইডে বসান, বা প্রিন্ট করতে ডাউনলোড করুন।
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+solid-color = রং
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+solid-view = ভিউ
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+solid-arrange = সাজান
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+solid-show = দেখান
+# en: 70d15fd4980a406cd9662fc719775152017a684c
+solid-size-and-place = আকার ও অবস্থান
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+solid-label = লেবেল
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+solid-where = কোথায়
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+solid-size = আকার
+# en: a58ddf50c5ea5c03802da919dd5953bbf82ebd74
+solid-width = প্রস্থ
+# en: df0e298e356261439795d0d435ce0ce576604c65
+solid-depth = গভীরতা
+# en: 3f608b4935ead643d43b2642dc4ec863d170aa1d
+solid-height = উচ্চতা
+# en: eccb3de65a029a474883a691fe35a603aebceff1
+solid-turn-degrees = ঘোরানো, ডিগ্রিতে
+# en: 239ca5767afac9641593464ce02bc454d6ac07a9
+solid-shape-box-cap = বাক্স
+# en: 0446c388357cab81d46e66a31d5d9027ad43b6b3
+solid-shape-sphere-cap = গোলক
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+solid-shape-cylinder-cap = সিলিন্ডার
+# en: 90bd7b949241349cf7be92ea54e98d6eb282106f
+solid-shape-cone-cap = শঙ্কু
+# en: 38d1f195f5e8773874200e74a28ab6c7fd257580
+solid-shape-pyramid-cap = পিরামিড
+# en: 3f43a7562d8ad575b438bc851af5501162ad1355
+solid-shape-wedge-cap = কীলক
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+solid-shape-torus-cap = রিং
+# en: c7d8a6d722a1ec9a16fae165177c418d4fd63175
+solid-shape-box = বাক্স
+# en: f29544086ea860cead72e52b2bdef700f87656ed
+solid-shape-sphere = গোলক
+# en: 24a1ee580226194f3d83936e5f5b569d2f9c3edf
+solid-shape-cylinder = সিলিন্ডার
+# en: be60dc73b521441d68ed9e6f23e3b28cf3c17920
+solid-shape-cone = শঙ্কু
+# en: 94da2f4c97cd7580d04059b630347e1cfcd0b51d
+solid-shape-pyramid = পিরামিড
+# en: fdf3115b607a6c6c6be0e476dbc3eff195b287d0
+solid-shape-wedge = কীলক
+# en: 5c7d283db5846bba7f892a55ece205a74d7cfd98
+solid-shape-torus = রিং
+# en: 78988010b890ce6f4d2136481f392787ec6d6106
+solid-color-red = লাল
+# en: ef0ebbb77298e1fbd81f756a4efc35b977c93dae
+solid-color-orange = কমলা
+# en: 96de5543d183d7de52ac5fa21c46fc811f673f89
+solid-color-yellow = হলুদ
+# en: bc74f4f071a5a33f00ab88a6d6385b5e6638b86c
+solid-color-green = সবুজ
+# en: 4c9a82ce72ca2519f38d0af0abbb4cecb9fceca9
+solid-color-blue = নীল
+# en: afaed75406bd414820cea4a5119f90c259c05755
+solid-color-purple = বেগুনি
+# en: 61e2f51ca8bab57ee8ea8bf4e59be45caf1b4dd9
+solid-color-gray = ধূসর
+# en: 528cef87d0bfb947548ab94679d1e5765f19089a
+solid-color-white = সাদা
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+solid-color-plain = সাধারণ
+# same
+# en: e8cd22beeb823428e7e0ae83fc7e3656b6bafc6f
+solid-colored-thing = { $color } { $thing }
+# en: c2d11a74d4620eabde1a946804c7eb037614b85b
+solid-on-the-floor = { $thing }, মেঝেতে
+# en: 9a26cff0fcf30d9c3b667e5935a14bec0284264b
+solid-on-top-of = { $thing }, { $other }-এর ওপরে
+# en: 6bad05972d57d26495adcaf87f193f9878ef0971
+solid-empty-model = একটি খালি মডেল।
+# en: 9feac15b3d9111fff0458ee52e0ad753035a6f68
+solid-model-of = { $things }-এর একটি মডেল।
+# en: b71dbf7fee3712ed110f8e1777752ffef30ec384
+solid-model-of-n = { $n ->
+        [one] একটি বস্তুর মডেল।
+       *[other] { $n }টি বস্তুর মডেল।
+    }
+# en: f6a623dfba4b963d58831387f5177381c1814016
+solid-n-chosen = { $n ->
+        [one] একটি বস্তু বাছাই করা হয়েছে।
+       *[other] { $n }টি বস্তু বাছাই করা হয়েছে।
+    }
+# en: 5238933d8da41985024a52546cf7447dd94be22c
+solid-n-chosen-hint = { $n ->
+        [one] একটি বস্তু বাছাই করা হয়েছে: টেনে সরান, বা তুলতে Alt+টানুন; অ্যারো এটিকে সরায়, Enter এর আকার দেখায়।
+       *[other] { $n }টি বস্তু বাছাই করা হয়েছে: টেনে সরান, বা তুলতে Alt+টানুন; অ্যারো এগুলোকে সরায়।
+    }
+# en: 1b6dcc16c0e28d8401709b434636fb32d8288f3f
+solid-hint = ভিউ ঘোরাতে ফাঁকা জায়গা টানুন; বাছাই করতে কোনো বস্তুতে ট্যাপ করুন; “যোগ করুন” থেকে বা B, S, Y, C, P, W বা O দিয়ে একটি যোগ করুন।
+# en: 2b47b9491779da87943a2555e7b9e345bb42b59f
+solid-canvas-label = 3D মডেল। ভিউ ঘোরাতে টানুন, বাছাই করতে কোনো বস্তুতে ট্যাপ করুন, অ্যারো এটিকে সরায়, Q ও E ভিউ ঘোরায়।
+# en: 0c7351501d82bf4042b77ae5b93b3cac36aa2f2c
+solid-turn-view-left = ভিউ বাঁয়ে ঘোরান
+# en: eca3cd943f15f780639db63ad3e10ad7aee94ec8
+solid-turn-view-right = ভিউ ডানে ঘোরান
+# en: 9d597493304aed540ed1f806581a50f570082497
+solid-look-from-above = উপর থেকে দৃশ্য
+# en: 8704d0ad6894c3283aeea27477be3e5bfb0868e4
+solid-look-from-front = সামনে থেকে দৃশ্য
+# en: 242cb352c019dfbd6ca9ae01e6f089f6d13e54f2
+solid-reset-view = ভিউ রিসেট করুন
+# en: cc68ebe643f85c96f5462addce3008c2bdd34f05
+solid-perspective = পার্সপেক্টিভ
+# en: 7db82f74092fc3160e6bc0d9e9bd4849c5c06c0f
+solid-floor = মেঝে
+# en: c38f16def27e0cdb199ff2c2bfc9a9d7cfce8a70
+solid-spin-when-presented = প্রেজেন্ট করার সময় ঘোরান
+# en: b606d0537acf2aa7ab3796e8930a194e06246324
+solid-move-across-floor = বাছাই করা বস্তু সরান
+# en: e63abbf16141d8372df740c2c2fbbfe2af0199c6
+solid-grow-or-shrink = বাছাই করা বস্তু বড় বা ছোট করুন
+# en: b7e9586ddd311c70a440880709b23b5f2eb52ace
+solid-show-label = লেবেল দেখান
+# en: 8981a907207e6831555a62cf81d7213145831d83
+solid-turn-solid = বাছাই করা বস্তু ঘোরান
+# en: d9ac1c69e8fe50fcb3542a8de34a5da78348696d
+solid-nothing-to-paste = এখানে পেস্ট করার কিছু নেই: কোনো মডেল থেকে বস্তু কপি করুন।
+# en: b3c82845a309ae5e0f47745396bfec50dcca8e50
+solid-stl-for-printing = STL, 3D প্রিন্টিংয়ের জন্য
+# en: 964550d5c4dd110634b5ab736b96299e5b4e5332
+solid-obj-for-3d-programs = OBJ, 3D প্রোগ্রামের জন্য
+# en: 4302de6ea128340a7d0c337c408796fa871f48ae
+solid-tpl-desk = ল্যাম্পসহ একটি ডেস্ক
+# en: 27437f9b4c4042dd5de7272c7f19898f0e2a9792
+solid-tpl-desk-blurb = চার পায়ার ওপর একটি টপ, একটি ল্যাম্প, একটি মগ আর একটি নোটবুক।
+# en: c850ef1fbbbeb45a1225c9c17b5bfc7ee3e210f9
+solid-tpl-house = একটি ছোট বাড়ি
+# en: 3a2f7af255d8abf743b0fb1a7cf833822f481c80
+solid-tpl-house-blurb = দেয়াল, পিরামিড আকারের ছাদ, দরজা, জানালা, চিমনি আর একটি গাছ।
+# en: d9a600dec3941b931f5f7d8732eae64a2072f959
+solid-tpl-snowman = একটি স্নোম্যান
+# en: 961e9318ac636afb31267a6b0e05d2fecf31ab8d
+solid-tpl-snowman-blurb = একটির ওপর একটি রাখা তিনটি গোলক, নাকের জন্য একটি শঙ্কু, একটি টুপি আর মাফলারের জন্য একটি রিং।
+# en: a4411b4945d2ea48d628d9abfd0b68203ff9b44e
+solid-tpl-stairs = ল্যান্ডিং পর্যন্ত সিঁড়ি
+# en: 55e8c8b2d084b7e8326c4152136f36fca4fc4fce
+solid-tpl-stairs-blurb = ল্যান্ডিং পর্যন্ত চারটি ধাপ, খুঁটিসহ।
+# en: ca792f4c8ecc54f71f2a33dcc33d2960cf4d2653
+solid-tpl-bracket = তাকের ব্র্যাকেট
+# en: e08ff9e72a6b49f0b0201cd974391d789f11e23d
+solid-tpl-bracket-blurb = একটি বাহু, একটি দেয়াল প্লেট আর একটি ঠেকনা, মিলিমিটারে, STL হিসেবে ডাউনলোডের জন্য তৈরি।
+# en: 265bc03bad41aeadf539d5ff9725ab1d3cb97b6f
+solid-tpl-water = একটি পানির অণু
+# en: 77c93bd82b94276d5064d76fe2276e58966cc8dd
+solid-tpl-water-blurb = অক্সিজেন আর দুটি হাইড্রোজেন, পাশ থেকে দেখা, মেঝে ছাড়া।
