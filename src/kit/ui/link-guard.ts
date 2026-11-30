@@ -135,7 +135,9 @@ export function installLinkGuard(root: Document = document) {
     const a = e.composedPath().find((n): n is Element => n instanceof Element && n.localName === 'a' && !!hrefOf(n));
     if (!a || a.closest('.to-link-guard')) return;
     // In words being written a click puts the caret in the link (the bubble shows where it goes); Mod+click follows it.
-    if (a.closest('[contenteditable="true"]') && !(e.metaKey || e.ctrlKey) && e.type === 'click') return void e.preventDefault();
+    // The nearest contenteditable decides: a link in something placed among the words (contenteditable="false": a
+    // table's Link column, a card) is no word being written, and is asked about like any other.
+    if (a.closest('[contenteditable]')?.getAttribute('contenteditable') === 'true' && !(e.metaKey || e.ctrlKey) && e.type === 'click') return void e.preventDefault();
     // The chrome's own link, to where the code says, is the site speaking, not a document: it opens as it is.
     if (a.hasAttribute('data-to-chrome') && CHROME.includes(new URL(hrefOf(a), location.href).origin)) return;
     // A download the page is saving is not a link out.

@@ -6,10 +6,10 @@
  */
 import { chartData, chartPage, type ChartData } from '../../kit/draw/chart.ts';
 import { csv, csvSeparator } from '../../kit/file/csv.ts';
-import { INK, LINE, MONO, MUTED, SHADE, clip, monoWidth, r as px2, rect, text, textWidth, xml } from '../../kit/draw/draw.ts';
+import { ACCENT, INK, LINE, MONO, MUTED, SHADE, clip, monoWidth, r as px2, rect, text, textWidth, wrapText, xml } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { sheetHeadings } from '../../kit/file/xlsx.ts';
-import { formatCell, parse, parseInline, plainText, type CellValue, type Doc } from '../../doc/index.ts';
+import { cellLink, formatCell, parse, parseInline, plainText, type CellValue, type Doc } from '../../doc/index.ts';
 import type { Page } from '../../kit/core/app.ts';
 import { currencyAt, readSheet, type SheetView } from './model.ts';
 
@@ -64,9 +64,15 @@ export const chartOf = (v: SheetView, w = 720, h = 440): Page | null => (v.table
 
 /**
  * The table as a picture: the headline large above it if there is one, the names over the columns, if
- * any, shaded, then the rows. `upTo` of its filled cells have their contents, in reading order.
+ * any, shaded, then the rows. `upTo` of its filled cells have their contents, in reading order. A Link
+ * column's address is a link (an SVG <a>, asked about by the link guard like any other), in the accent.
+ *
+ * Alone (the Spreadsheet's page, a card) a column is at most 240 wide and a cell one line, cut short. Placed
+ * in a text `fit` wide (the Word Processor's page), the columns take the room they need up to that width, the
+ * widest given up first, and a cell too long for its column wraps onto more lines rather than being cut
+ * (Paul, 2026-11-30: "They truncate oddly").
  */
-export function tablePage(v: SheetView, upTo = Infinity): Page {
+export function tablePage(v: SheetView, upTo = Infinity, fit = 0): Page {
   const head = headings(v);
   const rows = lines(v);
   const big = v.big;
@@ -74,7 +80,10 @@ export function tablePage(v: SheetView, upTo = Infinity): Page {
   if (!rows.length) return { w: 480, h: 120, svg: text(240, 66, t('sheet-empty-sheet'), { px: 16, fill: MUTED, anchor: 'middle' }), alt: t('sheet-empty-sheet') };
   const PX = 15;
   const H = 30;
-  const widths = Array.from({ length: rows[0].length }, (_, c) => Math.min(240, Math.max(64, ...rows.map((row) => textWidth(row[c], PX) + 24))));
+  /** A line's height in a wrapped cell: a one-line row is H tall, each line more adds this. */
+  const LH = 20;
+  const natural = Array.from({ length: rows[0].length }, (_, c) => Math.max(64, ...rows.map((row) => textWidth(row[c], PX) + 24)));
+  const widths = fit ? fitWidths(natural, fit - 48) : natural.map((x) => Math.min(240, x));
   const w = Math.max(
     widths.reduce((a, b) => a + b, 0),
     big ? textWidth(big.value, 40, true) + 24 : 0,
@@ -82,24 +91,56 @@ export function tablePage(v: SheetView, upTo = Infinity): Page {
   let svg = '';
   if (big) svg += text(24, 52, clip(big.value, w, 40, true), { px: 40, bold: true }) + text(24, 76, clip(big.label, w, 14), { px: 14, fill: MUTED });
   let filled = 0;
+  let y = top;
   rows.forEach((row, i) => {
-    let at = 24;
     const names = !!head && i === 0;
     const r = i - (head ? 1 : 0);
+    const raws = row.map((_, c) => (names ? '' : (v.table.rows[r]?.[c] ?? '')));
+    const rich = (c: number) => v.cols[c]?.type === 'rich' && raws[c] !== '' && !raws[c].startsWith('=');
+    // Placed in a text, a cell's words wrap to its column; alone, they are one line.
+    const wrapped = row.map((cell, c) => (fit && !rich(c) && cell !== '' ? wrapText(cell, widths[c] - 20, PX, names) : [cell]));
+    const h = H + LH * (Math.max(...wrapped.map((x) => x.length)) - 1);
+    let at = 24;
     row.forEach((cell, c) => {
       const num = !names && typeof v.values[r]?.[c] === 'number';
-      svg += rect(at, top + i * H, widths[c], H, names ? SHADE : 'none', `stroke="${LINE}"`);
-      const raw = names ? '' : (v.table.rows[r]?.[c] ?? '');
-      const rich = v.cols[c]?.type === 'rich' && raw !== '' && !raw.startsWith('=');
-      if (cell !== '' && (names || filled++ < upTo))
-        svg += rich
-          ? richText(at + 12, top + i * H + 20, raw, widths[c] - 20, PX)
-          : text(num ? at + widths[c] - 12 : at + 12, top + i * H + 20, clip(cell, widths[c] - 20, PX, names), { px: PX, bold: names, anchor: num ? 'end' : 'start' });
+      svg += rect(at, y, widths[c], h, names ? SHADE : 'none', `stroke="${LINE}"`);
+      if (cell !== '' && (names || filled++ < upTo)) {
+        const link = !names && v.cols[c]?.type === 'url' ? cellLink(v.values[r]?.[c]) : '';
+        const style = { px: PX, bold: names, anchor: num ? ('end' as const) : ('start' as const), ...(link ? { fill: ACCENT } : {}) };
+        const x = num ? at + widths[c] - 12 : at + 12;
+        const words = rich(c)
+          ? richText(at + 12, y + 20, raws[c], widths[c] - 20, PX)
+          : fit
+            ? wrapped[c].map((l, n) => text(x, y + 20 + n * LH, l, style)).join('')
+            : text(x, y + 20, clip(cell, widths[c] - 20, PX, names), style);
+        svg += link ? `<a href="${xml(link)}">${words.replace(/<text /g, '<text text-decoration="underline" ')}</a>` : words;
+      }
       at += widths[c];
     });
+    y += h;
   });
   const alt = (big ? `${big.label}: ${big.value}. ` : '') + rows.map((row) => row.filter(Boolean).join(', ')).join('; ');
-  return { w: w + 48, h: rows.length * H + top + 24, svg, alt };
+  return { w: w + 48, h: y + 24, svg, alt };
+}
+
+/**
+ * Columns' widths that fit `room`: each its natural width while they all fit, else the widest given up first,
+ * down to one cap they share (none under 64), so the narrow columns keep their words on one line.
+ */
+function fitWidths(natural: number[], room: number): number[] {
+  if (natural.reduce((a, b) => a + b, 0) <= room) return natural;
+  const sorted = [...natural].sort((a, b) => a - b);
+  let left = room;
+  let cap = 64;
+  for (let i = 0; i < sorted.length; i++) {
+    const share = left / (sorted.length - i);
+    if (sorted[i] > share) {
+      cap = Math.max(64, share);
+      break;
+    }
+    left -= sorted[i];
+  }
+  return natural.map((x) => Math.min(x, cap));
 }
 
 /** The columns a thumbnail of the grid holds at most: about six read at 96 pixels wide. */

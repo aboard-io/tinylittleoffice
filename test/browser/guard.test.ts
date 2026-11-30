@@ -70,6 +70,37 @@ test('a link in Write’s words asks first: the site large, the whole address; C
   }
 });
 
+test('a table’s Link column in Write’s words opens with a plain click, through the question: it is not a word being written', async () => {
+  const shell = await write('Links\n\nName | Link:url\n--- | ---\nSite | https://aboard.com\nEmail | mailto:paul@example.com\n');
+  await until(() => !!shell.querySelector('to-write-table a.wt-go'));
+  const [site, mail] = shell.querySelectorAll<HTMLAnchorElement>('to-write-table a.wt-go');
+  // It is inside the text's editable words, in the table placed among them.
+  expect(site.closest('[contenteditable="true"]')).not.toBeNull();
+  const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+  try {
+    site.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    let g = await guardOpen();
+    expect(g.querySelector('.lg-host')!.textContent).toBe('aboard.com');
+    g.querySelector<HTMLButtonElement>('.lg-go')!.click();
+    await until(guardShut);
+    expect(open).toHaveBeenCalledWith('https://aboard.com/', '_blank', 'noopener,noreferrer');
+    mail.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    g = await guardOpen();
+    expect(g.querySelector('.lg-host')!.textContent).toBe('paul@example.com');
+  } finally {
+    open.mockRestore();
+  }
+});
+
+test('the Display Link’s drawn table opens a Link column’s address with a click, through the question', async () => {
+  await mount(`#/v1/write/${encodeDoc('Name | Link:url\n--- | ---\nSite | https://aboard.com\n')}?d`);
+  await until(() => !!document.querySelector('.to-display-page svg a[href="https://aboard.com"]'));
+  const a = document.querySelector<SVGAElement>('.to-display-page svg a[href="https://aboard.com"]')!;
+  a.querySelector('text')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  const g = await guardOpen();
+  expect(g.querySelector('.lg-host')!.textContent).toBe('aboard.com');
+});
+
 test('Enter on a link goes through the same question; a link on this site, or a download, passes', async () => {
   const shell = await mount('');
   const out = document.createElement('a');

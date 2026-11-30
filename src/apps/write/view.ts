@@ -258,7 +258,7 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
     if (b.k === 'table') {
       const v = tableView(doc, doc.blocks.indexOf(b));
       if (!v) continue;
-      const page = tablePage(v);
+      const page = tablePage(v, Infinity, cw);
       const scale = Math.min(1, cw / page.w);
       const h = page.h * scale;
       bits.push({ h: h + 16, first: h + 16, svg: (y) => place(page, M, y, page.w * scale, h) });

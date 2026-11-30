@@ -435,3 +435,20 @@ test('the web page writes a Link column’s addresses as links, and words that a
   expect(html).toContain('<td><a href="mailto:paul@example.com">mailto:paul@example.com</a></td>');
   expect(html).toContain('<td>President</td>');
 });
+
+test('a table on the page links a Link column’s addresses and cuts no words short: a long cell wraps in the room the page has', () => {
+  const long = 'Aboard partners with you and your team to build big, complex platforms with AI.';
+  const doc = `**Paul Ford**\n\nName:name | Link:url\n--- | ---\nWhat it does | ${long}\nWork site | https://aboard.com\nEmail | mailto:paul@example.com\nNYT | https://www.nytimes.com/by/paul-ford\n`;
+  const svg = pages(doc)
+    .map((p) => p.svg)
+    .join('');
+  expect(svg).toContain('<a href="https://aboard.com">');
+  expect(svg).toContain('<a href="mailto:paul@example.com">');
+  expect(svg).toContain('<a href="https://www.nytimes.com/by/paul-ford">');
+  expect(svg).not.toContain('…');
+  // Every word of the long cell is drawn, over more than one line.
+  const drawn = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+  const lines = drawn.filter((l) => long.includes(l.trim()) && l.trim().length > 3);
+  expect(lines.length).toBeGreaterThan(1);
+  expect(lines.join(' ').replace(/\s+/g, ' ').trim()).toBe(long);
+});
