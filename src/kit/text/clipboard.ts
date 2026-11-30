@@ -19,12 +19,12 @@
  * of no app's is words where it cannot be shown. Words that look like
  * syntax stay words: the TLO writer escapes them.
  */
+import { innerApp } from '../draw/inner.ts';
 import { column, isAtomic, isText, linkable, linkTarget, normalRuns, parse, plainText, refFence, runLength, sliceRuns, write, type Block, type Column, type Run } from '../../doc/index.ts';
 import { lineEnd } from '../../doc/ops.ts';
-import { lookup } from '../core/app.ts';
 import { decodeDoc } from '../core/codec.ts';
 import { LINK_VERSION, parseHash, routeHash } from '../core/route.ts';
-import { LOCKED_LANG, lockedFence, lockedOf } from '../share/locked.ts';
+import { lockedFence, lockedOf } from '../share/locked.ts';
 import { MARKS, sayableBlock, sliceBlocks, type Sel, type Shape } from './textops.ts';
 
 /** The mark our own HTML carries. */
@@ -522,7 +522,8 @@ export function linkToFence(url: string): Block | null {
 const bulletsToItems = (text: string): string => text.replace(/^([ \t]*)[•◦▪▫‣⁃●○■□·–—][ \t ]+/gm, '$1- ');
 
 /** A fence of an app this editor can show (or a locked document): anything else in a fence is words. */
-const appFence = (b: Block) => b.k === 'fence' && (b.lang === LOCKED_LANG || !!lookup.appOf(b.lang));
+/** A document held in the words (kit/draw/inner.ts): a fence an app or a pseudo-app draws. */
+const appFence = (b: Block) => !!innerApp(b);
 
 /**
  * What is not words, as the words it holds, where the host cannot show it: a table as its rows (tab between the

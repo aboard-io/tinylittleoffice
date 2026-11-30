@@ -220,6 +220,12 @@ export const TIMED: { file: string; wait: string; n: number; why: string }[] = [
   },
   { file: 'test/browser/commands-keys.test.ts', wait: 'await tick(60);', n: 1, why: 'a key pressed may run a command or none: what ran is collected for a while, since none has no moment' },
   {
+    file: 'src/apps/graph/tests/editor.test.ts',
+    wait: 'await tick(150);',
+    n: 1,
+    why: 'Mod+C with no copy event after it (Safari sends none with nothing selected): the copy is done by hand once no event has come for a while (kit/ui/canvas-clip.ts CLIP_WAIT), and an absence has no moment to wait for',
+  },
+  {
     file: 'test/browser/complete.test.ts',
     wait: 'await tick(80);',
     n: 1,

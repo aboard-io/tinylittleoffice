@@ -14,17 +14,11 @@ import { apps } from '../src/kit/core/apps.ts';
 import { labelOf, registered, type Command } from '../src/kit/core/commands.ts';
 import '../src/kit/core/keys.ts';
 import '../src/kit/text/rows-commands.ts';
-import '../src/apps/write/commands.ts';
-import '../src/apps/outline/commands.ts';
-import '../src/apps/deck/commands.ts';
-import '../src/apps/sheet/commands.ts';
-import '../src/apps/calc/commands.ts';
-import '../src/apps/draw/commands.ts';
-import '../src/apps/diagram/commands.ts';
-import '../src/apps/anim/commands.ts';
-import '../src/apps/cal/commands.ts';
-import '../src/apps/trip/commands.ts';
 import { generate } from './generated.ts';
+
+// Each app's commands, through its definition (AppDef.commands), in the home page's order: an app added to the
+// registry is in the tables with nothing more here.
+for (const app of apps()) if (app.commands) await app.commands();
 import { makeSkill, skillOutputs } from './make-skill.ts';
 
 const at = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));

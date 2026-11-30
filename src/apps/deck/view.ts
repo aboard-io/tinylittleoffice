@@ -5,9 +5,10 @@
  * closing slide is a QR code of the deck's own link. The deck as a web page plays itself: one slide at a
  * time, with the transition the header names, by a fixed script the site's policy allows by hash.
  */
+import { innerPage } from '../../kit/draw/inner.ts';
 import { lookup, type Page } from '../../kit/core/app.ts';
 import { encodeDoc } from '../../kit/core/codec.ts';
-import { FAINT, FONT, INK, MONO, MUTED, PAPER, monoWidth, pageSvg, r, rect, textWidth, xml } from '../../kit/draw/draw.ts';
+import { FAINT, FONT, INK, MONO, PAPER, monoWidth, pageSvg, r, rect, textWidth, xml } from '../../kit/draw/draw.ts';
 import { glyphNamed, iconNamed } from '../../kit/draw/icons.ts';
 import { chosenLanguage, t } from '../../kit/core/i18n.ts';
 import { MOTION_JS } from '../../kit/draw/motion.ts';
@@ -191,29 +192,9 @@ export function place(p: Page, x: number, y: number, w: number, h: number): stri
 export function subPage(doc: Doc, s: Slide, upTo?: number, open = false, still = false, thumb = false, frame?: number): Page | null {
   const b = s.sub >= 0 ? doc.blocks[s.sub] : null;
   if (!b) return null;
-  if (b.k === 'fence' && b.lang) {
-    const def = lookup.appOf(b.lang);
-    // Presented, the document as far as it has built (its app's steps); else whole. A film's frame of its motion, where it asks for one.
-    if (def)
-      return def.view(b.body, {
-        small: true,
-        ...(still ? { still } : {}),
-        ...(thumb ? { thumb } : {}),
-        ...(upTo !== undefined && def.steps ? { upTo } : {}),
-        ...(open ? { open } : {}),
-        ...(frame !== undefined ? { frame } : {}),
-      })[0];
-    const lines = b.body
-      .split('\n')
-      .filter((l) => l.trim() && !/^---/.test(l))
-      .slice(0, 8);
-    return {
-      w: 480,
-      h: 40 + lines.length * 22,
-      svg: line(24, 28, t('common-app-document', { app: b.lang }), { px: 13, fill: MUTED }) + lines.map((l, i) => line(24, 56 + i * 22, l, { px: 14 })).join(''),
-      alt: t('common-app-document', { app: b.lang }),
-    };
-  }
+  // Presented, the document as far as it has built (its app's steps); else whole; a film's frame of its motion. As
+  // every host draws one (kit/draw/inner.ts), an app not here its first lines.
+  if (b.k === 'fence' && b.lang) return innerPage(b.lang, b.body, { still, thumb, open, upTo, frame });
   if (b.k === 'table') {
     const sheet = lookup.appOf('sheet');
     const chart = attr(b, 'chart');

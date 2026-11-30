@@ -1,6 +1,8 @@
 // The outline as a view of the document, and each command as the ops it produces: under node, no DOM. The
 // lines between items (their kinds and names as an item's attributes), joins as edges "~ A -> B: name",
 // documents as fences; loose words listified; the conversions a deck, a network and an org chart read.
+// The registry, which names an app on a card (outline/view.ts appName reads it through `lookup`).
+import '../../../kit/core/apps.ts';
 import { expect, test } from 'vitest';
 import { applyAll, evaluate, parse, write, type Doc, type Op } from '../../../doc/index.ts';
 import {
@@ -451,10 +453,14 @@ test('OPML, plain text and Markdown, and the page', () => {
   expect(built('md', '- A^[a note]\n  - B\n')).toBe('- A[1]\n  1. a note\n  - B\n');
   expect(built('opml', TREE)).toContain('<title>Launch</title>');
   expect(built('opml', '---\ntitle: Plan\n---\n' + TREE)).toContain('<title>Plan</title>');
-  // The page: every item's words, the kind of line before a named one, the notes and the joins under it; a document as a card.
+  // The page: every item's words, the kind of line before a named one, the notes and the joins under it; a document
+  // drawn by its own app where its item is (kit/draw/inner.ts), its app named beneath.
   const page = outlinePage(parse(DOC.replace('- Launch', '- **Launch**^[the plan]') + '\n```sheet {depth=1}\na | b\n--- | ---\n```\n'));
-  for (const w of ['Launch', 'Product', 'Pricing', 'Marketing', 'Ops', 'Support', '→ sets', '↔', '— part of', 'the plan', 'Connections', 'Pricing  → feeds  Marketing', 'Spreadsheet', 'a | b'])
+  for (const w of ['Launch', 'Product', 'Pricing', 'Marketing', 'Ops', 'Support', '→ sets', '↔', '— part of', 'the plan', 'Connections', 'Pricing  → feeds  Marketing', 'Spreadsheet'])
     expect(page.svg).toContain(w);
+  expect(page.svg).toMatch(/>a<\/text>[\s\S]*>b<\/text>/);
+  // Small (a thumbnail), it is a card: its app and its first line.
+  expect(outlinePage(parse('- A\n\n```sheet {depth=1}\na | b\n--- | ---\n```\n'), 720, true).svg).toContain('a | b');
   expect(page.svg).toContain('font-weight="600">Launch</tspan>');
   // Only the words made bold are drawn bold: a top-level item's plain words are not (#65).
   expect(outlinePage(parse('- Top\n  - Child\n')).svg).not.toMatch(/font-weight="600"[^>]*>(Top|Child)</);

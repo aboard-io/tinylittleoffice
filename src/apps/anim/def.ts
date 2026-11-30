@@ -4,7 +4,7 @@
  * view.ts; the editor editor.ts. Draw hands a drawing over as it is ("Animate this drawing").
  */
 import { Clapperboard } from 'lucide';
-import { apply, parse, write } from '../../doc/index.ts';
+import { parse } from '../../doc/index.ts';
 import { defineApp, isStill, type Doc } from '../../kit/core/app.ts';
 import { pageSvg, utf8 } from '../../kit/draw/draw.ts';
 import { encodeGif, type GifFrame } from '../../kit/file/gif.ts';
@@ -14,9 +14,6 @@ import { webmOf, webmReady, type WebmFrame } from '../../kit/file/webm.ts';
 import { drawingText, H, W } from '../draw/model.ts';
 import { frameOrder, gifLoop, readAnim } from './model.ts';
 import { altOf, animFrames, animPage, animToSvg, frameSvg } from './view.ts';
-
-export const titleOf = (doc: Doc): string => parse(doc).head.title ?? '';
-export const retitle = (doc: Doc, title: string): Doc => write(apply(parse(doc), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
 
 /** The animated GIF: every frame of a round drawn in the browser, each held 1/fps of a second, repeating as the motion says. */
 async function animGif(doc: Doc): Promise<Uint8Array> {
@@ -59,8 +56,6 @@ export default defineApp({
   blank: () => '',
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),
-  title: titleOf,
-  retitle,
   // Where nothing can move, one frame: a thumbnail the first moment (something is on the stage then), print, a
   // PDF or a PNG the resting one (where a once-through ends). Anywhere else the motion plays, on its own or placed
   // in another document (`small`), repeating as its loop says.

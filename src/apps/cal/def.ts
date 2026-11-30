@@ -4,8 +4,8 @@
  * editor.ts, the drawing and the files view.ts.
  */
 import { CalendarDays } from 'lucide';
-import { apply, parse, write, type Doc as Kernel, type TextNode } from '../../doc/index.ts';
-import { defineApp, type Doc } from '../../kit/core/app.ts';
+import { parse, type Doc as Kernel, type TextNode } from '../../doc/index.ts';
+import { defineApp } from '../../kit/core/app.ts';
 import { csvSeparator } from '../../kit/file/csv.ts';
 import { utf8 } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -39,9 +39,6 @@ function calText(doc: Kernel): TextNode[] {
   return out;
 }
 
-export const titleOf = (doc: Doc): string => parse(doc).head.title ?? '';
-export const retitle = (doc: Doc, title: string): Doc => write(apply(parse(doc), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
-
 export default defineApp({
   id: 'cal',
   get name() {
@@ -62,8 +59,6 @@ export default defineApp({
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),
   commands: () => import('./commands.ts'),
-  title: titleOf,
-  retitle,
   view: (doc, opts) => calPages(parse(doc), !!opts?.small),
   text: (doc) => calText(parse(doc)),
   exports: [

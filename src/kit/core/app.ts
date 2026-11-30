@@ -10,7 +10,7 @@
  */
 import type { IconNode } from 'lucide';
 import type { Command } from './commands.ts';
-import type { TextNode } from '../../doc/index.ts';
+import { apply, parse, write, type TextNode } from '../../doc/index.ts';
 
 /** A document: its TLO text. (The kernel's parse/write will sit at either end of this string.) */
 export type Doc = string;
@@ -202,5 +202,18 @@ export interface AppDef {
  */
 export const lookup: { appOf: (id: string) => AppDef | undefined } = { appOf: () => undefined };
 
-/** Type an app's definition; nothing else happens here (the registry is src/kit/core/apps.ts). */
-export const defineApp = (def: AppDef): AppDef => def;
+/** A document's own name, as most apps keep it: `title:` in its head ('' for none). */
+const headTitle = (doc: Doc): string => parse(doc).head.title ?? '';
+/** The document with this name in its head, on one line; an empty name takes it out. */
+const setHeadTitle = (doc: Doc, title: string): Doc => write(apply(parse(doc), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
+
+/** A definition as an app writes it: its name kept in the head (`title`, `retitle`) unless it says otherwise. */
+export type AppInput = Omit<AppDef, 'title' | 'retitle'> & Partial<Pick<AppDef, 'title' | 'retitle'>>;
+/** Type an app's definition, its name in the head where it does not say how it keeps one; nothing else happens here (the registry is src/kit/core/apps.ts). */
+// In place, not a copy: a definition's name, noun, group and blurb are getters that follow the language, and a
+// spread would read them once, in the language of the moment.
+export const defineApp = (def: AppInput): AppDef => {
+  def.title ??= headTitle;
+  def.retitle ??= setHeadTitle;
+  return def as AppDef;
+};

@@ -3465,3 +3465,252 @@ board-candidates-from-application-to-hire = 지원부터 채용까지의 후보�
 board-content-calendar = 콘텐츠 캘린더
 # en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
 board-pieces-from-idea-to-published = 아이디어부터 발행까지의 콘텐츠를 채널, 작성자, 날짜와 함께 봅니다.
+
+## the Graph Sketcher
+
+# en: aa2b023024c629a99cfd1e731f01b6ab45ff3eb9
+common-graph-sketcher = 그래프 스케치
+# en: 29a184b65cab57768dac7fd2bf422bc583ccc38a
+graph-graph = 그래프
+# en: da7adcf7006aefe0e4bcc843f143b316650b8c38
+graph-blurb = 손으로 그래프를 그리거나 숫자를 넣어 그려 보세요. 눈금이 저절로 맞춰지는 축과 점, 선, 곡선, 채우기, 라벨을 쓸 수 있습니다.
+# en: 96f4c6acb9205c006dcfd00358c6c64f772684ed
+graph-points-at = { $n ->
+       *[other] 점 { $n }개
+    }: { $at }
+# en: ada5c190d817ccc8b62d11a2fffb3e7a33d90e8e
+graph-line-through = { $at } 지점을 지나는 선
+# en: 6bb0c66e3faeb949fc5e9521a1d63bce2791aa05
+graph-curve-through = { $at } 지점을 지나는 곡선
+# en: ec76f329ef921cf9f59080ae14f79f4e715b8274
+graph-area-inside = { $at } 지점으로 둘러싸인 영역
+# en: 53e71747b181bbaa9da44c92a3060e8ac1c2e2c5
+graph-fit-of = 점 { $n }개의 추세선, { $equation }, r² = { $r2 }
+# en: 4a7c3de6cd5f26460e6044da97275e1b7e0e0191
+graph-fit-of-none = 추세선(점이 너무 적어 그릴 수 없음)
+# en: 64548a23c2e52de5b698903a17d49cf373e96911
+graph-text-at = { $at } 위치
+# en: 34928b3b6590ff43a47969c1978b3e8d788ad57a
+graph-from-to = { $min }부터 { $max }까지
+# en: 17cc076a1876f7ba71d0e8553d7b5c552a79d6bb
+graph-logarithmic = 로그
+# en: 4477c11436e3603ed40405e8e1aee247e8fbe8ab
+graph-a-graph-of = { $x }에 대한 { $y } 그래프입니다.
+# en: 9fb8c27ed6cd640bdbf9ff043db79e5ab6892852
+graph-showing = 표시된 요소: { $things }.
+# en: ce3be77c03c4e3699f0fd72a41b3ed4e3a5f892e
+graph-empty-graph = 빈 그래프입니다.
+# en: 8598222918d3c6e513d63060cf55e2971ded729a
+graph-select = 선택
+# en: a1b715f56c8eaa0da11921be5c57c91fd6f33262
+graph-select-hint = 요소를 탭해 선택하고 끌어서 옮기세요. 점을 끌면 그 점 위의 요소가 모두 함께 움직입니다.
+# en: f79a28423ed1ae0232efb54ad41227d0955084f3
+graph-point = 점
+# en: 2cb011f8f0ec83ce3db5a463eb0f4f700af403a7
+graph-point-hint = 탭해서 점을 찍으세요. 점은 격자와 이미 있는 점에 맞춰 붙습니다.
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line = 선
+# en: 1bb12300f127520984b850d068759e813ae1d746
+graph-line-hint = 직선의 점마다 탭한 다음 Enter를 누르세요. 한 점에서 다음 점으로 끌어도 됩니다.
+# en: 916f09aff8581def400950df77b1473df959cb52
+graph-curve = 곡선
+# en: 60849aa12b136858f98bebefffe3553950b205d4
+graph-curve-hint = 곡선이 지나갈 점마다 탭한 다음 Enter를 누르세요.
+# en: c62314b8ebe37e8045e9cb9b5e0bfc2990a42f8e
+graph-draw = 손으로 그리기
+# en: cfc55a58eea48f674aad5865658df5ca9dc38e23
+graph-draw-hint = 손으로 선을 그리세요. 몇 개의 점을 지나는 매끄러운 곡선으로 바뀝니다.
+# en: 7adb6736cf2c9ae017b128f98738ffbae0e58655
+graph-fill = 채우기
+# en: 924fb5a4f77120933e8d73c343ad8183f7f4829e
+graph-fill-hint = 채울 영역의 꼭짓점을 탭한 다음 Enter를 누르세요.
+# en: 7c223e513ef22cc035be95c6f951da45bc7ca588
+graph-text-hint = 글자를 넣을 곳을 탭하고 입력한 다음 Enter를 누르세요.
+# en: 383b562034b7b1adccbf8411c6382a2e871010ae
+graph-line-going = { $n ->
+       *[other] 지금까지 점 { $n }개. 다음 점을 탭하거나, 다 되면 Enter를 누르세요.
+    }
+# en: af3bf7c7b462dbba3bed03161f8a75ccd438d28d
+graph-fill-going = { $n ->
+       *[other] 지금까지 꼭짓점 { $n }개. 다음 꼭짓점을 탭하거나, 영역이 다 되면 Enter를 누르세요.
+    }
+# en: e95453f449cff877bb770f01b6c69c3bd6c1b5c9
+graph-n-chosen = { $n ->
+       *[other] 요소 { $n }개를 선택했습니다.
+    }
+# en: b3fc939b27937a99b1790d503c210d425c5dedaf
+graph-n-marks = { $n ->
+       *[other] 요소 { $n }개.
+    }
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+graph-color = 색상
+# en: 99a0efc6cfd85d8ff2732a6718140f822cb90472
+graph-style = 스타일
+# en: 4290a8030a7f070dc4f4687e2e974924ab63761b
+graph-markers = 마커
+# en: 46856bf70223eaada29f04362a03cca97f7cc822
+graph-marker-dot = 점
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+graph-marker-ring = 고리
+# en: 82810cb97184cf542141f811b63d90bc5de31d1b
+graph-marker-square = 사각형
+# en: 73d3ae245f3ce99d23886a01903eea13c1e58bba
+graph-marker-triangle = 삼각형
+# en: b3850e04b5cc10929206d2336efa79a041358d57
+graph-marker-diamond = 마름모
+# en: dbfe7362b2b881e1e5fb877d5c3a4872cad26c3a
+graph-marker-x = X자
+# en: 2d05d0f179ce47e1e637d115cb0c71e67b625762
+graph-marker-plus = 십자
+# en: 85a7de6e270547e88998d71994b1464d01295177
+graph-marker-star = 별
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+graph-size = 크기
+# en: c74fd9714e38b26dbf7f58d75f93cfc977a05ba6
+graph-small = 작게
+# en: d404968ea90b07f16774ce75c7978d6ff60962f2
+graph-medium = 중간
+# en: 738fd1d2452fc31a236c5ad511bfcc46b324365e
+graph-large = 크게
+# en: 69c0b81540bd6771fbae52b1e5922cfd40155633
+graph-weight = 굵기
+# en: 027f0b07b1e554f6336a2ee1c76925e8fa897f1a
+graph-thin = 가늘게
+# en: 8d4e4ef3ea5252ec5235e4b1dd463ae9c302422c
+graph-regular = 보통
+# en: 4318f26fa32f5f5e9dd53148b55fa75dbe7f0f2a
+graph-thick = 굵게
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line-style = 선
+# en: 2501c652921085b5ea5f2aade691b421f7b90740
+graph-straight = 직선
+# en: f8d6829ef01efc418c7805a2be2c0305fcf6f07d
+graph-curved = 곡선
+# en: d00635865cda7a6e1f65c03513c7d0ea79557061
+graph-solid = 실선
+# en: 7b0a09ba9cd87d5214cfe43bb3a9c318250bffc4
+graph-dashed = 파선
+# en: 14949230a35a3ade109a61fdd81af865d29ea1cd
+graph-dotted = 점선
+# en: 0cf604cb001bdc6112fda3affb0c7674d1c4481b
+graph-arrows = 화살표
+# en: a8877c31bf1baa8eb2c441c78b9010b32dfcae11
+graph-no-arrows = 화살표 없음
+# en: f6bea02b147e1caa97c8932b84cbdbeeee02b07d
+graph-arrow-at-end = 끝에 화살표
+# en: e437c9ffdfa7528a92d4477bd723a1e718069239
+graph-arrow-at-start = 시작에 화살표
+# en: 95731411074f15cfeb488ef727bd7ebb5aad7504
+graph-arrows-at-both-ends = 양쪽 끝에 화살표
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+graph-more = 더 보기
+# en: 0ca1bd99757329a9ecb45fd4d56a924456329201
+graph-show-points-on-line = 점 표시
+# en: 28b8251a5a5a54e595974e4fcb030a865682ab40
+graph-show-equation = 수식 표시
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+graph-label = 라벨
+# en: bc6ddf105538af6666d605bbc28bb1b41c1a3acb
+graph-label-right = 오른쪽에 라벨
+# en: db106aef9cd2adc10007b2062207c1fe1cf02f45
+graph-label-above = 위에 라벨
+# en: ed8a03897584a164a7a31b03afda8b9f3096178e
+graph-label-below = 아래에 라벨
+# en: 5abe0ba236ce44f6e6265719841ddf7441c13267
+graph-label-left = 왼쪽에 라벨
+# en: d75f36f88797a19683a1b68037a0b63ba522f4c3
+graph-axes = 축
+# en: 88af6d09750562b6fd7a3441fb83f460ab13ec3f
+graph-axes-and-titles = 축과 제목…
+# en: 311b7c952050bf6a2ea79deb8fea27d5425201cc
+graph-scale-to-fit = 자동 맞춤
+# en: 0ebbb479df869bd68e612644575f34473ce20bcb
+graph-scale-to-fit-hint = 두 축을 요소에 맞춰 눈금 단위로 조정합니다
+# en: a29f0256272e79ca91a1c4e608f09a6264397d12
+graph-scale = 눈금
+# en: 692806f41ffa5069faa8ca1d02903df97f39f4f5
+graph-log-x = 가로축 로그 눈금
+# en: d90d51801881ae1d96f36d88a14c0cc559690348
+graph-log-y = 세로축 로그 눈금
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+graph-show = 표시
+# en: 701c483f813cf119ec80b185a049bcfdc29f9161
+graph-grid = 격자
+# en: 6771a210ef09451a997d5a5f7b0ba76bd6010571
+graph-axes-through-zero = 0을 지나는 축
+# en: 8a9493447349d3f3fc546a55bee9d5b3ea45e5f0
+graph-hide-axes = 축 숨기기
+# en: f364135dee5513d928fef0f75fc4683a78943c53
+graph-snap-to-grid = 격자에 맞추기
+# en: 50dfd2a4108c82e99d49592ef7465bcb8036259d
+graph-plot-data = 데이터 그리기
+# en: 988d469951e5c80fdd531dd86c510c648053e4ac
+graph-plot-data-hint = 숫자를 붙여넣거나 입력하세요. 첫 열은 x, 계열마다 y 열 하나씩입니다
+# en: 551cb33de6b71d6c6cb2115061822be5cf282ade
+graph-connect-points = 계열마다 점을 선으로 잇기
+# en: 36d4b773518bffc64872b68f81d4007314d1042c
+graph-plot = 그리기
+# en: 0a29fe72024fcfa93d9580c33ea218f86506321f
+graph-no-numbers-found = 그래프로 그릴 숫자 행이 없습니다.
+# en: a1fce0d5d9499ffcaca49473fd449072da7efb95
+graph-nothing-to-paste = 붙여넣을 것이 없습니다. 그래프의 요소나 숫자 행을 복사하세요.
+# en: 086f3dfc3b8341b48e8a0c8bfce80a9388b837f8
+graph-best-fit-line = 추세선
+# en: 2d6e4951541e0a8b1ca9c7701e50e8bd5f06490a
+graph-best-fit-line-hint = 선택한 점들을 지나는 최소제곱 직선
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+graph-arrange = 배치
+# en: 1f65ed95fba62cd5b74b58c2ca9ba63448117160
+graph-bring-to-front = 맨 앞으로 가져오기
+# en: e259d4e19e695a41e2f10680f2e3f5693711382a
+graph-send-to-back = 맨 뒤로 보내기
+# en: 3596f2799d36895bcbea7331635310bcd9a832aa
+graph-take-back-point = 마지막 점 취소
+# en: 3716818ced974f594caee3ea5eec6bf303ff9bf9
+graph-canvas-label = 그래프. V는 선택, P는 점 찍기, L은 선, C는 곡선, D는 손으로 그리기, F는 채우기, T는 글자 쓰기입니다.
+# en: fdfcd20fe28fb3db80f8d6783695789a1453c75a
+graph-label-words = 라벨 텍스트
+# en: a334cc03b4bc6fcf9890a5547b3af1dc771c9d00
+graph-horizontal-axis = 가로축
+# en: 956bc3083f17ec61513f6298fc8885f9f4e5462c
+graph-vertical-axis = 세로축
+# en: 3f66052a107eaf9bae7cad0f61fb462f47ec2c47
+graph-from = 시작
+# en: ae79ea1e9c6391a9ed83a2e18a031b835feec0c9
+graph-to = 끝
+# en: dc416e1088e4bf094dfc9abe0210e0288f5a169e
+graph-step = 간격
+# en: 89a4a5fdbece4ecd2490fd9392c018fc6dd9524f
+graph-what-it-shows = 그래프 내용 설명
+# en: c7967d3e56cae1f36e9dd66634aa2502992ee7e2
+graph-axes-dialog-hint = 간격을 비워 두면 알맞은 값이 정해집니다. 범위를 지우면 요소에 맞춰집니다.
+# en: 6be0133049936d1d7c78c84adcecfe747fa3114e
+graph-points-csv = 점(CSV)
+# en: b55a9212dee882beeb5939ea081adf654eb1a48c
+graph-supply-and-demand = 수요와 공급
+# en: e5586cb6a67314fe12bf23837cef409c806f66ae
+graph-supply-and-demand-blurb = 균형점에서 만나는 두 선과 색칠된 초과 공급·초과 수요 영역.
+# en: 545e0ae29101998ce667a10319526b846c76df45
+graph-scatter-with-fit = 추세선이 있는 산점도
+# en: 42919f306229b24ba8cff621d0b2ac9fe970c260
+graph-scatter-with-fit-blurb = 공부 시간에 따른 시험 점수와, 그 점들을 지나는 최소제곱 직선 및 수식.
+# en: c02f2799ca92d2952678c1beaa53128c67878afa
+graph-sales-by-quarter = 분기별 매출
+# en: 00cf86d304b7a79e5b36e283b4a8202fa25e1742
+graph-sales-by-quarter-blurb = 2년간의 분기 매출을 해마다 선으로 이은 그래프.
+# en: 8af646bc328e896ece998603c24d9e2e8f11da5e
+graph-growth-on-log-axis = 로그 축의 성장
+# en: e9ced9df598de64b4356e17c986a3d10a64928f4
+graph-growth-on-log-axis-blurb = 로그 축에서 2배 성장과 10배 성장을 비교합니다. 꾸준한 성장은 직선으로 보입니다.
+# en: 8550b3bc081e3445523f56057f76d7c29a33b6e8
+graph-cooling-curve = 냉각 곡선
+# en: c185044ed958ddb8c205a04c04a81f75e38f2fca
+graph-cooling-curve-blurb = 커피 한 잔이 실온으로 식어 가는 곡선과, 마시기 좋은 순간 표시.
+# en: 724a8b82e19b5a9b8a8c011bcec73a5bc3631f07
+graph-damped-wave = 감쇠파
+# en: 773af0a58dcbb4b8eb0a1378bc9b0d3b34dae854
+graph-damped-wave-blurb = 원점에서 교차하는 축 위에서 0을 지나는 곡선과, 점점 줄어드는 포락선.
+# en: fbfedb149030b932500f11119442aefb7947c335
+graph-hike-profile = 등산 고도표
+# en: ded320f056884c7f08f3fb5c247e17897fd09cff
+graph-hike-profile-blurb = 거리에 따른 높이를 채운 곡선으로, 정상에는 별을 달고 화살표와 메모를 붙였습니다.
