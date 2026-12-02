@@ -51,9 +51,12 @@ function sheetTakesFiles(): boolean {
 /**
  * The link, and a picture of the document if the device will take one, to the share sheet: shared, dismissed, or
  * refused (the browser's NotAllowedError: the press it was asked in had passed, the link made first taking too long).
+ * No `text`: a sheet hands every target the same payload, and its Copy puts the text on the clipboard beside the link,
+ * which then cannot go into a location bar as it is. The title goes as `title` alone (a subject, the sheet's heading),
+ * and a chat app draws the rest from the link (its preview card, kit/share/card.ts).
  */
 export async function shareNative(title: string, url: string, png?: Uint8Array | null, file = 'document.png'): Promise<'shared' | 'dismissed' | 'refused'> {
-  const data: ShareData = { title, text: title, url };
+  const data: ShareData = { title, url };
   if (png && sheetTakesFiles()) {
     // Its name a slug ("garden-plan.png"): a title's "#", slashes and spaces are no file name a sheet need take.
     const picture = new File([png as BlobPart], file, { type: 'image/png' });

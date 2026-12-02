@@ -378,12 +378,10 @@ share-opens-deck-already-presenting = Открывает презентацию 
 share-post = Опубликовать
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = Опубликовать ссылку
-# en: ab26c1155cd70422f323c1ff1bdd9096dd29ac5d
-share-show-preview-of-first-page = Поделиться карточкой превью
-# en: 50ccd133d6a7d580600d4a4629ef1b6e075565c3
-share-picture-of-first-page-and = В приложениях и соцсетях показывать вместе со ссылкой название и снимок экрана вашего документа.
-# en: 2db940d9a9c77671b3944471a75eee9c8932a26a
-share-preview-kept-month = Эти данные будут храниться на наших серверах до одного месяца и будут видны любому.
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = Создать карточку превью
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = Мессенджеры и соцсети могут показывать ссылку как «карточку», а не как просто URL, но для этого название и снимок экрана нужно хранить на наших серверах до одного месяца, и их сможет увидеть любой, у кого есть ссылка.
 # en: f2e542b34859364c4b9096847da53aca98cddc7e
 share-about-link-previews = Подробнее: карточки превью
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489

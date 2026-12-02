@@ -360,12 +360,10 @@ share-opens-deck-already-presenting = डेक को पहले से प�
 share-post = पोस्ट करें
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = लिंक पोस्ट करें
-# en: ab26c1155cd70422f323c1ff1bdd9096dd29ac5d
-share-show-preview-of-first-page = प्रीव्यू कार्ड की तरह शेयर करें
-# en: 50ccd133d6a7d580600d4a4629ef1b6e075565c3
-share-picture-of-first-page-and = ऐप और सोशल नेटवर्क में लिंक के साथ आपके दस्तावेज़ का शीर्षक और एक स्क्रीनशॉट दिखाएँ।
-# en: 2db940d9a9c77671b3944471a75eee9c8932a26a
-share-preview-kept-month = यह डेटा हमारे सर्वर पर ज़्यादा से ज़्यादा एक महीने तक रहेगा, और इसे कोई भी देख सकेगा।
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = प्रीव्यू कार्ड बनाएँ
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = चैट ऐप और सोशल नेटवर्क लिंक को सादे URL की जगह एक “कार्ड” की तरह दिखा सकते हैं, लेकिन इसके लिए शीर्षक और एक स्क्रीनशॉट हमारे सर्वर पर ज़्यादा से ज़्यादा एक महीने तक रखना पड़ता है, और लिंक वाला कोई भी इसे देख सकेगा।
 # en: f2e542b34859364c4b9096847da53aca98cddc7e
 share-about-link-previews = प्रीव्यू कार्ड के बारे में
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489

@@ -373,12 +373,10 @@ share-opens-deck-already-presenting = Abre la presentación ya iniciada.
 share-post = Publicar
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = Publicar el enlace
-# en: ab26c1155cd70422f323c1ff1bdd9096dd29ac5d
-share-show-preview-of-first-page = Compartir como tarjeta de vista previa
-# en: 50ccd133d6a7d580600d4a4629ef1b6e075565c3
-share-picture-of-first-page-and = En apps y redes sociales, mostrar el título y una captura de tu documento junto con el enlace.
-# en: 2db940d9a9c77671b3944471a75eee9c8932a26a
-share-preview-kept-month = Estos datos se guardarán en nuestros servidores, visibles para cualquiera, durante un mes como máximo.
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = Generar tarjeta de vista previa
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = Las apps de chat y las redes sociales pueden mostrar los enlaces como una “tarjeta” en lugar de una URL simple, pero para eso hay que guardar el título y una captura en nuestros servidores, visibles para cualquiera que tenga el enlace, durante un mes como máximo.
 # en: f2e542b34859364c4b9096847da53aca98cddc7e
 share-about-link-previews = Acerca de las tarjetas de vista previa
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489

@@ -7,8 +7,8 @@
  * beside its name (kit/ui/info-tip.ts): Preview Mode (the Display Link, pages to read), Password (drawn by <to-privacy>,
  * renderProtect, handed in as `protect`: it seals the document itself), Short Link (the lifetimes under "Expire after";
  * made at the first press, then kept for that link and lifetime: it cannot be changed or recalled once made) and, with a
- * share sheet, Share as Preview Card (the networks' and the sheet's preview card, kit/share/card.ts); the networks'
- * compose boxes as their marks (through the link guard), Email and Embed, and without a share sheet Share as Preview
+ * share sheet, Generate Preview Card (the networks' and the sheet's preview card, kit/share/card.ts); the networks'
+ * compose boxes as their marks (through the link guard), Email and Embed, and without a share sheet Generate Preview
  * Card under them; a deck's show link; the short links kept here.
  *
  * It gets the document through properties (`app`, `doc`, `heading`, `locked`, `payloadLength`, and
@@ -319,7 +319,7 @@ export class ToShare extends LitElement {
   }
 
   /**
-   * Share as Preview Card: where a third party draws the link (the networks, and the share sheet), the preview card goes
+   * Generate Preview Card: where a third party draws the link (the networks, and the share sheet), the preview card goes
    * with it (kit/share/card.ts). With a share sheet it is one of the switches; without, it is the networks' alone, under
    * their buttons. A document with a password sends no card: the switch is there, off
    * and greyed.
@@ -332,7 +332,7 @@ export class ToShare extends LitElement {
           <input type="checkbox" role="switch" .checked=${this.preview && !this.locked} ?disabled=${this.locked} @change=${(e: Event) => this.setPreview((e.target as HTMLInputElement).checked)} />
           <span class="to-switch-words"><b>${t('share-show-preview-of-first-page')}</b></span>
         </label>
-        ${infoTip('to-tip-preview', t('share-about-link-previews'), html`<p>${t('share-picture-of-first-page-and')}</p><p>${t('share-preview-kept-month')}</p>`)}
+        ${infoTip('to-tip-preview', t('share-about-link-previews'), html`<p>${t('share-chat-apps-can-display-links')}</p>`)}
       </div>
     </div>`;
   }
@@ -400,7 +400,7 @@ export class ToShare extends LitElement {
 
   /**
    * What a way out other than a copy gives (a network, Email, the share sheet): the link as the switches make it
-   * (Preview Mode, Short Link) and, where a third party draws it (`card`) with Share as Preview Card on and no password,
+   * (Preview Mode, Short Link) and, where a third party draws it (`card`) with Generate Preview Card on and no password,
    * its preview card's id (drawn and posted once per link: kit/share/card.ts): in the path, /c/<id>, of a long link; as
    * ?c=<id> before the "#" of a short one, whose landing page says the card (tinier/tinier.ts). A card that could not be
    * made is said in a toast, and the link goes without it; a short link that could not be made throws.

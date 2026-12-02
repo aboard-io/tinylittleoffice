@@ -349,10 +349,10 @@ share-opens-deck-already-presenting = Li louvri prezantasyon an tou dwat nan mò
 share-post = Pibliye
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = Pibliye lyen an
-# en: 82584c3ce64f57a310db6846c65628266a88c44d
-share-show-preview-of-first-page = Montre yon apèsi premye paj la
-# en: ac1624e1fa626a4ba8b8ee419f0cf118d53fa480
-share-picture-of-first-page-and = Yon foto premye paj la ak tit la rete lizib sou sèvè nou an pandan yon mwa pou rezo a ka pran yo. Dokiman an li menm, non.
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = Fè yon kat apèsi
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = Aplikasyon chat ak rezo sosyal yo ka montre yon lyen tankou yon “kat” olye yon URL tou senp, men pou sa, fò nou kenbe tit la ak yon foto ekran sou sèvè nou yo, pou nenpòt moun ki gen lyen an ka wè yo, pandan jiska yon mwa.
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489
 share-shared-without-preview-reason = Pataje san apèsi: { $reason }
 # en: 4def5924266f682e91bcdff1e5ba510a20a36902

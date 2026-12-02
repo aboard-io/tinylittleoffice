@@ -50,7 +50,7 @@ address.
 - **Short links.** Only when a short link is made or opened; the service holds
   ciphertext it cannot read, whose key is in the short link's fragment, which browsers never send
   (tinier/tinier.ts).
-- **A preview.** Only when a person shares with a network from Share with "Show a preview of the first page" on:
+- **A preview.** Only when a person shares with a network from Share with "Generate Preview Card" on:
   a picture of the first page, the title and the first words go to the site's own \`/card\`, and the link
   shared carries the card's id in its path (\`/c/<id>\`, before the "#"): the one page the site's Worker serves, the
   app's page with the card's tags, which the shell moves to the app's own address as it opens. The card is kept

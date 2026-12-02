@@ -1,6 +1,6 @@
 /**
  * A preview card: what a link shared with a network previews with, made only when the person shares with one from the
- * Share dialog (Bluesky, Mastodon, X, LinkedIn or the device's share sheet) with 'Show a preview of the first page'
+ * Share dialog (Bluesky, Mastodon, X, LinkedIn or the device's share sheet) with 'Generate Preview Card'
  * on (Paul, 2026-10-11: "When we explicitly share with a social network from in the app, that's when we do this"). The
  * document's first page (or the page its app puts on a card: a sheet's chart, by ViewOpts.card) is drawn by its
  * app's own view() on the card's ground (kit/draw/card.ts) as a PNG of 1200 by 630, and posted with the title and the first words to the site's own /card (tinier/cards.ts, the site's Worker),

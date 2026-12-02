@@ -405,11 +405,10 @@ test('with the switch on (it is, unless turned off), Bluesky uploads one card of
   // On a computer the networks' alone, under their buttons.
   const toggle = d.querySelector<HTMLInputElement>('.to-share-post .to-share-preview input[role=switch]')!;
   expect(toggle.checked).toBe(true);
-  expect(d.querySelector('.to-share-preview')!.textContent).toContain('Share as Preview Card');
+  expect(d.querySelector('.to-share-preview')!.textContent).toContain('Generate Preview Card');
   const tip = d.querySelector('.to-share-preview .to-tip-btn')!;
   expect([...document.getElementById(tip.getAttribute('aria-describedby')!)!.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
-    'In apps and social networks, show the title and a screenshot of your document along with the link.',
-    'This data will be stored on our servers, visible to anyone, for up to a month.',
+    'Chat apps and social networks can display links as a “card” rather than a plain URL, but doing so requires storing the title and a screenshot on our servers, visible to anyone with the link, for up to a month.',
   ]);
   expect(d.querySelector('.to-post')!.compareDocumentPosition(d.querySelector('.to-share-preview')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const bluesky = await press(d, 'bluesky', opened);
@@ -617,7 +616,7 @@ test('the share sheet carries the card too; a document with a password greys the
   expect(linkIn(bluesky)).toBe(locked.link);
 });
 
-test('with a share sheet, Share… is the first button, then Copy Link and the QR code as icons, and Share as Preview Card among the switches', async () => {
+test('with a share sheet, Share… is the first button, then Copy Link and the QR code as icons, and Generate Preview Card among the switches', async () => {
   const sent: ShareData[] = [];
   Object.defineProperty(navigator, 'share', { configurable: true, value: async (data: ShareData) => void sent.push(data) });
   onTestFinished(() => void delete (navigator as { share?: unknown }).share);
@@ -641,7 +640,7 @@ test('with a share sheet, Share… is the first button, then Copy Link and the Q
   shell.querySelector<ToShare>('to-share')!.requestUpdate();
   await until(() => !d.querySelector('.to-copy-link'));
   expect([...d.querySelectorAll('.to-share-go > .to-btn')].map((b) => b.className.match(/to-(share-via|qr-open|copy-link)/)![1])).toEqual(['share-via', 'qr-open']);
-  // Share as Preview Card is one of the switches here: the sheet sends the card too.
+  // Generate Preview Card is one of the switches here: the sheet sends the card too.
   expect(d.querySelector('.to-share-options .to-share-preview')).not.toBeNull();
   expect(d.querySelector('.to-share-post .to-share-preview')).toBeNull();
   // It gives what the switches say: Preview Mode's Display Link here.

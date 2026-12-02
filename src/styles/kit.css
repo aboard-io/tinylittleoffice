@@ -1148,7 +1148,7 @@
   .to-share-option-head {
     gap: 0.25em;
   }
-  /* A switch that cannot be turned (Share as Preview Card, with a password): there, and greyed. */
+  /* A switch that cannot be turned (Generate Preview Card, with a password): there, and greyed. */
   .to-switch:has(:disabled) {
     opacity: 0.5;
   }

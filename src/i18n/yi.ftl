@@ -357,10 +357,10 @@ share-opens-deck-already-presenting = עפנט די פרעזענטאציע שו�
 share-post = פאוסטן
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = פאוסטן דעם לינק
-# en: 82584c3ce64f57a310db6846c65628266a88c44d
-share-show-preview-of-first-page = ווייזן א פרעוויו פון דער ערשטער זייט
-# en: ac1624e1fa626a4ba8b8ee419f0cf118d53fa480
-share-picture-of-first-page-and = א בילד פון דער ערשטער זייט און דער טיטל ווערן געהאלטן לייענבאר אויף אונזער סערווער א חודש לאנג כדי די נעטווערק זאל זיי קענען נעמען. דער דאקומענט אליין נישט.
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = מאכן א פרעוויו־קארטל
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = טשעט־עפס און סאשעל נעטווערקס קענען ווייזן א לינק ווי א „קארטל“ אנשטאט א פשוטע URL, אבער דערפאר דארף מען האלטן דעם טיטל און א סקרינשאט אויף אונזערע סערווערס, צו זען פאר יעדן וואס האט דעם לינק, ביז א חודש לאנג.
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489
 share-shared-without-preview-reason = געשעירט אן א פרעוויו: { $reason }
 # en: 4def5924266f682e91bcdff1e5ba510a20a36902

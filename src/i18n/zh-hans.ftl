@@ -351,12 +351,10 @@ share-opens-deck-already-presenting = 打开后直接进入放映状态。
 share-post = 发布
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = 发布链接
-# en: ab26c1155cd70422f323c1ff1bdd9096dd29ac5d
-share-show-preview-of-first-page = 以预览卡片分享
-# en: 50ccd133d6a7d580600d4a4629ef1b6e075565c3
-share-picture-of-first-page-and = 在应用和社交网络中，随链接显示文档的标题和一张截图。
-# en: 2db940d9a9c77671b3944471a75eee9c8932a26a
-share-preview-kept-month = 这些数据会保存在我们的服务器上，任何人都能看到，最长保留一个月。
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = 生成预览卡片
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = 聊天应用和社交网络可以把链接显示为“卡片”，而不是普通的网址，但这需要把标题和一张截图保存在我们的服务器上，任何拿到链接的人都能看到，最长保留一个月。
 # en: f2e542b34859364c4b9096847da53aca98cddc7e
 share-about-link-previews = 关于预览卡片
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489

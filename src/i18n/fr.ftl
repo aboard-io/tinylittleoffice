@@ -377,12 +377,10 @@ share-opens-deck-already-presenting = Ouvre la présentation directement en mode
 share-post = Publier
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = Publier le lien
-# en: ab26c1155cd70422f323c1ff1bdd9096dd29ac5d
-share-show-preview-of-first-page = Partager en carte d’aperçu
-# en: 50ccd133d6a7d580600d4a4629ef1b6e075565c3
-share-picture-of-first-page-and = Dans les applications et les réseaux sociaux, afficher le titre et une capture d’écran de votre document avec le lien.
-# en: 2db940d9a9c77671b3944471a75eee9c8932a26a
-share-preview-kept-month = Ces données seront stockées sur nos serveurs, visibles par tous, pendant un mois au plus.
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = Générer une carte d’aperçu
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = Les messageries et les réseaux sociaux peuvent afficher un lien sous forme de « carte » plutôt que d’URL brute, mais cela suppose de stocker le titre et une capture d’écran sur nos serveurs, visibles par toute personne ayant le lien, pendant un mois au plus.
 # en: f2e542b34859364c4b9096847da53aca98cddc7e
 share-about-link-previews = En savoir plus : cartes d’aperçu
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489

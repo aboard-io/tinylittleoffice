@@ -417,12 +417,10 @@ share-opens-deck-already-presenting = Otwiera prezentację od razu w trybie poka
 share-post = Opublikuj
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = Opublikuj link
-# en: ab26c1155cd70422f323c1ff1bdd9096dd29ac5d
-share-show-preview-of-first-page = Udostępnij jako kartę podglądu
-# en: 50ccd133d6a7d580600d4a4629ef1b6e075565c3
-share-picture-of-first-page-and = W aplikacjach i sieciach społecznościowych pokazuj razem z linkiem tytuł i zrzut ekranu Twojego dokumentu.
-# en: 2db940d9a9c77671b3944471a75eee9c8932a26a
-share-preview-kept-month = Te dane będą przechowywane na naszych serwerach, widoczne dla każdego, przez maksymalnie miesiąc.
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = Generuj kartę podglądu
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = Komunikatory i sieci społecznościowe mogą pokazywać linki jako „kartę” zamiast zwykłego adresu URL, ale wymaga to przechowywania tytułu i zrzutu ekranu na naszych serwerach, widocznych dla każdego, kto ma link, przez maksymalnie miesiąc.
 # en: f2e542b34859364c4b9096847da53aca98cddc7e
 share-about-link-previews = Informacje: karta podglądu
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489

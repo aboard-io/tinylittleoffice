@@ -244,11 +244,10 @@ share-embed-code-copied = Embed code copied
 share-opens-deck-already-presenting = Opens the deck already presenting.
 share-post = Post
 share-post-link = Post the link
-share-show-preview-of-first-page = Share as Preview Card
-share-picture-of-first-page-and = In apps and social networks, show the title and a screenshot of your document along with the link.
-# Said under it, a paragraph of its own.
-share-preview-kept-month = This data will be stored on our servers, visible to anyone, for up to a month.
-# The label of the info button after the Share as Preview Card switch.
+share-show-preview-of-first-page = Generate Preview Card
+# The info button's words about the Generate Preview Card switch. A "card" is the box a chat app or a network draws for a link (its title and picture).
+share-chat-apps-can-display-links = Chat apps and social networks can display links as a “card” rather than a plain URL, but doing so requires storing the title and a screenshot on our servers, visible to anyone with the link, for up to a month.
+# The label of the info button after the Generate Preview Card switch.
 share-about-link-previews = About preview cards
 share-shared-without-preview-reason = Shared without a preview: { $reason }
 share-making-preview = Making the preview…

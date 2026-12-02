@@ -312,12 +312,10 @@ share-opens-deck-already-presenting = ডেক খুলেই প্রেজ�
 share-post = পোস্ট
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = লিংক পোস্ট করুন
-# en: ab26c1155cd70422f323c1ff1bdd9096dd29ac5d
-share-show-preview-of-first-page = প্রিভিউ কার্ড হিসেবে শেয়ার করুন
-# en: 50ccd133d6a7d580600d4a4629ef1b6e075565c3
-share-picture-of-first-page-and = অ্যাপ ও সোশ্যাল নেটওয়ার্কে লিংকের সঙ্গে আপনার ডকুমেন্টের শিরোনাম ও একটি স্ক্রিনশট দেখান।
-# en: 2db940d9a9c77671b3944471a75eee9c8932a26a
-share-preview-kept-month = এই তথ্য আমাদের সার্ভারে সর্বোচ্চ এক মাস রাখা থাকবে, যা যে কেউ দেখতে পারবে।
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = প্রিভিউ কার্ড তৈরি করুন
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = চ্যাট অ্যাপ ও সোশ্যাল নেটওয়ার্ক লিংককে সাধারণ URL-এর বদলে একটি “কার্ড” হিসেবে দেখাতে পারে, কিন্তু এর জন্য শিরোনাম ও একটি স্ক্রিনশট আমাদের সার্ভারে সর্বোচ্চ এক মাস রাখতে হয়, যা লিংক থাকা যে কেউ দেখতে পারবে।
 # en: f2e542b34859364c4b9096847da53aca98cddc7e
 share-about-link-previews = প্রিভিউ কার্ড সম্পর্কে
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489

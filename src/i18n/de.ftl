@@ -364,12 +364,10 @@ share-opens-deck-already-presenting = Öffnet die Präsentation direkt im Vortra
 share-post = Posten
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = Link posten
-# en: ab26c1155cd70422f323c1ff1bdd9096dd29ac5d
-share-show-preview-of-first-page = Als Vorschaukarte teilen
-# en: 50ccd133d6a7d580600d4a4629ef1b6e075565c3
-share-picture-of-first-page-and = In Apps und sozialen Netzwerken den Titel und einen Screenshot deines Dokuments zusammen mit dem Link zeigen.
-# en: 2db940d9a9c77671b3944471a75eee9c8932a26a
-share-preview-kept-month = Diese Daten werden bis zu einen Monat lang auf unseren Servern gespeichert, für alle sichtbar.
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = Vorschaukarte erstellen
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = Chat-Apps und soziale Netzwerke können Links als „Karte“ statt als bloße URL anzeigen. Dafür werden aber der Titel und ein Screenshot bis zu einen Monat lang auf unseren Servern gespeichert, sichtbar für alle, die den Link haben.
 # en: f2e542b34859364c4b9096847da53aca98cddc7e
 share-about-link-previews = Über Vorschaukarten
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489

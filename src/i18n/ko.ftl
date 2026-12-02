@@ -337,12 +337,10 @@ share-opens-deck-already-presenting = 열면 바로 발표 모드로 시작합�
 share-post = 게시
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = 링크 게시
-# en: ab26c1155cd70422f323c1ff1bdd9096dd29ac5d
-share-show-preview-of-first-page = 미리 보기 카드로 공유
-# en: 50ccd133d6a7d580600d4a4629ef1b6e075565c3
-share-picture-of-first-page-and = 앱과 소셜 네트워크에서 링크와 함께 문서의 제목과 스크린샷을 표시합니다.
-# en: 2db940d9a9c77671b3944471a75eee9c8932a26a
-share-preview-kept-month = 이 데이터는 누구나 볼 수 있는 상태로 최대 한 달 동안 저희 서버에 저장됩니다.
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = 미리 보기 카드 만들기
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = 채팅 앱과 소셜 네트워크는 링크를 일반 URL 대신 ‘카드’로 표시할 수 있습니다. 다만 이를 위해서는 제목과 스크린샷을 링크가 있는 누구나 볼 수 있는 상태로 최대 한 달 동안 저희 서버에 저장해야 합니다.
 # en: f2e542b34859364c4b9096847da53aca98cddc7e
 share-about-link-previews = 미리 보기 카드 정보
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489

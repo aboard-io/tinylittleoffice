@@ -366,12 +366,10 @@ share-opens-deck-already-presenting = Opent de presentatie meteen in presentatie
 share-post = Plaatsen
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = Link plaatsen
-# en: ab26c1155cd70422f323c1ff1bdd9096dd29ac5d
-share-show-preview-of-first-page = Delen als voorbeeldkaart
-# en: 50ccd133d6a7d580600d4a4629ef1b6e075565c3
-share-picture-of-first-page-and = Toon in apps en sociale netwerken de titel en een screenshot van je document bij de link.
-# en: 2db940d9a9c77671b3944471a75eee9c8932a26a
-share-preview-kept-month = Deze gegevens worden maximaal een maand op onze servers bewaard, zichtbaar voor iedereen.
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = Voorbeeldkaart maken
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = Chatapps en sociale netwerken kunnen een link als een ‘kaart’ tonen in plaats van als een kale URL, maar daarvoor moeten de titel en een screenshot maximaal een maand op onze servers worden bewaard, zichtbaar voor iedereen met de link.
 # en: f2e542b34859364c4b9096847da53aca98cddc7e
 share-about-link-previews = Over voorbeeldkaarten
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489

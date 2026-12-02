@@ -379,12 +379,10 @@ share-opens-deck-already-presenting = פותח את המצגת ישר במצב �
 share-post = פרסום
 # en: c68fca11627c0ac342583c1782892518730cc40b
 share-post-link = פרסום הקישור
-# en: ab26c1155cd70422f323c1ff1bdd9096dd29ac5d
-share-show-preview-of-first-page = שיתוף ככרטיס תצוגה מקדימה
-# en: 50ccd133d6a7d580600d4a4629ef1b6e075565c3
-share-picture-of-first-page-and = באפליקציות וברשתות חברתיות, הצגת הכותרת וצילום מסך של המסמך לצד הקישור.
-# en: 2db940d9a9c77671b3944471a75eee9c8932a26a
-share-preview-kept-month = הנתונים האלה יישמרו בשרתים שלנו, גלויים לכל אחד, למשך חודש לכל היותר.
+# en: d3aa237245cc6d7f066b4d2cb398680c44a8aa56
+share-show-preview-of-first-page = יצירת כרטיס תצוגה מקדימה
+# en: 89d48a7b65d40b6a10ac7039ba650a86c7183467
+share-chat-apps-can-display-links = אפליקציות צ׳אט ורשתות חברתיות יכולות להציג קישורים כ״כרטיס״ במקום כתובת URL פשוטה, אבל לשם כך יש לשמור את הכותרת וצילום מסך בשרתים שלנו, גלויים לכל מי שיש לו את הקישור, למשך חודש לכל היותר.
 # en: f2e542b34859364c4b9096847da53aca98cddc7e
 share-about-link-previews = מידע על כרטיסי תצוגה מקדימה
 # en: 6a46f4b4b3f001e64ef9652412aa1ddbdeabc489
