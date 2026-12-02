@@ -49,6 +49,7 @@ there it is drawn still, at its resting moment (`ViewOpts.still`).
 | Spreadsheet | `.csv` | CSV |
 | Spreadsheet | `.chart.svg` | Chart (SVG) |
 | Spreadsheet | `.chart.png` | Chart (PNG) |
+| Spreadsheet | `.html` | Web page (HTML) |
 | Calculator | `.txt` | Tape as text |
 | Drawing Tool | `.svg` | Picture (SVG) |
 | Drawing Tool | `.tile.svg` | Background tile (SVG) |
