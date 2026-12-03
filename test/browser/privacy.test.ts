@@ -118,7 +118,9 @@ test('Password… shows a password the app made, with no field to type one; Set 
   expect(pd.querySelector('[contenteditable]')).toBeNull();
   const box = pd.querySelector<HTMLInputElement>('.to-password-made')!;
   expect(box.readOnly).toBe(true);
-  expect(box.value).toMatch(/^[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}$/);
+  // All of it in view, not scrolled: five groups of five (#75) fit their box.
+  expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+  expect(box.value).toMatch(/^[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}$/);
   expect(box.getAttribute('aria-label')).toBe('Password');
   expect(pd.querySelector('.to-password-send')!.textContent).toBe('Copy this password and send it separately from the link. It won’t be shown again.');
   // No strength line, no second field, nothing to compare.
@@ -277,7 +279,7 @@ test('Make another makes a new password; Copy puts the one shown on the clipboar
   const first = box.value;
   shell.querySelector<HTMLButtonElement>('.to-password-another')!.click();
   await until(() => box.value !== first);
-  expect(box.value).toMatch(/^[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}$/);
+  expect(box.value).toMatch(/^[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}$/);
   const written: string[] = [];
   const clip = navigator.clipboard.writeText;
   Object.defineProperty(navigator.clipboard, 'writeText', { value: (s: string) => (written.push(s), Promise.resolve()), configurable: true });

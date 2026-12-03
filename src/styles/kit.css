@@ -1893,12 +1893,19 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5em;
+    container-type: inline-size;
   }
-  .to-password-made {
-    flex: 1 1 14em;
+  /* Twenty-nine characters (five groups of five, #75) at Plex Mono's 0.62em, and the box's
+     padding and border: 19.2em holds them.
+     Where the row is narrower than that at full size (a phone), the letters shrink to fit it rather than scroll, to
+     no less than the browser's own size (16px unless the person chose more; a rem without the document's scale),
+     under which iOS zooms the page to a focused field. Two classes, to outrank input[type='text']. */
+  .to-password-shown .to-password-made {
+    flex: 1 1 19.2em;
     min-width: 0;
     font-family: var(--to-font-mono);
-    font-size: calc(1.0625 * var(--to-scale));
+    font-size: max(calc(1rem / var(--to-doc, 1)), min(calc(1.0625 * var(--to-scale)), 100cqi / 19.2));
+    padding-inline: 0.4em;
     text-align: center;
   }
   .to-password-another {

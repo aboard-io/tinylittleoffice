@@ -12,10 +12,15 @@ document with it; the API's `link(app, text, { seal: true })` and `tinyoffice li
 link and refuse a password handed in ("The app makes the password; ask for one with seal."). Typing is left
 only where it must be: the person a sealed link was sent to types the password they were sent, to open it.
 
-A password is `generatePassword()` in `src/kit/share/passwords.ts`: twenty characters drawn from an alphabet of 56
+A password is `generatePassword()` in `src/kit/share/passwords.ts`: twenty-five characters drawn from an alphabet of 56
 (letters and digits, with the look-alikes `l`, `I`, `1`, `o`, `O` and `0` left out), each chosen by
-`crypto.getRandomValues` with rejection so every character is equally likely, written in four groups of five
-with dashes (the dashes are part of it). That is 20 × log2(56), about **116 bits** of entropy, the same for every password.
+`crypto.getRandomValues` with rejection so every character is equally likely, written in five groups of five
+with dashes (the dashes are part of it). That is 25 × log2(56), about **145 bits** of entropy, the same for every password.
+
+Until 2026-12-03 a password was four groups (20 × log2(56), about 116 bits); those passwords still open what they sealed, since
+opening does not care how long the password is. The fifth group is for a quantum computer: Grover's search takes
+about the square root of the guesses, which halves the bits, and 116 halved is under the 64 that AES-128 keeps, the
+level NIST's post-quantum category 1 is measured against. 145 halved is about 72 (issue #75).
 
 ## The parameters
 
@@ -43,9 +48,9 @@ job: it turns keying material that already has enough entropy, but may not be un
 a key. It is an extract step (HMAC-SHA-256 keyed by the salt over the input) and an expand step (HMAC-SHA-256
 keyed by that over the info), and its security rests on the input being hard to guess, not on being slow.
 
-Every password here is 116 random bits, so the password is the entropy and there is nothing to buy back.
-Guessing it offline means searching 2^116 passwords; at a trillion trillion (10^24) guesses a second, half of
-them takes over a thousand years, and no stretching would change the answer in a way that matters, while it would cost
+Every password here is 145 random bits, so the password is the entropy and there is nothing to buy back.
+Guessing it offline means searching 2^145 passwords; at a trillion trillion (10^24) guesses a second, half of
+them takes longer than the universe has existed, and no stretching would change the answer in a way that matters, while it would cost
 every reader a second or more on a phone at every open.
 
 The salt still matters: two documents sealed under the same password get different keys, and nothing computed
@@ -104,7 +109,7 @@ version, outside the encryption. The plain (unsealed) payloads start with their 
 
 They have the salt, the IV and the ciphertext, which is everything needed to test a guess, offline, with no
 limit and no lockout. A right guess is certain (the tag matches). But there is no likely guess to start from:
-the password is 116 random bits, and each guess is an HKDF and an AES-GCM decryption. The way in is not the
+the password is 145 random bits, and each guess is an HKDF and an AES-GCM decryption. The way in is not the
 link but the password's own path: the dialog says to copy it and send it another way than the link. Sent in the
 same message as the link, it protects nothing.
 

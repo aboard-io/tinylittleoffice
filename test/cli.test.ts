@@ -131,7 +131,7 @@ test('link --seal prints the link and, on a second line, the password the app ma
   const [url, password, ...more] = run(['link', 'write', '--seal', '--title', 'Pay'], 'Salaries are up.\n').trimEnd().split('\n');
   expect(more).toEqual([]);
   expect(url).toMatch(/^https:\/\/tinylittleoffice\.com\/write\/#\/v1\/write\/E/);
-  expect(password).toMatch(/^[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}$/);
+  expect(password).toMatch(/^[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}$/);
   const opened = await unseal(password, parseHash(new URL(url).hash).payload);
   expect(unpackDoc(opened!.flag, opened!.bytes)).toBe('---\ntitle: Pay\n---\nSalaries are up.\n');
   const r = spawnSync(process.execPath, [CLI, 'link', 'write', '--seal', '--password', 'tulip'], { input: 'x\n', encoding: 'utf8' });
