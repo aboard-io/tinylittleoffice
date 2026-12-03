@@ -33,7 +33,7 @@ import { applyAll, parse, plainText, write, type Block, type Doc, type Op } from
 import { cmdMenu, cmdTool } from '../../kit/ui/bar.ts';
 import { drawnIn, runKey } from '../../kit/core/commands.ts';
 import TRIP, { AT } from './commands.ts';
-import { clipText, docToHtml, GENERATOR, htmlToBlocks } from '../../kit/text/clipboard.ts';
+import { clipText, docToHtml, GENERATOR, htmlToBlocks, pasted } from '../../kit/text/clipboard.ts';
 import { DocElement, type Entry } from '../../kit/core/element.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
 import { language, t } from '../../kit/core/i18n.ts';
@@ -768,9 +768,9 @@ export class ToTripEditor extends DocElement<TripView> {
     if (!dt || this.rows.range || !el.closest?.('to-text') || el.closest('dialog, [popover]')) return;
     const row = el.closest<HTMLElement>('.trip-stop');
     if (!row) return;
-    const text = dt.getData('text/plain').replace(/\r\n?/g, '\n');
+    const { text, html } = pasted(dt);
     const mine = lastCopied();
-    const data = { text, html: dt.getData('text/html') || (mine?.text === text ? mine.html : '') };
+    const data = { text, html: html || (mine?.text === text ? mine.html : '') };
     if (!this.placesOf(data).length) return;
     e.preventDefault();
     e.stopPropagation();

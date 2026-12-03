@@ -28,7 +28,7 @@ import { BOLD, CODE, FOOTNOTE, HIGHLIGHT, ITALIC, LINK, STRIKE, UNDERLINE } from
 import type { Handoff } from '../../kit/core/app.ts';
 import COMMANDS from './commands.ts';
 import { appOf, handOff } from '../../kit/core/apps.ts';
-import { clipText, docToHtml, GENERATOR, htmlToBlocks, plainOf } from '../../kit/text/clipboard.ts';
+import { clipText, docToHtml, GENERATOR, htmlToBlocks, plainOf, pasted } from '../../kit/text/clipboard.ts';
 import type { ContextEntry } from '../../kit/ui/context.ts';
 import { lastCopied, Rows, type Clip, type RowItem, type RowRange, type RowSpan } from '../../kit/text/rows.ts';
 import { decodeDoc, encodeDoc, isSealed } from '../../kit/core/codec.ts';
@@ -475,7 +475,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     if (!dt || this.rows.range || el.closest?.('.ol-doc, dialog, [popover], input, textarea')) return;
     const row = el.closest?.<HTMLElement>('.ol-row');
     if (!row) return;
-    const data = { text: dt.getData('text/plain').replace(/\r\n?/g, '\n'), html: dt.getData('text/html') };
+    const data = pasted(dt);
     const ours = data.html.includes(`content="${GENERATOR}"`);
     const oneLine = !data.text.trim().includes('\n');
     if (!(lastCopied()?.text === data.text || (pastesAsItems(data.text) && !(ours && oneLine)))) return;
@@ -747,7 +747,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
   }
   /** A document's link pasted over its card replaces it: the way an edit made in its own app comes back. */
   private onDocPaste(at: number, e: ClipboardEvent) {
-    const ref = refOfLink(e.clipboardData?.getData('text/plain') ?? '');
+    const ref = refOfLink(pasted(e.clipboardData).text);
     const b = this.doc.blocks[at];
     if (!ref || b?.k !== 'fence' || !ref.startsWith(`${b.lang}\n`)) return;
     e.preventDefault();

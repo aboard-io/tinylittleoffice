@@ -19,7 +19,7 @@ import { DocElement, type Entry } from '../../kit/core/element.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { type ContextEntry, type ToContext } from '../../kit/ui/context.ts';
-import { docToHtml, htmlToBlocks } from '../../kit/text/clipboard.ts';
+import { docToHtml, htmlToBlocks, pasted } from '../../kit/text/clipboard.ts';
 import { textWidth } from '../../kit/draw/draw.ts';
 import type { ToDialog } from '../../kit/ui/dialog.ts';
 import { toast } from '../../kit/core/say.ts';
@@ -907,8 +907,9 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const dt = e.clipboardData;
     if (e.type === 'paste') {
       // The text first (ours is the drawing in TLO); HTML alone is read as blocks, so a table pasted from elsewhere comes in too.
-      const html = dt?.getData('text/html') ?? '';
-      let text = dt?.getData('text/plain') ?? '';
+      const got = pasted(dt);
+      const html = got.html;
+      let text = got.text;
       if (!text.trim() && html) text = write({ head: {}, blocks: htmlToBlocks(html) });
       if (!text.trim()) return;
       e.preventDefault();

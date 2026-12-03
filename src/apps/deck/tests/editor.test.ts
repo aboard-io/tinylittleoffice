@@ -753,6 +753,15 @@ test('a lone Tiny Little Office link pasted into empty words is its document on 
   key(fig, 'Delete');
   await settle(el);
   expect(last()).toBe('## Watch\n');
+  // The same link as iOS's share-sheet Copy leaves it (#74): the address only as text/uri-list.
+  await caretIn(el, 'words');
+  await clip(box(el, 'words'), 'paste', { 'text/plain': '', 'text/uri-list': link });
+  await settle(el);
+  expect(last()).toBe('## Watch\n\n```sheet\nA | B\n--- | ---\n1 | 2\n```\n');
+  el.querySelector<HTMLElement>('figure.deck-sub')!.focus();
+  key(el.querySelector<HTMLElement>('figure.deck-sub')!, 'Delete');
+  await settle(el);
+  expect(last()).toBe('## Watch\n');
   // Any other address is words, alone or not: nothing is put on the slide.
   await caretIn(el, 'words');
   await clip(box(el, 'words'), 'paste', { 'text/plain': 'https://example.com/a' });

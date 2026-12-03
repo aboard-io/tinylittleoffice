@@ -201,16 +201,36 @@ export async function writeClip(c: Clip): Promise<boolean> {
     }
   }
 }
+/**
+ * What a paste carries, read the one way every paste reads it: the words and the HTML, and the link where the
+ * clipboard holds a link as a link (text/uri-list, RFC 2483) and the words are not it. iOS's share-sheet Copy, and
+ * our own Share… → Copy, put the address only there, the words left empty or the page's title (issue #74).
+ */
+export function clipOf(text: string, html: string, uris = ''): Clip {
+  const url =
+    uris
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .find((l) => l && !l.startsWith('#')) ?? '';
+  return { text: (url && !html && !text.includes(url) ? url : text).replace(/\r\n?/g, '\n'), html };
+}
+
+/** A paste or drop event's data as `clipOf` reads it. */
+export const pasted = (dt: DataTransfer | null | undefined): Clip => clipOf(dt?.getData('text/plain') ?? '', dt?.getData('text/html') ?? '', dt?.getData('text/uri-list') ?? '');
+
+/** The system clipboard's items (navigator.clipboard.read) as `clipOf` reads them. */
+export async function clipOfItems(items: ClipboardItems): Promise<Clip> {
+  const read = async (type: string) => {
+    for (const item of items) if (item.types.includes(type)) return (await item.getType(type)).text();
+    return '';
+  };
+  return clipOf(await read('text/plain'), await read('text/html'), await read('text/uri-list'));
+}
+
 /** The system clipboard read as a page may read it, for a Paste button: its words and its HTML; null where the browser refuses (then only the keyboard's paste reaches it). */
 export async function readClip(): Promise<Clip | null> {
   try {
-    const items = await navigator.clipboard.read();
-    const got: Clip = { text: '', html: '' };
-    for (const item of items) {
-      if (!got.html && item.types.includes('text/html')) got.html = await (await item.getType('text/html')).text();
-      if (!got.text && item.types.includes('text/plain')) got.text = await (await item.getType('text/plain')).text();
-    }
-    return { text: got.text.replace(/\r\n?/g, '\n'), html: got.html };
+    return await clipOfItems(await navigator.clipboard.read());
   } catch {
     try {
       return { text: (await navigator.clipboard.readText()).replace(/\r\n?/g, '\n'), html: '' };

@@ -328,6 +328,14 @@ test('paste, each source: our HTML, a Tiny Little Office link, an address (words
   await paste(words, { 'text/plain': 'just words' });
   expect(words.tlo).toBe('ajust wordsb\n');
   expect(words.el.sel).toEqual(caret(0, 11));
+  // iOS's share-sheet Copy (#74): the address only as text/uri-list, the words empty or the page's title. A
+  // Tiny Little Office link is its document all the same; another address is the address, not the title.
+  const shared = await mount('ab\n', 'doc', caret(0, 1));
+  await paste(shared, { 'text/plain': 'Costs', 'text/uri-list': `https://tinylittleoffice.com/#/v1/sheet/${encodeDoc('A | B\n--- | ---\n1 | 2\n')}` });
+  expect(shared.doc.blocks.map((b) => b.k)).toEqual(['p', 'fence', 'p']);
+  const bare = await mount('ab\n', 'doc', caret(0, 1));
+  await paste(bare, { 'text/uri-list': '# a comment\r\nhttps://example.com/x\r\n' });
+  expect(bare.tlo).toBe('ahttps://example.com/xb\n');
   const line = await mount('ab\n', 'line', caret(0, 1));
   await paste(line, { 'text/plain': '## Two\n\n- one\n' });
   expect(line.tlo).toBe('aTwo oneb\n');

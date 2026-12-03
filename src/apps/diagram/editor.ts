@@ -31,7 +31,7 @@ import { apply, applyAll, family, normalRuns, parse, runLength, sliceRuns, write
 import { cmdMenu, cmdTool } from '../../kit/ui/bar.ts';
 import { contextOf, drawnIn, runKey } from '../../kit/core/commands.ts';
 import COMMANDS, { PICTURE, WORDS } from './commands.ts';
-import { GENERATOR, docToHtml, pasteFrom } from '../../kit/text/clipboard.ts';
+import { GENERATOR, docToHtml, pasteFrom, clipOfItems, pasted } from '../../kit/text/clipboard.ts';
 import { type ContextEntry, type ToContext } from '../../kit/ui/context.ts';
 import { DocElement, firstAt, type Entry } from '../../kit/core/element.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -779,7 +779,7 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     const hit = this.inHand();
     const dt = e.clipboardData;
     if (e.type === 'paste') {
-      const blocks = pastedBlocks({ text: dt?.getData('text/plain') ?? '', html: dt?.getData('text/html') ?? '' });
+      const blocks = pastedBlocks(pasted(dt));
       if (!blocks.length) return;
       e.preventDefault();
       return this.paste(hit, blocks);
@@ -807,11 +807,7 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
   async pasteIn(hit: Hit | null) {
     let data = { text: '', html: '' };
     try {
-      const items = await navigator.clipboard.read();
-      for (const it of items) {
-        if (it.types.includes('text/plain')) data.text = await (await it.getType('text/plain')).text();
-        if (it.types.includes('text/html')) data.html = await (await it.getType('text/html')).text();
-      }
+      data = await clipOfItems(await navigator.clipboard.read());
     } catch {
       try {
         data.text = await navigator.clipboard.readText();

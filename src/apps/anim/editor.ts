@@ -27,7 +27,7 @@ import { DocElement, type DocChange, type Entry } from '../../kit/core/element.t
 import { t } from '../../kit/core/i18n.ts';
 import { type ContextEntry, type ToContext } from '../../kit/ui/context.ts';
 import type { ToDialog } from '../../kit/ui/dialog.ts';
-import { clipText, GENERATOR, docToHtml, htmlToBlocks } from '../../kit/text/clipboard.ts';
+import { clipText, GENERATOR, docToHtml, htmlToBlocks, pasted } from '../../kit/text/clipboard.ts';
 import { toast } from '../../kit/core/say.ts';
 import { pinchZoom } from '../../kit/ui/pinch.ts';
 import { applyAll, parse, write, type Doc, type Op } from '../../doc/index.ts';
@@ -458,7 +458,8 @@ export class ToAnimEditor extends DocElement<AnimView> {
     const dt = e.clipboardData;
     if (e.type === 'paste') {
       e.preventDefault();
-      return this.pasteData(dt?.getData('text/plain') ?? '', dt?.getData('text/html') ?? '');
+      const { text, html } = pasted(dt);
+      return this.pasteData(text, html);
     }
     const c = this.clip();
     if (!c || !dt) return;

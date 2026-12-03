@@ -4,7 +4,7 @@
 // (htmlToBlocks needs a DOM parser; it is tested in test/browser/text.test.ts.)
 import { expect, test } from 'vitest';
 import { parse, write } from '../src/doc/index.ts';
-import { clipText, copyData, docToHtml, fitBlocks, linkToFence, pasteFrom, plainOf, runsToHtml, type Pasted } from '../src/kit/text/clipboard.ts';
+import { clipOf, clipText, copyData, docToHtml, fitBlocks, linkToFence, pasteFrom, plainOf, runsToHtml, type Pasted } from '../src/kit/text/clipboard.ts';
 import { lookup } from '../src/kit/core/app.ts';
 import { encodeDoc } from '../src/kit/core/codec.ts';
 import { caret } from '../src/kit/text/textops.ts';
@@ -139,4 +139,14 @@ test('fitting what a host cannot show: a connection and a fence of no app are wo
   } finally {
     lookup.appOf = was;
   }
+});
+
+test('a link on the clipboard as a link (text/uri-list) is pasted where the words are not it, as iOS’s share-sheet Copy leaves it (#74)', () => {
+  expect(clipOf('', '', 'https://a.b/c')).toEqual({ text: 'https://a.b/c', html: '' });
+  // The share sheet's title in the words: the address wins.
+  expect(clipOf('A page', '', '#comment\r\nhttps://a.b/c\r\nhttps://d.e/')).toEqual({ text: 'https://a.b/c', html: '' });
+  // The words already the address, or HTML to read: as they were.
+  expect(clipOf('see https://a.b/c', '', 'https://a.b/c').text).toBe('see https://a.b/c');
+  expect(clipOf('A page', '<a href="https://a.b/c">A page</a>', 'https://a.b/c').text).toBe('A page');
+  expect(clipOf('one\r\ntwo', '').text).toBe('one\ntwo');
 });

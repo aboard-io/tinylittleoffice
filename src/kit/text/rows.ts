@@ -36,6 +36,7 @@ import { SEP, type ContextEntry, type ToContext } from '../ui/context.ts';
 import { contextOf, labelOf, runKey } from '../core/commands.ts';
 import { ROWS_COMMANDS } from './rows-commands.ts';
 import { t } from '../core/i18n.ts';
+import { pasted } from './clipboard.ts';
 import '../ui/context.ts';
 
 /** Blocks [from, to): a row with its family, or a run of rows. */
@@ -418,7 +419,7 @@ export class Rows<Id = number> implements ReactiveController {
     e.preventDefault();
     e.stopPropagation();
     if (e.type === 'paste') {
-      const data = { text: dt.getData('text/plain').replace(/\r\n?/g, '\n'), html: dt.getData('text/html') };
+      const data = pasted(dt);
       this.o.paste(data, s);
       return this.set(null);
     }

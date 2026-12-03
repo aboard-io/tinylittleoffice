@@ -39,7 +39,7 @@ import {
   type Column,
   type Range,
 } from '../../doc/index.ts';
-import { docToHtml, htmlToBlocks } from '../../kit/text/clipboard.ts';
+import { docToHtml, htmlToBlocks, pasted } from '../../kit/text/clipboard.ts';
 import { choicesOf, kindItems } from '../../kit/text/columns.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -291,7 +291,7 @@ export class ToWriteTable extends LitElement {
   };
   /** Tab-separated text, or a table in HTML (ours or anyone's) when the text is not that. */
   private pastedText(dt: DataTransfer): string {
-    const text = dt.getData('text/plain').replace(/\r\n?/g, '\n');
+    const { text } = pasted(dt);
     if (/[\t\n]/.test(text.replace(/\n$/, ''))) return text;
     const htm = dt.getData('text/html');
     if (!/<table/i.test(htm)) return text;

@@ -24,7 +24,7 @@ import { applyAll, dayToYmd, family, parse, placeFamily, runLength, write, ymdSt
 import { btn, cmdBtn, cmdMenu, dateNav } from '../../kit/ui/bar.ts';
 import { drawnIn, labelOf, run, runKey } from '../../kit/core/commands.ts';
 import COMMANDS, { AT } from './commands.ts';
-import { clipText, docToHtml, GENERATOR, htmlToBlocks } from '../../kit/text/clipboard.ts';
+import { clipText, docToHtml, GENERATOR, htmlToBlocks, pasted } from '../../kit/text/clipboard.ts';
 import type { ContextEntry } from '../../kit/ui/context.ts';
 import type { ToDialog } from '../../kit/ui/dialog.ts';
 import { DocElement, firstAt, type Entry } from '../../kit/core/element.ts';
@@ -791,14 +791,14 @@ export class ToCalEditor extends DocElement<CalView> {
     const dt = e.clipboardData;
     const row = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('.cal-trow');
     if (!dt || !row || this.rows.range) return;
-    const text = dt.getData('text/plain').replace(/\r\n?/g, '\n');
+    const { text, html } = pasted(dt);
     const lines = text.split('\n').filter((l) => l.trim());
     if (!(lines.length > 1 || /^\s*(?:[-*+]|\d+[.)])\s/.test(lines[0] ?? ''))) return;
     const it = this.item(Number(row.dataset.at));
     if (!it) return;
     e.preventDefault();
     e.stopPropagation();
-    this.pasteData({ text, html: dt.getData('text/html') }, null, spanDays(it, this.zone)[0], it.at);
+    this.pasteData({ text, html }, null, spanDays(it, this.zone)[0], it.at);
   };
   /**
    * Copy, cut and paste of the thing in hand that the rows controller (chosen tasks) and the words do not take: a focused
@@ -813,7 +813,7 @@ export class ToCalEditor extends DocElement<CalView> {
     const el = at && at !== document.body && at !== document.documentElement ? at : active;
     const inside = !el || el === document.body || this.contains(el);
     if (!inside || el?.closest?.('dialog, [popover], input, textarea, select, to-bar')) return;
-    const data = { text: dt.getData('text/plain').replace(/\r\n?/g, '\n'), html: dt.getData('text/html') };
+    const data = pasted(dt);
     if (el?.closest?.('to-text, .cal-trow')) return;
     const thing = el?.closest?.<HTMLElement>('.cal-chip, .cal-agenda-item');
     const it = thing ? this.item(Number(thing.dataset.at)) : undefined;

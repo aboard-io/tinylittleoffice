@@ -79,7 +79,7 @@
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { applyAll, hasClass, isAtomic, listNumbers, normalRuns, runLength, type Block, type Op, type Run } from '../../doc/index.ts';
-import { copyData, pasteFrom, readClip, writeClip } from './clipboard.ts';
+import { copyData, pasteFrom, readClip, writeClip, pasted } from './clipboard.ts';
 import { contextOf, runKey } from '../core/commands.ts';
 import { TEXT_COMMANDS } from './text-commands.ts';
 import type { ToContext } from '../ui/context.ts';
@@ -665,7 +665,7 @@ export class ToText extends LitElement {
       case 'insertFromPaste':
       case 'insertFromDrop': {
         const dt = e.dataTransfer;
-        if (dt) this.paste({ text: dt.getData('text/plain'), html: dt.getData('text/html') }, (type === 'insertFromDrop' && target && this.rangeSel(target)) || sel);
+        if (dt) this.paste(pasted(dt), (type === 'insertFromDrop' && target && this.rangeSel(target)) || sel);
         return;
       }
       case 'historyUndo':
@@ -900,7 +900,7 @@ export class ToText extends LitElement {
     if (this.ownEvent(e)) return;
     e.preventDefault();
     const dt = e.clipboardData;
-    if (dt) this.paste({ text: dt.getData('text/plain'), html: dt.getData('text/html') }, this.span());
+    if (dt) this.paste(pasted(dt), this.span());
   };
 
   private onFocusOut = (e: FocusEvent) => {

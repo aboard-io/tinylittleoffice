@@ -30,7 +30,7 @@ import { lookup } from '../../kit/core/app.ts';
 import { cmdTool } from '../../kit/ui/bar.ts';
 import { contextOf, drawnIn, labelOf, runKey } from '../../kit/core/commands.ts';
 import { BOLD, BULLETS, CODE, FOOTNOTE, HIGHLIGHT, INDENT, ITALIC, LINK, NUMBERS, OUTDENT, STRIKE, UNDERLINE } from '../../kit/text/text-commands.ts';
-import { copyData, pasteFrom, writeClip } from '../../kit/text/clipboard.ts';
+import { copyData, pasteFrom, writeClip, pasted } from '../../kit/text/clipboard.ts';
 import { SEP, type ContextEntry, type ToContext } from '../../kit/ui/context.ts';
 import { editFence, editTable, makeDoc, newTable } from '../../kit/ui/doc-dialog.ts';
 import { DocElement, firstAt, type Entry } from '../../kit/core/element.ts';
@@ -514,7 +514,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     if (at < 0 || !dt) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === 'paste') return this.pasteAfter(at, { text: dt.getData('text/plain').replace(/\r\n?/g, '\n'), html: dt.getData('text/html') });
+    if (e.type === 'paste') return this.pasteAfter(at, pasted(dt));
     const c = this.copyOf(at);
     dt.setData('text/plain', c.text);
     dt.setData('text/html', c.html);

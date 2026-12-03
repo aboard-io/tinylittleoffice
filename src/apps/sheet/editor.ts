@@ -43,7 +43,7 @@ import { contextOf, drawnIn, runKey } from '../../kit/core/commands.ts';
 import COMMANDS from './commands.ts';
 import type { TextOps, ToText, Sel } from '../../kit/text/text.ts';
 import { type ChartKind } from '../../kit/draw/chart.ts';
-import { clipText, docToHtml, GENERATOR, htmlToBlocks } from '../../kit/text/clipboard.ts';
+import { clipText, docToHtml, GENERATOR, htmlToBlocks, clipOfItems, pasted } from '../../kit/text/clipboard.ts';
 import { type ContextEntry, type ToContext } from '../../kit/ui/context.ts';
 import { DocElement, type Entry } from '../../kit/core/element.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
@@ -477,7 +477,7 @@ export class ToSheetEditor extends DocElement<SheetView> {
 
   private onPaste = (e: ClipboardEvent) => {
     if (this.inName(e)) return;
-    const { text, ours } = this.asCells({ text: e.clipboardData?.getData('text/plain') ?? '', html: e.clipboardData?.getData('text/html') ?? '' });
+    const { text, ours } = this.asCells(pasted(e.clipboardData));
     const block = /[\t\n]/.test(text.replace(/\n$/, ''));
     // One value into one cell that is being typed in: let the browser (or a rich cell's editor) paste it.
     if (!block && !ours && !this.many) return;
@@ -490,9 +490,7 @@ export class ToSheetEditor extends DocElement<SheetView> {
   async pasteFromClipboard() {
     let data: ClipData | null = null;
     try {
-      const [item] = await navigator.clipboard.read();
-      const read = async (type: string) => (item?.types.includes(type) ? (await item.getType(type)).text() : '');
-      data = { text: await read('text/plain'), html: await read('text/html') };
+      data = await clipOfItems(await navigator.clipboard.read());
     } catch {
       try {
         data = { text: await navigator.clipboard.readText(), html: '' };

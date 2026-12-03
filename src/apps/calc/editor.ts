@@ -23,7 +23,7 @@ import { applyAll, write, type Doc, type Op } from '../../doc/index.ts';
 import { cmdTool, tool } from '../../kit/ui/bar.ts';
 import { drawnIn, runKey } from '../../kit/core/commands.ts';
 import COMMANDS, { ENTRY, LINE } from './commands.ts';
-import { docToHtml, GENERATOR, pasteFrom } from '../../kit/text/clipboard.ts';
+import { docToHtml, GENERATOR, pasteFrom, pasted } from '../../kit/text/clipboard.ts';
 import { DocElement, firstAt, type Entry } from '../../kit/core/element.ts';
 import { pageSvg, SERIES } from '../../kit/draw/draw.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
@@ -352,7 +352,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
   private onBoxPaste(e: ClipboardEvent, i: number | null) {
     const dt = e.clipboardData;
     if (!dt) return;
-    const data = { text: dt.getData('text/plain'), html: dt.getData('text/html') };
+    const data = pasted(dt);
     const ours = data.html.includes(GENERATOR);
     if (!ours && !/\n/.test(data.text.trim())) return;
     const ls = this.linesOf(data);

@@ -32,7 +32,7 @@ import { cmdMenu, cmdTool, tool } from '../../kit/ui/bar.ts';
 import { coarse, drawnIn, runKey } from '../../kit/core/commands.ts';
 import { BOLD, CODE, FOOTNOTE, HIGHLIGHT, INDENT, ITALIC, LINK, OUTDENT, STRIKE, UNDERLINE } from '../../kit/text/text-commands.ts';
 import COMMANDS, { EDIT, SHOW } from './commands.ts';
-import { docToHtml, linkToFence, pasteFrom, plainOf } from '../../kit/text/clipboard.ts';
+import { docToHtml, linkToFence, pasteFrom, plainOf, pasted } from '../../kit/text/clipboard.ts';
 import { encodeDoc } from '../../kit/core/codec.ts';
 import { editFence, editTable, makeDoc, newTable } from '../../kit/ui/doc-dialog.ts';
 import { pageSvg } from '../../kit/draw/draw.ts';
@@ -893,7 +893,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   private onWordsPaste = {
     capture: true,
     handleEvent: (e: ClipboardEvent) => {
-      const text = (e.clipboardData?.getData('text/plain') ?? '').trim();
+      const text = pasted(e.clipboardData).text.trim();
       const box = this.text('words');
       const fence = /^https?:\/\/\S+$/.test(text) ? linkToFence(text) : null;
       if (!fence || !box || box.model.some((b) => 'runs' in b && plainText(b.runs).trim())) return;
