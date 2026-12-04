@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { pageSvg } from '../../../kit/draw/draw.ts';
 import { applyAll, parse, tableAt, write, type Doc } from '../../../doc/index.ts';
 import { chartData, suggestChart } from '../../../kit/draw/chart.ts';
+import { formatsOf } from '../../../kit/file/exports.ts';
 import { toExcelFormula } from '../../../kit/file/xlsx.ts';
 import { addColumn, deleteRows, insertRows, moveRows, putRect, reorderRefs, rowsMoved, readSheet, removable, removeColumn, rename, setCell, setChart, setLock, setType, sortBy } from '../model.ts';
 import { chartOf, chartOfSheet, gridPage, sheetPages, sheetToCsv, tablePage } from '../view.ts';
@@ -273,6 +274,35 @@ test('CSV and Excel: the names over the columns, then the values; formulas in Ex
   const svg = new TextDecoder().decode(def.exports!.find((x) => x.ext === 'chart.svg')!.build(MODEL, { def, title: '', link: '' }) as Uint8Array);
   expect(svg).toContain('<svg');
   expect(svg).toContain('<path');
+});
+
+test('the web page: the table a table, its numbers to the right, an address a link, the chart where it asks to be, and no copy of it hidden', async () => {
+  // The format the Download menu and the ".html" route reach, whether the app makes it or the kit does (formatsOf).
+  const page = async (doc: string, title = '', link = '') =>
+    (await formatsOf(def)
+      .find((x) => x.ext === 'html')!
+      .build(doc, { def, title, link })) as string;
+  const html = await page(SHEET, 'Costs', 'https://tinylittleoffice.com/#/v1/sheet/rAbc');
+  expect(html).toContain('<th scope="col">Item</th>');
+  expect(html).toContain('<td class="n">$1,650.00</td>');
+  expect(html).toContain('<td>Rent</td>');
+  expect(html).toContain('Open in Tiny Little Office');
+  // A sheet is as wide as it is: the rows scroll inside their own box, by finger or by keyboard, and the page never does.
+  expect(html).toContain('<div class="rows" tabindex="0"><table>');
+  // The numbers are the page: not a picture of them, with a copy of the table no one is shown (the kit's `htmlOf`).
+  expect(html).not.toContain('sr-only');
+  expect(html).not.toContain('aria-hidden');
+  expect(html).not.toContain('<svg');
+  // A Link column's address is a plain <a>, as everywhere else.
+  expect(await page('Site:url | B:number\n--- | ---\nhttps://example.com | 1\n')).toContain('<a href="https://example.com">');
+  // The chart is drawn in the page, above the table where the document asks for that (chart-at: top).
+  const above = await page('---\nchart: bar\nchart-at: top\n---\nMonth | Sales:number\n--- | ---\nJan | 10\nFeb | 20\n');
+  expect(above.indexOf('<figure>')).toBeLessThan(above.indexOf('<table>'));
+  const below = await page('---\nchart: bar\n---\nMonth | Sales:number\n--- | ---\nJan | 10\nFeb | 20\n');
+  expect(below.indexOf('<table>')).toBeLessThan(below.indexOf('<figure>'));
+  // The headline over the table, and an empty sheet saying so rather than drawing an empty table.
+  expect(await page('Item | Total:money\n--- | ---\nRent | 1200\n{big=B1}\n')).toContain('<p class="big">$1,200.00<small>Total, Rent</small></p>');
+  expect(await page('')).toContain('Empty sheet');
 });
 
 test('charts: labels from the first column, a series a column of numbers, flows from From | To | Amount; the suggestion', () => {

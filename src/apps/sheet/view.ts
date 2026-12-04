@@ -1,12 +1,12 @@
 /**
  * A sheet drawn, with no DOM: the table as a picture (the names over the columns shaded, numbers to the
  * right), the grid as a spreadsheet looks (letters, row numbers, grey lines: the thumbnail, and a table
- * inside a text), the chart it asks for, and the CSV. What `def.ts` builds its pages and files on, and
- * what Write may draw a table block with.
+ * inside a text), the chart it asks for, the CSV, and the web page. What `def.ts` builds its pages and
+ * files on, and what Write may draw a table block with.
  */
 import { chartData, chartPage, type ChartData } from '../../kit/draw/chart.ts';
 import { csv, csvSeparator } from '../../kit/file/csv.ts';
-import { ACCENT, INK, LINE, MONO, MUTED, SHADE, clip, monoWidth, r as px2, rect, text, textWidth, wrapText, xml } from '../../kit/draw/draw.ts';
+import { ACCENT, FONT, INK, LINE, MONO, MUTED, SHADE, clip, monoWidth, pageSvg, r as px2, rect, text, textWidth, wrapText, xml } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { sheetHeadings } from '../../kit/file/xlsx.ts';
 import { cellLink, formatCell, parse, parseInline, plainText, type CellValue, type Doc } from '../../doc/index.ts';
@@ -45,6 +45,56 @@ export function lines(v: SheetView): string[][] {
 
 /** The table as a CSV: the names over the columns, if any, then the computed values. */
 export const sheetToCsv = (doc: Doc, sep = csvSeparator()): string => csv(lines(readSheet(doc)), sep);
+
+/** The used cells as a table: the names over the columns in its head, a number to the right of its cell, an address a link. */
+function tableHtml(v: SheetView): string {
+  const head = headings(v);
+  const cell = (plain: string, r: number, c: number) => {
+    const value = v.values[r]?.[c] ?? null;
+    const link = v.cols[c]?.type === 'url' ? cellLink(value) : '';
+    return `<td${typeof value === 'number' ? ' class="n"' : ''}>${link ? `<a href="${xml(link)}">${xml(plain)}</a>` : xml(plain)}</td>`;
+  };
+  const rows = shown(v).map((row, r) => `<tr>${row.map((x, c) => cell(x, r, c)).join('')}</tr>`);
+  return `<table>${head ? `<thead><tr>${head.map((h) => `<th scope="col">${xml(h)}</th>`).join('')}</tr></thead>` : ''}<tbody>${rows.join('')}</tbody></table>`;
+}
+
+/**
+ * The sheet as a standalone web page: the table a table, whose numbers a reader can select, copy and sort, with the
+ * headline over it and the chart where it asks to be. In place of the kit's pictures of the pages
+ * (kit/file/exports.ts `htmlOf`), which hold the sheet's own table only where no one sees it (`.sr-only`), so a
+ * reader is left a picture of their numbers. A Link column's address is a plain <a>, as everywhere else.
+ */
+export function sheetToHtml(v: SheetView, title: string, link = ''): string {
+  const lang = typeof document === 'undefined' ? 'en' : document.documentElement.lang || 'en';
+  const dir = typeof document === 'undefined' ? '' : document.documentElement.dir;
+  const open = t('common-open-in-tiny-little-office');
+  const chart = chartOf(v);
+  const figure = chart ? `<figure>${pageSvg(chart)}</figure>` : '';
+  // A sheet is as wide as it is: the rows scroll inside their own box, by finger or by keyboard, and the page never does.
+  const table = v.used.rows ? `<div class="rows" tabindex="0">${tableHtml(v)}</div>` : `<p>${xml(t('sheet-empty-sheet'))}</p>`;
+  const big = v.big ? `<p class="big">${xml(v.big.value)}<small>${xml(v.big.label)}</small></p>` : '';
+  return `<!doctype html>
+<html lang="${lang}"${dir ? ` dir="${xml(dir)}"` : ''}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${xml(title)}</title>
+<meta name="generator" content="TinyLittleOffice">
+<meta property="og:title" content="${xml(title)}">${link ? `\n<link rel="alternate" href="${xml(link)}" title="${xml(open)}">` : ''}
+<style>body{font:17px/1.6 ${FONT};color:${INK};max-width:46em;margin:2em auto;padding:0 1em}
+.rows{overflow-x:auto;margin:0 0 1em}table{border-collapse:collapse;font-size:.95em}th{background:${SHADE};text-align:left;font-size:.85em;padding:.4em .7em;border:1px solid ${LINE}}td{padding:.4em .7em;border:1px solid ${LINE}}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.big{font-size:2.4em;line-height:1.1;margin:0 0 1em}.big small{display:block;font-size:.3em;letter-spacing:.06em;text-transform:uppercase;color:${MUTED}}
+a{color:${ACCENT}}figure{margin:1em 0}figure svg{display:block;max-width:100%;height:auto;border:1px solid ${LINE};border-radius:8px}footer{color:${MUTED};font-size:.85em}</style>
+</head>
+<body>
+<main>
+<h1>${xml(title)}</h1>
+${big}${v.table.above ? figure + table : table + figure}
+</main>${link ? `\n<footer><p><a href="${xml(link)}">${xml(open)}</a></p></footer>` : ''}
+</body>
+</html>
+`;
+}
 
 /** The table as a chart reads it: numbers where a column holds numbers, words (dates, links, ticks) elsewhere; each series named by its column. */
 export function chartOfSheet(v: SheetView): ChartData {

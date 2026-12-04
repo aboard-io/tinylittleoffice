@@ -60,18 +60,27 @@ test("every format that needs no browser builds, for every app's blank document,
 });
 
 test('a web page made of a document begins with its text layer, the pages after it hidden from a screen reader', async () => {
+  // The Spreadsheet's web page is its table (sheet/view.ts), so this goes through the Calculator, which still has the kit's page.
+  const calc = apps().find((a) => a.id === 'calc')!;
+  const html = (await formatsOf(calc)
+    .find((f) => f.ext === 'html')!
+    .build((await calc.templates())[0].doc, { def: calc, title: 'Budget', link: 'https://tinylittleoffice.com/#/v1/calc' })) as string;
+  const main = html.slice(html.indexOf('<main>'));
+  expect(main.indexOf('<article class="to-text')).toBeGreaterThan(0);
+  expect(main.indexOf('<article class="to-text')).toBeLessThan(main.indexOf('<figure'));
+  expect(main).toMatch(/<div class="pages" aria-hidden="true">\s*<figure>/);
+  // Its own words, not a function of the pages.
+  expect(htmlOf([], 'T', '', '<p>Hello</p>')).toContain('<article class="to-text sr-only"><p>Hello</p></article>');
+});
+
+test("the Spreadsheet's web page, as its Download menu builds it, is one real table and no drawing", async () => {
   const sheet = apps().find((a) => a.id === 'sheet')!;
   const html = (await formatsOf(sheet)
     .find((f) => f.ext === 'html')!
     .build((await sheet.templates())[0].doc, { def: sheet, title: 'Budget', link: 'https://tinylittleoffice.com/#/v1/sheet' })) as string;
-  const main = html.slice(html.indexOf('<main>'));
-  expect(main.indexOf('<article class="to-text')).toBeGreaterThan(0);
-  expect(main.indexOf('<article class="to-text')).toBeLessThan(main.indexOf('<figure'));
-  expect(main).toMatch(/<table><thead><tr><th scope="col">Item<\/th>/);
-  expect(main).toContain('<td>$1,200.00</td>');
-  expect(main).toMatch(/<div class="pages" aria-hidden="true">\s*<figure>/);
-  // Its own words, not a function of the pages.
-  expect(htmlOf([], 'T', '', '<p>Hello</p>')).toContain('<article class="to-text sr-only"><p>Hello</p></article>');
+  expect(html).toContain('<td class="n">$1,200.00</td>');
+  expect(html).not.toContain('<svg');
+  expect(html.match(/<table/g)).toHaveLength(1);
 });
 
 test('the Animator and the Deck have a WebM after the GIF; a format is listed once its check says this browser can make it, and asked once', async () => {

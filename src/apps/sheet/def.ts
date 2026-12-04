@@ -12,7 +12,7 @@ import { t } from '../../kit/core/i18n.ts';
 import { drawn, raster } from '../../kit/draw/raster.ts';
 import { tableToXlsx } from '../../kit/file/xlsx.ts';
 import { readSheet } from './model.ts';
-import { cellText, chartOf, sheetPages, sheetToCsv } from './view.ts';
+import { cellText, chartOf, sheetPages, sheetToCsv, sheetToHtml } from './view.ts';
 import { sheetToCal } from './convert.ts';
 
 const headOf = (doc: Doc): Kernel => parse(doc);
@@ -56,6 +56,14 @@ export default defineApp({
         const p = chartPage(doc);
         return drawn(await raster(pageSvg(p), p.w, p.h, 2));
       },
+    },
+    // In place of the kit's pictures of the pages: the table a table, its numbers there to select, copy and sort.
+    {
+      ext: 'html',
+      label: () => t('common-web-page-html'),
+      mime: 'text/html',
+      shows: 'own',
+      build: (doc, ctx) => sheetToHtml(readSheet(parse(doc)), ctx.title || titleOf(doc) || t('common-untitled-noun', { noun: t('sheet-spreadsheet-lowercase') }), ctx.link),
     },
   ],
   commands: () => import('./commands.ts'),
