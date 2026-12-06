@@ -1,6 +1,6 @@
 {
   "name": "tinylittleoffice",
-  "version": "1.2.0-next",
+  "version": "2.0.0",
   "description": "Tiny Little Office from the command line, in Node and on a page: links from files, files from links, the lint, the measures and the examples an agent checks a document by, and the library a program builds on (the document kernel, the commands, the editors and their stylesheet).",
   "keywords": [
     "office",
