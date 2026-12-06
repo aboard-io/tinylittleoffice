@@ -69,8 +69,8 @@
     "d3-sankey": "0.12.3",
     "fflate": "0.8.3",
     "lit": "3.3.3",
-    "lucide": "1.79.0",
-    "maplibre-gl": "^6.19.0",
+    "lucide": "1.87.0",
+    "maplibre-gl": "^6.20.0",
     "mathjs": "15.3.0"
   },
   "devDependencies": {
