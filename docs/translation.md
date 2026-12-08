@@ -1,7 +1,7 @@
 # Translation
 
-Tiny Little Office speaks twenty-one languages: English, Arabic, Bengali, Chinese (Simplified and Traditional),
-Dutch, French, German, Haitian Creole, Hebrew, Hindi, Italian, Japanese, Korean, Polish, Portuguese (Brazil),
+Tiny Little Office speaks twenty-two languages: English, Arabic, Bengali, Chinese (Simplified and Traditional),
+Czech, Dutch, French, German, Haitian Creole, Hebrew, Hindi, Italian, Japanese, Korean, Polish, Portuguese (Brazil),
 Russian, Spanish, Ukrainian, Urdu and Yiddish. Arabic, Hebrew, Urdu and Yiddish run right to left. The aim is not a translated English site but one
 that reads as if it were written in each: its words, its numbers and dates, its direction and its type. The first
 plan for this, before it was built, is [history/translation-plan.md](history/translation-plan.md).
@@ -81,7 +81,7 @@ plan for this, before it was built, is [history/translation-plan.md](history/tra
 
 ## Translating in bulk
 
-Nobody holds twenty-one files in their head (Paul, 2026-10-15). The loop is three commands, and the files are
+Nobody holds twenty-two files in their head (Paul, 2026-10-15). The loop is three commands, and the files are
 never read by hand:
 
 1. `npm run i18n:work -- fr de` (every language, with no code) prints a worklist as JSON: for each language, the
@@ -130,7 +130,8 @@ lines are given more leading.
 Each language is written for the people who use it, in the words they use on their phones, not for a textbook.
 Most of the second nine (Russian, Ukrainian, Polish, Bengali, Hindi, Urdu, Haitian Creole, Korean and Traditional
 Chinese) are New York City's designated citywide languages, written for those communities in the city; Hebrew and
-Yiddish (2026-10-12) are two more of the city's own.
+Yiddish (2026-10-12) are two more of the city's own. Czech (2026-10-27) is the first from beyond the city: the Czech of
+Czech office software, for readers in Czechia.
 
 - **Russian:** `вы`; the infinitive on buttons and menus (Копировать, Поделиться). Long: check the bar and the
   menus at 390 pixels.
@@ -160,3 +161,8 @@ Yiddish (2026-10-12) are two more of the city's own.
 - **Traditional Chinese:** its own translation for the Hong Kong and Taiwan usage of the city's communities,
   never a character conversion of the Simplified file (檔案, 連結, 範本, 投影片, 試算表), with full-width
   punctuation and 「」 for quotes.
+- **Czech:** `vy` (vykání) without a capital, as LibreOffice and Microsoft Office address people in Czech; the
+  infinitive on buttons and menus (Kopírovat, Sdílet, Stáhnout), a noun where Czech menus have one (Tisk). Four
+  plural forms: *one*, *few* for 2 to 4, *many* for a fraction (1,5 souboru), *other*. The terms: dokument, odkaz,
+  krátký odkaz, šablona, snímek, list, buňka, heslo, uložit; a spreadsheet's document is a sešit, as in Excel;
+  „…“ for quotes.

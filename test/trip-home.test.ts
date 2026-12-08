@@ -23,6 +23,7 @@ test('every language with no region opens on its home', () => {
   const homes: Record<string, string> = {
     ar: 'EG',
     bn: 'BD',
+    cs: 'CZ',
     de: 'DE',
     es: 'MX',
     fr: 'FR',

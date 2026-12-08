@@ -220,12 +220,14 @@ const NAMES: Record<string, string> = {
   // them after Cyrillic and before Arabic, Yiddish (י) before Hebrew (ע).
   he: 'עברית',
   yi: 'ייִדיש',
+  // Czech (2026-10-27), a language of its own beyond the city's: the root collation puts Č with C, so it comes first after English.
+  cs: 'Čeština',
 };
 
 test('each language named in itself, not in English, and the menu ordered by those names: Latin, Cyrillic, Hebrew, Arabic, Indic, Hangul, Han', () => {
   for (const [code, name] of Object.entries(NAMES)) expect(languageName(code), code).toBe(name);
   for (const code of Object.keys(NAMES)) if (!languages().includes(code)) register(code, '');
-  expect(languages().filter((c) => c in NAMES || c === 'en')).toEqual('en de es fr it ht nl pl pt-br ru uk yi he ur ar hi bn ko ja zh-hans zh-hant'.split(' '));
+  expect(languages().filter((c) => c in NAMES || c === 'en')).toEqual('en cs de es fr it ht nl pl pt-br ru uk yi he ur ar hi bn ko ja zh-hans zh-hant'.split(' '));
 });
 
 test('the plural forms of the second nine and the two after: ru, uk, pl four (21 is one in ru and uk, many in pl), he three (2 is two), bn, hi, ur, ht, yi two, ko and Chinese one', async () => {

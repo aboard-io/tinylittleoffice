@@ -82,7 +82,7 @@ const RAISED: { key: string; slot: Slot; langs: string[]; why: string }[] = [
   {
     key: 'common-tiny-little-office-doc-ellipsis',
     slot: 'menu',
-    langs: ['de', 'es', 'it', 'ja', 'nl', 'pt-br'],
+    langs: ['cs', 'de', 'es', 'it', 'ja', 'nl', 'pt-br'],
     why: 'the name said in the language’s own words (Paul, 2026-10-10) and the word for a document: no shorter words keep both',
   },
   { key: 'write-page-break', slot: 'menu', langs: ['it', 'pt-br'], why: 'the word processors’ own term in each language; the row’s keys (Ctrl+Enter) take a third of it' },
@@ -112,7 +112,15 @@ const RAISED: { key: string; slot: Slot; langs: string[]; why: string }[] = [
   { key: 'write-align-right', slot: 'menu', langs: ['ru'], why: 'Russian words are about a third longer than English; the glossary’s term has no shorter form with the meaning' },
   { key: 'share-display-link', slot: 'dialog', langs: ['ru'], why: 'Russian words are about a third longer than English; the glossary’s term has no shorter form with the meaning' },
   // The Share dialog.
-  { key: 'diagram-mind-map', slot: 'bar', langs: ['fr', 'it', 'ja'], why: 'carte mentale, mappa mentale, マインドマップ: the diagram’s name in each' },
+  { key: 'diagram-mind-map', slot: 'bar', langs: ['cs', 'fr', 'it', 'ja'], why: 'myšlenková mapa, carte mentale, mappa mentale, マインドマップ: the diagram’s name in each' },
+  { key: 'outline-draw-as-mind-map', slot: 'menu', langs: ['cs'], why: 'myšlenková mapa is the diagram’s name, and the menu’s other rows say “Nakreslit jako …” too' },
+  {
+    key: 'cal-time-zone',
+    slot: 'bar',
+    langs: ['cs'],
+    why: 'časové pásmo is the only widely understood term; the same words head the zone dialog and name its list, where an abbreviation would be read aloud',
+  },
+  { key: 'write-align-right', slot: 'menu', langs: ['cs'], why: 'a bare “Doprava” (to the right) would leave the reader to guess the action; “Zarovnat doleva” fits, and the pair stays alike' },
 ];
 
 type Slot = 'bar' | 'menu' | 'dialog';

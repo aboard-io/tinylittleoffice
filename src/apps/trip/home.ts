@@ -18,6 +18,7 @@ export const NYC = { lat: 40.7128, lon: -74.006, zoom: CITY };
 export const HOMES: Record<string, string> = {
   ar: 'EG',
   bn: 'BD',
+  cs: 'CZ',
   de: 'DE',
   es: 'MX',
   fr: 'FR',

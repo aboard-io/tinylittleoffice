@@ -289,6 +289,7 @@ export interface Worklist {
 const NAMES: Record<string, string> = {
   ar: 'Arabic',
   bn: 'Bengali',
+  cs: 'Czech',
   de: 'German',
   es: 'Spanish',
   fr: 'French',

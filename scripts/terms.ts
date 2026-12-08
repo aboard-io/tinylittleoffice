@@ -40,6 +40,8 @@ export const TERMS: Term[] = [
     words: {
       ar: 'حفظ',
       bn: 'সংরক্ষণ',
+      // uložit, uloženo, uložte.
+      cs: 'ulož',
       de: 'speichern',
       es: 'guardar',
       fr: 'enregistrer',
