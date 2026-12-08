@@ -3,7 +3,7 @@ app: diagram
 kind: net
 ---
 - Header
-- The column that holds the document and is as tall as the visible window while the keyboard is up
+- The column that holds the document and is as tall as the visible window while the keyboard is up, and scrolls by itself whenever the caret moves below the fold or the toolbar slides away, so that the words being typed are never hidden behind the keyboard, the bar, the drawer or a dialog that opens over them
 - Bar
 
 ~ Header -> Bar: keeps
