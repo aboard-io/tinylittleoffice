@@ -55,6 +55,7 @@ import {
   hasClass,
 } from '../../doc/index.ts';
 import type { TextBlock as PdfBlock } from '../../kit/file/textpdf.ts';
+import { gistOf } from '../../kit/text/text-layer.ts';
 
 export type { Dir };
 
@@ -721,12 +722,8 @@ export function docGist(ref: string): { app: string; gist: string } {
   const nl = ref.indexOf('\n');
   const app = nl < 0 ? ref : ref.slice(0, nl);
   const body = nl < 0 ? '' : ref.slice(nl + 1);
-  // A document locked with a password: nothing of it can be read but its app (kit/share/locked.ts).
-  if (app === 'locked') return { app, gist: '' };
-  // A document's title, where it has one; else its first line of words.
-  const title = /^---\n(?:(?!---).*\n)*?title: (.+)\n/.exec(body)?.[1];
-  const gist = title ?? body.split('\n').find((l) => l.trim() && !/^---/.test(l) && !/^[a-z]+:/.test(l)) ?? '';
-  return { app, gist: gist.trim() };
+  // Its title, else what its own app says of it first (kit/text/text-layer.ts gistOf); a locked one, nothing.
+  return { app, gist: gistOf(app, body) };
 }
 
 /* ---------- footnotes in the files: a sub-item each, right under the item ---------- */

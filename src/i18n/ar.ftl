@@ -3724,3 +3724,451 @@ board-candidates-from-application-to-hire = المرشحون من التقديم
 board-content-calendar = تقويم المحتوى
 # en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
 board-pieces-from-idea-to-published = المواد من الفكرة حتى النشر، مع القناة والكاتب والتاريخ.
+
+## the Graph Sketcher
+
+# en: aa2b023024c629a99cfd1e731f01b6ab45ff3eb9
+common-graph-sketcher = راسم الرسوم البيانية
+# en: 29a184b65cab57768dac7fd2bf422bc583ccc38a
+graph-graph = رسم بياني
+# en: da7adcf7006aefe0e4bcc843f143b316650b8c38
+graph-blurb = ارسم رسمًا بيانيًا بيدك أو مثّل أرقامك: محاور تضبط مقياسها بنفسها، ونقاط وخطوط ومنحنيات وتعبئات وتسميات.
+# en: 96f4c6acb9205c006dcfd00358c6c64f772684ed
+graph-points-at = { $n ->
+        [zero] { $n } نقطة
+        [one] نقطة
+        [two] نقطتان
+        [few] { $n } نقاط
+        [many] { $n } نقطة
+       *[other] { $n } نقطة
+    }: { $at }
+# en: ada5c190d817ccc8b62d11a2fffb3e7a33d90e8e
+graph-line-through = خط يمر بـ{ $at }
+# en: 6bb0c66e3faeb949fc5e9521a1d63bce2791aa05
+graph-curve-through = منحنى يمر بـ{ $at }
+# en: ec76f329ef921cf9f59080ae14f79f4e715b8274
+graph-area-inside = منطقة داخل { $at }
+# en: 53e71747b181bbaa9da44c92a3060e8ac1c2e2c5
+graph-fit-of = خط أفضل مطابقة عبر { $n } نقطة، { $equation }، r² = { $r2 }
+# en: 4a7c3de6cd5f26460e6044da97275e1b7e0e0191
+graph-fit-of-none = خط أفضل مطابقة، والنقاط أقل من أن يُرسم بها
+# en: 64548a23c2e52de5b698903a17d49cf373e96911
+graph-text-at = عند { $at }
+# en: 34928b3b6590ff43a47969c1978b3e8d788ad57a
+graph-from-to = من { $min } إلى { $max }
+# en: 17cc076a1876f7ba71d0e8553d7b5c552a79d6bb
+graph-logarithmic = لوغاريتمي
+# en: 4477c11436e3603ed40405e8e1aee247e8fbe8ab
+graph-a-graph-of = رسم بياني لـ{ $y } مقابل { $x }.
+# en: 9fb8c27ed6cd640bdbf9ff043db79e5ab6892852
+graph-showing = يعرض { $things }.
+# en: ce3be77c03c4e3699f0fd72a41b3ed4e3a5f892e
+graph-empty-graph = رسم بياني فارغ.
+# en: 8598222918d3c6e513d63060cf55e2971ded729a
+graph-select = تحديد
+# en: a1b715f56c8eaa0da11921be5c57c91fd6f33262
+graph-select-hint = انقر عنصرًا لتحديده، واسحبه لنقله، واسحب نقطة لنقل كل العناصر التي عليها.
+# en: f79a28423ed1ae0232efb54ad41227d0955084f3
+graph-point = نقطة
+# en: 2cb011f8f0ec83ce3db5a463eb0f4f700af403a7
+graph-point-hint = انقر لوضع نقطة؛ تلتصق بالشبكة وبالنقاط الموجودة.
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line = خط
+# en: 1bb12300f127520984b850d068759e813ae1d746
+graph-line-hint = انقر كل نقطة من خط مستقيم ثم Enter؛ أو اسحب من نقطة إلى التالية.
+# en: 916f09aff8581def400950df77b1473df959cb52
+graph-curve = منحنى
+# en: 60849aa12b136858f98bebefffe3553950b205d4
+graph-curve-hint = انقر كل نقطة يمر بها المنحنى ثم Enter.
+# en: c62314b8ebe37e8045e9cb9b5e0bfc2990a42f8e
+graph-draw = رسم حر
+# en: cfc55a58eea48f674aad5865658df5ca9dc38e23
+graph-draw-hint = ارسم خطًا بيدك: يُنعَّم إلى منحنى يمر ببضع نقاط.
+# en: 7adb6736cf2c9ae017b128f98738ffbae0e58655
+graph-fill = تعبئة
+# en: 924fb5a4f77120933e8d73c343ad8183f7f4829e
+graph-fill-hint = انقر زوايا المنطقة المراد تعبئتها ثم Enter.
+# en: 7c223e513ef22cc035be95c6f951da45bc7ca588
+graph-text-hint = انقر حيث يوضع النص، واكتبه، ثم Enter.
+# en: 383b562034b7b1adccbf8411c6382a2e871010ae
+graph-line-going = { $n ->
+        [zero] لا نقاط بعد: انقر التالية، أو اضغط Enter عند الانتهاء.
+        [one] نقطة واحدة حتى الآن: انقر التالية، أو اضغط Enter عند الانتهاء.
+        [two] نقطتان حتى الآن: انقر التالية، أو اضغط Enter عند الانتهاء.
+        [few] { $n } نقاط حتى الآن: انقر التالية، أو اضغط Enter عند الانتهاء.
+        [many] { $n } نقطة حتى الآن: انقر التالية، أو اضغط Enter عند الانتهاء.
+       *[other] { $n } نقطة حتى الآن: انقر التالية، أو اضغط Enter عند الانتهاء.
+    }
+# en: af3bf7c7b462dbba3bed03161f8a75ccd438d28d
+graph-fill-going = { $n ->
+        [zero] لا زوايا بعد: انقر التالية، أو اضغط Enter عند اكتمال المنطقة.
+        [one] زاوية واحدة حتى الآن: انقر التالية، أو اضغط Enter عند اكتمال المنطقة.
+        [two] زاويتان حتى الآن: انقر التالية، أو اضغط Enter عند اكتمال المنطقة.
+        [few] { $n } زوايا حتى الآن: انقر التالية، أو اضغط Enter عند اكتمال المنطقة.
+        [many] { $n } زاوية حتى الآن: انقر التالية، أو اضغط Enter عند اكتمال المنطقة.
+       *[other] { $n } زاوية حتى الآن: انقر التالية، أو اضغط Enter عند اكتمال المنطقة.
+    }
+# en: e95453f449cff877bb770f01b6c69c3bd6c1b5c9
+graph-n-chosen = { $n ->
+        [zero] لم يُحدَّد أي عنصر.
+        [one] عنصر واحد محدد.
+        [two] عنصران محددان.
+        [few] { $n } عناصر محددة.
+        [many] { $n } عنصرًا محددًا.
+       *[other] { $n } عنصر محدد.
+    }
+# en: b3fc939b27937a99b1790d503c210d425c5dedaf
+graph-n-marks = { $n ->
+        [zero] لا عناصر.
+        [one] عنصر واحد.
+        [two] عنصران.
+        [few] { $n } عناصر.
+        [many] { $n } عنصرًا.
+       *[other] { $n } عنصر.
+    }
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+graph-color = اللون
+# en: 99a0efc6cfd85d8ff2732a6718140f822cb90472
+graph-style = النمط
+# en: 4290a8030a7f070dc4f4687e2e974924ab63761b
+graph-markers = العلامة
+# en: 46856bf70223eaada29f04362a03cca97f7cc822
+graph-marker-dot = نقطة
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+graph-marker-ring = حلقة
+# en: 82810cb97184cf542141f811b63d90bc5de31d1b
+graph-marker-square = مربع
+# en: 73d3ae245f3ce99d23886a01903eea13c1e58bba
+graph-marker-triangle = مثلث
+# en: b3850e04b5cc10929206d2336efa79a041358d57
+graph-marker-diamond = معيّن
+# en: dbfe7362b2b881e1e5fb877d5c3a4872cad26c3a
+graph-marker-x = علامة ×
+# en: 2d05d0f179ce47e1e637d115cb0c71e67b625762
+graph-marker-plus = علامة +
+# en: 85a7de6e270547e88998d71994b1464d01295177
+graph-marker-star = نجمة
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+graph-size = الحجم
+# en: c74fd9714e38b26dbf7f58d75f93cfc977a05ba6
+graph-small = صغير
+# en: d404968ea90b07f16774ce75c7978d6ff60962f2
+graph-medium = متوسط
+# en: 738fd1d2452fc31a236c5ad511bfcc46b324365e
+graph-large = كبير
+# en: 69c0b81540bd6771fbae52b1e5922cfd40155633
+graph-weight = السُّمك
+# en: 027f0b07b1e554f6336a2ee1c76925e8fa897f1a
+graph-thin = رفيع
+# en: 8d4e4ef3ea5252ec5235e4b1dd463ae9c302422c
+graph-regular = عادي
+# en: 4318f26fa32f5f5e9dd53148b55fa75dbe7f0f2a
+graph-thick = سميك
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line-style = الخط
+# en: 2501c652921085b5ea5f2aade691b421f7b90740
+graph-straight = مستقيم
+# en: f8d6829ef01efc418c7805a2be2c0305fcf6f07d
+graph-curved = منحنٍ
+# en: d00635865cda7a6e1f65c03513c7d0ea79557061
+graph-solid = متصل
+# en: 7b0a09ba9cd87d5214cfe43bb3a9c318250bffc4
+graph-dashed = متقطع
+# en: 14949230a35a3ade109a61fdd81af865d29ea1cd
+graph-dotted = منقّط
+# en: 0cf604cb001bdc6112fda3affb0c7674d1c4481b
+graph-arrows = الأسهم
+# en: a8877c31bf1baa8eb2c441c78b9010b32dfcae11
+graph-no-arrows = بلا أسهم
+# en: f6bea02b147e1caa97c8932b84cbdbeeee02b07d
+graph-arrow-at-end = سهم في النهاية
+# en: e437c9ffdfa7528a92d4477bd723a1e718069239
+graph-arrow-at-start = سهم في البداية
+# en: 95731411074f15cfeb488ef727bd7ebb5aad7504
+graph-arrows-at-both-ends = سهمان في الطرفين
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+graph-more = المزيد
+# en: 0ca1bd99757329a9ecb45fd4d56a924456329201
+graph-show-points-on-line = إظهار النقاط
+# en: 28b8251a5a5a54e595974e4fcb030a865682ab40
+graph-show-equation = إظهار المعادلة
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+graph-label = التسمية
+# en: bc6ddf105538af6666d605bbc28bb1b41c1a3acb
+graph-label-right = التسمية يمينًا
+# en: db106aef9cd2adc10007b2062207c1fe1cf02f45
+graph-label-above = التسمية أعلى
+# en: ed8a03897584a164a7a31b03afda8b9f3096178e
+graph-label-below = التسمية أسفل
+# en: 5abe0ba236ce44f6e6265719841ddf7441c13267
+graph-label-left = التسمية يسارًا
+# en: d75f36f88797a19683a1b68037a0b63ba522f4c3
+graph-axes = المحاور
+# en: 88af6d09750562b6fd7a3441fb83f460ab13ec3f
+graph-axes-and-titles = المحاور والعناوين…
+# en: 311b7c952050bf6a2ea79deb8fea27d5425201cc
+graph-scale-to-fit = ملاءمة المقياس
+# en: 0ebbb479df869bd68e612644575f34473ce20bcb
+graph-scale-to-fit-hint = ملاءمة المحورين مع العناصر، بتدريجات كاملة
+# en: a29f0256272e79ca91a1c4e608f09a6264397d12
+graph-scale = المقياس
+# en: 692806f41ffa5069faa8ca1d02903df97f39f4f5
+graph-log-x = محور أفقي لوغاريتمي
+# en: d90d51801881ae1d96f36d88a14c0cc559690348
+graph-log-y = محور رأسي لوغاريتمي
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+graph-show = إظهار
+# en: 701c483f813cf119ec80b185a049bcfdc29f9161
+graph-grid = الشبكة
+# en: 6771a210ef09451a997d5a5f7b0ba76bd6010571
+graph-axes-through-zero = المحاور عبر الصفر
+# en: 8a9493447349d3f3fc546a55bee9d5b3ea45e5f0
+graph-hide-axes = إخفاء المحاور
+# en: f364135dee5513d928fef0f75fc4683a78943c53
+graph-snap-to-grid = الالتصاق بالشبكة
+# en: 50dfd2a4108c82e99d49592ef7465bcb8036259d
+graph-plot-data = تمثيل البيانات
+# en: 988d469951e5c80fdd531dd86c510c648053e4ac
+graph-plot-data-hint = الصق الأرقام أو اكتبها: x في العمود الأول، وعمود y لكل سلسلة
+# en: 551cb33de6b71d6c6cb2115061822be5cf282ade
+graph-connect-points = وصل نقاط كل سلسلة بخط
+# en: 36d4b773518bffc64872b68f81d4007314d1042c
+graph-plot = تمثيل
+# en: 0a29fe72024fcfa93d9580c33ea218f86506321f
+graph-no-numbers-found = لا توجد صفوف أرقام لتمثيلها.
+# en: a1fce0d5d9499ffcaca49473fd449072da7efb95
+graph-nothing-to-paste = لا يوجد ما يُلصق هنا: انسخ عناصر من رسم بياني، أو صفوفًا من الأرقام.
+# en: 086f3dfc3b8341b48e8a0c8bfce80a9388b837f8
+graph-best-fit-line = خط أفضل مطابقة
+# en: 2d6e4951541e0a8b1ca9c7701e50e8bd5f06490a
+graph-best-fit-line-hint = خط المربعات الصغرى عبر النقاط المحددة
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+graph-arrange = ترتيب
+# en: 1f65ed95fba62cd5b74b58c2ca9ba63448117160
+graph-bring-to-front = إحضار إلى الأمام
+# en: e259d4e19e695a41e2f10680f2e3f5693711382a
+graph-send-to-back = إرسال إلى الخلف
+# en: 3596f2799d36895bcbea7331635310bcd9a832aa
+graph-take-back-point = التراجع عن آخر نقطة
+# en: 3716818ced974f594caee3ea5eec6bf303ff9bf9
+graph-canvas-label = رسم بياني. V للتحديد، وP لوضع النقاط، وL لرسم الخطوط، وC للمنحنيات، وD للرسم الحر، وF للتعبئة، وT لكتابة النص.
+# en: fdfcd20fe28fb3db80f8d6783695789a1453c75a
+graph-label-words = نص التسمية
+# en: a334cc03b4bc6fcf9890a5547b3af1dc771c9d00
+graph-horizontal-axis = المحور الأفقي
+# en: 956bc3083f17ec61513f6298fc8885f9f4e5462c
+graph-vertical-axis = المحور الرأسي
+# en: 3f66052a107eaf9bae7cad0f61fb462f47ec2c47
+graph-from = من
+# en: ae79ea1e9c6391a9ed83a2e18a031b835feec0c9
+graph-to = إلى
+# en: dc416e1088e4bf094dfc9abe0210e0288f5a169e
+graph-step = الخطوة
+# en: 89a4a5fdbece4ecd2490fd9392c018fc6dd9524f
+graph-what-it-shows = ما يعرضه الرسم البياني، بالكلمات
+# en: c7967d3e56cae1f36e9dd66634aa2502992ee7e2
+graph-axes-dialog-hint = اترك الخطوة فارغة لتكون رقمًا مستديرًا؛ وامسح النطاق لملاءمته مع العناصر.
+# en: 6be0133049936d1d7c78c84adcecfe747fa3114e
+graph-points-csv = النقاط (CSV)
+# en: b55a9212dee882beeb5939ea081adf654eb1a48c
+graph-supply-and-demand = العرض والطلب
+# en: e5586cb6a67314fe12bf23837cef409c806f66ae
+graph-supply-and-demand-blurb = خطان يتقاطعان عند التوازن، مع تعبئة الفوائض.
+# en: 545e0ae29101998ce667a10319526b846c76df45
+graph-scatter-with-fit = تشتت مع خط أفضل مطابقة
+# en: 42919f306229b24ba8cff621d0b2ac9fe970c260
+graph-scatter-with-fit-blurb = ساعات المذاكرة مقابل درجات الاختبار، وخط المربعات الصغرى عبرها مع معادلته.
+# en: c02f2799ca92d2952678c1beaa53128c67878afa
+graph-sales-by-quarter = المبيعات حسب الربع
+# en: 00cf86d304b7a79e5b36e283b4a8202fa25e1742
+graph-sales-by-quarter-blurb = مبيعات ربع سنوية لعامين، وخط يمر بنقاط كل عام.
+# en: 8af646bc328e896ece998603c24d9e2e8f11da5e
+graph-growth-on-log-axis = النمو على محور لوغاريتمي
+# en: e9ced9df598de64b4356e17c986a3d10a64928f4
+graph-growth-on-log-axis-blurb = التضاعف مقابل النمو عشرة أضعاف على محور لوغاريتمي، حيث يكون النمو الثابت خطًا مستقيمًا.
+# en: 8550b3bc081e3445523f56057f76d7c29a33b6e8
+graph-cooling-curve = منحنى التبريد
+# en: c185044ed958ddb8c205a04c04a81f75e38f2fca
+graph-cooling-curve-blurb = فنجان قهوة يبرد نحو حرارة الغرفة، مع تحديد اللحظة المناسبة لشربه.
+# en: 724a8b82e19b5a9b8a8c011bcec73a5bc3631f07
+graph-damped-wave = موجة مخمَّدة
+# en: 773af0a58dcbb4b8eb0a1378bc9b0d3b34dae854
+graph-damped-wave-blurb = منحنى يمر بالصفر على محاور تتقاطع عند نقطة الأصل، داخل الغلاف الذي ينكمش إليه.
+# en: fbfedb149030b932500f11119442aefb7947c335
+graph-hike-profile = مقطع مسار المشي
+# en: ded320f056884c7f08f3fb5c247e17897fd09cff
+graph-hike-profile-blurb = الارتفاع مقابل المسافة كمنحنى معبأ، مع نجمة على القمة وسهم وملاحظة.
+
+## the 3D Builder
+
+# en: f8f6f0eba31a194491dde49168c86a9f1d698e24
+common-3d-builder = منشئ النماذج ثلاثية الأبعاد
+# en: 1d06a0d76f000e6edd18de492383983feefced4e
+solid-model = نموذج
+# en: 23bf6283c6b00db89e28ed239d7285f525e708ba
+solid-blurb = ابنِ بالأبعاد الثلاثة من صناديق وكرات وأسطوانات ومخاريط: أدِره، أو ضعه في شريحة، أو نزّله لطباعته.
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+solid-color = اللون
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+solid-view = المشهد
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+solid-arrange = ترتيب
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+solid-show = إظهار
+# en: 70d15fd4980a406cd9662fc719775152017a684c
+solid-size-and-place = الحجم والموضع
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+solid-label = التسمية
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+solid-where = المكان
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+solid-size = الحجم
+# en: a58ddf50c5ea5c03802da919dd5953bbf82ebd74
+solid-width = العرض
+# en: df0e298e356261439795d0d435ce0ce576604c65
+solid-depth = العمق
+# en: 3f608b4935ead643d43b2642dc4ec863d170aa1d
+solid-height = الارتفاع
+# en: eccb3de65a029a474883a691fe35a603aebceff1
+solid-turn-degrees = الدوران بالدرجات
+# en: 239ca5767afac9641593464ce02bc454d6ac07a9
+solid-shape-box-cap = صندوق
+# en: 0446c388357cab81d46e66a31d5d9027ad43b6b3
+solid-shape-sphere-cap = كرة
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+solid-shape-cylinder-cap = أسطوانة
+# en: 90bd7b949241349cf7be92ea54e98d6eb282106f
+solid-shape-cone-cap = مخروط
+# en: 38d1f195f5e8773874200e74a28ab6c7fd257580
+solid-shape-pyramid-cap = هرم
+# en: 3f43a7562d8ad575b438bc851af5501162ad1355
+solid-shape-wedge-cap = إسفين
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+solid-shape-torus-cap = حلقة
+# en: c7d8a6d722a1ec9a16fae165177c418d4fd63175
+solid-shape-box = صندوق
+# en: f29544086ea860cead72e52b2bdef700f87656ed
+solid-shape-sphere = كرة
+# en: 24a1ee580226194f3d83936e5f5b569d2f9c3edf
+solid-shape-cylinder = أسطوانة
+# en: be60dc73b521441d68ed9e6f23e3b28cf3c17920
+solid-shape-cone = مخروط
+# en: 94da2f4c97cd7580d04059b630347e1cfcd0b51d
+solid-shape-pyramid = هرم
+# en: fdf3115b607a6c6c6be0e476dbc3eff195b287d0
+solid-shape-wedge = إسفين
+# en: 5c7d283db5846bba7f892a55ece205a74d7cfd98
+solid-shape-torus = حلقة
+# en: 78988010b890ce6f4d2136481f392787ec6d6106
+solid-color-red = أحمر
+# en: ef0ebbb77298e1fbd81f756a4efc35b977c93dae
+solid-color-orange = برتقالي
+# en: 96de5543d183d7de52ac5fa21c46fc811f673f89
+solid-color-yellow = أصفر
+# en: bc74f4f071a5a33f00ab88a6d6385b5e6638b86c
+solid-color-green = أخضر
+# en: 4c9a82ce72ca2519f38d0af0abbb4cecb9fceca9
+solid-color-blue = أزرق
+# en: afaed75406bd414820cea4a5119f90c259c05755
+solid-color-purple = بنفسجي
+# en: 61e2f51ca8bab57ee8ea8bf4e59be45caf1b4dd9
+solid-color-gray = رمادي
+# en: 528cef87d0bfb947548ab94679d1e5765f19089a
+solid-color-white = أبيض
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+solid-color-plain = محايد
+# en: e8cd22beeb823428e7e0ae83fc7e3656b6bafc6f
+solid-colored-thing = { $thing } { $color }
+# en: c2d11a74d4620eabde1a946804c7eb037614b85b
+solid-on-the-floor = { $thing }، على الأرضية
+# en: 9a26cff0fcf30d9c3b667e5935a14bec0284264b
+solid-on-top-of = { $thing }، فوق { $other }
+# en: 6bad05972d57d26495adcaf87f193f9878ef0971
+solid-empty-model = نموذج فارغ.
+# en: 9feac15b3d9111fff0458ee52e0ad753035a6f68
+solid-model-of = نموذج فيه { $things }.
+# en: b71dbf7fee3712ed110f8e1777752ffef30ec384
+solid-model-of-n = { $n ->
+        [zero] نموذج بلا مجسمات.
+        [one] نموذج فيه مجسم واحد.
+        [two] نموذج فيه مجسمان.
+        [few] نموذج فيه { $n } مجسمات.
+        [many] نموذج فيه { $n } مجسمًا.
+       *[other] نموذج فيه { $n } مجسم.
+    }
+# en: f6a623dfba4b963d58831387f5177381c1814016
+solid-n-chosen = { $n ->
+        [zero] لم يُحدَّد أي مجسم.
+        [one] مجسم واحد محدد.
+        [two] مجسمان محددان.
+        [few] { $n } مجسمات محددة.
+        [many] { $n } مجسمًا محددًا.
+       *[other] { $n } مجسم محدد.
+    }
+# en: 5238933d8da41985024a52546cf7447dd94be22c
+solid-n-chosen-hint = { $n ->
+        [zero] لم يُحدَّد أي مجسم.
+        [one] مجسم واحد محدد: اسحبه، أو Alt+سحب لرفعه؛ الأسهم تحركه، وEnter يعطي حجمه.
+        [two] مجسمان محددان: اسحبهما، أو Alt+سحب لرفعهما؛ الأسهم تحركهما.
+        [few] { $n } مجسمات محددة: اسحبها، أو Alt+سحب لرفعها؛ الأسهم تحركها.
+        [many] { $n } مجسمًا محددًا: اسحبها، أو Alt+سحب لرفعها؛ الأسهم تحركها.
+       *[other] { $n } مجسم محدد: اسحبها، أو Alt+سحب لرفعها؛ الأسهم تحركها.
+    }
+# en: 1b6dcc16c0e28d8401709b434636fb32d8288f3f
+solid-hint = اسحب المساحة الفارغة لتدوير المشهد؛ انقر مجسمًا لتحديده؛ أضف واحدًا من «إضافة» أو بالمفاتيح B وS وY وC وP وW وO.
+# en: 2b47b9491779da87943a2555e7b9e345bb42b59f
+solid-canvas-label = نموذج ثلاثي الأبعاد. اسحب لتدوير المشهد، وانقر مجسمًا لتحديده، والأسهم تحركه، وQ وE تدوّران المشهد.
+# en: 0c7351501d82bf4042b77ae5b93b3cac36aa2f2c
+solid-turn-view-left = تدوير المشهد لليسار
+# en: eca3cd943f15f780639db63ad3e10ad7aee94ec8
+solid-turn-view-right = تدوير المشهد لليمين
+# en: 9d597493304aed540ed1f806581a50f570082497
+solid-look-from-above = منظر علوي
+# en: 8704d0ad6894c3283aeea27477be3e5bfb0868e4
+solid-look-from-front = منظر أمامي
+# en: 242cb352c019dfbd6ca9ae01e6f089f6d13e54f2
+solid-reset-view = إعادة ضبط المشهد
+# en: cc68ebe643f85c96f5462addce3008c2bdd34f05
+solid-perspective = المنظور
+# en: 7db82f74092fc3160e6bc0d9e9bd4849c5c06c0f
+solid-floor = الأرضية
+# en: c38f16def27e0cdb199ff2c2bfc9a9d7cfce8a70
+solid-spin-when-presented = الدوران أثناء العرض
+# en: b606d0537acf2aa7ab3796e8930a194e06246324
+solid-move-across-floor = تحريك المجسمات المحددة
+# en: e63abbf16141d8372df740c2c2fbbfe2af0199c6
+solid-grow-or-shrink = تكبير المجسمات المحددة أو تصغيرها
+# en: b7e9586ddd311c70a440880709b23b5f2eb52ace
+solid-show-label = إظهار التسمية
+# en: 8981a907207e6831555a62cf81d7213145831d83
+solid-turn-solid = تدوير المجسمات المحددة
+# en: d9ac1c69e8fe50fcb3542a8de34a5da78348696d
+solid-nothing-to-paste = لا شيء هنا للصق: انسخ مجسمات من نموذج.
+# en: b3c82845a309ae5e0f47745396bfec50dcca8e50
+solid-stl-for-printing = STL، للطباعة ثلاثية الأبعاد
+# en: 964550d5c4dd110634b5ab736b96299e5b4e5332
+solid-obj-for-3d-programs = OBJ، لبرامج التصميم ثلاثي الأبعاد
+# en: 4302de6ea128340a7d0c337c408796fa871f48ae
+solid-tpl-desk = مكتب ومصباح
+# en: 27437f9b4c4042dd5de7272c7f19898f0e2a9792
+solid-tpl-desk-blurb = سطح على أربع أرجل، ومصباح، وكوب، ودفتر.
+# en: c850ef1fbbbeb45a1225c9c17b5bfc7ee3e210f9
+solid-tpl-house = بيت صغير
+# en: 3a2f7af255d8abf743b0fb1a7cf833822f481c80
+solid-tpl-house-blurb = جدران، وسقف هرمي، وباب، ونوافذ، ومدخنة، وشجرة.
+# en: d9a600dec3941b931f5f7d8732eae64a2072f959
+solid-tpl-snowman = رجل ثلج
+# en: 961e9318ac636afb31267a6b0e05d2fecf31ab8d
+solid-tpl-snowman-blurb = ثلاث كرات مكدسة، ومخروط للأنف، وقبعة، وحلقة للوشاح.
+# en: a4411b4945d2ea48d628d9abfd0b68203ff9b44e
+solid-tpl-stairs = درج إلى بسطة
+# en: 55e8c8b2d084b7e8326c4152136f36fca4fc4fce
+solid-tpl-stairs-blurb = أربع درجات صاعدة إلى بسطة، مع أعمدة.
+# en: ca792f4c8ecc54f71f2a33dcc33d2960cf4d2653
+solid-tpl-bracket = حامل رف
+# en: e08ff9e72a6b49f0b0201cd974391d789f11e23d
+solid-tpl-bracket-blurb = ذراع ولوح جداري ودعامة بالمليمترات، جاهزة للتنزيل بصيغة STL.
+# en: 265bc03bad41aeadf539d5ff9725ab1d3cb97b6f
+solid-tpl-water = جزيء ماء
+# en: 77c93bd82b94276d5064d76fe2276e58966cc8dd
+solid-tpl-water-blurb = أكسجين وذرتا هيدروجين، من الجانب، بلا أرضية.

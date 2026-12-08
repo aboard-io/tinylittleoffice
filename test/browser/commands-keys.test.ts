@@ -9,7 +9,7 @@ import { mount, tick, until } from './helpers.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
 import { appOf, apps } from '../../src/kit/core/apps.ts';
 import { keyList, labelOf, register, registered, trace, type Command } from '../../src/kit/core/commands.ts';
-import type { ToShell } from '../../src/kit/core/shell.ts';
+import type { Ed, Place, Places } from './places.ts';
 import '../../src/kit/text/rows-commands.ts';
 
 beforeEach(() => {
@@ -20,7 +20,6 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Ed = any;
 
 /** The rows of the generated tables: the scope a table is for, the keys written in the row, the command's words. */
 function rows(): { scope: string; keys: string[]; label: string }[] {
@@ -57,13 +56,6 @@ function press(at: EventTarget, spec: string) {
   at.dispatchEvent(e);
 }
 
-interface Place {
-  /** A template of the app to start from, and what to set first. */
-  tpl: string;
-  set?: (ed: Ed) => unknown;
-  /** Where the key is pressed. */
-  at: (ed: Ed, shell: ToShell) => EventTarget | null;
-}
 const words = (sel: string) => (ed: Ed) => {
   const tx = ed.querySelector(`${sel} .tx`) as HTMLElement | null;
   tx?.focus();
@@ -76,8 +68,8 @@ function nth(ed: Ed, sel: string, n: number): HTMLElement | null {
   tx?.focus();
   return tx ?? el ?? null;
 }
-/** For each scope and place (a command's `at`, '' for its scope's own), where its keys are pressed from. */
-const PLACES: Record<string, Record<string, Place[]>> = {
+/** For each scope and place (a command's `at`, '' for its scope's own), where its keys are pressed from: the kit's and the words' here, an app's here or in its own src/apps/<id>/tests/places.ts. */
+const PLACES: Record<string, Places> = {
   kit: { '': [{ tpl: 'write:invoice', at: () => document.body }] },
   text: {
     '': [
@@ -182,6 +174,9 @@ const PLACES: Record<string, Record<string, Place[]>> = {
     '': [{ tpl: 'trip:weekend', at: (ed) => ed.querySelector('.trip-stops') ?? ed }],
   },
 };
+// Each app's own places, beside its tests: an app added brings them with nothing to add here.
+for (const [path, mod] of Object.entries(import.meta.glob<{ default: Places }>('../../src/apps/*/tests/places.ts', { eager: true })))
+  ((id) => (PLACES[id] = { ...PLACES[id], ...mod.default }))(path.replace(/^.*\/apps\/([^/]+)\/tests\/places\.ts$/, '$1'));
 
 /** Whether pressing this key, from this place, runs this command. */
 async function tryKey(cmd: Command, key: string, place: Place): Promise<boolean> {

@@ -3666,3 +3666,436 @@ board-candidates-from-application-to-hire = Kandydaci od zgłoszenia do zatrudni
 board-content-calendar = Kalendarz treści
 # en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
 board-pieces-from-idea-to-published = Materiały od pomysłu do publikacji, z kanałem, autorem i datą.
+
+## the Graph Sketcher
+
+# en: aa2b023024c629a99cfd1e731f01b6ab45ff3eb9
+common-graph-sketcher = Kreator wykresów
+# en: 29a184b65cab57768dac7fd2bf422bc583ccc38a
+graph-graph = wykres
+# en: da7adcf7006aefe0e4bcc843f143b316650b8c38
+graph-blurb = Naszkicuj wykres odręcznie albo nanieś swoje liczby: osie, które same się skalują, punkty, linie, krzywe, wypełnienia i etykiety.
+# en: 96f4c6acb9205c006dcfd00358c6c64f772684ed
+graph-points-at = { $n ->
+        [one] punkt
+        [few] { $n } punkty
+        [many] { $n } punktów
+       *[other] { $n } punktu
+    }: { $at }
+# en: ada5c190d817ccc8b62d11a2fffb3e7a33d90e8e
+graph-line-through = linia przez { $at }
+# en: 6bb0c66e3faeb949fc5e9521a1d63bce2791aa05
+graph-curve-through = krzywa przez { $at }
+# en: ec76f329ef921cf9f59080ae14f79f4e715b8274
+graph-area-inside = obszar wewnątrz { $at }
+# en: 53e71747b181bbaa9da44c92a3060e8ac1c2e2c5
+graph-fit-of = linia trendu przez punkty (liczba punktów: { $n }), { $equation }, r² = { $r2 }
+# en: 4a7c3de6cd5f26460e6044da97275e1b7e0e0191
+graph-fit-of-none = linia trendu, ale za mało punktów, by ją narysować
+# en: 64548a23c2e52de5b698903a17d49cf373e96911
+graph-text-at = w punkcie { $at }
+# en: 34928b3b6590ff43a47969c1978b3e8d788ad57a
+graph-from-to = od { $min } do { $max }
+# en: 17cc076a1876f7ba71d0e8553d7b5c552a79d6bb
+graph-logarithmic = logarytmiczna
+# en: 4477c11436e3603ed40405e8e1aee247e8fbe8ab
+graph-a-graph-of = Wykres: { $y } względem { $x }.
+# en: 9fb8c27ed6cd640bdbf9ff043db79e5ab6892852
+graph-showing = Na wykresie: { $things }.
+# en: ce3be77c03c4e3699f0fd72a41b3ed4e3a5f892e
+graph-empty-graph = Pusty wykres.
+# en: 8598222918d3c6e513d63060cf55e2971ded729a
+graph-select = Zaznacz
+# en: a1b715f56c8eaa0da11921be5c57c91fd6f33262
+graph-select-hint = Stuknij element, by go zaznaczyć, przeciągnij, by go przesunąć; przeciągnij punkt, by przesunąć wszystko, co na nim leży.
+# en: f79a28423ed1ae0232efb54ad41227d0955084f3
+graph-point = Punkt
+# en: 2cb011f8f0ec83ce3db5a463eb0f4f700af403a7
+graph-point-hint = Stuknij, by postawić punkt; przyciąga się do siatki i do istniejących punktów.
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line = Linia
+# en: 1bb12300f127520984b850d068759e813ae1d746
+graph-line-hint = Stuknij każdy punkt linii prostej, potem naciśnij Enter; albo przeciągnij od punktu do punktu.
+# en: 916f09aff8581def400950df77b1473df959cb52
+graph-curve = Krzywa
+# en: 60849aa12b136858f98bebefffe3553950b205d4
+graph-curve-hint = Stuknij każdy punkt, przez który ma przejść krzywa, potem naciśnij Enter.
+# en: c62314b8ebe37e8045e9cb9b5e0bfc2990a42f8e
+graph-draw = Odręcznie
+# en: cfc55a58eea48f674aad5865658df5ca9dc38e23
+graph-draw-hint = Narysuj linię odręcznie: zostanie wygładzona w krzywą przez kilka punktów.
+# en: 7adb6736cf2c9ae017b128f98738ffbae0e58655
+graph-fill = Wypełnienie
+# en: 924fb5a4f77120933e8d73c343ad8183f7f4829e
+graph-fill-hint = Stuknij narożniki obszaru do wypełnienia, potem naciśnij Enter.
+# en: 7c223e513ef22cc035be95c6f951da45bc7ca588
+graph-text-hint = Stuknij miejsce na tekst, wpisz go i naciśnij Enter.
+# en: 383b562034b7b1adccbf8411c6382a2e871010ae
+graph-line-going = { $n ->
+        [one] Na razie jeden punkt: stuknij następny albo naciśnij Enter, gdy skończysz.
+        [few] Na razie { $n } punkty: stuknij następny albo naciśnij Enter, gdy skończysz.
+        [many] Na razie { $n } punktów: stuknij następny albo naciśnij Enter, gdy skończysz.
+       *[other] Na razie { $n } punktu: stuknij następny albo naciśnij Enter, gdy skończysz.
+    }
+# en: af3bf7c7b462dbba3bed03161f8a75ccd438d28d
+graph-fill-going = { $n ->
+        [one] Na razie jeden narożnik: stuknij następny albo naciśnij Enter, gdy obszar będzie gotowy.
+        [few] Na razie { $n } narożniki: stuknij następny albo naciśnij Enter, gdy obszar będzie gotowy.
+        [many] Na razie { $n } narożników: stuknij następny albo naciśnij Enter, gdy obszar będzie gotowy.
+       *[other] Na razie { $n } narożnika: stuknij następny albo naciśnij Enter, gdy obszar będzie gotowy.
+    }
+# en: e95453f449cff877bb770f01b6c69c3bd6c1b5c9
+graph-n-chosen = { $n ->
+        [one] Zaznaczono jeden element.
+        [few] Zaznaczono { $n } elementy.
+        [many] Zaznaczono { $n } elementów.
+       *[other] Zaznaczono { $n } elementu.
+    }
+# en: b3fc939b27937a99b1790d503c210d425c5dedaf
+graph-n-marks = { $n ->
+        [one] Jeden element.
+        [few] { $n } elementy.
+        [many] { $n } elementów.
+       *[other] { $n } elementu.
+    }
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+graph-color = Kolor
+# en: 99a0efc6cfd85d8ff2732a6718140f822cb90472
+graph-style = Styl
+# en: 4290a8030a7f070dc4f4687e2e974924ab63761b
+graph-markers = Znacznik
+# en: 46856bf70223eaada29f04362a03cca97f7cc822
+graph-marker-dot = Kropka
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+graph-marker-ring = Kółko
+# en: 82810cb97184cf542141f811b63d90bc5de31d1b
+graph-marker-square = Kwadrat
+# en: 73d3ae245f3ce99d23886a01903eea13c1e58bba
+graph-marker-triangle = Trójkąt
+# en: b3850e04b5cc10929206d2336efa79a041358d57
+graph-marker-diamond = Romb
+# en: dbfe7362b2b881e1e5fb877d5c3a4872cad26c3a
+graph-marker-x = Krzyżyk
+# en: 2d05d0f179ce47e1e637d115cb0c71e67b625762
+graph-marker-plus = Znak plus
+# en: 85a7de6e270547e88998d71994b1464d01295177
+graph-marker-star = Gwiazdka
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+graph-size = Rozmiar
+# en: c74fd9714e38b26dbf7f58d75f93cfc977a05ba6
+graph-small = Mały
+# en: d404968ea90b07f16774ce75c7978d6ff60962f2
+graph-medium = Średni
+# en: 738fd1d2452fc31a236c5ad511bfcc46b324365e
+graph-large = Duży
+# en: 69c0b81540bd6771fbae52b1e5922cfd40155633
+graph-weight = Grubość
+# en: 027f0b07b1e554f6336a2ee1c76925e8fa897f1a
+graph-thin = Cienka
+# en: 8d4e4ef3ea5252ec5235e4b1dd463ae9c302422c
+graph-regular = Zwykła
+# en: 4318f26fa32f5f5e9dd53148b55fa75dbe7f0f2a
+graph-thick = Gruba
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line-style = Linia
+# en: 2501c652921085b5ea5f2aade691b421f7b90740
+graph-straight = Prosta
+# en: f8d6829ef01efc418c7805a2be2c0305fcf6f07d
+graph-curved = Zakrzywiona
+# en: d00635865cda7a6e1f65c03513c7d0ea79557061
+graph-solid = Ciągła
+# en: 7b0a09ba9cd87d5214cfe43bb3a9c318250bffc4
+graph-dashed = Przerywana
+# en: 14949230a35a3ade109a61fdd81af865d29ea1cd
+graph-dotted = Kropkowana
+# en: 0cf604cb001bdc6112fda3affb0c7674d1c4481b
+graph-arrows = Strzałki
+# en: a8877c31bf1baa8eb2c441c78b9010b32dfcae11
+graph-no-arrows = Bez strzałek
+# en: f6bea02b147e1caa97c8932b84cbdbeeee02b07d
+graph-arrow-at-end = Strzałka na końcu
+# en: e437c9ffdfa7528a92d4477bd723a1e718069239
+graph-arrow-at-start = Strzałka na początku
+# en: 95731411074f15cfeb488ef727bd7ebb5aad7504
+graph-arrows-at-both-ends = Strzałki na obu końcach
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+graph-more = Więcej
+# en: 0ca1bd99757329a9ecb45fd4d56a924456329201
+graph-show-points-on-line = Pokaż punkty
+# en: 28b8251a5a5a54e595974e4fcb030a865682ab40
+graph-show-equation = Pokaż równanie
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+graph-label = Etykieta
+# en: bc6ddf105538af6666d605bbc28bb1b41c1a3acb
+graph-label-right = Etykieta po prawej
+# en: db106aef9cd2adc10007b2062207c1fe1cf02f45
+graph-label-above = Etykieta nad
+# en: ed8a03897584a164a7a31b03afda8b9f3096178e
+graph-label-below = Etykieta pod
+# en: 5abe0ba236ce44f6e6265719841ddf7441c13267
+graph-label-left = Etykieta po lewej
+# en: d75f36f88797a19683a1b68037a0b63ba522f4c3
+graph-axes = Osie
+# en: 88af6d09750562b6fd7a3441fb83f460ab13ec3f
+graph-axes-and-titles = Osie i tytuły…
+# en: 311b7c952050bf6a2ea79deb8fea27d5425201cc
+graph-scale-to-fit = Dopasuj skalę
+# en: 0ebbb479df869bd68e612644575f34473ce20bcb
+graph-scale-to-fit-hint = Dopasuj obie osie do elementów, w pełnych podziałkach
+# en: a29f0256272e79ca91a1c4e608f09a6264397d12
+graph-scale = Skala
+# en: 692806f41ffa5069faa8ca1d02903df97f39f4f5
+graph-log-x = Logarytmiczna oś pozioma
+# en: d90d51801881ae1d96f36d88a14c0cc559690348
+graph-log-y = Logarytmiczna oś pionowa
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+graph-show = Pokaż
+# en: 701c483f813cf119ec80b185a049bcfdc29f9161
+graph-grid = Siatka
+# en: 6771a210ef09451a997d5a5f7b0ba76bd6010571
+graph-axes-through-zero = Osie przez zero
+# en: 8a9493447349d3f3fc546a55bee9d5b3ea45e5f0
+graph-hide-axes = Ukryj osie
+# en: f364135dee5513d928fef0f75fc4683a78943c53
+graph-snap-to-grid = Przyciągaj do siatki
+# en: 50dfd2a4108c82e99d49592ef7465bcb8036259d
+graph-plot-data = Nanieś dane
+# en: 988d469951e5c80fdd531dd86c510c648053e4ac
+graph-plot-data-hint = Wklej lub wpisz liczby: x w pierwszej kolumnie, kolumna y dla każdej serii
+# en: 551cb33de6b71d6c6cb2115061822be5cf282ade
+graph-connect-points = Połącz punkty każdej serii linią
+# en: 36d4b773518bffc64872b68f81d4007314d1042c
+graph-plot = Nanieś
+# en: 0a29fe72024fcfa93d9580c33ea218f86506321f
+graph-no-numbers-found = Brak wierszy z liczbami do naniesienia.
+# en: a1fce0d5d9499ffcaca49473fd449072da7efb95
+graph-nothing-to-paste = Nie ma tu nic do wklejenia: skopiuj elementy z wykresu albo wiersze liczb.
+# en: 086f3dfc3b8341b48e8a0c8bfce80a9388b837f8
+graph-best-fit-line = Linia trendu
+# en: 2d6e4951541e0a8b1ca9c7701e50e8bd5f06490a
+graph-best-fit-line-hint = Linia najmniejszych kwadratów przez zaznaczone punkty
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+graph-arrange = Ułóż
+# en: 1f65ed95fba62cd5b74b58c2ca9ba63448117160
+graph-bring-to-front = Przesuń na wierzch
+# en: e259d4e19e695a41e2f10680f2e3f5693711382a
+graph-send-to-back = Przesuń na spód
+# en: 3596f2799d36895bcbea7331635310bcd9a832aa
+graph-take-back-point = Cofnij ostatni punkt
+# en: 3716818ced974f594caee3ea5eec6bf303ff9bf9
+graph-canvas-label = Wykres. V zaznacza, P stawia punkty, L rysuje linie, C krzywe, D rysuje odręcznie, F wypełnia, a T pisze tekst.
+# en: fdfcd20fe28fb3db80f8d6783695789a1453c75a
+graph-label-words = Tekst etykiety
+# en: a334cc03b4bc6fcf9890a5547b3af1dc771c9d00
+graph-horizontal-axis = Oś pozioma
+# en: 956bc3083f17ec61513f6298fc8885f9f4e5462c
+graph-vertical-axis = Oś pionowa
+# en: 3f66052a107eaf9bae7cad0f61fb462f47ec2c47
+graph-from = Od
+# en: ae79ea1e9c6391a9ed83a2e18a031b835feec0c9
+graph-to = Do
+# en: dc416e1088e4bf094dfc9abe0210e0288f5a169e
+graph-step = Krok
+# en: 89a4a5fdbece4ecd2490fd9392c018fc6dd9524f
+graph-what-it-shows = Co pokazuje wykres, słowami
+# en: c7967d3e56cae1f36e9dd66634aa2502992ee7e2
+graph-axes-dialog-hint = Zostaw krok pusty, by dobrać okrągły; wyczyść zakres, by dopasować go do elementów.
+# en: 6be0133049936d1d7c78c84adcecfe747fa3114e
+graph-points-csv = Punkty (CSV)
+# en: b55a9212dee882beeb5939ea081adf654eb1a48c
+graph-supply-and-demand = Popyt i podaż
+# en: e5586cb6a67314fe12bf23837cef409c806f66ae
+graph-supply-and-demand-blurb = Dwie linie przecinające się w punkcie równowagi, z wypełnionymi nadwyżkami.
+# en: 545e0ae29101998ce667a10319526b846c76df45
+graph-scatter-with-fit = Punkty z linią trendu
+# en: 42919f306229b24ba8cff621d0b2ac9fe970c260
+graph-scatter-with-fit-blurb = Godziny nauki a wyniki testu, z linią najmniejszych kwadratów i jej równaniem.
+# en: c02f2799ca92d2952678c1beaa53128c67878afa
+graph-sales-by-quarter = Sprzedaż kwartalna
+# en: 00cf86d304b7a79e5b36e283b4a8202fa25e1742
+graph-sales-by-quarter-blurb = Dwa lata sprzedaży kwartalnej, z linią przez punkty każdego roku.
+# en: 8af646bc328e896ece998603c24d9e2e8f11da5e
+graph-growth-on-log-axis = Wzrost na osi log.
+# en: e9ced9df598de64b4356e17c986a3d10a64928f4
+graph-growth-on-log-axis-blurb = Podwajanie a dziesięciokrotny wzrost na osi logarytmicznej, gdzie stały wzrost jest linią prostą.
+# en: 8550b3bc081e3445523f56057f76d7c29a33b6e8
+graph-cooling-curve = Krzywa stygnięcia
+# en: c185044ed958ddb8c205a04c04a81f75e38f2fca
+graph-cooling-curve-blurb = Filiżanka kawy stygnąca do temperatury pokoju, z zaznaczoną chwilą, by ją wypić.
+# en: 724a8b82e19b5a9b8a8c011bcec73a5bc3631f07
+graph-damped-wave = Fala tłumiona
+# en: 773af0a58dcbb4b8eb0a1378bc9b0d3b34dae854
+graph-damped-wave-blurb = Krzywa przez zero na osiach przecinających się w początku układu, wewnątrz obwiedni, do której się kurczy.
+# en: fbfedb149030b932500f11119442aefb7947c335
+graph-hike-profile = Profil wycieczki
+# en: ded320f056884c7f08f3fb5c247e17897fd09cff
+graph-hike-profile-blurb = Wysokość względem dystansu jako wypełniona krzywa, szczyt z gwiazdką, ze strzałką i notatką.
+
+## the 3D Builder
+
+# en: f8f6f0eba31a194491dde49168c86a9f1d698e24
+common-3d-builder = Kreator 3D
+# same
+# en: 1d06a0d76f000e6edd18de492383983feefced4e
+solid-model = model
+# en: 23bf6283c6b00db89e28ed239d7285f525e708ba
+solid-blurb = Buduj w 3D z prostopadłościanów, kul, walców i stożków: obracaj model, wstaw go na slajd albo pobierz, żeby go wydrukować.
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+solid-color = Kolor
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+solid-view = Widok
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+solid-arrange = Ułóż
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+solid-show = Pokaż
+# en: 70d15fd4980a406cd9662fc719775152017a684c
+solid-size-and-place = Rozmiar i położenie
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+solid-label = Etykieta
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+solid-where = Gdzie
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+solid-size = Rozmiar
+# en: a58ddf50c5ea5c03802da919dd5953bbf82ebd74
+solid-width = Szerokość
+# en: df0e298e356261439795d0d435ce0ce576604c65
+solid-depth = Głębokość
+# en: 3f608b4935ead643d43b2642dc4ec863d170aa1d
+solid-height = Wysokość
+# en: eccb3de65a029a474883a691fe35a603aebceff1
+solid-turn-degrees = Obrót w stopniach
+# en: 239ca5767afac9641593464ce02bc454d6ac07a9
+solid-shape-box-cap = Prostopadłościan
+# en: 0446c388357cab81d46e66a31d5d9027ad43b6b3
+solid-shape-sphere-cap = Kula
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+solid-shape-cylinder-cap = Walec
+# en: 90bd7b949241349cf7be92ea54e98d6eb282106f
+solid-shape-cone-cap = Stożek
+# en: 38d1f195f5e8773874200e74a28ab6c7fd257580
+solid-shape-pyramid-cap = Ostrosłup
+# en: 3f43a7562d8ad575b438bc851af5501162ad1355
+solid-shape-wedge-cap = Klin
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+solid-shape-torus-cap = Pierścień
+# en: c7d8a6d722a1ec9a16fae165177c418d4fd63175
+solid-shape-box = prostopadłościan
+# en: f29544086ea860cead72e52b2bdef700f87656ed
+solid-shape-sphere = kula
+# en: 24a1ee580226194f3d83936e5f5b569d2f9c3edf
+solid-shape-cylinder = walec
+# en: be60dc73b521441d68ed9e6f23e3b28cf3c17920
+solid-shape-cone = stożek
+# en: 94da2f4c97cd7580d04059b630347e1cfcd0b51d
+solid-shape-pyramid = ostrosłup
+# en: fdf3115b607a6c6c6be0e476dbc3eff195b287d0
+solid-shape-wedge = klin
+# en: 5c7d283db5846bba7f892a55ece205a74d7cfd98
+solid-shape-torus = pierścień
+# en: 78988010b890ce6f4d2136481f392787ec6d6106
+solid-color-red = czerwonym
+# en: ef0ebbb77298e1fbd81f756a4efc35b977c93dae
+solid-color-orange = pomarańczowym
+# en: 96de5543d183d7de52ac5fa21c46fc811f673f89
+solid-color-yellow = żółtym
+# en: bc74f4f071a5a33f00ab88a6d6385b5e6638b86c
+solid-color-green = zielonym
+# en: 4c9a82ce72ca2519f38d0af0abbb4cecb9fceca9
+solid-color-blue = niebieskim
+# en: afaed75406bd414820cea4a5119f90c259c05755
+solid-color-purple = fioletowym
+# en: 61e2f51ca8bab57ee8ea8bf4e59be45caf1b4dd9
+solid-color-gray = szarym
+# en: 528cef87d0bfb947548ab94679d1e5765f19089a
+solid-color-white = białym
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+solid-color-plain = Zwykły
+# en: e8cd22beeb823428e7e0ae83fc7e3656b6bafc6f
+solid-colored-thing = { $thing } w kolorze { $color }
+# en: c2d11a74d4620eabde1a946804c7eb037614b85b
+solid-on-the-floor = { $thing }, na podłodze
+# en: 9a26cff0fcf30d9c3b667e5935a14bec0284264b
+solid-on-top-of = { $thing }, na bryle „{ $other }”
+# en: 6bad05972d57d26495adcaf87f193f9878ef0971
+solid-empty-model = Pusty model.
+# en: 9feac15b3d9111fff0458ee52e0ad753035a6f68
+solid-model-of = Model: { $things }.
+# en: b71dbf7fee3712ed110f8e1777752ffef30ec384
+solid-model-of-n = { $n ->
+        [one] Model z jednej bryły.
+        [few] Model z { $n } brył.
+        [many] Model z { $n } brył.
+       *[other] Model z { $n } bryły.
+    }
+# en: f6a623dfba4b963d58831387f5177381c1814016
+solid-n-chosen = { $n ->
+        [one] Zaznaczono jedną bryłę.
+        [few] Zaznaczono { $n } bryły.
+        [many] Zaznaczono { $n } brył.
+       *[other] Zaznaczono { $n } bryły.
+    }
+# en: 5238933d8da41985024a52546cf7447dd94be22c
+solid-n-chosen-hint = { $n ->
+        [one] Zaznaczono jedną bryłę: przeciągnij ją albo przeciągnij z Alt, żeby ją podnieść; strzałki ją przesuwają, Enter podaje jej rozmiar.
+        [few] Zaznaczono { $n } bryły: przeciągnij je albo przeciągnij z Alt, żeby je podnieść; strzałki je przesuwają.
+        [many] Zaznaczono { $n } brył: przeciągnij je albo przeciągnij z Alt, żeby je podnieść; strzałki je przesuwają.
+       *[other] Zaznaczono { $n } bryły: przeciągnij je albo przeciągnij z Alt, żeby je podnieść; strzałki je przesuwają.
+    }
+# en: 1b6dcc16c0e28d8401709b434636fb32d8288f3f
+solid-hint = Przeciągnij puste miejsce, żeby obrócić widok; stuknij bryłę, żeby ją zaznaczyć; dodaj nową z menu Dodaj albo klawiszem B, S, Y, C, P, W lub O.
+# en: 2b47b9491779da87943a2555e7b9e345bb42b59f
+solid-canvas-label = Model 3D. Przeciągnij, żeby obrócić widok, stuknij bryłę, żeby ją zaznaczyć, strzałki ją przesuwają, Q i E obracają widok.
+# en: 0c7351501d82bf4042b77ae5b93b3cac36aa2f2c
+solid-turn-view-left = Obróć widok w lewo
+# en: eca3cd943f15f780639db63ad3e10ad7aee94ec8
+solid-turn-view-right = Obróć widok w prawo
+# en: 9d597493304aed540ed1f806581a50f570082497
+solid-look-from-above = Widok z góry
+# en: 8704d0ad6894c3283aeea27477be3e5bfb0868e4
+solid-look-from-front = Widok z przodu
+# en: 242cb352c019dfbd6ca9ae01e6f089f6d13e54f2
+solid-reset-view = Przywróć widok
+# en: cc68ebe643f85c96f5462addce3008c2bdd34f05
+solid-perspective = Perspektywa
+# en: 7db82f74092fc3160e6bc0d9e9bd4849c5c06c0f
+solid-floor = Podłoga
+# en: c38f16def27e0cdb199ff2c2bfc9a9d7cfce8a70
+solid-spin-when-presented = Obracaj w prezentacji
+# en: b606d0537acf2aa7ab3796e8930a194e06246324
+solid-move-across-floor = Przesuń zaznaczone bryły
+# en: e63abbf16141d8372df740c2c2fbbfe2af0199c6
+solid-grow-or-shrink = Powiększ lub pomniejsz zaznaczone bryły
+# en: b7e9586ddd311c70a440880709b23b5f2eb52ace
+solid-show-label = Pokaż etykietę
+# en: 8981a907207e6831555a62cf81d7213145831d83
+solid-turn-solid = Obróć zaznaczone bryły
+# en: d9ac1c69e8fe50fcb3542a8de34a5da78348696d
+solid-nothing-to-paste = Nie ma tu nic do wklejenia: skopiuj bryły z modelu.
+# en: b3c82845a309ae5e0f47745396bfec50dcca8e50
+solid-stl-for-printing = STL, do druku 3D
+# en: 964550d5c4dd110634b5ab736b96299e5b4e5332
+solid-obj-for-3d-programs = OBJ, do programów 3D
+# en: 4302de6ea128340a7d0c337c408796fa871f48ae
+solid-tpl-desk = Biurko z lampą
+# en: 27437f9b4c4042dd5de7272c7f19898f0e2a9792
+solid-tpl-desk-blurb = Blat na czterech nogach, lampa, kubek i notes.
+# en: c850ef1fbbbeb45a1225c9c17b5bfc7ee3e210f9
+solid-tpl-house = Mały dom
+# en: 3a2f7af255d8abf743b0fb1a7cf833822f481c80
+solid-tpl-house-blurb = Ściany, dach w kształcie ostrosłupa, drzwi, okna, komin i drzewo.
+# en: d9a600dec3941b931f5f7d8732eae64a2072f959
+solid-tpl-snowman = Bałwan
+# en: 961e9318ac636afb31267a6b0e05d2fecf31ab8d
+solid-tpl-snowman-blurb = Trzy kule jedna na drugiej, stożek zamiast nosa, kapelusz i pierścień zamiast szalika.
+# en: a4411b4945d2ea48d628d9abfd0b68203ff9b44e
+solid-tpl-stairs = Schody na podest
+# en: 55e8c8b2d084b7e8326c4152136f36fca4fc4fce
+solid-tpl-stairs-blurb = Cztery stopnie w górę na podest, ze słupkami.
+# en: ca792f4c8ecc54f71f2a33dcc33d2960cf4d2653
+solid-tpl-bracket = Wspornik półki
+# en: e08ff9e72a6b49f0b0201cd974391d789f11e23d
+solid-tpl-bracket-blurb = Ramię, płytka ścienna i zastrzał w milimetrach, gotowe do pobrania jako STL.
+# en: 265bc03bad41aeadf539d5ff9725ab1d3cb97b6f
+solid-tpl-water = Cząsteczka wody
+# en: 77c93bd82b94276d5064d76fe2276e58966cc8dd
+solid-tpl-water-blurb = Tlen i dwa wodory widziane z boku, bez podłogi.

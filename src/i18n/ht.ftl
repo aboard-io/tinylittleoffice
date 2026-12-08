@@ -3543,3 +3543,419 @@ board-candidates-from-application-to-hire = Kandida yo depi aplikasyon jiska anb
 board-content-calendar = Kalandriye kontni
 # en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
 board-pieces-from-idea-to-published = Atik yo depi lide a jiska piblikasyon, ak chanèl la, otè a ak dat la.
+
+## the Graph Sketcher
+
+# en: aa2b023024c629a99cfd1e731f01b6ab45ff3eb9
+common-graph-sketcher = Zouti Graf
+# en: 29a184b65cab57768dac7fd2bf422bc583ccc38a
+graph-graph = graf
+# en: da7adcf7006aefe0e4bcc843f143b316650b8c38
+graph-blurb = Desine yon graf ak men w oswa trase chif ou yo: aks ki ajiste tèt yo, pwen, liy, koub, ranplisaj ak etikèt.
+# en: 96f4c6acb9205c006dcfd00358c6c64f772684ed
+graph-points-at = { $n ->
+        [one] yon pwen
+       *[other] { $n } pwen
+    }: { $at }
+# en: ada5c190d817ccc8b62d11a2fffb3e7a33d90e8e
+graph-line-through = yon liy ki pase nan { $at }
+# en: 6bb0c66e3faeb949fc5e9521a1d63bce2791aa05
+graph-curve-through = yon koub ki pase nan { $at }
+# en: ec76f329ef921cf9f59080ae14f79f4e715b8274
+graph-area-inside = yon zòn anndan { $at }
+# en: 53e71747b181bbaa9da44c92a3060e8ac1c2e2c5
+graph-fit-of = pi bon liy ki pase nan { $n } pwen, { $equation }, r² = { $r2 }
+# en: 4a7c3de6cd5f26460e6044da97275e1b7e0e0191
+graph-fit-of-none = yon pi bon liy, men pa gen ase pwen pou trase l
+# en: 64548a23c2e52de5b698903a17d49cf373e96911
+graph-text-at = nan { $at }
+# en: 34928b3b6590ff43a47969c1978b3e8d788ad57a
+graph-from-to = soti { $min } rive { $max }
+# en: 17cc076a1876f7ba71d0e8553d7b5c552a79d6bb
+graph-logarithmic = logaritmik
+# en: 4477c11436e3603ed40405e8e1aee247e8fbe8ab
+graph-a-graph-of = Yon graf { $y } dapre { $x }.
+# en: 9fb8c27ed6cd640bdbf9ff043db79e5ab6892852
+graph-showing = Li montre { $things }.
+# en: ce3be77c03c4e3699f0fd72a41b3ed4e3a5f892e
+graph-empty-graph = Yon graf vid.
+# en: 8598222918d3c6e513d63060cf55e2971ded729a
+graph-select = Chwazi
+# en: a1b715f56c8eaa0da11921be5c57c91fd6f33262
+graph-select-hint = Tape yon mak pou chwazi l, rale l pou deplase l, rale yon pwen pou deplase tout mak ki sou li.
+# en: f79a28423ed1ae0232efb54ad41227d0955084f3
+graph-point = Pwen
+# en: 2cb011f8f0ec83ce3db5a463eb0f4f700af403a7
+graph-point-hint = Tape pou mete yon pwen; li kole sou griy la ak sou pwen ki deja la yo.
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line = Liy
+# en: 1bb12300f127520984b850d068759e813ae1d746
+graph-line-hint = Tape chak pwen yon liy dwat, apre sa Enter; oswa rale soti nan yon pwen rive nan pwochen an.
+# en: 916f09aff8581def400950df77b1473df959cb52
+graph-curve = Koub
+# en: 60849aa12b136858f98bebefffe3553950b205d4
+graph-curve-hint = Tape chak pwen koub la pase ladan, apre sa Enter.
+# en: c62314b8ebe37e8045e9cb9b5e0bfc2990a42f8e
+graph-draw = Men lib
+# en: cfc55a58eea48f674aad5865658df5ca9dc38e23
+graph-draw-hint = Desine yon liy ak men w: li vin yon koub lis ki pase nan kèk pwen.
+# en: 7adb6736cf2c9ae017b128f98738ffbae0e58655
+graph-fill = Ranpli
+# en: 924fb5a4f77120933e8d73c343ad8183f7f4829e
+graph-fill-hint = Tape kwen zòn pou ranpli a, apre sa Enter.
+# en: 7c223e513ef22cc035be95c6f951da45bc7ca588
+graph-text-hint = Tape kote mo yo ale, ekri yo, apre sa Enter.
+# en: 383b562034b7b1adccbf8411c6382a2e871010ae
+graph-line-going = { $n ->
+        [one] Yon pwen pou kounye a: tape pwochen an, oswa peze Enter lè w fini.
+       *[other] { $n } pwen pou kounye a: tape pwochen an, oswa peze Enter lè w fini.
+    }
+# en: af3bf7c7b462dbba3bed03161f8a75ccd438d28d
+graph-fill-going = { $n ->
+        [one] Yon kwen pou kounye a: tape pwochen an, oswa peze Enter lè zòn nan fini.
+       *[other] { $n } kwen pou kounye a: tape pwochen an, oswa peze Enter lè zòn nan fini.
+    }
+# en: e95453f449cff877bb770f01b6c69c3bd6c1b5c9
+graph-n-chosen = { $n ->
+        [one] Yon mak chwazi.
+       *[other] { $n } mak chwazi.
+    }
+# en: b3fc939b27937a99b1790d503c210d425c5dedaf
+graph-n-marks = { $n ->
+        [one] Yon mak.
+       *[other] { $n } mak.
+    }
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+graph-color = Koulè
+# en: 99a0efc6cfd85d8ff2732a6718140f822cb90472
+graph-style = Stil
+# en: 4290a8030a7f070dc4f4687e2e974924ab63761b
+graph-markers = Makè
+# en: 46856bf70223eaada29f04362a03cca97f7cc822
+graph-marker-dot = Ti pwen
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+graph-marker-ring = Wonn
+# en: 82810cb97184cf542141f811b63d90bc5de31d1b
+graph-marker-square = Kare
+# en: 73d3ae245f3ce99d23886a01903eea13c1e58bba
+graph-marker-triangle = Triyang
+# en: b3850e04b5cc10929206d2336efa79a041358d57
+graph-marker-diamond = Dyaman
+# en: dbfe7362b2b881e1e5fb877d5c3a4872cad26c3a
+graph-marker-x = Kwa
+# en: 2d05d0f179ce47e1e637d115cb0c71e67b625762
+graph-marker-plus = Siy plis
+# en: 85a7de6e270547e88998d71994b1464d01295177
+graph-marker-star = Etwal
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+graph-size = Gwosè
+# en: c74fd9714e38b26dbf7f58d75f93cfc977a05ba6
+graph-small = Piti
+# en: d404968ea90b07f16774ce75c7978d6ff60962f2
+graph-medium = Mwayen
+# en: 738fd1d2452fc31a236c5ad511bfcc46b324365e
+graph-large = Gwo
+# en: 69c0b81540bd6771fbae52b1e5922cfd40155633
+graph-weight = Epesè
+# en: 027f0b07b1e554f6336a2ee1c76925e8fa897f1a
+graph-thin = Fen
+# en: 8d4e4ef3ea5252ec5235e4b1dd463ae9c302422c
+graph-regular = Nòmal
+# en: 4318f26fa32f5f5e9dd53148b55fa75dbe7f0f2a
+graph-thick = Epè
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line-style = Liy
+# en: 2501c652921085b5ea5f2aade691b421f7b90740
+graph-straight = Dwat
+# en: f8d6829ef01efc418c7805a2be2c0305fcf6f07d
+graph-curved = Koube
+# en: d00635865cda7a6e1f65c03513c7d0ea79557061
+graph-solid = Plen
+# en: 7b0a09ba9cd87d5214cfe43bb3a9c318250bffc4
+graph-dashed = Tire
+# en: 14949230a35a3ade109a61fdd81af865d29ea1cd
+graph-dotted = Pwen pwen
+# en: 0cf604cb001bdc6112fda3affb0c7674d1c4481b
+graph-arrows = Flèch
+# en: a8877c31bf1baa8eb2c441c78b9010b32dfcae11
+graph-no-arrows = San flèch
+# en: f6bea02b147e1caa97c8932b84cbdbeeee02b07d
+graph-arrow-at-end = Flèch nan bout
+# en: e437c9ffdfa7528a92d4477bd723a1e718069239
+graph-arrow-at-start = Flèch nan kòmansman
+# en: 95731411074f15cfeb488ef727bd7ebb5aad7504
+graph-arrows-at-both-ends = Flèch nan de bout yo
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+graph-more = Plis
+# en: 0ca1bd99757329a9ecb45fd4d56a924456329201
+graph-show-points-on-line = Montre pwen yo
+# en: 28b8251a5a5a54e595974e4fcb030a865682ab40
+graph-show-equation = Montre ekwasyon an
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+graph-label = Etikèt
+# en: bc6ddf105538af6666d605bbc28bb1b41c1a3acb
+graph-label-right = Etikèt adwat
+# en: db106aef9cd2adc10007b2062207c1fe1cf02f45
+graph-label-above = Etikèt anwo
+# en: ed8a03897584a164a7a31b03afda8b9f3096178e
+graph-label-below = Etikèt anba
+# en: 5abe0ba236ce44f6e6265719841ddf7441c13267
+graph-label-left = Etikèt agoch
+# en: d75f36f88797a19683a1b68037a0b63ba522f4c3
+graph-axes = Aks
+# en: 88af6d09750562b6fd7a3441fb83f460ab13ec3f
+graph-axes-and-titles = Aks ak tit…
+# en: 311b7c952050bf6a2ea79deb8fea27d5425201cc
+graph-scale-to-fit = Ajiste
+# en: 0ebbb479df869bd68e612644575f34473ce20bcb
+graph-scale-to-fit-hint = Ajiste de aks yo sou mak yo, an divizyon antye
+# en: a29f0256272e79ca91a1c4e608f09a6264397d12
+graph-scale = Echèl
+# en: 692806f41ffa5069faa8ca1d02903df97f39f4f5
+graph-log-x = Aks orizontal logaritmik
+# en: d90d51801881ae1d96f36d88a14c0cc559690348
+graph-log-y = Aks vètikal logaritmik
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+graph-show = Montre
+# en: 701c483f813cf119ec80b185a049bcfdc29f9161
+graph-grid = Griy
+# en: 6771a210ef09451a997d5a5f7b0ba76bd6010571
+graph-axes-through-zero = Aks ki pase nan zewo
+# en: 8a9493447349d3f3fc546a55bee9d5b3ea45e5f0
+graph-hide-axes = Kache aks yo
+# en: f364135dee5513d928fef0f75fc4683a78943c53
+graph-snap-to-grid = Kole sou griy
+# en: 50dfd2a4108c82e99d49592ef7465bcb8036259d
+graph-plot-data = Trase done
+# en: 988d469951e5c80fdd531dd86c510c648053e4ac
+graph-plot-data-hint = Kole oswa tape chif: x nan premye kolòn nan, yon kolòn y pou chak seri
+# en: 551cb33de6b71d6c6cb2115061822be5cf282ade
+graph-connect-points = Konekte pwen chak seri ak yon liy
+# en: 36d4b773518bffc64872b68f81d4007314d1042c
+graph-plot = Trase
+# en: 0a29fe72024fcfa93d9580c33ea218f86506321f
+graph-no-numbers-found = Pa gen ranje chif pou trase.
+# en: a1fce0d5d9499ffcaca49473fd449072da7efb95
+graph-nothing-to-paste = Pa gen anyen pou kole la a: kopye mak nan yon graf, oswa ranje chif.
+# en: 086f3dfc3b8341b48e8a0c8bfce80a9388b837f8
+graph-best-fit-line = Pi bon liy
+# en: 2d6e4951541e0a8b1ca9c7701e50e8bd5f06490a
+graph-best-fit-line-hint = Liy kare minimòm ki pase nan pwen ou chwazi yo
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+graph-arrange = Ranje
+# en: 1f65ed95fba62cd5b74b58c2ca9ba63448117160
+graph-bring-to-front = Mete devan
+# en: e259d4e19e695a41e2f10680f2e3f5693711382a
+graph-send-to-back = Mete dèyè
+# en: 3596f2799d36895bcbea7331635310bcd9a832aa
+graph-take-back-point = Retire dènye pwen an
+# en: 3716818ced974f594caee3ea5eec6bf303ff9bf9
+graph-canvas-label = Graf. V chwazi, P mete pwen, L trase liy, C koub, D desine ak men, F ranpli epi T ekri mo.
+# en: fdfcd20fe28fb3db80f8d6783695789a1453c75a
+graph-label-words = Mo etikèt la
+# en: a334cc03b4bc6fcf9890a5547b3af1dc771c9d00
+graph-horizontal-axis = Aks orizontal
+# en: 956bc3083f17ec61513f6298fc8885f9f4e5462c
+graph-vertical-axis = Aks vètikal
+# en: 3f66052a107eaf9bae7cad0f61fb462f47ec2c47
+graph-from = Soti
+# en: ae79ea1e9c6391a9ed83a2e18a031b835feec0c9
+graph-to = Rive
+# en: dc416e1088e4bf094dfc9abe0210e0288f5a169e
+graph-step = Pa
+# en: 89a4a5fdbece4ecd2490fd9392c018fc6dd9524f
+graph-what-it-shows = Sa graf la montre, an mo
+# en: c7967d3e56cae1f36e9dd66634aa2502992ee7e2
+graph-axes-dialog-hint = Kite yon pa vid pou jwenn yon pa won; efase yon entèval pou ajiste l sou mak yo.
+# en: 6be0133049936d1d7c78c84adcecfe747fa3114e
+graph-points-csv = Pwen (CSV)
+# en: b55a9212dee882beeb5939ea081adf654eb1a48c
+graph-supply-and-demand = Ofri ak demann
+# en: e5586cb6a67314fe12bf23837cef409c806f66ae
+graph-supply-and-demand-blurb = De liy ki kwaze nan ekilib la, ak sipli yo ranpli.
+# en: 545e0ae29101998ce667a10319526b846c76df45
+graph-scatter-with-fit = Nwaj pwen ak pi bon liy
+# en: 42919f306229b24ba8cff621d0b2ac9fe970c260
+graph-scatter-with-fit-blurb = Èdtan etid dapre nòt egzamen, ak liy kare minimòm ki pase ladan yo ansanm ak ekwasyon li.
+# en: c02f2799ca92d2952678c1beaa53128c67878afa
+graph-sales-by-quarter = Lavant pa trimès
+# en: 00cf86d304b7a79e5b36e283b4a8202fa25e1742
+graph-sales-by-quarter-blurb = De ane lavant pa trimès, yon liy ki pase nan pwen chak ane.
+# en: 8af646bc328e896ece998603c24d9e2e8f11da5e
+graph-growth-on-log-axis = Kwasans sou yon aks log
+# en: e9ced9df598de64b4356e17c986a3d10a64928f4
+graph-growth-on-log-axis-blurb = Doub kont dis fwa sou yon aks logaritmik, kote yon kwasans regilye se yon liy dwat.
+# en: 8550b3bc081e3445523f56057f76d7c29a33b6e8
+graph-cooling-curve = Koub refwadisman
+# en: c185044ed958ddb8c205a04c04a81f75e38f2fca
+graph-cooling-curve-blurb = Yon tas kafe k ap refwadi rive nan tanperati chanm nan, ak moman pou bwè l la make.
+# en: 724a8b82e19b5a9b8a8c011bcec73a5bc3631f07
+graph-damped-wave = Vag amòti
+# en: 773af0a58dcbb4b8eb0a1378bc9b0d3b34dae854
+graph-damped-wave-blurb = Yon koub ki pase nan zewo sou aks ki kwaze nan orijin nan, anndan anvlòp li retresi ladan an.
+# en: fbfedb149030b932500f11119442aefb7947c335
+graph-hike-profile = Pwofil randone
+# en: ded320f056884c7f08f3fb5c247e17897fd09cff
+graph-hike-profile-blurb = Wotè dapre distans kòm yon koub ranpli, tèt mòn nan make ak yon etwal, ak yon flèch ak yon nòt.
+
+## the 3D Builder
+
+# en: f8f6f0eba31a194491dde49168c86a9f1d698e24
+common-3d-builder = Kreyatè 3D
+# en: 1d06a0d76f000e6edd18de492383983feefced4e
+solid-model = modèl 3D
+# en: 23bf6283c6b00db89e28ed239d7285f525e708ba
+solid-blurb = Bati an 3D ak bwat, boul, silenn ak kòn: vire l, mete l sou yon dyapozitiv, oswa telechaje l pou enprime.
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+solid-color = Koulè
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+solid-view = Vi
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+solid-arrange = Ranje
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+solid-show = Montre
+# en: 70d15fd4980a406cd9662fc719775152017a684c
+solid-size-and-place = Gwosè ak plas
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+solid-label = Etikèt
+# en: 525f61b6729229b1a8854a9e50bcaa52ea96b131
+solid-where = Ki kote
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+solid-size = Gwosè
+# en: a58ddf50c5ea5c03802da919dd5953bbf82ebd74
+solid-width = Lajè
+# en: df0e298e356261439795d0d435ce0ce576604c65
+solid-depth = Pwofondè
+# en: 3f608b4935ead643d43b2642dc4ec863d170aa1d
+solid-height = Wotè
+# en: eccb3de65a029a474883a691fe35a603aebceff1
+solid-turn-degrees = Vire, an degre
+# en: 239ca5767afac9641593464ce02bc454d6ac07a9
+solid-shape-box-cap = Bwat
+# en: 0446c388357cab81d46e66a31d5d9027ad43b6b3
+solid-shape-sphere-cap = Boul
+# en: 817b354dc01a34895eab0c37e21af38dc0850d08
+solid-shape-cylinder-cap = Silenn
+# en: 90bd7b949241349cf7be92ea54e98d6eb282106f
+solid-shape-cone-cap = Kòn
+# en: 38d1f195f5e8773874200e74a28ab6c7fd257580
+solid-shape-pyramid-cap = Piramid
+# en: 3f43a7562d8ad575b438bc851af5501162ad1355
+solid-shape-wedge-cap = Kwen
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+solid-shape-torus-cap = Bag
+# en: c7d8a6d722a1ec9a16fae165177c418d4fd63175
+solid-shape-box = bwat
+# en: f29544086ea860cead72e52b2bdef700f87656ed
+solid-shape-sphere = boul
+# en: 24a1ee580226194f3d83936e5f5b569d2f9c3edf
+solid-shape-cylinder = silenn
+# en: be60dc73b521441d68ed9e6f23e3b28cf3c17920
+solid-shape-cone = kòn
+# en: 94da2f4c97cd7580d04059b630347e1cfcd0b51d
+solid-shape-pyramid = piramid
+# en: fdf3115b607a6c6c6be0e476dbc3eff195b287d0
+solid-shape-wedge = kwen
+# en: 5c7d283db5846bba7f892a55ece205a74d7cfd98
+solid-shape-torus = bag
+# en: 78988010b890ce6f4d2136481f392787ec6d6106
+solid-color-red = wouj
+# en: ef0ebbb77298e1fbd81f756a4efc35b977c93dae
+solid-color-orange = zoranj
+# en: 96de5543d183d7de52ac5fa21c46fc811f673f89
+solid-color-yellow = jòn
+# en: bc74f4f071a5a33f00ab88a6d6385b5e6638b86c
+solid-color-green = vèt
+# en: 4c9a82ce72ca2519f38d0af0abbb4cecb9fceca9
+solid-color-blue = ble
+# en: afaed75406bd414820cea4a5119f90c259c05755
+solid-color-purple = mov
+# en: 61e2f51ca8bab57ee8ea8bf4e59be45caf1b4dd9
+solid-color-gray = gri
+# en: 528cef87d0bfb947548ab94679d1e5765f19089a
+solid-color-white = blan
+# en: 34118050b206b7ee3e5bcb8e4adbe8c17630020d
+solid-color-plain = Senp
+# en: e8cd22beeb823428e7e0ae83fc7e3656b6bafc6f
+solid-colored-thing = { $thing } { $color }
+# en: c2d11a74d4620eabde1a946804c7eb037614b85b
+solid-on-the-floor = { $thing }, sou planche a
+# en: 9a26cff0fcf30d9c3b667e5935a14bec0284264b
+solid-on-top-of = { $thing }, sou { $other }
+# en: 6bad05972d57d26495adcaf87f193f9878ef0971
+solid-empty-model = Yon modèl vid.
+# en: 9feac15b3d9111fff0458ee52e0ad753035a6f68
+solid-model-of = Yon modèl ak { $things }.
+# en: b71dbf7fee3712ed110f8e1777752ffef30ec384
+solid-model-of-n = { $n ->
+        [one] Yon modèl ak yon sèl fòm.
+       *[other] Yon modèl ak { $n } fòm.
+    }
+# en: f6a623dfba4b963d58831387f5177381c1814016
+solid-n-chosen = { $n ->
+        [one] Yon fòm chwazi.
+       *[other] { $n } fòm chwazi.
+    }
+# en: 5238933d8da41985024a52546cf7447dd94be22c
+solid-n-chosen-hint = { $n ->
+        [one] Yon fòm chwazi: trennen l, oswa Alt+trennen pou leve l; flèch yo deplase l, Enter bay gwosè l.
+       *[other] { $n } fòm chwazi: trennen yo, oswa Alt+trennen pou leve yo; flèch yo deplase yo.
+    }
+# en: 1b6dcc16c0e28d8401709b434636fb32d8288f3f
+solid-hint = Trennen espas vid la pou vire vi a; tape sou yon fòm pou chwazi l; ajoute youn nan Ajoute oswa ak B, S, Y, C, P, W oswa O.
+# en: 2b47b9491779da87943a2555e7b9e345bb42b59f
+solid-canvas-label = Modèl 3D. Trennen pou vire vi a, tape sou yon fòm pou chwazi l, flèch yo deplase l, Q ak E vire vi a.
+# en: 0c7351501d82bf4042b77ae5b93b3cac36aa2f2c
+solid-turn-view-left = Vire vi a agòch
+# en: eca3cd943f15f780639db63ad3e10ad7aee94ec8
+solid-turn-view-right = Vire vi a adwat
+# en: 9d597493304aed540ed1f806581a50f570082497
+solid-look-from-above = Gade anwo
+# en: 8704d0ad6894c3283aeea27477be3e5bfb0868e4
+solid-look-from-front = Gade devan
+# en: 242cb352c019dfbd6ca9ae01e6f089f6d13e54f2
+solid-reset-view = Remete vi a
+# en: cc68ebe643f85c96f5462addce3008c2bdd34f05
+solid-perspective = Pèspektiv
+# en: 7db82f74092fc3160e6bc0d9e9bd4849c5c06c0f
+solid-floor = Planche
+# en: c38f16def27e0cdb199ff2c2bfc9a9d7cfce8a70
+solid-spin-when-presented = Vire pandan w ap prezante
+# en: b606d0537acf2aa7ab3796e8930a194e06246324
+solid-move-across-floor = Deplase fòm ki chwazi yo
+# en: e63abbf16141d8372df740c2c2fbbfe2af0199c6
+solid-grow-or-shrink = Agrandi oswa rapetise fòm ki chwazi yo
+# en: b7e9586ddd311c70a440880709b23b5f2eb52ace
+solid-show-label = Montre etikèt la
+# en: 8981a907207e6831555a62cf81d7213145831d83
+solid-turn-solid = Vire fòm ki chwazi yo
+# en: d9ac1c69e8fe50fcb3542a8de34a5da78348696d
+solid-nothing-to-paste = Pa gen anyen pou kole la a: kopye fòm nan yon modèl.
+# en: b3c82845a309ae5e0f47745396bfec50dcca8e50
+solid-stl-for-printing = STL, pou enprime an 3D
+# en: 964550d5c4dd110634b5ab736b96299e5b4e5332
+solid-obj-for-3d-programs = OBJ, pou pwogram 3D
+# en: 4302de6ea128340a7d0c337c408796fa871f48ae
+solid-tpl-desk = Yon biwo ak yon lanp
+# en: 27437f9b4c4042dd5de7272c7f19898f0e2a9792
+solid-tpl-desk-blurb = Yon tab sou kat pye, yon lanp, yon tas ak yon kaye.
+# en: c850ef1fbbbeb45a1225c9c17b5bfc7ee3e210f9
+solid-tpl-house = Yon ti kay
+# en: 3a2f7af255d8abf743b0fb1a7cf833822f481c80
+solid-tpl-house-blurb = Mi, yon twati piramid, yon pòt, fenèt, yon chemine ak yon pyebwa.
+# en: d9a600dec3941b931f5f7d8732eae64a2072f959
+solid-tpl-snowman = Yon nonm nèj
+# en: 961e9318ac636afb31267a6b0e05d2fecf31ab8d
+solid-tpl-snowman-blurb = Twa boul youn sou lòt, yon kòn pou nen, yon chapo ak yon bag pou echap.
+# en: a4411b4945d2ea48d628d9abfd0b68203ff9b44e
+solid-tpl-stairs = Eskalye jiska yon palye
+# en: 55e8c8b2d084b7e8326c4152136f36fca4fc4fce
+solid-tpl-stairs-blurb = Kat mach jiska yon palye, ak poto.
+# en: ca792f4c8ecc54f71f2a33dcc33d2960cf4d2653
+solid-tpl-bracket = Yon sipò etajè
+# en: e08ff9e72a6b49f0b0201cd974391d789f11e23d
+solid-tpl-bracket-blurb = Yon bra, yon plak pou mi a ak yon ranfò an milimèt, pare pou telechaje an STL.
+# en: 265bc03bad41aeadf539d5ff9725ab1d3cb97b6f
+solid-tpl-water = Yon molekil dlo
+# en: 77c93bd82b94276d5064d76fe2276e58966cc8dd
+solid-tpl-water-blurb = Oksijèn ak de idwojèn, wè sou kote, san planche.

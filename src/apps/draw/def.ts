@@ -5,7 +5,7 @@
  * or any page.
  */
 import { PenTool } from 'lucide';
-import { apply, parse, write, type Doc as Kernel } from '../../doc/index.ts';
+import { parse } from '../../doc/index.ts';
 import { defineApp, type Doc } from '../../kit/core/app.ts';
 import { utf8 } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -13,10 +13,6 @@ import { drawn, raster } from '../../kit/draw/raster.ts';
 import { blankTile, tileSvg, type Tile } from '../../kit/draw/tile.ts';
 import { drawingText, readDrawing } from './model.ts';
 import { drawingPage, drawingToSvg } from './view.ts';
-
-const headOf = (doc: Doc): Kernel => parse(doc);
-export const titleOf = (doc: Doc): string => headOf(doc).head.title ?? '';
-export const retitle = (doc: Doc, title: string): Doc => write(apply(headOf(doc), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
 
 /** The tile a drawing offers: its pixel grid in pixel mode, else the background it carries, else a clear one. */
 export function tileOfDoc(doc: Doc): Tile {
@@ -44,8 +40,6 @@ export default defineApp({
   blank: () => '',
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),
-  title: titleOf,
-  retitle,
   view: (doc, opts) => [drawingPage(parse(doc), opts?.upTo, opts?.thumb)],
   text: (doc) => drawingText(readDrawing(parse(doc))),
   // Presented on a slide, a shape a step, in the order they were drawn.

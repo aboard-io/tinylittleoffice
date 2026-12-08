@@ -20,6 +20,27 @@ export const FONT = "'IBM Plex Sans', 'IBM Plex Sans Arabic', 'IBM Plex Sans Heb
 /** Code's type: IBM Plex Mono, the site's (tokens.css --to-font-mono), the system's monospace behind it. */
 export const MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace";
 
+/**
+ * Frames as one page that plays itself, round and round, by SMIL alone (no script): each frame shown in its turn for
+ * `delayMs`. For an app whose document moves (AppDef.motion) to move wherever it is drawn not `still`, as the
+ * Animator's does; kit/draw/motion.ts starts and stops it with its slide, and stands it still where less motion is asked.
+ */
+export function framesPage(frames: Page[], delayMs: number): Page {
+  const [first] = frames;
+  if (frames.length < 2) return first;
+  const n = frames.length;
+  const dur = `${(n * delayMs) / 1000}s`;
+  const svg = frames
+    .map((f, i) => {
+      // Visible from its moment to the next, hidden the rest of the round: a discrete step of visibility.
+      const times = i === 0 ? `0;${(1 / n).toFixed(4)}` : `0;${(i / n).toFixed(4)};${((i + 1) / n).toFixed(4)}`;
+      const values = i === 0 ? 'visible;hidden' : 'hidden;visible;hidden';
+      return `<g visibility="${i === 0 ? 'visible' : 'hidden'}"><animate attributeName="visibility" values="${values}" keyTimes="${times}" calcMode="discrete" dur="${dur}" repeatCount="indefinite"/>${f.svg}</g>`;
+    })
+    .join('');
+  return { ...first, svg };
+}
+
 /** A page as a complete SVG document: a picture named by its alt, unless `attrs` gives it a role and name of its own. */
 export function pageSvg(p: Page, attrs = ''): string {
   const alt = p.alt ? xml(p.alt) : '';

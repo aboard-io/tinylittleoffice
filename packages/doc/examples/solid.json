@@ -1,0 +1,308 @@
+{
+  "app": "solid",
+  "name": "3D Builder",
+  "shapes": [
+    {
+      "id": "blocks",
+      "name": "boxes",
+      "for": "a model of blocks: box rows, At x,y,z and Size width,depth,height",
+      "from": "template bracket",
+      "text": "Shape | At | Size | Turn | Style | Label\n--- | --- | --- | --- | --- | ---\nbox | -27.5,0,5 | 5,20,55 |  | blue | Wall plate\nwedge | -15,0,5 | 20,20,20 | 90 | blue | Brace\n",
+      "link": "https://tinylittleoffice.com/solid/#doc=Shape+%7C+At+%7C+Size+%7C+Turn+%7C+Style+%7C+Label%0A---+%7C+---+%7C+---+%7C+---+%7C+---+%7C+---%0Abox+%7C+-27.5%2C0%2C5+%7C+5%2C20%2C55+%7C++%7C+blue+%7C+Wall+plate%0Awedge+%7C+-15%2C0%2C5+%7C+20%2C20%2C20+%7C+90+%7C+blue+%7C+Brace",
+      "json": {
+        "head": {},
+        "blocks": [
+          {
+            "k": "table",
+            "cols": [
+              {
+                "name": "Shape",
+                "type": "text"
+              },
+              {
+                "name": "At",
+                "type": "text"
+              },
+              {
+                "name": "Size",
+                "type": "text"
+              },
+              {
+                "name": "Turn",
+                "type": "text"
+              },
+              {
+                "name": "Style",
+                "type": "text"
+              },
+              {
+                "name": "Label",
+                "type": "text"
+              }
+            ],
+            "rows": [
+              [
+                "box",
+                "-27.5,0,5",
+                "5,20,55",
+                "",
+                "blue",
+                "Wall plate"
+              ],
+              [
+                "wedge",
+                "-15,0,5",
+                "20,20,20",
+                "90",
+                "blue",
+                "Brace"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "round",
+      "name": "round solids",
+      "for": "a ball, a can, a cone: sphere, cylinder and cone rows",
+      "from": "template house",
+      "text": "Shape | At | Size | Turn | Style | Label\n--- | --- | --- | --- | --- | ---\ncone | -3,-1,0 | 1,1,2.2 |  | green | Tree\ncylinder | -3,-1,0 | 0.2,0.2,0.4 |  | orange | Trunk\n",
+      "link": "https://tinylittleoffice.com/solid/#doc=Shape+%7C+At+%7C+Size+%7C+Turn+%7C+Style+%7C+Label%0A---+%7C+---+%7C+---+%7C+---+%7C+---+%7C+---%0Acone+%7C+-3%2C-1%2C0+%7C+1%2C1%2C2.2+%7C++%7C+green+%7C+Tree%0Acylinder+%7C+-3%2C-1%2C0+%7C+0.2%2C0.2%2C0.4+%7C++%7C+orange+%7C+Trunk",
+      "json": {
+        "head": {},
+        "blocks": [
+          {
+            "k": "table",
+            "cols": [
+              {
+                "name": "Shape",
+                "type": "text"
+              },
+              {
+                "name": "At",
+                "type": "text"
+              },
+              {
+                "name": "Size",
+                "type": "text"
+              },
+              {
+                "name": "Turn",
+                "type": "text"
+              },
+              {
+                "name": "Style",
+                "type": "text"
+              },
+              {
+                "name": "Label",
+                "type": "text"
+              }
+            ],
+            "rows": [
+              [
+                "cone",
+                "-3,-1,0",
+                "1,1,2.2",
+                "",
+                "green",
+                "Tree"
+              ],
+              [
+                "cylinder",
+                "-3,-1,0",
+                "0.2,0.2,0.4",
+                "",
+                "orange",
+                "Trunk"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "stacked",
+      "name": "one solid on another",
+      "for": "its At z the other one’s top",
+      "from": "template bracket",
+      "text": "Shape | At | Size | Turn | Style | Label\n--- | --- | --- | --- | --- | ---\nbox | -27.5,0,5 | 5,20,55 |  | blue | Wall plate\nwedge | -15,0,5 | 20,20,20 | 90 | blue | Brace\n",
+      "link": "https://tinylittleoffice.com/solid/#doc=Shape+%7C+At+%7C+Size+%7C+Turn+%7C+Style+%7C+Label%0A---+%7C+---+%7C+---+%7C+---+%7C+---+%7C+---%0Abox+%7C+-27.5%2C0%2C5+%7C+5%2C20%2C55+%7C++%7C+blue+%7C+Wall+plate%0Awedge+%7C+-15%2C0%2C5+%7C+20%2C20%2C20+%7C+90+%7C+blue+%7C+Brace",
+      "json": {
+        "head": {},
+        "blocks": [
+          {
+            "k": "table",
+            "cols": [
+              {
+                "name": "Shape",
+                "type": "text"
+              },
+              {
+                "name": "At",
+                "type": "text"
+              },
+              {
+                "name": "Size",
+                "type": "text"
+              },
+              {
+                "name": "Turn",
+                "type": "text"
+              },
+              {
+                "name": "Style",
+                "type": "text"
+              },
+              {
+                "name": "Label",
+                "type": "text"
+              }
+            ],
+            "rows": [
+              [
+                "box",
+                "-27.5,0,5",
+                "5,20,55",
+                "",
+                "blue",
+                "Wall plate"
+              ],
+              [
+                "wedge",
+                "-15,0,5",
+                "20,20,20",
+                "90",
+                "blue",
+                "Brace"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "turned",
+      "name": "a turned solid",
+      "for": "degrees about the vertical: 45 in Turn",
+      "from": "template bracket",
+      "text": "Shape | At | Size | Turn | Style | Label\n--- | --- | --- | --- | --- | ---\nbox | -27.5,0,5 | 5,20,55 |  | blue | Wall plate\nwedge | -15,0,5 | 20,20,20 | 90 | blue | Brace\n",
+      "link": "https://tinylittleoffice.com/solid/#doc=Shape+%7C+At+%7C+Size+%7C+Turn+%7C+Style+%7C+Label%0A---+%7C+---+%7C+---+%7C+---+%7C+---+%7C+---%0Abox+%7C+-27.5%2C0%2C5+%7C+5%2C20%2C55+%7C++%7C+blue+%7C+Wall+plate%0Awedge+%7C+-15%2C0%2C5+%7C+20%2C20%2C20+%7C+90+%7C+blue+%7C+Brace",
+      "json": {
+        "head": {},
+        "blocks": [
+          {
+            "k": "table",
+            "cols": [
+              {
+                "name": "Shape",
+                "type": "text"
+              },
+              {
+                "name": "At",
+                "type": "text"
+              },
+              {
+                "name": "Size",
+                "type": "text"
+              },
+              {
+                "name": "Turn",
+                "type": "text"
+              },
+              {
+                "name": "Style",
+                "type": "text"
+              },
+              {
+                "name": "Label",
+                "type": "text"
+              }
+            ],
+            "rows": [
+              [
+                "box",
+                "-27.5,0,5",
+                "5,20,55",
+                "",
+                "blue",
+                "Wall plate"
+              ],
+              [
+                "wedge",
+                "-15,0,5",
+                "20,20,20",
+                "90",
+                "blue",
+                "Brace"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "camera",
+      "name": "the camera",
+      "for": "where it is seen from: view: 20 15 in the head",
+      "from": "template bracket",
+      "text": "---\nview: 40 30\n---\nShape | At | Size | Turn | Style | Label\n--- | --- | --- | --- | --- | ---\nbox | -27.5,0,5 | 5,20,55 |  | blue | Wall plate\nwedge | -15,0,5 | 20,20,20 | 90 | blue | Brace\n",
+      "link": "https://tinylittleoffice.com/solid/#doc=---%0Aview%3A+40+30%0A---%0AShape+%7C+At+%7C+Size+%7C+Turn+%7C+Style+%7C+Label%0A---+%7C+---+%7C+---+%7C+---+%7C+---+%7C+---%0Abox+%7C+-27.5%2C0%2C5+%7C+5%2C20%2C55+%7C++%7C+blue+%7C+Wall+plate%0Awedge+%7C+-15%2C0%2C5+%7C+20%2C20%2C20+%7C+90+%7C+blue+%7C+Brace",
+      "json": {
+        "head": {
+          "view": "40 30"
+        },
+        "blocks": [
+          {
+            "k": "table",
+            "cols": [
+              {
+                "name": "Shape",
+                "type": "text"
+              },
+              {
+                "name": "At",
+                "type": "text"
+              },
+              {
+                "name": "Size",
+                "type": "text"
+              },
+              {
+                "name": "Turn",
+                "type": "text"
+              },
+              {
+                "name": "Style",
+                "type": "text"
+              },
+              {
+                "name": "Label",
+                "type": "text"
+              }
+            ],
+            "rows": [
+              [
+                "box",
+                "-27.5,0,5",
+                "5,20,55",
+                "",
+                "blue",
+                "Wall plate"
+              ],
+              [
+                "wedge",
+                "-15,0,5",
+                "20,20,20",
+                "90",
+                "blue",
+                "Brace"
+              ]
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

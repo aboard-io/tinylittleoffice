@@ -17,6 +17,7 @@
  * one, from the keys or from a small bar that comes up under it. All of that is the kit's rows controller (kit/text/rows.ts);
  * this editor gives it the rows and the operations. Any list can be numbered ("1. " typed at the start of a row too).
  */
+import { innerApp } from '../../kit/draw/inner.ts';
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
@@ -770,7 +771,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
   /** The document under an item, edited in its own app in the dialog: Done writes it back as one step. */
   private async editRow(at: number) {
     const b = this.doc.blocks[at];
-    if (b?.k !== 'fence' || (!appOf(b.lang) && b.lang !== LOCKED_LANG)) return;
+    if (b?.k !== 'fence' || !innerApp(b)) return;
     const next = await editFence(b);
     if (next && this.doc.blocks[at] === b) this.edit(setDoc(this.doc, at, fenceRef(next)));
     this.focusRow(at);
