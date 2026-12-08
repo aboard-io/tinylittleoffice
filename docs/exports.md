@@ -50,6 +50,8 @@ there it is drawn still, at its resting moment (`ViewOpts.still`).
 | Spreadsheet | `.chart.svg` | Chart (SVG) |
 | Spreadsheet | `.chart.png` | Chart (PNG) |
 | Calculator | `.txt` | Tape as text |
+| Graph Sketcher | `.svg` | Picture (SVG) |
+| Graph Sketcher | `.csv` | Points (CSV) |
 | Drawing Tool | `.svg` | Picture (SVG) |
 | Drawing Tool | `.tile.svg` | Background tile (SVG) |
 | Drawing Tool | `.tile.png` | Background tile (PNG) |

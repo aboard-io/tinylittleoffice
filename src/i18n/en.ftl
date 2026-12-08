@@ -2003,3 +2003,143 @@ board-hiring = Hiring
 board-candidates-from-application-to-hire = Candidates from application to hire, with the role and the next step.
 board-content-calendar = Content calendar
 board-pieces-from-idea-to-published = Pieces from idea to published, with the channel, the author and the date.
+
+## the Graph Sketcher
+
+common-graph-sketcher = Graph Sketcher
+graph-graph = graph
+graph-blurb = Sketch a graph by hand or plot your numbers: axes that scale themselves, points, lines, curves, fills and labels.
+# What a graph's marks are, read aloud; { $at } is a list of points such as "(1, 2), (3, 4)".
+graph-points-at = { $n ->
+        [one] a point
+       *[other] { $n } points
+    }: { $at }
+graph-line-through = a line through { $at }
+graph-curve-through = a curve through { $at }
+graph-area-inside = an area inside { $at }
+# { $equation } is the line's equation, "y = 2x + 1"; { $r2 } how well it fits, from 0 to 1.
+graph-fit-of = the line of best fit through { $n } points, { $equation }, r² = { $r2 }
+graph-fit-of-none = a line of best fit, with too few points to draw it
+graph-text-at = at { $at }
+graph-from-to = from { $min } to { $max }
+graph-logarithmic = logarithmic
+# { $x } and { $y } are each an axis's title and range: "Quantity from 0 to 10".
+graph-a-graph-of = A graph of { $y } against { $x }.
+graph-showing = It shows { $things }.
+graph-empty-graph = An empty graph.
+graph-select = Select
+graph-select-hint = Tap a mark to choose it, drag it to move it, drag a point to move every mark on it.
+graph-point = Point
+graph-point-hint = Tap to put a point down; it snaps to the grid and to points already there.
+graph-line = Line
+graph-line-hint = Tap for each point of a straight line, then Enter; or drag from one point to the next.
+graph-curve = Curve
+graph-curve-hint = Tap for each point the curve passes through, then Enter.
+graph-draw = Draw by hand
+graph-draw-hint = Draw a line by hand: it is smoothed into a curve through a few points.
+graph-fill = Fill
+graph-fill-hint = Tap the corners of an area to fill, then Enter.
+graph-text-hint = Tap where the words go, type them, then Enter.
+# { $n } is how many points the line or curve has so far.
+graph-line-going = { $n ->
+        [one] One point so far: tap the next, or press Enter when it is done.
+       *[other] { $n } points so far: tap the next, or press Enter when it is done.
+    }
+graph-fill-going = { $n ->
+        [one] One corner so far: tap the next, or press Enter when the area is done.
+       *[other] { $n } corners so far: tap the next, or press Enter when the area is done.
+    }
+graph-n-chosen = { $n ->
+        [one] One mark chosen.
+       *[other] { $n } marks chosen.
+    }
+graph-n-marks = { $n ->
+        [one] One mark.
+       *[other] { $n } marks.
+    }
+graph-color = Color
+graph-style = Style
+graph-markers = Marker
+graph-marker-dot = Dot
+graph-marker-ring = Ring
+graph-marker-square = Square
+graph-marker-triangle = Triangle
+graph-marker-diamond = Diamond
+graph-marker-x = Cross
+graph-marker-plus = Plus
+graph-marker-star = Star
+graph-size = Size
+graph-small = Small
+graph-medium = Medium
+graph-large = Large
+graph-weight = Weight
+graph-thin = Thin
+graph-regular = Regular
+graph-thick = Thick
+graph-line-style = Line
+graph-straight = Straight
+graph-curved = Curved
+graph-solid = Solid
+graph-dashed = Dashed
+graph-dotted = Dotted
+graph-arrows = Arrows
+graph-no-arrows = No arrows
+graph-arrow-at-end = Arrow at the end
+graph-arrow-at-start = Arrow at the start
+graph-arrows-at-both-ends = Arrows at both ends
+graph-more = More
+graph-show-points-on-line = Show the points
+graph-show-equation = Show the equation
+graph-label = Label
+graph-label-right = Label on the right
+graph-label-above = Label above
+graph-label-below = Label below
+graph-label-left = Label on the left
+graph-axes = Axes
+graph-axes-and-titles = Axes and titles…
+graph-scale-to-fit = Scale to fit
+graph-scale-to-fit-hint = Fit both axes to the marks, in whole ticks
+graph-scale = Scale
+graph-log-x = Logarithmic horizontal axis
+graph-log-y = Logarithmic vertical axis
+graph-show = Show
+graph-grid = Grid
+graph-axes-through-zero = Axes through zero
+graph-hide-axes = Hide the axes
+graph-snap-to-grid = Snap to grid
+graph-plot-data = Plot data
+graph-plot-data-hint = Paste or type numbers: x in the first column, a column of y for each series
+graph-connect-points = Join each series' points with a line
+graph-plot = Plot
+graph-no-numbers-found = There are no rows of numbers to plot.
+graph-nothing-to-paste = There is nothing here to paste: copy marks from a graph, or rows of numbers.
+graph-best-fit-line = Best-fit line
+graph-best-fit-line-hint = The least-squares line through the points in hand
+graph-arrange = Arrange
+graph-bring-to-front = Bring to front
+graph-send-to-back = Send to back
+graph-take-back-point = Take back the last point
+graph-canvas-label = Graph. V selects, P puts points, L draws lines, C curves, D draws by hand, F fills and T writes words.
+graph-label-words = Words of the label
+graph-horizontal-axis = Horizontal axis
+graph-vertical-axis = Vertical axis
+graph-from = From
+graph-to = To
+graph-step = Step
+graph-what-it-shows = What the graph shows, in words
+graph-axes-dialog-hint = Leave a step empty for a round one; clear a range to fit it to the marks.
+graph-points-csv = Points (CSV)
+graph-supply-and-demand = Supply and demand
+graph-supply-and-demand-blurb = Two lines crossing at the equilibrium, with the surpluses filled in.
+graph-scatter-with-fit = Scatter with a best-fit line
+graph-scatter-with-fit-blurb = Hours studied against test scores, and the least-squares line through them with its equation.
+graph-sales-by-quarter = Sales by quarter
+graph-sales-by-quarter-blurb = Two years of quarterly sales, a line through each year's points.
+graph-growth-on-log-axis = Growth on a log axis
+graph-growth-on-log-axis-blurb = Doubling against tenfold growth on a logarithmic axis, where steady growth is a straight line.
+graph-cooling-curve = Cooling curve
+graph-cooling-curve-blurb = A cup of coffee cooling toward the temperature of the room, the moment to drink it marked.
+graph-damped-wave = Damped wave
+graph-damped-wave-blurb = A curve through zero on axes that cross at the origin, inside the envelope it shrinks to.
+graph-hike-profile = Hike profile
+graph-hike-profile-blurb = Height over distance as a filled curve, the summit starred, with an arrow and a note.

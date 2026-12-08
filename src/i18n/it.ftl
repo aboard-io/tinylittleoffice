@@ -3595,3 +3595,262 @@ board-candidates-from-application-to-hire = I candidati, dalla candidatura all�
 board-content-calendar = Calendario editoriale
 # en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
 board-pieces-from-idea-to-published = I contenuti, dall’idea alla pubblicazione, con il canale, l’autore e la data.
+
+## the Graph Sketcher
+
+# en: aa2b023024c629a99cfd1e731f01b6ab45ff3eb9
+common-graph-sketcher = Grafici
+# en: 29a184b65cab57768dac7fd2bf422bc583ccc38a
+graph-graph = grafico
+# en: da7adcf7006aefe0e4bcc843f143b316650b8c38
+graph-blurb = Disegna un grafico a mano o traccia i tuoi numeri: assi che si adattano da soli, punti, linee, curve, riempimenti ed etichette.
+# en: 96f4c6acb9205c006dcfd00358c6c64f772684ed
+graph-points-at = { $n ->
+        [one] un punto
+        [many] { $n } di punti
+       *[other] { $n } punti
+    }: { $at }
+# en: ada5c190d817ccc8b62d11a2fffb3e7a33d90e8e
+graph-line-through = una linea che passa per { $at }
+# en: 6bb0c66e3faeb949fc5e9521a1d63bce2791aa05
+graph-curve-through = una curva che passa per { $at }
+# en: ec76f329ef921cf9f59080ae14f79f4e715b8274
+graph-area-inside = un’area dentro { $at }
+# en: 53e71747b181bbaa9da44c92a3060e8ac1c2e2c5
+graph-fit-of = la retta di regressione per { $n } punti, { $equation }, r² = { $r2 }
+# en: 4a7c3de6cd5f26460e6044da97275e1b7e0e0191
+graph-fit-of-none = una retta di regressione, con troppo pochi punti per tracciarla
+# en: 64548a23c2e52de5b698903a17d49cf373e96911
+graph-text-at = in { $at }
+# en: 34928b3b6590ff43a47969c1978b3e8d788ad57a
+graph-from-to = da { $min } a { $max }
+# en: 17cc076a1876f7ba71d0e8553d7b5c552a79d6bb
+graph-logarithmic = in scala logaritmica
+# en: 4477c11436e3603ed40405e8e1aee247e8fbe8ab
+graph-a-graph-of = Un grafico di { $y } rispetto a { $x }.
+# en: 9fb8c27ed6cd640bdbf9ff043db79e5ab6892852
+graph-showing = Mostra { $things }.
+# en: ce3be77c03c4e3699f0fd72a41b3ed4e3a5f892e
+graph-empty-graph = Un grafico vuoto.
+# en: 8598222918d3c6e513d63060cf55e2971ded729a
+graph-select = Seleziona
+# en: a1b715f56c8eaa0da11921be5c57c91fd6f33262
+graph-select-hint = Tocca un elemento per selezionarlo, trascinalo per spostarlo, trascina un punto per spostare tutti gli elementi che ci passano.
+# en: f79a28423ed1ae0232efb54ad41227d0955084f3
+graph-point = Punto
+# en: 2cb011f8f0ec83ce3db5a463eb0f4f700af403a7
+graph-point-hint = Tocca per mettere un punto; si aggancia alla griglia e ai punti già presenti.
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line = Linea
+# en: 1bb12300f127520984b850d068759e813ae1d746
+graph-line-hint = Tocca ogni punto di una linea retta, poi Enter; oppure trascina da un punto al successivo.
+# en: 916f09aff8581def400950df77b1473df959cb52
+graph-curve = Curva
+# en: 60849aa12b136858f98bebefffe3553950b205d4
+graph-curve-hint = Tocca ogni punto per cui passa la curva, poi Enter.
+# en: c62314b8ebe37e8045e9cb9b5e0bfc2990a42f8e
+graph-draw = A mano libera
+# en: cfc55a58eea48f674aad5865658df5ca9dc38e23
+graph-draw-hint = Disegna una linea a mano: diventa una curva morbida che passa per pochi punti.
+# en: 7adb6736cf2c9ae017b128f98738ffbae0e58655
+graph-fill = Riempi
+# en: 924fb5a4f77120933e8d73c343ad8183f7f4829e
+graph-fill-hint = Tocca gli angoli dell’area da riempire, poi Enter.
+# en: 7c223e513ef22cc035be95c6f951da45bc7ca588
+graph-text-hint = Tocca dove vanno le parole, scrivile, poi Enter.
+# en: 383b562034b7b1adccbf8411c6382a2e871010ae
+graph-line-going = { $n ->
+        [one] Un punto finora: tocca il successivo, o premi Enter quando hai finito.
+        [many] { $n } di punti finora: tocca il successivo, o premi Enter quando hai finito.
+       *[other] { $n } punti finora: tocca il successivo, o premi Enter quando hai finito.
+    }
+# en: af3bf7c7b462dbba3bed03161f8a75ccd438d28d
+graph-fill-going = { $n ->
+        [one] Un angolo finora: tocca il successivo, o premi Enter quando l’area è finita.
+        [many] { $n } di angoli finora: tocca il successivo, o premi Enter quando l’area è finita.
+       *[other] { $n } angoli finora: tocca il successivo, o premi Enter quando l’area è finita.
+    }
+# en: e95453f449cff877bb770f01b6c69c3bd6c1b5c9
+graph-n-chosen = { $n ->
+        [one] Un elemento selezionato.
+        [many] { $n } di elementi selezionati.
+       *[other] { $n } elementi selezionati.
+    }
+# en: b3fc939b27937a99b1790d503c210d425c5dedaf
+graph-n-marks = { $n ->
+        [one] Un elemento.
+        [many] { $n } di elementi.
+       *[other] { $n } elementi.
+    }
+# en: 1d0c8304baedcf8e3a78982c2e7c0b04622bf2a0
+graph-color = Colore
+# en: 99a0efc6cfd85d8ff2732a6718140f822cb90472
+graph-style = Stile
+# en: 4290a8030a7f070dc4f4687e2e974924ab63761b
+graph-markers = Indicatore
+# en: 46856bf70223eaada29f04362a03cca97f7cc822
+graph-marker-dot = Pallino
+# en: 96ddaccf581f483cbbf4d46e00691e51a167fc55
+graph-marker-ring = Anello
+# en: 82810cb97184cf542141f811b63d90bc5de31d1b
+graph-marker-square = Quadrato
+# en: 73d3ae245f3ce99d23886a01903eea13c1e58bba
+graph-marker-triangle = Triangolo
+# en: b3850e04b5cc10929206d2336efa79a041358d57
+graph-marker-diamond = Rombo
+# en: dbfe7362b2b881e1e5fb877d5c3a4872cad26c3a
+graph-marker-x = Croce
+# en: 2d05d0f179ce47e1e637d115cb0c71e67b625762
+graph-marker-plus = Più
+# en: 85a7de6e270547e88998d71994b1464d01295177
+graph-marker-star = Stella
+# en: b7152342a267362add3c0d7f69f720f7a9c76c9e
+graph-size = Dimensione
+# en: c74fd9714e38b26dbf7f58d75f93cfc977a05ba6
+graph-small = Piccolo
+# en: d404968ea90b07f16774ce75c7978d6ff60962f2
+graph-medium = Medio
+# en: 738fd1d2452fc31a236c5ad511bfcc46b324365e
+graph-large = Grande
+# en: 69c0b81540bd6771fbae52b1e5922cfd40155633
+graph-weight = Spessore
+# en: 027f0b07b1e554f6336a2ee1c76925e8fa897f1a
+graph-thin = Sottile
+# en: 8d4e4ef3ea5252ec5235e4b1dd463ae9c302422c
+graph-regular = Normale
+# en: 4318f26fa32f5f5e9dd53148b55fa75dbe7f0f2a
+graph-thick = Spessa
+# en: ea9676003762818513c636984faeaa0ae356839a
+graph-line-style = Linea
+# en: 2501c652921085b5ea5f2aade691b421f7b90740
+graph-straight = Dritta
+# en: f8d6829ef01efc418c7805a2be2c0305fcf6f07d
+graph-curved = Curva
+# en: d00635865cda7a6e1f65c03513c7d0ea79557061
+graph-solid = Continua
+# en: 7b0a09ba9cd87d5214cfe43bb3a9c318250bffc4
+graph-dashed = Tratteggiata
+# en: 14949230a35a3ade109a61fdd81af865d29ea1cd
+graph-dotted = Punteggiata
+# en: 0cf604cb001bdc6112fda3affb0c7674d1c4481b
+graph-arrows = Frecce
+# en: a8877c31bf1baa8eb2c441c78b9010b32dfcae11
+graph-no-arrows = Nessuna freccia
+# en: f6bea02b147e1caa97c8932b84cbdbeeee02b07d
+graph-arrow-at-end = Freccia alla fine
+# en: e437c9ffdfa7528a92d4477bd723a1e718069239
+graph-arrow-at-start = Freccia all’inizio
+# en: 95731411074f15cfeb488ef727bd7ebb5aad7504
+graph-arrows-at-both-ends = Frecce a entrambi i capi
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+graph-more = Altro
+# en: 0ca1bd99757329a9ecb45fd4d56a924456329201
+graph-show-points-on-line = Mostra i punti
+# en: 28b8251a5a5a54e595974e4fcb030a865682ab40
+graph-show-equation = Mostra l’equazione
+# en: 74341e3c271df3c784e595b804b1f90be0f80429
+graph-label = Etichetta
+# en: bc6ddf105538af6666d605bbc28bb1b41c1a3acb
+graph-label-right = Etichetta a destra
+# en: db106aef9cd2adc10007b2062207c1fe1cf02f45
+graph-label-above = Etichetta sopra
+# en: ed8a03897584a164a7a31b03afda8b9f3096178e
+graph-label-below = Etichetta sotto
+# en: 5abe0ba236ce44f6e6265719841ddf7441c13267
+graph-label-left = Etichetta a sinistra
+# en: d75f36f88797a19683a1b68037a0b63ba522f4c3
+graph-axes = Assi
+# en: 88af6d09750562b6fd7a3441fb83f460ab13ec3f
+graph-axes-and-titles = Assi e titoli…
+# en: 311b7c952050bf6a2ea79deb8fea27d5425201cc
+graph-scale-to-fit = Adatta
+# en: 0ebbb479df869bd68e612644575f34473ce20bcb
+graph-scale-to-fit-hint = Adatta entrambi gli assi agli elementi, a tacche intere
+# en: a29f0256272e79ca91a1c4e608f09a6264397d12
+graph-scale = Scala
+# en: 692806f41ffa5069faa8ca1d02903df97f39f4f5
+graph-log-x = Asse orizzontale logaritmico
+# en: d90d51801881ae1d96f36d88a14c0cc559690348
+graph-log-y = Asse verticale logaritmico
+# en: d97d1ee339e4eeaba8cac91dca37c8b4ec8f5501
+graph-show = Mostra
+# en: 701c483f813cf119ec80b185a049bcfdc29f9161
+graph-grid = Griglia
+# en: 6771a210ef09451a997d5a5f7b0ba76bd6010571
+graph-axes-through-zero = Assi per lo zero
+# en: 8a9493447349d3f3fc546a55bee9d5b3ea45e5f0
+graph-hide-axes = Nascondi gli assi
+# en: f364135dee5513d928fef0f75fc4683a78943c53
+graph-snap-to-grid = Aggancia alla griglia
+# en: 50dfd2a4108c82e99d49592ef7465bcb8036259d
+graph-plot-data = Traccia dati
+# en: 988d469951e5c80fdd531dd86c510c648053e4ac
+graph-plot-data-hint = Incolla o scrivi i numeri: x nella prima colonna, una colonna di y per ogni serie
+# en: 551cb33de6b71d6c6cb2115061822be5cf282ade
+graph-connect-points = Unisci con una linea i punti di ogni serie
+# en: 36d4b773518bffc64872b68f81d4007314d1042c
+graph-plot = Traccia
+# en: 0a29fe72024fcfa93d9580c33ea218f86506321f
+graph-no-numbers-found = Non ci sono righe di numeri da tracciare.
+# en: a1fce0d5d9499ffcaca49473fd449072da7efb95
+graph-nothing-to-paste = Qui non c’è niente da incollare: copia elementi da un grafico, o righe di numeri.
+# en: 086f3dfc3b8341b48e8a0c8bfce80a9388b837f8
+graph-best-fit-line = Retta di regressione
+# en: 2d6e4951541e0a8b1ca9c7701e50e8bd5f06490a
+graph-best-fit-line-hint = La retta dei minimi quadrati per i punti selezionati
+# en: cfdd099c4751f2f9aef2491f411111906956e0f2
+graph-arrange = Disponi
+# en: 1f65ed95fba62cd5b74b58c2ca9ba63448117160
+graph-bring-to-front = Porta in primo piano
+# en: e259d4e19e695a41e2f10680f2e3f5693711382a
+graph-send-to-back = Manda in secondo piano
+# en: 3596f2799d36895bcbea7331635310bcd9a832aa
+graph-take-back-point = Togli l’ultimo punto
+# en: 3716818ced974f594caee3ea5eec6bf303ff9bf9
+graph-canvas-label = Grafico. V seleziona, P mette punti, L traccia linee, C curve, D disegna a mano, F riempie e T scrive parole.
+# en: fdfcd20fe28fb3db80f8d6783695789a1453c75a
+graph-label-words = Testo dell’etichetta
+# en: a334cc03b4bc6fcf9890a5547b3af1dc771c9d00
+graph-horizontal-axis = Asse orizzontale
+# en: 956bc3083f17ec61513f6298fc8885f9f4e5462c
+graph-vertical-axis = Asse verticale
+# en: 3f66052a107eaf9bae7cad0f61fb462f47ec2c47
+graph-from = Da
+# en: ae79ea1e9c6391a9ed83a2e18a031b835feec0c9
+graph-to = A
+# en: dc416e1088e4bf094dfc9abe0210e0288f5a169e
+graph-step = Passo
+# en: 89a4a5fdbece4ecd2490fd9392c018fc6dd9524f
+graph-what-it-shows = Cosa mostra il grafico, a parole
+# en: c7967d3e56cae1f36e9dd66634aa2502992ee7e2
+graph-axes-dialog-hint = Lascia vuoto un passo per averne uno tondo; svuota un intervallo per adattarlo agli elementi.
+# en: 6be0133049936d1d7c78c84adcecfe747fa3114e
+graph-points-csv = Punti (CSV)
+# en: b55a9212dee882beeb5939ea081adf654eb1a48c
+graph-supply-and-demand = Domanda e offerta
+# en: e5586cb6a67314fe12bf23837cef409c806f66ae
+graph-supply-and-demand-blurb = Due linee che si incrociano nel punto di equilibrio, con le eccedenze riempite.
+# en: 545e0ae29101998ce667a10319526b846c76df45
+graph-scatter-with-fit = Dispersione con retta di regressione
+# en: 42919f306229b24ba8cff621d0b2ac9fe970c260
+graph-scatter-with-fit-blurb = Ore di studio rispetto ai voti dei test, e la retta dei minimi quadrati che passa tra loro, con la sua equazione.
+# en: c02f2799ca92d2952678c1beaa53128c67878afa
+graph-sales-by-quarter = Vendite per trimestre
+# en: 00cf86d304b7a79e5b36e283b4a8202fa25e1742
+graph-sales-by-quarter-blurb = Due anni di vendite trimestrali, con una linea per i punti di ogni anno.
+# en: 8af646bc328e896ece998603c24d9e2e8f11da5e
+graph-growth-on-log-axis = Crescita su asse logaritmico
+# en: e9ced9df598de64b4356e17c986a3d10a64928f4
+graph-growth-on-log-axis-blurb = Raddoppio contro crescita di dieci volte su un asse logaritmico, dove una crescita costante è una linea retta.
+# en: 8550b3bc081e3445523f56057f76d7c29a33b6e8
+graph-cooling-curve = Curva di raffreddamento
+# en: c185044ed958ddb8c205a04c04a81f75e38f2fca
+graph-cooling-curve-blurb = Una tazza di caffè che si raffredda fino alla temperatura della stanza, con segnato il momento giusto per berlo.
+# en: 724a8b82e19b5a9b8a8c011bcec73a5bc3631f07
+graph-damped-wave = Onda smorzata
+# en: 773af0a58dcbb4b8eb0a1378bc9b0d3b34dae854
+graph-damped-wave-blurb = Una curva che passa per lo zero su assi che si incrociano nell’origine, dentro l’inviluppo verso cui si restringe.
+# en: fbfedb149030b932500f11119442aefb7947c335
+graph-hike-profile = Profilo di un’escursione
+# en: ded320f056884c7f08f3fb5c247e17897fd09cff
+graph-hike-profile-blurb = L’altitudine in base alla distanza come curva riempita, la vetta segnata da una stella, con una freccia e una nota.

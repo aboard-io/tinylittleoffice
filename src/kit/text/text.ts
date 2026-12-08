@@ -103,6 +103,7 @@ import { contextOf, runKey } from '../core/commands.ts';
 import { CHANGE_KEYS, COMMENT, TEXT_COMMANDS } from './text-commands.ts';
 import type { ToContext } from '../ui/context.ts';
 import { lookup } from '../core/app.ts';
+import { gistOf } from './text-layer.ts';
 import { t } from '../core/i18n.ts';
 import { dateString } from '../core/dates.ts';
 import { icon, iconNamed, iconsComplete, isIconName, loadIcons, onIcons } from '../draw/icons.ts';
@@ -1511,7 +1512,7 @@ export class ToText extends LitElement {
         const def = b.lang ? lookup.appOf(b.lang) : undefined;
         const kind = def ? t('common-noun', { noun: def.noun }) : b.lang ? t('common-app-document', { app: b.lang }) : t('editor-code');
         // A locked document's body is its sealed link: nothing to read (kit/share/locked.ts).
-        const gist = b.lang === 'locked' ? '' : (b.body.split('\n').find((l) => l.trim() && !/^---/.test(l)) ?? '');
+        const gist = b.lang ? gistOf(b.lang, b.body) : (b.body.split('\n').find((l) => l.trim()) ?? '');
         return html`<div class="tx-card" data-k="fence" contenteditable="false" tabindex="0" role="group" aria-label=${kind}><span class="tx-card-kind">${kind}</span><span class="tx-card-gist">${gist.slice(0, 80)}</span></div>`;
       }
       case 'edge':
