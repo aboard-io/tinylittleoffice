@@ -67,10 +67,10 @@
   "dependencies": {
     "@fluent/bundle": "0.19.1",
     "d3-sankey": "0.12.3",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "lit": "3.3.3",
-    "lucide": "1.79.0",
-    "maplibre-gl": "^6.19.0",
+    "lucide": "1.89.0",
+    "maplibre-gl": "^6.21.0",
     "mathjs": "15.3.0"
   },
   "devDependencies": {
