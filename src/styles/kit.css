@@ -1411,22 +1411,30 @@
     border-radius: var(--to-radius);
     background: var(--to-surface);
     box-shadow: var(--to-shadow);
+    max-width: min(34rem, calc(100vw - 1rem));
   }
+  /* The words to find, the count and the buttons on one line where there is room, a phone's buttons under the words. */
+  .to-find-nav,
   .to-find-row {
     display: flex;
-    flex-basis: 100%;
     gap: 0.25em;
   }
-  .to-find-put {
-    flex: 1;
+  .to-find-row {
+    flex-wrap: wrap;
+    flex-basis: 100%;
   }
   .to-find-input {
-    width: 14em;
+    flex: 1 1 10em;
+    max-width: 14em;
     min-width: 0;
     font-size: var(--to-scale);
     border: 0;
     background: transparent;
     color: inherit;
+  }
+  .to-find-put {
+    flex-basis: 4em;
+    max-width: none;
   }
   .to-find-input:focus {
     outline: none;

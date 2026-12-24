@@ -263,10 +263,12 @@ export class ToFind extends LitElement {
     return html`<div class="to-find" role="search" aria-label=${t('common-in-this-document')}>
       <input type="search" class="to-find-input" placeholder=${t('common-in-this-document')} aria-label=${t('common-in-this-document')} autocomplete="off" .value=${this.query} @input=${(e: Event) => ((this.query = (e.target as HTMLInputElement).value), this.run(0))} @keydown=${this.onKey} />
       <span class="to-find-count" role="status" aria-live="polite">${status}</span>
+      <div class="to-find-nav">
       <button type="button" class="to-btn to-tool" aria-label=${t('common-previous')} title=${t('common-previous')} ?disabled=${!this.count} @click=${this.prev}>${icon(UI.up, 18)}</button>
       <button type="button" class="to-btn to-tool" aria-label=${t('common-next')} title=${t('common-next')} ?disabled=${!this.count} @click=${this.next}>${icon(UI.down, 18)}</button>
       ${canReplace(this.target) ? html`<button type="button" class="to-btn to-tool to-find-more" aria-label=${t('find-replace')} title=${t('find-replace')} aria-expanded=${this.replacing} @click=${this.toggle}>${icon(Replace, 18)}</button>` : nothing}
       <button type="button" class="to-btn to-tool" aria-label=${t('common-close')} title=${t('common-close')} @click=${() => this.close()}>${icon(UI.close, 18)}</button>
+      </div>
       ${
         this.replaces
           ? html`<div class="to-find-row">

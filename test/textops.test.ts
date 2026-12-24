@@ -249,7 +249,8 @@ test('shortcuts and quotes: "- ", "1. ", "# " at a paragraph start; curly quotes
   expect(after(x, shortcut(x, caret(0, 3), 'doc'))[0]).toEqual({ k: 'li', depth: 0, done: true, runs: [{ t: 'go' }] });
   expect(shortcut(x, caret(0, 3), 'line')).toBeNull();
   const task = parse('- [ ] \\[x\\] go\n').blocks;
-  expect(shortcut(task, caret(0, 3), 'doc')).toBeNull();
+  // An item that is a task already is ticked by it, as the item made after a task is one.
+  expect(after(task, shortcut(task, caret(0, 3), 'doc'))[0]).toMatchObject({ k: 'li', done: true });
   expect(smartQuote('"', '')).toBe('“');
   expect(smartQuote('"', 'a')).toBe('”');
   expect(smartQuote("'", ' ')).toBe('‘');

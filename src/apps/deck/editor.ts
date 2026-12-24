@@ -628,6 +628,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const [from, to] = made.s.words;
     const kept = made.doc.blocks.slice(from, to).filter((b) => !(b.k === 'li' || b.k === 'p') || !/^\|?$/.test(plainText(b.runs).trim()));
     this.change([...made.ops, { op: 'splice', at: from, n: to - from, blocks: [...kept, block] }]);
+    this.focusBox('title');
   }
   private subItems(): MenuItem[] {
     const s = this.slide;

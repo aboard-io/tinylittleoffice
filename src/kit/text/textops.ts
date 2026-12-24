@@ -595,7 +595,7 @@ export function shortcut(blocks: Block[], sel: Sel, shape: Shape): Edit | null {
   const rest = sliceRuns(b.runs, offset, runLength(b.runs));
   const a = b.a;
   // (Slides, whose words are 'lines', draw no boxes.)
-  const box = shape === 'lines' || (b.k === 'li' && b.done !== undefined) ? null : /^\[([ xX]?)\]$/.exec(words);
+  const box = shape === 'lines' ? null : /^\[([ xX]?)\]$/.exec(words);
   if (box) return { ops: [{ op: 'splice', at: block, n: 1, blocks: [{ depth: 0, ...b, k: 'li', done: /x/i.test(box[1]), runs: rest }] }], sel: caret(block, 0) };
   if (b.k === 'li') return null;
   // Three hyphens alone on a line in a document are a horizontal rule, with an empty paragraph after it for the caret.

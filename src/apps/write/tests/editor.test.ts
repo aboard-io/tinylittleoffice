@@ -1244,3 +1244,23 @@ test('Replace in the find box: the match shown, then every one, in words, a note
   box.close();
   expect(el.querySelectorAll('[data-found]').length).toBe(0);
 });
+
+test('at phone width the whole find box is on the screen, with Replace open and without', async () => {
+  await page.viewport(390, 844);
+  try {
+    const { el } = await editor('Thank you for the lamp.\n');
+    const box = await find(el);
+    const fits = () => {
+      const all = [...box.querySelectorAll('input, button')].map((e) => e.getBoundingClientRect());
+      for (const r of all) expect([r.left >= 0, r.right <= 390, r.width >= 40, r.top >= 0, r.bottom <= 844]).toEqual([true, true, true, true, true]);
+      return all.length;
+    };
+    const few = fits();
+    box.querySelector<HTMLButtonElement>('.to-find-more')!.click();
+    await until(() => document.activeElement === box.querySelector('.to-find-put'));
+    expect(fits()).toBe(few + 3);
+    box.close();
+  } finally {
+    await page.viewport(1100, 800);
+  }
+});

@@ -880,6 +880,8 @@ test('Insert fills a slide with no words but its headline, its empty bullets tak
     const { el, last } = await editor(doc);
     el.insertQr();
     await settle(el);
+    // Typing goes on in the headline of the slide it is on.
+    expect(document.activeElement).toBe(box(el, 'title'));
     return last()!.replace(/```[^]*?```\n/g, '[]\n');
   };
   expect(await put('## Plan\n\n- \n\n> Say hello.\n')).toBe('## Plan\n\n[]\n\n> Say hello.\n');

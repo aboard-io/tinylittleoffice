@@ -1257,7 +1257,8 @@
     display: block;
     color: var(--to-ink-3);
   }
-  .to-found-docs mark {
+  .to-found-docs mark,
+  .to-found-words mark {
     background: color-mix(in srgb, var(--to-warning) 35%, transparent);
     color: inherit;
   }

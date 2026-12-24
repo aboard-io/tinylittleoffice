@@ -20,7 +20,7 @@ export function textLayer(def: AppDef, doc: Doc): TextNode[] {
 const wordsOf = (b: Block): string => (isText(b) ? plainText(b.runs).replace(/\s+/g, ' ').trim() : '');
 /**
  * What a document of words is called: the head's title, else its title heading, else its first heading, else its first
- * words, cut to about 60 characters.
+ * words, cut to about 60 characters ("Dear Margaret," is Dear Margaret).
  */
 export function nameOf(doc: Kernel): string {
   if (doc.head.title) return doc.head.title;
@@ -28,7 +28,7 @@ export function nameOf(doc: Kernel): string {
   const head = heads.find((b) => b.k === 'h' && b.level === 1 && hasClass(b, 'title')) ?? heads[0];
   if (head) return wordsOf(head);
   const first = doc.blocks.map(wordsOf).find((s) => /[\p{L}\p{N}]/u.test(s)) ?? '';
-  return first.length > 60 ? first.slice(0, 60).replace(/\s+\S*$/, '') + '…' : first;
+  return first.length > 60 ? first.slice(0, 60).replace(/\s+\S*$/, '') + '…' : first.replace(/[\s,;:]+$/, '');
 }
 /** The document with this name in its head; '' takes the name out. */
 export const retitle = (text: Doc, title: string): Doc => write(apply(parse(text), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
