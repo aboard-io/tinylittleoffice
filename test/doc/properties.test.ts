@@ -297,6 +297,10 @@ test(
   LONG,
 );
 
+test('the runs asked for are the runs made: VITE_FUZZ_RUNS reaches the properties', () => {
+  expect(RUNS).toBe(Number(process.env.VITE_FUZZ_RUNS) || 200);
+});
+
 /* ---------- the link codec ---------- */
 
 test(

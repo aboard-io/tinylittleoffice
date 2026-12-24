@@ -49,9 +49,11 @@ const ALONE = ['test/browser/privacy.test.ts', 'test/browser/sw.test.ts'];
 export default defineConfig({
   cacheDir,
   test: {
+    // Off: it keeps each module as first compiled, the environment written into it, so VITE_FUZZ_RUNS and every other VITE_ value stayed what an earlier run's was.
+    fsModuleCache: false,
     projects: [
       // An app's model and view tests are node tests too: src/apps/<id>/tests/*.unit.test.ts.
-      { cacheDir, test: { name: 'unit', include: ['test/*.test.ts', 'test/doc/*.test.ts', 'src/**/tests/*.unit.test.ts'], environment: 'node' } },
+      { cacheDir, test: { name: 'unit', fsModuleCache: false, include: ['test/*.test.ts', 'test/doc/*.test.ts', 'src/**/tests/*.unit.test.ts'], environment: 'node' } },
       {
         cacheDir,
         test: {
