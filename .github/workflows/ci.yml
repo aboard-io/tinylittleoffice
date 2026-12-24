@@ -60,8 +60,8 @@ jobs:
         run: npm run test:browser
       - name: Build, and the build against budgets.json
         run: npm run build
-      - name: The smoke run on the built site (desktop Chromium, phone WebKit)
-        run: npx playwright test e2e/smoke.spec.ts e2e/keyboard.spec.ts e2e/a11y.spec.ts e2e/offline.spec.ts
+      - name: End-to-end tests on the built site (desktop Chromium, phone WebKit)
+        run: npx playwright test
       - name: The policy and the version
         run: node scripts/check-build.ts
       - name: The lints, Prettier and the generated pages

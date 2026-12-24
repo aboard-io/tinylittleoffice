@@ -39,7 +39,7 @@ test('sheet: on a phone, tapping cells neither scrolls the page nor moves the ba
   }
   await cell('C3').tap();
   await expect(page.getByLabel('Formula')).toHaveValue('=A1+B2');
-  await expect(page.getByLabel('Selected cells')).toHaveText('C3');
+  await expect(page.locator('.ref[aria-label="Selected cells"]')).toHaveText('C3');
   await expect.poll(() => link(page)).toMatch(/#\/b2\/sheet\/[wv]/);
   const last = await measure();
   test.info().annotations.push({ type: 'measured', description: JSON.stringify({ first, last, seen }) });

@@ -7,6 +7,7 @@
  *   PW_PORT=4423 npx playwright test e2e/a11y.spec.ts --project=phone
  */
 import { test, expect, type Page } from '@playwright/test';
+import { settled } from './settled.ts';
 import AxeBuilder from '@axe-core/playwright';
 import { apps } from '../src/kit/core/apps.ts';
 import { encodeDoc } from '../src/kit/core/codec.ts';
@@ -85,9 +86,11 @@ test('axe finds nothing in the bar’s More ▾, open, nor in a menu within it',
     const more = page.locator('.to-editor .to-more');
     await more.locator('> button').click();
     await expect(more.locator('.to-menu')).toBeVisible();
+    await settled(page);
     expect.soft((await menu()).violations.map(said), `${id}: More`).toEqual([]);
     await more.locator(`.cmd-${within}`).click();
     await expect(more.locator('.to-menu-back')).toBeVisible();
+    await settled(page);
     expect.soft((await menu()).violations.map(said), `${id}: ${within} under More`).toEqual([]);
   }
 });

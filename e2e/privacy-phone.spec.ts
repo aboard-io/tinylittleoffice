@@ -30,7 +30,7 @@ test('a sealed link on a phone: the unlock dialog inside 390px, a wrong password
   await expect(page).toHaveTitle('Locked document · Tiny Little Office');
   await field.fill('wrong horse');
   await go.tap();
-  await expect(page.locator('.to-unlock-wrong')).toHaveText(/^That password does not open this link\./, { timeout: 15_000 });
+  await expect(page.locator('.to-unlock-wrong')).toHaveText(/^That password doesn’t open this link\./, { timeout: 15_000 });
   await field.fill('correct horse');
   await go.tap();
   await expect(page.locator('to-text .tx p').first()).toHaveText('The secret words.', { timeout: 15_000 });
@@ -88,7 +88,7 @@ test('the password the app made, on a phone: all of it in view inside 390px, Cop
   const dialog = page.locator('to-dialog.to-password-dialog dialog[open]');
   await expect(dialog).toBeVisible();
   const made = dialog.locator('.to-password-made');
-  await expect(made).toHaveValue(/^[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}$/);
+  await expect(made).toHaveValue(/^[^-]{5}(-[^-]{5}){4}$/);
   // The whole password shown, nothing scrolled out of the box, and the box inside the screen.
   const fit = await made.evaluate((el: HTMLInputElement) => ({ over: el.scrollWidth - el.clientWidth, size: parseFloat(getComputedStyle(el).fontSize), readOnly: el.readOnly }));
   expect(fit.over).toBeLessThanOrEqual(0);

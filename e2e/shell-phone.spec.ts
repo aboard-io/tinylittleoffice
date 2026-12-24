@@ -26,7 +26,7 @@ test('a tap opens where the link fits; the size steps; Insert narrows; a trip pr
   const r = (await rooms.boundingBox())!;
   expect(r.x).toBeGreaterThanOrEqual(0);
   expect(r.x + r.width).toBeLessThanOrEqual(390.5);
-  await expect(rooms.locator('tbody tr')).toHaveCount(11);
+  await expect(rooms.locator('tbody tr')).toHaveCount(15);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 

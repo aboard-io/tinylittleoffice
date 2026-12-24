@@ -70,7 +70,7 @@ test('a document shared to Bluesky with its preview: the card is kept, the /c/<i
   await expect.poll(() => page.evaluate(() => (window as unknown as { opened?: string }).opened ?? '')).toMatch(/^https:\/\/bsky\.app\//);
   const compose = await page.evaluate(() => (window as unknown as { opened: string }).opened);
   const link = /https?:\/\/\S+/.exec(new URL(compose).searchParams.get('text')!)![0];
-  const id = /\/c\/([a-z0-9]{7})#/.exec(link)?.[1];
+  const id = /\/c\/([a-z0-9]{12})#/.exec(link)?.[1];
   expect(id, link).toBeTruthy();
   // The address the reader arrives at: the card is gone from it as the page starts, the document is there on the app's page.
   await page.goto(link.replace(/^https?:\/\/[^/]+/, site));

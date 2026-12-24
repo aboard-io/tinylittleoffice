@@ -1,10 +1,10 @@
 /**
- * Trip on the built site, at desktop size in Chromium and at iPhone size in WebKit: Leaflet arrives with the
- * app file, taps on the map add stops that land in the link with a pin each, a name typed is the stop's; the bar
+ * Trip on the built site, at desktop size in Chromium and at iPhone size in WebKit: MapLibre arrives with the
+ * map, taps on the map add stops that land in the link with a pin each, a name typed is the stop's; the bar
  * is one row and nothing is wider than the screen. On the phone, by finger (docs/editing.md §6, §7): a tap on a
  * stop's number chooses it with its bar on screen and the bar's Duplicate and Delete work; the number and the pins
  * are 44px, the number alone takes a drag, and a double tap on the words never zooms the page. The map's pictures
- * are answered here, not by OpenStreetMap.
+ * are answered here, not by OpenFreeMap.
  * Run on its own:
  *
  *   PW_PORT=4194 npx playwright test e2e/trip.spec.ts --workers=1
@@ -16,12 +16,12 @@ test('trip: taps on the map add stops, pins mark them, a name is typed', async (
   const errors: string[] = [];
   const tiles: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.route('https://tile.openstreetmap.org/**', (route) => {
+  await page.route('https://tiles.openfreemap.org/**', (route) => {
     tiles.push(route.request().url());
     return route.fulfill({ status: 204 });
   });
   await page.goto('/#/v1/trip');
-  const map = page.locator('.trip-map.leaflet-container');
+  const map = page.locator('.trip-map.maplibregl-map');
   await expect(map).toBeVisible();
   const measure = () =>
     page.evaluate(() => {
@@ -62,9 +62,9 @@ test('trip: on a phone, a tap on the number chooses the stop with its bar on scr
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.route('https://tile.openstreetmap.org/**', (route) => route.fulfill({ status: 204 }));
+  await page.route('https://tiles.openfreemap.org/**', (route) => route.fulfill({ status: 204 }));
   await page.goto('/#/v1/trip');
-  const map = page.locator('.trip-map.leaflet-container');
+  const map = page.locator('.trip-map.maplibregl-map');
   await expect(map).toBeVisible();
   const box = (await map.boundingBox())!;
   await map.tap({ position: { x: box.width * 0.5, y: box.height * 0.5 } });
