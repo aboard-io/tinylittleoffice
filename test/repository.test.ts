@@ -78,7 +78,8 @@ test('CI runs, on every push and pull request, every check the deploy runs, in C
   const runs = job.steps.flatMap((s) => (s.run ?? '').split('\n').map((l) => l.trim().replaceAll(' -s ', ' '))).filter(Boolean);
   const checks = deployChecks();
   expect(checks.length).toBeGreaterThanOrEqual(7);
-  for (const cmd of checks) expect(runs, cmd).toContain(cmd);
+  // CI runs every end-to-end spec; a deploy, unless told --full, runs a few.
+  for (const cmd of checks) expect(runs, cmd).toContain(cmd.replace(/^npx playwright test .*/, 'npx playwright test'));
   for (const cmd of ['npm ci', 'npx playwright install --with-deps chromium webkit', 'npm run lint']) expect(runs, cmd).toContain(cmd);
   expect(runs.indexOf('npm ci')).toBe(0);
   expect(runs.join('\n')).toMatch(/apt-get install -y[^\n]*fonts-noto-core fonts-noto-cjk fonts-noto-extra/);

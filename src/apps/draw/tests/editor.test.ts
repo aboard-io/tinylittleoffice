@@ -1167,7 +1167,7 @@ test('an arrow drawn from shape to shape attaches to both, ringed as it is dragg
 
 test('an end let go on empty canvas stays free, and the other follows its shape; the end is dragged onto a shape to attach it and off to free it', async () => {
   const { el, last } = await editor(TWO);
-  await tapBar(el, 'draw.tool.j');
+  await tapBar(el, 'draw.tool.l');
   await el.updateComplete;
   await tap(el, 96, 80, [200, 304]);
   expect(rows(last()).at(-1)).toBe('j | 0 | -1 | 25 | 38 | 0 |');
