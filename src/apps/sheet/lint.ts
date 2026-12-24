@@ -1,24 +1,22 @@
 /**
- * What the eye would see in a table's cells, said in words (src/lint.ts runs it over every table block of any
- * document, a sheet's, a text's, one fenced on a slide): a formula that works out to an error (#CIRC, #REF,
- * #DIV/0, #NAME, #VALUE, #NUM, #N/A, #ERR, the engine's own, src/doc/formula.ts), at the cell the error starts in,
- * not at the cells that read it, with the fix. Nothing here draws, and nothing needs a browser.
+ * Finds formulas whose value is an error, in every table of a document (src/lint.ts runs it). It reports the cell
+ * where an error starts, not the cells that read it, and suggests a fix.
  *
- *   formula-error  a formula whose value is an error: the table, the cell, the formula, the error, what to do
+ *   formula-error  the table, the cell, the formula, the error and what to do
  */
 import { parse, plainText, type Doc } from '../../doc/index.ts';
 import { evaluateTable, formulaReads, isError, type CellValue } from '../../doc/formula.ts';
 import { mapRefs, rcToRef, refText, tableAt } from '../../doc/table.ts';
 import type { Found } from '../../lint.ts';
 
-/** One formula that fails: its cell, as written, and its error. */
+/** A formula that fails: its cell, its text and its error. */
 export interface FormulaError {
   cell: string;
   formula: string;
   error: string;
 }
 
-/** A table as the lint finds it: where it is, its formulas, the ones that fail (each where its error starts) and why. */
+/** A checked table: its place, the number of formulas and the errors. */
 interface Checked {
   block: number;
   formulas: number;
@@ -27,7 +25,7 @@ interface Checked {
 
 const key = (r: number, c: number) => `${r},${c}`;
 
-/** The table as a person finds it: the heading over it, else the document's title, else its columns. */
+/** A name for a table that a person would recognize: the heading above it, the document's title, or its columns. */
 function tableName(doc: Doc, at: number): string {
   for (let i = at - 1; i >= 0; i--) {
     const b = doc.blocks[i];
@@ -38,7 +36,10 @@ function tableName(doc: Doc, at: number): string {
   return doc.head.title ? `the table "${doc.head.title}"` : `the table (${b.k === 'table' ? b.cols.map((c) => c.name).join(' | ') : ''})`;
 }
 
-/** A range of `raw` that holds cell (r, c), moved off it: a range ending on the cell's row counted one row too low (the header counted), else stopped short of the cell. */
+/**
+ * A range that wrongly includes the formula's own cell, corrected. When the range ends on the cell's row, the person
+ * probably counted the header, so it moves up one row; otherwise it ends before the cell.
+ */
 function rangeOff(raw: string, r: number, c: number): string | null {
   let done = false;
   const out = mapRefs(raw, (p, q) => {
@@ -57,7 +58,7 @@ function rangeOff(raw: string, r: number, c: number): string | null {
   return done ? out : null;
 }
 
-/** Every table of a document checked: its formulas worked out, and each error said where it starts. */
+/** Evaluates every table and finds where each error starts. */
 function check(doc: Doc): Checked[] {
   const out: Checked[] = [];
   doc.blocks.forEach((_, at) => {
@@ -66,7 +67,7 @@ function check(doc: Doc): Checked[] {
     const { values, named } = evaluateTable(t);
     const reads = new Map<string, ReturnType<typeof formulaReads>>();
     t.rows.forEach((row, r) => row.forEach((raw, c) => raw.startsWith('=') && reads.set(key(r, c), formulaReads(raw, named))));
-    /** The cells from (r, c)'s reads back to it, or null when its reads never come back. */
+    /** The cells on a circular path from (r, c) back to itself, or null. */
     const loop = (r: number, c: number): string[] | null => {
       const from = new Map<string, string>();
       const queue = [key(r, c)];
@@ -91,7 +92,7 @@ function check(doc: Doc): Checked[] {
         const read = reads.get(key(r, c));
         if (!read || !isError(error)) return;
         const through = error === '#CIRC' ? loop(r, c) : null;
-        // An error read from another cell is said there, where it starts.
+        // The error comes from another cell, so report it there.
         if (error === '#CIRC' ? !through : read.cells.some(([rr, cc]) => isError(values[rr]?.[cc] ?? null))) return;
         const fix = fixFor(error, raw, r, c, through ?? [], read, (rr, cc) => values[rr]?.[cc] ?? null);
         checked.errors.push({ cell: rcToRef(r, c), formula: raw, error, fix });
@@ -135,7 +136,7 @@ export function lintSheet(text: string): Found[] {
   );
 }
 
-/** Every table of a document, by its block: how many formulas it has, and the ones that fail. */
+/** For each table, by block: the number of formulas and the ones that fail. */
 export function measureSheet(text: string): { block: number; formulas: number; errors: FormulaError[] }[] {
   return check(parse(text)).map(({ block, formulas, errors }) => ({ block, formulas, errors: errors.map(({ cell, formula, error }) => ({ cell, formula, error })) }));
 }

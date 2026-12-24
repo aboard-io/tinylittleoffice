@@ -86,10 +86,6 @@ export const tag = 'to-board-editor';
 
 /** The detail of "docpick" for a card: the table's block and the card's row in it. */
 export type PickedCard = { at: number; row: number };
-/**
- * The board's events before a lane changes, each bubbling and cancelable. Positions count the named lanes. A page
- * calls `preventDefault()` to refuse the change or to make it itself.
- */
 /** A lane's kind, from the page's `laneTone`. Any other name is drawn as `data-tone`, for the page's own rules. */
 export type LaneTone = 'won' | 'lost' | 'neutral' | (string & {});
 /**
@@ -132,6 +128,10 @@ const KEY_REM = 1;
 const HAND_TOOLS = ['board.lane.left', 'board.lane.right', 'board.lane.card', 'board.lane.delete'];
 /** The root's rem in CSS px. The board's container query measures by it. */
 const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+/**
+ * The board's events before a lane changes, each bubbling and cancelable. Positions count the named lanes. A page
+ * calls `preventDefault()` to refuse the change or to make it itself.
+ */
 export interface LaneEvents {
   lanerename: { from: string; to: string };
   laneadd: { name: string; at: number };

@@ -1,14 +1,7 @@
 /**
- * The Spreadsheet's commands (kit/core/commands.ts), its editor the context: the bar (Insert ▾, Chart ▾, Fill down, Fill
- * right, Fit the columns, Show all the text, Lock), the bar under a block (fill | copy, cut, paste | clear), a row's
- * menu, and the grid's keys in a cell (docs/editing.md §4 and §8): the arrows, Enter and Shift+Enter, Tab and
- * Shift+Tab between cells; Shift+arrows stretch the block; F2 edits in place; F4
- * holds the reference at the caret by a "$"; Escape puts back what the cell held (or
- * lets a block go); Space ticks a checkbox; Delete clears a block; Mod+A the cell's words, then the sheet; Mod+D fills
- * down; Mod+Enter is done; Alt+Up/Down move the rows; Mod+Alt+= and Mod+Alt+- put rows in and take them out (Google
- * Sheets' chords); under a finger, ABC asks for the letters keyboard in a number column. A key acts on the cell it is
- * typed in (`here`, which the editor sets as the key comes); Insert ▾'s functions are the formula language's names,
- * listed by the editor after these.
+ * The Spreadsheet's commands (kit/core/commands.ts): the bar, the bar under a block, a row's menu and the grid's
+ * keys. docs/editing.md, sections 4 and 8, describes the keys. A key acts on the cell it was typed in (`here`).
+ * Insert ▾'s functions are added by the editor.
  */
 import { ArrowDown, ArrowDownToLine, ArrowRightToLine, ArrowUp, CaseSensitive, ChartColumn, ClipboardPaste, Columns3, Copy, Eraser, Lock, Maximize2, Rows3, Scaling, Scissors, Trash2 } from 'lucide';
 import { CHART_KINDS, suggestChart } from '../../kit/draw/chart.ts';
@@ -21,7 +14,7 @@ import type { ToSheetEditor } from './editor.ts';
 type S = ToSheetEditor;
 const cmd = commandsOf<S>('sheet');
 const here = (s: S) => s.here ?? { r: s.sel[0], c: s.sel[1], at: null };
-/** The rows a row's menu is for, said: "row 3", "rows 2–5". */
+/** The rows a row's menu acts on, as words: "row 3", "rows 2–5". */
 const which = (s: S) => {
   const [r0, r1] = s.rowsFor(s.menuRow);
   return r1 === r0 ? t('common-row-n-lowercase', { n: r0 + 1 }) : t('common-rows-b', { a: r0 + 1, b: r1 + 1 });
@@ -35,7 +28,7 @@ const rowHead = (s?: S) => {
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
 const SHEET: Command<S>[] = [
-  // Under a finger the first of the bar, above the keyboard (style.css hides it elsewhere): a number column's cells ask for the numbers keyboard.
+  // First in the bar under a finger. style.css hides it elsewhere.
   cmd('letters', 'sheet-letters-keyboard', {
     icon: CaseSensitive,
     hint: 'sheet-abc-or-123-for-this',

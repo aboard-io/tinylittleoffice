@@ -885,7 +885,6 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     e.stopPropagation();
     this.rows.selectAll();
   };
-  /** A tap on a thumbnail shows its slide and chooses it. */
   /**
    * Going to another slide by its thumbnail while a part of the slide has the focus. The press's default is prevented
    * so that the focus and a phone's keyboard stay, and the tap is handled when the finger lifts, because WebKit then
@@ -912,6 +911,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const s = this.slides[i];
     this.focusBox(j.field === 'right' && s.layout !== '2' ? 'words' : j.field === 'words' && s.sub >= 0 ? 'title' : j.field);
   }
+  /** A tap on a thumbnail shows its slide and chooses it. */
   private onThumb(i: number, e: MouseEvent) {
     if (this.jumped) {
       this.jumped = false;

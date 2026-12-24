@@ -535,7 +535,6 @@ class Builder {
   }
 }
 
-/** A line with a new key. */
 /**
  * The flow of a swimlane diagram, with steps numbered in order. `joined` is each connection in the direction it
  * reads. The flow itself: a step leads to the steps nested under it, or else to the next step on the margin, where

@@ -1,8 +1,7 @@
 /**
- * A sheet opened as a calendar (the Download menu's "Open in"): each row with a date a day on it, named by
- * the row's first column of words. The date is the first date column's (or, with none typed so, the first
- * column whose cells read as dates); a second date column, when there is one, is where the span ends. A
- * row with no date is left out.
+ * Turns a sheet into a calendar, for "Open in": an event for each row with a date, named by the row's first words.
+ * The date is the first Date column, or else the first column that reads as dates. A second date column is the end.
+ * Rows without a date are left out.
  */
 import { parse, parseInline, serialToIso, write, type Block } from '../../doc/index.ts';
 import { dayOf, itemBlock, newDraft } from '../cal/model.ts';

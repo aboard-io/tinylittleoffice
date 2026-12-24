@@ -367,13 +367,13 @@ function lanesLayout(doc: Doc, editing = false): Diagram {
   return { ...frame(shapes), steps: ends };
 }
 
+/** path(x1, y1, x2, y2, …) as points. */
+const path = (...xy: number[]): [number, number][] => xy.flatMap((v, i) => (i % 2 ? [] : [[v, xy[i + 1]] as [number, number]]));
 /**
  * A swimlane's line from step a to step b, with right angles. It leaves a's right side and enters b's left, turning
  * in the gap where the way is clear, or it runs between lanes. A line back to an earlier step leaves from a's bottom.
  * The words sit beside its first long stretch.
  */
-/** path(x1, y1, x2, y2, …) as points. */
-const path = (...xy: number[]): [number, number][] => xy.flatMap((v, i) => (i % 2 ? [] : [[v, xy[i + 1]] as [number, number]]));
 function elbow(a: DShape, b: DShape, boxes: DShape[], dir: Dir, label = '', hit?: Hit): DShape[] {
   const GAP = 14;
   const [ay, by] = [a.y + a.h / 2, b.y + b.h / 2];

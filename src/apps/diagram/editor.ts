@@ -397,7 +397,6 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     el.classList.toggle('left', w.left);
     el.classList.toggle('wrap', w.wrap);
   }
-  /** Adds a new thing with suggested words selected, so that typing replaces them. Escape removes it. */
   /** A new line with suggested words where it has none, and their selection. */
   private offered(d: Draft): { block: Extract<Block, { k: 'li' }>; sel: [number, number] } {
     const kind = this.view.kind;
@@ -407,6 +406,7 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     const runs = normalRuns([...sliceRuns(d.block.runs, 0, a), { t: words }, ...sliceRuns(d.block.runs, a, runLength(d.block.runs))]);
     return { block: { ...d.block, runs }, sel: [a, a + words.length] };
   }
+  /** Adds a new thing with suggested words selected, so that typing replaces them. Escape removes it. */
   openDraft(d: Draft) {
     const {
       block,
@@ -844,7 +844,6 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     return [p.x, p.y];
   }
-  /** A tap on a thing opens its words or ends a join. A tap on empty space makes a new thing there. */
   /**
    * The detail of "docpick" on a read-only diagram: the block (`at`, or -1), the kind of thing (`thing`), its words,
    * and `part` for a line or `name` for a name or lane.
@@ -859,6 +858,7 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     if (hit.k === 'edge') return { at: hit.at, thing: 'edge', words };
     return { at: -1, thing: hit.k, name: hit.name, words: words || hit.name };
   }
+  /** A tap on a thing opens its words or ends a join. A tap on empty space makes a new thing there. */
   private onClick = (e: MouseEvent) => {
     if (performance.now() < this.quietUntil || (e.target as Element).closest('.dg-words')) return;
     const g = (e.target as Element).closest<SVGGElement>('g.dg-thing');
@@ -1088,7 +1088,6 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
 
   /* ---------- the bar ---------- */
 
-  /** Ctrl or ⌘ and the wheel zoom. A trackpad's pinch arrives as the same event. */
   /** Keeps the lanes' names at the left edge as the picture scrolls sideways (.dg-pin in the stylesheet). */
   private onScroll = () => {
     const pic = this.querySelector<SVGSVGElement>('.dg-pic');
@@ -1109,6 +1108,7 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     const strip = band ? { ...band, w: s.x + s.w + 4 - band.x } : undefined;
     return svg`<g class="dg-pin">${strip ? svg`<rect x=${strip.x} y=${strip.y} width=${strip.w} height=${strip.h} fill="var(--to-surface)" />${unsafeSVG(shapeSvg(strip, all, THEME, false))}` : nothing}${this.thing(s, i, all, on)}</g>`;
   }
+  /** Ctrl or ⌘ and the wheel zoom. A trackpad's pinch arrives as the same event. */
   private onWheel = (e: WheelEvent) => {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
