@@ -3,7 +3,8 @@
  * hand over structure than write TLO (Paul, 2026-10-11: "The JSON export is a good idea"). Its contract is
  * packages/doc/schema/tlo.schema.json, written from model.ts's types by scripts/schema.ts; this checks a document
  * against it with a validator of its own, as small as the schema is (objects, arrays, enums, strings, numbers,
- * booleans, a union told apart by its `k`), not a library.
+ * booleans, a union told apart by its `k`), not a library. A program's command says what it takes in the same small
+ * schema, and `checked` holds what it is handed to it (src/doc-commands.ts).
  *
  * docJson writes a document with its keys in a stable order, the order the types name them (`k` first), and a head's
  * and attributes' keys in the document's own order, since that order is the text's; jsonDoc reads one back and throws
@@ -15,54 +16,92 @@ import { parse, withHead, write } from './tlo.ts';
 
 interface Schema {
   $ref?: string;
-  type?: 'object' | 'array' | 'string' | 'number' | 'boolean';
+  type?: 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean';
   properties?: Record<string, Schema>;
   required?: string[];
+  /** The other fields: none, what each must be, or (absent, as JSON Schema has it) anything. */
   additionalProperties?: false | Schema;
   items?: Schema;
   enum?: unknown[];
   const?: unknown;
   oneOf?: Schema[];
+  examples?: unknown[];
 }
+type Defs = Record<string, Schema>;
 
-const ROOT = SCHEMA as unknown as Schema & { $defs: Record<string, Schema> };
+const ROOT = SCHEMA as unknown as Schema & { $defs: Defs };
 const DEFS = ROOT.$defs;
 
-const say = (v: unknown) => (typeof v === 'string' ? JSON.stringify(v) : Array.isArray(v) ? 'a list' : v === null ? 'null' : typeof v === 'object' ? 'an object' : String(v));
+/** A value as a refusal says it: a long string by its start, and a thing of many by its kind. */
+const say = (v: unknown) => {
+  if (typeof v === 'string') return JSON.stringify(v.length > 60 ? `${v.slice(0, 60)}…` : v);
+  return v === undefined ? 'missing' : v === null ? 'null' : Array.isArray(v) ? 'a list' : typeof v === 'object' ? 'an object' : String(v);
+};
 const at = (path: string) => path || 'the document';
 const kind = (v: unknown) => (Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v);
 
-/** The value as the schema has it (its keys in the schema's order, nothing undefined), or a throw naming the path where it does not fit. */
-function fit(s: Schema, v: unknown, path: string): unknown {
-  if (s.$ref) return fit(DEFS[s.$ref.replace('#/$defs/', '')], v, path);
+/** A fault, with the schema it is a fault against (what `checked` makes its example from). */
+const misfit = (message: string, schema: Schema) => Object.assign(new Error(message), { schema });
+
+/** The value as the schema has it (its keys in the schema's order, nothing undefined), or a throw naming the path where it does not fit; `defs`, what its $refs name. */
+function fit(s: Schema, v: unknown, path: string, defs = DEFS): unknown {
+  if (s.$ref) return fit(defs[s.$ref.replace('#/$defs/', '')], v, path, defs);
   if (s.oneOf) {
     // A union of objects is told apart by the field every branch fixes (a block's `k`): the one that matches is checked whole.
     const key = Object.keys(s.oneOf[0].properties ?? {}).find((k) => s.oneOf!.every((b) => b.properties?.[k]?.const !== undefined));
     const o = (kind(v) === 'object' ? v : {}) as Record<string, unknown>;
     const match = key ? s.oneOf.filter((b) => o[key] === b.properties![key].const) : [];
-    if (match.length === 1) return fit(match[0], v, path);
-    if (kind(v) === 'object' && key) throw new Error(`${at(path)}.${key} is ${say(o[key])}, not one of ${s.oneOf.map((b) => say(b.properties![key].const)).join(', ')}`);
-    throw new Error(`${at(path)} is ${say(v)}, not ${key ? 'an object' : 'one of what it may be'}`);
+    if (match.length === 1) return fit(match[0], v, path, defs);
+    if (kind(v) === 'object' && key) throw misfit(`${at(path)}.${key} is ${say(o[key])}, not one of ${s.oneOf.map((b) => say(b.properties![key].const)).join(', ')}`, s);
+    throw misfit(`${at(path)} is ${say(v)}, not ${key ? 'an object' : 'one of what it may be'}`, s);
   }
-  if (s.const !== undefined && v !== s.const) throw new Error(`${at(path)} is ${say(v)}, not ${say(s.const)}`);
-  if (s.enum && !s.enum.includes(v)) throw new Error(`${at(path)} is ${say(v)}, not one of ${s.enum.map(say).join(', ')}`);
+  if (s.const !== undefined && v !== s.const) throw misfit(`${at(path)} is ${say(v)}, not ${say(s.const)}`, s);
+  if (s.enum && !s.enum.includes(v)) throw misfit(`${at(path)} is ${say(v)}, not one of ${s.enum.map(say).join(', ')}`, s);
   if (s.type) {
     const k = kind(v);
-    if (k !== s.type || (k === 'number' && !Number.isFinite(v))) throw new Error(`${at(path)} is ${say(v)}, not ${s.type === 'array' ? 'a list' : s.type === 'object' ? 'an object' : `a ${s.type}`}`);
+    const whole = s.type === 'integer';
+    if (k !== (whole ? 'number' : s.type) || (k === 'number' && !(whole ? Number.isSafeInteger(v) : Number.isFinite(v))))
+      throw misfit(`${at(path)} is ${say(v)}, not ${s.type === 'array' ? 'a list' : s.type === 'object' ? 'an object' : whole ? 'a whole number' : `a ${s.type}`}`, s);
   }
-  if (Array.isArray(v)) return s.items ? v.map((x, i) => fit(s.items!, x, `${path}[${i}]`)) : v;
+  if (Array.isArray(v)) return s.items ? v.map((x, i) => fit(s.items!, x, `${path}[${i}]`, defs)) : v;
   if (kind(v) !== 'object') return v;
   const o = v as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   const props = s.properties ?? {};
-  for (const k of s.required ?? []) if (o[k] === undefined) throw new Error(`${path ? `${path}.` : ''}${k} is missing`);
-  for (const [k, p] of Object.entries(props)) if (o[k] !== undefined) out[k] = fit(p, o[k], path ? `${path}.${k}` : k);
+  for (const k of s.required ?? []) if (o[k] === undefined) throw misfit(`${path ? `${path}.` : ''}${k} is missing`, s);
+  for (const [k, p] of Object.entries(props)) if (o[k] !== undefined) out[k] = fit(p, o[k], path ? `${path}.${k}` : k, defs);
   for (const [k, x] of Object.entries(o)) {
-    if (k in props || x === undefined) continue;
-    if (!s.additionalProperties) throw new Error(`${path ? `${path}.` : ''}${k} is not a field ${path ? 'here' : 'of a document'}`);
-    out[k] = fit(s.additionalProperties, x, path ? `${path}.${k}` : k);
+    if (Object.hasOwn(props, k) || x === undefined) continue;
+    if (s.additionalProperties === false || k === '__proto__') throw misfit(`${path ? `${path}.` : ''}${k} is not a field ${path ? 'here' : 'of a document'}`, s);
+    out[k] = fit(s.additionalProperties ?? {}, x, path ? `${path}.${k}` : k, defs);
   }
   return out;
+}
+
+/** The least a schema takes: its own example, or one of each thing it must have. */
+function sample(s: Schema, defs: Defs): unknown {
+  if (s.$ref) return sample(defs[s.$ref.replace('#/$defs/', '')], defs);
+  if (s.examples) return s.examples[0];
+  if (s.const !== undefined) return s.const;
+  if (s.enum) return s.enum[0];
+  if (s.oneOf) return sample(s.oneOf[0], defs);
+  if (s.type === 'array') return [sample(s.items!, defs)];
+  if (s.type === 'object') return Object.fromEntries((s.required ?? []).map((k) => [k, sample(s.properties![k], defs)]));
+  return s.type === 'string' ? '…' : s.type === 'boolean' ? true : 0;
+}
+
+/**
+ * What a program was handed (its arguments, called `path`), held to the schema that says what it takes, an object with
+ * the $defs it names: the value, or a throw a model can act on, with the path of the first fault, what belongs there
+ * and an example of it, made from the schema.
+ */
+export function checked(schema: Record<string, unknown>, v: unknown, path: string): unknown {
+  const defs = (schema.$defs ?? {}) as Defs;
+  try {
+    return fit(schema, v, path, defs);
+  } catch (e) {
+    throw new Error(`${(e as Error).message}. For example: ${JSON.stringify(sample((e as { schema: Schema }).schema, defs))}`);
+  }
 }
 
 /** A block, some runs or a column as the schema has them, or a throw naming the fault: what the kernel asks of an op's content (ops.ts checkOp). */
@@ -77,7 +116,6 @@ export const MAX_DEPTH = 64;
 export const MAX_ROWS = 100_000;
 const MAX_COLS = 26;
 const KEY = /^[a-z0-9_-]+$/;
-const says = (v: unknown) => (typeof v === 'string' ? JSON.stringify(v) : Array.isArray(v) ? 'a list' : v === null ? 'null' : typeof v === 'object' ? 'an object' : String(v));
 
 /** A block of the schema's shape and within the bounds above, or a throw naming the fault: what an op may put in (ops.ts checkOp). */
 export function checkBlock(b: Block, what: string): void {
@@ -88,11 +126,11 @@ export function checkBlock(b: Block, what: string): void {
 
 /** A head key and its value as the header keeps them, or a throw: lower-case letters, digits, "-" and "_" (as the reader reads a key), never "__proto__"; a string the header reads back as given. */
 export function keptHead(key: unknown, value: unknown): void {
-  if (typeof key !== 'string' || !KEY.test(key) || key === '__proto__') throw new RangeError(`${says(key)} is no head key`);
+  if (typeof key !== 'string' || !KEY.test(key) || key === '__proto__') throw new RangeError(`${say(key)} is no head key`);
   if (value === undefined) return;
-  if (typeof value !== 'string') throw new RangeError(`${key}'s value is ${says(value)}, not a string`);
+  if (typeof value !== 'string') throw new RangeError(`${key}'s value is ${say(value)}, not a string`);
   const back = parse(withHead('', { [key]: value })).head;
-  if (Object.keys(back).length !== (value ? 1 : 0) || (value && back[key] !== value)) throw new RangeError(`the head does not keep ${says(value)} under ${key}`);
+  if (Object.keys(back).length !== (value ? 1 : 0) || (value && back[key] !== value)) throw new RangeError(`the head does not keep ${say(value)} under ${key}`);
 }
 
 /**

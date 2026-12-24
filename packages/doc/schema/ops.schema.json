@@ -1,0 +1,576 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/aboard-io/tinylittleoffice/main/packages/doc/schema/ops.schema.json",
+  "title": "An edit to a Tiny Little Office document",
+  "description": "One operation of the kernel (src/doc/ops.ts) as JSON: what the command doc.edit takes a list of (src/doc-commands.ts). Written from the types by scripts/schema.ts (so a change is made there).",
+  "$ref": "#/$defs/Op",
+  "$defs": {
+    "Attrs": {
+      "description": "What any block may end with: \"{#id .cls key=value}\".",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "cls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "kv": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Block": {
+      "description": "The eight kinds of block.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "k": {
+              "const": "h"
+            },
+            "level": {
+              "enum": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ]
+            },
+            "runs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Run"
+              }
+            },
+            "a": {
+              "$ref": "#/$defs/Attrs"
+            }
+          },
+          "required": [
+            "k",
+            "level",
+            "runs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "k": {
+              "const": "p"
+            },
+            "runs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Run"
+              }
+            },
+            "a": {
+              "$ref": "#/$defs/Attrs"
+            }
+          },
+          "required": [
+            "k",
+            "runs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "k": {
+              "const": "li"
+            },
+            "depth": {
+              "type": "number"
+            },
+            "ord": {
+              "const": true
+            },
+            "done": {
+              "type": "boolean"
+            },
+            "runs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Run"
+              }
+            },
+            "a": {
+              "$ref": "#/$defs/Attrs"
+            }
+          },
+          "required": [
+            "k",
+            "depth",
+            "runs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "k": {
+              "const": "quote"
+            },
+            "runs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Run"
+              }
+            },
+            "a": {
+              "$ref": "#/$defs/Attrs"
+            }
+          },
+          "required": [
+            "k",
+            "runs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "k": {
+              "const": "hr"
+            },
+            "a": {
+              "$ref": "#/$defs/Attrs"
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "k": {
+              "const": "table"
+            },
+            "cols": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Column"
+              }
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "a": {
+              "$ref": "#/$defs/Attrs"
+            }
+          },
+          "required": [
+            "k",
+            "cols",
+            "rows"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "k": {
+              "const": "fence"
+            },
+            "lang": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "a": {
+              "$ref": "#/$defs/Attrs"
+            }
+          },
+          "required": [
+            "k",
+            "lang",
+            "body"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "k": {
+              "const": "edge"
+            },
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "dir": {
+              "$ref": "#/$defs/Dir"
+            },
+            "label": {
+              "type": "string"
+            },
+            "a": {
+              "$ref": "#/$defs/Attrs"
+            }
+          },
+          "required": [
+            "k",
+            "from",
+            "to",
+            "dir"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ColType": {
+      "description": "What a table's column holds.",
+      "enum": [
+        "text",
+        "number",
+        "money",
+        "percent",
+        "date",
+        "time",
+        "check",
+        "url",
+        "rich",
+        "long",
+        "icon",
+        "name",
+        "option"
+      ]
+    },
+    "Column": {
+      "description": "A column of a table: its name and what it holds.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/ColType"
+        },
+        "currency": {
+          "description": "A money column's currency: a symbol (\"£\") or an ISO 4217 code (\"GBP\"); none takes the document's, else \"$\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "Dir": {
+      "description": "An edge's direction.",
+      "enum": [
+        "->",
+        "<-",
+        "<->",
+        "--"
+      ]
+    },
+    "Op": {
+      "description": "One of the eight edits, told apart by `op`. Every index counts from 0: `at` a block, `r` a table's row (the first under its header is 0), `c` a column, `from` and `to` characters.",
+      "oneOf": [
+        {
+          "description": "Set a head key (title, by, an app's setting), or take it out (no value).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "head"
+            },
+            "key": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Blocks put in (n is 0), taken out (blocks is empty) or replaced, from `at`.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "splice"
+            },
+            "at": {
+              "type": "number"
+            },
+            "n": {
+              "type": "number"
+            },
+            "blocks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Block"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "at",
+            "n",
+            "blocks"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "`n` blocks from `at` moved before index `to`, counted in the document without them.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "move"
+            },
+            "at": {
+              "type": "number"
+            },
+            "n": {
+              "type": "number"
+            },
+            "to": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "op",
+            "at",
+            "n",
+            "to"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "In the text block `at`, the characters from `from` to before `to` replaced with runs; an icon or a footnote counts 1, an emoji 2 or more (UTF-16).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "text"
+            },
+            "at": {
+              "type": "number"
+            },
+            "from": {
+              "type": "number"
+            },
+            "to": {
+              "type": "number"
+            },
+            "runs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Run"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "at",
+            "from",
+            "to",
+            "runs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Cells of the table at `at` written as a rectangle of rows from (r, c). What falls past the table's edge is left out, so put rows in first; a locked cell is left as it is unless `force`.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "cells"
+            },
+            "at": {
+              "type": "number"
+            },
+            "r": {
+              "type": "number"
+            },
+            "c": {
+              "type": "number"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "force": {
+              "const": true
+            }
+          },
+          "required": [
+            "op",
+            "at",
+            "r",
+            "c",
+            "values"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Rows put in before `r` (`rows`, their cells; `n` how many), or, with no `rows`, `n` rows taken out from `r`. Formulas follow.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "rows"
+            },
+            "at": {
+              "type": "number"
+            },
+            "r": {
+              "type": "number"
+            },
+            "n": {
+              "type": "number"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": [
+            "op",
+            "at",
+            "r",
+            "n"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Columns put in before `c` (`cols`; `n` how many), or, with no `cols`, `n` columns taken out from `c`. Formulas follow.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "cols"
+            },
+            "at": {
+              "type": "number"
+            },
+            "c": {
+              "type": "number"
+            },
+            "n": {
+              "type": "number"
+            },
+            "cols": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Column"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "at",
+            "c",
+            "n"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Column `c` renamed or given another type.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "col"
+            },
+            "at": {
+              "type": "number"
+            },
+            "c": {
+              "type": "number"
+            },
+            "col": {
+              "$ref": "#/$defs/Column"
+            }
+          },
+          "required": [
+            "op",
+            "at",
+            "c",
+            "col"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Run": {
+      "description": "Words with their marks. An icon or a footnote is a run of its own with no words (atomic: it counts as one character).",
+      "type": "object",
+      "properties": {
+        "t": {
+          "type": "string"
+        },
+        "b": {
+          "const": true
+        },
+        "i": {
+          "const": true
+        },
+        "u": {
+          "const": true
+        },
+        "s": {
+          "const": true
+        },
+        "h": {
+          "description": "Highlighted.",
+          "const": true
+        },
+        "c": {
+          "description": "Code: set in a monospace face, its words verbatim (a backtick span).",
+          "const": true
+        },
+        "href": {
+          "description": "Where these words link.",
+          "type": "string"
+        },
+        "ic": {
+          "description": "An icon in the line, by name.",
+          "type": "string"
+        },
+        "fn": {
+          "description": "A footnote: the note's words as inline Markdown.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "t"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

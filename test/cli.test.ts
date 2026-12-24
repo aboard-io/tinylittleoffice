@@ -224,3 +224,11 @@ test('skill prints SKILL.md; --into writes the folder, refuses a second time, an
   expect(help.indexOf('tinyoffice skill ')).toBeGreaterThan(help.indexOf('tinyoffice try '));
   expect(help).toContain('npx tinylittleoffice skill --into ~/.claude/skills');
 });
+
+test('edit applies a list of operations and prints the new link; one that cannot be done says which and why, and prints none', () => {
+  const url = run(['link', 'sheet', '--title', 'Costs'], 'Item | Cost\n--- | ---\nRent | 1200\n').trim();
+  const next = run(['edit', url], '[{"op":"cells","at":0,"r":0,"c":1,"values":[["1300"]]}]').trim();
+  expect(run(['read', next])).toBe('---\ntitle: Costs\n---\nItem | Cost\n--- | ---\nRent | 1300\n');
+  const bad = spawnSync(process.execPath, [CLI, 'edit', url], { input: '[{"op":"cells","at":4,"r":0,"c":1,"values":[["1300"]]}]', encoding: 'utf8' });
+  expect([bad.status, bad.stdout, bad.stderr]).toStrictEqual([2, '', 'tinyoffice: input.ops[0], cells: no table at 4. None of the ops was done\n']);
+});

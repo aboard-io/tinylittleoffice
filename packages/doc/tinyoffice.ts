@@ -21,7 +21,12 @@
  *                                                     the document as a file, named after its title (.tlo by default)
  *                                                     (--as webm: made in the browser; open the link, Download)
  *   tinyoffice diff <link> <link>                     what the second changed, block by block (exit 1 when they differ)
- *   tinyoffice lint <link|file.tlo> [--json]          what the eye would have seen, a line a finding:
+ *   tinyoffice edit <link> [ops.json]                 a new link, the document edited by a list of operations, all or
+ *                                                     none (a file, or stdin; schema/ops.schema.json), then findings
+ *   tinyoffice edit <link> [ops.json|-]               a new link, the document edited by a JSON list of operations,
+                                                    all of them or none (schema/ops.schema.json in the package);
+                                                    what the lint finds goes to stderr
+  tinyoffice lint <link|file.tlo> [--json]          what the eye would have seen, a line a finding:
  *                                                     app · slide or block · the finding · what to do (exit 1 on one)
  *   tinyoffice measure <link|file.tlo>                the sizes the layouts chose, page by page, and each table's
  *                                                     failing formulas, and whether the link fits in a short
@@ -30,6 +35,8 @@
  *   tinyoffice skill [--into <dir>] [--force]         the agent skill's SKILL.md on stdout; --into writes the skill's
  *                                                     folder, <dir>/tinyoffice/ (SKILL.md and references/), as Claude
  *                                                     Code reads a skills folder
+ *   tinyoffice mcp                                    a server of the Model Context Protocol on stdin and stdout: the
+ *                                                     commands of src/doc-commands.ts as tools (mcp.ts)
  * The skill is the folder skill/tinyoffice/ (SKILL.md and references/*.md), written by `npm run skill` from its
  * template; the package carries it as dist/skill/tinyoffice/ (vite.cli.config.ts copies it there), and this reads
  * whichever sits beside it.
@@ -40,7 +47,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { apps, compare, example, file, fromJson, fromTlo, lint, link, markdown, measure, PASSWORD_REFUSED, plain, read, shapes, templates, toJson, tryDraft } from '../../src/api.ts';
+import { checked } from '../../src/doc/json.ts';
+import { DOC_COMMANDS } from '../../src/doc-commands.ts';
+import { register, run } from '../../src/kit/core/commands.ts';
 import { slug } from '../../src/kit/draw/draw.ts';
+import { serve } from './mcp.ts';
+import pkg from './package.json' with { type: 'json' };
 
 const USAGE = `tinyoffice (or tinylittleoffice, as npx runs it):
 
@@ -56,6 +68,9 @@ const USAGE = `tinyoffice (or tinylittleoffice, as npx runs it):
                                                     the document as a file, named after its title (.tlo by default)
                                                     (--as webm: made in the browser; open the link, Download)
   tinyoffice diff <link> <link>                     what the second changed, block by block (exit 1 when they differ)
+  tinyoffice edit <link> [ops.json|-]               a new link, the document edited by a JSON list of operations,
+                                                    all of them or none (schema/ops.schema.json in the package);
+                                                    what the lint finds goes to stderr
   tinyoffice lint <link|file.tlo> [--json]          what the eye would have seen, a line a finding:
                                                     app · slide or block · the finding · what to do (exit 1 on one)
   tinyoffice measure <link|file.tlo>                the sizes the layouts chose, page by page, and each table's
@@ -74,6 +89,10 @@ const USAGE = `tinyoffice (or tinylittleoffice, as npx runs it):
                                                     read as needed), refusing one already there unless --force.
                                                     For Claude Code:
                                                     npx tinylittleoffice skill --into ~/.claude/skills
+  tinyoffice mcp                                    serve documents to a model as tools, over the Model Context
+                                                    Protocol on stdin and stdout: make, read, edit, check,
+                                                    compare and export them. A client runs it as
+                                                    npx -y tinylittleoffice mcp
 `;
 
 // Piped into `head`, the rest is not wanted: stop quietly.
@@ -185,6 +204,15 @@ async function main() {
       if (!c.same) process.exitCode = 1;
       return;
     }
+    case 'edit': {
+      const edit = DOC_COMMANDS.find((c) => c.id === 'doc.edit')!;
+      const input = checked(edit.input!, { link: args[0] ?? die('which link?'), ops: JSON.parse(words(args[1])) }, 'input');
+      const { link: url, findings } = (await run(edit, { input, links: [] })) as { link: string; findings: string[] };
+      for (const f of findings) process.stderr.write(`${f}\n`);
+      return out(url);
+    }
+    case 'mcp':
+      return serve(register(DOC_COMMANDS), 'assistant', pkg.version);
     case 'lint': {
       const { app, text } = documentOf();
       const found = await lint(app, text);

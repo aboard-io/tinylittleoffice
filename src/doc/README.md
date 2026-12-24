@@ -52,7 +52,8 @@ them back, and for a document whose words are so `parse(write(d))` is `d`; the e
 `docJson(doc)` and `jsonDoc(json)`: the same document as JSON, its keys in the order the types name them, checked
 against `packages/doc/schema/tlo.schema.json` (written from `model.ts` by `scripts/schema.ts`) by a validator of its
 own; a document that does not fit throws with its path. It holds the schema, so it is imported on its own (and
-lazily by the kit), not through `index.ts`.
+lazily by the kit), not through `index.ts`. `checked(schema, value, path)` holds what a program hands a command to the
+schema the command declares, by the same validator (src/doc-commands.ts).
 
 ## Edits as operations (`ops.ts`)
 

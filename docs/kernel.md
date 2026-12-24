@@ -19,7 +19,7 @@ named here by their ids (write, sheet, deck, …); docs/tlo.md is each one's doc
 | `src/doc/table.ts` | `Table`, `tableAt`, `withTable`, A1 addressing, locks, formula reference remaps, `copyCells`/`pasteCells`/`fillCells`/`seriesOf`/`sortRows`/`clearCells` |
 | `src/doc/formula.ts` | the evaluator: `evaluate(doc, at)`, `evaluateTable`, `FUNCTIONS`, `parseLiteral`, `formatCell`, `formatValue` |
 | `src/doc/text.ts` | the text layer (§10): `textOf`, `textMarkdown`, `textCounts`, `textWords` |
-| `src/doc/json.ts` | the document as JSON (docs/tlo.md): `docJson`, `jsonDoc`, checked against the schema |
+| `src/doc/json.ts` | the document as JSON (docs/tlo.md): `docJson`, `jsonDoc`, checked against the schema; `checked`, a program's arguments against theirs |
 | `src/doc/sync.ts` | shared editing (§12): `transform`, `rebase`, `applyEdits`, `Conflict`, and the envelope `Edit`, `Ordered` |
 | `src/doc/index.ts` | the kernel's public surface: an app imports from here and nowhere deeper |
 

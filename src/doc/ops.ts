@@ -17,16 +17,24 @@ import { attr, isAtomic, isText, normalRuns, type Attrs, type Block, type Column
 import { inHead, isLocked, lockText, MAX_COLS, movedIn, movedOut, remapLock, remapRefs, stays, tableAt, type Moved } from './table.ts';
 import { checkBlock, fitColumn, fitRuns, keptHead, MAX_ROWS } from './json.ts';
 
-/** The eight primitive edits. */
+/** One of the eight edits, told apart by `op`. Every index counts from 0: `at` a block, `r` a table's row (the first under its header is 0), `c` a column, `from` and `to` characters. */
 export type Op =
-  | { op: 'head'; key: string; value?: string } // set or (undefined) remove a header key
-  | { op: 'splice'; at: number; n: number; blocks: Block[] } // insert (n = 0), remove (blocks = []), replace
-  | { op: 'move'; at: number; n: number; to: number } // a span of blocks moved before index `to` (in the doc without the span)
-  | { op: 'text'; at: number; from: number; to: number; runs: Run[] } // in text block `at`: replace characters [from, to) with runs (atomic runs count 1)
-  | { op: 'cells'; at: number; r: number; c: number; values: string[][]; force?: true } // a rectangle of a table's cells written, top-left (r, c); force writes locked cells too
-  | { op: 'rows'; at: number; r: number; n: number; rows?: string[][] } // rows put in before r (rows given) or taken out
-  | { op: 'cols'; at: number; c: number; n: number; cols?: Column[] } // columns put in before c (cols given, or blank ones) or taken out
-  | { op: 'col'; at: number; c: number; col: Column }; // a column renamed or retyped
+  /** Set a head key (title, by, an app's setting), or take it out (no value). */
+  | { op: 'head'; key: string; value?: string }
+  /** Blocks put in (n is 0), taken out (blocks is empty) or replaced, from `at`. */
+  | { op: 'splice'; at: number; n: number; blocks: Block[] }
+  /** `n` blocks from `at` moved before index `to`, counted in the document without them. */
+  | { op: 'move'; at: number; n: number; to: number }
+  /** In the text block `at`, the characters from `from` to before `to` replaced with runs; an icon or a footnote counts 1, an emoji 2 or more (UTF-16). */
+  | { op: 'text'; at: number; from: number; to: number; runs: Run[] }
+  /** Cells of the table at `at` written as a rectangle of rows from (r, c). What falls past the table's edge is left out, so put rows in first; a locked cell is left as it is unless `force`. */
+  | { op: 'cells'; at: number; r: number; c: number; values: string[][]; force?: true }
+  /** Rows put in before `r` (`rows`, their cells; `n` how many), or, with no `rows`, `n` rows taken out from `r`. Formulas follow. */
+  | { op: 'rows'; at: number; r: number; n: number; rows?: string[][] }
+  /** Columns put in before `c` (`cols`; `n` how many), or, with no `cols`, `n` columns taken out from `c`. Formulas follow. */
+  | { op: 'cols'; at: number; c: number; n: number; cols?: Column[] }
+  /** Column `c` renamed or given another type. */
+  | { op: 'col'; at: number; c: number; col: Column };
 
 /** How many characters some runs hold: an icon or a footnote mark counts one. */
 export const runLength = (runs: Run[]): number => runs.reduce((n, r) => n + (r.ic || r.fn !== undefined ? 1 : r.t.length), 0);

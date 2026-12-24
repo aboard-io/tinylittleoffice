@@ -952,6 +952,23 @@ input ?? { type: 'object' } }`, MCP's field names. `docsOf(commands)` is a Markd
 order, what it does, its scope, who, whether it reads, its input and its output. Running them, the log and undo are
 the program's own.
 
+The package serves commands of its own this way: src/doc-commands.ts declares what a program does with a document
+(`doc.make`, `doc.read`, `doc.edit`…, thin calls of the API), and `tinyoffice mcp` (packages/doc/mcp.ts) serves
+`tools()` of them to an assistant over the Model Context Protocol (packages/doc/README.md, As tools for a model). What
+that server does is what a host's would:
+
+- a tool's name is the command's id with `_` for each `.`, since a model's provider takes letters, digits, `_` and `-`
+  alone, up to 64; two ids that would share a name stop the server;
+- arguments are held to `input` before the command runs (src/doc/json.ts `checked`, which reads the part of JSON Schema
+  the kernel's own schemas use), and a refusal says where, what belongs there and an example, made from the schema;
+- `output` is served as the tool's output schema, `reads` as its read-only hint, and an answer both as JSON text and as
+  structured content;
+- an edit's schema is the kernel's own type, `Op`, written by scripts/schema.ts as `schema/ops.schema.json` in the
+  package.
+
+test/doc-commands.test.ts fuzzes every command from its own schema (test/schema-arbitrary.ts), so one added is fuzzed by
+being declared.
+
 A label that is a message's id is said by `t()` in the language in use, and a program chooses none: it gets English,
 whose messages ride in commands.js, so `tools()` describes a command without a `doc` in English with nothing set up.
 What the registry's modules ask of a page (the platform, which spells keys a Mac's way; the root, which takes a

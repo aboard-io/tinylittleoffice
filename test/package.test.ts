@@ -89,6 +89,17 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
     ).toStrictEqual(files.map((f) => join(app, 'skills/tinyoffice', f)));
     for (const f of files) expect(readFileSync(join(app, 'skills/tinyoffice', f), 'utf8'), f).toBe(readFileSync(join(ROOT, 'skill/tinyoffice', f), 'utf8'));
     expect(readdirSync(join(app, 'node_modules/tinylittleoffice/dist/skill/tinyoffice')).sort()).toStrictEqual(['SKILL.md', 'references']);
+    // The tools a model is served, from the built file: a document made and read back by its ref.
+    const calls = [
+      ['tools/call', { name: 'doc_make', arguments: { app: 'write', text: 'Hello\n' } }],
+      ['tools/call', { name: 'doc_read', arguments: { link: 'd1' } }],
+    ].map(([method, params], id) => JSON.stringify({ jsonrpc: '2.0', id, method, params }));
+    const answers = execFileSync(bin, ['mcp'], { input: calls.join('\n'), encoding: 'utf8' })
+      .trim()
+      .split('\n');
+    expect(JSON.parse(answers[1]).result.structuredContent).toMatchObject({ app: 'write', total: 1, text: 'Hello\n' });
+    // The command line's own file stays small: it takes the apps and the messages from api.js, never a copy of them.
+    expect(statSync(join(app, 'node_modules/tinylittleoffice/dist/tinyoffice.js')).size).toBeLessThan(250_000);
     const made = execFileSync(process.execPath, ['--input-type=module', '-e', "import { link, read } from 'tinylittleoffice'; console.log(read(link('outline', '- [ ] Milk\\n')).text)"], {
       cwd: app,
       encoding: 'utf8',

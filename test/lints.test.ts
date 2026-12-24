@@ -442,7 +442,7 @@ describe('generated outputs are fresh: each generating script, run with --check,
     ['make-skill', 'the skill, /llms.txt, /llms-full.txt, the app pages and the examples'],
     ['dependencies', 'docs/dependencies.md'],
     ['exports-doc', 'docs/exports.md'],
-    ['schema', 'packages/doc/schema/tlo.schema.json'],
+    ['schema', 'packages/doc/schema/tlo.schema.json and ops.schema.json'],
     ['countries', 'the Trip Planner’s table of countries, from the boxes'],
   ])(
     'scripts/%s.ts --check (%s)',
