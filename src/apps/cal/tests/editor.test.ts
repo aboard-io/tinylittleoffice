@@ -729,3 +729,49 @@ test("the zone dialog says whose zone a calendar's times are in: its own, or, wi
   expect(hint()).toBe('This calendar is written in Europe/London time.');
   document.querySelector<HTMLDialogElement>('to-dialog.cal-zones dialog')?.close();
 });
+
+test('a time typed in an event’s words sets when it is as they are typed, and Done takes it out of them; a time set by hand stays, and so do the words', async () => {
+  const { el, last } = await editor('---\nzone: Europe/London\n---\n- 2027-03-01: Launch\n');
+  const start = () => dialog().querySelector<HTMLInputElement>('input[aria-label="Start time"]');
+  const open = async (iso: string) => {
+    cell(el, iso).querySelector<HTMLButtonElement>('.cal-n')!.click();
+    await until(() => dialog().open);
+    await settle(el);
+  };
+  await open('2027-03-09');
+  await type(el, 'Lunch 12:30-1:30');
+  await settle(el);
+  expect(start()!.value).toBe('12:30');
+  expect(dialog().querySelector<HTMLInputElement>('input[aria-label="End time"]')!.value).toBe('13:30');
+  button(dialog(), 'Done').click();
+  await settle(el);
+  expect(last()).toContain('- 2027-03-09 12:30-13:30: Lunch\n');
+  // Set back to all day by hand, the words are only words.
+  await open('2027-03-11');
+  await type(el, 'Read Romans 8:28');
+  await settle(el);
+  expect(start()!.value).toBe('08:28');
+  dialog().querySelector<HTMLInputElement>('.cal-allday input')!.click();
+  await settle(el);
+  await type(el, '!');
+  button(dialog(), 'Done').click();
+  await settle(el);
+  expect(last()).toContain('- 2027-03-11: Read Romans 8:28!\n');
+  // More words after the time: all day again.
+  await open('2027-03-12');
+  await type(el, 'Room 10:30 key');
+  await settle(el);
+  expect(start()).toBeNull();
+  dialog().querySelector<HTMLElement & { close?: () => void }>('button.primary')!.click();
+  await settle(el);
+  expect(last()).toContain('- 2027-03-12: Room 10:30 key\n');
+});
+
+test('the schedule draws a repeating task on each of its days in view, only its first time to drag', async () => {
+  const { el } = await editor(DOC.replace('green: Sam\n', 'green: Sam\nview: gantt\n'));
+  const marks = [...el.querySelectorAll<SVGRectElement>('.cal-chart .track.again')];
+  expect(marks).toHaveLength(2);
+  const first = Number(el.querySelector('.track[data-at="2"]')!.getAttribute('x'));
+  expect(marks.map((m) => Number(m.getAttribute('x')) - first)).toEqual([7 * 24, 14 * 24]);
+  expect(el.querySelector('#cal-when-2')!.textContent).toContain('Every week, 3 times');
+});

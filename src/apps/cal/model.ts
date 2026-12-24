@@ -177,6 +177,40 @@ export function readWhen(text: string, zone: string): { kind: 'd' | 't'; start: 
   return { kind: 't', start: from, dur: Math.max(0, to - from), used };
 }
 
+/** A time as people type one: "10am", "10:30", "12:30-1:30 pm", "9 to 11am", with "at" or "@" before it. */
+const HOUR = String.raw`(\d\d?)(?::([0-5]\d))?(?:\s?(am|pm|a\.m\.|p\.m\.))?`;
+const SPOKEN = new RegExp(String.raw`(?:^|\s)(?:(?:at|@)\s*)?${HOUR}(?:\s?(?:-|–|to)\s?${HOUR})?`, 'gi');
+
+/**
+ * The time typed at the start or the end of an event's words, in minutes from midnight, and where in them it is; null
+ * when they hold none. A number alone is no time: it takes minutes or am/pm. `half` is a reader whose clock has twelve
+ * hours: with no am or pm, 1:00 to 6:59 is the afternoon.
+ */
+export function timeIn(words: string, half: boolean): { from: number; dur: number; at: number; end: number } | null {
+  for (const m of words.matchAll(SPOKEN)) {
+    const [at, end] = [m.index, m.index + m[0].length];
+    const [before, after] = [words.slice(0, at), words.slice(end)];
+    if (before.trim() ? after.trim() : !/^\s+\S/.test(after)) continue;
+    const [h1, m1, p1, h2, m2, p2] = m.slice(1);
+    if (!(m1 || p1) && !(h2 && (m2 || p2))) continue;
+    const minutes = (h: string, min: string | undefined, p: string | undefined): number => {
+      if (p ? +h < 1 || +h > 12 : +h > 23) return NaN;
+      return (p ? (+h % 12) + (/^p/i.test(p) ? 12 : 0) : +h) * 60 + +(min ?? 0);
+    };
+    // "9-5pm", "11-1pm": the end's am or pm is the start's too, unless that puts it after the end.
+    let from = minutes(h1, m1, p1 ?? (h2 ? p2 : undefined));
+    let to = h2 ? minutes(h2, m2, p2) : 0;
+    if (h2 && p2 && !p1 && from > to) from = (from + 720) % 1440;
+    if (!p1 && !p2 && half && /^[1-6]$/.test(h1)) from += 720;
+    if (!h2) to = from + 60;
+    // "12:30-1:30", "10am-1": the end's next time round the clock.
+    if (h2 && !p2 && +h2 <= 12 && to <= from && to + 720 > from) to += 720;
+    if (Number.isNaN(from + to)) continue;
+    return { from, dur: to < from ? to + 1440 - from : to - from, at: before.trimEnd().length, end: before.trim() ? words.length : end + after.search(/\S/) };
+  }
+  return null;
+}
+
 /** When a span is, as its item starts: dates as they are, times as the clock reads in `zone`. */
 function whenText(s: Span, zone: string): string {
   if (s.kind === 'd') return dayString(s.start) + (s.dur > 1 ? ` to ${dayString(s.start + s.dur - 1)}` : '');
