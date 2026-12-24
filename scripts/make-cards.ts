@@ -1,17 +1,10 @@
 /**
- * The share cards: public/og/<app>.png, 1200 by 630, the picture a link to an app's page ("/sheet/"), or to a
- * document of it not shared with a preview, previews with. Each is the app's icon, name and line beside the first
- * page of its first template (the first that is more than a blank one), drawn by the app's own view() and composed
- * as the Share dialog composes a document's card (src/kit/draw/card.ts, the page in the box at the right), but
- * greeked (Paul, 2026-10-11: "generic per app with gray shapes indicating the app content"): every <text> of the page
- * becomes a rounded gray bar of its measured width, every fill and stroke one of two grays (white stays paper), a
- * picture a gray box. The icon and the app's name stay in ink, so the card says what kind of document it is without
- * a word of anyone's. The build names each app's card in that app's page (vite.config.ts); the home page's card is
- * the Office mark (og.png, from scripts/icons.ts).
+ * Draws public/og/<app>.png, 1200 by 630: the card a network shows for an app's page, or for a document shared
+ * without a preview. It has the app's icon, name and description beside a page of its first template. That page is
+ * drawn as gray shapes: text becomes bars and pictures become boxes, so no words of the template show.
  *
- * Chromium draws and measures it (through Playwright, which the tests already have): the words in IBM Plex, the
- * site's own faces carried in the page (scripts/plex.ts), so nothing is fetched. The cards are kept in public/; run
- * this again when an app's name, line or first template changes.
+ * Chromium draws it through Playwright with the site's fonts inline (scripts/plex.ts). Run it when an app's name,
+ * description or first template changes.
  *
  *   npm run cards
  */
@@ -28,10 +21,10 @@ import { plexFaces, shoot } from './plex.ts';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..');
 const ACCENT = '#4f46e5';
-/** The two grays a greeked page is drawn in: the light one for fills and pictures, the dark one for lines and words. */
+/** Light for fills and pictures, dark for lines and words. */
 const GRAYS = { light: '#e4e4e7', dark: '#a1a1aa' } as const;
 
-/** An icon (Lucide's node) as an inline SVG. */
+/** A Lucide icon as an inline SVG. */
 const iconSvg = (node: AppDef['icon'], size: number, colour: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${node
     .map(
@@ -44,14 +37,14 @@ const iconSvg = (node: AppDef['icon'], size: number, colour: string) =>
 const markSvg = (size: number) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${ACCENT}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${markPaths.map((d) => `<path d="${d}"/>`).join('')}</svg>`;
 
-/** The page a card shows: the first template's first page that is more than a blank one. */
+/** The first page of the first template that is not blank. */
 export async function pageOf(def: AppDef): Promise<DocPage> {
   const all = await def.templates();
   const tpl = all.find((t) => t.doc.length > 60) ?? all[0];
   return def.view(tpl ? tpl.doc : def.blank(), { still: true })[0];
 }
 
-/** The card as a page for Chromium to draw, before it is greeked: the composed card under the words at the left. */
+/** The card as a page, before the grays. */
 export async function cardHtml(def: AppDef): Promise<string> {
   const page = await pageOf(def);
   return `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -69,9 +62,9 @@ p{margin:0;font-size:28px;line-height:1.3;color:${MUTED};display:-webkit-box;-we
 }
 
 /**
- * Greek the card's page in place, in the browser (run by Playwright, so it names nothing outside itself): each <text>
- * with words a rounded bar of its measured box, a third of its height off each edge, and one without words gone;
- * each picture a box; each fill and stroke one of the two grays by how light it was, white kept as paper.
+ * Turns the card's page gray, in the browser. Playwright sends this function there, so it cannot use anything outside
+ * itself. Each <text> becomes a rounded bar and each picture a box. Fills and strokes become one of the two grays,
+ * and white becomes `paper`.
  */
 function greek({ light, dark, paper }: { light: string; dark: string; paper: string }) {
   const NS = 'http://www.w3.org/2000/svg';
@@ -87,7 +80,7 @@ function greek({ light, dark, paper }: { light: string; dark: string; paper: str
     const lin = (v: number) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
     return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
   };
-  // The colours first, while every element is the page's own.
+  // The colors first, before the bars are added.
   for (const el of root.querySelectorAll<SVGElement>('*')) {
     const cs = getComputedStyle(el);
     for (const prop of ['fill', 'stroke'] as const) {
@@ -123,7 +116,7 @@ function greek({ light, dark, paper }: { light: string; dark: string; paper: str
   }
 }
 
-/** The cards of `defs`, greeked and drawn to `out` (nothing written when it is ''); the pages as drawn come back. */
+/** Draws the cards of `defs` into `out`, or writes nothing when it is ''. Returns the pages as drawn. */
 export async function drawCards(defs: AppDef[], out: string): Promise<string[]> {
   const pages = await Promise.all(defs.map(async (def): Promise<[string, string]> => [await cardHtml(def), out ? join(out, `${def.id}.png`) : '']));
   return shoot(pages, (tab: Page) => tab.evaluate(greek, { ...GRAYS, paper: PAPER }));
@@ -132,7 +125,6 @@ export async function drawCards(defs: AppDef[], out: string): Promise<string[]> 
 async function main() {
   const out = join(root, 'public', 'og');
   mkdirSync(out, { recursive: true });
-  // Nothing from the web: a card is drawn from the template alone.
   await drawCards(apps(), out);
   console.log(
     `cards: ${apps()

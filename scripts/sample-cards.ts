@@ -1,12 +1,8 @@
 /**
- * The sample documents' share cards (Paul, 2026-10-13: "make a lot of sample documents and then make a lot of
- * previews of them for social"): for each .tlo in samples/, the picture a network would show its link with, drawn as
- * the Share dialog draws it (src/kit/share/card.ts: the page its app puts on a card, across the card on its ground,
- * 1200 by 630), and the title and first words it posts beside it, with the document's link. A trip's map is the plain
- * ground here: its picture is drawn by MapLibre in the site's own page (apps/trip/picture.ts), which this is not, and
- * nothing from the web is let through. Chromium draws them, in the site's own faces (scripts/plex.ts).
+ * Draws a share card for each .tlo in samples/, as the Share dialog would (src/kit/share/card.ts), with its title,
+ * first words and link. A trip's map is left blank, because MapLibre draws it only in the site's own page.
  *
- *   npm run samples            samples/cards/<name>.png, and manifest.json: name, app, title, text, link; kept in the tree, as public/og is
+ *   npm run samples            samples/cards/<name>.png, and manifest.json: name, app, title, text, link
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';

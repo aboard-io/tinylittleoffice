@@ -1,10 +1,7 @@
 /**
- * A build of one commit, made apart from this checkout, and the hash of every file a build holds: the parts
- * scripts/reproducible.ts (two builds of a commit are the same bytes) and scripts/verify-deploy.ts (the live
- * site is a commit's build) share. A build is made in a fresh git worktree of the commit, in a folder of its
- * own under the system's temporary directory, with this checkout's node_modules linked in and the VITE_
- * settings this checkout's build would see (its .env files and the environment): the same `npm run build`
- * anyone runs, and nothing of this checkout's uncommitted work.
+ * Builds a commit in a fresh git worktree under the system's temporary folder, and hashes a build's files. Used by
+ * scripts/reproducible.ts and scripts/verify-deploy.ts. The build uses this checkout's node_modules and VITE_
+ * settings, and none of its uncommitted work.
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -15,7 +12,7 @@ import { loadEnv } from 'vite';
 
 export const ROOT = resolve(import.meta.dirname, '..');
 
-/** Every file under `dist` (relative, forward slashes) and its sha256, in hex, sorted by path. */
+/** Every file under `dist` and its SHA-256 in hex, sorted by path. */
 export function hashTree(dist: string): Map<string, string> {
   const files = (readdirSync(dist, { recursive: true, withFileTypes: true }) as Dirent[])
     .filter((f) => f.isFile())
@@ -27,7 +24,7 @@ export function hashTree(dist: string): Map<string, string> {
 
 export const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
-/** The first way two builds differ, in words (a file only one has, or a file whose bytes differ), or null when they are the same. */
+/** The first difference between two builds, in words, or null. */
 export function firstDifference(a: Map<string, string>, b: Map<string, string>, names = ['the first build', 'the second build']): string | null {
   const paths = [...new Set([...a.keys(), ...b.keys()])].sort();
   for (const p of paths) {
@@ -40,7 +37,7 @@ export function firstDifference(a: Map<string, string>, b: Map<string, string>, 
 
 const git = (args: string[], cwd = ROOT) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-/** The full id of a commit this checkout has, or null. */
+/** The full id of a commit in this checkout, or null. */
 export function commitOf(ref: string): string | null {
   try {
     return git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
@@ -49,10 +46,10 @@ export function commitOf(ref: string): string | null {
   }
 }
 
-/** The VITE_ settings a production build in this checkout sees: its .env files, then the environment over them. */
+/** The VITE_ settings a production build here uses: the .env files, overridden by the environment. */
 export const viteEnv = () => loadEnv('production', ROOT, 'VITE_');
 
-/** Whether this checkout is `commit` with nothing changed, and its dist/ says it is that commit's build. */
+/** Whether this checkout is `commit` with no changes and its dist/ is that commit's build. */
 export function distIs(commit: string): boolean {
   const clean = git(['status', '--porcelain', '--untracked-files=no']) === '';
   try {
@@ -63,16 +60,15 @@ export function distIs(commit: string): boolean {
 }
 
 export interface Made {
-  /** The build's dist/. */
   dist: string;
   /** Removes the worktree and its folder. */
   done(): void;
 }
 
 /**
- * `npm run build` of `commit` in a fresh worktree under a new temporary folder (`label` names it); its output
- * to `log`. `env` are settings this checkout's own (its .env files, the environment) override. `deep` puts the checkout two folders further down, so a path the build writes relative to where
- * node_modules really is (a bundler's note, a source map) comes out different, and is caught.
+ * Runs `npm run build` of `commit` in a fresh worktree. `label` names its temporary folder and `log` gets the output.
+ * This checkout's own settings override `env`. `deep` puts the worktree two folders deeper, to catch paths that leak
+ * into the build.
  */
 export function buildCommit(commit: string, label: string, { deep = false, env = {} as Record<string, string>, log = (_: string) => {} } = {}): Made {
   const folder = mkdtempSync(join(tmpdir(), `tlo-${label}-`));
@@ -82,7 +78,7 @@ export function buildCommit(commit: string, label: string, { deep = false, env =
     try {
       git(['worktree', 'remove', '--force', tree]);
     } catch {
-      // Already gone: prune what git still remembers of it.
+      // Already gone: make git forget it.
       git(['worktree', 'prune']);
     }
     rmSync(folder, { recursive: true, force: true });

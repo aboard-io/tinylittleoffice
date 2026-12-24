@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# The box measures in the type the site ships (Paul, 2026-10-11: "Use IBM Plex to measure"). The
-# browser tests load the site's stylesheet, so Chromium draws in the self-hosted files anyway; this is for what falls
-# through to the system: the fonts in public/fonts/ copied to ~/.fonts/plex/ (always the files the site serves, never
-# a copy of its own) and fontconfig told to prefer IBM Plex Sans for sans-serif and system-ui, not DejaVu Sans. Run it again whenever public/fonts/ changes.
+# Installs the site's fonts on this machine, for browser tests that measure text. The tests load the site's stylesheet;
+# this covers text that falls through to a system font. It copies public/fonts/ to ~/.fonts/plex/ and makes fontconfig
+# prefer IBM Plex Sans for sans-serif and system-ui. Run it again when public/fonts/ changes.
 #
 #   scripts/fonts-box.sh        install the fonts and /etc/fonts/local.conf (sudo where the file needs it)
 #
-# FONTS_DIR and FONTS_CONF name other places for the two (a test, or a box without /etc access).
+# FONTS_DIR and FONTS_CONF change where they go.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -22,10 +21,9 @@ trap 'rm -f "$tmp"' EXIT
 cat >"$tmp" <<'EOF'
 <?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-<!-- Tiny Little Office's measuring tests (2026-10-11): the type is IBM Plex, the site's own, copied to
-     ~/.fonts/plex/ from public/fonts/ by scripts/fonts-box.sh, which writes this file. Plex Sans is the box's sans-serif
-     and system-ui, so what falls through the site's stack is measured in Plex too. The Noto fonts (fonts-noto-core,
-     fonts-noto-cjk, fonts-noto-extra) draw the scripts Plex is not shipped for: Bengali, Urdu, Korean, Chinese, Japanese. -->
+<!-- Written by Tiny Little Office's scripts/fonts-box.sh. sans-serif and system-ui are IBM Plex Sans, from
+     ~/.fonts/plex/, so tests measure text in the site's own font. The Noto fonts (fonts-noto-core, fonts-noto-cjk,
+     fonts-noto-extra) draw scripts Plex is not shipped for: Bengali, Urdu, Korean, Chinese, Japanese. -->
 <fontconfig>
   <alias binding="strong"><family>sans-serif</family><prefer><family>IBM Plex Sans</family></prefer></alias>
   <alias binding="strong"><family>system-ui</family><prefer><family>IBM Plex Sans</family></prefer></alias>

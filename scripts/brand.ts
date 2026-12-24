@@ -1,14 +1,7 @@
 /**
- * The profile pictures and the banner for the social networks (Paul, 2026-10-13: "make me a few nice social media
- * avatars based on the favicon for different social media services", and "a dense diagram in dark colors for the
- * background profile pic on bluesky"), drawn from the Office mark (src/kit/draw/mark.ts) through sharp, as the
- * site's icons are (scripts/icons.ts), into brand/. No words in any of them, so they are the same in every language.
- *
- * An avatar is the mark in the middle of a square, with room round it for the circle most networks cut it to, in
- * three colourways: the accent on paper (the app icon's), paper on the accent, and a light mark on the dark ink.
- * Each network gets the side it asks for. The banner is Bluesky's 3 by 1: a dense network diagram in the dark
- * colours, sheets joined by links, the one idea drawn many times, with its lower left kept quieter where the
- * profile picture sits over it.
+ * Draws the profile pictures and the banner for social networks into brand/, from the Office mark
+ * (src/kit/draw/mark.ts). None has words, so they serve every language. An avatar is the mark on a square, in three
+ * color schemes, at each network's size. The banner is Bluesky's, 3 by 1.
  *
  *   npm run brand
  */
@@ -25,21 +18,21 @@ const INK_DARK = '#e4e4e7';
 const ACCENT = '#4f46e5';
 const PAPER = '#ffffff';
 
-/** The mark's strokes, `side` pixels square at (x, y), in `colour`, at `width` (Lucide's 2 of 24). */
+/** The mark's strokes, `side` pixels square at (x, y), `width` wide on Lucide's grid of 24. */
 const marked = (colour: string, side: number, x = 0, y = 0, width = 2, opacity = 1) =>
   `<svg x="${x}" y="${y}" width="${side}" height="${side}" viewBox="0 0 24 24" fill="none" stroke="${colour}" stroke-opacity="${opacity}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${markPaths.map((d) => `<path d="${d}"/>`).join('')}</svg>`;
 
-/** The side each network shows a profile picture at, or asks for. */
+/** Each network's size for a profile picture. */
 const NETWORKS: Record<string, number> = { bluesky: 1000, mastodon: 400, x: 400, linkedin: 400, github: 500, instagram: 1000, threads: 1000, youtube: 800, facebook: 720 };
 
-/** The three colourways: the ground, the mark. */
+/** The color schemes: the background and the mark. */
 const WAYS: Record<string, [ground: string, mark: string]> = { paper: [PAPER, ACCENT], accent: [ACCENT, PAPER], ink: [INK, INK_DARK] };
 
-/** An avatar: the mark in the middle at seven tenths of the side, which keeps its corners well inside the circle a network cuts. */
+/** An avatar. The mark takes seven tenths of the side, to stay inside the circle most networks crop to. */
 const avatar = (side: number, ground: string, colour: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}" viewBox="0 0 ${side} ${side}"><rect width="${side}" height="${side}" fill="${ground}"/>${marked(colour, side * 0.7, side * 0.15, side * 0.15)}</svg>`;
 
-/** A small, seeded random, so the banner is the same picture each run (mulberry32). */
+/** A seeded random number generator (mulberry32), so the banner is the same each run. */
 function seeded(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -53,10 +46,10 @@ function seeded(seed: number): () => number {
 
 const BANNER_W = 3000;
 const BANNER_H = 1000;
-/** Where Bluesky lays the profile picture over the banner: the lower left corner, about a third of the height across. */
+/** The lower left corner, where Bluesky puts the profile picture. The banner has less there. */
 const QUIET = { x: 0, y: BANNER_H * 0.45, w: BANNER_W * 0.17, h: BANNER_H * 0.55 };
 
-/** The banner: sheets on a jittered grid, each joined to its nearest few and now and then to one far off, in the dark palette. */
+/** The banner: sheets on a jittered grid, joined by lines. */
 function banner(): string {
   const rnd = seeded(20261013);
   const cols = 26;
@@ -77,7 +70,7 @@ function banner(): string {
       const c2 = big ? (rnd() < 0.5 ? '#818cf8' : INK_DARK) : inks[Math.floor(rnd() * inks.length)];
       nodes.push({ x, y, s, c: c2, o: big ? 0.95 : 0.45 + rnd() * 0.45, w: big ? 1.75 : 2 });
     }
-  // The links: each sheet to its two or three nearest, and one in twelve to a far one; each pair once.
+  // Joins each sheet to its two or three nearest, and one in twelve to a far one.
   const pairs = new Set<string>();
   const links: [Node, Node, boolean][] = [];
   const join = (a: number, b: number, far: boolean) => {
@@ -99,16 +92,15 @@ function banner(): string {
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${BANNER_W}" height="${BANNER_H}" viewBox="0 0 ${BANNER_W} ${BANNER_H}">`;
   svg += `<defs><radialGradient id="g" cx="0.62" cy="0.5" r="0.75"><stop offset="0" stop-color="#1c1c26"/><stop offset="1" stop-color="#0c0c11"/></radialGradient></defs>`;
   svg += `<rect width="${BANNER_W}" height="${BANNER_H}" fill="url(#g)"/>`;
-  // The links under the sheets: thin indigo lines, the far ones dashed and fainter.
+  // The lines go under the sheets. Those to far sheets are dashed and fainter.
   svg += `<g stroke="${ACCENT}" stroke-width="2" fill="none">`;
   for (const [a, b, far] of links) svg += `<path d="M${d(a)}L${d(b)}" stroke-opacity="${far ? 0.22 : 0.4}"${far ? ' stroke-dasharray="10 12"' : ''}/>`;
   svg += `</g>`;
-  // A dot where each link meets its sheet.
   svg += `<g fill="${ACCENT}" fill-opacity="0.8">`;
   for (const [a, b] of links)
     svg += `<circle cx="${(a.x + a.s / 2).toFixed(1)}" cy="${(a.y + a.s / 2).toFixed(1)}" r="3"/><circle cx="${(b.x + b.s / 2).toFixed(1)}" cy="${(b.y + b.s / 2).toFixed(1)}" r="3"/>`;
   svg += `</g>`;
-  // The sheets, each on a disc of the ground so the lines stop at its edge.
+  // Each sheet has a disc of background color behind it, so the lines stop at its edge.
   for (const n of nodes) {
     svg += `<circle cx="${(n.x + n.s / 2).toFixed(1)}" cy="${(n.y + n.s / 2).toFixed(1)}" r="${(n.s * 0.62).toFixed(1)}" fill="#111117"/>`;
     svg += marked(n.c, n.s, n.x, n.y, n.w, n.o);
@@ -117,7 +109,7 @@ function banner(): string {
 }
 
 async function main() {
-  // sharp arrives with the toolchain (wrangler's); the pictures are kept in brand/, so this runs only by hand.
+  // sharp comes with wrangler. The build does not run this script.
   const { default: sharp } = (await import('sharp' as string)) as { default: (b: Buffer) => { png(): { toFile(f: string): Promise<unknown> } } };
   mkdirSync(out, { recursive: true });
   const png = (svg: string, file: string) => sharp(Buffer.from(svg)).png().toFile(join(out, file));

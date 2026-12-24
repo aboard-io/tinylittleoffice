@@ -1,10 +1,9 @@
 /**
- * docs/exports.md, written from the apps' definitions: what every document can be saved as (the kit's
- * formats, then each app's own `exports`) and the other apps it opens in (`handoffs`). The words around
- * the tables are here; the tables are the defs', so the page cannot drift from the code.
+ * Writes docs/exports.md from the apps' definitions: the formats each document can be saved as, and the apps it opens
+ * in.
  *
  *   node scripts/exports-doc.ts           write docs/exports.md
- *   node scripts/exports-doc.ts --check   write nothing; fail if docs/exports.md is not what the defs say
+ *   node scripts/exports-doc.ts --check   write nothing; fail if it is stale
  */
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

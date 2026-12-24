@@ -1,11 +1,8 @@
 /**
- * The shapes each app reads: a heading, a task list, a money column, a Venn, a title
- * slide… one line each, with what it is for, and a test that says whether a document shows it. The examples an
- * agent asks for (`tinyoffice example <app> [shape]`, `example(app, shape)` in the API, /examples/<app>.json on
- * the site) are cut from the apps' own templates and the kernel's corpus by `examplesOf`: the smallest document
- * that still shows the shape, keeps its words byte for byte through the kernel (write(parse(x)) === x) and lints
- * clean. scripts/make-skill.ts writes them into packages/doc/examples/<app>.json; nothing here is hand-written
- * but the shapes' names and tests.
+ * The shapes each app reads (a heading, a task list, a Venn…): what each is for, and a test for whether a document
+ * shows it. `examplesOf` makes an example of each by cutting an app's template down to the smallest document that
+ * still shows the shape, comes back unchanged from the kernel and lints clean. scripts/make-skill.ts writes them into
+ * packages/doc/examples/<app>.json, for `tinyoffice example <app> [shape]`, the API and the site.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +11,7 @@ import type { Template } from '../src/kit/core/app.ts';
 import { plainLink } from '../src/kit/core/plain.ts';
 import { lint } from '../src/lint.ts';
 
-/** A shape an app reads: its id (for `example <app> <id>`), what it is called, what it is for, and whether a document shows it. */
+/** A shape: its id, name and purpose, and whether a document shows it. */
 export interface Shape {
   id: string;
   name: string;
@@ -22,7 +19,7 @@ export interface Shape {
   has: (d: Doc) => boolean;
 }
 
-/** An example as packages/doc/examples/<app>.json holds it: the shape, the document, its plain link and the kernel's document (its JSON). */
+/** An example in packages/doc/examples/<app>.json: the shape, the document, its plain link and its JSON. */
 export interface Example {
   id: string;
   name: string;
@@ -36,7 +33,6 @@ export interface Example {
 
 const SITE = 'https://tinylittleoffice.com/';
 
-// What a document holds, asked of its blocks.
 const any = (d: Doc, f: (b: Block) => boolean) => d.blocks.some(f);
 const count = (d: Doc, f: (b: Block) => boolean) => d.blocks.filter(f).length;
 const words = (b: Block) => ('runs' in b ? plainText(b.runs) : '');
@@ -46,20 +42,19 @@ const tables = (d: Doc) => d.blocks.filter((b) => b.k === 'table');
 const column = (d: Doc, type: string) => tables(d).some((t) => t.cols.some((c) => c.type === type));
 const formula = (d: Doc) => tables(d).some((t) => t.rows.some((r) => r.some((c) => c.startsWith('='))));
 const lines = (d: Doc) => d.blocks.flatMap((b) => words(b).split('\n'));
-/** A drawing's or an animation's first table: a row a shape, its kind in the first cell. */
+/** The kinds in the first column of a drawing's or an animation's first table. */
 const kinds = (d: Doc) => new Set(tables(d)[0]?.rows.map((r) => r[0]) ?? []);
-/** Two columns with words in each: items before and after the "|" line. */
+/** Whether there are items on both sides of the "|" line. */
 const columns = (d: Doc) => {
   const bar = d.blocks.findIndex((b) => b.k === 'p' && words(b) === '|');
   return bar > 0 && d.blocks.slice(0, bar).some((b) => b.k === 'li') && d.blocks.slice(bar).some((b) => b.k === 'li');
 };
 const kindIs = (k: string) => (d: Doc) => d.head.kind === k && items(d) >= 2;
-/** A fence holding another app's document, by the apps it may be: a document inside this one, drawn there by its own app. */
+/** Whether a fence holds a document of one of these apps. */
 const fenced = (d: Doc, langs: string[]) => any(d, (b) => b.k === 'fence' && langs.includes(b.lang));
-/** The apps whose documents are pictures: drawn, laid out, mapped or set on days. */
 const PICTURES = ['draw', 'diagram', 'trip', 'cal'];
 
-/** Every app's shapes, the one it is most often asked for first. */
+/** Every app's shapes, the most asked for first. */
 export const SHAPES: Record<string, Shape[]> = {
   write: [
     { id: 'heading', name: 'headings', for: 'a text in sections: # and ## lines', has: (d) => count(d, (b) => b.k === 'h' && !hasClass(b, 'title')) >= 1 && count(d, (b) => b.k === 'p') >= 1 },
@@ -191,10 +186,10 @@ export const SHAPES: Record<string, Shape[]> = {
   ],
 };
 
-/** The apps whose rows or lines name each other by place (a drawing's joins, an animation's shapes, a calculator's names): their examples are whole templates, never cut. */
+/** Apps whose rows or lines refer to each other. Their examples are whole templates, never cut. */
 const WHOLE = new Set(['draw', 'anim', 'calc']);
 
-/** The li at i and the items nested under it: one item, as a person would delete it. */
+/** How many blocks an item takes with those nested under it. */
 function family(blocks: Block[], i: number): number {
   const b = blocks[i];
   if (b.k !== 'li') return 1;
@@ -203,17 +198,17 @@ function family(blocks: Block[], i: number): number {
   return n;
 }
 
-/** A table whose cells hold formulas loses only its last rows, so no formula comes to point at another row. */
+/** A table with formulas loses only its last rows, so no formula points at another row. */
 const hasFormula = (b: Block) => b.k === 'table' && b.rows.some((r) => r.some((c) => c.startsWith('=')));
 
-/** Every document one step smaller: an item and its children gone, a block gone, a slide gone, a table's row gone. */
+/** Every document one step smaller: without an item and its children, a block, a slide or a table's row. */
 function* smaller(app: string, d: Doc): Generator<Doc> {
   const { blocks } = d;
   const without = (i: number, n: number): Doc => ({ head: d.head, blocks: [...blocks.slice(0, i), ...blocks.slice(i + n)] });
-  // A setting of the head the shape does not need (a title, a theme): gone first, so an example shows only its shape.
+  // Head settings first, so an example shows only its shape.
   for (const key of Object.keys(d.head)) yield { head: Object.fromEntries(Object.entries(d.head).filter(([k]) => k !== key)), blocks };
   if (app === 'deck' || app === 'write') {
-    // A slide or a page whole: its blocks and the rule before it (or after it, for the first).
+    // A whole slide or page, with the rule before it, or after it for the first.
     const rules = blocks.flatMap((b, i) => (b.k === 'hr' ? [i] : []));
     for (let k = 0; k <= rules.length && rules.length; k++) {
       const from = k === 0 ? 0 : rules[k - 1];
@@ -226,7 +221,7 @@ function* smaller(app: string, d: Doc): Generator<Doc> {
     if (b.k === 'hr' || (app === 'deck' && b.k === 'h')) continue;
     yield without(i, family(blocks, i));
   }
-  // A block's attributes the shape does not need ({big=B8}, {lock=E1:E7}).
+  // Attributes the shape does not need ({big=B8}, {lock=E1:E7}).
   for (let i = 0; i < blocks.length; i++) if (blocks[i].a) yield { head: d.head, blocks: blocks.map((x, j) => (j === i ? { ...x, a: undefined } : x)) };
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i];
@@ -236,17 +231,17 @@ function* smaller(app: string, d: Doc): Generator<Doc> {
   }
 }
 
-/** The apps whose documents are a list or a table: an example keeps two of its items or rows. */
+/** Apps whose documents are a list or a table: an example keeps at least two items or rows. */
 const LISTS = new Set(['outline', 'diagram', 'cal', 'sheet', 'trip']);
 
-/** Whether a cut document still reads as a document: no empty slide, no item without its parent, no connection to a thing gone, at least two of what it lists. */
+/** Whether a cut document still makes sense: no empty slide, no item without its parent, no connection to a missing thing, and enough items and rows. */
 function sound(d: Doc, floor: { items: number; rows: number }): boolean {
   const { blocks } = d;
   if (!blocks.length || blocks[0].k === 'hr' || blocks[blocks.length - 1].k === 'hr') return false;
   for (let i = 1; i < blocks.length; i++) if (blocks[i].k === 'hr' && blocks[i - 1].k === 'hr') return false;
   let prev = -1;
   for (const b of blocks) {
-    // A document under an outline's item stands in the tree at the depth it says, as an item does.
+    // A document under an outline's item has a depth, as an item does.
     const under = b.k === 'fence' ? Number(attr(b, 'depth') ?? NaN) : NaN;
     if (Number.isInteger(under)) {
       if (under > prev + 1) return false;
@@ -278,7 +273,7 @@ function sound(d: Doc, floor: { items: number; rows: number }): boolean {
   return tables(d).every((t) => t.rows.length >= floor.rows);
 }
 
-/** The smallest document cut from `doc` that still shows the shape and comes back from the kernel as written. */
+/** The smallest document cut from `doc` that shows the shape and comes back unchanged from the kernel. */
 export function cut(app: string, doc: Doc, has: (d: Doc) => boolean): Doc {
   const floor = LISTS.has(app) ? { items: Math.min(2, items(doc)), rows: Math.min(2, ...tables(doc).map((t) => t.rows.length)) } : { items: 0, rows: 1 };
   const keeps = (d: Doc) => has(d) && sound(d, floor) && write(parse(write(d))) === write(d);
@@ -295,7 +290,7 @@ export function cut(app: string, doc: Doc, has: (d: Doc) => boolean): Doc {
   return cur;
 }
 
-/** The kernel's corpus of an app (test/doc/corpus/apps/<app>.json), where it has one. */
+/** An app's documents in the kernel's corpus (test/doc/corpus/apps/<app>.json). */
 function corpus(app: string): { name: string; text: string }[] {
   const at = fileURLToPath(new URL(`../test/doc/corpus/apps/${app}.json`, import.meta.url));
   return existsSync(at) ? (JSON.parse(readFileSync(at, 'utf8')) as { docs: { name: string; text: string }[] }).docs : [];
@@ -314,9 +309,8 @@ function smallest(app: string, shape: Shape, sources: { from: string; text: stri
 }
 
 /**
- * Each of an app's shapes, as the smallest document cut from its templates that shows it, round-trips and lints
- * clean; from the kernel's corpus (test/doc/corpus/apps/<app>.json) only where no template shows it, since the
- * corpus holds the kernel's edge cases too. A shape nothing shows stops the build of the guide.
+ * An example of each of an app's shapes, cut from its templates. The corpus is used only when no template shows the
+ * shape, since it holds edge cases too. Throws when nothing shows a shape.
  */
 export function examplesOf(app: string, templates: Template[]): Example[] {
   const kept = (s: { from: string; text: string }) => write(parse(s.text)) === s.text;

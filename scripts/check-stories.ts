@@ -1,13 +1,10 @@
 /**
- * Every story of the Storybook drawn in Chromium, and none with an error (docs/library.md, The Storybook): each is opened
- * alone, waited for until what it mounts has arrived (an editor's box says `data-ready`, stories/support.ts), and any
- * error on the console, any error thrown, and Storybook's own error display are said with the story's id; the script
- * exits 1 if there was one. Run after `npm run build-storybook`, it serves storybook-static/ itself; given an address,
- * it reads a running Storybook's instead (`npm run storybook`).
+ * Opens every story of the Storybook in Chromium and reports any console error, thrown error or Storybook error, with
+ * the story's id. Exits 1 if there was one (docs/library.md, The Storybook). Run it after `npm run build-storybook`.
  *
  *   node scripts/check-stories.ts                         the built Storybook
  *   node scripts/check-stories.ts http://localhost:6006   a running one
- *   node scripts/check-stories.ts --only apps-            the stories whose ids begin so
+ *   node scripts/check-stories.ts --only apps-            only stories whose ids begin so
  *   node scripts/check-stories.ts --static <dir>          a Storybook built into another folder
  */
 import { createReadStream, existsSync, statSync } from 'node:fs';
@@ -17,7 +14,6 @@ import { chromium, type Page } from 'playwright';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
-/** The built Storybook: storybook-static/, or the folder `--static` names (a build of one's own, `storybook build -o`). */
 const STATIC = resolve(args.includes('--static') ? args[args.indexOf('--static') + 1] : join(ROOT, 'storybook-static'));
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -28,12 +24,12 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
 };
-/** How long a story may take to draw what it mounts. */
+/** How long a story may take to draw. */
 const WAIT_MS = 15_000;
 /** Pages open at once. */
 const AT_ONCE = 4;
 
-/** storybook-static/ served on a free port of this machine, as a static host would serve it. */
+/** Serves the built Storybook on a free port. */
 function serve(): Promise<{ url: string; server: Server }> {
   if (!existsSync(join(STATIC, 'index.json'))) throw new Error('no storybook-static/index.json: run npm run build-storybook first');
   const server = createServer((req, res) => {
@@ -48,7 +44,7 @@ function serve(): Promise<{ url: string; server: Server }> {
   return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, server })));
 }
 
-/** One story drawn: the errors it had, none when it drew cleanly. */
+/** The errors one story had. */
 async function check(page: Page, base: string, id: string): Promise<string[]> {
   const errors: string[] = [];
   const onConsole = (m: { type(): string; text(): string }) => void (m.type() === 'error' && errors.push(`console: ${m.text()}`));
@@ -69,7 +65,7 @@ async function check(page: Page, base: string, id: string): Promise<string[]> {
     );
     if (await page.evaluate(() => document.body.classList.contains('sb-show-errordisplay')))
       errors.push(`storybook: ${(await page.textContent('#error-message').catch(() => '')) || 'the story threw'}`);
-    // What the story fetches or draws after it arrives (the templates, a language, a map) has a moment to fail.
+    // Time for what the story fetches late (templates, a language, a map) to fail.
     await page.waitForTimeout(400);
   } catch (e) {
     errors.push(`never drew: ${(e as Error).message.split('\n')[0]}`);

@@ -1,29 +1,25 @@
 /**
- * The agent skill, skill/tinyoffice/SKILL.md, and the guides for programs on the site, all written from the one
- * template skill/tinyoffice/SKILL.tpl.md and the registry: the apps, their templates and files come from their
- * definitions, so no guide can name an app, a template or a format the site does not have. Every example is one
- * of an app's own templates, and one that the kernel would not write back byte for byte (write(parse(x)) === x),
- * or whose plain link would not read back as itself, stops the build of the guide: it cannot teach a shape the
- * apps do not keep.
+ * Writes the agent skill and the guides for programs from skill/tinyoffice/SKILL.tpl.md and the app registry. Every
+ * example comes from an app's own template. The script fails if an example does not come back unchanged from the
+ * kernel or its link.
  *
- *   skill/tinyoffice/SKILL.md       the skill: the guide's opening sections, which every document needs
- *   skill/tinyoffice/references/    the rest of the guide, a file an app, one for the files and the API, one for the
- *                                   editors' keys, each read when the task needs it (skillFolder)
- *   public/llms-full.txt            the guide whole, without the skill's front matter
- *   public/llms.txt                 the short guide an agent fetches first, under 6 KB (makeShort)
- *   public/llms/<app>.txt           a page on one app, under 4 KB: its words and rules, its shapes, an example
+ *   skill/tinyoffice/SKILL.md         what every document needs
+ *   skill/tinyoffice/references/      the rest of the guide, a file per app and topic (skillFolder)
+ *   public/llms-full.txt              the whole guide, without the skill's front matter
+ *   public/llms.txt                   the short guide, under 6 KB (makeShort)
+ *   public/llms/<app>.txt             one app, under 4 KB
  *   packages/doc/examples/<app>.json  each shape's example (scripts/shapes.ts), served at /examples/<app>.json
  *
- * `npm run skill` writes them; with --check it writes nothing and fails when one is stale (test/lints.test.ts runs that).
+ * `npm run skill` writes them; --check writes nothing and fails when one is stale. The template's placeholders:
  *
- *   {{apps}}                the apps, a row each: id, name, what for
- *   {{tpl:<app>:<id>}}      that template: its TLO, and its plain link
+ *   {{apps}}                the apps, a row each
+ *   {{tpl:<app>:<id>}}      a template's TLO and its plain link
  *   {{templates:<app>}}     the app's templates, by name
- *   {{exports:<app>}}       the app's own files, beyond the ones every app makes
+ *   {{exports:<app>}}       the app's own file formats
  *   {{functions}}           the sheet's functions
- *   {{commands}}            the keys each app answers, from the command registry (scripts/commands.ts)
- *   {{tools}}               the tools `tinyoffice mcp` serves, by name, from their declarations (src/doc-commands.ts)
- *   {{embed}}               a document inside a document: two slides cut from the deck's lesson, the second an animation, as a plain link
+ *   {{commands}}            the keys each app answers (scripts/commands.ts)
+ *   {{tools}}               the tools `tinyoffice mcp` serves (src/doc-commands.ts)
+ *   {{embed}}               a document inside a document, as a plain link
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -39,7 +35,7 @@ import { lint } from '../src/lint.ts';
 import { generate } from './generated.ts';
 
 const SITE = 'https://tinylittleoffice.com/';
-/** The API's line, as the short guide gives it. */
+/** The API's line in the short guide. */
 const API_LINE = `import { link, read, lint } from '${SITE}api.js'`;
 const at = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 
@@ -49,7 +45,7 @@ function app(id: string) {
   return def;
 }
 
-/** Each app's templates, by its id: a module of their own, asked for once before the guide is written. */
+/** Each app's templates, by its id. */
 type Templates = Map<string, Template[]>;
 
 function example(all: Templates, id: string, tpl: string): string {
@@ -63,14 +59,11 @@ function example(all: Templates, id: string, tpl: string): string {
   return `${t.name}:\n\n${fence}\n${t.doc}${fence}\n\nAs a link: <${url}>`;
 }
 
-/**
- * The example of a document inside a document: the deck's lesson cut to two slides, its cover and the slide whose
- * model moves (an Animator document in an ```anim fence), as a plain link. Cut, never written by hand, and clean.
- */
+/** The example of a document inside a document: the deck's lesson cut to its cover and the slide with an animation. */
 export function embedLink(all: Templates): string {
   const lesson = all.get('deck')!.find((x) => x.id === 'lesson');
   if (!lesson) throw new Error('make-skill: the deck has no template "lesson"');
-  // The cover first and an animation after it; the cut takes every other slide away.
+  // Keeps the cover and an animation after it, and drops every other slide.
   const covered = (d: Doc) => d.blocks[0]?.k === 'h' && hasClass(d.blocks[0], 'title') && d.blocks.some((b) => b.k === 'fence' && b.lang === 'anim');
   const text = write(cut('deck', parse(lesson.doc), covered));
   const url = plainLink(SITE, 'deck', text);
@@ -78,7 +71,7 @@ export function embedLink(all: Templates): string {
   return `<${url}>`;
 }
 
-/** The template's placeholders filled: the skill whole, or a piece of it (an app's section, for its own page). */
+/** Fills the template's placeholders in a text. */
 function fill(text: string, all: Templates): string {
   const table = ['| App | Name | For |', '| --- | --- | --- |', ...apps().map((a) => `| \`${a.id}\` | ${a.name} | ${a.blurb} |`)].join('\n');
   return text
@@ -110,19 +103,16 @@ export async function makeSkill(): Promise<string> {
   return fill(TEMPLATE(), await templatesOf());
 }
 
-/** /llms-full.txt: the same guide, without the skill's front matter. */
+/** /llms-full.txt: the guide without the front matter. */
 export const makeLlms = (skill: string): string => skill.replace(/^---\n[\s\S]*?\n---\n\n/, '');
 
-/** A heading and its words, from its line to the next heading of its level (outside fences). */
+/** A heading and its text, up to the next heading of its level. */
 interface Piece {
   heading: string;
   text: string;
 }
 
-/**
- * A text cut at its headings of one level (`## ` or `### `) outside fences: what is above the first, then a piece a
- * heading. A fence is closed by a line of at least as many backticks (an example of four holds fences of three).
- */
+/** Splits a text at its headings of one level, outside fences. A fence ends at a line of at least as many backticks as opened it. */
 function pieces(text: string, level: number): { above: string; parts: Piece[] } {
   const mark = '#'.repeat(level) + ' ';
   const parts: Piece[] = [];
@@ -144,22 +134,19 @@ function pieces(text: string, level: number): { above: string; parts: Piece[] } 
   return { above: above.join('\n'), parts };
 }
 
-/** The guide's sections that are a reference of their own in the skill, by the file's name: its title, and the sections, in the guide's order. */
+/** Reference files made of whole sections of the guide: the file's name, its title and the sections. */
 const REFERENCES: Record<string, { title: string; sections: string[] }> = {
   api: { title: 'Files, short links, the API and the command line', sections: ["Every app's files", 'Short links', 'Who made it', 'Without a browser'] },
   editors: { title: 'Driving the editors', sections: ['Driving the editors'] },
 };
 
-/** A section's words with its heading raised to the top (`# `), and one blank line at the end. */
+/** A section with its heading raised to `# `. */
 const raised = (p: Piece, level: number) => p.text.replace(new RegExp(`^${'#'.repeat(level)} `), '# ').replace(/\n*$/, '\n');
 
 /**
- * The skill's folder, as Claude Code reads one (the Agent Skills form; Paul, 2026-10-15, after Oskar Austegard's
- * rewrite of the skill as a short SKILL.md with a reference an app: "make skills work like they are supposed to
- * work"): SKILL.md is read whole when the skill is chosen, so it holds what every document needs, the link, the rules,
- * the format, the apps and which reference to read; each app's section, the files and the API, and the editors' keys
- * are references/<name>.md, read when the task needs them. Cut from the one guide at its headings, outside fences, so
- * the skill and /llms-full.txt are the same words: every section of the guide is in exactly one file.
+ * The skill's folder, in the Agent Skills form. An agent reads SKILL.md whole, so that holds what every document
+ * needs. Each app's section, the files and API, and the keys go in references/<name>.md, read when a task needs them.
+ * Every section of the guide goes in exactly one file.
  */
 export function skillFolder(guide: string): Record<string, string> {
   const { above, parts } = pieces(guide, 2);
@@ -171,7 +158,7 @@ export function skillFolder(guide: string): Record<string, string> {
     const own = pieces(part.text, 3).parts;
     if (ref) ref.found.push(part);
     else if (own.length) {
-      // A group of apps ("## Words": "### write: …", "### outline: …"): a reference an app.
+      // A group of apps ("## Words"): a reference for each app.
       for (const p of own) {
         const id = /^([a-z]+): /.exec(p.heading)?.[1];
         if (!id || !appOf(id)) throw new Error(`make-skill: "### ${p.heading}" under "## ${part.heading}" is not an app's section`);
@@ -194,13 +181,13 @@ export function skillFolder(guide: string): Record<string, string> {
   return { 'SKILL.md': kept.join('\n'), ...Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b))) };
 }
 
-/** The skill's folder and /llms-full.txt, by their paths from the root: what `npm run skill` and `npm run commands` both write. */
+/** The skill's folder and /llms-full.txt, by path. `npm run skill` and `npm run commands` both write them. */
 export const skillOutputs = (guide: string): Record<string, string> => ({
   ...Object.fromEntries(Object.entries(skillFolder(guide)).map(([f, text]) => [`skill/tinyoffice/${f}`, text])),
   'public/llms-full.txt': makeLlms(guide),
 });
 
-/** A `## ` section of the guide, its heading and words, up to the next. */
+/** A `## ` section of the guide. */
 function section(guide: string, heading: string): string {
   const from = guide.indexOf(`\n## ${heading}\n`);
   if (from < 0) throw new Error(`make-skill: the guide has no section "${heading}"`);
@@ -208,18 +195,15 @@ function section(guide: string, heading: string): string {
   return guide.slice(from + 1, to < 0 ? undefined : to + 1);
 }
 
-/** Every app's examples, a shape each (scripts/shapes.ts), cut from its templates. */
+/** Every app's examples (scripts/shapes.ts). */
 async function makeExamples(all?: Templates): Promise<Map<string, Example[]>> {
   const t = all ?? (await templatesOf());
   return new Map(apps().map((a) => [a.id, examplesOf(a.id, t.get(a.id)!)] as const));
 }
 
 /**
- * /llms.txt: the guide an agent reads first, under 6 KB, the long part a fetch away. Above its first `##`: what
- * Tiny Little Office is (the template's first two sentences), the plain link (a document made with nothing but
- * percent-encoding), the API's line, the three commands that give examples, and where the rest is. Then one
- * example per app as a plain link, how a document goes inside another (with its example link), and the
- * template's three rules, word for word.
+ * /llms.txt, the guide an agent reads first, under 6 KB: what the site is, the plain link, the API, the commands that
+ * give examples, one example per app, a document inside another, and the template's three rules.
  */
 export async function makeShort(skill: string, examples?: Map<string, Example[]>): Promise<string> {
   const ex = examples ?? (await makeExamples());
@@ -252,8 +236,7 @@ export async function makeShort(skill: string, examples?: Map<string, Example[]>
     '',
     '## One example per app',
     '',
-    // Each app's first example, unless its link runs past 400 characters (the Drawing Tool's and the Animator's tables),
-    // then its shortest: the guide stays under 6 KB, and the app's own page has the rest.
+    // Each app's first example, or its shortest when that link is over 400 characters, to stay under 6 KB.
     ...apps().map((a) => {
       const all = ex.get(a.id)!;
       const e = all.find((x) => x.link.length <= 400) ?? [...all].sort((x, y) => x.link.length - y.link.length)[0];
@@ -271,7 +254,7 @@ export async function makeShort(skill: string, examples?: Map<string, Example[]>
   ].join('\n');
 }
 
-/** An app's own section of the template (`### <id>: …`), its examples left out: the words and the rules. */
+/** An app's section of the template (`### <id>: …`), without its examples. */
 function appSection(id: string): string {
   const tpl = TEMPLATE();
   const from = tpl.search(new RegExp(`^### ${id}: `, 'm'));
@@ -287,7 +270,7 @@ function appSection(id: string): string {
     .trim();
 }
 
-/** /llms/<app>.txt: one app, under 4 KB: what it reads (the template's words on it, its rules), its shapes, and an example. */
+/** /llms/<app>.txt, under 4 KB: the app's section, its shapes and an example. */
 function makeAppPage(id: string, all: Templates, ex: Example[]): string {
   const a = app(id);
   const e = ex[0];
@@ -315,10 +298,10 @@ function makeAppPage(id: string, all: Templates, ex: Example[]): string {
   ].join('\n');
 }
 
-/** packages/doc/examples/<app>.json: the app's shapes and their examples, for the API, the command line and the site. */
+/** packages/doc/examples/<app>.json, for the API, the command line and the site. */
 const examplesJson = (id: string, ex: Example[]): string => `${JSON.stringify({ app: id, name: app(id).name, shapes: ex }, null, 2)}\n`;
 
-/** Every file `npm run skill` writes, by its path from the root. */
+/** Every file `npm run skill` writes, by path. */
 async function skillFiles(): Promise<Record<string, string>> {
   const all = await templatesOf();
   const skill = fill(TEMPLATE(), all);

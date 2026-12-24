@@ -1,17 +1,15 @@
 /**
- * packages/doc/schema/tlo.schema.json, the JSON Schema (2020-12) of the kernel's document, written from its types in
- * src/doc/model.ts, so the schema cannot say a field the kernel does not have (Paul, 2026-10-11: "The JSON export is a
- * good idea"), and ops.schema.json beside it, an edit's (Op, in src/doc/ops.ts), the same way, for a program that
- * edits a document by its operations (src/doc-commands.ts). TypeScript 7 is a native compiler with no JavaScript API to ask for the types, and a library that turns
- * types into a schema would be a dependency for one small file, so this reads model.ts itself: the few shapes the
- * model is written in, a type alias or an interface of string fields, string, number and boolean, a literal or a union
- * of them (an enum), an array, Record<string, T>, an object literal, a union of object literals (oneOf), and a name of
- * another of them ($defs). A shape it does not know stops it, by name. What is reached from Doc, or from Op, is
- * written; the helpers' types (TextBlock, TableBlock) are not. Each `/** … *\/` above a type, a member of a union or a
- * field is its description.
+ * Writes packages/doc/schema/tlo.schema.json, the JSON Schema (2020-12) of a document, from the types in
+ * src/doc/model.ts, and ops.schema.json, an edit's, from `Op` in src/doc/ops.ts.
+ *
+ * TypeScript 7 has no JavaScript API to ask for types, so this parses the source itself. It knows the shapes those
+ * files use: type aliases, interfaces, strings, numbers, booleans, literals, unions, arrays, Record<string, T>,
+ * object literals and names of other types. It stops at any other shape and names it. Only types reached from Doc or
+ * Op are written. The doc comment above a type, a union's member or a field becomes its description, so a change to
+ * one changes the schema.
  *
  *   node scripts/schema.ts           write the schemas
- *   node scripts/schema.ts --check   write nothing; fail if either is not what the types say (test/lints.test.ts)
+ *   node scripts/schema.ts --check   write nothing; fail if either is stale (test/lints.test.ts)
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -20,7 +18,7 @@ import { generate } from './generated.ts';
 
 type Schema = Record<string, unknown>;
 
-/** A source as tokens: words, literals, punctuation, and each doc comment (kept, to describe what follows it). */
+/** Splits a source into words, literals, punctuation and doc comments. */
 function tokens(src: string): string[] {
   const out: string[] = [];
   const re = /\/\*\*([\s\S]*?)\*\/|\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\]|\\.)*'|-?\d+(?:\.\d+)?|[A-Za-z_$][\w$]*|=>|[{}()[\]<>|;:?,=&]|\S/g;
@@ -38,7 +36,7 @@ function tokens(src: string): string[] {
   return out;
 }
 
-/** Each exported type alias and interface: its name, its description, and its tokens. */
+/** Each exported type and interface: its name, description and tokens. */
 function declarations(src: string): Map<string, { doc: string; body: string[]; iface: boolean }> {
   const tk = tokens(src);
   const decls = new Map<string, { doc: string; body: string[]; iface: boolean }>();
@@ -61,7 +59,7 @@ function declarations(src: string): Map<string, { doc: string; body: string[]; i
   return decls;
 }
 
-/** What a schema says of itself, by the type it is of. */
+/** Each schema's own title and description. */
 const ROOTS = {
   Doc: {
     file: 'tlo.schema.json',
@@ -77,7 +75,7 @@ const ROOTS = {
   },
 };
 
-/** The JSON Schema of a type of the kernel's, the document's by default, as its file holds it: `source` is the files that declare it and what it names, one after another. */
+/** The JSON Schema of a type. `source` is the text of the files that declare it and what it names. */
 export function schemaOf(source: string, root: keyof typeof ROOTS = 'Doc'): string {
   const decls = declarations(source);
   const defs: Record<string, Schema> = {};
@@ -88,12 +86,12 @@ export function schemaOf(source: string, root: keyof typeof ROOTS = 'Doc'): stri
     return { $ref: `#/$defs/${name}` };
   };
 
-  /** A type from tokens, from `at`: the schema and the index after it. */
+  /** Reads a type at `at`. Returns its schema and the index after it. */
   function type(tk: string[], at: number): [Schema, number] {
     const parts: Schema[] = [];
     let i = at;
     for (;;) {
-      // A member of a union may be described above its "|".
+      // A union's member may have its description above its "|".
       const doc = tk[i]?.startsWith('/**') && tk[i + 1] === '|' ? tk[i++].slice(3) : '';
       if (tk[i] === '|') i++;
       let s: Schema;
@@ -128,7 +126,7 @@ export function schemaOf(source: string, root: keyof typeof ROOTS = 'Doc'): stri
     throw new Error(`scripts/schema.ts: a type it does not know, at "${tk.slice(i, i + 6).join(' ')}"`);
   }
 
-  /** An object literal or an interface's body, from its "{": each field, its description, whether it may be left out. */
+  /** Reads an object literal or an interface's body from its "{". */
   function object(tk: string[], i: number): [Schema, number] {
     const properties: Record<string, Schema> = {};
     const required: string[] = [];

@@ -2,26 +2,23 @@
 # requires-python = ">=3.11"
 # dependencies = ["zstandard==0.25.0"]
 # ///
-"""How the v2 link dictionary was made (src/kit/core/dictionary-v2.ts). Dev only; nothing here ships.
+"""Made the v2 link dictionary (src/kit/core/dictionary-v2.ts). For development only.
 
     uv run scripts/dictionary-v2.py            # writes src/kit/core/dictionary-v2.ts
 
-The dictionary is FROZEN the day v2 ships: every "w" link depends on its exact bytes. This script is the record of
-where they came from, not a way to change them; a better dictionary is a new flag. Run again on a later corpus, it
-makes a different dictionary, which must never replace this one.
+The dictionary is FROZEN: every "w" link depends on its exact bytes. This script records how it was made. On a later
+corpus it makes a different dictionary, which must not replace this one. A better dictionary needs a new flag.
 
-The method is Oskar Austegard's (github.com/oaustegard/experiments, tlo-link-v2, MIT; issue #23):
-- the training text is every document in test/doc/corpus (the templates, the guides' and the skill's examples, the
-  apps' examples), less any of the held-out samples/*.tlo, which measure it;
-- zstd's COVER trainer (libzstd's ZDICT_trainFromBuffer_cover, k=48, d=6, chosen among k 16 to 128 and d 6 or 8 by
-  the samples) picks the content, 32 KB of it; the content is the tail of zstd's dictionary, after its header and
-  entropy tables, from the first byte where every 8-byte window over the next 64 is training text;
-- v1's dictionary (kit/core/codec.ts DICTIONARY) goes last, so TLO's commonest words sit nearest the document, which
-  deflate names most cheaply, and the whole is cut to its last 16 KB (Paul, 2026-11-28: 16 KB);
-- a UTF-8 character cut at the start is dropped, so the dictionary is a string in the source.
+The method is Oskar Austegard's (github.com/oaustegard/experiments, tlo-link-v2, MIT):
+- the training text is every document in test/doc/corpus, without the samples/*.tlo, which are kept to measure it;
+- zstd's COVER trainer (ZDICT_trainFromBuffer_cover, k=48, d=6, chosen by the samples) picks 32 KB of content. The
+  content is the tail of zstd's dictionary, after its header and entropy tables: it starts at the first byte where
+  every 8-byte window over the next 64 is training text;
+- v1's dictionary (kit/core/codec.ts DICTIONARY) goes last, nearest the document, where deflate reaches it most
+  cheaply. The whole is cut to its last 16 KB;
+- a UTF-8 character cut at the start is dropped, so the dictionary can be a string in the source.
 
-Measured on 2026-11-28 against v1's links (each the shortest packing, v2 with its checksum and base62): the 35
-held-out samples 12.3% shorter in all (median 12.1%, none longer); the 204 templates 13.5% (median 15.0%).
+Compared with v1's links, the 35 samples were 12.3% shorter in all (none longer) and the 204 templates 13.5%.
 """
 import glob
 import json

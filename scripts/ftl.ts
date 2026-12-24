@@ -1,14 +1,11 @@
 /**
- * The .ftl files' shape, for the tooling (scripts/i18n-extract.ts, the tests) and never shipped: a file read into its
- * messages, a message written from its words, and the plural categories of a language. The app reads the files itself,
- * with @fluent/bundle (kit/core/i18n.ts); this reads them with @fluent/syntax, which keeps the comments the checks need
- * (the groups, `# same`, `# draft from`, `# en:`). No node imports: the browser tests use it too.
+ * Reads and writes .ftl files for the checks (scripts/i18n-extract.ts) and the tests. The app uses @fluent/bundle;
+ * this uses @fluent/syntax, which keeps comments. No node imports, because the browser tests use it.
  *
- * The checks compare a message as its words on one line, its flat form: `{name}` a variable, `{n|one slide|# slides}`
- * a plural on $n with a form for each of the language's categories in CLDR's order (zero, one, two, few, many, other),
- * "#" standing for the number. A message in a file is Fluent:
+ * The checks compare messages in a flat form, on one line: `{name}` is a variable, and `{n|one slide|# slides}` a
+ * plural on $n, with a form for each of the language's categories in CLDR's order and "#" for the number. In a file,
+ * that is
  *
- *   download-downloaded-name = Downloaded { $name }
  *   example-n-slides = { $n ->
  *           [one] one slide
  *          *[other] { $n } slides
@@ -16,24 +13,23 @@
  */
 import { parse, serializeExpression, type Expression, type Message, type Pattern, type SelectExpression } from '@fluent/syntax';
 
-/** The plural categories, in the order a flat plural gives its forms. */
+/** The plural categories in CLDR's order, which flat plurals follow. */
 export const ORDER = ['zero', 'one', 'two', 'few', 'many', 'other'];
 
-/** A language's plural categories in ORDER's order: en one, other; ru one, few, many, other; ja other; ar all six. */
+/** A language's plural categories, in ORDER: en has one, other; ja has other; ar has all six. */
 export const pluralCategories = (code: string): string[] => {
   const cats: string[] = new Intl.PluralRules(code).resolvedOptions().pluralCategories;
   return ORDER.filter((c) => cats.includes(c));
 };
 
-/** Words as Fluent text: a brace is a placeable's, so one meant as a letter is quoted. */
+/** Words as Fluent text, with braces quoted. */
 const text = (s: string) => s.replace(/[{}]/g, (c) => `{ "${c}" }`);
-/** Fluent drops the spaces round a pattern: spaces meant at either end, and a pattern of nothing, are quoted. */
+/** Quotes spaces at either end, which Fluent would drop, and an empty pattern. */
 const edges = (s: string) => (s === '' ? '{ "" }' : s.replace(/^ +| +$/g, (sp) => `{ "${sp}" }`));
 
 /**
- * Flat words as a Fluent pattern, to follow "id = ": a variable `{ $name }`, a plural a select on the variable with a
- * variant for each of the language's categories, `*[other]` the default, "#" the number `{ $n }` (Intl.NumberFormat in
- * the language, as NUMBER writes it). A plural given fewer forms than the language has gives the rest its last.
+ * Flat words as a Fluent pattern, to follow "id = ". A plural becomes a select with a variant for each of the
+ * language's categories. If it has fewer forms than that, the last is repeated.
  */
 export function pattern(flat: string, code: string): string {
   let out = '';
@@ -53,7 +49,7 @@ export function pattern(flat: string, code: string): string {
   return edges(out + text(flat.slice(last)));
 }
 
-/** A message as lines of a file: its comment (`# ` a line, the English's hash among them), then `id = pattern`. */
+/** A message as lines of a file: its comment, then `id = pattern`. */
 export function message(id: string, flat: string, code: string, comment: string[] = []): string {
   return [...comment.map((c) => (c ? `# ${c}` : '#')), `${id} = ${pattern(flat, code)}`].join('\n');
 }
@@ -89,13 +85,13 @@ function expression(x: Expression, code: string, counted?: string): string {
   }
 }
 
-/** A pattern's flat form; inside a plural on `counted`, that variable is "#". */
+/** A pattern's flat form. Inside a plural on `counted`, that variable is "#". */
 function flatOf(p: Pattern | null, code: string, counted?: string): string {
   if (!p) return '';
   return p.elements.map((e) => (e.type === 'TextElement' ? e.value : expression(e.expression, code, counted))).join('');
 }
 
-/** The plurals in a pattern: each select's variable and its variants' keys, the default's last. */
+/** The plurals in a pattern: each one's variable and variants, the default last. */
 export function selects(p: Pattern | null): { name: string; keys: string[]; other: string }[] {
   const out: { name: string; keys: string[]; other: string }[] = [];
   const walk = (q: Pattern) => {
@@ -114,25 +110,23 @@ export function selects(p: Pattern | null): { name: string; keys: string[]; othe
   return out;
 }
 
-/** A message of a file, as the checks read it. */
+/** A message as the checks read it. */
 export interface Entry {
   id: string;
-  /** Its words, flat. */
   flat: string;
-  /** Its comment's lines, `same` and a draft's mark among them. */
   comment: string[];
   /** The group it is under (`## the Spreadsheet`). */
   group: string;
-  /** A translator decided it stays as the English: its comment has a line `same` (a name, a loanword). */
+  /** Its comment has a line `same`: a translator decided to leave it in English (a name, a loanword). */
   same: boolean;
-  /** The translation memory offered it and nobody has read it yet: its comment's `draft from <id>`. */
+  /** Its comment's `draft from <id>`: a suggestion nobody has checked yet. */
   draft?: string;
-  /** The English it was translated from, as a hash: its comment's `en: <sha1>` (scripts/i18n-extract.ts `englishHash`). */
+  /** Its comment's `en: <sha1>`: the English it was translated from (scripts/i18n-extract.ts `englishHash`). */
   en?: string;
   message: Message;
 }
 
-/** A .ftl file read: its messages in order, its groups, the head's lines, and what Fluent could not read. */
+/** Reads a .ftl file: its messages in order, its groups, its head, and what Fluent could not read. */
 export function readFtl(source: string, code: string): { entries: Entry[]; groups: string[]; head: string[]; junk: string[] } {
   const res = parse(source, { withSpans: false });
   const entries: Entry[] = [];

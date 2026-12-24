@@ -1,47 +1,20 @@
 /**
- * The strings, checked against the code. Every string a person sees is t('id') in src/, or a command file's words (an
- * id the registry puts through t()); src/i18n/en.ftl gives every id its English, in groups, by hand. This script scans
- * the code for ids and:
- *   - appends any id missing from en.ftl at its end, under "## New — sort me into a section" (never reordering), its
- *     English still to write: the message is the id, marked "# draft from the code" until a hand words it;
- *   - reports ids in en.ftl that no code uses;
- *   - checks every language's file against en.ftl (checkLanguage): what Fluent cannot read fails, and so do the same ids
- *     (a missing one fails, since the English would show through; an extra one is a warning), each placeable of the
- *     English as often in the translation, each plural a select with a variant for each of the language's plural
- *     categories and no other, *[other] its default, the number in one of them; no "sort me" group and no
- *     "# draft from" left in (en.ftl's own included); a message the same as its English fails unless its comment has a
- *     line "same" (a name, a loanword), a decision made per language and per message, so the list never grows unread;
- *     and a translation fails whose "# en: <sha1>" is not the hash of en.ftl's English now (englishHash): its English
- *     changed under it, and it is translated again.
+ * Checks the strings against the code, and helps to translate them (docs/translation.md). Every string a person sees
+ * is t('id') in src/ or an id in a command file. src/i18n/en.ftl holds the English.
  *
- *   node scripts/i18n-extract.ts             write the missing ids into en.ftl, report the rest
+ *   node scripts/i18n-extract.ts             add ids missing from en.ftl at its end, under "## New", to be worded by hand;
+ *                                            list the unused ones
  *   node scripts/i18n-extract.ts --check     write nothing; fail if an id is missing or a language's file is wrong
- *   node scripts/i18n-extract.ts --gaps fr   print the messages fr.ftl lacks, in English with fr's plural categories,
- *                                            ready to translate and paste in; where fr.ftl still has a message en.ftl
- *                                            has dropped whose English (en.ftl as last committed) was the new English
- *                                            less a few words, its translation is offered as a draft (the translation
- *                                            memory); then the messages whose English changed since fr translated
- *                                            them (their "# en:" hash), the translation as a draft; with no fr.ftl,
- *                                            every message
- *   node scripts/i18n-extract.ts --rehash fr <id>…   record in fr.ftl that these messages follow en.ftl's English as it
- *                                            is now ("# en: <sha1>"), once they are translated again
- *   node scripts/i18n-extract.ts --work [fr …]   the worklist, as JSON on stdout: for each language (every one, with no
- *                                            code), the rules it is written by, the word it has for each product term,
- *                                            and the messages to do (missing, or whose English moved), each with its
- *                                            English, the English's comment, its group, the old translation and the old
- *                                            English where there are any, and the plural forms the language has. The
- *                                            whole context a translator needs, and nothing of the files themselves
- *   node scripts/i18n-extract.ts --sheet fr [group…]   the review sheet, as JSON on stdout: the language's head, rules and
- *                                            terms as --work gives them, then every message (of the groups named, or all),
- *                                            each with its English, en.ftl's comment, its group and the language's words
- *                                            as they stand, for a reader to improve; corrections come back as --apply's JSON
- *   node scripts/i18n-extract.ts --apply work.json   the translations written into the files, in place: { "fr": { "<id>":
- *                                            "<words>" | { "text": "<words>", "same": true } } }, the words in the flat
- *                                            form the worklist shows the English in; a message the language has is
- *                                            replaced where it is, a new one goes where en.ftl's order puts it, each with
- *                                            its "# en:" and no draft mark; a file that would fail the check is not
- *                                            written, and the errors are named (--work, translate, --apply, --check is
- *                                            the loop; docs/translation.md)
+ *                                            (checkLanguage)
+ *   node scripts/i18n-extract.ts --gaps fr   print the messages fr.ftl lacks and those whose English changed, ready to
+ *                                            translate, with a draft where an older translation is close
+ *   node scripts/i18n-extract.ts --rehash fr <id>…   record that these messages are translated from the current English
+ *   node scripts/i18n-extract.ts --work [fr …]   print as JSON what each language has to do, with its rules, its terms and
+ *                                            each message's context (Worklist)
+ *   node scripts/i18n-extract.ts --sheet fr [group…]   print as JSON every message of a language, for review
+ *   node scripts/i18n-extract.ts --apply work.json   write translations into the files: { "fr": { "<id>": "<words>" |
+ *                                            { "text": "<words>", "same": true } } }. A file that would fail the check is
+ *                                            not written
  *
  * Messages are compared in their flat form (scripts/ftl.ts).
  */
@@ -53,22 +26,18 @@ import { fileURLToPath } from 'node:url';
 import { flatMessages, message, pluralCategories, readFtl, selects, type Entry } from './ftl.ts';
 import { TERMS } from './terms.ts';
 
-/** The group new ids land in, at the end of en.ftl, for a hand to place. */
+/** The group for new ids, at the end of en.ftl. Move them into a section by hand. */
 export const MARK = '## New — sort me into a section';
-/** A message the translation memory offered, or one the code asked for, that nobody has read yet. */
+/** Marks a suggestion nobody has checked yet. */
 const DRAFT = 'draft from';
 
 /**
- * The English a translation follows, as its comment says it: `# en: <sha1>`, the SHA-1 of the English message in its
- * flat form (scripts/ftl.ts). A change of wording keeps the id, so without this a translation would go on saying the old
- * English unseen; with it, the check names every message whose English has changed since it was translated.
+ * The SHA-1 of an English message's flat form, kept in a translation's comment as `# en: <sha1>`. A change of wording
+ * keeps the id, so this is how the check finds translations of old English.
  */
 export const englishHash = (flat: string): string => createHash('sha1').update(flat).digest('hex');
 
-/**
- * A language's file with `# en:` recorded for the messages given (all, when none are), from en.ftl's English as it is
- * now: what a translator runs once a message is translated again (`--rehash <code> <id>…`), and never to quiet the check.
- */
+/** A language's file with `# en:` set to the current English for `ids`, or for all. Use it only after translating again. */
 export function rehash(source: string, en: Record<string, string>, ids?: string[]): string {
   const want = new Set(ids ?? Object.keys(en));
   const lines = source.split('\n');
@@ -86,18 +55,14 @@ export function rehash(source: string, en: Record<string, string>, ids?: string[
 
 const unquote = (s: string) => s.replace(/\\(['"`\\])/g, '$1');
 
-/** Every t('…') id in a source text (single, double or backtick quotes; no interpolation in an id). */
+/** Every t('…') id in a source text. */
 export function usedKeys(source: string): string[] {
   const out: string[] = [];
   for (const m of source.matchAll(/\bt\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) out.push(unquote(m[2]));
   return out;
 }
 
-/**
- * The ids a command file (kit/core/commands.ts's declarations: an app's commands.ts, the kit's keys.ts) gives without
- * t(), which the registry puts through t() when it draws them: a `label`, `hint`, `heading` or `letter` given as a
- * string, and, of the other quoted strings there (a maker's argument, a table's name), those en.ftl has.
- */
+/** The ids a command file gives without t(): each `label`, `hint`, `heading` or `letter`, and any other quoted string that en.ftl has as an id. */
 export function commandKeys(source: string, defined: Set<string>): string[] {
   const out: string[] = [];
   for (const m of source.matchAll(/\b(?:label|hint|heading|letter): (['"])((?:\\.|(?!\1)[^\\])*)\1/g)) out.push(unquote(m[2]));
@@ -109,7 +74,7 @@ const commandFile = (f: string) => /commands\.ts$|kit[\\/]core[\\/]keys\.ts$/.te
 /** The placeholder names in flat words: {name}, {n|one|# many}. */
 export const placeholders = (s: string): string[] => [...s.matchAll(/\{(\w+)(?:\|[^}]*)?\}/g)].map((m) => m[1]).sort();
 
-/** English with each plural given the forms a language needs, to translate: its "one" the English one, the rest the English other. */
+/** English with the plural forms a language needs, ready to translate. Forms beyond "one" repeat the English "other". */
 export const withForms = (code: string, s: string): string =>
   s.replace(/\{(\w+)\|([^}]*)\}/g, (_, name: string, forms: string) => {
     const f = forms.split('|');
@@ -121,8 +86,10 @@ export const withForms = (code: string, s: string): string =>
 const count = (s: string, name: string) => [...s.matchAll(/\{(\w+)(?:\|[^}]*)?\}/g)].filter((m) => m[1] === name).length;
 
 /**
- * A language's file, against en.ftl's messages (id → English, flat): errors make it unsafe to merge (English would
- * show through, or a message cannot be filled); warnings are for a reader to look at (an id en.ftl has dropped).
+ * Checks a language's file against en.ftl's flat messages. These are errors: a line Fluent cannot read, a missing id,
+ * different placeholders, wrong plural variants, a "New" group or a draft mark left in, a message equal to its
+ * English without a `same` line, and an `# en:` hash that is not the current English's. An id en.ftl does not have is
+ * a warning.
  */
 export function checkLanguage(code: string, en: Record<string, string>, source: string): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
@@ -175,7 +142,7 @@ export function checkLanguage(code: string, en: Record<string, string>, source: 
     if (code === 'en') continue;
     if (!e.en) unhashed.push(e.id);
     else if (e.en !== englishHash(key)) changed.push(`${e.id}: ${key}`);
-    // The English is the English with the language's plural forms too (as i18n:gaps writes it).
+    // Also equal to the English when only the plural forms were added.
     const english = value === key || value === withForms(code, key);
     if (english && /\p{L}/u.test(key.replace(/\{[^}]*\}/g, '')) && !e.same) same.push(e.id);
     if (!english && e.same) stale.push(`${e.id}: ${key} → ${value}`);
@@ -187,7 +154,7 @@ export function checkLanguage(code: string, en: Record<string, string>, source: 
   return { errors, warnings };
 }
 
-/** The words of an English message that carry its meaning, lower case, a plural's "s" off: placeholders by name, the little words left out. */
+/** An English message's significant words: lower case, without a plural "s", without the little words. */
 const LITTLE = new Set(['a', 'an', 'the', 'this', 'that', 'these', 'those', 'of', 'to', 'in', 'on', 'at', 'for', 'by', 'and', 'or', 'it', 'its', 'is', 'as']);
 export const tokens = (s: string): string[] => [
   ...new Set(
@@ -200,17 +167,17 @@ export const tokens = (s: string): string[] => [
   ),
 ];
 
-/** How alike two English messages are, 0 to 1: the words they share, twice, over the words of both (Dice's coefficient). */
+/** How alike two English messages are, 0 to 1: Dice's coefficient over their words. */
 export function likeness(a: string, b: string): number {
   const [x, y] = [tokens(a), tokens(b)];
   if (!x.length || !y.length) return 0;
   return (2 * x.filter((w) => y.includes(w)).length) / (x.length + y.length);
 }
 
-/** Two messages this alike are one message changed by a few words: the old one's translation is a draft for the new one. */
+/** At this likeness an old message's translation is offered as a draft. */
 const LIKE = 0.6;
 
-/** The old English most like a new one, among those given (none at least LIKE alike: undefined). */
+/** The old English message most like a new one, or undefined when none reaches `at`. */
 export function nearest(key: string, olds: string[], at = LIKE): string | undefined {
   let best: string | undefined;
   let score = at;
@@ -222,12 +189,10 @@ export function nearest(key: string, olds: string[], at = LIKE): string | undefi
 }
 
 /**
- * The messages a language lacks, as lines to paste in: the English, each plural with a variant for each of the
- * language's categories, for a translator to put in their words; or, where the language still has a message en.ftl has
- * dropped whose English (`old`: id → English, as en.ftl was) is this one less a few words, that message's translation,
- * marked "# draft from <old id>" for a reader. Then the messages whose English has changed since they were translated:
- * the translation as it is, marked "# draft from <id>" with the English it followed where `old` still has it, to make
- * right. Each with the "# en:" of the English now. i18n:check fails while a mark is in. Never written into a file.
+ * The messages a language lacks, as lines to paste in, each with its `# en:`. A message is the English with the
+ * language's plural forms, or a draft: the translation of a message en.ftl dropped (`old`) whose English was close,
+ * marked "# draft from <old id>". Then the messages whose English changed, with their old translation marked the same
+ * way. The check fails while a mark is left in.
  */
 export function gaps(en: Record<string, string>, source: string, code = 'en', old: Record<string, string> = {}): string[] {
   const entries = readFtl(source, code).entries;
@@ -256,36 +221,35 @@ export function gaps(en: Record<string, string>, source: string, code = 'en', ol
 
 /* ---------- the worklist and the writer (--work, --apply) ---------- */
 
-/** One message to translate: what a translator needs to know about it, and nothing of the file. */
+/** One message to translate, with its context. */
 export interface Work {
   id: string;
-  /** The English, flat. */
   en: string;
-  /** en.ftl's comment on it, where it has one: what the message means, where it is seen. */
+  /** en.ftl's comment on it. */
   comment?: string[];
   group: string;
-  /** The language's translation as it stands, where the English has moved under it. */
+  /** The current translation, when the English has changed. */
   old?: string;
-  /** The English the old translation followed, where it is known (en.ftl as last committed). */
+  /** The English that translation follows, when known. */
   was?: string;
-  /** The translation memory's offer for a new message: the translation of a message en.ftl dropped whose English was this one less a few words. */
+  /** For a new message: the translation of a close message en.ftl dropped. */
   draft?: string;
-  /** The plural forms the language has, where the English has a plural: the flat form gives one per form, in this order. */
+  /** The language's plural forms, when the English has a plural. The flat form gives one for each, in this order. */
   forms?: string[];
 }
 
-/** A language's worklist: how it is written, its words for the product's terms, and the messages to do. */
+/** What a language has to do. */
 export interface Worklist {
-  /** The file's own head: the register it is written in. */
+  /** The file's head, which describes how the language is written here. */
   head: string[];
-  /** The translator's notes for the language from docs/translation.md, where it has any. */
+  /** The language's notes in docs/translation.md, when it has any. */
   rules?: string;
-  /** Each product term's word in the language, from the message whose English is the term alone, or the glossary's own. */
+  /** The language's word for each product term. */
   terms: Record<string, string>;
   todo: Work[];
 }
 
-/** The English name of a language's code, as docs/translation.md's translator notes name it. */
+/** Each language's English name, as docs/translation.md's list uses it. */
 const NAMES: Record<string, string> = {
   ar: 'Arabic',
   bn: 'Bengali',
@@ -309,7 +273,7 @@ const NAMES: Record<string, string> = {
   'zh-hant': 'Traditional Chinese',
 };
 
-/** The translator's notes for a language, from docs/translation.md's "For a translator" list: its bullet, as one paragraph. */
+/** A language's bullet in docs/translation.md's "For a translator" list, as one paragraph. */
 export function rulesFor(code: string, doc: string): string | undefined {
   const name = NAMES[code];
   if (!name) return undefined;
@@ -317,11 +281,11 @@ export function rulesFor(code: string, doc: string): string | undefined {
   return m ? m[1].replace(/\s+/g, ' ').trim() : undefined;
 }
 
-/** Each product term's word in the language: the glossary's own where it names one (a decided word), else the message whose English is the term alone. */
+/** The language's word for each product term: the glossary's, else the translation of a message that is the term alone. */
 function termsFor(code: string, en: Record<string, string>, have: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const { term, words, not } of TERMS) {
-    // Not a message whose English is the term in another sense ("Slide" alone is a transition).
+    // Skips a message whose English is the term in another sense ("Slide" alone is a transition).
     const other = (k: string) => not?.some((n) => (typeof n === 'string' ? en[k] === n : n.test(en[k])));
     const id = Object.keys(en).find((k) => en[k].toLowerCase() === term.toLowerCase() && have[k] !== undefined && !other(k));
     const word = words?.[code] ?? (id ? have[id] : undefined);
@@ -330,10 +294,7 @@ function termsFor(code: string, en: Record<string, string>, have: Record<string,
   return out;
 }
 
-/**
- * The messages a language has to do, as the worklist: the ones it lacks and the ones whose English moved since they
- * were translated (gaps, above, as data rather than lines to paste), with en.ftl's comment and group for each.
- */
+/** A language's worklist: the messages it lacks and those whose English changed. */
 export function work(enSource: string, source: string, code: string, old: Record<string, string> = {}, doc = ''): Worklist {
   const enFile = readFtl(enSource, 'en');
   const en = Object.fromEntries(enFile.entries.map((e) => [e.id, e.flat]));
@@ -364,7 +325,7 @@ export function work(enSource: string, source: string, code: string, old: Record
   return { head: file.head, ...(rules ? { rules } : {}), terms: termsFor(code, en, have), todo: [...missing, ...changed] };
 }
 
-/** A language's review sheet: as the worklist, with every message rather than the ones to do, each with its words as they stand. */
+/** A language's review sheet: as the worklist, with every message and its current translation. */
 export function sheet(enSource: string, source: string, code: string, doc = '', groups: string[] = []): Worklist & { messages: (Work & { words: string; same?: boolean })[] } {
   const list = work(enSource, source, code, {}, doc);
   const enFile = readFtl(enSource, 'en');
@@ -387,13 +348,13 @@ export function sheet(enSource: string, source: string, code: string, doc = '', 
   return { ...list, messages };
 }
 
-/** A translation given to --apply: the words, or the words and that they stay as the English on purpose (a name, a loanword). */
+/** A translation given to --apply. `same` means it stays in English on purpose. */
 export type Given = string | { text: string; same?: boolean };
 
-/** The comment line that is not a `#` comment of a message: a group's `##`, the head's `###`. */
+/** Whether a line is a message's comment, not a group's `##` or the head's `###`. */
 const isMessageComment = (line: string) => line === '#' || (line.startsWith('# ') && !line.startsWith('## '));
 
-/** Where a message sits in a file's lines: its comment's first line, its own, and the line after its last continuation. */
+/** Where a message is in a file's lines: its comment's first line, its own, and the line after its last. */
 function blockOf(lines: string[], id: string): { start: number; at: number; end: number } | undefined {
   const at = lines.findIndex((l) => l.startsWith(`${id} =`));
   if (at < 0) return undefined;
@@ -405,11 +366,9 @@ function blockOf(lines: string[], id: string): { start: number; at: number; end:
 }
 
 /**
- * A language's file with translations written in, in place: a message it has is replaced where it stands, its comment
- * kept less any draft mark, `same` as given, `# en:` the English's hash now; a message it lacks goes after the nearest
- * message of its group before it in en.ftl's order that the file has (under its group's heading when it is the group's first,
- * at the end under a new heading when the group is new). The result is checked as the check would: a file that
- * would fail is not returned, the errors are.
+ * Writes translations into a language's file. A message the file has is replaced in place and keeps its comment,
+ * without a draft mark. A new one goes where en.ftl's order puts it. Returns the errors instead when the file would
+ * fail the check.
  */
 export function apply(enSource: string, source: string, code: string, given: Record<string, Given>): { source?: string; errors: string[]; written: string[] } {
   const enFile = readFtl(enSource, 'en');
@@ -433,7 +392,8 @@ export function apply(enSource: string, source: string, code: string, given: Rec
     const block = blockOf(lines, id);
     if (block) lines.splice(block.start, block.end - block.start, ...rendered);
     else {
-      // After the nearest message of its group before it in en.ftl that the file has; else the first under its group's heading; else a new group at the end.
+      // After the nearest earlier message of its group, else first under its group's heading, else in a new group at
+      // the end.
       const before = order
         .slice(0, order.indexOf(id))
         .reverse()
@@ -449,20 +409,20 @@ export function apply(enSource: string, source: string, code: string, given: Rec
     written.push(id);
   }
   const out = lines.join('\n');
-  // The check's errors that the writing brought: the file's standing ones (what is still missing or stale) are the rest of the worklist, not this call's.
+  // Only errors this call would add. What was already missing or stale stays on the worklist.
   const before = checkLanguage(code, en, source).errors;
   const standing = /missing|English has changed|same as the English/;
   errors.push(...checkLanguage(code, en, out).errors.filter((e) => !before.includes(e) && (!standing.test(e) || written.some((id) => e.includes(id)))));
   return errors.length ? { errors, written: [] } : { source: out, errors, written };
 }
 
-/** The languages' files present: code → path. */
+/** Each language's file: code → path. */
 export const languageFiles = (root: string): [string, string][] =>
   readdirSync(join(root, 'src', 'i18n'))
     .filter((f) => /\.ftl$/.test(f))
     .map((f) => [f.replace(/\.ftl$/, ''), join(root, 'src', 'i18n', f)]);
 
-/** en.ftl with the missing ids appended at the end, under the mark (added once), each its own words until a hand writes the English. */
+/** en.ftl with the missing ids added at the end, under the mark. Each message is its id until someone writes the English. */
 export function withMissing(enSource: string, missing: string[]): string {
   if (!missing.length) return enSource;
   const lines = missing.map((id) => message(id, id, 'en', [`${DRAFT} the code: write its English`])).join('\n');
@@ -513,7 +473,7 @@ export function main(root: string, check: boolean): number {
   return code;
 }
 
-/** en.ftl as last committed, id → English: the English of an id since dropped, for the translation memory. */
+/** en.ftl as last committed, for the drafts from dropped messages. */
 function committedEnglish(root: string): Record<string, string> {
   try {
     return flatMessages(execFileSync('git', ['-C', root, 'show', 'HEAD:src/i18n/en.ftl'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), 'en');
@@ -527,7 +487,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const at = process.argv.indexOf('--gaps');
   if (at >= 0) {
     const lang = process.argv[at + 1];
-    // A language with no file yet is every message, the start of its file.
+    // A language with no file yet lacks every message.
     const errors = lang ? checkLanguage(lang, {}, '').errors : [];
     if (!lang || errors.length) {
       console.error(`${errors[0] ?? 'No language given'}. Usage: npm run i18n:gaps -- <code>`);
