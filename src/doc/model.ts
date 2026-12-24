@@ -1,10 +1,6 @@
 /**
- * The document kernel's one model: a header of key: value fields and a
- * list of blocks. Every app draws a view of this and edits it with the
- * operations in ops.ts; TLO (tlo.ts) is its one serialisation. Text sits
- * in blocks as runs (words with their marks), a table as typed columns and
- * raw cells, and anything else as what it is: a rule, an edge, a fence
- * holding another document.
+ * The document model: a header of key: value fields and a list of blocks. Every app draws a view of it and edits it
+ * with the operations in ops.ts. TLO (tlo.ts) is its text form.
  */
 /** The header: lowercase keys, string values (title, by, created; an app's own settings). */
 export type Head = Record<string, string>;
@@ -36,9 +32,9 @@ export type Block =
   | { k: 'fence'; lang: string; body: string; a?: Attrs } // lang names an app: another document; else text kept as written
   | { k: 'edge'; from: string; to: string; dir: Dir; label?: string; a?: Attrs };
 
-/** The four kinds that hold words: h, p, li, quote. */
+/** The kinds that hold words: h, p, li, quote. */
 export type TextBlock = Extract<Block, { runs: Run[] }>;
-/** The table kind, and the fence kind, on their own. */
+/** The table kind and the fence kind. */
 export type TableBlock = Extract<Block, { k: 'table' }>;
 export type FenceBlock = Extract<Block, { k: 'fence' }>;
 
@@ -71,7 +67,7 @@ export interface Column {
   currency?: string;
 }
 
-/** The words alone, marks and all taken away. */
+/** The words without their marks. */
 export const plainText = (runs: Run[]): string => runs.map((r) => r.t).join('');
 
 /** Whether a block holds words. */
@@ -80,10 +76,10 @@ export const isText = (b: Block): b is TextBlock => b.k === 'h' || b.k === 'p' |
 /** A run with no words of its own: an icon or a footnote mark. It counts as one character. */
 export const isAtomic = (r: Run): boolean => !!r.ic || r.fn !== undefined;
 
-/** Whether two runs carry the same marks, so their words may sit in one run. Atomic runs never merge. */
+/** Whether two runs carry the same marks, so they may be merged. Atomic runs never merge. */
 const sameMarks = (a: Run, b: Run): boolean => !isAtomic(a) && !isAtomic(b) && a.b === b.b && a.i === b.i && a.u === b.u && a.s === b.s && a.h === b.h && a.c === b.c && a.href === b.href;
 
-/** Runs as the parser would give them: no empty run of words, and no two neighbours with the same marks. */
+/** Runs as the parser gives them: no empty run of words, and neighbors with the same marks merged. */
 export function normalRuns(runs: Run[]): Run[] {
   const out: Run[] = [];
   for (const r of runs) {
@@ -97,15 +93,15 @@ export function normalRuns(runs: Run[]): Run[] {
 
 /** Whether a block carries a class in its attributes. */
 export const hasClass = (b: { a?: Attrs }, c: string): boolean => !!b.a?.cls?.includes(c);
-/** A key's value among a block's attributes, or undefined. */
+/** The value of a key in a block's attributes, or undefined. */
 export const attr = (b: { a?: Attrs }, k: string): string | undefined => b.a?.kv?.[k];
 
-/** Whether a block is a horizontal rule: a break with the class rule, drawn as a line and never starting a page or slide. */
+/** Whether a block is a horizontal rule: an hr with the class `rule`. It is drawn as a line and does not start a page or slide. */
 export const isRule = (b: Block): boolean => b.k === 'hr' && hasClass(b, 'rule');
-/** A horizontal rule: the kernel's break marked rule, so the plain break keeps its meaning. */
+/** A horizontal rule. A plain hr is a page or slide break. */
 export const rule = (): Block => ({ k: 'hr', a: { cls: ['rule'] } });
 
-/** Whether a block is another document held in this one: a fence named for its app. */
+/** Whether a block may be a document inside this one: a fence with a language. The kernel does not know which languages are apps. */
 export const isInnerDoc = (b: Block): boolean => b.k === 'fence' && !!b.lang;
 
 /** The blocks between rules: a deck's slides, a booklet's pages. */

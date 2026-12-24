@@ -1,39 +1,34 @@
 /**
- * Is the live site the build of its commit? (docs/threat-model.md, "Checking it yourself".) The site's own /version.json
- * says which commit it runs; that commit (or the one named) is built here, in a fresh checkout
- * (scripts/builds.ts), or this checkout's dist/ is used when it is that commit's build already; then every
- * file the build serves is fetched from the site, hashed and compared. A table, a line per file, and exit 1
- * on any difference. Reproducible builds (scripts/reproducible.ts) are what make the answer mean anything.
+ * Checks that a running site is the build of its commit (docs/threat-model.md, "Checking it yourself"). /version.json
+ * names the commit. The script builds it in a fresh checkout (scripts/builds.ts), or uses this checkout's dist/ when
+ * it is that build. It then fetches every file from the site and compares hashes. It prints a table and exits 1 on
+ * any difference.
  *
  *   npm run verify-deploy -- https://tinylittleoffice.com/            the commit the site says it runs
  *   node scripts/verify-deploy.ts https://tinylittleoffice.com/ v1.0  against that commit or tag
  *
- * A fresh build is made for the site's address (VITE_SITE_URL, which the pages' link-preview tags name) unless
- * this checkout's .env or the environment sets it, as a deploy's build would.
- *
- * Every file of the build but _headers, which the host reads and does not serve. A file another host would
- * change on the way (compression aside, which fetch undoes) counts as different: the pages are served with
- * no-transform (public/_headers).
+ * The build uses the site's address as VITE_SITE_URL, unless .env or the environment sets it. _headers is not
+ * compared, because the host does not serve it.
  */
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildCommit, commitOf, distIs, hashTree, ROOT, sha256, viteEnv, type Made } from './builds.ts';
 import { isVersion, type Version } from '../src/kit/core/version.ts';
 
-/** A file of the build and how the site's copy compares. */
+/** A file of the build, and how the site's copy compares. */
 export interface Row {
   path: string;
   want: string;
   got: string | null;
-  /** "same", "differs", or why the site's copy could not be had ("404", "failed: …"). */
+  /** "same", "differs", or why the site's copy could not be fetched ("404", "failed: …"). */
   status: string;
 }
 
-/** The paths the site serves, from a build's hashes: everything but the host's own _headers. A page is asked for by its folder. */
+/** The paths the site serves: every file but _headers. */
 export const served = (built: Map<string, string>) => [...built.keys()].filter((p) => p !== '_headers');
 export const addressOf = (site: string, path: string) => new URL(path.replace(/(^|\/)index\.html$/, '$1'), site).href;
 
-/** The rows as a table: the path, the build's hash and the site's (twelve characters each), and the verdict. */
+/** The rows as a table: the path, twelve characters of each hash, and the result. */
 export function table(rows: Row[]): string {
   const w = Math.max(4, ...rows.map((r) => r.path.length));
   const line = (a: string, b: string, c: string, d: string) => `${a.padEnd(w)}  ${b.padEnd(12)}  ${c.padEnd(12)}  ${d}`;
@@ -44,11 +39,7 @@ export function table(rows: Row[]): string {
   ].join('\n');
 }
 
-/**
- * Cloudflare's bot-detection bootstrap, which the edge can write into an HTML response on its way out (a `<script>`
- * that loads /cdn-cgi/challenge-platform/…), is not ours and is taken out before the page is hashed: the site's
- * policy blocks it, and the build did not write it. Every other byte stays.
- */
+/** Cloudflare's bot-detection script, which the edge can add to a page. It is removed before the page is hashed. The site's policy blocks it. */
 const INJECTED = /<script>\(function\(\)\{[^<]*challenge-platform[\s\S]*?<\/script>/g;
 export function ours(bytes: Uint8Array, type: string | null): Uint8Array {
   if (!type?.startsWith('text/html')) return bytes;
@@ -56,7 +47,7 @@ export function ours(bytes: Uint8Array, type: string | null): Uint8Array {
   return INJECTED.test(text) ? new TextEncoder().encode(text.replace(INJECTED, '')) : bytes;
 }
 
-/** Each file fetched from `site` and compared with the build's hash, six at a time. */
+/** Fetches each file from `site`, six at a time, and compares it with the build's hash. */
 export async function compare(site: string, built: Map<string, string>, get: typeof fetch = fetch): Promise<Row[]> {
   const paths = served(built);
   const rows: Row[] = new Array(paths.length);
@@ -111,12 +102,11 @@ async function main() {
   }
   if (live && live.commit !== commit) console.log(`  ! the site says ${live.commit.slice(0, 7)}; checking it against ${commit.slice(0, 7)} as asked.`);
 
-  // This checkout's dist/ when it is that commit's build (the commit checked out, nothing changed, its version.json the commit's); else a fresh build.
+  // This checkout's dist/ when it is that commit's build, else a fresh build.
   const dist = join(ROOT, 'dist');
   let made: Made | null = null;
   if (distIs(commit)) console.log(`Using dist/, the build of ${commit.slice(0, 7)} already here.`);
   else {
-    // The pages name the address they are published at (VITE_SITE_URL): the site's, unless this checkout's settings say.
     const site = viteEnv().VITE_SITE_URL ?? base;
     console.log(`Building ${commit.slice(0, 7)} for ${site}…`);
     made = buildCommit(commit, 'verify', { env: { VITE_SITE_URL: site } });

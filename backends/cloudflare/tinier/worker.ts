@@ -1,19 +1,16 @@
-/**
- * tinier on Cloudflare: the shortener (tinier.ts) with its rows and its daily counts in D1, a landing page with a
- * preview card kept at the edge (caches.default), and the hourly sweep on a cron (links, cards and old counts).
- */
+/** The shortener (tinier.ts) on Cloudflare, with its rows and daily counts in D1. An hourly cron deletes expired links and cards and old counts. */
 import PAGE from '../../tinier/page.html';
 import { brakeKey, SITE } from '../../tinier/brake.ts';
 import { D1Store } from '../../tinier/d1.ts';
 import { handle } from '../../tinier/tinier.ts';
 
-// SITE, the sites that may call it (brake.ts), is wrangler.jsonc's var, which `wrangler types` declares; under
-// `wrangler dev` (npm run tinier:dev) it names a copy of the site on this machine instead.
+// SITE (brake.ts) is a var in wrangler.jsonc, declared by `wrangler types`. `npm run tinier:dev` sets it to a local
+// copy.
 declare global {
   interface Env {
     /**
-     * The secret the daily counts are kept under: `wrangler secret put BRAKE_KEY` in production, backends/cloudflare/tinier/.dev.vars on
-     * this machine (where `wrangler types` reads it as a string too). Never in the repo; brakeKey() refuses without it.
+     * The secret for the daily counts: `wrangler secret put BRAKE_KEY` in production,
+     * backends/cloudflare/tinier/.dev.vars locally. Keep it out of the repo.
      */
     BRAKE_KEY: string;
   }

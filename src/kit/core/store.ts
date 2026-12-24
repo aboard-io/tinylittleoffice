@@ -1,18 +1,17 @@
 /**
- * The one place the site keeps anything on the device. Private by default: settings live in memory for the
- * visit and nothing is written. Asked to keep things (the switch in the menu), it writes to localStorage
- * instead, and the preferences and what comes later follow. Private
- * again, every trace goes. The one key written in either state is the choice itself, and only when it is
- * "keep": a private visit writes nothing about a document, but the size of everything (kit/ui/zoom.ts) and the theme
- * (kit/ui/theme.ts) stay through Private and Saved alike: they say nothing of a document, and a link opened from a
- * message at the wrong size is a wall to a person who reads at 200% (the review of 2026-10-11). Forget everything
- * forgets them with the rest. The language is never written here: the link carries it (kit/core/route.ts, kit/core/i18n.ts).
+ * Everything the site keeps on the device goes through here. By default settings live in memory for the visit and
+ * nothing is written. With Save in browser on, they go to localStorage; turning it off removes them. The choice
+ * itself is written only when it is on.
+ *
+ * The size of everything (kit/ui/zoom.ts) and the theme (kit/ui/theme.ts) are kept on the device either way, since
+ * they hold nothing of a document. Forget everything removes them too. The language is not stored: the link carries
+ * it (kit/core/i18n.ts).
  */
 const KEEP = 'tinyoffice.keep';
 const memory = new Map<string, string>();
-/** Preferences kept on the device in either state, written there straight through `store`. */
+/** Preferences kept on the device whether or not Save in browser is on. */
 const DEVICE = ['tinyoffice.size', 'to-theme'];
-/** The keys this site writes, and forgets when Private comes; anything else in localStorage is not ours to touch. */
+/** The keys this site clears when Save in browser is turned off. Other localStorage keys are not ours. */
 const ours = (k: string) => k !== KEEP && !DEVICE.includes(k) && k.startsWith('tinyoffice.');
 
 function local(): Storage | null {
@@ -23,7 +22,7 @@ function local(): Storage | null {
   }
 }
 
-/** Whether things are kept on this device. */
+/** Whether Save in browser is on. */
 export function keeping(): boolean {
   return local()?.getItem(KEEP) === '1';
 }
@@ -40,7 +39,7 @@ export const store = {
     if (keeping() || DEVICE.includes(key)) local()?.removeItem(key);
     else memory.delete(key);
   },
-  /** Every key of ours that holds something. */
+  /** Every key of ours that has a value. */
   keys(): string[] {
     const l = local();
     const device = DEVICE.filter((k) => l?.getItem(k) != null);
@@ -50,9 +49,8 @@ export const store = {
 };
 
 /**
- * A page's own preference, kept where it says (kit/ui/theme.ts `keepThemeAt`, kit/ui/zoom.ts `keepSizeAt`): on the
- * device under its key, whatever Private or Saved says, since it is the page's and not the site's; or, with no key, in
- * memory for the visit alone.
+ * A preference that belongs to a page holding an editor (kit/ui/theme.ts `keepThemeAt`, kit/ui/zoom.ts `keepSizeAt`).
+ * It is kept under the page's key whatever Save in browser says, or in memory when the key is null.
  */
 export function prefAt(key: string | null) {
   const mine = new Map<string, string>();
@@ -64,10 +62,8 @@ export function prefAt(key: string | null) {
 }
 
 /**
- * Keep things from now on (what the visit has set so far comes along), or stop: every trace goes, from the device
- * and from memory alike, the size and the theme with the rest, so turning it on again starts from nothing (Paul,
- * 2026-10-12: "I turn save off and then back on and the documents it removed are still there"). Changed afterwards,
- * the size and the theme are written again: they are the two things a private visit keeps on the device.
+ * Turns Save in browser on, keeping what the visit has set so far, or off, clearing the device and memory, the size
+ * and the theme included. If those two are changed later they are written again.
  */
 export function setKeeping(on: boolean) {
   const l = local();

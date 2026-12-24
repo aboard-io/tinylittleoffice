@@ -1,31 +1,21 @@
 #!/usr/bin/env node
 /**
- * Ship the site, the shortener and the journal to Cloudflare, checking what the change can have broken. Always: the
- * types, the strings, the unit tests (node), the browser tests (the kit and every editor in Chromium), the
- * build, and what the build writes after the bundler (scripts/check-build.ts: the Content-Security-Policy's
- * script hashes and version.json). When something on
- * screen changed since the last deploy (the kit, an editor, a style, a page the site serves): the smoke run
- * on the built site too, desktop Chromium and phone WebKit (the smoke, the keyboard alone, axe over every
- * app light and dark). The whole e2e suite only when asked.
+ * Deploys the site, the shortener and the journal to Cloudflare, and the package to npm. A tag v* runs it on GitHub
+ * (.github/workflows/deploy.yml); a maintainer may run it locally (docs/self-host.md).
  *
- *   npm run deploy                 what the change calls for
- *   npm run deploy -- --visual     the smoke run whatever changed
- *   npm run deploy -- --full       every e2e spec first (slow)
- *   npm run deploy -- --dry-run    the checks, and no deploy (uncommitted changes allowed)
+ *   npm run deploy                 checks, then deploys
+ *   npm run deploy -- --visual     always run the smoke tests
+ *   npm run deploy -- --full       run every e2e spec first (slow)
+ *   npm run deploy -- --dry-run    only the checks (uncommitted changes allowed)
  *
- * What was last deployed is kept in .wrangler/deployed (this checkout's own record; with none, a change
- * counts as on screen). Then, in order: the shortener's migrations (backends/tinier/migrations/, by wrangler, on the remote
- * database), the site (`backends/cloudflare/site/wrangler.jsonc`: dist/ as static assets, with dist/_headers), the shortener
- * (`backends/cloudflare/tinier/wrangler.jsonc`), the journal (`backends/cloudflare/journal/wrangler.jsonc`), and the command line on npm
- * (packages/doc, when it is not private and npm has not its version yet; with provenance when a GitHub runner runs this).
+ * The checks are the types, the strings, the unit and browser tests, the build and scripts/check-build.ts. If
+ * something on screen changed since the last deploy (recorded in .wrangler/deployed), the smoke tests run on the
+ * built site too. Then it deploys, in order: the shortener's migrations, the site, the shortener, the journal, and
+ * packages/doc on npm if npm does not have its version.
  *
- * Two callers, one script: a tag v* on GitHub (.github/workflows/deploy.yml, the runner's log public), or a
- * maintainer's machine. CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and NPM_TOKEN come from the environment (the
- * repository's secrets, on a runner) or else from this checkout's .env (never committed). They are taken out of the
- * environment before any check runs, so no test, build or dependency's script sees one, and handed to Wrangler and
- * npm alone; none is printed. A missing one stops everything, before the checks, in a sentence naming it. Before the
- * checks too: each Worker's secret BRAKE_KEY must exist (the shortener's, the site's and the journal's, each set once, by
- * hand), or that Worker would answer nothing.
+ * CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and NPM_TOKEN come from the environment or .env. They are removed from
+ * the environment before any check runs, so no test, build or dependency sees them, and are given only to Wrangler
+ * and npm. The script stops before the checks if one is missing, or if a Worker has no BRAKE_KEY.
  */
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -38,7 +28,7 @@ for (const a of args) if (!known.includes(a)) (console.error(`Unknown option ${a
 const dry = args.has('--dry-run');
 const stop = (sentence) => (console.error(sentence), process.exit(1));
 
-// The three secrets: the environment's, else .env's; out of the environment either way.
+// The three secrets, from the environment or .env, removed from the environment.
 const dotenv = existsSync('.env')
   ? Object.fromEntries([...readFileSync('.env', 'utf8').matchAll(/^\s*([A-Z][A-Z0-9_]*)\s*=\s*(.*?)\s*$/gm)].map(([, k, v]) => [k, v.replace(/^(["'])(.*)\1$/, '$2')]))
   : {};
@@ -48,10 +38,9 @@ for (const k of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'NPM_TOKEN']) 
   delete process.env[k];
   if (v) secret[k] = v;
 }
-// A beta is served beside the site, never in its place, and never becomes npm's `latest`: this script does both.
+// A beta is served elsewhere and must not become npm's `latest`. This script would do both wrong.
 const version = existsSync('package.json') ? (JSON.parse(readFileSync('package.json', 'utf8')).version ?? '') : '';
 if (version.includes('-beta')) stop(`Not deployed: ${version} is a beta, and this script replaces the live site and npm's latest.`);
-/** The command line's package: published when it is not private. */
 const cli = existsSync('packages/doc/package.json') ? JSON.parse(readFileSync('packages/doc/package.json', 'utf8')) : { private: true };
 const missing = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', ...(cli.private ? [] : ['NPM_TOKEN'])].filter((k) => !secret[k]);
 if (missing.length) {
@@ -61,7 +50,7 @@ if (missing.length) {
       `on a machine, put ${missing.length === 1 ? 'it' : 'them'} in the environment or in this checkout's .env (never committed). docs/self-host.md says where each comes from.`,
   );
 }
-/** The environment Wrangler runs in: this one, with the Cloudflare token and account. */
+/** The environment for Wrangler: this one, with the Cloudflare token and account. */
 const cloudflare = { ...process.env, CLOUDFLARE_API_TOKEN: secret.CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID: secret.CLOUDFLARE_ACCOUNT_ID };
 
 const run = (what, cmd, env = process.env) => {
@@ -71,7 +60,8 @@ const run = (what, cmd, env = process.env) => {
   console.log(`  ✓ ${what} (${((Date.now() - t) / 1000).toFixed(0)} s)`);
 };
 
-// Each Worker's BRAKE_KEY, which only a person sets (`wrangler secret put`); asking also proves the token works.
+// Checks that each Worker has its BRAKE_KEY, which a person sets with `wrangler secret put`. This also tests the
+// token.
 for (const [who, config] of [
   ['the shortener', 'backends/cloudflare/tinier/wrangler.jsonc'],
   ['the site', 'backends/cloudflare/site/wrangler.jsonc'],
@@ -101,7 +91,7 @@ if (git('status --porcelain') && !dry) {
 const head = git('rev-parse HEAD');
 const RECORD = '.wrangler/deployed';
 const last = existsSync(RECORD) ? readFileSync(RECORD, 'utf8').trim() : '';
-/** The files changed since the last deploy, or null when that is not known (no record, or its commit is not in this checkout). */
+/** The files changed since the last deploy, or null when that is unknown. */
 let changed = null;
 try {
   if (last) changed = git(`diff --name-only ${last} ${head}`).split('\n').filter(Boolean);
@@ -109,7 +99,7 @@ try {
   changed = null;
 }
 
-/** Can this file change what is on screen? The kit, an editor or its style, the shell's page and what it serves; not a definition, a model, templates or tests. */
+/** Whether a file can change what is on screen: the kit, an editor, a style or the page. Not a definition, a model, templates or tests. */
 const onScreen = (f) =>
   /\.css$/.test(f) ||
   /^src\/main\.ts$/.test(f) ||
@@ -131,16 +121,16 @@ run('types', 'npm run -s typecheck');
 run('strings', 'npm run -s i18n:check');
 run('unit tests', 'npm run -s test:unit');
 run('the kit and the editors, in Chromium', 'npm run -s test:browser');
-// Playwright builds the site itself (playwright.config.ts) and previews it; dist/ is that build afterwards.
+// Playwright builds the site itself (playwright.config.ts); dist/ is that build afterwards.
 if (args.has('--full')) run('every e2e spec on the built site', 'npx playwright test');
 else if (smoke) run('the smoke run on the built site', 'npx playwright test e2e/smoke.spec.ts e2e/keyboard.spec.ts e2e/a11y.spec.ts e2e/offline.spec.ts');
 else run('build', 'npm run -s build');
 run('the policy and the version', 'node scripts/check-build.ts');
 
-/** On a GitHub runner that may ask for an identity (id-token: write), npm signs where the package was built. */
+/** On a GitHub runner with id-token: write, npm records where the package was built. */
 const provenance = Boolean(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
 const ship = [
-  // The tables first, so the shortener never runs against a database it does not know. CI: no question to answer.
+  // The tables first, so the shortener never runs without them. CI stops wrangler asking a question.
   ["the shortener's tables", 'npx wrangler d1 migrations apply tinier --remote -c backends/cloudflare/tinier/wrangler.jsonc', { ...cloudflare, CI: 'true' }],
   ['the site', 'npx wrangler deploy -c backends/cloudflare/site/wrangler.jsonc', cloudflare],
   ['the shortener', 'npx wrangler deploy -c backends/cloudflare/tinier/wrangler.jsonc', cloudflare],
@@ -161,13 +151,10 @@ publishCli();
 console.log(`\nDeployed ${head.slice(0, 7)}.`);
 
 /**
- * The command line, packages/doc, on npm when it is not private and npm has not its version. NPM_TOKEN reaches npm
- * as NODE_AUTH_TOKEN through a .npmrc in a folder of its own, removed after: never the home directory's, never in a
- * log. A version with a part after "-" (1.0.0-next) goes under that dist-tag, as npm asks of a prerelease, and then
- * latest is moved to it as well: while every version is a prerelease the newest is the one to install (Paul,
- * 2026-10-12: "Latest is better"). The package is built first, whole: the command line and its API (npm run
- * build:cli) and the library, the kernel, the commands and the editors (npm run build:lib, docs/library.md). A
- * failure here comes after the site is deployed, and says so.
+ * Publishes packages/doc if it is not private and npm does not have its version. NPM_TOKEN goes to npm as
+ * NODE_AUTH_TOKEN, through a .npmrc in a temporary folder. A prerelease (1.0.0-next) needs its own dist-tag; `latest`
+ * is then moved to it too, because every version so far is a prerelease. The site is already deployed when this runs,
+ * and a failure says so.
  */
 function publishCli() {
   const what = 'the command line, on npm';

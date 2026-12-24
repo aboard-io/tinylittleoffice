@@ -1,47 +1,21 @@
 /**
- * <to-shell>: owns the URL. Routes "#/v1/<app>/<payload>" to an app, hands its editor the document's text, and writes
- * every change back into the link with history.replaceState, so the address bar is the document and nothing is ever
- * sent anywhere. A keystroke costs only what it changed: the link is projected when typing stops for fifteen seconds (PAUSE),
- * and flushed at once before anything reads it or the page is hidden or left (flushLink; kit/core/route.ts currentHash
- * outside), so a browser whose history records every address holds a state per pause, not per keystroke. It keeps the route, the document and
- * its projection to the link, the library's keep (kit/share/library.ts Keeper), the title and the editor's mounting, and
- * draws round them elements that take their state as properties and speak back by events: <to-chrome> (kit/ui/chrome.ts:
- * the header, the menu button, the banners, the column that scrolls and the bar's place in it), <to-share>
- * (kit/ui/share-dialog.ts), <to-privacy> (kit/ui/privacy-dialog.ts: unlock, the password), and the editor,
- * <to-drawer>, <to-find>, <to-toast> and the shortcuts dialog. Nothing scrolls the window: kit/ui/chrome.ts says why.
+ * <to-shell>: keeps the address and the document in step. It reads the link (kit/core/route.ts), mounts the app's
+ * editor with the document's text, and writes changes back into the link with history.replaceState. It also owns the
+ * library's keep (kit/share/library.ts Keeper), the title and the password's key. The elements around the editor take
+ * their state as properties and answer with events: <to-chrome>, <to-share>, <to-privacy>, <to-drawer>, <to-find> and
+ * <to-toast> (docs/kernel.md §7).
  *
- * A sealed link ("E…", kit/share/crypt.ts) shows nothing of the document, its title included, until the password is given;
- * while a password is set every change is sealed again before it reaches the address bar, so the link, the library
- * and a short link only ever hold ciphertext. The envelope's keys (kit/core/envelope.ts: by, created) are the
- * shell's: `created` is stamped with the first change, and every change keeps them. A new document is named at once
- * (library.ts newName), shown in the title box and written with the first change, so a blank page left alone writes
- * nothing. A Display Link ("?d") shows the pages, to read or print, with Edit, and its text layer before them for a
- * screen reader (kit/text/text-view.ts), which Text shows in their place ("&text"); ".embed" the pages alone, for another
- * site's frame; "…?show" opens a deck presenting; ".<ext>" downloads (exports.ts viewAs); a plain-parameter link
- * (kit/core/plain.ts) becomes the packed link on arrival; "#/compare/…" is the compare view; a file dropped on the page
- * opens (kit/file/open.ts). Mod+F finds, Mod+/ the shortcuts, Mod+S keeps, Mod+K the drawer's search for anything (kit/core/keys.ts, the
- * page's commands; kit/ui/drawer.ts).
+ * The link is written after a pause in typing (PAUSE), and at once before anything reads it (flushLink). A sealed
+ * link shows nothing of the document, its title included, until its password is given; while a document has a
+ * password every change is sealed before it reaches the link, so the link, the library and a short link hold only
+ * ciphertext.
  *
- * A document that lives nowhere but its link (Private, changed since it was opened or begun, the link not copied
- * since) is asked about once before the shell leaves it (Paul, 2026-10-10: "if I've entered data it should tell me
- * that I need to copy the link if I don't want to lose data"): a link to another place in the site that a person
- * follows (the header's icon home, a drawer row, a kept document) and the kit's go() (a template, a file opened, a
- * hand-off) open one dialog, Copy the link and go, Turn on Save in browser and keep it here (the toast then says Save in browser is on, and
- * where it is turned off), Go without; Escape stays. The browser's
- * Back is not asked about: it is how the link comes back. Closing the tab in that state gets the browser's own warning
- * (beforeunload), and only then. A link copied through Share lives somewhere now: neither the dialog nor the warning
- * comes again until the document changes. Under Saved the library has it, and an unchanged document is in the link
- * that brought it.
+ * A document that exists only in its link (Save in browser off, changed, and the link not copied since) is asked
+ * about once before the page leaves it: by a dialog for links inside the site and go(), by the browser's warning when
+ * the tab closes, and not for the browser's Back, which returns to the link.
  *
- * A link is a copy, never a shared document (Paul, 2026-10-11: "docs are not collaborative like Google Docs: that's
- * fine. Communicate it in all the languages"). Share says so under the link; and someone who arrives at the Display
- * Link of a document that is not their own (not in the library, not made or changed in this page) is told it once a
- * document, in a quiet line under the header that its × closes (`copies`). Which documents have been told is kept
- * as short digests under `tinyoffice.copiesSaid` (in memory under Private), never the document. A digest names a
- * document by its app and its `created` stamp (and its `by`), so every link of one document is one digest; a document
- * changed here is stamped at its first change and its digest counted as told then, so after a reload (which forgets
- * which links this page wrote) its Display Link stays quiet under Saved. One with no `created` (never changed by
- * anyone) is named by its link, so each of its links is told once.
+ * The first time someone opens the Display Link of a document that is not theirs, a line under the header says it is
+ * a copy (`copies`). The documents already told are kept as short digests, named by the app, `created` and `by`.
  */
 import { LitElement, html, nothing } from 'lit';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
@@ -98,25 +72,23 @@ import '../ui/home.ts';
 import '../ui/compare.ts';
 
 /**
- * How long typing stops before the document is projected into the link (flushLink): a pause in typing, not a gap
- * between keys. The address is what the browser's history and its sync record (a browser may keep every replaced
- * address as a visit), so it is written when the person stops, and at once whenever anything reads it or the page is
- * hidden or left (the window's blur, the focus leaving the words, visibilitychange, pagehide).
+ * How long typing stops before the document is written into the link, in milliseconds. A browser may keep every
+ * replaced address in its history and sync it, so the link is not written on each key.
  */
 const PAUSE = 15000;
 
-/** The links this page has written (a document made or changed here): its own, so its Display Link is not someone else's copy. */
+/** The links this page has written, so their Display Links are not called someone else's copy. */
 const madeHere = new Set<string>();
-/** The documents told they are copies, as digests, the newest last: a few hundred at most. */
+/** The digests of documents already told they are copies, the newest last (at most 300). */
 const COPIES_SAID = 'tinyoffice.copiesSaid';
-/** A short digest (FNV-1a, 32 bits) of what names a document: its app and when it was first written, else its link. */
+/** A short digest (FNV-1a, 32 bits) of a document's app, `created` and `by`, or of its link when it has no `created`. */
 function docDigest(app: string, head: Head, hash: string): string {
   const name = head.created ? `${app}\n${head.created}\n${head.by ?? ''}` : hash;
   let h = 0x811c9dc5;
   for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36);
 }
-/** True the first time a document is asked about, and never again (the digest is remembered). */
+/** True the first time it is asked about a digest, which it then remembers. */
 function firstTold(digest: string): boolean {
   let said: string[] = [];
   try {
@@ -154,41 +126,41 @@ export class ToShell extends LitElement {
   declare app: string | null;
   declare doc: Doc;
   declare tag: string; // the editor element's tag, once its module has arrived
-  declare unreadable: boolean; // the link holds something that cannot be read (cut short when copied, most often)
-  declare display: boolean; // shown as its pages (the Display Link), not in the editor
-  declare reading: boolean; // the Display Link shown as its words, reflowed, not its pages ("&text")
-  declare fresh: string; // a new document's name, until it is given one: "New Spreadsheet 2026-10-09 #1"
+  declare unreadable: boolean; // the link cannot be read, most often because it was cut short when copied
+  declare display: boolean; // the Display Link: pages, not the editor
+  declare reading: boolean; // the Display Link shown as its words ("&text")
+  declare fresh: string; // a new document's name until it is given one: "New Spreadsheet 2026-10-09 #1"
   declare changed: boolean; // edited since it was opened
-  declare expires: number; // when the short link this document arrived by expires, ms since the epoch; 0 when it did not
-  declare arrived: boolean; // arrived by a short link this visit, its banner not closed
-  declare sealed: string; // the sealed payload waiting for its password; '' once opened, or with none
-  declare locker: Locker | null; // the password's key while this document has one; memory only
+  declare expires: number; // when the short link it arrived by expires, ms since the epoch, or 0
+  declare arrived: boolean; // arrived by a short link, and its banner is still open
+  declare sealed: string; // the sealed payload waiting for its password, or ''
+  declare locker: Locker | null; // the password's key; kept in memory only
   declare comparing: [Side | null, Side | null] | null; // "#/compare/…": the two sides
   declare embed: boolean; // the pages alone, for another site's frame
-  declare other: Kept | null; // another version of this document kept here (the same app and name, another link)
+  declare other: Kept | null; // another version of this document in the library: the same app and name, another link
   declare newer: boolean; // the link was made by a newer Tiny Little Office
-  declare wording: boolean; // the language the link asks for is on its way: nothing is drawn until it is, so no English flashes first
-  declare copies: boolean; // the Display Link of someone else's document, told it is a copy (once a document), its line not closed
-  private envelope: Head = {}; // the envelope's keys (an empty value: taken out), put into every change
+  declare wording: boolean; // the link's language is still loading, and nothing is drawn until it arrives
+  declare copies: boolean; // show the line that says this is a copy of someone else's document
+  private envelope: Head = {}; // the envelope's keys, put into every change; an empty value removes one
   private leftAt = 0; // how many times the page has gone to another document
-  private sealRun = 0; // the newest seal and check under way: an older one finishing late is dropped
-  private presentSoon = false; // a deck's show link: presenting starts once the editor is up
-  private focusSoon = false; // just opened for editing: once drawn, the focus goes where a person starts
-  /** The reader's pages zoomed in place by a pinch: their width over the column's, 1 to 4. */
+  private sealRun = 0; // the newest seal under way, so that an older one finishing late is dropped
+  private presentSoon = false; // a deck's show link: present once the editor is up
+  private focusSoon = false; // just opened for editing: call focusFirst once drawn
+  /** The Display Link's zoom from a pinch: the pages' width over the column's, 1 to 4. */
   private viewZoom = 1;
   private unpinch = () => {};
-  private refocus = false; // the address changed under the focus: a page with no editor puts it in its column once drawn
-  private edited: Doc = ''; // what the editor was last given or gave: without the new name the link carries for it
+  private refocus = false; // the address changed while the page had the focus: focus the column if there is no editor
+  private edited: Doc = ''; // the text last given to or received from the editor, without the new name the link carries
   private offs: (() => void)[] = [];
-  private pendingView = ''; // a view asked for in the link ("text.png/…"): done once the editor is up
-  /** The payload as the link carries it, its breaks counted (kit/core/codec.ts withBreaks): what the meter and Share measure against the limit. */
+  private pendingView = ''; // a view asked for in the link ("text.png/…"), done once the editor is up
+  /** The payload's length with its breaks (withBreaks), which the meter and Share compare with the limit. */
   private payloadLength = 0;
   private kept = new Keeper(() => this.guard()); // this document's entry in the library
-  private staged: Doc | null = null; // what the editor last gave, not yet in the link (null: the link is the document)
+  private staged: Doc | null = null; // the editor's last text, not yet in the link; null when the link is up to date
   private projectTimer = 0;
-  private copied = false; // the link copied (Share, or the leaving dialog) since the last change: it lives somewhere else now
+  private copied = false; // the link was copied since the last change
   private guarded = false; // the beforeunload warning is registered
-  private leaving = ''; // where the person was going when asked: the leaving dialog's
+  private leaving = ''; // where the person was going when the leaving dialog opened
 
   constructor() {
     super();
@@ -216,7 +188,7 @@ export class ToShell extends LitElement {
   createRenderRoot() {
     return this;
   }
-  /** Done when the elements it draws are done too: what a test or a caller reads next is in the page. */
+  /** Waits for the elements it draws too. */
   protected async getUpdateComplete(): Promise<boolean> {
     const done = await super.getUpdateComplete();
     await Promise.all(['to-chrome', 'to-share', 'to-privacy[doc]'].map((s) => (this.querySelector(s) as LitElement | null)?.updateComplete));
@@ -224,7 +196,7 @@ export class ToShell extends LitElement {
   }
   connectedCallback() {
     super.connectedCallback();
-    // The page's first text (index.html, written by scripts/seo.ts): what it says, the shell now draws.
+    // The page's first text, which scripts/seo.ts writes into index.html, is replaced by the shell's.
     document.getElementById('to-first')?.remove();
     const on = <K extends string>(target: EventTarget, type: K, fn: EventListener) => {
       target.addEventListener(type, fn);
@@ -247,12 +219,11 @@ export class ToShell extends LitElement {
       () => onFlush(() => {}),
       opensDropped(this.flushLink, () => this.app ?? this.pageApp()),
     );
-    // The size of everything (kit/ui/zoom.ts), and a pinch on a touch screen sets it outside the spatial canvases (kit/ui/pinch.ts).
+    // The size of everything (kit/ui/zoom.ts). A pinch sets it outside the spatial canvases (kit/ui/pinch.ts).
     applySize();
     pinchSizes();
-    // The reader's pages (the Display Link, the embed) are a picture: two fingers zoom them in place about the fingers, as
-    // in a spatial canvas, never the size of everything (Paul, 2026-10-11: "I should be able to pinch zoom where
-    // appropriate in view modes too"). The zoom is the pages' width, one to four times the column's, kept in quarters.
+    // In the Display Link and the embed, a pinch zooms the pages in place, from one to four times the column's width
+    // in steps of a quarter.
     this.unpinch = pinchZoom(this, {
       frame: () => this.querySelector<HTMLElement>('main.to-display[data-spatial]'),
       picture: () => this.querySelector('main.to-display > .to-display-pages'),
@@ -266,20 +237,19 @@ export class ToShell extends LitElement {
         this.querySelector<HTMLElement>('main.to-display > .to-display-pages')?.style.setProperty('--to-view-zoom', String(this.viewZoom));
       },
     });
-    // The rest of Lucide joined (an icon outside the starter set): the editor is drawn again.
+    // More of Lucide has loaded (an icon outside the starter set): redraw the editor.
     const redraw = () => this.requestUpdate();
     this.offs.push(
       onLanguage(() => (this.relang(this.app), this.rename(), this.setTitle(), redraw())),
       onIcons(() => (redraw(), (this.editor as (Editor & { requestUpdate?: () => void }) | null)?.requestUpdate?.())),
       onPrivacy(() => this.guard()),
     );
-    // Every link that leaves the site asks first.
+    // Links that leave the site ask first.
     installLinkGuard();
-    // A map in a picture is drawn as it comes on the page (kit/draw/maps.ts), by the drawer the page names (main.ts).
+    // Maps in pictures are drawn as they come on screen (kit/draw/maps.ts).
     installMaps();
     installPlainCopy();
-    // A shared link's preview card's id (route.ts withoutCard) is gone from the address at once, so a link copied from
-    // here carries no stale card.
+    // Removes a preview card's id from the address, so a link copied from here does not carry it.
     const here = withoutCard(location.href, (id) => !!appOf(id));
     if (here !== location.href) history.replaceState(history.state, '', here);
     this.onHash();
@@ -305,20 +275,20 @@ export class ToShell extends LitElement {
 
   /* ---------- the link ---------- */
 
-  /** The app whose own page this is ("/text/"), if any. */
+  /** The app whose page this is ("/text/"), or another folder's name. */
   private pageApp = () => location.pathname.split('/').slice(-2)[0];
 
   private onHash = () => {
-    // The address has already moved: what was typed in the last pause went into the link when the focus left the
-    // words (a link followed, the menu opened, a key with Alt or Mod), so nothing is left to put in the old one.
+    // The address has already changed. Text typed since the last write went into the old link when the focus left the
+    // words.
     clearTimeout(this.projectTimer);
     this.staged = null;
     this.leftAt++;
     this.kept.flush();
-    // Something of the page had the focus (the way home, a link, a field): what replaces it is given the focus once drawn.
+    // If something on the page had the focus, what replaces it gets the focus once drawn.
     this.refocus = !!document.activeElement && document.activeElement !== document.body && this.contains(document.activeElement);
     unplain(this.pageApp());
-    // The language: the link's, when it names one the site has; else the one this visit chose, kept in the address.
+    // The link's language, when the site has it; else the one chosen this visit, which is put in the address.
     const asks = parseHash(location.hash).lang;
     if (asks && asks !== chosenLanguage() && languages().includes(asks)) void setLanguage(asks);
     const pending = languagePending();
@@ -329,8 +299,8 @@ export class ToShell extends LitElement {
     this.relang(!location.hash && appOf(this.pageApp()) ? this.pageApp() : null);
     this.comparing = parseCompare(location.hash);
     const { app, payload, view: asked, display, arrived, sealed, show, text, version } = parseHash(location.hash);
-    // The embed page is the pages alone, for another site's frame, and nothing else is shown there: any other view
-    // opens on the site's own page, which no frame may hold (public/_headers; a review, 2026-10-17).
+    // The embed page may be framed by any site, so it shows the pages only. Any other view opens on the site's own
+    // page, which no frame may hold (public/_headers).
     if (this.pageApp() === 'embed' && !(asked === 'embed' && payload)) return void location.replace(siteOf(location.href, (id) => !!appOf(id)) + (app ? `${app}/` : '') + location.hash);
     const view = asked === 'embed' ? '' : asked;
     this.querySelector<ToFind>('to-find')?.close();
@@ -341,9 +311,8 @@ export class ToShell extends LitElement {
     this.changed = false;
     this.copied = false;
     this.payloadLength = withBreaks(payload).length;
-    // A link made by a newer Tiny Little Office is never read here: its payload is another format, which this one's
-    // codec could read as some other document without a word (raw deflate has no checksum). It says so, sealed or not.
-    // A sealed payload cut short in a chat is said to be cut, as a plain one is, before any password is asked for.
+    // A newer version's payload is not decoded, since this codec could misread it as another document. A sealed
+    // payload that was cut short is reported before a password is asked for.
     const newer = version > LINK_VERSION;
     this.unreadable = !!payload && (newer || (sealed ? !isWholeSeal(payload) : !decodeDoc(payload)));
     this.sealed = def && sealed && !this.unreadable ? payload : '';
@@ -351,7 +320,7 @@ export class ToShell extends LitElement {
     this.doc = def ? (newer || sealed ? '' : payload ? decodeDoc(payload) : def.blank()) : '';
     this.edited = this.doc;
     this.envelope = takeHead(this.doc, ENVELOPE_KEYS)[0];
-    // An icon the starter set lacks: the rest of Lucide is fetched, and everything is drawn again when it joins (onIcons).
+    // Icons outside the starter set are fetched, and the page redraws when they arrive (onIcons).
     void ensureIcons(iconNames(this.doc));
     this.display = !!def && display && !!payload;
     this.embed = !!def && asked === 'embed' && !!payload;
@@ -365,33 +334,32 @@ export class ToShell extends LitElement {
     this.kept.adopt(hash);
     this.copies = this.display && !this.kept.id && !madeHere.has(hash) && firstTold(docDigest(def!.id, this.envelope, hash));
     this.newer = !!def && newer;
-    // Another version of this document the library holds: the newest of the same app and the same name, at another link.
+    // The newest document in the library with the same app and name at another link.
     const title = def && hash && !this.kept.id && !this.unreadable ? def.title(this.doc) : '';
     this.other = title ? (library().find((k) => k.app === def!.id && k.hash !== hash && k.title === title) ?? null) : null;
     this.setTitle();
     if (def && this.tag !== `to-${def.id}-editor`) {
       this.tag = '';
-      // The app's commands with it (kit/core/commands.ts): the shortcuts dialog and the drawer read them.
+      // The app's commands load with its editor. The shortcuts dialog and the drawer read them.
       void Promise.all([def.editor(), def.commands?.()]).then(([{ tag }, cmds]) => {
         if (cmds) register(cmds.default);
         if (this.app === def.id) this.tag = tag;
       });
-      // The formats this browser may not make (a WebM wants its encoder): asked once, the Download table drawn again.
+      // Formats this browser cannot make (WebM needs an encoder) are found once, then the Download table is redrawn.
       void formatsReady(def).then(() => this.requestUpdate());
     }
     if (this.sealed) void this.reopen(this.sealed);
     else if (def && view) void this.updateComplete.then(() => this.doView());
   };
 
-  /**
-   * The address carries the language chosen (kit/core/route.ts withLang), or none when the page follows the browser's: a
-   * link opened from here, the library or a template keeps the page's language. `app` is the page's own app when its
-   * address is empty ("/sheet/"), so the language joins a link to it and not to the home page.
-   */
-  /** A new document's name was made before the language loaded; while the page is still blank it is made again in the language. */
+  /** Names a new, still blank document again once the language has loaded. */
   private rename() {
     if (this.def && this.fresh && this.doc === this.def.blank()) this.fresh = newName(this.def);
   }
+  /**
+   * Puts the chosen language in the address, or removes it, so links opened from here keep it. `app` is the page's own
+   * app when the address is empty ("/sheet/").
+   */
   private relang(app: string | null) {
     const lang = chosenLanguage();
     const next = withLang(location.hash || (lang && app ? routeHash(app) : ''), lang);
@@ -400,19 +368,19 @@ export class ToShell extends LitElement {
 
   /* ---------- the password (the work is <to-privacy>'s) ---------- */
 
-  /** A sealed link: opened by a password already given this visit, or the unlock dialog. */
+  /** Opens a sealed link with a password given earlier this visit, or asks for it. */
   private async reopen(payload: string) {
     const r = await reopen(payload);
     if (payload !== this.sealed) return;
     if (r) this.opened(r.text, r.locker);
-    // Framed on another site (the embed view), the locked card's Unlock asks; nothing opens over the page unasked.
+    // In an embed the locked card's Unlock button asks, so nothing opens over another site's page unasked.
     else if (!this.embed) void this.askPassword();
   }
   askPassword = async () => {
     await this.updateComplete;
     await this.privacy?.askPassword();
   };
-  /** The document behind the password, open: shown, and a view asked for in the link done. */
+  /** Shows an unlocked document and does any view the link asked for. */
   private opened(text: string, locker: Locker) {
     this.sealed = '';
     this.locker = locker;
@@ -424,16 +392,16 @@ export class ToShell extends LitElement {
     this.focusSoon = !this.display && !this.pendingView;
     if (this.pendingView) void this.updateComplete.then(() => this.doView());
   }
-  /** A text with the envelope's keys put in its head: the time it was first written, stamped now if it has none. */
+  /** The text with the envelope's keys in its head. `created` is set now if it has none. */
   private envelopeOn(doc: Doc): Doc {
     if (!this.envelope.created) this.envelope = { ...this.envelope, created: isoMinute(Date.now()) };
     return withHead(doc, this.envelope);
   }
-  /** What <to-privacy> says back: the document opened, a password set or taken off. */
+  /** <to-privacy> opened the document, or set or removed its password. */
   private onUnlock = (e: CustomEvent<{ text: string; locker: Locker }>) => this.opened(e.detail.text, e.detail.locker);
   private onLock = (e: CustomEvent<Locker | null>) => (this.flushLink(), (this.locker = e.detail), this.change(this.doc));
 
-  /** A ".<ext>" link: the document shown behind, at its own link, and the file downloaded or printed (exports.ts viewAs). */
+  /** A ".<ext>" link: puts the document's own link in the address, then downloads or prints the file (exports.ts viewAs). */
   private async doView() {
     const [view, def] = [this.pendingView, this.def];
     this.pendingView = '';
@@ -442,31 +410,28 @@ export class ToShell extends LitElement {
     await viewAs(view, this.current);
   }
 
-  /** Once the editor is up, the focus goes where a person starts, or a show link starts presenting (an app with nothing to present ignores it). */
   protected updated() {
     this.guard();
     void (this.querySelector('to-chrome') as LitElement | null)?.updateComplete.then(this.drawn);
   }
-  /** What <to-chrome> drew this time is in the page. */
+  /** Runs when <to-chrome> has drawn: rests animations, and moves the focus or starts presenting. */
   private drawn = () => {
-    // The Display Link and the embed show the pages as they move; with reduced motion, each animation rests where it ends (kit/draw/motion.ts).
+    // With reduced motion, animations in the Display Link and the embed rest at their last frame
+    // (kit/draw/motion.ts).
     const shown = (this.display || this.embed) && reducedMotion() ? this.querySelector('main.to-display') : null;
     if (shown) motion(shown, true);
     const editor = this.editor as (Editor & { present?: (fromLink?: boolean) => void; updateComplete?: Promise<unknown> }) | null;
     const drawn = editor?.updateComplete ?? Promise.resolve();
-    // Not when the person has gone elsewhere meanwhile: another document, or a dialog open.
+    // Not if another document or a dialog has opened meanwhile.
     if (this.focusSoon && editor && !this.sealed) void drawn.then(() => this.editor === editor && !document.activeElement?.closest('dialog[open]') && editor.focusFirst?.());
     if (this.presentSoon && editor) void drawn.then(() => editor.present?.(true));
     if (editor) this.focusSoon = this.presentSoon = false;
-    // The home page (or a link that holds no editor) arrived from the keys: the focus goes to its column, not to nothing.
+    // A page without an editor (the home page): the focus goes to its column.
     if (this.refocus && !this.def && (!document.activeElement || document.activeElement === document.body)) this.querySelector<HTMLElement>('main.to-main')?.focus({ preventScroll: true });
     if (!this.def || editor) this.refocus = false;
   };
 
-  /**
-   * The document is now `doc`: the envelope's keys put in (a blank page, still blank, is left as it is), into
-   * the link with it, sealed first while it has a password.
-   */
+  /** Makes `doc` the document, with the envelope's keys unless it is still blank, seals it if it has a password, and writes the link. */
   private change(doc: Doc) {
     const app = this.app;
     if (!app || this.sealed) return;
@@ -488,15 +453,15 @@ export class ToShell extends LitElement {
   }
   private writeLink(app: string, payload: string) {
     madeHere.add(routeHash(app, payload));
-    // Told already, by its name rather than its link: a reload forgets madeHere, but this digest is kept under Saved.
-    // Not under a password: nothing of the document, its author and its day included, is kept but the ciphertext.
+    // After a reload `madeHere` is empty, but this digest is still stored. Not for a sealed document, since the
+    // digest would keep its author and date.
     if (!this.locker) firstTold(docDigest(app, this.envelope, routeHash(app, payload)));
     this.payloadLength = withBreaks(payload).length;
     this.keepSoon(payload);
     history.replaceState(this.state(), '', routeHash(app, payload, '', false, null, chosenLanguage()));
     this.setTitle();
   }
-  /** The editor's change: the text kept, the link left until typing pauses (one timer a burst); nothing drawn (`edited` is not reactive). */
+  /** The editor changed. The link waits for a pause in typing. `edited` is not reactive, so this draws nothing. */
   private onDocChange = (e: Event) => {
     this.edited = (e as DocChange).detail;
     this.staged = this.edited;
@@ -506,9 +471,8 @@ export class ToShell extends LitElement {
     this.guard();
   };
   /**
-   * The document as the editor last gave it, into the link now: when typing pauses, and before anything reads the link
-   * (the window's blur, the focus leaving the words, leaving the page, Share and every copy, Display, print, the exports,
-   * a short link, the keep, the password, the title). A new document takes its name with the first one (not while blank).
+   * Writes the editor's last text into the link now: after a pause in typing, and before anything reads the link
+   * (blur, leaving, Share, print, export, keep, a password). A new document gets its name with its first change.
    */
   flushLink = () => {
     clearTimeout(this.projectTimer);
@@ -518,20 +482,17 @@ export class ToShell extends LitElement {
     const def = this.def;
     this.change(def && this.fresh && doc !== def.blank() && !def.title(doc) ? def.retitle(doc, this.fresh) : doc);
   };
-  /** Leaving the page (or the shell): the link, then the library, brought up to date. */
+  /** Brings the link and then the library up to date before the page goes. */
   private onLeave = () => (this.flushLink(), this.kept.flush());
   private onVisibility = () => document.visibilityState === 'hidden' && this.onLeave();
 
   /* ---------- leaving a document that lives only in its link ---------- */
 
-  /**
-   * Private, or the browser's storage full, the document changed (or being typed) and its link not copied since: leaving it loses it. (A sealed link
-   * before its password, a Display Link and an embed cannot be changed, so they never get here.)
-   */
+  /** Whether leaving would lose the document: it has changed, its link has not been copied since, and Save in browser is off or the browser's storage is full. */
   private get onlyInLink(): boolean {
     return !!this.def && (!keeping() || this.kept.full) && (this.changed || this.staged !== null) && !this.copied;
   }
-  /** The browser's own warning on closing the tab, registered exactly while the document lives only in its link. */
+  /** Registers the browser's closing warning only while leaving would lose the document. */
   private guard() {
     const want = this.isConnected && this.onlyInLink;
     if (want === this.guarded) return;
@@ -540,14 +501,14 @@ export class ToShell extends LitElement {
     else window.removeEventListener('beforeunload', this.onUnload);
   }
   private onUnload = (e: Event) => e.preventDefault();
-  /** A link to another place in the site, followed: asked about first while the document lives only in its link. */
+  /** Asks before following a link inside the site, when leaving would lose the document. */
   private onFollow = (e: MouseEvent) => {
     const a = (e.target as Element | null)?.closest?.('a[href^="#/"]') as HTMLAnchorElement | null;
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== '_self') || !this.onlyInLink) return;
     e.preventDefault();
     void this.ask(a.getAttribute('href')!);
   };
-  /** The kit's go() (kit/core/route.ts): asked about the same way. */
+  /** The same for go() (kit/core/route.ts). */
   private onGo = (e: Event) => {
     if (!this.onlyInLink) return;
     e.preventDefault();
@@ -559,12 +520,12 @@ export class ToShell extends LitElement {
   private async ask(hash: string) {
     this.flushLink();
     this.leaving = hash;
-    // Asked from the drawer (a template chosen there): the drawer closes first, so one modal is open at a time.
+    // The drawer closes first, so only one modal is open.
     this.querySelector<ToDrawer>('to-drawer')?.close();
     await this.updateComplete;
     await this.leaveDialog?.show();
   }
-  /** The person's answer: the link copied (and only then gone), kept on this device, or neither; then where they were going. */
+  /** The leaving dialog's answer: copy the link, keep the document here, or neither, then go. A failed copy stays. */
   private async leave(how: 'copy' | 'keep' | 'go') {
     const to = this.leaving;
     if (how === 'copy' && !(await copyText(this.link))) return;
@@ -588,16 +549,16 @@ export class ToShell extends LitElement {
 
   /* ---------- the library ---------- */
 
-  /** What the tab carries in history.state: the library entry this document is. */
+  /** What the tab keeps in history.state: this document's library entry. */
   private state = this.kept.state;
-  /** Into the library, 800 ms after the last change, while the device is Saved; a document empty again (or blank) is not kept anew. */
+  /** Keeps the document in the library 800 ms after the last change, when Save in browser is on. A blank document is not kept. */
   private keepSoon(payload: string) {
     const def = this.def;
     if (!def || !keeping() || !this.doc.trim() || this.doc === def.blank() || this.edited === def.blank()) return;
-    // Under a password the library keeps the ciphertext alone: no name, no first words.
+    // With a password the library gets only the ciphertext: no name and no first words.
     this.kept.soon({ app: def.id, title: this.locker ? '' : def.title(this.doc) || firstWords(this.doc), hash: routeHash(def.id, payload) });
   }
-  /** Mod+S: kept on the device now, under Saved; else said why not. `said`: what the toast says once it is kept. */
+  /** Mod+S: keeps the document now, or says why not. `said` is the toast once kept. */
   keepNow(said = t('shell-kept-on-this-device')) {
     const def = this.def;
     if (!def) return;
@@ -605,7 +566,7 @@ export class ToShell extends LitElement {
     if (!keeping()) return void toast(t('shell-save-in-browser-is-off'));
     if (!this.doc.trim() || this.doc === def.blank()) return void toast(t('shell-nothing-to-keep-yet'));
     const inLink = parseHash(location.hash).payload;
-    // Under a password the link holds the sealed document once the seal is done: until it is, nothing is kept, never the text.
+    // With a password the link holds the document only once it is sealed. Until then nothing is kept.
     if (!inLink && this.locker) return;
     const payload = inLink || encodeDoc(this.doc);
     this.kept.soon({ app: def.id, title: this.locker ? '' : def.title(this.doc) || this.fresh || firstWords(this.doc), hash: routeHash(def.id, payload) });
@@ -615,9 +576,7 @@ export class ToShell extends LitElement {
     this.other = null;
     toast(said);
   }
-  /** The shortcuts dialog, open. */
   showKeys = () => void this.querySelector<ToDialog>('to-dialog.to-keys-dialog')?.show();
-  /** Find in this document, open (or its words chosen again). */
   showFind() {
     const find = this.querySelector<ToFind>('to-find');
     if (find && this.editor) void ((find.target = this.editor), find.show());
@@ -625,25 +584,25 @@ export class ToShell extends LitElement {
 
   private setTitle() {
     const def = this.def;
-    // A QR code the document holds of itself is drawn from its link as it now is.
+    // A QR code of the document itself is drawn from its current link.
     setSelfLink(def ? this.link : '');
     document.title = def ? `${this.outerTitle} · ${t('common-tiny-little-office')}` : t('common-tiny-little-office');
   }
-  /** What the document is called: the name it was given, a new one's name, or "Untitled presentation" (a link that came with none). */
+  /** The document's name: its title, a new document's name, or "Untitled presentation". */
   private get docTitle(): string {
     const def = this.def;
     if (def && this.sealed) return t('common-locked-document');
     return def ? def.title(this.doc) || this.fresh || t('common-untitled-noun', { noun: def.noun }) : t('common-tiny-little-office');
   }
-  /** What the world outside the page is told the document is called (the tab, history, the share sheet): nothing of a locked one. */
+  /** The name shown outside the page (the tab, history, the share sheet). A locked document's is not shown. */
   private get outerTitle(): string {
     return this.def && (this.locker || this.sealed) ? t('common-locked-document') : this.docTitle;
   }
-  /** The link to share, the editing one: the address without the short link's query or the display flag; with the language chosen. */
+  /** The link to share: without the short link's query or the display flag, with the chosen language. */
   get link(): string {
     return this.linkTo(false);
   }
-  /** The Display Link: the same document, opened as its pages to read. */
+  /** The Display Link of this document. */
   get displayLink(): string {
     return this.linkTo(true);
   }
@@ -656,7 +615,7 @@ export class ToShell extends LitElement {
   };
   private current = () => (this.flushLink(), { doc: this.doc, ctx: { def: this.def!, title: this.def!.title(this.doc) || this.fresh, link: this.link } });
 
-  /** What the page's commands act on (kit/core/keys.ts): print, the shortcuts, find, keep, share, download, the search for anything, and undo passed to the editor. */
+  /** What the page's commands act on (kit/core/keys.ts). */
   get page(): Page {
     const shell = this;
     return {
@@ -670,18 +629,18 @@ export class ToShell extends LitElement {
       search: () => void this.findAnything(),
       doc: !!this.def,
       editing: !!this.def && !this.display,
-      // Asked when needed: the drawer holds this from a draw that came before the editor it acts on was up.
+      // A getter, because the drawer may hold this object from before the editor was up.
       get editor() {
         return shell.editor;
       },
     };
   }
-  /** The page's keys (kit/core/keys.ts pageKey), answered after the words' and the app's. */
+  /** Runs after the words' and the app's keys. */
   private onKey = (e: KeyboardEvent) => pageKey(e, this.page);
 
   /**
-   * The commands in force where the person is, for the drawer's search: the words' when a <to-text> of the
-   * document has the focus (or `text`), the open app's with its editor, the page's.
+   * The commands in force, for the drawer's search: the words' when a <to-text> of the document has the focus (or
+   * `text`), then the open app's and the page's.
    */
   offers(text: ToText | null = (document.activeElement?.closest('to-text') as ToText | null) ?? null): Offer[] {
     const page = this.page;
@@ -698,21 +657,18 @@ export class ToShell extends LitElement {
     out.push(...KIT_COMMANDS.filter((c) => c !== SEARCH && live(c, page)).map((cmd) => ({ cmd, c: page as unknown })));
     return out;
   }
-  /** The drawer's search for anything, focused (Mod+K): its commands those in force where the person was. */
+  /** Mod+K: opens the drawer with its search focused. */
   async findAnything() {
     this.flushLink();
     await this.querySelector<ToDrawer>('to-drawer')?.show(true);
   }
-  /**
-   * The offers as the drawer opens (before it takes the focus): the words' while words have it, or had it until the
-   * menu button was pressed (the button takes the focus from them; the bar's palette button used to keep it).
-   */
+  /** The offers as the drawer opens. The menu button takes the focus from the words, so the words that had it until then count. */
   private offersNow = () => {
     const at = document.activeElement;
     const text = (at?.closest('to-text') as ToText | null) ?? (at?.closest('.to-burger') && this.lastText?.isConnected ? this.lastText : null);
     return this.offers(text);
   };
-  /** The document's words that last had the focus, while nothing but the menu button has had it since. */
+  /** The <to-text> that last had the focus, ignoring the menu button. */
   private lastText: ToText | null = null;
   private noteText = (e: Event) => {
     const at = e.target as Element;
@@ -720,7 +676,7 @@ export class ToShell extends LitElement {
     const text = at.closest?.('to-text') as ToText | null;
     this.lastText = text && this.editor?.contains(text) ? text : null;
   };
-  /** The open app's commands that need nothing in hand, for the drawer's This document on a phone (the bar is away while reading). */
+  /** The app's commands that need no selection, for the drawer on a phone, where the bar is hidden while reading. */
   private docCommands = (): Offer[] => {
     const editor = this.editor;
     const def = this.def;
@@ -732,29 +688,28 @@ export class ToShell extends LitElement {
 
   /* ---------- sharing (the dialog is <to-share>'s) ---------- */
 
-  /** The Share dialog, open. */
-  /** Share; or, with `rooms`, Max Link Sizes alone (the header's meter). */
+  /** Opens Share, or with `rooms` the table of link sizes (the header's meter). */
   async openShare(rooms = false) {
     this.flushLink();
-    // Drawn again first, so the dialog has <to-privacy>'s part as it is now.
+    // Redrawn first, so the dialog has the current password part.
     this.requestUpdate();
     await this.updateComplete;
     const share = this.querySelector<ToShare>('to-share');
     await (rooms ? share?.showRooms() : share?.show());
   }
-  /** Download, by its key: the drawer, its table open (the drawer's This document holds it, the header being the title). */
+  /** Opens the drawer with its Download table open. */
   private async openDownload() {
     const drawer = this.querySelector<ToDrawer>('to-drawer');
     if (!drawer?.downloads) return;
     await drawer.show();
     const row = drawer.querySelector<ToMenu>('to-menu.to-drawer-download');
-    // This document is below the search and the apps: its Download row is brought to the drawer's top, so the table opens under it.
+    // The row is low in the drawer, so it is scrolled to the top to leave room for the table.
     reveal(row, { block: 'start' });
     row?.open();
   }
-  /** This document, as a fresh plain link in a new tab (share-dialog.ts openCopy). */
+  /** Opens this document as a new plain link in a new tab. */
   copyIntoNew = () => void (this.def && !this.sealed && (this.flushLink(), openCopy(this.def, this.doc, this.docTitle, this.locker)));
-  /** The title box: the name given, in the head (and to the editor); a new document's own name is spent. */
+  /** Sets the document's name from the title box. */
   private retitle(def: AppDef, title: string) {
     this.flushLink();
     const doc = def.retitle(this.doc, title);
@@ -768,18 +723,15 @@ export class ToShell extends LitElement {
   private trust = () => trustButton(!!this.sealed, !!this.locker, () => (this.sealed ? void this.askPassword() : void this.privacy?.show()));
 
   /**
-   * The pages one under another at their paper's width (scaled down only to fit). Behind the text layer (the Display
-   * Link), hidden from a screen reader, which reads the words instead; and hidden from everyone while the words are shown.
+   * The pages, one under another, scaled down only to fit. With `behind` they follow the text layer: hidden from a
+   * screen reader, and hidden from everyone while the words are shown.
    */
   private pages = (def: AppDef, behind = false) =>
     html`<div class="to-display-pages" aria-hidden=${behind ? 'true' : nothing} ?hidden=${behind && this.reading}>${def
       .view(this.doc)
       .map((p, i) => html`<div class="to-display-page" style="--page-w:${p.w / 16}rem" aria-label=${t('common-page-n', { n: i + 1 })} role="group">${unsafeSVG(pageSvg(p))}</div>`)}</div>`;
 
-  /**
-   * The Display Link: the pages, to read or print, with Edit. The
-   * embed: the pages alone, for another site's frame, with Open in Tiny Little Office; locked, the locked card with Unlock.
-   */
+  /** The Display Link (text layer, pages, Edit), or the embed (the pages and Open in Tiny Little Office; a locked card with Unlock when sealed). */
   private renderPlain(def: AppDef) {
     const { payload, arrived } = parseHash(location.hash);
     if (this.embed) {
@@ -792,22 +744,22 @@ export class ToShell extends LitElement {
       return html`<to-chrome .plain=${{ kind: 'embed', title: this.docTitle, href: u.href, locked: !!this.sealed }} .main=${main}></to-chrome>`;
     }
     const href = routeHash(def.id, payload, '', false, this.arrived && arrived ? arrived : null, chosenLanguage());
-    // The text layer first (kit/text/text-view.ts): what a screen reader reads, and what Text shows, reflowed, in the pages' place.
+    // The text layer comes first (kit/text/text-view.ts): a screen reader reads it, and the Text button shows it.
     const root = document.documentElement;
     const words = html`<div class="to-display-text ${this.reading ? '' : 'sr-only'}" lang=${root.lang || nothing} dir=${root.dir || nothing}>${unsafeHTML(textHtml(textLayer(def, this.doc)))}</div>`;
     const main = html`${words}${this.pages(def, true)}`;
-    // A deck's reader can present it: the same link with "?show" (kit/core/route.ts), which opens the editor presenting.
+    // A deck can be presented from here: "?show" opens the editor presenting.
     const present = def.id === 'deck' && !this.sealed ? `${href}${href.includes('?') ? '&' : '?'}show` : undefined;
     return html`<to-chrome in-display .plain=${{ kind: 'display', title: this.docTitle, href, present, trust: this.trust(), copies: this.copies, reading: this.reading }} .main=${main} @to-display-text=${this.toggleReading} .expires=${this.arrived ? this.expires : 0} @to-copy-new=${this.copyIntoNew} @to-arrival-close=${() => (this.arrived = false)} @to-copies-close=${() => (this.copies = false)}></to-chrome>`;
   }
 
-  /** Text, or Pages: the words shown in the pages' place or the pages again, and the address saying which ("&text"). */
+  /** Switches between the pages and the words, and puts "&text" in the address. */
   private toggleReading = () => {
     this.reading = !this.reading;
     history.replaceState(this.state(), '', withText(location.hash, this.reading));
   };
 
-  /** The editor in the column, or the home page, the compare view, a locked or unreadable link, or Loading. */
+  /** The main column: the editor, the home page, the compare view, a locked or unreadable link, or Loading. */
   private renderMain(def: AppDef | undefined) {
     if (this.comparing) return html`<to-compare .a=${this.comparing[0]} .b=${this.comparing[1]}></to-compare>`;
     if (!def) return html`<to-home></to-home>`;
@@ -820,7 +772,7 @@ export class ToShell extends LitElement {
     return staticHtml`<${tag} class="to-editor" .value=${this.edited} @docchange=${this.onDocChange}></${tag}>`;
   }
 
-  /** Skip to the document: the first place to type or act in it, past the app's bar; else the column. */
+  /** The skip link: the first place to type or act in the document, past the app's bar, else the column. */
   private skip = () => {
     const inDoc = [...(this.editor?.querySelectorAll<HTMLElement>('to-text, [contenteditable=true], input, textarea, [tabindex="0"], svg[tabindex], button') ?? [])].find(
       (el) => !el.closest('to-bar'),

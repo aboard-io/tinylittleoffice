@@ -1,8 +1,7 @@
 /**
- * The journal on Cloudflare (backends/README.md, "The platforms"): a Durable Object a journal, which keeps the rows in
- * its own SQLite database (ctx.storage.sql, by SCHEMA's statements), its waiters in memory and its sweep as an alarm
- * set to the journal's expiry; the Worker in front routes `/j/<id>` to the object named `<id>` and answers nothing
- * else itself. The daily counts stay in D1's `brakes` table, the shortener's database, the one thing shared.
+ * The journal on Cloudflare: one Durable Object for each journal. The object keeps the rows in its own SQLite
+ * database and the held requests in memory, and its alarm deletes the journal when it expires. The Worker sends
+ * `/j/<id>` to the object named `<id>`. The daily counts are in the shortener's D1 database.
  */
 import { DurableObject } from 'cloudflare:workers';
 import { brakeKey, SITE } from '../../tinier/brake.ts';
@@ -11,7 +10,10 @@ import { handle, SCHEMA, SqlStore, waiters, type Store, type Wake } from '../../
 
 declare global {
   interface Env {
-    /** The secret the daily counts are kept under: `wrangler secret put BRAKE_KEY -c backends/cloudflare/journal/wrangler.jsonc`; backends/cloudflare/journal/.dev.vars on this machine. */
+    /**
+     * The secret for the daily counts: `wrangler secret put BRAKE_KEY -c backends/cloudflare/journal/wrangler.jsonc`,
+     * or backends/cloudflare/journal/.dev.vars for local use.
+     */
     BRAKE_KEY: string;
   }
 }
@@ -19,7 +21,7 @@ declare global {
 const CONFIG = 'backends/cloudflare/journal/wrangler.jsonc';
 const PATH = /^\/j\/([A-Za-z0-9_~-]{22})$/;
 
-/** No journal at all: what the Worker answers a path that names none with, through the handler, which asks this of nothing. */
+/** An empty store, for paths that name no journal. The handler answers those with 404. */
 const none: Store = { journal: async () => null, make: async () => false, append: async () => false, read: async () => [], touch: async () => {}, sweep: async () => {}, count: async () => 1 };
 const nobody = waiters();
 
@@ -37,12 +39,12 @@ export class JournalObject extends DurableObject<Env> {
   }
   async fetch(req: Request): Promise<Response> {
     const res = await handle(req, this.store, brakeKey(this.env.BRAKE_KEY, CONFIG, 'backends/cloudflare/journal/.dev.vars', 'npm run journal:dev'), Date.now(), this.env.SITE || SITE, this.wake);
-    // The alarm is the sweep: at the journal's expiry, wherever a request moved it.
+    // Sets the alarm to the journal's expiry, which a request may have moved.
     const row = this.ctx.storage.sql.exec('SELECT exp FROM journals').toArray()[0] as { exp: number } | undefined;
     if (row && (await this.ctx.storage.getAlarm()) !== row.exp) await this.ctx.storage.setAlarm(row.exp);
     return res;
   }
-  /** Past its time, the journal and everything of it goes; not yet, the alarm is set again. */
+  /** Deletes an expired journal, or sets the alarm again. */
   async alarm(): Promise<void> {
     const row = this.ctx.storage.sql.exec('SELECT exp FROM journals').toArray()[0] as { exp: number } | undefined;
     if (!row || row.exp <= Date.now()) await this.ctx.storage.deleteAll();

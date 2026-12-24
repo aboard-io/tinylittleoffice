@@ -1,17 +1,12 @@
 /**
- * Edits as operations on a document. Eight primitives, each pure: `apply`
- * gives a new document that shares every block the operation did not touch
- * (so a view redraws only what changed), and `invert` gives the operations
- * that take the edit back, which is what undo is. Above them, the composed
- * edits every editor shares (Enter, Backspace, a family of list items moved
- * or indented) return lists of primitives, so undo and tests see primitives
- * only.
+ * Edits as operations on a document: eight primitives and the composed edits editors share. `apply` returns a new
+ * document that shares every block the operation did not touch, so a view redraws only what changed. `invert` returns
+ * the operations that undo one. A composed edit (Enter, Backspace, moving or indenting list items) returns a list of
+ * primitives, so undo and tests handle primitives only.
  *
- * Rows, columns and cells are table-aware: formulas and the lock follow rows
- * and columns that move (table.ts), and a locked cell is left as it is unless
- * the op says `force`. An op that cannot apply (a text op on a table, a
- * column past Z) throws; a rectangle of cells wider or taller than the table
- * is clipped to it.
+ * Row, column and cell edits update formulas and the lock (table.ts), and skip locked cells unless the op has
+ * `force`. An op that cannot apply throws (a text op on a table, a column past Z). A rectangle of cells is clipped to
+ * the table.
  */
 import { attr, isAtomic, isText, normalRuns, type Attrs, type Block, type Column, type Doc, type Run, type TableBlock, type TextBlock } from './model.ts';
 import { inHead, isLocked, lockText, MAX_COLS, movedIn, movedOut, remapLock, remapRefs, stays, tableAt, type Moved } from './table.ts';
@@ -36,7 +31,7 @@ export type Op =
   /** Column `c` renamed or given another type. */
   | { op: 'col'; at: number; c: number; col: Column };
 
-/** How many characters some runs hold: an icon or a footnote mark counts one. */
+/** The length of some runs in characters. An icon or a footnote mark counts one. */
 export const runLength = (runs: Run[]): number => runs.reduce((n, r) => n + (r.ic || r.fn !== undefined ? 1 : r.t.length), 0);
 
 /** Whether a character position falls between the two halves of a surrogate pair. */
@@ -50,7 +45,7 @@ export function cutsPair(runs: Run[], at: number): boolean {
   return false;
 }
 
-/** The runs between two character positions, cut where they fall inside a run. */
+/** The runs between two character positions, cutting a run where a position falls inside it. */
 export function sliceRuns(runs: Run[], from: number, to: number): Run[] {
   const out: Run[] = [];
   let at = 0;
@@ -85,10 +80,10 @@ const table = (doc: Doc, at: number): TableBlock => {
 };
 const withBlock = (doc: Doc, at: number, b: Block): Doc => ({ head: doc.head, blocks: doc.blocks.map((x, i) => (i === at ? b : x)) });
 
-/** A table's rows after its rows or columns moved: every formula remapped. */
+/** A table's rows with every formula remapped after rows or columns moved. */
 const remapped = (rows: string[][], r: Moved, c: Moved, gone: { rows?: [number, number]; cols?: [number, number] }) => rows.map((row) => row.map((v) => remapRefs(v, r, c, gone)));
 
-/** The doc with the table at `at` replaced by `b`, and its lock (head or attr) remapped where that changes its ranges. */
+/** The doc with the table at `at` replaced by `b`, and its lock remapped, in the head or the attributes, where its ranges change. */
 function withMovedTable(doc: Doc, at: number, b: TableBlock, r: Moved, c: Moved): Doc {
   const lock = tableAt(doc, at)!.lock;
   const moved = remapLock(lock, r, c);
@@ -103,7 +98,7 @@ function withMovedTable(doc: Doc, at: number, b: TableBlock, r: Moved, c: Moved)
   text ? (kv.lock = text) : delete kv.lock;
   const a: Attrs = { ...b.a, kv };
   if (!Object.keys(kv).length) delete a.kv;
-  // The block is rebuilt without its old attributes, so a lock that was its only one goes when nothing of it is left.
+  // Rebuilt without the old attributes, so `a` goes when the lock was its only entry and nothing of the lock is left.
   const { a: _old, ...bare } = b;
   return withBlock(doc, at, { ...bare, ...(a.id || a.cls || a.kv ? { a } : {}) });
 }
@@ -116,7 +111,7 @@ const whole = (n: unknown, what: string): number => {
   if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0) throw new RangeError(`${what} is ${say(n)}, not a whole number`);
   return n;
 };
-/** A list of lists of strings (cells by rows), no row wider than a table may be. */
+/** Checks that a value is a list of rows of strings, none wider than a table may be. */
 function grid(v: unknown, what: string, most: number): string[][] {
   if (!Array.isArray(v) || v.length > most) throw new RangeError(`${what} is ${Array.isArray(v) ? `${v.length} rows, past ${most}` : say(v)}`);
   v.forEach((row, i) => {
@@ -131,12 +126,11 @@ const tableOf = (doc: Doc, at: number): TableBlock => {
 };
 
 /**
- * Whether `op` is one `apply` can do to `doc`: its kind one of the eight, every index a whole number within the
- * document, and what it puts in (blocks, runs, cells, columns, a head key and value) of the schema's shape and within
- * the kernel's bounds (json.ts checkBlock, keptHead). Throws a RangeError or a TypeError naming the fault; `apply` and
- * `invert` ask first, so an op from anyone (another's client over a shared document, a program) either does what it
- * says or changes nothing. Whether the text keeps what the ops leave is the document's question, asked once the ops
- * are applied (json.ts keptDoc), since an editor's own edit may pass through a block the text would not keep.
+ * Throws a RangeError or TypeError naming the fault unless `apply` can do `op` to `doc`: a known kind, indexes inside
+ * the document, and content that fits the schema and the kernel's bounds (json.ts checkBlock, keptHead). `apply` and
+ * `invert` call it first, so an op from another client or a program either applies or changes nothing. It does not
+ * check that the text would keep the result: an editor's edit may pass through a block the text would not keep, so
+ * json.ts keptDoc checks that once the ops are applied.
  */
 export function checkOp(doc: Doc, op: Op): void {
   if (!op || typeof op !== 'object') throw new TypeError(`an op is an object, not ${say(op)}`);
@@ -176,7 +170,7 @@ export function checkOp(doc: Doc, op: Op): void {
       tableOf(doc, whole(op.at, 'at'));
       const r = whole(op.r, 'r');
       const c = whole(op.c, 'c');
-      // The rectangle is clipped to the table as it applies (a paste past the edge writes what fits), so only what no table can hold is refused.
+      // A paste past the edge writes what fits, so this refuses only positions no table can have.
       if (r > MAX_ROWS || c >= MAX_COLS) throw new RangeError(`(${r}, ${c}) is outside any table`);
       if (op.force !== undefined && op.force !== true) throw new RangeError(`force is ${say(op.force)}`);
       grid(op.values, 'values', MAX_ROWS);
@@ -220,7 +214,7 @@ export function checkOp(doc: Doc, op: Op): void {
   }
 }
 
-/** The document with one operation applied, once checkOp has passed it. Pure: untouched blocks are the same objects. */
+/** The document with one operation applied. Pure: untouched blocks are the same objects. Throws as checkOp does. */
 export function apply(doc: Doc, op: Op): Doc {
   checkOp(doc, op);
   switch (op.op) {
@@ -290,14 +284,12 @@ export function apply(doc: Doc, op: Op): Doc {
   }
 }
 
-/** Operations applied one after another. */
+/** Applies operations one after another. */
 export const applyAll = (doc: Doc, ops: Op[]): Doc => ops.reduce(apply, doc);
 
 /**
- * The operations that undo `op` applied to `doc`: usually one. Rows or
- * columns put in or taken out are undone by putting the table block back as
- * it was (a formula that lost its reference cannot be remapped home), and
- * the header's lock with it when the table keeps its lock there.
+ * The operations that undo `op` on `doc`, usually one. For rows or columns the old table block is put back, with the
+ * head's lock if it changed, because a formula that lost its reference cannot be remapped back.
  */
 export function invert(doc: Doc, op: Op): Op[] {
   checkOp(doc, op);
@@ -333,7 +325,7 @@ export function invert(doc: Doc, op: Op): Op[] {
   }
 }
 
-/** The operations that undo a list applied in order (the inverses, last first). */
+/** The operations that undo a list applied in order: the inverses, last first. */
 export function invertAll(doc: Doc, ops: Op[]): Op[] {
   const back: Op[] = [];
   for (const op of ops) {
@@ -345,10 +337,13 @@ export function invertAll(doc: Doc, ops: Op[]): Op[] {
 
 /* ---------- composed edits ---------- */
 
-/** One splice: the blocks [from, to) replaced. */
+/** Replaces the blocks [from, to) with one splice. */
 export const replaceSpan = (_doc: Doc, from: number, to: number, blocks: Block[]): Op[] => [{ op: 'splice', at: from, n: to - from, blocks }];
 
-/** Enter: text block `at` becomes two at `offset`. A list item keeps its depth and kind (a task's new item is not done); a heading's second half is a paragraph. */
+/**
+ * Enter: splits text block `at` at `offset`. A list item keeps its depth and kind, and a task's new item is not done.
+ * A heading's second half is a paragraph.
+ */
 export function splitBlock(doc: Doc, at: number, offset: number): Op[] {
   const b = doc.blocks[at];
   if (!b || !isText(b)) return [];
@@ -364,7 +359,7 @@ export function splitBlock(doc: Doc, at: number, offset: number): Op[] {
   return [{ op: 'splice', at, n: 1, blocks: [first, second] }];
 }
 
-/** Backspace at the start of `at`: its words joined to the text block before it (`joined`). Nothing when either is not text. */
+/** Backspace at the start of `at`: joins it to the text block before (see `joined`). Empty when either is not text. */
 export function joinBlocks(doc: Doc, at: number): Op[] {
   const prev = doc.blocks[at - 1];
   const b = doc.blocks[at];
@@ -373,9 +368,8 @@ export function joinBlocks(doc: Doc, at: number): Op[] {
 }
 
 /**
- * Two blocks of words made one: the first keeps its kind and takes the second's words. A heading is one line, which is
- * all the format can write of one (`## …`), so it takes the second's first line and the second keeps the lines after
- * it, as the block it was: no line break is lost, and none is held where the text cannot say it.
+ * Joins two text blocks. The first keeps its kind and takes the second's words. A heading is one line, all the format
+ * can write, so it takes only the second's first line; the second block keeps the rest.
  */
 export function joined(first: TextBlock, second: TextBlock): TextBlock[] {
   const nl = first.k === 'h' ? lineEnd(second.runs) : -1;
@@ -386,10 +380,10 @@ export function joined(first: TextBlock, second: TextBlock): TextBlock[] {
   ];
 }
 
-/** How far in a block sits as an item: a list item's depth, a block that says `{depth=N}`, or -1 for one that nests nothing. */
+/** A block's nesting depth: a list item's `depth`, the `{depth=N}` of any other block, or -1. */
 export const depthOf = (b: Block): number => (b.k === 'li' ? b.depth : Number.isFinite(Number(attr(b, 'depth'))) && attr(b, 'depth') !== undefined ? Number(attr(b, 'depth')) : -1);
 
-/** Where item i's family ends: the first later block no deeper than it. The depths may be the caller's own (a lines app counts heading levels). */
+/** Where item i's family (the deeper items after it) ends. `depths` may be the caller's: a lines app counts heading levels. */
 export function family(doc: Doc, i: number, depths = doc.blocks.map(depthOf)): number {
   if (depths[i] < 0) return i + 1;
   let j = i + 1;
@@ -397,14 +391,14 @@ export function family(doc: Doc, i: number, depths = doc.blocks.map(depthOf)): n
   return j;
 }
 
-/** A block with its depth moved by `d`, as an item or as a block that says its depth; any other block is itself. */
+/** A block with its depth changed by `d`. A block with no depth is returned as it is. */
 function deeper(b: Block, d: number): Block {
   if (b.k === 'li') return d ? { ...b, depth: Math.max(0, b.depth + d) } : b;
   const at = attr(b, 'depth');
   return at === undefined || !d ? b : { ...b, a: { ...b.a, kv: { ...b.a?.kv, depth: String(Math.max(0, Number(at) + d)) } } };
 }
 
-/** Indent (by 1) or bring out (by -1) item i with its family; an item goes at most one deeper than the item above it, and no shallower than the margin. */
+/** Indents (1) or outdents (-1) item i with its family. An item goes at most one deeper than the item above it. Null when it cannot move. */
 export function shiftFamily(doc: Doc, i: number, by: 1 | -1, depths = doc.blocks.map(depthOf)): Op[] | null {
   if (depths[i] < 0) return null;
   if (by > 0 && (i === 0 || depths[i - 1] < 0 || depths[i] > depths[i - 1])) return null;
@@ -415,11 +409,9 @@ export function shiftFamily(doc: Doc, i: number, by: 1 | -1, depths = doc.blocks
 }
 
 /**
- * Move item i's family past the family before or after it at its level, as
- * one `move`. A lone item with no neighbour at its level steps past a block
- * that is no list item but has a depth of its own (a heading, where a lines
- * app gives its headings depths), so a line can cross from one section to
- * the next; it never steps past its own parent.
+ * Moves item i's family past the family before or after it at its level, as one `move`. A lone item with no neighbor
+ * at its level steps past a block that has a depth but is not a list item (a heading in a lines app), so a line can
+ * cross from one section to the next. It never passes its parent.
  */
 export function moveFamily(doc: Doc, i: number, by: 1 | -1, depths = doc.blocks.map(depthOf)): Op[] | null {
   const end = family(doc, i, depths);
@@ -437,10 +429,8 @@ export function moveFamily(doc: Doc, i: number, by: 1 | -1, depths = doc.blocks.
 }
 
 /**
- * Put item i's family under item `to` (as its last child), or right after
- * `to`'s family at `to`'s level: a drag of one thing onto another. Null
- * when it makes no sense (onto itself or its own child); under a block that
- * is not an item means after it.
+ * A drag: puts item i's family under item `to` as its last child, or after `to`'s family at `to`'s level. Null when
+ * `to` is inside the family. A block that is not an item has no children, so "under" it means after it.
  */
 export function placeFamily(doc: Doc, i: number, to: number, how: 'under' | 'after', depths = doc.blocks.map(depthOf)): Op[] | null {
   const end = family(doc, i, depths);
@@ -460,7 +450,7 @@ export function placeFamily(doc: Doc, i: number, to: number, how: 'under' | 'aft
   ];
 }
 
-/** Take item i away; its family comes out a level to sit where it was. */
+/** Removes item i. Its family comes out a level. */
 export function removeItem(doc: Doc, i: number, depths = doc.blocks.map(depthOf)): Op[] {
   const end = family(doc, i, depths);
   return [{ op: 'splice', at: i, n: end - i, blocks: doc.blocks.slice(i + 1, end).map((b) => deeper(b, -1)) }];

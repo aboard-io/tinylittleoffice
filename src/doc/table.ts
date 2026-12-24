@@ -1,23 +1,18 @@
 /**
- * A table block as a sheet: its typed columns, its rows of raw cells, the
- * cells a reader is to leave be (the lock) and the chart it asks for. A1
- * addressing, the lock's ranges, how formulas and the lock follow rows and
- * columns that move, and what the sheet's commands write (copy, paste,
- * fill, clear, sort) as rectangles of cells for a `cells` op. These are the
- * only places the kernel knows about A1 references.
+ * A table block as a sheet: typed columns, rows of raw cells, the lock and the chart. It holds A1 addressing, how
+ * formulas and the lock follow rows and columns that move, and what the sheet's commands write (copy, paste, fill,
+ * clear, sort). All the kernel's code for A1 references is here.
  *
- * The lock and the chart are not fields of the table block: they ride on
- * the document's header for a sheet document (its first table) and on the
- * table's own attributes anywhere else. tableAt reads them from where they
- * are; withTable writes them back there. A chart is drawn under its table
- * unless "chart-at: top" (beside the chart, wherever it is) puts it above.
+ * The lock and the chart are not fields of the table block. A sheet document (its first table) keeps them in the
+ * header; any other table keeps them in its attributes. tableAt reads them and withTable writes them back where they
+ * were. A chart is drawn under its table unless `chart-at: top` beside `chart` puts it above.
  */
 import { attr, type Attrs, type Column, type Doc, type TableBlock } from './model.ts';
 import type { Op } from './ops.ts';
 
 /** The most rows a reference may name. */
 export const ROWS = 1000;
-/** One letter a column: A to Z. */
+/** The most columns, A to Z. */
 export const MAX_COLS = 26;
 /** The columns' letters. */
 export const COL_NAMES = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
@@ -30,10 +25,10 @@ export interface Table {
   cols: Column[];
   /** The rows the block holds, each `cols.length` wide. */
   rows: string[][];
-  /** From "lock:" (head or attr): the cells a reader is to leave be. */
+  /** From "lock:" (head or attribute): the cells a reader should not change. */
   lock: Range[];
   chart: Chart;
-  /** From "chart-at: top": the chart is drawn above the table rather than under it. */
+  /** From "chart-at: top": the chart is drawn above the table. */
   above?: true;
 }
 
@@ -59,7 +54,7 @@ export const ymdString = (y: number, m: number, d: number): string => `${y}-${St
 
 /* ---------- A1 ---------- */
 
-/** "B3" as [row, column], both from 0; null for what is no cell. */
+/** "B3" as [row, column], both from 0. Null when it is not a cell. */
 export function refToRC(ref: string): [number, number] | null {
   const m = /^([A-Z])(\d+)$/.exec(ref);
   if (!m) return null;
@@ -78,7 +73,7 @@ const colOf = (letter: string) => letter.toUpperCase().charCodeAt(0) - 65;
 
 /* ---------- the lock ---------- */
 
-/** The locked ranges, read from "B6:D9, F2": each a rectangle of cells. What is no range is left out. */
+/** The locked ranges read from "B6:D9, F2". Anything that is not a range is left out. */
 export function lockedRanges(lock: string): Range[] {
   return lock
     .split(/[,\s]+/)
@@ -92,9 +87,9 @@ export function lockedRanges(lock: string): Range[] {
 }
 /** The lock as it is written: "B6:D9, F2". */
 export const lockText = (lock: Range[]): string => lock.map(rangeRef).join(', ');
-/** Whether a reader is to leave this cell be. */
+/** Whether a cell is locked. */
 export const isLocked = (lock: Range[], r: number, c: number): boolean => lock.some((g) => r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1);
-/** The lock with these cells locked (or, `on` false, with every range that touches them let go). */
+/** The lock with these cells locked or, when `on` is false, without the ranges that touch them. */
 export function withLock(lock: Range[], g: Range, on: boolean): Range[] {
   const kept = lock.filter((x) => on || x.r1 < g.r0 || x.r0 > g.r1 || x.c1 < g.c0 || x.c0 > g.c1);
   return on ? [...kept, g] : kept;
@@ -102,22 +97,22 @@ export function withLock(lock: Range[], g: Range, on: boolean): Range[] {
 
 /* ---------- rows and columns that move ---------- */
 
-/** Where a row (or column) is after some move: its new place, or null when it is gone. */
+/** Where a row or column is after a change, or null when it was taken out. */
 export type Moved = (i: number) => number | null;
-/** The move that moves nothing. */
+/** The map for rows or columns that did not change. */
 export const stays: Moved = (i) => i;
-/** Where each row (column) is once n are put in before `at`. */
+/** Where each row or column is once n are put in before `at`. */
 export const movedIn =
   (at: number, n: number): Moved =>
   (i) =>
     i >= at ? i + n : i;
-/** Where each row (column) is once `a` to `b` are taken out: null for one of those. */
+/** Where each row or column is once `a` to `b` are taken out: null for those. */
 export const movedOut =
   (a: number, b: number): Moved =>
   (i) =>
     i < a ? i : i > b ? i - (b - a + 1) : null;
 
-/** A formula as it reads after moving by (dr, dc): its references move with it. Words in quotes, and other text, are untouched. */
+/** A formula moved by (dr, dc), its references with it. Quoted words and text that is not a formula stay as they are. */
 export function shiftFormula(raw: string, dr: number, dc: number): string {
   if (!raw.startsWith('=') || (!dr && !dc)) return raw;
   return raw
@@ -135,21 +130,19 @@ export function shiftFormula(raw: string, dr: number, dc: number): string {
 }
 
 /**
- * A formula's references after rows or columns move: `rows(r)` is where
- * row r is now, `cols(c)` where column c is, null if it is gone. A range
- * keeps what is left of it (taking rows out of its middle shrinks it;
- * putting rows in its middle grows it); a reference to a row or column
- * that is gone is #REF. Words in quotes are left alone.
+ * A formula's references after rows or columns move: `rows(r)` is where row r is now, `cols(c)` where column c is,
+ * null if taken out. A range grows over rows put in inside it and shrinks over rows taken out. A reference to a row
+ * or column that was taken out becomes #REF. Quoted words stay as they are.
  */
 export function remapRefs(raw: string, rows: Moved, cols: Moved, gone: { rows?: [number, number]; cols?: [number, number] } = {}): string {
   if (!raw.startsWith('=')) return raw;
-  /** One end of a range: where its row (column) went, or the nearest still there. */
+  /** One end of a range: where its row or column went, or the nearest one left. */
   const end = (to: Moved, at: number, taken: [number, number] | undefined, first: boolean) => to(at) ?? (taken ? taken[0] - (first ? 0 : 1) : at);
   return raw
     .split(/("[^"]*")/)
     .map((part, i) => {
       if (i % 2) return part;
-      // Ranges first, set aside so their cells are not moved twice; then single cells; then the ranges back.
+      // Ranges are replaced and set aside first, so the pass over single cells does not move their ends twice.
       const ranges: string[] = [];
       const out = part
         .replace(/\b([A-Za-z])(\d{1,4}):([A-Za-z])(\d{1,4})\b/g, (_, c0: string, r0: string, c1: string, r1: string) => {
@@ -172,7 +165,7 @@ export function remapRefs(raw: string, rows: Moved, cols: Moved, gone: { rows?: 
     .join('');
 }
 
-/** The lock after rows or columns move (movedIn, movedOut): each range follows them and keeps what is left of it, and goes when nothing is. */
+/** The lock after rows or columns move (movedIn, movedOut). Each range keeps what is left of it, and is dropped when nothing is. */
 export function remapLock(lock: Range[], rows: Moved, cols: Moved = stays): Range[] {
   const kept = (a: number, b: number, to: Moved, most: number) => Array.from({ length: b - a + 1 }, (_, i) => to(a + i)).filter((x): x is number => x !== null && x < most);
   return lock.flatMap((g) => {
@@ -184,13 +177,13 @@ export function remapLock(lock: Range[], rows: Moved, cols: Moved = stays): Rang
 
 /* ---------- the table in the document ---------- */
 
-/** The first table block of a document, or -1. */
+/** The index of the document's first table block, or -1. */
 export const firstTable = (doc: Doc): number => doc.blocks.findIndex((b) => b.k === 'table');
 
-/** Whether the table at `at` keeps its lock or chart in the document's header: a sheet document's first table, with none of its own. */
+/** Whether the table at `at` keeps its lock or chart in the head: the document's first table, with no such attribute. */
 export const inHead = (doc: Doc, at: number, key: 'lock' | 'chart'): boolean => attr(doc.blocks[at], key) === undefined && firstTable(doc) === at;
 
-/** Block `at` as a table; its lock and chart from the block's attrs, else, when it is the document's first table, from the head. Null for no table. */
+/** Block `at` as a table, or null. Its lock and chart come from its attributes, or from the head for the document's first table. */
 export function tableAt(doc: Doc, at: number): Table | null {
   const b = doc.blocks[at];
   if (b?.k !== 'table') return null;
@@ -200,7 +193,7 @@ export function tableAt(doc: Doc, at: number): Table | null {
   return { cols: b.cols, rows: b.rows, lock: lockedRanges(read('lock')), chart: (CHARTS as readonly string[]).includes(chart) ? (chart as Chart) : '', ...(above ? { above: true as const } : {}) };
 }
 
-/** The doc with block `at` written from `t`: cells and columns into the block; lock and chart where they were read from. */
+/** The ops that write `t` to block `at`: cells and columns to the block, the lock and chart where they were read from. */
 export function withTable(doc: Doc, at: number, t: Table): Op[] {
   const b = doc.blocks[at];
   if (b?.k !== 'table') return [];
@@ -212,7 +205,7 @@ export function withTable(doc: Doc, at: number, t: Table): Op[] {
     ['chart-at', t.chart && t.above ? 'top' : '', 'chart'],
   ] as const) {
     if (inHead(doc, at, home)) {
-      // The chart's place is written only where it changes, so a table that never had one gains no op for it.
+      // Written only when it changes, so a table without a chart's place gains no op.
       if (key !== 'chart-at' || (doc.head[key] ?? '') !== value) ops.push({ op: 'head', key, value: value || undefined });
     } else value ? (kv[key] = value) : delete kv[key];
   }
@@ -222,7 +215,7 @@ export function withTable(doc: Doc, at: number, t: Table): Op[] {
   return [{ op: 'splice', at, n: 1, blocks: [block] }, ...ops];
 }
 
-/** How much of a table is in use: rows down to the last with something in it, columns across to the last with something, a name or a type of its own. */
+/** How much of a table is in use: rows to the last non-empty one, columns to the last with a value, a name or a set type. */
 export function usedSize(t: { cols: Column[]; rows: string[][] }): { rows: number; cols: number } {
   let rows = 0;
   let cols = 0;
@@ -237,14 +230,14 @@ export function usedSize(t: { cols: Column[]; rows: string[][] }): { rows: numbe
   return { rows, cols };
 }
 
-/** A name as a formula writes it: upper case, anything that is not a letter or a digit as "_" ("One-off gifts" is ONE_OFF_GIFTS). */
+/** A name as a formula writes it: upper case, with "_" for anything but a letter or a digit ("One-off gifts" is ONE_OFF_GIFTS). */
 export const nameKey = (s: string): string =>
   s
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, '_')
     .replace(/^_|_$/g, '');
 
-/** The cells with names: each cell of a name column names the cell to its right. The first of a name, reading down, is the one. */
+/** The named cells: each cell of a `name` column names the cell to its right. The first of a repeated name wins. */
 export function namedCells(t: { cols: Column[]; rows: string[][] }): Map<string, [number, number]> {
   const out = new Map<string, [number, number]>();
   t.cols.forEach((col, c) => {
@@ -259,7 +252,7 @@ export function namedCells(t: { cols: Column[]; rows: string[][] }): Map<string,
 
 /* ---------- rectangles of cells: what the sheet's commands write ---------- */
 
-/** A rectangle of cells to write with a `cells` op: its top left and its values. */
+/** A rectangle of cells for a `cells` op: its top left and its values. */
 export interface Cells {
   r: number;
   c: number;
@@ -268,21 +261,19 @@ export interface Cells {
 
 const cellAt = (t: { rows: string[][] }, r: number, c: number) => t.rows[r]?.[c] ?? '';
 
-/** The cells of a range as text: tabs between cells, newlines between rows. What spreadsheets put on the clipboard. */
+/** A range as text, as spreadsheets put it on the clipboard: tabs between cells, newlines between rows. */
 export function copyCells(t: { rows: string[][] }, g: Range): string {
   const rows: string[] = [];
   for (let r = g.r0; r <= g.r1; r++) rows.push(Array.from({ length: g.c1 - g.c0 + 1 }, (_, i) => cellAt(t, r, g.c0 + i)).join('\t'));
   return rows.join('\n');
 }
 
-/** The range emptied. */
+/** The range with every cell emptied. */
 export const clearCells = (g: Range): Cells => ({ r: g.r0, c: g.c0, values: Array.from({ length: g.r1 - g.r0 + 1 }, () => Array<string>(g.c1 - g.c0 + 1).fill('')) });
 
 /**
- * Tab-and-newline text pasted with its top left at (r, c), as the cells it
- * writes. `moved` shifts formulas' references (a copy within the sheet);
- * `into` repeats a single value over a whole selection. Nothing is written
- * past the table's last column or the thousandth row.
+ * Tab-and-newline text pasted at (r, c), as the cells it writes. `moved` shifts formula references, for a copy within
+ * the sheet. `into` repeats a single value over a selection. Anything past the last column or row 1000 is dropped.
  */
 export function pasteCells(t: { cols: Column[] }, r: number, c: number, text: string, moved?: { dr: number; dc: number }, into?: Range): Cells & { range: Range } {
   const rows = text
@@ -297,7 +288,7 @@ export function pasteCells(t: { cols: Column[] }, r: number, c: number, text: st
     const row: string[] = [];
     for (let x = g.c0; x <= g.c1; x++) {
       const raw = single ? rows[0][0] : (rows[y - r]?.[x - c] ?? '');
-      // Each copy of a single cell moves by its own distance from the original.
+      // Each copy of a single cell shifts by its distance from the original.
       row.push(moved ? shiftFormula(raw, moved.dr + (single ? y - r : 0), moved.dc + (single ? x - c : 0)) : raw);
     }
     values.push(row);
@@ -305,20 +296,20 @@ export function pasteCells(t: { cols: Column[] }, r: number, c: number, text: st
   return { r: g.r0, c: g.c0, values, range: g };
 }
 
-/** Words that are a number (a percentage's sign let be) as that number, else NaN: what a sort counts as a number. */
+/** A cell a sort treats as a number, percentages included, else NaN. */
 const numberIn = (s: string) => (/^[+-]?(\d+\.?\d*|\.\d+)%?$/.test(s.trim()) ? parseFloat(s) : NaN);
 
 /**
- * Two cells' words in a sort's order, low to high: numbers by their value and before words, words as a reader orders
- * them (case and accents aside, "Item 2" before "Item 10"). Neither is empty: where blanks go is the caller's. The
- * Spreadsheet's sort (sortRows) and a host's table (kit/ui/table-model.ts) order words by it.
+ * The sort order of two non-empty cells: numbers by value, before words; words as a reader orders them, ignoring case
+ * and accents, "Item 2" before "Item 10". The caller places blanks. Used by sortRows and a host's table
+ * (kit/ui/table-model.ts).
  */
 export function compareCells(x: string, y: string): number {
   const nx = numberIn(x),
     ny = numberIn(y);
   return !isNaN(nx) && !isNaN(ny) ? nx - ny : isNaN(nx) === isNaN(ny) ? (words ??= new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })).compare(x, y) : isNaN(nx) ? 1 : -1;
 }
-/** The order of words compareCells keeps, made once (`localeCompare` with options makes one a call: a sort of thousands of rows waited on it). */
+/** Made once: `localeCompare` with options builds a collator on each call, which is slow over thousands of rows. */
 let words: Intl.Collator | null = null;
 
 /** A formula's references to cells of row `from`, its own, once that row is row `to`: a cell, and a range within the row. */
@@ -359,17 +350,14 @@ export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, des
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-/** Steps that are all the same: the step, or null. */
+/** The step between numbers when it is the same throughout, else null. */
 const evenStep = (v: number[]) => (v.length >= 2 && v.every((x, k) => k === 0 || Math.abs(x - v[k - 1] - (v[1] - v[0])) < 1e-9) ? v[1] - v[0] : null);
 
 /**
- * What a run of cells goes on as, when dragged further: the k-th cell
- * (k counted from the first of the run, negative before it), or null when
- * the run is no series and is repeated instead. Numbers in even steps;
- * dates by even days, or by whole months when the day stays put (a lone
- * date goes a day at a time); words ending in a number ("Week 1", "Q1"),
- * a lone one counting up by one; month and weekday names, round the year
- * and the week, spelled as they were (full or three letters).
+ * How a run of cells continues when dragged further: the k-th cell, counted from the first and negative before it, or
+ * null when the run is not a series. Series are numbers in even steps; dates by even days, or by whole months on the
+ * same day (a lone date goes a day at a time); words ending in a number ("Week 1", "Q1"); and month and weekday
+ * names, full or three letters.
  */
 export function seriesOf(seed: string[]): ((k: number) => string) | null {
   const cells = seed.map((s) => s.trim());
@@ -434,10 +422,8 @@ export function seriesOf(seed: string[]): ((k: number) => string) | null {
 }
 
 /**
- * Drag-fill: the cells of `src` carried out to `dest` (which contains it
- * and extends one way), as the whole of `dest` to write. Formulas move
- * their references; two or more numbers in step carry on counting;
- * anything else repeats.
+ * Drag-fill: `src` extended to `dest`, which contains it and extends it one way. Returns the whole of `dest`. A
+ * series continues (seriesOf), formulas shift their references, and anything else repeats.
  */
 export function fillCells(t: { rows: string[][] }, src: Range, dest: Range): Cells {
   const values = Array.from({ length: dest.r1 - dest.r0 + 1 }, (_, y) => Array.from({ length: dest.c1 - dest.c0 + 1 }, (_, x) => cellAt(t, dest.r0 + y, dest.c0 + x)));
@@ -446,7 +432,7 @@ export function fillCells(t: { rows: string[][] }, src: Range, dest: Range): Cel
   for (let line = down ? src.c0 : src.r0; line <= (down ? src.c1 : src.r1); line++) {
     const at = (k: number): [number, number] => (down ? [src.r0 + k, line] : [line, src.c0 + k]);
     const seed = Array.from({ length: n }, (_, k) => cellAt(t, ...at(k)));
-    // A lone number is copied, as spreadsheets do; anything else that makes a series goes on as one.
+    // A lone number is copied, as spreadsheets do. Any other series continues.
     const series = n === 1 && /^[+-]?[\d,.]+$/.test(seed[0].trim()) ? null : seriesOf(seed);
     for (let k = (down ? dest.r0 : dest.c0) - (down ? src.r0 : src.c0); k <= (down ? dest.r1 : dest.c1) - (down ? src.r0 : src.c0); k++) {
       if (k >= 0 && k < n) continue;

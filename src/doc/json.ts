@@ -1,14 +1,10 @@
 /**
- * The document as JSON: the kernel's own Doc, nothing added or renamed, for a program or an agent that would rather
- * hand over structure than write TLO (Paul, 2026-10-11: "The JSON export is a good idea"). Its contract is
- * packages/doc/schema/tlo.schema.json, written from model.ts's types by scripts/schema.ts; this checks a document
- * against it with a validator of its own, as small as the schema is (objects, arrays, enums, strings, numbers,
- * booleans, a union told apart by its `k`), not a library. A program's command says what it takes in the same small
- * schema, and `checked` holds what it is handed to it (src/doc-commands.ts).
+ * The kernel's Doc as JSON, for programs that would rather hand over structure than write TLO. The contract is
+ * packages/doc/schema/tlo.schema.json, which scripts/schema.ts writes from model.ts. The validator here covers the
+ * parts of JSON Schema that file uses; `checked` applies it to a command's arguments (src/doc-commands.ts).
  *
- * docJson writes a document with its keys in a stable order, the order the types name them (`k` first), and a head's
- * and attributes' keys in the document's own order, since that order is the text's; jsonDoc reads one back and throws
- * with the path of the first thing that does not fit ("blocks[2].runs[0].t is missing").
+ * docJson writes keys in the order the types declare them, and a head's or attributes' keys in the document's order.
+ * jsonDoc reads one back, or throws with the path of the first fault ("blocks[2].runs[0].t is missing").
  */
 import SCHEMA from '../../packages/doc/schema/tlo.schema.json' with { type: 'json' };
 import type { Block, Column, Doc, Run } from './model.ts';
@@ -19,7 +15,7 @@ interface Schema {
   type?: 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean';
   properties?: Record<string, Schema>;
   required?: string[];
-  /** The other fields: none, what each must be, or (absent, as JSON Schema has it) anything. */
+  /** Other fields: none allowed (false), what each must be, or anything when absent. */
   additionalProperties?: false | Schema;
   items?: Schema;
   enum?: unknown[];
@@ -32,7 +28,7 @@ type Defs = Record<string, Schema>;
 const ROOT = SCHEMA as unknown as Schema & { $defs: Defs };
 const DEFS = ROOT.$defs;
 
-/** A value as a refusal says it: a long string by its start, and a thing of many by its kind. */
+/** A value as an error message shows it: a long string by its start, an object or list by its kind. */
 const say = (v: unknown) => {
   if (typeof v === 'string') return JSON.stringify(v.length > 60 ? `${v.slice(0, 60)}…` : v);
   return v === undefined ? 'missing' : v === null ? 'null' : Array.isArray(v) ? 'a list' : typeof v === 'object' ? 'an object' : String(v);
@@ -40,14 +36,15 @@ const say = (v: unknown) => {
 const at = (path: string) => path || 'the document';
 const kind = (v: unknown) => (Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v);
 
-/** A fault, with the schema it is a fault against (what `checked` makes its example from). */
+/** An error carrying the schema that was not met; `checked` makes its example from that schema. */
 const misfit = (message: string, schema: Schema) => Object.assign(new Error(message), { schema });
 
-/** The value as the schema has it (its keys in the schema's order, nothing undefined), or a throw naming the path where it does not fit; `defs`, what its $refs name. */
+/** The value with its keys in the schema's order and nothing undefined. Throws with the path where it does not fit. `defs` holds the $refs. */
 function fit(s: Schema, v: unknown, path: string, defs = DEFS): unknown {
   if (s.$ref) return fit(defs[s.$ref.replace('#/$defs/', '')], v, path, defs);
   if (s.oneOf) {
-    // A union of objects is told apart by the field every branch fixes (a block's `k`): the one that matches is checked whole.
+    // Branches of a union are told apart by the field each one fixes (a block's `k`). Only the matching branch is
+    // checked.
     const key = Object.keys(s.oneOf[0].properties ?? {}).find((k) => s.oneOf!.every((b) => b.properties?.[k]?.const !== undefined));
     const o = (kind(v) === 'object' ? v : {}) as Record<string, unknown>;
     const match = key ? s.oneOf.filter((b) => o[key] === b.properties![key].const) : [];
@@ -78,7 +75,7 @@ function fit(s: Schema, v: unknown, path: string, defs = DEFS): unknown {
   return out;
 }
 
-/** The least a schema takes: its own example, or one of each thing it must have. */
+/** The least a schema accepts: its example, or one of each required field. */
 function sample(s: Schema, defs: Defs): unknown {
   if (s.$ref) return sample(defs[s.$ref.replace('#/$defs/', '')], defs);
   if (s.examples) return s.examples[0];
@@ -91,9 +88,8 @@ function sample(s: Schema, defs: Defs): unknown {
 }
 
 /**
- * What a program was handed (its arguments, called `path`), held to the schema that says what it takes, an object with
- * the $defs it names: the value, or a throw a model can act on, with the path of the first fault, what belongs there
- * and an example of it, made from the schema.
+ * Checks a program's arguments (called `path` in messages) against an object schema with its $defs. Returns the
+ * value, or throws a message a model can act on: the path of the first fault, what belongs there, and an example.
  */
 export function checked(schema: Record<string, unknown>, v: unknown, path: string): unknown {
   const defs = (schema.$defs ?? {}) as Defs;
@@ -104,27 +100,33 @@ export function checked(schema: Record<string, unknown>, v: unknown, path: strin
   }
 }
 
-/** A block, some runs or a column as the schema has them, or a throw naming the fault: what the kernel asks of an op's content (ops.ts checkOp). */
+/** A block, some runs or a column checked against the schema. ops.ts checkOp calls these on what an op puts in. */
 const fitBlock = (v: unknown, path: string): Block => fit(DEFS.Block, v, path) as Block;
 export const fitRuns = (v: unknown, path: string): Run[] => fit({ type: 'array', items: { $ref: '#/$defs/Run' } }, v, path) as Run[];
 export const fitColumn = (v: unknown, path: string): Column => fit(DEFS.Column, v, path) as Column;
 
 /* ---------- what the text keeps ---------- */
 
-/** The deepest a list item may nest and the most rows a table may hold: bounds on what one block can ask of the writer, not an app's own limits (the Spreadsheet's ROWS). A table has one column to MAX_COLS (table.ts). */
+/**
+ * The deepest a list item may nest and the most rows a table may hold. They bound the work one block can cause; an
+ * app may have lower limits (ROWS in table.ts). The most columns is MAX_COLS (table.ts).
+ */
 export const MAX_DEPTH = 64;
 export const MAX_ROWS = 100_000;
 const MAX_COLS = 26;
 const KEY = /^[a-z0-9_-]+$/;
 
-/** A block of the schema's shape and within the bounds above, or a throw naming the fault: what an op may put in (ops.ts checkOp). */
+/** Throws unless a block fits the schema and the bounds above. ops.ts checkOp calls it on the blocks an op puts in. */
 export function checkBlock(b: Block, what: string): void {
   fitBlock(b, what);
   if (b.k === 'li' && !(Number.isInteger(b.depth) && b.depth >= 0 && b.depth <= MAX_DEPTH)) throw new RangeError(`${what}.depth is ${b.depth}, not a whole number up to ${MAX_DEPTH}`);
   if (b.k === 'table' && (b.cols.length < 1 || b.cols.length > MAX_COLS || b.rows.length > MAX_ROWS)) throw new RangeError(`${what} is a table of ${b.cols.length} columns and ${b.rows.length} rows`);
 }
 
-/** A head key and its value as the header keeps them, or a throw: lower-case letters, digits, "-" and "_" (as the reader reads a key), never "__proto__"; a string the header reads back as given. */
+/**
+ * Throws unless the header would keep this key and value: a key of lower-case letters, digits, "-" and "_", not
+ * "__proto__", and a string that reads back the same.
+ */
 export function keptHead(key: unknown, value: unknown): void {
   if (typeof key !== 'string' || !KEY.test(key) || key === '__proto__') throw new RangeError(`${say(key)} is no head key`);
   if (value === undefined) return;
@@ -134,23 +136,22 @@ export function keptHead(key: unknown, value: unknown): void {
 }
 
 /**
- * A document as the text keeps it: written, read back and written the same, or a throw. The writer escapes what it
- * can; what it cannot keep (a heading of two lines, a fence named with a space, a list item deeper than the one
- * before it leads to) reads back as something else, and a replica holding it would part from one that read the text.
- * (What the writer changes and the reader keeps so, a quote in an attribute made an apostrophe, a cell's "<br>" made a
- * line break, writes the same from either, and is let be.) An editor's own edit may pass through such a block and settle
- * it before the edit is whole (kit/text/textops.ts), so this is asked of a document, not of an op: of a remote entry's
- * ops once applied (kit/core/element.ts applyRemote), and of a document from JSON (jsonDoc).
+ * Throws unless a document's text reads back and writes the same. Some documents cannot be written: a heading of two
+ * lines, a fence name with a space, a list item too deep for the one before it. A replica holding one would differ
+ * from a replica that read the text. (Differences the reader keeps, such as a quote in an attribute written as an
+ * apostrophe, write the same from either and pass.) An editor's edit may go through such a state before it settles
+ * (kit/text/textops.ts), so this checks a document, not an op: after a remote entry's ops (kit/core/element.ts
+ * applyRemote) and for JSON (jsonDoc).
  */
 export function keptDoc(doc: Doc): void {
   const text = write(doc);
   if (write(parse(text)) !== text) throw new RangeError('the document does not read back as it is written');
 }
 
-/** A document as JSON: stable key order, two-space indent, a line's end at the end. */
+/** A document as JSON: stable key order, two-space indent, a newline at the end. */
 export const docJson = (doc: Doc): string => JSON.stringify(fit(ROOT, doc, ''), null, 2) + '\n';
 
-/** JSON as a document; throws when it is not JSON, or not a document, naming the path of the fault. */
+/** JSON as a document. Throws with the path of the fault when it is not JSON or not a document. */
 export function jsonDoc(json: string): Doc {
   let v: unknown;
   try {
@@ -164,8 +165,8 @@ export function jsonDoc(json: string): Doc {
   } catch (e) {
     throw new Error(`Not a Tiny Little Office document: ${(e as Error).message}`);
   }
-  // The schema says the shape; the text says the rest (a list's depth, a table's width, a head key's letters): each
-  // block and head field as the text keeps it, then the document whole, since a list's depths are read together.
+  // The schema checks the shape. The text checks the rest, each block and head field first, then the whole document,
+  // since a list item's depth depends on the item before it.
   try {
     for (const [k, v] of Object.entries(doc.head)) keptHead(k, v);
     doc.blocks.forEach((b, i) => checkBlock(b, `blocks[${i}]`));

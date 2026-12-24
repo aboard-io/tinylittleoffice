@@ -1,14 +1,13 @@
 /**
- * The shortener's rows in one SQLite file, by node's own SQLite (node:sqlite, no package): the few calls of D1's that
- * backends/tinier/d1.ts makes (its SQL interface), so the self-hosted process keeps its links, cards and daily counts with the
- * very statements the Workers run on Cloudflare. The tables are backends/tinier/migrations/, applied in order on start; each
- * is safe on a database that has its tables already (0001_links.sql says why), so a restart applies them again.
+ * The stores' SQL interface (backends/tinier/d1.ts) over node:sqlite, so the self-hosted process runs the same
+ * statements as the Workers. The tables come from backends/tinier/migrations/, applied in order at every start; each
+ * is safe to repeat.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { sqliteAs, type SQL } from '../tinier/d1.ts';
 
-/** A node:sqlite database as the stores' SQL; a statement is prepared once and kept. */
+/** A node:sqlite database as the stores' SQL. Prepared statements are reused. */
 export function sqlite(db: DatabaseSync): SQL {
   const kept = new Map<string, ReturnType<DatabaseSync['prepare']>>();
   const statement = (query: string) => kept.get(query) ?? kept.set(query, db.prepare(query)).get(query)!;
@@ -21,7 +20,7 @@ export function sqlite(db: DatabaseSync): SQL {
         db.exec('COMMIT');
         return done;
       } catch (e) {
-        // Some errors (a full disk) have rolled it back already.
+        // Some errors (a full disk) have already rolled it back.
         if (db.isTransaction) db.exec('ROLLBACK');
         throw e;
       }
@@ -29,10 +28,10 @@ export function sqlite(db: DatabaseSync): SQL {
   );
 }
 
-/** backends/tinier/migrations/, in the order `wrangler d1 migrations apply` takes them (by name: NNNN_name.sql). */
+/** The migrations, applied by name as `wrangler d1 migrations apply` does. */
 export const MIGRATIONS = new URL('../tinier/migrations/', import.meta.url);
 
-/** Every migration, in order, on `db`; the database back. */
+/** Applies every migration, in order, and returns the database. */
 export function migrate(db: DatabaseSync): DatabaseSync {
   for (const f of readdirSync(MIGRATIONS).sort()) db.exec(readFileSync(new URL(f, MIGRATIONS), 'utf8'));
   return db;

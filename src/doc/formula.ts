@@ -1,24 +1,18 @@
 /**
- * The formula engine, over a table block. A cell starting with "=" is a
- * formula: + - * / ^ %, comparisons (= <> < > <= >=, giving 1 or 0),
- * parentheses, unary minus, cell references (A1), ranges (A1:A5), "words"
- * and the functions in FUNCTIONS: enough for a small business model. A
- * cell can have a name: a column typed `name` names, with each of its
- * cells, the cell to its right, and a formula may say `=visitors *
- * signup_rate` (a space in a name is written "_"; case does not matter).
+ * The formula engine, over any table block of any document, so a table in a text or on a slide works as in a sheet. A
+ * cell starting with "=" is a formula: + - * / ^ %, comparisons (= <> < > <= >=, giving 1 or 0), parentheses, unary
+ * minus, cells (A1), ranges (A1:A5), "words" and the functions in FUNCTIONS. A column typed `name` names, with each
+ * of its cells, the cell to its right: `=visitors * signup_rate`. A space in a name is written "_" and case is
+ * ignored.
  *
- * Dates are numbers: days counted the way spreadsheets count them (1900
- * system), so a date minus a date is a number of days and a date plus 30 is
- * the date a month on. A date column shows such numbers as dates.
- *
- * Because `evaluate` takes any document and block index, a table inside a
- * text or on a slide is worked out in place, as a sheet's is.
+ * Dates are day numbers in the spreadsheet 1900 system, so subtracting two gives days and adding 30 gives a later
+ * date. A date column shows them as dates.
  */
 import type { ColType, Doc } from './model.ts';
 import { writeInline } from './tlo.ts';
 import { dayToYmd, firstTable, namedCells, refToRC, tableAt, ymdString, ymdToDay, type Table } from './table.ts';
 
-/** Every function the engine knows: name, example arguments, what it does. */
+/** Every function: its name, example arguments, and what it does. */
 export const FUNCTIONS: [string, string, string][] = [
   ['SUM', 'A1:A5', 'Add up'],
   ['AVG', 'A1:A5', 'Average'],
@@ -56,7 +50,7 @@ export const FUNCTIONS: [string, string, string][] = [
   ['WEEKDAY', 'A1', 'Day of the week, 1 = Sunday'],
 ];
 
-/** What a column of a sheet may hold: how its cells are read when typed, and shown. */
+/** The types a sheet's column may have, which decide how its cells are read and shown. */
 export const COLUMN_TYPES: { id: ColType; name: string; hint: string }[] = [
   { id: 'text', name: 'Text', hint: 'Shown as typed' },
   { id: 'number', name: 'Number', hint: '1,234.5' },
@@ -72,10 +66,10 @@ export const COLUMN_TYPES: { id: ColType; name: string; hint: string }[] = [
 
 /** Days from the spreadsheet epoch (30 December 1899) to 1 January 1970. */
 const EPOCH_SERIAL = 25569;
-/** A civil date as a spreadsheet's day number. */
+/** A civil date as a spreadsheet day number. */
 export const dateToSerial = (y: number, m: number, d: number): number => ymdToDay(y, m, d) + EPOCH_SERIAL;
 const serialToDate = (serial: number) => dayToYmd(Math.floor(serial) - EPOCH_SERIAL);
-/** Today as a spreadsheet's day number. */
+/** Today as a spreadsheet day number. */
 export const todaySerial = (): number => {
   const n = new Date();
   return dateToSerial(n.getFullYear(), n.getMonth() + 1, n.getDate());
@@ -86,9 +80,9 @@ export const serialToIso = (serial: number): string => {
   return ymdString(y, m, d);
 };
 
-/** What a cell works out to: a number, words (or an error code starting with #), or nothing. */
+/** A cell's value: a number, words, an error code starting with #, or null when empty. */
 export type CellValue = number | string | null;
-/** A table worked out: a value for every cell of every row, and where each name points. */
+/** An evaluated table: a value for each cell of each row, and the cell each name points to. */
 export interface Evaluated {
   values: CellValue[][];
   named: Map<string, [number, number]>;
@@ -164,7 +158,7 @@ function tokenize(src: string): Tok[] {
           toks.push({ t: 'range', v: [word, r[1].toUpperCase()] });
         } else toks.push({ t: 'ref', v: word });
       } else if (/^\s*\(/.test(src.slice(i))) toks.push({ t: 'fn', v: word });
-      // A word that is no cell and calls nothing is a name: a cell named by the one to its left.
+      // A word that is not a cell or a function call is a name.
       else toks.push({ t: 'name', v: word });
       continue;
     }
@@ -240,7 +234,7 @@ function parseFormula(toks: Tok[]): Node {
     }
     return a;
   }
-  /** Operands of `operand` joined by any of `ops`, taken left to right. */
+  /** Operands of `operand` joined by any of `ops`, left to right. */
   function leftToRight(operand: () => Node, ops: string[]): Node {
     let a = operand();
     while (ops.some(isOp)) {
@@ -274,16 +268,14 @@ function rangeCells(a: string, b: string): [number, number][] {
   return out;
 }
 
-/** A currency before an amount (its sign kept, before or after it) and after one: a code or a short symbol. */
+/** A currency code or short symbol before an amount (the sign may come first), and one after it. */
 const MONEY_BEFORE = /^([+-]?)\s*(?:[a-z]{3}|[^\d\s.+-]{1,3})\s*(?=[+-]?\.?\d)/i;
 const MONEY_AFTER = /(?<=[\d.])\s*(?:[a-z]{3}|[^\d\s.+-]{1,3})$/i;
 
 /**
- * A cell as typed, read as its column's type: a number, a date's day number, a check's 1 or 0, or the words themselves.
- * Empty is null. An apostrophe before words that would otherwise read as something else (a formula, a number, a date)
- * keeps them words, the apostrophe not among them, as in Excel and Sheets (asWords); before words that read as
- * themselves it is theirs ("'Tis"). A rich column's words are inline Markdown, whose own escape is a backslash, and
- * are words whatever they say: its cell is never read as a number or a date.
+ * A cell as typed, read by its column's type: a number, a date's day number, 1 or 0 for a check, or words. Empty is
+ * null. An apostrophe before words that would read as a formula, number or date keeps them words and is dropped, as
+ * in Excel and Sheets (asWords). Before other words it stays ("'Tis"). A rich column's cell is always words.
  */
 export function parseLiteral(raw: string, type: string = 'text', today = todaySerial): CellValue {
   if (raw.startsWith("'") && type !== 'rich') {
@@ -292,11 +284,11 @@ export function parseLiteral(raw: string, type: string = 'text', today = todaySe
   }
   const s = raw.trim();
   if (s === '') return null;
-  // A rich column's cell is words, drawn as its Markdown says them: never a number or a date ("007" is 007).
+  // A rich cell is Markdown, so "007" stays "007".
   if (type === 'rich') return raw;
   if (type === 'check') return /^(x|y|yes|true|1|done|☑|✓|✔)$/i.test(s) ? 1 : 0;
   if (type === 'date') {
-    // A date as written: 2027-03-01, or 3/1/2027, or "today".
+    // Dates are written 2027-03-01, 3/1/2027 or "today".
     const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
     if (iso) return dateToSerial(+iso[1], +iso[2], +iso[3]);
     const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
@@ -307,18 +299,16 @@ export function parseLiteral(raw: string, type: string = 'text', today = todaySe
   const plain = s.replace(/^([+-]?)\$/, '$1').replace(/(\d),(?=\d{3})/g, '$1');
   const pct = /^([+-]?(?:\d+\.?\d*|\.\d+))%$/.exec(plain);
   if (pct && type !== 'text') return parseFloat(pct[1]) / 100;
-  // In a money column a currency may stand before the amount or after it, a symbol or a code: "£1,200", "1200 GBP".
+  // A money column accepts a currency before or after the amount: "£1,200", "1200 GBP".
   const n = type === 'money' ? plain.replace(MONEY_BEFORE, '$1').replace(MONEY_AFTER, '') : plain;
   if (/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(n) && (n === s || type === 'money' || type === 'number' || type === 'percent')) return type === 'percent' ? parseFloat(n) / 100 : parseFloat(n);
   return raw;
 }
 
 /**
- * Words written as a cell of a column of `type` that reads back as those words whatever they start with (docs/kernel.md
- * §5, Words that look like something else). In a rich column, as inline Markdown (writeInline) with a backslash before
- * a "=" at their start, the inline form's own escape ("\=SUM(1)"), its cell being words already ("007"); in any other, as they are where they read as
- * themselves already, else with an apostrophe before them ("'=SUM(1)", "'007"), which parseLiteral reads past. Words of
- * nothing but spaces are an empty cell, as they are.
+ * Words written so a cell of type `type` reads them back as words (docs/kernel.md §5). An apostrophe goes in front
+ * where they would read as something else ("'=SUM(1)", "'007"). A rich column takes inline Markdown (writeInline)
+ * with a leading "=" escaped ("\=SUM(1)"). Words that are only spaces give an empty cell.
  */
 export function asWords(words: string, type: string = 'text'): string {
   if (!words.trim()) return words;
@@ -329,7 +319,7 @@ export function asWords(words: string, type: string = 'text'): string {
   return words.startsWith('=') || parseLiteral(words, type) !== words ? `'${words}` : words;
 }
 
-/** Every cell of a table worked out, as `today`'s date has it. A cell past the rows is null. */
+/** Works out every cell of a table, with `today` as the date. A cell past the rows is null. */
 export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
   const cache = new Map<string, CellValue>();
   const visiting = new Set<string>();
@@ -427,7 +417,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
           case 'DAYS':
             return Math.floor(arg(0)) - Math.floor(arg(1));
           case 'EDATE': {
-            // The same day some months on; a day the month lacks becomes its last (31 Jan + 1 = 28 Feb).
+            // A day the month lacks becomes its last (31 Jan + 1 month is 28 Feb).
             const { y, m, d } = serialToDate(arg(0));
             const first = new Date(Date.UTC(y, m - 1 + Math.trunc(arg(1)), 1));
             const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
@@ -443,7 +433,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
             return a <= b ? count : -count;
           }
           case 'IF':
-            // Only the chosen branch is worked out, so the other may be an error.
+            // Only the chosen branch is evaluated, so the other may be an error.
             return arg(0) !== 0 ? (n.args[1] ? evalNode(n.args[1]) : 1) : n.args[2] ? evalNode(n.args[2]) : 0;
           case 'AND':
             return xs().every((x) => x !== 0) ? 1 : 0;
@@ -465,7 +455,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
             return (n.fn === 'ROUNDUP' ? Math.sign(v) * Math.ceil(Math.abs(v) - 1e-9) : Math.trunc(v + Math.sign(v) * 1e-9)) / f;
           }
           case 'NPV': {
-            // Excel's convention: the first cash flow is one period away.
+            // As in Excel, the first cash flow is one period away.
             const [rate, ...flows] = xs();
             return flows.reduce((s, x, i) => s + x / Math.pow(1 + rate, i + 1), 0);
           }
@@ -473,7 +463,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
             const flows = xs();
             if (!flows.some((x) => x > 0) || !flows.some((x) => x < 0)) throw new FormulaError('#NUM');
             const npv = (rate: number) => flows.reduce((s, x, i) => s + x / Math.pow(1 + rate, i), 0);
-            // Bisection: slower than Newton's method but it cannot run away.
+            // Bisection is slower than Newton's method but cannot diverge.
             let lo = -0.99;
             let hi = 10;
             if (npv(lo) * npv(hi) > 0) throw new FormulaError('#NUM');
@@ -506,7 +496,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
           case 'SUMIF':
           case 'COUNTIF': {
             // With no cells named to add up, SUMIF adds up the ones it tests.
-            // Only the cells whose test passes are worked out, so a total of inflows may sit among the flows it sums.
+            // Only cells whose test passes are evaluated, so a total of inflows may sit among the flows it sums.
             const [range, test, sums] = n.args;
             if (range?.k !== 'range' || !test || (n.fn === 'SUMIF' && sums && sums.k !== 'range')) throw new FormulaError('#VALUE');
             const want = evalNode(test);
@@ -575,10 +565,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
   return { values: t.rows.map((row, r) => row.map((_, c) => cell(r, c))), named };
 }
 
-/**
- * What a formula reads, as written: the cells its references, ranges and names point at (row, column), the
- * functions it calls that the engine does not know, and the names no cell has. Nothing for one that cannot be read.
- */
+/** What a formula reads: the cells it points at (row, column), and the functions and names that do not exist. Empty for a formula that cannot be parsed. */
 export function formulaReads(raw: string, named: Map<string, [number, number]>): { cells: [number, number][]; unknown: string[] } {
   const cells: [number, number][] = [];
   const unknown: string[] = [];
@@ -586,7 +573,7 @@ export function formulaReads(raw: string, named: Map<string, [number, number]>):
   try {
     toks = tokenize(raw.replace(/^=/, ''));
   } catch {
-    // Unreadable: it reads nothing.
+    // A formula that cannot be parsed reads nothing.
   }
   for (const tok of toks) {
     if (tok.t === 'ref') cells.push(...(refToRC(tok.v) ? [refToRC(tok.v)!] : []));
@@ -597,13 +584,13 @@ export function formulaReads(raw: string, named: Map<string, [number, number]>):
   return { cells, unknown };
 }
 
-/** The table at block `at` (the document's first, unless said) worked out; null where there is no table. */
+/** Evaluates the table at block `at`, by default the document's first. Null where there is no table. */
 export function evaluate(doc: Doc, at = firstTable(doc), today = todaySerial()): Evaluated | null {
   const t = tableAt(doc, at);
   return t && evaluateTable(t, today);
 }
 
-/** A worked-out value as words: numbers rounded to what is worth showing, errors as they are, nothing for an empty cell. */
+/** A value as words: numbers rounded for display, errors as they are, '' for an empty cell. */
 export function formatValue(v: CellValue): string {
   if (v === null) return '';
   if (typeof v === 'number') {
@@ -614,20 +601,20 @@ export function formatValue(v: CellValue): string {
 }
 
 /**
- * An amount of money as a column shows it: two decimals and commas, after the currency's symbol ("$" where none is
- * named); a code ("GBP") as the browser writes that currency for its reader (Intl.NumberFormat).
+ * An amount as a money column shows it: two decimals and commas, after the currency's symbol ("$" by default). A code
+ * ("GBP") is formatted by Intl.NumberFormat for the reader's locale.
  */
 export function formatMoney(v: number, currency = '$'): string {
   if (/^[A-Z]{3}$/.test(currency))
     try {
       return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(v);
     } catch {
-      // Not a currency the browser knows: written as a symbol.
+      // Not a currency the browser knows, so it is written as a symbol.
     }
   return (v < 0 ? '-' : '') + currency + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** A value as its column shows it: a date, money (in its currency), a percentage, a number with its commas, a check box. */
+/** A value as its column shows it: a date, money, a percentage, a number with commas, or a check box. */
 export function formatCell(v: CellValue, type: string = 'text', currency?: string): string {
   if (typeof v !== 'number' || !isFinite(v)) return type === 'check' && v === null ? '' : formatValue(v);
   const tidy = (n: number, digits: number) => n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 6) });

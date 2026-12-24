@@ -1,10 +1,6 @@
 /**
- * A release's notes, from the build's own /version.json (.github/workflows/deploy.yml, its release job): the tag and the
- * commit, the commit's date, the Content-Security-Policy's script hashes (the only inline code the site
- * will run), and how to check the release and a running site against it.
- *
- * The tag's own message (an annotated tag: what the release carries, and who it thanks; Paul, 2026-10-14, after
- * Patrick Weaver's #2: "add him to release notes") comes first, when the tag has one.
+ * Prints a release's notes from dist/version.json (.github/workflows/deploy.yml): the tag's own message, the commit
+ * and its date, the policy's script hashes, and how to check the release and a running site.
  *
  *   node scripts/release-notes.ts [archive name]   the notes for dist/, on stdout
  */
@@ -35,7 +31,7 @@ export function releaseNotes(v: Version, archive = 'dist.tar.gz', note = ''): st
   ].join('\n');
 }
 
-/** An annotated tag's message, as git holds it; '' for a lightweight tag, no tag, or no git. */
+/** An annotated tag's message, or '' when there is none. */
 function tagMessage(tag: string): string {
   if (!tag) return '';
   try {

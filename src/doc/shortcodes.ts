@@ -1,13 +1,11 @@
 /**
- * Emoji shortcodes, as Slack and GitHub write them (`:raising_hand:`, `:tada:`, `:white_check_mark:`), and the CLDR
- * names of the common ones written the same way (`:thumbs_up:`, `:party_popper:`): what a model or a person pasting
- * from chat writes for an emoji. The reader takes each as the emoji itself, words like any other (docs/tlo.md, Words
- * are inline Markdown), so every view and export draws it as it draws words; the writer writes the emoji.
+ * Emoji shortcodes as Slack and GitHub write them (`:raising_hand:`, `:tada:`), and the CLDR names of common ones in
+ * the same form (`:thumbs_up:`). Models and chat text use them. The reader turns each into the emoji (docs/tlo.md,
+ * Words are inline Markdown) and the writer writes the emoji.
  *
- * An icon's name always wins: no name here is a Lucide icon's (test/doc/shortcodes.test.ts holds every one to the
- * whole of Lucide), so `:rocket:`, `:star:` and `:x:` stay icons. Each emoji is one of Unicode's
- * (src/kit/draw/emoji-data.ts). The table is small on purpose, the core carries it to every page: the common ones, not
- * every CLDR name (the picker and the ":" list offer the rest by name).
+ * An icon's name wins, so no name here may be a Lucide icon's (test/doc/shortcodes.test.ts checks). Each emoji is in
+ * src/kit/draw/emoji-data.ts. Every page loads this table, so keep it to common ones; the picker and the ":" list
+ * offer the rest by name.
  */
 export const SHORTCODES: Readonly<Record<string, string>> = {
   // Hands and people
@@ -152,5 +150,5 @@ export const SHORTCODES: Readonly<Record<string, string>> = {
   seedling: '🌱',
 };
 
-/** The emoji a shortcode names, or undefined for a name that is none (an own key alone: `:constructor:` names nothing). */
+/** The emoji a shortcode names, or undefined. Own keys only, so `:constructor:` names nothing. */
 export const shortcodeEmoji = (name: string): string | undefined => (Object.hasOwn(SHORTCODES, name) ? SHORTCODES[name] : undefined);

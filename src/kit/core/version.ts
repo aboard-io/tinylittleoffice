@@ -1,10 +1,7 @@
 /**
- * Which build this is: /version.json, written by the build (scripts/version.ts) and read lazily by About,
- * which says "Running commit abc1234" with a link to that commit's source. The commit, its tag (or ""), the
- * commit's own date (not the clock's: two builds of one commit are the same bytes, scripts/reproducible.ts)
- * and the Content-Security-Policy's script hashes, so a reader can check a running site against its source
- * (scripts/verify-deploy.ts). The fetch is the site's own file, made when About opens; never a request to
- * GitHub, which is a link (kit/core/network.ts `source`).
+ * Which build this is: /version.json, written by the build (scripts/version.ts) and read when About opens. It holds
+ * the commit, its tag, its date and the policy's script hashes, so a running site can be checked against its source
+ * (scripts/verify-deploy.ts). The date is the commit's, because two builds of one commit must be the same bytes.
  */
 import { origin } from './network.ts';
 
@@ -18,13 +15,13 @@ export interface Version {
   csp: { scripts: string[] };
 }
 
-/** The repository the source is published in, on the host kit/core/network.ts names. */
+/** The repository the source is published in. */
 export const REPO = 'aboard-io/tinylittleoffice';
 
-/** The repository's own page: the home page's "GitHub". */
+/** The repository's page. */
 export const repoUrl = () => `${origin('source')}/${REPO}`;
 
-/** The page for a commit (or a tag) in the published source. */
+/** The page of a commit or a tag. */
 export const commitUrl = (commit: string) => `${repoUrl()}/commit/${commit}`;
 
 /** Whether a value has the shape of /version.json. */
@@ -44,7 +41,7 @@ export function isVersion(v: unknown): v is Version {
 
 let asked: Promise<Version | null> | null = null;
 
-/** This site's /version.json (under `root`), kept once read; null where there is none (the dev server) or it cannot be read, asked again next time. */
+/** The site's /version.json, read once. Null when it is missing (the dev server) or unreadable; the next call then tries again. */
 export function running(root: string): Promise<Version | null> {
   asked ??= fetch(new URL('version.json', root), { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : null))

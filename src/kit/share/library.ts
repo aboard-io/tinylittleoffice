@@ -1,8 +1,6 @@
 /**
- * The library: the documents this device has made or opened, kept so they can be found again without their
- * links (the home page lists them under their apps). Kept through kit/core/store.ts and only while the device is
- * Saved: under Private the list is empty and nothing is written. Nothing here leaves the device; a document
- * is still, entirely, its link.
+ * The library: documents made or opened on this device while Save in browser is on, kept through kit/core/store.ts.
+ * Under Private it is empty and nothing is written. Nothing here leaves the device.
  */
 import { keeping, store } from '../core/store.ts';
 import { language, t } from '../core/i18n.ts';
@@ -12,11 +10,11 @@ import { LINK } from '../core/route.ts';
 import { toast } from '../core/say.ts';
 
 export interface Kept {
-  /** What makes it the same document after a change: made at its first keep, carried in the tab's history.state. */
+  /** Stays the same as the document changes. The tab's history.state carries it. */
   id: string;
   app: string;
   title: string;
-  /** The link's "#/v1/<app>/<payload>" part: the whole document, and nothing else of the address. */
+  /** The link's "#/b2/<app>/<payload>" part, which holds the whole document. */
   hash: string;
   /** When it was last kept, ms since the epoch. */
   at: number;
@@ -26,10 +24,10 @@ const KEY = 'tinyoffice.library';
 
 const valid = (k: Kept) => !!k && typeof k.id === 'string' && typeof k.app === 'string' && typeof k.hash === 'string' && typeof k.at === 'number';
 
-/** A kept document under the prefix links are written with now ("#/b2/" or "#/v2/"), so its own link finds it across the beta's end. */
+/** A kept document with the link prefix written now ("#/b2/" or "#/v2/"), so its own link still finds it after the beta ends. */
 const asWritten = (k: Kept): Kept => ({ ...k, hash: k.hash.replace(/^#\/[vb]2\//, LINK) });
 
-/** Every kept document, newest first; nothing under Private. */
+/** Every kept document, newest first. */
 export function library(): Kept[] {
   if (!keeping()) return [];
   try {
@@ -45,7 +43,7 @@ export function library(): Kept[] {
   }
 }
 
-/** Newest first, one entry per hash (the newest). False when the browser's storage is full: what was kept before is as it was. */
+/** Writes one entry per link, newest first. Returns false when the browser's storage is full, and then the stored list is unchanged. */
 function write(all: Kept[]): boolean {
   const seen = new Set<string>();
   const list = all.sort((a, b) => b.at - a.at).filter((k) => !seen.has(k.hash) && !!seen.add(k.hash));
@@ -58,7 +56,7 @@ function write(all: Kept[]): boolean {
   }
 }
 
-/** Keep a document, or the newer state of one already kept (same id). Only while Saved. False when storage is full, and it is not kept. */
+/** Keeps a document, or the newer state of the one with the same id. Returns false when storage is full and it was not kept. */
 export function keep(entry: Kept): boolean {
   if (!keeping()) return true;
   const all = library();
@@ -68,9 +66,9 @@ export function keep(entry: Kept): boolean {
 }
 
 /**
- * Several documents kept at once (a zip of them opened, kit/file/open.ts), in one write: in their order, the first the
- * newest and each a millisecond older than the one before; one already kept with the same link is left as it is.
- * How many were new; where storage fills, as many as fit. Only while Saved.
+ * Keeps several documents in one write (from a zip, kit/file/open.ts). The first is the newest, and each is a
+ * millisecond older than the one before. Links already kept are skipped. Returns how many were kept, which is
+ * fewer than were new when storage fills.
  */
 export function keepAll(entries: Omit<Kept, 'id' | 'at'>[], now = Date.now()): number {
   if (!keeping()) return 0;
@@ -91,7 +89,7 @@ export function forgetAll() {
   if (keeping()) store.remove(KEY);
 }
 
-/** A document's first words, for one with no name: the first line that says something, marks and front matter left out. */
+/** The first line of a document that has a letter or a digit, without its marks, for one with no title. */
 export function firstWords(doc: string, most = 60): string {
   const body = doc.replace(/^---\n[\s\S]*?\n---\n/, '');
   for (const raw of body.split('\n')) {
@@ -106,7 +104,7 @@ export function firstWords(doc: string, most = 60): string {
   return '';
 }
 
-/** When, said as people say it: "2 hours ago", "yesterday"; older than a week, the day. */
+/** A time in words: "2 hours ago", "yesterday", or the date when it is over a week old. */
 export function ago(at: number, lang?: string, now = Date.now()): string {
   const s = Math.round((at - now) / 1000);
   const rtf = new Intl.RelativeTimeFormat(lang || undefined, { numeric: 'auto' });
@@ -118,14 +116,10 @@ export function ago(at: number, lang?: string, now = Date.now()): string {
   return dateString(d, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) }, lang || language());
 }
 
-/** A day as "2026-10-09", in the device's own time zone. */
+/** A day as "2026-10-09", in the device's time zone. */
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/**
- * The first number from 1 that no title of the form `name` takes, `name` holding "{n}" where the number
- * goes ("New Spreadsheet 2026-10-09 #{n}"): how a new document is named so that it is told apart from the
- * others of its app made that day (Paul, 2026-10-09).
- */
+/** The lowest number not yet used in `titles` where `name` has "{n}" ("New Spreadsheet 2026-10-09 #{n}"). */
 export function firstFree(titles: string[], name: string): number {
   const [before, after = ''] = name.split('{n}');
   const taken = new Set(
@@ -141,20 +135,18 @@ export function firstFree(titles: string[], name: string): number {
 }
 
 /**
- * One open document's entry in the library, as the shell keeps it: adopted on arrival by the tab's history.state or
- * by its link, made at the first keep, written 800 ms after the last change (soon) or at once (flush: leaving the
- * document or the page; Mod+S). `state` is what the tab carries in history.state, so the next change, and a reload,
- * are the same entry.
+ * One tab's entry in the library. A change is written 800 ms later (`soon`), or at once by `flush` (leaving the
+ * document or the page, Mod+S). history.state carries the entry's id (`state`), so a reload keeps the same entry.
  */
 export class Keeper {
   id: string | null = null;
-  /** Whether storage is full and the document's last state is not kept: said once, until it is kept again. */
+  /** Whether the last keep failed because storage is full. The person is told once, not at every change. */
   full = false;
   private pending: Kept | null = null;
-  /** `told`: after each keep, whether it went or not. */
+  /** `told` is called after each keep, whether or not it worked. */
   constructor(private told = () => {}) {}
   private timer = 0;
-  /** The entry this tab's document is: history.state's, else the kept one at this link, else none yet. */
+  /** Finds this document's entry: the one in history.state, else the one kept with this link. */
   adopt(hash: string) {
     const kept = (history.state as { kept?: unknown } | null)?.kept;
     this.id = typeof kept === 'string' ? kept : hash ? (library().find((k) => k.hash === hash)?.id ?? null) : null;
@@ -178,7 +170,7 @@ export class Keeper {
   };
 }
 
-/** A new document's name, at once: "New Spreadsheet 2026-10-09 #2", the app's noun, today, and the first number the library leaves free (Paul, 2026-10-09). */
+/** A new document's name: "New Spreadsheet 2026-10-09 #2". */
 export function newName(def: AppDef): string {
   const lang = document.documentElement.lang || undefined;
   const noun = def.noun.charAt(0).toLocaleUpperCase(lang) + def.noun.slice(1);

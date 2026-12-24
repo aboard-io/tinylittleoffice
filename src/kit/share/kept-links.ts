@@ -1,27 +1,25 @@
 /**
- * The short links made on this device, each kept as it is made: the link, what the document was called (nothing
- * for a locked one), and when it expires. Kept through kit/core/store.ts, so under Private they live for the visit
- * alone and under Saved they stay; turned Private again, they go with everything else. Expired ones drop out as
- * the list is read. A short link holds no secret but its key, which is the link itself.
+ * The short links made on this device, with their titles (none for a locked document) and expiry. Kept through
+ * kit/core/store.ts: for the visit under Private, on the device under Saved. Expired links are left out when the list
+ * is read.
  */
 import { store } from '../core/store.ts';
 
 const KEY = 'tinyoffice.links';
 
 export interface KeptLink {
-  /** The short link. */
   link: string;
   title: string;
   /** When it was made, ms since the epoch. */
   made: number;
-  /** When it expires, ms since the epoch, as the service said. */
+  /** When it expires, ms since the epoch, as the service reported. */
   expires: number;
 }
 
 const read = (l: Partial<KeptLink>): KeptLink | null =>
   typeof l.link === 'string' && typeof l.expires === 'number' ? { link: l.link, title: String(l.title ?? ''), made: Number(l.made) || 0, expires: l.expires } : null;
 
-/** The links kept here that have not yet expired, newest first. */
+/** The links that have not expired, newest first. */
 export function keptLinks(now = Date.now()): KeptLink[] {
   try {
     const all = JSON.parse(store.get(KEY) ?? '[]') as Partial<KeptLink>[];
@@ -34,13 +32,12 @@ export function keptLinks(now = Date.now()): KeptLink[] {
   }
 }
 
-/** Keep one. */
 export function keepLink(link: KeptLink) {
   const rest = keptLinks().filter((l) => l.link !== link.link);
   store.set(KEY, JSON.stringify([link, ...rest]));
 }
 
-/** Drop one from the list (the short link itself is untouched: it expires on its own). */
+/** Removes a link from the list. The short link itself keeps working until it expires. */
 export function dropKept(link: string) {
   const rest = keptLinks().filter((l) => l.link !== link);
   if (rest.length) store.set(KEY, JSON.stringify(rest));

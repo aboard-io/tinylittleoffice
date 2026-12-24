@@ -1,30 +1,28 @@
 /**
- * Every place on the web the site can reach, in one list: what each request is for, when it happens, what
- * it carries, and what stops it. Every module that asks the web takes its host from here (`origin`), so a
- * host named anywhere else in src/ fails test/network.test.ts; the Content-Security-Policy's connect-src
- * and img-src are written from the `csp` field (scripts/headers.ts), and docs/network.md and /network
- * (public/network.html) are written from the whole list by scripts/network-doc.ts. A document fetches
- * nothing from any other site: every request here is the site's own, the map's, or one the person asks for.
+ * Every host the site can reach: what each request is for, when it happens, what it carries and what stops it. A
+ * module that makes a request takes its host from here (`origin`); a host named anywhere else in src/ fails
+ * test/network.test.ts. scripts/headers.ts writes the Content-Security-Policy's connect-src and img-src from `csp`,
+ * and scripts/network-doc.ts writes docs/network.md and public/network.html from the whole list.
  *
- * A host is a name, a "*." name (every host under it), or "*": any https address, for a place the person
- * names (their own Mastodon server). Pure data: no DOM.
+ * A host is a name, "*.name" for every host under it, or "*" for any https address, where the person names the place
+ * (their Mastodon server). No DOM.
  */
 
-/** When the request is made: only after the person taps something, while a thing is on the screen, or when they share. */
+/** When the request is made: after a tap, while something is on the screen, or when sharing. */
 export type When = 'after a tap' | 'while shown' | 'on share';
-/** The CSP directive a host is allowed by (connect-src, img-src); none: the browser never asks it from a page (a new tab). */
+/** The CSP directive that allows the host (connect-src, img-src). Absent when no page requests it (it opens in a new tab). */
 export type Directive = 'connect' | 'img';
 
 export interface Reach {
   host: string;
-  /** What the request is for, in one line. */
+  /** What the request is for. */
   what: string;
   when: When;
   /** What the request holds. */
   carries: string;
-  /** The switch or the action that prevents it. */
+  /** What the person can do to prevent it. */
   stops: string;
-  /** The module that makes it. */
+  /** The module that makes the request. */
   by: string;
   csp?: readonly Directive[];
 }
@@ -33,42 +31,42 @@ const compose = (host: string, what: string): Reach => ({
   host,
   what,
   when: 'on share',
-  carries: 'The document’s title and its link, which is the whole document (it is in the link)',
-  stops: 'Not choosing that service in Share; it opens in a new tab, which you then post from or close',
+  carries: 'The document’s title and its link, which holds the whole document',
+  stops: 'Not choosing that service in Share. It opens in a new tab, and nothing is posted until you post it there',
   by: 'kit/share/share.ts',
 });
 
 export const NETWORK = {
   site: {
     host: 'tinylittleoffice.com',
-    what: 'The site’s own files: the page, the app file (every app, the English words, the icons, the emoji and the math), its stylesheet, an app’s templates when its list opens, a language when a page is in it, and the type (IBM Plex, a face when a page’s words need it), each fetched once and kept a year',
+    what: 'The site’s own files: the page, the app file and its stylesheet, an app’s templates when its list opens, a language when it is chosen, and the fonts a page’s words need',
     when: 'while shown',
-    carries: 'Which file; never the document, which is after the "#" and stays in the browser',
-    stops: 'Nothing to stop but not opening the site: these files are the app itself',
+    carries: 'Which file. Never the document, which is after the "#" and stays in the browser',
+    stops: 'Not opening the site: these files are the app',
     by: 'the whole site',
   },
   worker: {
     host: 'tinylittleoffice.com',
-    what: 'The service worker, /sw.js, with Save in browser on: it keeps the pages, the app file, its stylesheet, the Latin faces and each file a page fetches after, so the site opens offline',
+    what: 'The service worker, /sw.js, while Save in browser is on. It keeps the site’s own files on the device, so the site opens offline',
     when: 'after a tap',
-    carries: 'Which file, as the pages ask; never the document, which is after the "#" and never reaches the worker, and never a shared link’s "/c/<id>" page with its card',
-    stops: 'Save in browser, turned off: the worker is unregistered and everything it kept is deleted; while it is off there is none',
+    carries: 'Which file. Never the document, which is after the "#"',
+    stops: 'Turning Save in browser off, which removes the worker and deletes what it kept. It is off by default',
     by: 'kit/share/offline.ts, sw.ts',
   },
   card: {
     host: 'tinylittleoffice.com',
-    what: 'A preview card, at the site’s own /card: posted when you share with a network (Bluesky, Mastodon, X, LinkedIn or the share sheet) with “Show a preview of the first page” on; fetched later by that network',
+    what: 'A preview card, sent to the site’s own /card when you share to Bluesky, Mastodon, X, LinkedIn or the share sheet with “Show a preview of the first page” on. The network fetches it later',
     when: 'on share',
-    carries: 'A picture of the first page, the title and the first words, kept readable for a month so the network can fetch them; never the document, never its link',
-    stops: 'The switch “Show a preview of the first page” in Share, turned off; Edit link, Present link and Email never make one, nor does a document with a password',
+    carries: 'A picture of the first page, the title, the first words and the app’s name. Anyone with the card’s id can read them for a month. Never the document or its link',
+    stops: 'Turning off “Show a preview of the first page” in Share. It is on by default. Edit link, Present link, Email and a document with a password never send one',
     by: 'kit/share/card.ts',
   },
   openfreemap: {
     host: 'tiles.openfreemap.org',
-    what: 'A trip’s map, in the Trip Planner and drawn anywhere else (a slide, a page, an item, a card, an export): its style, its vector tiles, its sprites and its fonts, from OpenFreeMap (made for this; no key, no limit), drawn here by MapLibre, which is fetched with the first map and is never part of the app file; a map drawn as a picture is drawn once a visit',
+    what: 'A trip’s map, in the Trip Planner and wherever a trip is drawn (a slide, a page, a card, an export): OpenFreeMap’s style, vector tiles, sprites and fonts',
     when: 'while shown',
-    carries: 'Which squares of the map are on the screen or in the picture, and no referrer (the site sends none, and OpenFreeMap asks for none); nothing of the document',
-    stops: 'Map, in the Trip Planner’s bar, turned off: no map then asks for them, anywhere a trip is drawn; the home page’s pictures of the templates never do',
+    carries: 'Which squares of the map are shown, so roughly where the trip goes. No referrer, and nothing else of the document',
+    stops: 'Turning off Map in the Trip Planner’s bar, which turns it off everywhere. It is on by default. The home page’s pictures of the templates never ask',
     by: 'apps/trip/maplibre.ts, apps/trip/editor.ts, apps/trip/picture.ts, kit/draw/maps.ts',
     csp: ['connect'],
   },
@@ -76,16 +74,16 @@ export const NETWORK = {
     host: 'nominatim.openstreetmap.org',
     what: 'Place search in the Trip Planner',
     when: 'after a tap',
-    carries: 'The words searched for, and the site’s name as the referrer (the origin alone, as Nominatim’s usage policy asks of an application; never the page’s path or anything of the document)',
-    stops: 'Not searching: typing a stop’s place by hand asks no one',
+    carries: 'The words searched for, and the site’s origin as the referrer, which Nominatim’s usage policy asks for. Not the page’s path, and nothing else of the document',
+    stops: 'Not searching. Typing a stop’s place by hand sends nothing',
     by: 'apps/trip/editor.ts',
     csp: ['connect'],
   },
   osm: {
     host: 'www.openstreetmap.org',
-    what: 'The credit to OpenStreetMap under the Trip Planner’s map (with OpenMapTiles’ and OpenFreeMap’s) and in the corner of a trip’s map drawn on its tiles, a link',
+    what: 'The credit to OpenStreetMap on a trip’s map, a link',
     when: 'after a tap',
-    carries: 'Nothing of the document: it opens OpenStreetMap’s copyright page in a new tab',
+    carries: 'Nothing of the document. It opens OpenStreetMap’s copyright page in a new tab',
     stops: 'Not following the link',
     by: 'apps/trip/editor.ts, apps/trip/view.ts',
   },
@@ -93,53 +91,53 @@ export const NETWORK = {
     host: 'tinier.tinylittleoffice.com',
     what: 'Short links: made or opened',
     when: 'after a tap',
-    carries: 'The long link encrypted here, which the service cannot read, and how long to keep it',
-    stops: 'Not making a short link: the long link needs no one',
+    carries: 'The long link, encrypted in the browser so the service cannot read it, and how long to keep it',
+    stops: 'Not making or opening a short link. A long link needs no service',
     by: 'kit/share/short.ts',
     csp: ['connect'],
   },
   source: {
     host: 'github.com',
-    what: 'The site’s source: the repository, “GitHub” at the home page’s foot; the commit this copy was built from, in About; links',
+    what: 'Links to the site’s source: “GitHub” at the foot of the home page, and the commit this copy was built from, in About',
     when: 'after a tap',
-    carries: 'Which page of the source; it opens in a new tab, and nothing of the document goes with it',
-    stops: 'Not following the link: the commit’s name comes from the site’s own /version.json',
+    carries: 'Which page of the source. It opens in a new tab, with nothing of the document',
+    stops: 'Not following the link. The commit’s name comes from the site’s own /version.json',
     by: 'kit/ui/home.ts, kit/ui/drawer.ts, kit/core/version.ts',
   },
   maker: {
     host: 'aboard.com',
-    what: 'Aboard, who made the site, named at the home page’s foot and in About, a link',
+    what: 'A link to Aboard, who made the site, at the foot of the home page and in About',
     when: 'after a tap',
-    carries: 'That the visit came from Tiny Little Office (utm_source=tlo in the address); it opens in a new tab, and nothing of the document goes with it',
+    carries: 'That the visit came from Tiny Little Office (utm_source=tlo in the address). It opens in a new tab, with nothing of the document',
     stops: 'Not following the link',
     by: 'kit/ui/home.ts, kit/ui/drawer.ts',
   },
   pandoc: {
     host: 'pandoc.org',
-    what: 'pandoc’s converter, offered when a file from another program (.docx, .odt, .epub…) is dropped here, which this site does not read; it turns the file into Markdown in your browser, and the Markdown opens here',
+    what: 'A link to pandoc’s converter, offered when a file this site does not read (.docx, .odt, .epub…) is dropped here. It turns the file into Markdown, which opens here',
     when: 'after a tap',
-    carries: 'Nothing: it opens in a new tab, and the file goes into it only if you choose it there',
+    carries: 'Nothing. It opens in a new tab, and gets the file only if you choose it there',
     stops: 'Not following the link',
     by: 'kit/file/open.ts',
   },
   bskyShare: compose('bsky.app', 'Bluesky’s compose box'),
   xShare: compose('x.com', 'X’s compose box'),
   linkedin: compose('www.linkedin.com', 'LinkedIn’s share box'),
-  mastodon: compose('*', 'A Mastodon server’s compose box: the one you name'),
+  mastodon: compose('*', 'The compose box of the Mastodon server you name'),
 } as const satisfies Record<string, Reach>;
 
 export type Place = keyof typeof NETWORK;
 
-/** Every entry, in the order above. */
+/** Every entry, in order. */
 export const reaches = (): Reach[] => Object.values(NETWORK);
 
-/** An entry's https origin, without a trailing slash. */
+/** An entry's https origin, with no trailing slash. */
 export const origin = (place: Place): string => `https://${NETWORK[place].host}`;
 
-/** The maker's address as the chrome links it: aboard.com, told that the visit came from here. */
+/** The maker's address as the site links it, with a tag that says the visit came from here. */
 export const MAKER = `${origin('maker')}/?utm_source=tlo`;
 
-/** Whether `host` is one `pattern` names: the name itself, or any host under a "*." name. "*" names no host. */
+/** Whether `pattern` covers `host`: the same name, or a host under a "*." name. "*" matches nothing here. */
 export function hostMatches(pattern: string, host: string): boolean {
   host = host.toLowerCase();
   if (pattern === '*') return false;
@@ -147,7 +145,7 @@ export function hostMatches(pattern: string, host: string): boolean {
   return host === pattern;
 }
 
-/** Whether a host is one the list names. */
+/** Whether any entry covers a host. */
 export function listed(host: string): boolean {
   return reaches().some((r) => hostMatches(r.host, host));
 }

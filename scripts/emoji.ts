@@ -1,21 +1,15 @@
 /**
- * The Emoji set of the icon picker: src/kit/draw/emoji-data.ts, a compact table of [character, name, keywords,
- * group] for every base emoji, made from two pieces of Unicode's own data (there is no browser API that
- * lists emoji by name):
+ * Writes src/kit/draw/emoji-data.ts, the icon picker's emoji: [character, name, keywords, group] for every base
+ * emoji. No browser API lists emoji by name, so it comes from Unicode's data at pinned versions:
  *
- *   - Unicode's emoji-test.txt (Emoji 17.0): which sequences are fully-qualified emoji, and their groups
- *     (Smileys & Emotion … Flags) in Unicode's order. Skin-tone and hair variants and the Component group
- *     are left out (the system keyboard does those); so is anything newer than Emoji 15.0, which too many
- *     systems still draw as an empty box.
- *   - CLDR's English annotations (the npm packages cldr-annotations-full and cldr-annotations-derived-full,
- *     annotations/en and annotationsDerived/en): each emoji's `tts` name and its `default` keywords.
+ *   - emoji-test.txt: the fully-qualified emoji and their groups, without skin-tone and hair variants, and without
+ *     anything newer than Emoji 15.0, which many systems cannot draw;
+ *   - CLDR's English annotations (cldr-annotations-full and cldr-annotations-derived-full): names and keywords.
  *
- * Both are under the Unicode licence (Unicode-3.0). Neither is a dependency: the files are fetched at the
- * pinned versions below when this runs, and the table is checked in. Run it again only to move to a newer
- * Unicode:
+ * Both are under the Unicode license. The table is committed; run this only to move to a newer Unicode.
  *
  *   npm run emoji                         fetch, and write src/kit/draw/emoji-data.ts
- *   node scripts/emoji.ts <test.txt> <annotations.json> <derived.json>    from files already here
+ *   node scripts/emoji.ts <test.txt> <annotations.json> <derived.json>    from local files
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -26,14 +20,14 @@ export const SOURCES = {
   annotations: 'https://cdn.jsdelivr.net/npm/cldr-annotations-full@48.2.0/annotations/en/annotations.json',
   derived: 'https://cdn.jsdelivr.net/npm/cldr-annotations-derived-full@48.2.0/annotationsDerived/en/annotations.json',
 };
-/** The newest Emoji version kept: what the systems people use draw. */
+/** The newest Emoji version kept. */
 const NEWEST = 15.0;
 
 const root = resolve(fileURLToPath(import.meta.url), '../..');
 
 type Annotations = Record<string, { default?: string[]; tts?: string[] }>;
 
-/** One table row: the character, its name, its other keywords (space-separated), its group's index. */
+/** The character, its name, its other keywords (separated by spaces) and its group's index. */
 export type Row = [string, string, string, number];
 
 const SKIN = /[\u{1F3FB}-\u{1F3FF}]/u;

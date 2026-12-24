@@ -1,26 +1,23 @@
 /**
- * Generated is generated: a file a script writes from the code is never edited by hand, and a
- * test fails when the committed copy is not what the script would write. Every generating script ends in `generate`,
- * so each has the same two modes and the same words when a file is stale:
+ * Shared by every script that writes a file from the code. Never edit such a file by hand; run its script.
+ * test/lints.test.ts runs each with --check.
  *
  *   node scripts/<script>.ts           write its files
  *   node scripts/<script>.ts --check   write nothing; print each stale file and exit 1
- *
- * test/lints.test.ts runs each script with --check (npm run lint, and the build, run that test).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
-/** The files (paths from the root) whose committed text is not `files`' text. */
+/** The files whose committed text differs from `files`. Paths are from the root. */
 export function staleFiles(files: Record<string, string>, root = ROOT): string[] {
   return Object.entries(files)
     .filter(([path, want]) => (existsSync(resolve(root, path)) ? readFileSync(resolve(root, path), 'utf8') : null) !== want)
     .map(([path]) => path);
 }
 
-/** A script's files written, or with --check in `argv` held against what is committed: a stale one is named with `by`, the command that writes it, and the process exits 1. */
+/** Writes the files, or with --check exits 1 if any is stale, naming `by`, the command that writes it. */
 export function generate(files: Record<string, string>, by: string, argv = process.argv.slice(2), root = ROOT): void {
   if (argv.includes('--check')) {
     const stale = staleFiles(files, root);

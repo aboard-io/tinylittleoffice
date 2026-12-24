@@ -2,87 +2,61 @@
 
 # What leaves your browser
 
-Tiny Little Office keeps a document in its link. Opening one asks the site for its own files and nothing
-else. This page lists every other request the site can make: when it happens, what it carries, and what
-stops it. The Content-Security-Policy in `public/_headers` allows these places and no others, so a request
-not on this list is refused by the browser itself.
+Tiny Little Office keeps a document in its link. Opening one asks the site for its own files. This page lists every
+request the site can make: when it happens, what it carries, and what stops it. The Content-Security-Policy in
+`public/_headers` allows only the hosts listed here, so the browser refuses any other.
 
 ## Every request the site can make
 
 | Host | What | When | What it carries | What stops it | Made by | Allowed by |
 | --- | --- | --- | --- | --- | --- | --- |
-| `tinylittleoffice.com` | The site’s own files: the page, the app file (every app, the English words, the icons, the emoji and the math), its stylesheet, an app’s templates when its list opens, a language when a page is in it, and the type (IBM Plex, a face when a page’s words need it), each fetched once and kept a year | while shown | Which file; never the document, which is after the "#" and stays in the browser | Nothing to stop but not opening the site: these files are the app itself | the whole site | `'self'` |
-| `tinylittleoffice.com` | The service worker, /sw.js, with Save in browser on: it keeps the pages, the app file, its stylesheet, the Latin faces and each file a page fetches after, so the site opens offline | after a tap | Which file, as the pages ask; never the document, which is after the "#" and never reaches the worker, and never a shared link’s "/c/<id>" page with its card | Save in browser, turned off: the worker is unregistered and everything it kept is deleted; while it is off there is none | kit/share/offline.ts, sw.ts | `'self'` |
-| `tinylittleoffice.com` | A preview card, at the site’s own /card: posted when you share with a network (Bluesky, Mastodon, X, LinkedIn or the share sheet) with “Show a preview of the first page” on; fetched later by that network | on share | A picture of the first page, the title and the first words, kept readable for a month so the network can fetch them; never the document, never its link | The switch “Show a preview of the first page” in Share, turned off; Edit link, Present link and Email never make one, nor does a document with a password | kit/share/card.ts | `'self'` |
-| `tiles.openfreemap.org` | A trip’s map, in the Trip Planner and drawn anywhere else (a slide, a page, an item, a card, an export): its style, its vector tiles, its sprites and its fonts, from OpenFreeMap (made for this; no key, no limit), drawn here by MapLibre, which is fetched with the first map and is never part of the app file; a map drawn as a picture is drawn once a visit | while shown | Which squares of the map are on the screen or in the picture, and no referrer (the site sends none, and OpenFreeMap asks for none); nothing of the document | Map, in the Trip Planner’s bar, turned off: no map then asks for them, anywhere a trip is drawn; the home page’s pictures of the templates never do | apps/trip/maplibre.ts, apps/trip/editor.ts, apps/trip/picture.ts, kit/draw/maps.ts | `connect-src` |
-| `nominatim.openstreetmap.org` | Place search in the Trip Planner | after a tap | The words searched for, and the site’s name as the referrer (the origin alone, as Nominatim’s usage policy asks of an application; never the page’s path or anything of the document) | Not searching: typing a stop’s place by hand asks no one | apps/trip/editor.ts | `connect-src` |
-| `www.openstreetmap.org` | The credit to OpenStreetMap under the Trip Planner’s map (with OpenMapTiles’ and OpenFreeMap’s) and in the corner of a trip’s map drawn on its tiles, a link | after a tap | Nothing of the document: it opens OpenStreetMap’s copyright page in a new tab | Not following the link | apps/trip/editor.ts, apps/trip/view.ts | none: it opens in a new tab |
-| `tinier.tinylittleoffice.com` | Short links: made or opened | after a tap | The long link encrypted here, which the service cannot read, and how long to keep it | Not making a short link: the long link needs no one | kit/share/short.ts | `connect-src` |
-| `github.com` | The site’s source: the repository, “GitHub” at the home page’s foot; the commit this copy was built from, in About; links | after a tap | Which page of the source; it opens in a new tab, and nothing of the document goes with it | Not following the link: the commit’s name comes from the site’s own /version.json | kit/ui/home.ts, kit/ui/drawer.ts, kit/core/version.ts | none: it opens in a new tab |
-| `aboard.com` | Aboard, who made the site, named at the home page’s foot and in About, a link | after a tap | That the visit came from Tiny Little Office (utm_source=tlo in the address); it opens in a new tab, and nothing of the document goes with it | Not following the link | kit/ui/home.ts, kit/ui/drawer.ts | none: it opens in a new tab |
-| `pandoc.org` | pandoc’s converter, offered when a file from another program (.docx, .odt, .epub…) is dropped here, which this site does not read; it turns the file into Markdown in your browser, and the Markdown opens here | after a tap | Nothing: it opens in a new tab, and the file goes into it only if you choose it there | Not following the link | kit/file/open.ts | none: it opens in a new tab |
-| `bsky.app` | Bluesky’s compose box | on share | The document’s title and its link, which is the whole document (it is in the link) | Not choosing that service in Share; it opens in a new tab, which you then post from or close | kit/share/share.ts | none: it opens in a new tab |
-| `x.com` | X’s compose box | on share | The document’s title and its link, which is the whole document (it is in the link) | Not choosing that service in Share; it opens in a new tab, which you then post from or close | kit/share/share.ts | none: it opens in a new tab |
-| `www.linkedin.com` | LinkedIn’s share box | on share | The document’s title and its link, which is the whole document (it is in the link) | Not choosing that service in Share; it opens in a new tab, which you then post from or close | kit/share/share.ts | none: it opens in a new tab |
-| any https address | A Mastodon server’s compose box: the one you name | on share | The document’s title and its link, which is the whole document (it is in the link) | Not choosing that service in Share; it opens in a new tab, which you then post from or close | kit/share/share.ts | none: it opens in a new tab |
+| `tinylittleoffice.com` | The site’s own files: the page, the app file and its stylesheet, an app’s templates when its list opens, a language when it is chosen, and the fonts a page’s words need | while shown | Which file. Never the document, which is after the "#" and stays in the browser | Not opening the site: these files are the app | the whole site | `'self'` |
+| `tinylittleoffice.com` | The service worker, /sw.js, while Save in browser is on. It keeps the site’s own files on the device, so the site opens offline | after a tap | Which file. Never the document, which is after the "#" | Turning Save in browser off, which removes the worker and deletes what it kept. It is off by default | kit/share/offline.ts, sw.ts | `'self'` |
+| `tinylittleoffice.com` | A preview card, sent to the site’s own /card when you share to Bluesky, Mastodon, X, LinkedIn or the share sheet with “Show a preview of the first page” on. The network fetches it later | on share | A picture of the first page, the title, the first words and the app’s name. Anyone with the card’s id can read them for a month. Never the document or its link | Turning off “Show a preview of the first page” in Share. It is on by default. Edit link, Present link, Email and a document with a password never send one | kit/share/card.ts | `'self'` |
+| `tiles.openfreemap.org` | A trip’s map, in the Trip Planner and wherever a trip is drawn (a slide, a page, a card, an export): OpenFreeMap’s style, vector tiles, sprites and fonts | while shown | Which squares of the map are shown, so roughly where the trip goes. No referrer, and nothing else of the document | Turning off Map in the Trip Planner’s bar, which turns it off everywhere. It is on by default. The home page’s pictures of the templates never ask | apps/trip/maplibre.ts, apps/trip/editor.ts, apps/trip/picture.ts, kit/draw/maps.ts | `connect-src` |
+| `nominatim.openstreetmap.org` | Place search in the Trip Planner | after a tap | The words searched for, and the site’s origin as the referrer, which Nominatim’s usage policy asks for. Not the page’s path, and nothing else of the document | Not searching. Typing a stop’s place by hand sends nothing | apps/trip/editor.ts | `connect-src` |
+| `www.openstreetmap.org` | The credit to OpenStreetMap on a trip’s map, a link | after a tap | Nothing of the document. It opens OpenStreetMap’s copyright page in a new tab | Not following the link | apps/trip/editor.ts, apps/trip/view.ts | none: it opens in a new tab |
+| `tinier.tinylittleoffice.com` | Short links: made or opened | after a tap | The long link, encrypted in the browser so the service cannot read it, and how long to keep it | Not making or opening a short link. A long link needs no service | kit/share/short.ts | `connect-src` |
+| `github.com` | Links to the site’s source: “GitHub” at the foot of the home page, and the commit this copy was built from, in About | after a tap | Which page of the source. It opens in a new tab, with nothing of the document | Not following the link. The commit’s name comes from the site’s own /version.json | kit/ui/home.ts, kit/ui/drawer.ts, kit/core/version.ts | none: it opens in a new tab |
+| `aboard.com` | A link to Aboard, who made the site, at the foot of the home page and in About | after a tap | That the visit came from Tiny Little Office (utm_source=tlo in the address). It opens in a new tab, with nothing of the document | Not following the link | kit/ui/home.ts, kit/ui/drawer.ts | none: it opens in a new tab |
+| `pandoc.org` | A link to pandoc’s converter, offered when a file this site does not read (.docx, .odt, .epub…) is dropped here. It turns the file into Markdown, which opens here | after a tap | Nothing. It opens in a new tab, and gets the file only if you choose it there | Not following the link | kit/file/open.ts | none: it opens in a new tab |
+| `bsky.app` | Bluesky’s compose box | on share | The document’s title and its link, which holds the whole document | Not choosing that service in Share. It opens in a new tab, and nothing is posted until you post it there | kit/share/share.ts | none: it opens in a new tab |
+| `x.com` | X’s compose box | on share | The document’s title and its link, which holds the whole document | Not choosing that service in Share. It opens in a new tab, and nothing is posted until you post it there | kit/share/share.ts | none: it opens in a new tab |
+| `www.linkedin.com` | LinkedIn’s share box | on share | The document’s title and its link, which holds the whole document | Not choosing that service in Share. It opens in a new tab, and nothing is posted until you post it there | kit/share/share.ts | none: it opens in a new tab |
+| any https address | The compose box of the Mastodon server you name | on share | The document’s title and its link, which holds the whole document | Not choosing that service in Share. It opens in a new tab, and nothing is posted until you post it there | kit/share/share.ts | none: it opens in a new tab |
 
-A document fetches nothing from any other site but a trip's map (OpenFreeMap's, in the Trip Planner and under a trip
-drawn anywhere else), by the Map switch. A link in it is
-words that go somewhere when the reader follows them; nothing else in a document is drawn from another site's
-address. A picture a host keeps (an `image` fence naming the host's reference, src/doc/image.ts) is drawn on the site
-as a card with its words, since the site keeps no bytes and its host has no pictures: nothing is fetched for it. A
-page of a host that keeps pictures fetches them from that host's own address, which that page's own
-Content-Security-Policy allows; the site's policy stays as it is.
+A document fetches nothing from another site except a trip's map. A picture kept by a host (an `image` fence,
+src/doc/image.ts) is drawn on the site as a card with its words, and nothing is fetched. A page built on the library
+fetches such a picture from its own host, if that page's own policy allows it.
 
-## Why each of these is asked directly
+## More about each
 
-- **The map.** A trip's map comes from OpenFreeMap (its style, its vector tiles, its sprites and its fonts;
-  MapLibre draws them here, fetched with the first map, never part of the app file; OpenFreeMap is made for this,
-  with no key and no limit, and asks for no referrer): the Trip Planner's while it is on the screen, and a trip
-  drawn on a slide, a page, an outline's item, a card or in an export as a picture, drawn here once a visit at the
-  zoom that fits its places, from only the tiles its box needs, and written into a file made of it (a card, a PDF,
-  a PNG, a PowerPoint). Place search only when a search is tapped. The home page's pictures of the templates are
-  drawn without a map, so a visitor who has not opened a trip tells no one anything, and Map in the Trip Planner's
-  bar, turned off, turns the map off everywhere. It is asked directly, by the browser with its own name; nothing
-  keeps it but the browser's own cache. The site sends no referrer. Until 2026-11-27 a trip drawn elsewhere was on
-  OpenStreetMap's own tile servers, which are not for an app's use; nothing asks them now.
-- **Short links.** Only when a short link is made or opened; the service holds
-  ciphertext it cannot read, whose key is in the short link's fragment, which browsers never send
-  (backends/tinier/tinier.ts).
-- **A preview.** Only when a person shares with a network from Share with "Show a preview of the first page" on:
-  a picture of the first page, the title and the first words go to the site's own `/card`, and the link
-  shared carries the card's id in its path (`/c/<id>`, before the "#"): the one page the site's Worker serves, the
-  app's page with the card's tags, which the shell moves to the app's own address as it opens. The card is kept
-  readable for a month, then forgotten (backends/cards/cards.ts); the document and its link are never sent.
-- **Sharing to a service.** Share's Bluesky, Mastodon, X and LinkedIn open that service's own compose box in
-  a new tab, with the title and the link in it: no script of theirs runs here. The link is the document, so
-  whoever reads the post can read it. "Any https address" there is the Mastodon server the person names.
-- **Fonts and icons.** Self-hosted, from the site itself: the type is IBM Plex (`public/fonts/`), each face
-  fetched when a page's words need it, and the policy's `font-src` is `'self'` alone; the icons and the emoji
-  are in the site's own app file.
-- **Offline.** With Save in browser on, the site's service worker (`/sw.js`, from `src/sw.ts`) keeps the
-  site's own files on the device: the home page and one for each app, the app file, its stylesheet, the manifest
-  and icons and the Latin faces when it is installed, and each file a page fetches afterwards (an app's templates,
-  a language, a face). It asks only the site, and only for its files; a page is asked of the network first, so a
-  visit online is never stale. It never keeps a document (the document is after the "#", which never reaches it)
-  nor a shared link's `/c/<id>` page. Turning Save in browser off unregisters it and deletes everything it kept; while
-  it is off nothing registers.
-- **Links.** A link in a document that leaves the site opens only after the reader is shown where it goes
-  and says Go (kit/ui/link-guard.ts), in a new tab with no referrer.
+- **The map.** OpenFreeMap needs no key and sets no limit. MapLibre draws the map in the browser. It is a file of the
+  site's own, fetched with the first map. The Trip Planner asks for the map while it is on the screen. A trip drawn on
+  a slide, a page, an outline's item, a card or an export becomes a picture, made once a visit from only the tiles it
+  needs. That picture is written into the file made from it (a card, a PDF, a PNG, a PowerPoint).
+- **Short links.** The service holds ciphertext it cannot read. The key is in the short link's fragment, which browsers
+  never send (backends/tinier/tinier.ts).
+- **A preview.** The shared link carries the card's id in its path (`/c/<id>`, before the "#"). That page is the app's
+  page with the card's tags. The card is deleted after a month (backends/cards/cards.ts).
+- **Sharing to a service.** Share's Bluesky, Mastodon, X and LinkedIn open that service's own compose box in a new tab.
+  No script of theirs runs here. The link is the document, so whoever reads the post can read the document.
+- **Fonts and icons.** The site serves them itself. The policy's `font-src` is `'self'`.
+- **Offline.** The service worker (`src/sw.ts`) asks only the site, and only for its files. When it is installed it
+  keeps the home page, a page for each app, the app file, its stylesheet, the manifest, the icons and the Latin fonts.
+  Later it keeps each file a page fetches. It asks the network for a page first, so a visit online is never stale. It
+  never keeps a document, or a shared link's `/c/<id>` page.
+- **Links.** A link in a document that leaves the site opens only after the reader sees where it goes and chooses Go
+  (kit/ui/link-guard.ts). It opens in a new tab with no referrer.
 
-## Nothing else
+## Telemetry
 
-No analytics, no error reporting, no fonts or scripts from a CDN, no tag manager, no fetch the person did
-not cause. `test/network.test.ts` reads the source (`src/` and the services in `backends/`) and fails
-on any host that is not on this page, and on any analytics, error-reporting, font-CDN or tag-manager host
-anywhere in the site.
+There is none: no analytics, no error reporting, no fonts or scripts from a CDN and no tag manager.
+`test/network.test.ts` reads the source and fails on any such host.
 
 ## How this page is kept true
 
-It is written from `src/kit/core/network.ts`, the one list of every host, by `scripts/network-doc.ts`
-(`npm run docs:network`, which `npm run build` runs first); a test fails when the committed page is not
-what the list says. Every module that asks the web takes its host from that list, so a new host cannot be
-reached without appearing here. The policy's `connect-src` and `img-src` are written from the same list
-(scripts/headers.ts), and `test/csp.test.ts` holds each host to the directive the list names and nothing
-else; the policy has no `frame-src` or `media-src` of its own, so no frame, film or sound comes from
-another site.
+`scripts/network-doc.ts` (`npm run docs:network`) writes it from `src/kit/core/network.ts`. Every module that asks the
+web takes its host from that list. `test/network.test.ts` fails when the source names a host that is not on the list,
+or when this page is stale. `scripts/headers.ts` writes the policy's `connect-src` and `img-src` from the same list,
+and `test/csp.test.ts` checks them.

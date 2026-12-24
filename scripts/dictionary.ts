@@ -1,24 +1,15 @@
 /**
- * The link codec's deflate dictionary, measured (dev only; nothing here ships).
+ * Measures the link codec's deflate dictionary. For development only.
  *
  *   node scripts/dictionary.ts [--size 1578] [--generated 200] [--json]
  *
- * Trains a dictionary the way zlib's users and zstd's trainer do it: the
- * substrings most documents share, chosen greedily by how many documents
- * hold each of their 8-byte pieces not yet covered, the most valuable put
- * last (deflate reaches back from the document, so the nearest bytes cost
- * the least to name). The corpus is the templates, the guide's and the
- * skill's examples, the apps' examples (test/doc/corpus) and two
- * hundred documents generated from the grammar (test/doc/tlo-grammar.ts).
+ * It trains a dictionary on the templates, the guides' and apps' examples and generated documents
+ * (test/doc/tlo-grammar.ts). It picks the substrings most documents share, and puts the most valuable last, where
+ * deflate reaches them most cheaply. Then it compares every template's link under DICTIONARY (kit/core/codec.ts) and
+ * under the trained one.
  *
- * Then it reports, for every template of every app on this tree, the link's
- * payload under today's DICTIONARY (kit/core/codec.ts) and under the trained one,
- * each the shortest of the three encodings as packDoc chooses. The rule for
- * changing it: every template shorter or equal, and
- * the largest template's link 5% shorter or more. A second dictionary would
- * be told apart by a new flag letter beside "y" (the codec reads each flag
- * with the dictionary it was written with); none is added unless the rule
- * is met.
+ * A new dictionary is worth adding only if every template's link is no longer and the largest is at least 5% shorter.
+ * It would need its own flag letter, since old links need the old dictionary.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,10 +23,10 @@ const args = process.argv.slice(2);
 const SIZE = Number(args[args.indexOf('--size') + 1]) || DICTIONARY.length;
 const K = 8;
 const SEGMENT = 48;
-/** How many generated documents join the corpus (--generated N). */
+/** How many generated documents to train on. */
 const GENERATED = args.includes('--generated') ? Number(args[args.indexOf('--generated') + 1]) : 200;
 
-/** A payload's length with a dictionary: the shortest of raw, deflated, and deflated against the dictionary, as packDoc picks. */
+/** A payload's length with a dictionary: the shortest of raw, deflated, and deflated with the dictionary, as packDoc chooses. */
 function linkLength(text: string, dictionary: Uint8Array): number {
   const raw = strToU8(text);
   const best = Math.min(raw.length, deflateSync(raw, { level: 9, mem: 12 }).length, deflateSync(raw, { level: 9, mem: 12, dictionary }).length);
@@ -43,7 +34,7 @@ function linkLength(text: string, dictionary: Uint8Array): number {
   return 1 + toBase64Url(new Uint8Array(best)).length;
 }
 
-/** The training corpus: what people start from and what the format's guides show, and the generated documents. */
+/** The documents to train on. */
 export function corpus(): string[] {
   const dir = join(import.meta.dirname, '../test/doc/corpus');
   const files = [...readdirSync(dir).filter((f) => f.endsWith('.json')), ...readdirSync(join(dir, 'apps')).map((f) => `apps/${f}`)];
@@ -51,11 +42,11 @@ export function corpus(): string[] {
   return [...docs, ...(GENERATED ? fc.sample(arbitraryText(6), { numRuns: GENERATED, seed: 9 }) : [])];
 }
 
-/** A dictionary of `size` bytes trained on `docs`. */
+/** Trains a dictionary of `size` bytes. */
 export function train(docs: string[], size: number): Uint8Array {
   const bytes = docs.map((d) => strToU8(d));
   const key = (b: Uint8Array, i: number) => String.fromCharCode(...b.subarray(i, i + K));
-  // In how many documents each piece appears.
+  // How many documents hold each piece.
   const freq = new Map<string, number>();
   for (const b of bytes) {
     const seen = new Set<string>();
@@ -91,7 +82,7 @@ export function train(docs: string[], size: number): Uint8Array {
   return new Uint8Array(out.slice(Math.max(0, out.length - size)));
 }
 
-/** Today's dictionary against a trained one over every template: the numbers, and whether the rule is met. */
+/** Compares the two dictionaries over every template, and says whether the rule is met. */
 export async function report(trained: Uint8Array) {
   const all = await Promise.all(apps().map(async (a) => ({ a, templates: await a.templates() })));
   const rows = all.flatMap(({ a, templates }) => templates.map((t) => ({ name: `${a.id}/${t.id}`, chars: t.doc.length, today: linkLength(t.doc, DICTIONARY), trained: linkLength(t.doc, trained) })));

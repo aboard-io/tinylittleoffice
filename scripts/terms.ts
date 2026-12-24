@@ -1,26 +1,24 @@
 /**
- * The product's terms: each is said one way in a language (test/i18n-glossary.test.ts holds that), and the worklist a
- * translator or an agent works from (scripts/i18n-extract.ts --work) says each term's word in the language first, so
- * a new message uses it. A term's `words` gives the word where no message says the term alone; `not` the senses of its
- * English that are something else.
+ * The product's terms. Each has one word in each language (test/i18n-glossary.test.ts), and the translators' worklist
+ * gives that word (scripts/i18n-extract.ts --work). `words` gives the word where no message is the term alone. `not`
+ * lists messages that use the English word in another sense.
  */
 import type { Term } from '../test/glossary.ts';
 
-/** The product's terms, and the senses of their English words that are something else. */
 export const TERMS: Term[] = [
   { term: 'document' },
   { term: 'link', not: [/quick links/i] },
   { term: 'short link' },
   { term: 'Display Link' },
   { term: 'template' },
-  // A rate card, a birthday card, a title card, a flash card and a place card are things in a template, not the card that stands for a document in another.
+  // These cards are things in a template, not a document's card inside another.
   { term: 'card', not: [/rate card|birthday card|title card|flash card|place card/i] },
-  // "Slide" alone is a transition (the deck's "Slide in"); "Slides" alone is the Presentation Builder's short name.
+  // "Slide" alone is a transition ("Slide in"); "Slides" alone is the Presentation Builder's short name.
   { term: 'slide', not: ['Slide', 'Slides'] },
   { term: 'sheet' },
   { term: 'cell' },
   { term: 'row' },
-  // A page's columns (a layout of two columns, a left and a right column) are not a table's.
+  // A page's layout columns are not a table's.
   { term: 'column', not: [/two.columns?|left column|right column|one column/i] },
   { term: 'page' },
   { term: 'bar' },
@@ -30,8 +28,8 @@ export const TERMS: Term[] = [
   { term: 'Redo' },
   { term: 'Keep' },
   { term: 'Kept' },
-  // Paul's four words (2026-10-15): delete, not "take away" or "forget"; save, not "keep"; select, not "choose" or
-  // "in hand"; outdent, not "bring out".
+  // The site says delete, not "take away" or "forget"; save, not "keep"; select, not "choose"; outdent, not "bring
+  // out".
   { term: 'Delete' },
   { term: 'select' },
   { term: 'outdent' },
@@ -64,21 +62,21 @@ export const TERMS: Term[] = [
   },
   { term: 'Save in browser' },
   { term: 'password' },
-  // The Calculator's keys are keys of a keyboard; an animation's key is a keyframe.
+  // The Calculator's keys are on a keyboard; an animation's key is a keyframe.
   { term: 'key', not: ['Keys', /arrow keys/i] },
   // "Present" is to show a deck; "a present" is a gift.
   { term: 'Present', not: [/a present\b/i] },
   { term: 'Insert' },
   { term: 'Look' },
-  // "Paper" alone is a colour of the looks; "Paper: {paper}" is the size of the paper.
+  // "Paper" alone is a color of the looks; "Paper: {paper}" is the paper's size.
   { term: 'paper', not: ['Paper'] },
   { term: 'Print' },
-  // A copy of a document: the noun, where Copy alone is the verb.
+  // "A copy of" is the noun; Copy alone is the verb.
   { term: 'Copy', not: [/copy of/i] },
   { term: 'Paste' },
-  // The page's theme (light, dark); "the theme" of a document's colours is its look.
+  // The page's theme (light, dark), not a document's colors.
   { term: 'Theme', not: [/theme's color|as the theme is/i] },
   { term: 'footnote' },
-  // An org chart and a seating chart are diagrams of their own; "to chart" is to draw.
+  // An org chart and a seating chart are diagrams; "to chart" is to draw.
   { term: 'chart', not: [/org chart|seating chart|nothing to chart/i] },
 ];

@@ -1,30 +1,28 @@
 /**
- * Nothing exported that nothing uses (Paul, 2026-10-11: "Do a dead code sweep … we have unused functions"). Every
- * `export` of src/, scripts/, packages/, backends/ is named, as a whole word, in some other file of the tree, or it is
- * printed with its file and line and the script exits 1. A plain count of words by regex, no type-checker: tsc cannot
- * say an export is unused across files, and a dependency for one check is more than this file.
+ * Finds exports that nothing uses. Each `export` in src/, scripts/, packages/ and backends/ must be named, as a whole
+ * word, in another file. It counts words with regular expressions, because tsc does not report unused exports across
+ * files.
  *
- *   unused      no other file names it: delete it, or drop `export` when its own file uses it
- *   test-only   only tests name it, and its own file never does: it is dead, and its test goes with it
+ *   unused      no other file names it: delete it, or drop `export` if its own file uses it
+ *   test-only   only tests name it, and its own file does not use it: delete it with its test
  *
- * An export only tests name that its own file uses is a helper tested on its own, and is printed (as "tested") but
- * passes. A re-export (`export { x } from`) counts only an import of that name from this file. `export default` (an
- * app's definition, the worker) is not counted. The exemptions are EXEMPT, each with why.
+ * An export that only tests name but its own file uses is "tested", and passes. A re-export counts only when a file
+ * imports the name from this one. `export default` is not counted. EXEMPT lists the exceptions and why.
  *
- *   node scripts/dead.ts            the tree: a line per dead export, and exit 1 (`npm run lint` runs it)
- *   node scripts/dead.ts --tested   also the exports only tests use that their own files use too
+ *   node scripts/dead.ts            a line per dead export, and exit 1 (`npm run lint` runs it)
+ *   node scripts/dead.ts --tested   also list the "tested" ones
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
-/** Where exports are counted, and where a use counts (with the root's configuration files and page). */
+/** Where exports are checked. */
 const EXPORTERS = ['src', 'scripts', 'packages', 'backends'];
 const USERS = ['src', 'test', 'e2e', 'scripts', 'packages', 'backends', 'dev', 'stories', '.storybook'];
 const SKIP = /(^|\/)(node_modules|dist)\/|\.d\.ts$/;
 
-/** The exports that need no other file, each with why. */
+/** Exports that need no use elsewhere, and why. */
 const EXEMPT: { why: string; test: (path: string, name: string, source: string) => boolean }[] = [
   { why: 'the API for programs and agents: its exports are the public surface (packages/doc/README.md)', test: (path) => path === 'src/api.ts' },
   {
@@ -57,7 +55,7 @@ const isTest = (path: string) => /^(test|e2e)\//.test(path) || path.includes('/t
 const escape = (s: string) => s.replace(/[$]/g, '\\$');
 const count = (text: string, name: string) => text.match(new RegExp(`(?<![\\w$])${escape(name)}(?![\\w$])`, 'g'))?.length ?? 0;
 const lineAt = (source: string, at: number) => source.slice(0, at).split('\n').length;
-/** The code of a file without its block comments and its lines that are comments: a name its own file only mentions is not used. */
+/** A file's code without comments, so a name in a comment does not count as a use. */
 const code = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 function files(root: string, dirs: string[], ext: RegExp): string[] {
@@ -67,7 +65,7 @@ function files(root: string, dirs: string[], ext: RegExp): string[] {
     .sort();
 }
 
-/** The names a file exports: declarations, `export { a, b as c }` lists, and re-exports (with the module they come from). */
+/** The names a file exports: declarations, `export { a, b as c }` lists, and re-exports with their module. */
 function exportsOf(source: string): { name: string; local: string; at: number; type: boolean; list?: boolean; from?: string }[] {
   const out: ReturnType<typeof exportsOf> = [];
   for (const m of source.matchAll(/^export\s+(?:declare\s+)?(?:async\s+)?(?:abstract\s+)?(function\*?|const|let|var|class|type|interface|enum)\s+([\w$]+)/gm))
@@ -78,14 +76,14 @@ function exportsOf(source: string): { name: string; local: string; at: number; t
       .map((s) => s.trim().replace(/^type\s+/, ''))
       .filter(Boolean)) {
       const [local, name = local] = part.split(/\s+as\s+/);
-      // `import { x } from './y.ts'; export { x };` passes on what it imported: a re-export too.
+      // `import { x } from './y.ts'; export { x };` is a re-export too.
       const imported = new RegExp(`import\\s+(?:type\\s+)?\\{[^}]*(?<![\\w$])${local.replace(/[$]/g, '\\$')}(?![\\w$])[^}]*\\}\\s*from\\s*['"]([^'"]+)['"]`).exec(source);
       out.push({ name, local, at: m.index, type: !!m[1], list: true, from: m[3] ?? imported?.[1] });
     }
   return out;
 }
 
-/** Whether `user` imports `name` from the module at `path` (a relative import that resolves to it). */
+/** Whether `user` imports `name` from the module at `path`. */
 function imports(user: string, userSource: string, path: string, name: string): boolean {
   return [...userSource.matchAll(/(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"](\.[^'"]+)['"]/g)].some(
     (m) =>
@@ -100,7 +98,7 @@ function imports(user: string, userSource: string, path: string, name: string): 
   );
 }
 
-/** Every dead export under `root`: unused and test-only always, tested too when `tested`. */
+/** Every dead export under `root`, and with `tested` the tested ones too. */
 export function deadExports(root = ROOT, tested = false): Dead[] {
   const users = files(root, USERS, /\.(ts|mjs|js|html)$/).map((path) => {
     const source = readFileSync(join(root, path), 'utf8');
@@ -113,9 +111,9 @@ export function deadExports(root = ROOT, tested = false): Dead[] {
       if (EXEMPT.some((x) => x.test(path, e.name, source))) continue;
       const others = users.filter((u) => u.path !== path && (e.from ? imports(u.path, u.source, path, e.name) : u.words.has(e.name)));
       if (others.some((u) => !isTest(u.path))) continue;
-      // Its own file uses it (beyond declaring it), or, for a re-export, the module it comes from is the one that does.
+      // Whether its own file uses it beyond declaring it. A re-export's use is in the module it comes from.
       const own = e.from ? true : count(code(source), e.local) > (e.list ? 2 : 1);
-      if (!others.length && e.type && own && !e.from) continue; // a type its own file uses (in a parameter's type, say): not dead
+      if (!others.length && e.type && own && !e.from) continue; // a type its own file uses, for example for a parameter
       const kind = !others.length ? 'unused' : own ? 'tested' : 'test-only';
       if (kind !== 'tested' || tested) out.push({ path, line: lineAt(source, e.at), name: e.name, kind });
     }

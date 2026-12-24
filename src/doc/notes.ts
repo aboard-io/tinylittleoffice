@@ -1,34 +1,30 @@
 /**
- * Footnotes, numbered lists and links, over runs: the helpers every drawing
- * of rich text shares. A footnote is written where its mark sits, as
- * ^[the note's words] (Pandoc's inline note): the note travels with its
- * sentence and is numbered by order of appearance when drawn. Its words are
- * rich text themselves (marks and links; no blocks). The parser folds
- * Markdown's reference form ([^id] with a "[^id]: the note" paragraph) into
- * the inline form; referenceNotes writes it back out, for other readers.
+ * Footnotes, numbered lists and links, over runs. A footnote is written where its mark sits, as ^[the note's words]
+ * (Pandoc's inline note), and is numbered by order of appearance when drawn. Its words may have marks and links, not
+ * blocks. The parser folds Markdown's reference form ([^id] with a "[^id]: the note" paragraph) into the inline form;
+ * referenceNotes writes the reference form for other readers.
  */
 import type { Block, Doc, Run } from './model.ts';
 import { parseInline } from './tlo.ts';
 
-/** The notes some blocks hold, in order of appearance: each note's words, as inline Markdown. */
+/** The notes in some blocks, in order of appearance, each as inline Markdown. */
 export const notesOf = (blocks: readonly (Block | { runs: Run[] })[]): string[] => blocks.flatMap((b) => ('runs' in b ? b.runs : []).filter((r) => r.fn !== undefined).map((r) => r.fn!));
 
-/** A note's words as runs (a note inside a note is left out). */
+/** A note's words as runs. A note inside a note is left out. */
 export const noteRuns = (fn: string): Run[] => parseInline(fn).filter((r) => r.fn === undefined);
 
-/** Numbers notes as they come: each call is the next number. */
+/** A counter for notes: each call gives the next number. */
 export const noteNumbers =
   (from = 0) =>
   () =>
     ++from;
 
-/** Runs as they are drawn: a note's mark is its number, raised (`sup`), the numbers given by `next` (noteNumbers()). */
+/** Runs as they are drawn: a note's mark becomes its number (`next` is noteNumbers()), raised (`sup`). */
 export const markNotes = (runs: Run[], next: () => number): (Run & { sup?: boolean })[] => runs.map((r) => (r.fn === undefined ? r : { t: String(next()), sup: true }));
 
 /**
- * A document's notes written the way Markdown's other readers know: "[^n]"
- * in the words and "[^n]: the note" paragraphs at the end. For export; the
- * document itself keeps the inline form. A document with no notes is itself.
+ * A document's notes in Markdown's reference form: "[^n]" in the words and "[^n]: the note" paragraphs at the end.
+ * Used by exports. A document with no notes is returned as it is.
  */
 export function referenceNotes(doc: Doc): Doc {
   const notes: string[] = [];
@@ -46,11 +42,9 @@ export function referenceNotes(doc: Doc): Doc {
 }
 
 /**
- * Numbers a document's ordered lists as they come, as `write` numbers them:
- * given each block in turn, it says an ordered item's number. An ordered
- * item counts on at its depth across deeper items; a bulleted item resets
- * the count at its depth and ends the lists deeper; anything else ends
- * them all.
+ * Numbers a document's ordered lists as `write` does. Call it with each block in turn; it returns an ordered item's
+ * number. A count carries on across deeper items. A bulleted item resets the count at its depth and ends deeper
+ * lists; any other block ends them all.
  */
 export function listNumbers(): (b: Block) => number | undefined {
   const counts: number[] = [];
@@ -65,22 +59,22 @@ export function listNumbers(): (b: Block) => number | undefined {
   };
 }
 
-/** An address as it may be written in a link: what would end it early is percent-encoded. */
+/** An address as written in a link: spaces and parentheses, which would end it early, are percent-encoded. */
 export const linkTarget = (url: string): string => url.trim().replace(/[\s()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
-/** Whether an address may be a link's target at all. */
+/** Whether an address may be a link's target. */
 export const linkable = (url: string): boolean => /^(?:https?:\/\/[^\s]+|mailto:[^\s]+|tel:[^\s]+|#\S*)$/.test(linkTarget(url));
-/** A Link column's cell as the address it opens: a web address, an email (mailto:) or a phone number (tel:), else ''. */
+/** The address a Link column's cell opens: a web address, an email (mailto:) or a phone number (tel:), else ''. */
 export const cellLink = (value: unknown): string => (typeof value === 'string' && !value.trim().startsWith('#') && linkable(value) ? linkTarget(value) : '');
 
-/** A run's words in pieces, each a link or not: linked words are one link, and a web address in plain words is a link as it stands. */
+/** A run's words in pieces, each with a url when it is a link. A web address in plain words counts as a link. */
 export const runLinks = (r: Run): { t: string; url?: string }[] => (r.href ? [{ t: r.t, url: r.href }] : linkify(r.t));
 
-/** Web addresses in a piece of text. Nothing is stored for a link: an address in the text is a link wherever the text is shown. */
+/** Finds the web addresses in a text. They are not stored as links; they are found each time the text is drawn. */
 export function linkify(text: string): { t: string; url?: string }[] {
   const out: { t: string; url?: string }[] = [];
   let last = 0;
   for (const m of text.matchAll(/https?:\/\/[^\s<>"']+/g)) {
-    // Punctuation after an address belongs to the sentence, not the address.
+    // Punctuation after an address belongs to the sentence.
     const url = m[0].replace(/[.,;:!?)\]]+$/, '');
     if (url.length < 10) continue;
     if (m.index > last) out.push({ t: text.slice(last, m.index) });

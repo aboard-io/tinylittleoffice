@@ -1,13 +1,13 @@
 /**
- * Installing the site as an app ("Add to home screen"): the browser's own prompt where it has one, kept for
- * the menu's button rather than shown whenever the browser likes, and the way by hand on iPhone and iPad.
+ * Installing the site as an app. The browser's install prompt is held back for the menu's button. iPhone and iPad
+ * have no prompt, so the menu shows how to do it by hand.
  */
 let installer: (Event & { prompt(): Promise<unknown> }) | null = null;
 const listeners = new Set<() => void>();
 const changed = () => {
   for (const cb of listeners) cb();
 };
-/** Whoever shows the button is told when the browser offers, or the offer is taken up. */
+/** Calls `cb` when the browser offers to install, or the offer is used. */
 export function onInstall(cb: () => void): () => void {
   listeners.add(cb);
   return () => listeners.delete(cb);
@@ -19,16 +19,16 @@ if (typeof window !== 'undefined')
     changed();
   });
 
-/** The browser offers to install the site (Chrome, Edge, Android), and it has not been taken up. */
+/** Whether the browser offers to install the site (Chrome, Edge, Android) and it has not been used. */
 export const canInstall = () => installer !== null;
-/** The browser's own prompt, once: it cannot be shown twice. */
+/** Shows the browser's prompt. It works once. */
 export async function install() {
   const p = installer;
   installer = null;
   changed();
   await p?.prompt();
 }
-/** iPhone and iPad have no prompt: the way is Share, then Add to Home Screen. True there, unless the site is already opened from the home screen. */
+/** Whether to show the way by hand: iPhone or iPad, and not already opened from the home screen. */
 export function installByHand(): boolean {
   if (typeof navigator === 'undefined') return false;
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
