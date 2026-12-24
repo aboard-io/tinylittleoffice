@@ -27,7 +27,7 @@ import { decodeDoc, encodeDoc, toBase62, unwrap } from '../../src/kit/core/codec
 import { arbitraryDoc, arbitraryEdits, arbitraryOp, arbitraryText, readGrammar, RULES, RUNS, TLO_EBNF, textOf } from './tlo-grammar.ts';
 
 /** Long enough for RUNS cases of the slowest property (deflate at level 9 twice a case). */
-const LONG = Math.max(5000, RUNS * 30);
+const LONG = Math.max(5000, RUNS * 100);
 
 /** A property held over RUNS cases; the message carries the shrunk case, so the next builder starts from it. */
 function holds<T>(name: string, arb: fc.Arbitrary<T>, pred: (x: T) => void, examples: T[] = []): void {
