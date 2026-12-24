@@ -3,7 +3,7 @@
  *
  *   ---
  *   title: Q3 budget             the document's name
- *   by: Paul                     who made it, as they wrote it
+ *   by: Ana                      who made it, as they wrote it
  *   created: 2026-10-05T14:32Z   when it was first written, to the minute
  *   chart: bar                   (an app's setting)
  *   ---
