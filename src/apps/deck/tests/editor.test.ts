@@ -1,11 +1,8 @@
-// The Deck editor in a real Chromium: typing a headline and words is the document, Enter in the headline goes
-// on to the words, Insert ▾ makes a slide of a layout, the rail follows, the Look menu is a head field, a
-// footnote is listed at the slide's foot, a format changes the page and the rail, a page past what is
-// written is born on its first letter, presenting shows a slide and Escape comes back, and at phone width
-// the bar is one row and nothing is wider than the screen.
+// The Deck editor in Chromium: typing on the slide, layouts and formats, the rail and its selection, pictures and
+// documents on slides, presenting, and the phone layout.
 import { expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
-// The page's styles first, as the app has them: they name the layers' order (an app's own rules over the kit's).
+// The app's styles load first, because they set the order of the cascade layers.
 import '../../../styles.css';
 import '../editor.ts';
 import type { ToDeckEditor } from '../editor.ts';
@@ -33,7 +30,7 @@ async function editor(value = ''): Promise<{ el: ToDeckEditor; changes: string[]
 }
 const input = (tx: HTMLElement, inputType: string, data: string | null = null) => tx.dispatchEvent(new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true, composed: true }));
 const box = (el: ToDeckEditor, which: 'title' | 'words' | 'right' | 'notes') => el.querySelector<HTMLElement>(`to-text.deck-${which} .tx`)!;
-/** The caret at the end of a box (its selection setter focuses it). */
+/** Puts the caret at the end of a box. Setting the selection focuses it. */
 async function caretIn(el: ToDeckEditor, which: 'title' | 'words' | 'right' | 'notes') {
   const t = el.text(which)!;
   const last = t.model.length - 1;
@@ -50,7 +47,7 @@ async function type(el: ToDeckEditor, tx: HTMLElement, s: string) {
   }
 }
 const button = (root: ParentNode, label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-/** A footnote's words at the slide's foot. */
+/** The text of a footnote at the bottom of the slide. */
 const footNote = (el: ToDeckEditor, i: number) => el.querySelectorAll<HTMLElement>('.deck-fn to-text .tx')[i];
 const thumbs = (el: ToDeckEditor) => [...el.querySelectorAll<HTMLButtonElement>('.deck-thumb')];
 async function pick(el: ToDeckEditor, opener: HTMLElement | string, words: string) {
@@ -66,7 +63,7 @@ async function pick(el: ToDeckEditor, opener: HTMLElement | string, words: strin
 }
 const talk = () => templates().find((x) => x.id === 'talk')!.doc;
 
-test('typing a headline and words is the document; Enter in the headline goes on to the words; the rail follows', async () => {
+test('typing a headline and words edits the document and the rail', async () => {
   const { el, last } = await editor();
   expect(thumbs(el)).toHaveLength(1);
   await caretIn(el, 'title');
@@ -80,16 +77,16 @@ test('typing a headline and words is the document; Enter in the headline goes on
   await tick();
   await type(el, box(el, 'words'), 'Two');
   await until(() => last() === '## Hello\n\n- One\n- Two\n');
-  // Tab steps a bullet in; the bar's Indent is live for a bullet.
+  // Tab indents a bullet, and the bar's Indent is enabled for one.
   box(el, 'words').dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
   await until(() => last() === '## Hello\n\n- One\n  - Two\n');
-  // Speaker notes are a quote block at the slide's end.
+  // Speaker notes are a quote block at the end of the slide.
   await caretIn(el, 'notes');
   await type(el, box(el, 'notes'), 'Say hi');
   await until(() => last() === '## Hello\n\n- One\n  - Two\n\n> Say hi\n');
   expect(thumbs(el)[0].getAttribute('aria-label')).toBe('Slide 1: Hello');
   expect(thumbs(el)[0].querySelector('svg')!.innerHTML).toContain('Hello');
-  // A footnote from the bar: its mark in the words, the caret in its note at the slide's foot, its words typed there.
+  // The bar's Footnote adds a mark in the words and a note at the bottom of the slide, with the caret in the note.
   el.text('words')!.sel = { anchor: { block: 0, offset: 3 }, focus: { block: 0, offset: 3 } };
   await tick();
   await tapBar(el, 'text.footnote');
@@ -98,20 +95,20 @@ test('typing a headline and words is the document; Enter in the headline goes on
   await type(el, footNote(el, 0), 'A note');
   await until(() => !!last()?.includes('- One^[A note]'));
   expect(el.querySelector('.deck-fn')!.textContent).toContain('A note');
-  // Enter in the note comes back to the words, after the mark.
+  // Enter in the note returns to the words, after the mark.
   input(footNote(el, 0), 'insertParagraph');
   await until(() => el.text('words')!.hasFocus());
   expect(el.text('words')!.sel?.focus).toEqual({ block: 0, offset: 4 });
 });
 
-test('Insert ▾ makes a slide of a layout after this one, with the caret in its headline; the Look menu is a head field; undo takes it back', async () => {
+test('Insert adds a slide with a layout, and Look sets the theme in the head', async () => {
   const { el, last } = await editor(talk());
   expect(thumbs(el)).toHaveLength(6);
   expect(el.querySelector('.deck-end')).toBeTruthy();
   thumbs(el)[1].click();
   await el.updateComplete;
   expect(el.cur).toBe(1);
-  // The headline box holds the words alone; the icon stays in front of whatever is typed.
+  // The headline box holds only the words. The icon stays before them.
   expect(box(el, 'title').textContent!.trim()).toBe('Tonight');
   await caretIn(el, 'title');
   await type(el, box(el, 'title'), '!');
@@ -130,7 +127,7 @@ test('Insert ▾ makes a slide of a layout after this one, with the caret in its
   await pick(el, 'deck.look', 'Ocean');
   expect(last()).toMatch(/^---\ntheme: ocean\n---\n/);
   expect(el.querySelector('.deck-canvas.themed')).toBeTruthy();
-  // The layout menu changes the slide's class; moving a slide keeps the words.
+  // The layout menu changes the slide's class. Moving a slide keeps its words.
   await pick(el, 'deck.layout', 'Big icon');
   expect(last()).toContain('## Both {.icon}\n\n- Right\n');
   await tapBar(el, 'deck.up');
@@ -140,12 +137,12 @@ test('Insert ▾ makes a slide of a layout after this one, with the caret in its
   await tapBar(el, 'deck.delete');
   await el.updateComplete;
   expect(thumbs(el)).toHaveLength(6);
-  // Undo, through the shell's event, is the op log.
+  // Undo comes from the shell as an event and uses the op log.
   expect(el.dispatchEvent(new CustomEvent('docundo', { cancelable: true, bubbles: true }))).toBe(false);
   await until(() => thumbs(el).length === 7);
 });
 
-test('a format changes the page, the rail and the bar; a page past what is written is born on its first letter; the sheets show', async () => {
+test('a format changes the page, and typing on an unwritten page creates it', async () => {
   const { el, last } = await editor('## Small Joys\n\nIssue one\n');
   await pick(el, 'deck.format', 'Zine');
   expect(last()).toBe('---\nformat: zine\n---\n## Small Joys\n\nIssue one\n');
@@ -161,7 +158,7 @@ test('a format changes the page, the rail and the bar; a page past what is writt
   await caretIn(el, 'title');
   await type(el, box(el, 'title'), 'Coffee');
   expect(last()).toBe('---\nformat: zine\n---\n## Small Joys\n\nIssue one\n\n---\n\n---\n\n## Coffee\n');
-  // Prose on a page: the words are paragraphs.
+  // Prose on a page is written as paragraphs.
   input(box(el, 'title'), 'insertParagraph');
   await until(() => document.activeElement === box(el, 'words'));
   await type(el, box(el, 'words'), 'The first cup.');
@@ -178,7 +175,7 @@ test('a format changes the page, the rail and the bar; a page past what is writt
   expect(el.querySelectorAll('.deck-sheet')).toHaveLength(0);
 });
 
-test('presenting shows the slide large, reveals a line a click, and Escape comes back to the Present button with the shown slide open for editing', async () => {
+test('presenting reveals a line per click, and Escape returns to the shown slide', async () => {
   const { el } = await editor(talk());
   button(el, 'Present').click();
   await el.updateComplete;
@@ -188,7 +185,7 @@ test('presenting shows the slide large, reveals a line a click, and Escape comes
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   await el.updateComplete;
   expect(el.querySelector('.deck-show .pos')!.textContent).toBe('2 / 7');
-  // The agenda has three lines: shown one at a time.
+  // The agenda has three lines, shown one at a time.
   expect(el.querySelector('.deck-show .frame svg')!.innerHTML).not.toContain('Why a six-page site');
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   await el.updateComplete;
@@ -197,13 +194,13 @@ test('presenting shows the slide large, reveals a line a click, and Escape comes
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await el.updateComplete;
   expect(el.querySelector('.deck-show')).toBeNull();
-  // The slide that was being shown, the second, is the one open for editing now (Paul, 2026-10-12).
+  // The slide that was showing, the second, is now open for editing.
   expect(el.cur).toBe(1);
   expect(el.querySelector('.deck-thumb[aria-current="true"]')!.getAttribute('data-i')).toBe('1');
   await until(() => document.activeElement === button(el, 'Present'));
 });
 
-/** A finger (or a mouse) drawn across the show from x0 to x1, and down by dy. */
+/** A swipe across the show from x0 to x1, with a vertical movement of dy, by finger or mouse. */
 function swipe(show: HTMLElement, x0: number, x1: number, dy = 0, pointerType = 'touch') {
   const fire = (type: string, x: number, y: number) =>
     show.dispatchEvent(new PointerEvent(type, { pointerId: 5, pointerType, isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true }));
@@ -212,7 +209,7 @@ function swipe(show: HTMLElement, x0: number, x1: number, dy = 0, pointerType = 
   fire('pointerup', x1, 300 + dy);
 }
 
-test('a finger swiped across the show turns the slide: to the left the next, to the right the one before, mirrored right to left; a short or a downward drag, or a mouse, turns nothing', async () => {
+test("a finger's swipe changes the slide, mirrored right to left", async () => {
   const { el } = await editor(talk());
   button(el, 'Present').click();
   await el.updateComplete;
@@ -222,20 +219,20 @@ test('a finger swiped across the show turns the slide: to the left the next, to 
   swipe(show, 300, 100);
   await el.updateComplete;
   expect(pos()).toBe('2 / 7');
-  // The click a browser may send after the finger lifts turns nothing more.
+  // A click that the browser sends after the finger lifts does not change it again.
   show.click();
   await el.updateComplete;
   expect(pos()).toBe('2 / 7');
   swipe(show, 100, 300);
   await el.updateComplete;
   expect(pos()).toBe('1 / 7');
-  // Not far enough, more down than across, or a mouse's drag: nothing.
+  // A short swipe, one more vertical than horizontal, or a mouse drag does nothing.
   swipe(show, 300, 270);
   swipe(show, 300, 220, 200);
   swipe(show, 300, 100, 0, 'mouse');
   await el.updateComplete;
   expect(pos()).toBe('1 / 7');
-  // Right to left, the next slide is to the right.
+  // Right to left, the next slide is a swipe to the right.
   el.dir = 'rtl';
   swipe(show, 100, 300);
   await el.updateComplete;
@@ -243,7 +240,7 @@ test('a finger swiped across the show turns the slide: to the left the next, to 
   el.removeAttribute('dir');
 });
 
-test('under a finger the notes start hidden while presenting, and the show’s Notes button (or N) brings them up (Paul, 2026-10-10)', async () => {
+test('on a touch screen the notes start hidden and a button shows them', async () => {
   const real = window.matchMedia;
   window.matchMedia = (q: string) =>
     q.includes('pointer: coarse')
@@ -261,7 +258,7 @@ test('under a finger the notes start hidden while presenting, and the show’s N
     notes.click();
     await el.updateComplete;
     expect(el.querySelector('.deck-show .notes')!.textContent).toContain('Twenty minutes');
-    // No hint about a key under a finger.
+    // There is no keyboard hint on a touch screen.
     expect(el.querySelector('.deck-show .notes small')).toBeNull();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
     await el.updateComplete;
@@ -271,7 +268,7 @@ test('under a finger the notes start hidden while presenting, and the show’s N
   }
 });
 
-test('at phone width the bar is one row, nothing is wider than the screen, and the rail runs under the slide', async () => {
+test('at phone width the bar is one row and the rail is under the slide', async () => {
   await page.viewport(390, 844);
   const { el } = await editor(talk());
   const bar = el.querySelector<HTMLElement>('to-bar')!;
@@ -285,7 +282,7 @@ test('at phone width the bar is one row, nothing is wider than the screen, and t
   await page.viewport(1100, 800);
 });
 
-/** Five long bullets in Ivory: at 26px they fill the slide. */
+/** Five long bullets in the Ivory theme fill the slide at 26px. */
 const FIVE = `---
 theme: ivory
 ---
@@ -299,10 +296,9 @@ theme: ivory
 `;
 
 /**
- * The canvas is the slide scaled to its width, at every width: its cqw lengths are hundredths of the slide as the
- * layout counts it (the stage is their container and is exactly as wide as the canvas; were the canvas the container,
- * a cqw would be a hundredth of its content box, inside the margin, and the type 87% of the layout's). The headline and
- * the words at the layout's sizes, the margin (--deck-m) 64 of 960, the icon's place 72 of 960.
+ * The canvas is the slide scaled to its width. Its cqw lengths are hundredths of the stage, which is the container and
+ * exactly as wide as the canvas. If the canvas were the container, a cqw would exclude its margin and the type would be
+ * 87% of the right size. In the layout's units of 960, the margin (--deck-m) is 64 and the icon's space is 72.
  */
 function canvasIsTheSlide(el: ToDeckEditor) {
   const canvas = el.querySelector<HTMLElement>('.deck-canvas')!;
@@ -315,15 +311,15 @@ function canvasIsTheSlide(el: ToDeckEditor) {
   expect(Math.abs(parseFloat(getComputedStyle(box(el, 'words')).fontSize) - (L.bodyPx / 960) * w)).toBeLessThan(0.5);
   expect(Math.abs(el.querySelector<HTMLElement>('.deck-pick')!.getBoundingClientRect().width - (72 / 960) * w)).toBeLessThan(0.5);
   expect(Math.abs(parseFloat(getComputedStyle(canvas).paddingLeft) - (64 / 960) * w)).toBeLessThan(0.5);
-  // The words end inside the padding's edge: nothing is cut.
+  // The words end inside the padding, so nothing is cut off.
   const items = box(el, 'words').querySelectorAll('li');
   expect(items[items.length - 1].getBoundingClientRect().bottom).toBeLessThanOrEqual(c.bottom - parseFloat(getComputedStyle(canvas).paddingBottom) + 0.5);
-  // The decoration is the slide's own, 960 by 600; the rail draws the slide as it is presented.
+  // The decoration is drawn at 960 by 600, and the rail draws the slide as it is presented.
   expect(decodeURIComponent(canvas.style.getPropertyValue('--deck-deco'))).toContain('viewBox="0 0 960 600"');
   expect(el.querySelector('.deck-thumb svg')!.getAttribute('viewBox')).toBe('0 0 960 600');
 }
 
-test('the canvas keeps the slide\'s shape at every width and its type shrinks with it: on a phone five bullets are small, whole and 16:10 (Paul, 2026-10-13: "the same aspect ratio forever and shrink the text")', async () => {
+test("the canvas keeps the slide's proportions at all widths and scales its type", async () => {
   await page.viewport(390, 844);
   try {
     const { el } = await editor(FIVE);
@@ -334,14 +330,14 @@ test('the canvas keeps the slide\'s shape at every width and its type shrinks wi
   } finally {
     await page.viewport(1100, 800);
   }
-  // A wide window: the words at the layout's 26px scaled to the canvas's width.
+  // In a wide window the words are the layout's 26px scaled to the canvas.
   const { el } = await editor(FIVE);
   await tick();
   expect(Math.abs(parseFloat(getComputedStyle(box(el, 'words')).fontSize) - (26 / 960) * el.querySelector('.deck-canvas')!.getBoundingClientRect().width)).toBeLessThan(0.5);
   canvasIsTheSlide(el);
 });
 
-test("on a phone every slide of every template is whole: the two columns side by side as on the slide, nothing past the canvas's edge", async () => {
+test('on a phone all template slides fit the canvas, columns side by side', async () => {
   await page.viewport(390, 844);
   try {
     const cut: string[] = [];
@@ -363,16 +359,16 @@ test("on a phone every slide of every template is whole: the two columns side by
   }
 });
 
-test("at a wide window the speaker notes take the slide's width under it, and the rail stays at the right edge, its top level with the slide", async () => {
+test('in a wide window the notes are as wide as the slide, with the rail at the right', async () => {
   await page.viewport(1920, 1080);
   try {
     const { el } = await editor(talk());
-    // An editor's main is the window's width (the shell's .to-wide).
+    // An editor's <main> is as wide as the window (the shell's .to-wide).
     el.closest('main')!.classList.add('to-wide');
     await tick();
     const at = (sel: string) => el.querySelector<HTMLElement>(sel)!.getBoundingClientRect();
     const canvas = at('.deck-canvas');
-    // The slide is capped by the window's height, so narrower than the room beside the rail.
+    // The window's height limits the slide, so it is narrower than the space beside the rail.
     expect(canvas.width).toBeLessThan(at('.deck-body').width - at('.deck-rail').width - 40);
     for (const sel of ['.deck-notes-head', '.deck-notes .tx']) {
       const r = at(sel);
@@ -388,7 +384,7 @@ test("at a wide window the speaker notes take the slide's width under it, and th
   }
 });
 
-/* ---------- the editing standard (docs/editing.md): slides chosen on the rail, the keys, undo ---------- */
+/* ---------- selecting slides on the rail, the keys, undo ---------- */
 
 const FOUR = '## A\n\n- a\n\n---\n\n## B\n\n---\n\n## C\n\n---\n\n## D\n';
 const titles = (text: string | undefined) =>
@@ -417,7 +413,7 @@ async function clip(on: EventTarget, type: 'copy' | 'cut' | 'paste', data: Recor
 const undo = (el: ToDeckEditor) => el.dispatchEvent(new CustomEvent('docundo', { cancelable: true }));
 const contextLabels = () => [...document.querySelectorAll('to-context.deck-context .to-context > *')].map((b) => (b.getAttribute('role') === 'separator' ? '|' : b.getAttribute('aria-label')));
 
-test('a tap on a thumbnail chooses the slide, with the contextual bar in the standard order; Enter and a double tap edit its words; the bar ends with Undo, Redo', async () => {
+test('a tap on a thumbnail selects the slide, and Enter or a double tap edits it', async () => {
   const { el } = await editor(FOUR);
   thumbs(el)[1].click();
   await settle(el);
@@ -426,26 +422,26 @@ test('a tap on a thumbnail chooses the slide, with the contextual bar in the sta
   expect(document.activeElement).toBe(rail(el));
   await until(() => !!document.querySelector('to-context.deck-context .to-context:popover-open'));
   expect(contextLabels()).toEqual(['Edit', 'Move up', 'Move down', 'Duplicate', '|', 'Copy', 'Cut', 'Paste', '|', 'Delete']);
-  // Shift+tap extends.
+  // Shift and a tap extends the selection.
   thumbs(el)[2].dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
   await settle(el);
   expect(ranged(el)).toEqual([1, 2]);
-  // Enter on the range: the caret into its words.
+  // Enter with a range selected puts the caret in its words.
   key(rail(el), 'Enter');
   await until(() => document.activeElement === box(el, 'title'));
   expect(ranged(el)).toEqual([]);
-  // Enter on a focused thumbnail edits its slide's words at once.
+  // Enter on a focused thumbnail edits that slide's words.
   thumbs(el)[3].focus();
   key(thumbs(el)[3], 'Enter');
   await until(() => document.activeElement === box(el, 'title') && el.cur === 3);
-  // A double tap does too.
+  // So does a double tap.
   thumbs(el)[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   await until(() => document.activeElement === box(el, 'title') && el.cur === 0);
   const tools = [...el.querySelectorAll('to-bar > button')].map((b) => b.getAttribute('aria-label'));
   expect(tools.slice(-2)).toEqual(['Undo', 'Redo']);
 });
 
-test('a finger on a thumbnail while a box has the focus goes to that slide with the caret in the same box, nothing chosen and the box never blurred; with no box focused it chooses the slide (Paul, 2026-10-13)', async () => {
+test('while a box has the focus, tapping a thumbnail moves the caret to that slide', async () => {
   const { el } = await editor(FOUR);
   const thumb = (i: number) => el.querySelectorAll<HTMLElement>('.deck-thumb')[i];
   const tap = (i: number, pointerType = 'touch', click = true) => {
@@ -453,38 +449,39 @@ test('a finger on a thumbnail while a box has the focus goes to that slide with 
     const down = new PointerEvent('pointerdown', at);
     thumb(i).dispatchEvent(down);
     thumb(i).dispatchEvent(new PointerEvent('pointerup', at));
-    // WebKit sends no click after a press whose default was refused; Chromium does: both end the same.
+    // After a press whose default was prevented, WebKit sends no click and Chromium does. Both must give the same
+    // result.
     if (click) thumb(i).click();
     return down.defaultPrevented;
   };
   await caretIn(el, 'words');
   expect(document.activeElement).toBe(box(el, 'words'));
-  // Slide B has no words yet: the caret lands in its words box all the same, and the press's blur was refused.
+  // Slide B has no words, but the caret still goes to its words box, and the press did not blur.
   expect(tap(1)).toBe(true);
   await settle(el);
   expect(el.cur).toBe(1);
   expect(document.activeElement).toBe(box(el, 'words'));
   expect(ranged(el)).toEqual([]);
-  // From the headline, to the headline; a tap whose click never comes (WebKit) all the same.
+  // From a headline the caret goes to the other slide's headline, also when no click arrives (WebKit).
   await caretIn(el, 'title');
   expect(tap(2, 'touch', false)).toBe(true);
   await settle(el);
   expect(el.cur).toBe(2);
   expect(document.activeElement).toBe(box(el, 'title'));
   expect(ranged(el)).toEqual([]);
-  // A finger that moves on is scrolling the rail: no jump.
+  // A finger that moves on is scrolling the rail, so the slide does not change.
   const down = new PointerEvent('pointerdown', { bubbles: true, composed: true, cancelable: true, pointerId: 2, pointerType: 'touch', isPrimary: true, button: 0, clientX: 20, clientY: 20 });
   thumb(1).dispatchEvent(down);
   thumb(1).dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true, pointerId: 2, pointerType: 'touch', isPrimary: true, button: 0, clientX: 60, clientY: 20 }));
   await settle(el);
   expect(el.cur).toBe(2);
-  // No box focused: a tap chooses, as everywhere.
+  // With no box focused, a tap selects.
   (document.activeElement as HTMLElement).blur();
   expect(tap(3)).toBe(false);
   await settle(el);
   expect(el.cur).toBe(3);
   expect(ranged(el)).toEqual([3]);
-  // A mouse while a box has the focus: the click chooses, as it always has.
+  // With a mouse, a click selects even while a box has the focus.
   await caretIn(el, 'title');
   expect(tap(0, 'mouse')).toBe(false);
   await settle(el);
@@ -492,7 +489,7 @@ test('a finger on a thumbnail while a box has the focus goes to that slide with 
   expect(ranged(el)).toEqual([0]);
 });
 
-test('a finger on the rail: a tap on a slide’s grip shows and chooses that slide alone, the one before let go; a grip held extends', async () => {
+test("tapping a slide's grip selects only that slide, and holding it extends", async () => {
   const { el } = await editor(FOUR);
   const grip = (i: number) => el.querySelectorAll<HTMLElement>('.deck-grip')[i];
   const press = (i: number, type: string) => {
@@ -526,7 +523,7 @@ test('a finger on the rail: a tap on a slide’s grip shows and chooses that sli
   expect(el.cur).toBe(3);
 });
 
-test('Escape in the words chooses the slide on the rail (never the body); Escape again puts the caret back; Mod+A twice takes every slide', async () => {
+test('Escape in the words selects the slide, and Escape again returns to the words', async () => {
   const { el } = await editor(FOUR);
   thumbs(el)[2].click();
   await settle(el);
@@ -536,7 +533,7 @@ test('Escape in the words chooses the slide on the rail (never the body); Escape
   await settle(el);
   expect(ranged(el)).toEqual([2]);
   expect(document.activeElement).toBe(rail(el));
-  // Select All with the headline whole: every slide.
+  // Mod+A with the whole headline selected selects all slides.
   await caretIn(el, 'title');
   el.text('title')!.sel = { anchor: { block: 0, offset: 0 }, focus: { block: 0, offset: 1 } };
   await settle(el);
@@ -545,7 +542,7 @@ test('Escape in the words chooses the slide on the rail (never the body); Escape
   expect(ranged(el)).toEqual([0, 1, 2, 3]);
 });
 
-test('chosen slides: Delete takes them out, Alt+arrows move them, Mod+D duplicates them, Shift+arrows extend; undo shows the slide and chooses them again', async () => {
+test('selected slides can be deleted, moved and duplicated, and undo reselects them', async () => {
   const { el, last } = await editor(FOUR);
   // Delete on a focused thumbnail.
   thumbs(el)[1].focus();
@@ -559,7 +556,7 @@ test('chosen slides: Delete takes them out, Alt+arrows move them, Mod+D duplicat
   expect(titles(last())).toEqual(['A', 'B', 'C', 'D']);
   expect(el.cur).toBe(1);
   expect(ranged(el)).toEqual([1]);
-  // Shift+Down extends, Alt+Down moves both past C… past D.
+  // Shift+Down extends the selection. Alt+Down moves both slides past C, then past D.
   key(rail(el), 'ArrowDown', { shiftKey: true });
   await settle(el);
   expect(ranged(el)).toEqual([1, 2]);
@@ -570,7 +567,7 @@ test('chosen slides: Delete takes them out, Alt+arrows move them, Mod+D duplicat
   key(rail(el), 'ArrowUp', { altKey: true });
   await settle(el);
   expect(titles(last())).toEqual(['A', 'B', 'C', 'D']);
-  // Mod+D: the copies after them, chosen.
+  // Mod+D puts the copies after them, selected.
   key(rail(el), 'd', { ctrlKey: true });
   await settle(el);
   expect(titles(last())).toEqual(['A', 'B', 'C', 'B', 'C', 'D']);
@@ -578,7 +575,7 @@ test('chosen slides: Delete takes them out, Alt+arrows move them, Mod+D duplicat
   expect(el.cur).toBe(4);
 });
 
-test('copy, cut and paste of chosen slides: the words with the rules between, and our HTML with the TLO; paste puts them after the range', async () => {
+test('slides copy as TLO and HTML, and paste after the selection', async () => {
   const { el, last } = await editor(FOUR);
   thumbs(el)[0].click();
   await settle(el);
@@ -603,7 +600,7 @@ test('copy, cut and paste of chosen slides: the words with the rules between, an
   expect(titles(last())).toEqual(['A', 'B', 'D', 'A', 'B']);
 });
 
-test('a slide dragged by its grip (pointer events) lands after the slide it is let go over, the target drawn; touch-action none on the grip alone', async () => {
+test('a slide dragged by its grip lands after the slide it is dropped on', async () => {
   const { el, last } = await editor(FOUR);
   const grip = el.querySelectorAll<HTMLElement>('.deck-grip')[0];
   expect(getComputedStyle(grip).touchAction).toBe('none');
@@ -626,35 +623,35 @@ test('a slide dragged by its grip (pointer events) lands after the slide it is l
   expect(document.querySelector('.to-rows-target')).toBeNull();
 });
 
-test('the keys from a box: Mod+Shift+Enter a new slide in every format, Mod+Alt+Enter presents, Mod+Enter in the headline goes on to the words, Mod+D and Alt+Up/Down act on the slide', async () => {
+test('from a box, keys add, duplicate and move the slide, or start the show', async () => {
   const { el, last } = await editor(FOUR);
   thumbs(el)[1].click();
   await settle(el);
   await caretIn(el, 'title');
-  // Alt+Up in the headline: the slide moves, the caret stays in its headline.
+  // Alt+Up in the headline moves the slide and keeps the caret there.
   key(box(el, 'title'), 'ArrowUp', { altKey: true });
   await settle(el);
   expect(titles(last())).toEqual(['B', 'A', 'C', 'D']);
   expect(el.cur).toBe(0);
   await until(() => document.activeElement === box(el, 'title'));
   expect(box(el, 'title').textContent!.trim()).toBe('B');
-  // Mod+D from the words: the slide again after it, the caret in the copy.
+  // Mod+D in the words adds a copy after the slide, with the caret in it.
   key(box(el, 'title'), 'd', { ctrlKey: true });
   await settle(el);
   expect(titles(last())).toEqual(['B', 'B', 'A', 'C', 'D']);
   expect(el.cur).toBe(1);
-  // Mod+Enter in the headline: on to the words (a line's "done"), no slide made.
+  // Mod+Enter in the headline goes to the words and adds no slide.
   await caretIn(el, 'title');
   key(box(el, 'title'), 'Enter', { ctrlKey: true });
   await until(() => document.activeElement === box(el, 'words'));
   expect(titles(last())).toHaveLength(5);
-  // Mod+Shift+Enter: a new slide after this one, the caret in its headline.
+  // Mod+Shift+Enter adds a slide after this one, with the caret in its headline.
   key(box(el, 'words'), 'Enter', { ctrlKey: true, shiftKey: true });
   await settle(el);
   expect(el.cur).toBe(2);
   expect(thumbs(el)).toHaveLength(6);
   await until(() => document.activeElement === box(el, 'title'));
-  // Mod+Alt+Enter presents; the focus goes into the show, and letters never reach the box behind.
+  // Mod+Alt+Enter starts the show, which takes the focus, so letters do not reach the box behind it.
   key(box(el, 'title'), 'Enter', { ctrlKey: true, altKey: true });
   await settle(el);
   expect(el.querySelector('.deck-show')).toBeTruthy();
@@ -664,7 +661,7 @@ test('the keys from a box: Mod+Shift+Enter a new slide in every format, Mod+Alt+
   expect(typed.defaultPrevented).toBe(true);
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await settle(el);
-  // In a printed format Mod+Shift+Enter is a new page too.
+  // In a printed format Mod+Shift+Enter adds a page.
   const z = await editor('---\nformat: poster\n---\n## One\n');
   await caretIn(z.el, 'title');
   key(box(z.el, 'title'), 'Enter', { ctrlKey: true, shiftKey: true });
@@ -673,7 +670,7 @@ test('the keys from a box: Mod+Shift+Enter a new slide in every format, Mod+Alt+
   expect(z.el.querySelector('.deck-show')).toBeNull();
 });
 
-test('keys never act from a dialog or a field; PageUp/PageDown change slides from the rail only', async () => {
+test('slide keys do nothing in a dialog, and PageUp and PageDown work on the rail', async () => {
   const { el } = await editor(FOUR);
   await caretIn(el, 'title');
   key(box(el, 'title'), 'PageDown');
@@ -684,7 +681,7 @@ test('keys never act from a dialog or a field; PageUp/PageDown change slides fro
   await settle(el);
   expect(el.cur).toBe(1);
   await until(() => document.activeElement === thumbs(el)[1]);
-  // The link box of Insert ▾'s Tiny Little Office Doc: Mod+Shift+Enter there makes no slide.
+  // Mod+Shift+Enter in the link box of Insert ▾ adds no slide.
   await pick(el, el.querySelector<HTMLElement>('to-insert button')!, 'Tiny Little Office Doc');
   await until(() => !!document.querySelector('.to-ask-doc .to-ask-url'));
   const field = document.querySelector<HTMLInputElement>('.to-ask-doc .to-ask-url')!;
@@ -695,7 +692,7 @@ test('keys never act from a dialog or a field; PageUp/PageDown change slides fro
   document.querySelector<HTMLDialogElement>('.to-ask-doc dialog')!.close();
 });
 
-test('undo shows the slide the change was on and puts the caret back where it was', async () => {
+test('undo goes to the slide it changed and restores the caret', async () => {
   const { el, last } = await editor(FOUR);
   thumbs(el)[2].click();
   await settle(el);
@@ -713,14 +710,14 @@ test('undo shows the slide the change was on and puts the caret back where it wa
   expect(el.text('title')!.sel).toEqual({ anchor: { block: 0, offset: 1 }, focus: { block: 0, offset: 1 } });
 });
 
-test('a box’s edges: Delete at the headline’s end goes on to the words; Backspace in the empty headline of an empty slide takes it away; Shift+Enter in the words is a line break', async () => {
+test("Delete and Backspace at a box's edges move between boxes and slides", async () => {
   const { el, last } = await editor('## A\n\n- a\n\n---\n\n## B\n');
   thumbs(el)[1].click();
   await settle(el);
   await caretIn(el, 'title');
   input(box(el, 'title'), 'deleteContentForward');
   await until(() => document.activeElement === box(el, 'words'));
-  // Shift+Enter in a bullet: a line break in it, not a new bullet.
+  // Shift+Enter in a bullet adds a line break, not a bullet.
   thumbs(el)[0].click();
   await settle(el);
   await caretIn(el, 'words');
@@ -729,7 +726,7 @@ test('a box’s edges: Delete at the headline’s end goes on to the words; Back
   await type(el, box(el, 'words'), 'b');
   expect(last()).toContain('- a\n  b\n\n---');
   expect(box(el, 'words').querySelectorAll('li')).toHaveLength(1);
-  // A new, empty slide: Backspace in its headline takes it away, the caret at the end of the slide before.
+  // On a new, empty slide, Backspace in the headline removes the slide and puts the caret at the end of the one before.
   thumbs(el)[1].click();
   await settle(el);
   await caretIn(el, 'title');
@@ -743,7 +740,7 @@ test('a box’s edges: Delete at the headline’s end goes on to the words; Back
   expect(el.cur).toBe(1);
 });
 
-test('a lone Tiny Little Office link pasted into empty words is its document on the slide, Delete takes it off; any other address is words', async () => {
+test('a link to a document pasted into empty words puts the document on the slide', async () => {
   const { el, last } = await editor('## Watch\n');
   await caretIn(el, 'words');
   const link = `https://tinylittleoffice.com/#/v1/sheet/${encodeDoc('A | B\n--- | ---\n1 | 2')}`;
@@ -756,7 +753,7 @@ test('a lone Tiny Little Office link pasted into empty words is its document on 
   key(fig, 'Delete');
   await settle(el);
   expect(last()).toBe('## Watch\n');
-  // The same link as iOS's share-sheet Copy leaves it (#74): the address only as text/uri-list.
+  // iOS's Copy in the share sheet gives the link only as text/uri-list.
   await caretIn(el, 'words');
   await clip(box(el, 'words'), 'paste', { 'text/plain': '', 'text/uri-list': link });
   await settle(el);
@@ -765,7 +762,7 @@ test('a lone Tiny Little Office link pasted into empty words is its document on 
   key(el.querySelector<HTMLElement>('figure.deck-sub')!, 'Delete');
   await settle(el);
   expect(last()).toBe('## Watch\n');
-  // Any other address is words, alone or not: nothing is put on the slide.
+  // Any other address is pasted as text.
   await caretIn(el, 'words');
   await clip(box(el, 'words'), 'paste', { 'text/plain': 'https://example.com/a' });
   await settle(el);
@@ -773,11 +770,11 @@ test('a lone Tiny Little Office link pasted into empty words is its document on 
   expect(el.querySelector('figure.deck-sub')).toBeNull();
 });
 
-/* ---------- Insert ▾: the kit's dialogs, other documents on the slide, the speaker notes ---------- */
+/* ---------- Insert ▾, documents on slides and speaker notes ---------- */
 
 const docDialog = () => document.querySelector('to-doc-dialog');
 
-test('Insert ▾ Picture, only where the host keeps pictures: the file chosen is put to the host and its fence goes on the slide, drawn as the picture', async () => {
+test('Insert has Picture only where the host stores pictures', async () => {
   const kept = new Map<string, Blob>();
   Object.assign(host, {
     images: {
@@ -804,7 +801,7 @@ test('Insert ▾ Picture, only where the host keeps pictures: the file chosen is
   }
 });
 
-test('a picture file pasted or dropped, where the host keeps pictures, is put to the host and goes on the slide; where it keeps none, a paste of one is the words’ as before', async () => {
+test('a pasted or dropped picture file goes to a host that stores pictures', async () => {
   const png = (name: string) =>
     new File([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0)) as BlobPart], name, {
       type: 'image/png',
@@ -814,7 +811,7 @@ test('a picture file pasted or dropped, where the host keeps pictures, is put to
     dt.items.add(png(name));
     return dt;
   };
-  // No host keeps pictures (the site): the paste goes on to the words, untouched by the deck.
+  // With no such host (the site) the deck leaves the paste to the words.
   {
     const { el, last } = await editor('## Plan\n');
     const paste = new ClipboardEvent('paste', { clipboardData: withFile('stoop.png'), bubbles: true, cancelable: true });
@@ -831,14 +828,14 @@ test('a picture file pasted or dropped, where the host keeps pictures, is put to
   });
   try {
     const { el, last } = await editor('## Plan\n');
-    // Pasted in the words of a slide with nothing on it: on that slide.
+    // Pasted in the words of an empty slide, it goes on that slide.
     const paste = new ClipboardEvent('paste', { clipboardData: withFile('the-stoop.png'), bubbles: true, cancelable: true });
     box(el, 'words').dispatchEvent(paste);
     expect(paste.defaultPrevented).toBe(true);
     await until(() => !!last()?.includes('test:1'));
     expect(last()).toBe('## Plan\n\n```image {alt="the stoop" w=1 h=1}\ntest:1\n```\n');
     await until(() => !!el.querySelector('figure.deck-sub svg image'));
-    // Dropped on the editor while the slide holds one already: on a new slide after it, as Insert ▾ puts one.
+    // Dropped when the slide already has one, it goes on a new slide after it, as from Insert ▾.
     const over = new DragEvent('dragover', { dataTransfer: withFile('porch.png'), bubbles: true, cancelable: true });
     el.dispatchEvent(over);
     expect(over.defaultPrevented).toBe(true);
@@ -853,7 +850,7 @@ test('a picture file pasted or dropped, where the host keeps pictures, is put to
   }
 });
 
-test('Insert ▾ puts other local documents on the slide: an outline is made in its own editor, and Done puts it on the slide', async () => {
+test("Insert adds another app's document to the slide, made in a dialog", async () => {
   const { el, last } = await editor('## Plan\n');
   const opener = el.querySelector<HTMLElement>('to-insert button')!;
   opener.click();
@@ -871,17 +868,17 @@ test('Insert ▾ puts other local documents on the slide: an outline is made in 
     .dispatchEvent(new CustomEvent('docchange', { detail: '- Write it\n', bubbles: true }));
   docDialog()!.querySelector<HTMLButtonElement>('.to-doc-dialog-done')!.click();
   await until(() => (last() ?? '').includes('```outline'));
-  // The slide has only its headline, so the outline goes under it.
+  // The slide has only a headline, so the outline goes under it.
   expect(last()).toBe('## Plan\n\n```outline\n- Write it\n```\n');
   await until(() => !!el.querySelector('figure.deck-sub svg'));
 });
 
-test('Insert fills a slide with no words but its headline, its empty bullets taken; one with words, a cover or a document keeps what it has and a new slide follows', async () => {
+test('Insert uses the current slide if it has only a headline, or adds a new one', async () => {
   const put = async (doc: string) => {
     const { el, last } = await editor(doc);
     el.insertQr();
     await settle(el);
-    // Typing goes on in the headline of the slide it is on.
+    // The focus stays in the headline of its slide.
     expect(document.activeElement).toBe(box(el, 'title'));
     return last()!.replace(/```[^]*?```\n/g, '[]\n');
   };
@@ -892,7 +889,7 @@ test('Insert fills a slide with no words but its headline, its empty bullets tak
   expect(await put('## Plan\n\n```outline\n- a\n```\n')).toBe('## Plan\n\n[]\n\n---\n\n[]\n');
 });
 
-test("the table on a slide: Insert ▾ Table opens the Spreadsheet at three by three; its menu's Edit opens it again; Cancel changes nothing", async () => {
+test('Insert Table opens the Spreadsheet, and Edit opens the table again', async () => {
   const { el, last } = await editor('');
   await pick(el, el.querySelector<HTMLElement>('to-insert button')!, 'Table');
   await until(() => !!docDialog()?.querySelector('dialog[open] to-sheet-editor'));
@@ -904,7 +901,7 @@ test("the table on a slide: Insert ▾ Table opens the Spreadsheet at three by t
   await until(() => (last() ?? '').includes('ColA | ColB | ColC'));
   expect(last()).toBe('ColA | ColB | ColC\n--- | --- | ---\n| |  |\n| |  |\n');
   const before = last();
-  // The menu has Edit (no "Open in Spreadsheet"); Cancel leaves the slide alone.
+  // The menu has Edit and not "Open in Spreadsheet". Cancel changes nothing.
   el.querySelector<HTMLElement>('figure.deck-sub')!.click();
   await until(() => !!document.querySelector('to-menu.deck-submenu [popover]:popover-open [role^=menuitem]'));
   const items = [...document.querySelectorAll<HTMLElement>('to-menu.deck-submenu [popover]:popover-open [role^=menuitem]')];
@@ -916,7 +913,7 @@ test("the table on a slide: Insert ▾ Table opens the Spreadsheet at three by t
   expect(last()).toBe(before);
 });
 
-test('a document on a slide: Edit then Open in a new tab; Done writes it back, one undo takes it back', async () => {
+test('a document on a slide is edited in a dialog, as one undo step', async () => {
   const { el, last } = await editor('## Map\n\n```draw\nrect 10 10 100 60\n```\n');
   await until(() => !!el.querySelector('figure.deck-sub'));
   el.querySelector<HTMLElement>('figure.deck-sub')!.click();
@@ -934,7 +931,7 @@ test('a document on a slide: Edit then Open in a new tab; Done writes it back, o
   await until(() => last() === '## Map\n\n```draw\nrect 10 10 100 60\n```\n');
 });
 
-test('the speaker notes have room round them, as the words do: 12 of the stylesheet’s 16 (0.75rem), the hint inside it, while editing and while presenting', async () => {
+test('the speaker notes have the same padding in the editor and the show', async () => {
   const { el } = await editor('## Hello\n\n> Say hi\n');
   const notes = box(el, 'notes');
   const cs = getComputedStyle(notes);
@@ -943,7 +940,7 @@ test('the speaker notes have room round them, as the words do: 12 of the stylesh
   const empty = await editor('## Hello\n');
   await until(() => !!box(empty.el, 'notes')?.classList.contains('blank'));
   const hint = getComputedStyle(box(empty.el, 'notes'), '::before');
-  // The hint fills the box and pads as it does (the kit's text.css): its words start 12 in.
+  // The hint has the box's size and padding (the kit's text.css), so its text starts 12 pixels in.
   expect(twelve(`${parseFloat(hint.top) + parseFloat(hint.paddingTop)}`, `${parseFloat(hint.left) + parseFloat(hint.paddingLeft)}`)).toEqual([12, 12]);
   const { el: shown } = await editor('## Hello\n\n> Say hi\n');
   button(shown, 'Present').click();
@@ -952,31 +949,31 @@ test('the speaker notes have room round them, as the words do: 12 of the stylesh
   key(window, 'Escape');
 });
 
-test("a footnote is typed at the slide's foot, in the foot's own words (not the headline's), numbered on through the slide", async () => {
+test('footnotes are numbered through the slide and typed at its bottom', async () => {
   const { el, last } = await editor('## Big words\n\n- One^[first]\n');
   await caretIn(el, 'title');
   await tapBar(el, 'text.footnote');
-  // The headline's note comes first at the foot: the caret is in it, the words' note second.
+  // The headline's note comes first and has the caret. The words' note is second.
   await until(() => el.querySelectorAll('.deck-fn to-text').length === 2 && document.activeElement === footNote(el, 0));
   const words = footNote(el, 0);
-  // At the layout's 15 of 960, scaled to the canvas as every length on it is.
+  // The size is 15 of the layout's 960, scaled to the canvas.
   expect(Math.abs(parseFloat(getComputedStyle(words).fontSize) - (15 / 960) * el.querySelector('.deck-canvas')!.getBoundingClientRect().width)).toBeLessThan(0.5);
   expect(getComputedStyle(words).fontWeight).toBe('400');
   expect(words.getBoundingClientRect().height).toBeLessThan(60);
   await type(el, words, 'Big');
   await until(() => last() === '## Big words^[Big]\n\n- One^[first]\n');
-  // A mark tapped in the words goes to its note, the caret at its end; Escape comes back to the mark.
+  // A tap on a mark puts the caret at the end of its note, and Escape returns to the mark.
   el.querySelector<HTMLElement>('.deck-words .fn')!.click();
   await until(() => document.activeElement === footNote(el, 1));
   expect(el.querySelector('.deck-words .fn')!.textContent).toBe('2');
   footNote(el, 1).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await until(() => el.text('words')!.hasFocus());
   expect(el.text('words')!.sel?.focus).toEqual({ block: 0, offset: 4 });
-  // The notes are drawn at the slide's foot when presenting too.
+  // The show draws the notes at the bottom of the slide too.
   expect(el.querySelector('.deck-thumb svg')!.innerHTML).toContain('first');
 });
 
-test("§1 opens with the focus in the first slide's headline, the caret at its end, the page not scrolled", async () => {
+test('the editor opens with the caret at the end of the first headline, not scrolled', async () => {
   const doc = templates()[1].doc;
   const { el } = await editor(doc);
   el.focusFirst();
@@ -987,7 +984,7 @@ test("§1 opens with the focus in the first slide's headline, the caret at its e
   expect(document.scrollingElement!.scrollTop).toBe(0);
 });
 
-test("a paste from Google Docs into a slide's words keeps the items and their depth; the heading is words there", async () => {
+test('a paste from Google Docs keeps list items and their depth', async () => {
   const { el, last } = await editor('## One\n');
   await caretIn(el, 'words');
   const dt = new DataTransfer();
@@ -1003,7 +1000,7 @@ test("a paste from Google Docs into a slide's words keeps the items and their de
   expect([...box(el, 'words').querySelectorAll('li')].map((li) => li.style.getPropertyValue('--d'))).toEqual(['0', '1']);
 });
 
-test('a deck too long for its closing code: the end card says so, rather than nothing', async () => {
+test('a deck too long for a QR code says so on its end card', async () => {
   const words = Array.from({ length: 900 }, (_, i) => `word${(i * 7919) % 100003}`).join(' ');
   const { el } = await editor(`## Long\n\n${words}\n`);
   const end = el.querySelector('.deck-end')!;
@@ -1013,7 +1010,7 @@ test('a deck too long for its closing code: the end card says so, rather than no
   expect(short.querySelector('.deck-end')!.textContent).toContain('QR code of this deck');
 });
 
-test('on a dark page a plain deck’s thumbnails are light words on the dark, as the stage is, and follow the theme as it changes; a themed deck keeps its own (#25)', async () => {
+test("plain thumbnails follow the page's light or dark theme, themed ones do not", async () => {
   const root = document.documentElement;
   const was = root.dataset.theme;
   const lum = (css: string) => {
@@ -1032,7 +1029,7 @@ test('on a dark page a plain deck’s thumbnails are light words on the dark, as
     expect(lum(ground(el)) - lum(words(el))).toBeGreaterThan(120);
     root.dataset.theme = 'dark';
     await until(() => lum(words(el)) > 150);
-    // A theme of its own is drawn as it is, its paper under it, whatever the page's theme.
+    // A slide with a theme is drawn on its own paper in both.
     const themed = await editor('---\ntheme: boardroom\n---\n# Hello slide\n');
     await until(() => !!themed.el.querySelector('.deck-thumb svg text'));
     expect(themed.el.querySelector('.deck-thumb svg text')!.getAttribute('fill')).toBe('#0f172a');
@@ -1042,7 +1039,7 @@ test('on a dark page a plain deck’s thumbnails are light words on the dark, as
   }
 });
 
-test('the presenter window: the slide, what comes next, the notes and a timer; its keys and buttons turn the show; it goes when the show ends', async () => {
+test('the presenter window shows the slide, the next one, the notes and a timer', async () => {
   const { el } = await editor('---\nqr: no\n---\n## One\n\n- First\n- Second\n\n> Smile.\n\n---\n\n## Two\n');
   const real = window.open;
   let win: Window | null = null;
@@ -1056,7 +1053,7 @@ test('the presenter window: the slide, what comes next, the notes and a timer; i
     const slides = () => [...doc.querySelectorAll('main svg')].map((s) => s.textContent!.replace(/\s+/g, ' ').trim());
     expect(doc.querySelector('time')!.textContent).toMatch(/^0:0\d$/);
     expect(doc.querySelector('.notes')!.textContent).toBe('Smile.');
-    // Nothing of the notes on the slide people see.
+    // The notes are not on the slide the audience sees.
     await until(() => !el.querySelector('.deck-show .notes'));
     expect(slides()[0]).not.toContain('First');
     expect(slides()[1]).toContain('First');
@@ -1069,7 +1066,7 @@ test('the presenter window: the slide, what comes next, the notes and a timer; i
     expect(doc.querySelector('.notes')!.textContent).toBe('No notes on this slide');
     el.show(-1);
     await until(() => win!.closed);
-    // Not allowed: said, and the show goes on with its notes.
+    // If the browser blocks the window, a message says so and the show continues with its notes.
     window.open = () => null;
     el.present();
     await el.updateComplete;

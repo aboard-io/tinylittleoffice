@@ -1,12 +1,11 @@
-// Write's reading and drawing under node: the name, the word count, a cell typed into a table block, a row put in
-// inside a sum's reach, the pages on either paper, and every file it becomes (HTML, RTF, DOCX, Markdown); each
-// template round-trips byte for byte and the invoice adds up.
+// Write's model and drawing under Node: names, word counts, table edits, pages, templates, and the HTML, RTF, DOCX and
+// Markdown exports.
 import { unzipSync, strFromU8 } from 'fflate';
 import { expect, test } from 'vitest';
 import { applyAll, evaluate, firstTable, formatCell, isRule, parse, write, type TableBlock } from '../../../doc/index.ts';
 import write_ from '../def.ts';
 import { lint } from '../../../lint.ts';
-// The registry, so a document held in the text is drawn by its own app.
+// Registers the apps, so that a document inside the text is drawn by its own app.
 import { appOf } from '../../../kit/core/apps.ts';
 import { duplicateBlock, fieldsOf, moveBlock, putAfter, removeBlock, tableColIn, tableColOut, tablePut, tableRename, tableRowsIn, tableRowsOut, setCellAt, tableView, wordCount } from '../model.ts';
 import { nameOf, retitle } from '../../../kit/text/text-layer.ts';
@@ -18,7 +17,7 @@ import { docToDocx, docToHtml, docToMarkdown, docToRtf, pages } from '../view.ts
 const ctx = { def: write_, title: 'Test', link: 'https://tinylittleoffice.com/#/v1/write/rAbc' };
 const invoice = () => templates().find((t) => t.id === 'invoice')!.doc;
 
-test('the name is the head title, else the title heading, else the first heading, else the first words; retitle writes the head', () => {
+test('the name comes from the head, a title, a heading or the first words', () => {
   expect(nameOf(parse('# Hello there {.title}\n\nwords\n'))).toBe('Hello there');
   expect(nameOf(parse('---\ntitle: Named\n---\n# Hello {.title}\n'))).toBe('Named');
   expect(nameOf(parse('Hello,\n\n## Notes for Sunday\n\n# Later {.title}\n'))).toBe('Later');
@@ -30,11 +29,11 @@ test('the name is the head title, else the title heading, else the first heading
   expect(retitle('---\ntitle: Named\n---\nwords\n', '')).toBe('words\n');
 });
 
-test('words are counted in the text and its notes; a web address alone is a word like any other', () => {
+test('the word count includes notes and counts a web address as a word', () => {
   expect(wordCount(parse('One two^[three four] five\n\nhttps://example.com/x\n\n- six\n'))).toBe(7);
 });
 
-test('every template is canonical and parses as the kernel wrote it', () => {
+test('all templates are canonical', () => {
   const ids = templates().map((t) => t.id);
   expect(ids.length).toBeGreaterThanOrEqual(25);
   expect(new Set(ids).size).toBe(ids.length);
@@ -47,12 +46,12 @@ test('every template is canonical and parses as the kernel wrote it', () => {
   }
 });
 
-test('the contract lints clean', () => {
+test('the contract has no lint findings', () => {
   const contract = templates().find((t) => t.id === 'contract')!.doc;
   expect(lint('write', contract)).toEqual([]);
 });
 
-test('the invoice adds up in place: Amount is Qty × Price and locked, the totals are formulas', () => {
+test("the invoice's formulas give the right totals, and Amount is locked", () => {
   const doc = parse(invoice());
   const at = firstTable(doc);
   const ev = evaluate(doc, at)!;
@@ -62,12 +61,12 @@ test('the invoice adds up in place: Amount is Qty × Price and locked, the total
   expect(ev.values[5][4]).toBeCloseTo(406.4);
   expect(ev.values[6][4]).toBeCloseTo(5486.4);
   expect(formatCell(ev.values[6][4], 'money')).toBe('$5,486.40');
-  // The Amount column is locked: a cell typed into there stays as it was.
+  // Typing in a locked Amount cell changes nothing.
   expect(applyAll(doc, setCellAt(doc, at, 0, 4, '1')).blocks[at]).toBe(doc.blocks[at]);
-  // A line's quantity changed changes its amount.
+  // A new quantity changes the line's amount.
   const more = applyAll(doc, setCellAt(doc, at, 0, 1, '20'));
   expect(evaluate(more, at)!.values[0][4]).toBe(3000);
-  // A row put in under the last line (its row's menu), inside the subtotal's reach.
+  // A row added under the last line, from its menu, is inside the subtotal's range.
   const grown = applyAll(doc, tableRowsIn(doc, at, 3));
   const t = grown.blocks[at];
   expect(t.k === 'table' && t.rows.length).toBe(8);
@@ -77,7 +76,7 @@ test('the invoice adds up in place: Amount is Qty × Price and locked, the total
   expect(tableView(grown, at)!.table.lock).toEqual([{ r0: 0, c0: 4, r1: 7, c1: 4 }]);
 });
 
-test('a cell typed into the blank row under a table adds the row; a row cleared at the end goes', () => {
+test('typing in the blank last row adds a row, and clearing the last row removes it', () => {
   const doc = parse('A | B\n--- | ---\n1 | 2\n');
   const grown = applyAll(doc, setCellAt(doc, 0, 1, 0, 'x'));
   expect(write(grown)).toBe('A | B\n--- | ---\n1 | 2\nx |\n');
@@ -86,14 +85,14 @@ test('a cell typed into the blank row under a table adds the row; a row cleared 
   expect(setCellAt(doc, 0, 3, 0, '')).toEqual([]);
 });
 
-test("a table's rows and columns, by their menus: put in, taken out, named; a range written; each on the table where it stands", () => {
+test('table commands insert, delete and name columns and rows, and write ranges', () => {
   const doc = parse('Before\n\nA | B\n--- | ---\n1 | =A1*2\n2 | =A2*2\n\nAfter\n');
   const at = 1;
   const w = (ops: ReturnType<typeof tableRowsIn>) => write(applyAll(doc, ops));
   expect(w(tableRowsIn(doc, at, 1))).toBe('Before\n\nA | B\n--- | ---\n1 | =A1*2\n| |\n2 | =A3*2\n\nAfter\n');
   expect(w(tableRowsOut(doc, at, 0, 0))).toBe('Before\n\nA | B\n--- | ---\n2 | =A1*2\n\nAfter\n');
   expect(w(tableColIn(doc, at, 1))).toBe('Before\n\nA | ColB | B\n--- | --- | ---\n1 |  | =A1*2\n2 |  | =A2*2\n\nAfter\n');
-  // A column taken out with what it holds: a formula that pointed into it says so.
+  // A formula that pointed into a deleted column becomes an error.
   expect(w(tableColOut(doc, at, 0))).toBe('Before\n\n| B |\n| --- |\n| =#REF*2 |\n| =#REF*2 |\n\nAfter\n');
   expect(w(tableRename(doc, at, 0, 'Qty'))).toBe('Before\n\nQty | B\n--- | ---\n1 | =A1*2\n2 | =A2*2\n\nAfter\n');
   expect(
@@ -108,18 +107,18 @@ test("a table's rows and columns, by their menus: put in, taken out, named; a ra
       }),
     ),
   ).toBe('Before\n\nA | B\n--- | ---\n1 | =A1*2\n5 | 6\n7 | 8\n\nAfter\n');
-  // A range cleared at the end of the table takes its rows with it.
+  // Clearing a range at the end of the table removes its rows.
   expect(w(tablePut(doc, at, { r: 1, c: 0, values: [['', '']] }))).toBe('Before\n\nA | B\n--- | ---\n1 | =A1*2\n\nAfter\n');
-  // Letter-named columns follow their places when one goes; a table keeps one column.
+  // Columns named by letter are renamed when one is deleted. A table keeps at least one column.
   const letters = parse('ColA | ColB | ColC\n--- | --- | ---\nx | y | z\n');
   expect(write(applyAll(letters, tableColOut(letters, 0, 0)))).toBe('ColA | ColB\n--- | ---\ny | z\n');
   const one = parse('A\n---\nx\n');
   expect(tableColOut(one, 0, 0)).toEqual([]);
-  // Nothing on a block that is no table.
+  // On a block that is not a table, nothing happens.
   expect(tableRowsIn(doc, 0, 0)).toEqual([]);
 });
 
-test('a card in hand: moved past its neighbour, copied after itself, taken out, something pasted after it', () => {
+test('a selected card can be moved, copied, deleted and pasted after', () => {
   const doc = parse('One\n\n![a picture](https://example.com/a.png)\n\nTwo\n');
   expect(write(applyAll(doc, moveBlock(doc, 1, -1)!))).toBe('![a picture](https://example.com/a.png)\n\nOne\n\nTwo\n');
   expect(write(applyAll(doc, moveBlock(doc, 1, 1)!))).toBe('One\n\nTwo\n\n![a picture](https://example.com/a.png)\n');
@@ -130,7 +129,7 @@ test('a card in hand: moved past its neighbour, copied after itself, taken out, 
   expect(write(applyAll(doc, putAfter(1, [{ k: 'p', runs: [{ t: 'Pasted' }] }])))).toBe('One\n\n![a picture](https://example.com/a.png)\n\nPasted\n\nTwo\n');
 });
 
-test('pages: letter by default, A4 when the head says so, one page drawn small, many when the words run over', () => {
+test('pages are letter size or A4, with one page for a small drawing', () => {
   const [p] = pages('# Title {.title}\n\nSome words.\n');
   expect([p.w, p.h]).toEqual([816, 1056]);
   expect(p.svg).toContain('Title');
@@ -142,7 +141,8 @@ test('pages: letter by default, A4 when the head says so, one page drawn small, 
   expect(many.length).toBeGreaterThan(1);
   expect(many[1].svg).toContain('>2</text>');
   expect(pages(long, true)).toHaveLength(1);
-  // Drawn small, a full page stays a page; a short letter is cut to what is on it, never under a third of a page (Paul, 2026-10-13: the tiny letter on a slide).
+  // In a small drawing, a full page is drawn whole. A short letter is cropped to its text, but to no less than a third
+  // of a page.
   expect(pages(long, true)[0].h).toBe(1056);
   const letter = pages('# A letter {.title}\n\nDear neighbors,\n\nThe sale is **Saturday**.^[Ten to four.]\n\n- [ ] Tables\n', true)[0];
   expect(letter.w).toBe(816);
@@ -150,11 +150,11 @@ test('pages: letter by default, A4 when the head says so, one page drawn small, 
   expect(letter.h).toBeGreaterThanOrEqual(352);
   expect(letter.svg).toContain('Ten to four');
   expect(pages('', true)[0].h).toBe(352);
-  // An icon in the words is drawn as a glyph over the space it leaves.
+  // An icon in the text is a glyph drawn over the space left for it.
   expect(pages('A :star: day\n')[0].svg).toMatch(/<g transform="translate\([\d.]+ [\d.]+\) scale\([\d.]+\)"/);
 });
 
-test('pages draw the table worked out, the head fields, a footnote, a web address as words, and another document', () => {
+test('pages draw evaluated tables, head fields, footnotes and embedded documents', () => {
   const doc = parse(invoice() + '\nA note^[Said in passing].\n\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ\n\n```sheet\nA | B:number\n--- | ---\nx | 1\n```\n');
   const all = pages(doc);
   const p = { svg: all.map((x) => x.svg).join('') };
@@ -165,13 +165,13 @@ test('pages draw the table worked out, the head fields, a footnote, a web addres
   expect(p.svg).toContain('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   expect(p.svg).not.toMatch(/<image|YouTube/);
   expect(p.svg).toContain(appOf('sheet')!.name);
-  // The head's currency in place of the dollar.
+  // The head's currency replaces the dollar.
   const euro = pages(parse(invoice().replace('currency: $', 'currency: €')))[0];
   expect(euro.svg).toContain('€5,486.40');
   expect(euro.svg).not.toContain('$5,486.40');
 });
 
-test('the web page: the title large, the fields, the table of values, the notes with ids, the embedded document as a picture that links', () => {
+test('the web page has a large title, fields, tables, notes and embedded pictures', () => {
   const html = docToHtml(parse(invoice() + '\nA note^[Said in passing].\n\n```sheet\nA | B:number\n--- | ---\nx | 1\n```\n\n- [x] done\n'), ctx);
   expect(html).toContain('<h1 class="title">Invoice</h1>');
   expect(html).toContain('<dt>from</dt>');
@@ -185,7 +185,7 @@ test('the web page: the title large, the fields, the table of values, the notes 
   expect(html).toContain('<meta name="generator" content="TinyLittleOffice">');
 });
 
-test('RTF: the words, the marks, a table as a table, a web address as a link, the notes at the end', () => {
+test('RTF has marks, tables, links and notes', () => {
   const rtf = docToRtf(parse('# Head {.title}\n\nSome **bold** and *italic* words^[A note].\n\nA | B:number\n--- | ---\nx | =1+2\n\nhttps://example.com/a.mp3\n'), ctx);
   expect(rtf.startsWith('{\\rtf1')).toBe(true);
   expect(rtf).toContain('{\\b bold}');
@@ -196,7 +196,7 @@ test('RTF: the words, the marks, a table as a table, a web address as a link, th
   expect(rtf).toContain('{\\super 1} A note');
 });
 
-test('DOCX: a zip with the document, its styles and numbering; the table, the title style and the notes inside', () => {
+test('DOCX is a zip with styles, numbering, tables and notes', () => {
   const bytes = docToDocx(parse(invoice() + '\n1. one\n2. two\n\nA note^[Said in passing].\n'), ctx);
   const files = unzipSync(bytes);
   expect(Object.keys(files).sort()).toEqual(['[Content_Types].xml', '_rels/.rels', 'word/_rels/document.xml.rels', 'word/document.xml', 'word/numbering.xml', 'word/styles.xml']);
@@ -210,18 +210,18 @@ test('DOCX: a zip with the document, its styles and numbering; the table, the ti
   expect(strFromU8(files['word/styles.xml'])).toContain('w:styleId="Heading1"');
 });
 
-test('Markdown: the footnotes in the reference form', () => {
+test('Markdown has reference-style footnotes', () => {
   expect(docToMarkdown(parse('Words^[A note] here.\n'))).toBe('Words[^1] here.\n\n[^1]: A note\n');
 });
 
-test('a page break: the next page on paper (never a blank one), break-after in print, a page break in .docx and .rtf, --- in Markdown', () => {
+test('a page break starts a page in print, .docx and .rtf, and is --- in Markdown', () => {
   const text = 'One.\n\n---\n\nTwo.\n';
   const all = pages(text);
   expect(all).toHaveLength(2);
   expect(all[0].svg).toContain('One.');
   expect(all[0].svg).not.toContain('Two.');
   expect(all[1].svg).toContain('Two.');
-  // A break at the very top of a page starts nothing new; two in a row make one.
+  // A break at the top of a page adds nothing, and two in a row count as one.
   expect(pages('---\n\nTop.\n')).toHaveLength(1);
   expect(pages('A.\n\n---\n\n---\n\nB.\n')).toHaveLength(2);
   const html = docToHtml(parse(text), ctx);
@@ -233,7 +233,7 @@ test('a page break: the next page on paper (never a blank one), break-after in p
   expect(docToMarkdown(parse(text))).toBe(text);
 });
 
-test('a horizontal rule: a light line on the same page, <hr class="rule"> in a web page, a bottom border in .docx and .rtf, --- in Markdown', () => {
+test('a horizontal rule is a line on the page and in the exports', () => {
   const text = 'One.\n\n--- {.rule}\n\nTwo.\n';
   expect(write(parse(text))).toBe(text);
   const all = pages(text);
@@ -251,13 +251,13 @@ test('a horizontal rule: a light line on the same page, <hr class="rule"> in a w
   expect(rtf).toContain('{\\pard\\sb120\\sa240\\brdrb\\brdrs\\brdrw10\\brdrcf4\\brsp20\\fs4\\par}');
   expect(rtf).not.toContain('\\page');
   expect(docToMarkdown(parse(text))).toBe('One.\n\n---\n\nTwo.\n');
-  // Shown as slides a rule starts nothing; in an outline it is gone, as a page break is.
+  // Slides and an outline leave a rule out.
   expect(writeToDeck(text)).toBe(writeToDeck('One.\n\nTwo.\n'));
   expect(writeToDeck(text)).not.toContain('---');
   expect(writeToOutline(text)).not.toContain('---');
 });
 
-test('a page break and a horizontal rule together: two pages, the line on the first, each its own <hr> in a web page', () => {
+test('a page break and a horizontal rule together stay two things', () => {
   const text = 'One.\n\n--- {.rule}\n\nTwo.\n\n---\n\nThree.\n';
   const all = pages(text);
   expect(all).toHaveLength(2);
@@ -271,7 +271,7 @@ test('a page break and a horizontal rule together: two pages, the line on the fi
   expect(html).toContain('<p>One.</p>\n<hr class="rule">\n<p>Two.</p>\n<hr class="page-break">\n<p>Three.</p>');
 });
 
-test('a horizontal rule with another class too is still a rule, and comes back with both', () => {
+test('a horizontal rule with a second class keeps both classes', () => {
   const text = 'One.\n\n--- {.rule .center}\n\nTwo.\n';
   const doc = parse(text);
   expect(isRule(doc.blocks[1])).toBe(true);
@@ -279,7 +279,7 @@ test('a horizontal rule with another class too is still a rule, and comes back w
   expect(pages(text)).toHaveLength(1);
 });
 
-test('code: Plex Mono on the page, <code> in the web page, Courier New in Word and RTF, backticks in Markdown', () => {
+test('code keeps a monospaced font on the page and in the exports', () => {
   const text = 'Run **`npx tlo`** now.\n';
   const page = pages(text)[0].svg;
   expect(page).toMatch(/<tspan font-weight="600" font-family="'IBM Plex Mono'[^"]*">npx tlo<\/tspan>/);
@@ -292,7 +292,7 @@ test('code: Plex Mono on the page, <code> in the web page, Courier New in Word a
   expect(docToMarkdown(parse(text))).toBe(text);
 });
 
-test('every template is a whole document: a name and a blurb, no placeholder words, and a look only where one is known', () => {
+test('templates have a name, a blurb and no placeholder text', () => {
   for (const t of templates()) {
     expect(t.name, t.id).toBeTruthy();
     expect(t.blurb, t.id).toMatch(/\.$/);
@@ -300,7 +300,7 @@ test('every template is a whole document: a name and a blurb, no placeholder wor
     const look = parse(t.doc).head.look;
     if (look) expect(LOOK_IDS, t.id).toContain(look);
   }
-  // The tables of sample data add up.
+  // The totals in the sample tables are right.
   const doc = (id: string) => parse(templates().find((t) => t.id === id)!.doc);
   const tables = (id: string) => doc(id).blocks.flatMap((b, i) => (b.k === 'table' ? [tableView(doc(id), i)!] : []));
   expect(tables('grant')[0].values[6][1]).toBe(4800);
@@ -309,7 +309,7 @@ test('every template is a whole document: a name and a blurb, no placeholder wor
   expect(tables('minutes')[0].values[4][1]).toBe(1453);
 });
 
-/** Each template's words before they were lightened (2026-10-11), the prose its sample story carried. */
+/** The word count of each template before they were shortened, when they told a sample story. */
 const BEFORE: Record<string, number> = {
   letter: 121,
   cover: 175,
@@ -341,11 +341,12 @@ const BEFORE: Record<string, number> = {
   terms: 234,
 };
 
-test('every template is its shape and a hint at each part, not a story: a third of its words, the prose in italics (Paul, 2026-10-11)', () => {
+test('a template is a shape with short hints in italics, not a story', () => {
   for (const t of templates()) {
     const doc = parse(t.doc);
     const n = wordCount(doc);
-    // Under a third of what it carried; the three that carried a heading's worth (the invoice, the contract, the résumé) no more than they did.
+    // At most a third of the old word count. The invoice, the contract and the résumé were already short, so they only
+    // may not grow.
     expect(n, t.id).toBeLessThan(BEFORE[t.id] < 60 ? BEFORE[t.id] + 1 : BEFORE[t.id] / 3);
     expect(n, t.id).toBeLessThan(90);
     expect(t.doc, t.id).not.toMatch(/Mara|Harbor Studio|Okafor|Lovelace|Biscuit|Reyes|Ferreira|Raman|Casco|Westgate|Middlemarch|Daniel|Hannah/);
@@ -353,9 +354,10 @@ test('every template is its shape and a hint at each part, not a story: a third 
       if (b.k !== 'p' && b.k !== 'li' && b.k !== 'quote') continue;
       for (const r of b.runs as { t: string; i?: boolean; b?: boolean; fn?: string }[]) {
         const words = (r.t.match(/\S+/g) ?? []).length;
-        // Words that are not a hint (italic) nor a label (bold) are the shape's own: a greeting, a sign-off, a line's name.
+        // Text that is not a hint (italic) or a label (bold) is part of the form: a greeting, a sign-off, the name of a
+        // line.
         if (!r.i && !r.b) expect(words, `${t.id}: ${r.t}`).toBeLessThanOrEqual(4);
-        // A hint is a sentence or two, at most about fifteen words.
+        // A hint is one or two sentences, about fifteen words at most.
         if (r.i) expect(words, `${t.id}: ${r.t}`).toBeLessThanOrEqual(18);
       }
     }
@@ -363,7 +365,7 @@ test('every template is its shape and a hint at each part, not a story: a third 
   }
 });
 
-test("the look is a head field, absent for sans, never one of the document's own fields, and stable through parse and write", () => {
+test("the look is a head field, absent for sans, and not listed as a user's field", () => {
   expect(lookOf(parse('words\n')).id).toBe('sans');
   expect(lookOf(parse('---\nlook: nonsense\n---\nwords\n')).id).toBe('sans');
   const text = '---\nlook: book\n---\n# A title {.title}\n\nOne.\n\nTwo.\n';
@@ -372,7 +374,7 @@ test("the look is a head field, absent for sans, never one of the document's own
   expect(fieldsOf(parse(text))).toEqual([]);
 });
 
-test("the pages wear the look: its faces, a book's justified lines and small capitals, a newspaper's two columns", () => {
+test("a look sets a page's fonts, justification and columns", () => {
   const body =
     '# The title {.title}\n\n## A heading\n\n' +
     Array.from({ length: 16 }, (_, i) => `Paragraph ${i} goes on for long enough that it has to wrap across more than one line of the page, and then a little more besides.`).join('\n\n') +
@@ -397,7 +399,7 @@ test("the pages wear the look: its faces, a book's justified lines and small cap
   expect(news).toMatch(/<g transform="translate\(\d+ 0\)">/);
 });
 
-test("the files wear the look: the web page's CSS, Word's and RTF's font names, a newspaper's columns", () => {
+test("the exports carry the look's fonts and columns", () => {
   const doc = (look: string) => parse(`---\nlook: ${look}\n---\n# Headline {.title}\n\nOne.\n\nTwo.\n`);
   expect(docToHtml(doc('serif'), ctx)).toMatch(/body\{font-family:'IBM Plex Serif', Charter/);
   expect(docToHtml(doc('news'), ctx)).toContain('columns:2');
@@ -417,14 +419,14 @@ test("the files wear the look: the web page's CSS, Word's and RTF's font names, 
   expect(docToRtf(doc('book'), ctx)).toContain('\\fi360');
 });
 
-test('the web page writes a Link column’s addresses as links, and words that are no address as words', () => {
+test('the web page links the addresses in a Link column', () => {
   const html = docToHtml(parse('Name | Link:url\n--- | ---\nSite | https://aboard.com\nEmail | mailto:paul@example.com\nRole | President\n'), ctx);
   expect(html).toContain('<td><a href="https://aboard.com">https://aboard.com</a></td>');
   expect(html).toContain('<td><a href="mailto:paul@example.com">mailto:paul@example.com</a></td>');
   expect(html).toContain('<td>President</td>');
 });
 
-test('a table on the page links a Link column’s addresses and cuts no words short: a long cell wraps in the room the page has', () => {
+test('on the page, a table links its addresses and wraps long cells', () => {
   const long = 'Aboard partners with you and your team to build big, complex platforms with AI.';
   const doc = `**Paul Ford**\n\nName:name | Link:url\n--- | ---\nWhat it does | ${long}\nWork site | https://aboard.com\nEmail | mailto:paul@example.com\nNYT | https://www.nytimes.com/by/paul-ford\n`;
   const svg = pages(doc)
@@ -434,25 +436,31 @@ test('a table on the page links a Link column’s addresses and cuts no words sh
   expect(svg).toContain('<a href="mailto:paul@example.com">');
   expect(svg).toContain('<a href="https://www.nytimes.com/by/paul-ford">');
   expect(svg).not.toContain('…');
-  // Every word of the long cell is drawn, over more than one line.
+  // The long cell's text is drawn in full, over more than one line.
   const drawn = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
   const lines = drawn.filter((l) => long.includes(l.trim()) && l.trim().length > 3);
   expect(lines.length).toBeGreaterThan(1);
   expect(lines.join(' ').replace(/\s+/g, ' ').trim()).toBe(long);
 });
 
-test("a look named for an Object's own property is sans (a review, 2026-10-17)", async () => {
+test('a look named like an Object property, such as constructor, is sans', async () => {
   const { lookOf } = await import('../look.ts');
   for (const name of ['constructor', 'toString', '__proto__']) expect(lookOf(parse(`---\nlook: ${name}\n---\nA\n`)).id, name).toBe('sans');
   expect(lookOf(parse('---\nlook: book\n---\nA\n')).id).toBe('book');
 });
 
-/* ---------- a host-kept picture written into a file, over a stub host ---------- */
+/* ---------- pictures from the host in exports, with a stub host ---------- */
 
-/** A PNG of one pixel, the bytes a stub host keeps; the fence says it is 640 by 480, wider than the page's column (6.5 inches at 96 pixels an inch). */
+/**
+ * The stub host's bytes are a one-pixel PNG. The fence gives its size as 640 by 480, wider than the page's column (6.5
+ * inches at 96 pixels an inch).
+ */
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
 const PICTURED = (ref: string) => `# Plan\n\n\`\`\`image {alt="A cat on a mat" w=640 h=480}\n${ref}\n\`\`\`\n\nAfter.\n`;
-/** `check` under each host: none (the site), one that gives an address and no bytes, and one that gives the bytes (fetched first, as the kit's exports fetch them). */
+/**
+ * Runs `check` with no host (the site), a host that gives only an address, and a host that gives the bytes. The bytes
+ * are fetched first, as the kit's exports do.
+ */
 async function underHosts(ref: string, check: (bytes: boolean) => void) {
   const { host } = await import('../../../kit/core/host.ts');
   const { readyImages } = await import('../../../kit/draw/image-picture.ts');
@@ -470,7 +478,7 @@ async function underHosts(ref: string, check: (bytes: boolean) => void) {
   }
 }
 
-test('a host-kept picture in .docx: the picture itself where the host gives its bytes (word/media, a relationship, an inline drawing, its words under it), its words alone where it gives none', async () => {
+test('.docx embeds a picture if the host gives its bytes, or else its words', async () => {
   await underHosts('asset:docx-cat', (bytes) => {
     const files = unzipSync(docToDocx(parse(PICTURED('asset:docx-cat')), ctx));
     const doc = strFromU8(files['word/document.xml']);
@@ -488,14 +496,14 @@ test('a host-kept picture in .docx: the picture itself where the host gives its 
     expect(strFromU8(files['[Content_Types].xml'])).toContain('<Default Extension="png" ContentType="image/png"/>');
     expect(doc).toContain('xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"');
     expect(doc).toContain(`<a:blip r:embed="${id}"/>`);
-    // Narrowed to the column, its proportions kept: 624 by 468 pixels, 9525 English Metric Units each.
+    // Scaled to the column with its proportions kept: 624 by 468 pixels, at 9525 English Metric Units each.
     expect(doc).toContain(`<wp:extent cx="${624 * 9525}" cy="${468 * 9525}"/>`);
     expect(doc).toContain('descr="A cat on a mat"');
     expect(doc.indexOf('<w:drawing>')).toBeLessThan(doc.indexOf('>A cat on a mat</w:t>'));
   });
 });
 
-test('a host-kept picture in .rtf: the picture itself where the host gives its bytes (a \\pict, the bytes in hexadecimal, its words under it), its words alone, set in, where it gives none', async () => {
+test('.rtf embeds a picture if the host gives its bytes, or else its words', async () => {
   await underHosts('asset:rtf-cat', (bytes) => {
     const rtf = docToRtf(parse(PICTURED('asset:rtf-cat')), ctx);
     if (!bytes) {
@@ -509,7 +517,7 @@ test('a host-kept picture in .rtf: the picture itself where the host gives its b
   });
 });
 
-test('a table’s formula that names rows past its end keeps saying so as they are typed, and as the last is cleared', () => {
+test("a formula's range past the last row is unchanged as rows come and go", () => {
   let doc = parse('A | B\n--- | ---\n1 | =SUM(A1:A3)\n');
   const type = (r: number, raw: string) => (doc = applyAll(doc, setCellAt(doc, 0, r, 0, raw)));
   type(1, '2');
