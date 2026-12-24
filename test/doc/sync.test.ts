@@ -33,7 +33,8 @@ const LONG = Math.max(10_000, RUNS * 60);
 function holds<T>(name: string, arb: fc.Arbitrary<T>, pred: (x: T) => void): void {
   const out = fc.check(
     fc.property(arb, (x) => (pred(x), true)),
-    { numRuns: RUNS },
+    // Out of time, shrinking stops and the case so far is reported.
+    { numRuns: RUNS, interruptAfterTimeLimit: LONG * 5, markInterruptAsFailure: true },
   );
   if (out.failed)
     throw new Error(
@@ -113,13 +114,14 @@ const text = (d: Doc): string => write({ head: Object.fromEntries(Object.entries
 type Box = [number, number, number, number];
 type Axis = 'r' | 'c';
 
-/** A formula's or a lock's ranges, and the rest of it with a mark where each was. */
+/** A formula's or a lock's ranges, and the rest of it with a mark where each was, its "$"s kept. */
 function ranges(s: string): { rest: string; boxes: Box[] } {
   const boxes: Box[] = [];
   const col = (c: string) => c.toUpperCase().charCodeAt(0) - 65;
-  const rest = s.replace(/\b([A-Za-z])(\d{1,4}):([A-Za-z])(\d{1,4})\b/g, (_, c0: string, r0: string, c1: string, r1: string) => {
-    boxes.push([+r0 - 1, col(c0), +r1 - 1, col(c1)]);
-    return '\u0001';
+  const END = String.raw`(\$?)([A-Za-z])(\$?)(\d{1,4})`;
+  const rest = s.replace(new RegExp(String.raw`(?<![\w$])${END}:${END}(?!\w)`, 'g'), (_, ...m: string[]) => {
+    boxes.push([+m[3] - 1, col(m[1]), +m[7] - 1, col(m[5])]);
+    return `\u0001${m[0]}|${m[2]}|${m[4]}|${m[6]}`;
   });
   return { rest, boxes };
 }
