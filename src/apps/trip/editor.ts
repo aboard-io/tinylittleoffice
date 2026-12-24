@@ -112,8 +112,8 @@ export class ToTripEditor extends DocElement<TripView> {
   declare cur: number;
   declare showMap: boolean;
   declare query: string;
-  /** What a search found; null before one. */
-  declare found: Place[] | null;
+  /** What a search found; null before one, 'failed' where it got no answer. */
+  declare found: Place[] | 'failed' | null;
   declare searching: boolean;
   /** Presenting (Present in the bar): the stop the map has flown to, by its place in the route; -1 when not presenting. */
   declare presenting: number;
@@ -786,7 +786,7 @@ export class ToTripEditor extends DocElement<TripView> {
       const rows = (await res.json()) as { name?: string; display_name: string; lat: string; lon: string }[];
       this.found = rows.map((r) => ({ name: r.name || r.display_name.split(',')[0], detail: r.display_name, lat: parseFloat(r.lat), lon: parseFloat(r.lon) }));
     } catch {
-      this.found = [];
+      this.found = 'failed';
     } finally {
       this.searching = false;
     }
@@ -875,11 +875,11 @@ export class ToTripEditor extends DocElement<TripView> {
       ${this.searching ? html`<p class="to-hint" role="status">${t('trip-searching')}</p>` : nothing}
       ${
         this.found
-          ? this.found.length
+          ? this.found !== 'failed' && this.found.length
             ? html`<ul class="trip-found" aria-label=${t('trip-places-found')}>
               ${this.found.map((p) => html`<li><button type="button" @click=${() => this.choose(p)}><b>${p.name}</b><span>${p.detail}</span></button></li>`)}
             </ul>`
-            : html`<p class="to-hint" role="status">${t('trip-nothing-found')}</p>`
+            : html`<p class="to-hint" role="status">${t(this.found === 'failed' ? 'search-failed' : 'trip-nothing-found')}</p>`
           : nothing
       }`;
   }
