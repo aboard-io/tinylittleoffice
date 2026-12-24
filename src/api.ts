@@ -162,13 +162,13 @@ export function read(url: string): Read {
 /**
  * A document in an app as what it says, in Markdown: its text layer (src/doc/text.ts; a spatial app's own, a
  * diagram's things and connections, a calendar's days), what a screen reader reads on its Display Link. Its title
- * first, unless its first heading says it already.
+ * first, where its head names it and its first heading does not say it already.
  */
 export async function markdown(app: string, text: string): Promise<string> {
   const [{ appOf }, { textLayer }] = await Promise.all([import('./kit/core/apps.ts'), import('./kit/text/text-layer.ts')]);
   const def = appOf(app);
   const nodes = def ? textLayer(def, text) : textOf(parseText(text));
-  const title = (def ? def.title(text) : (parseText(text).head.title ?? '')).trim();
+  const title = (parseText(text).head.title ?? '').trim();
   const first = nodes[0];
   const said = first?.k === 'h' && first.level === 1 && plainText(first.runs).trim() === title;
   return textMarkdown(title && !said ? [{ k: 'h', level: 1, runs: [{ t: title }] }, ...nodes] : nodes);

@@ -46,7 +46,7 @@ const afterEachRemove = () => store.remove('tinyoffice.copiesSaid');
 /** A document's text without the time the shell stamps it with at its first change (kit/core/envelope.ts), which it must carry. */
 function unstamped(text: string): string {
   expect(text).toMatch(/\ncreated: \d{4}-\d\d-\d\dT\d\d:\d\dZ\n/);
-  return text.replace(/\ncreated: [^\n]*\n/, '\n');
+  return text.replace(/\ncreated: [^\n]*\n/, '\n').replace(/^---\n---\n/, '');
 }
 
 /** What a new document of Write is called today: "New Document 2026-10-09 #1". */
@@ -164,15 +164,15 @@ test('under Saved a document typed in Write is kept, listed under Write, opened 
     link();
     await until(() => library().length === 1);
     const first = library()[0];
-    // A new document is named at once, and kept by that name.
-    expect(first).toMatchObject({ app: 'write', title: fresh(), hash: location.hash });
+    // Kept by its first words, which name it once it has some.
+    expect(first).toMatchObject({ app: 'write', title: 'Launch notes', hash: location.hash });
     expect(history.state).toEqual({ kept: first.id });
     // The home page lists it under Write, with its time.
     shell = await mount('');
     const write = shell.querySelector('.to-app')!;
     const rows = write.querySelectorAll('.to-drive li');
     expect(rows).toHaveLength(1);
-    expect(rows[0].querySelector('.to-drive-words > span')!.textContent).toBe(fresh());
+    expect(rows[0].querySelector('.to-drive-words > span')!.textContent).toBe('Launch notes');
     expect(rows[0].querySelector('.to-drive-words small')!.textContent).toBe('now');
     expect(shell.querySelectorAll('.to-drive')).toHaveLength(1);
     // Opened from there, it is the document; a second edit is the same entry.
@@ -181,7 +181,7 @@ test('under Saved a document typed in Write is kept, listed under Write, opened 
     await type(shell, ', again', 'Launch notes'.length);
     link();
     await until(() => decodeDoc(library()[0].hash.split('/')[3]).includes('Launch notes, again'));
-    expect(library()[0].title).toBe(fresh());
+    expect(library()[0].title).toBe('Launch notes, again');
     expect(library()).toHaveLength(1);
     expect(library()[0].id).toBe(first.id);
     shell = await mount('');
@@ -250,8 +250,9 @@ test('a link opens its app, and every edit goes into the link', async () => {
   await until(() => /^#\/b2\/write\/[wv]/.test(link()), 'the link never followed the typing');
   await shell.updateComplete;
   expect(location.hash).toMatch(/^#\/b2\/write\/[wv]/);
-  // The first change carries the name into the head, and the time it was first written (the editor's own document is left as it was typed).
-  expect(unstamped(decodeDoc(location.hash.split('/')[3]))).toBe(`---\ntitle: ${fresh()}\n---\nHello, link.\n`);
+  // The first change carries the time it was first written into the head (the editor's own document is left as it was typed).
+  expect(unstamped(decodeDoc(location.hash.split('/')[3]))).toBe('Hello, link.\n');
+  expect(shell.querySelector<HTMLInputElement>('.to-title')!.value).toBe('Hello, link.');
   expect(shell.editor!.value).toBe('Hello, link.\n');
   // The title field writes the head, and the tab's name follows.
   const title = shell.querySelector<HTMLInputElement>('.to-title')!;
@@ -422,7 +423,7 @@ test("Mod+Z is the editor's only from the editor: typed in a dialog's field, the
   await until(() => /^#\/b2\/write\/./.test(link()), 'the link never followed the typing');
   await shell.updateComplete;
   const doc = () => decodeDoc(link().split('/')[3] ?? '');
-  expect(unstamped(doc())).toBe(`---\ntitle: ${fresh()}\n---\nabc\n`);
+  expect(unstamped(doc())).toBe('abc\n');
   const z = (target: EventTarget, init: KeyboardEventInit = {}) => {
     const ev = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true, ...init });
     target.dispatchEvent(ev);
@@ -441,7 +442,7 @@ test("Mod+Z is the editor's only from the editor: typed in a dialog's field, the
   expect(z(shell.querySelector('.to-title')!).defaultPrevented).toBe(false);
   expect(z(text.tx, { isComposing: true }).defaultPrevented).toBe(false);
   await shell.updateComplete;
-  expect(unstamped(doc())).toBe(`---\ntitle: ${fresh()}\n---\nabc\n`);
+  expect(unstamped(doc())).toBe('abc\n');
   // In the words, the document's undo; blank again, it is not named either.
   expect(z(text.tx).defaultPrevented).toBe(true);
   await text.updateComplete;
@@ -450,10 +451,13 @@ test("Mod+Z is the editor's only from the editor: typed in a dialog's field, the
   expect(doc()).toBe('');
 });
 
-test('a document that arrives with no name is "Untitled"; a new one is numbered past the names the library holds for today', () =>
+test('a document that arrives with no name is named by its words, one with none "Untitled"; a new one is numbered past the names the library holds for today', () =>
   saved(async () => {
     let shell = await mount(`#/b2/write/${encodeDoc('Old words\n')}`);
     await until(() => !!shell.querySelector('to-write-editor to-text .tx p'));
+    expect(document.title).toBe('Old words · Tiny Little Office');
+    shell = await mount(`#/b2/write/${encodeDoc('***\n')}`);
+    await until(() => !!shell.querySelector('to-write-editor :is(.write-rule, .write-break)'));
     expect(document.title).toBe('Untitled document · Tiny Little Office');
     expect(shell.querySelector<HTMLInputElement>('.to-title')!.value).toBe('');
     expect(shell.querySelector<HTMLInputElement>('.to-title')!.placeholder).toBe('Untitled document');

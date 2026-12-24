@@ -73,6 +73,8 @@ common-templates = 範本
 # The list of an app's documents kept on this device, under its tile: "Write documents"
 # en: c647789831582ba7f4b6aad72ea6f425b98aad6f
 home-app-documents = { $app }文件
+# en: 0b072ecfbd8a1cfc0dcf5810bf6315aaf71d1d8c
+home-recent-documents = 最近的文件
 # en: f6fdbe48dc54dd86f63097a03bd24094dedd713a
 common-forget = 刪除
 # The button that forgets one kept document: "Forget Launch notes"
@@ -1956,8 +1958,10 @@ outline-remove-due-date = 移除截止日期
 outline-agenda = 待辦總覽
 # en: aa73cdd3260a16a41d572c06ee0da42cb4b85286
 outline-by-status = 依狀態
-# en: 0e719dcbe720c315d66c977072f10251b56bd994
-outline-nothing-to-do-yet = 還沒有待辦事項。有任務、狀態或截止日期的項目會顯示在這裡。
+# en: 5ea2bbd62741b78101175cae49d07c1737f73ae8
+outline-nothing-to-do-yet = 還沒有待辦事項。在項目開頭輸入 [ ] 可將它變成任務，點選項目符號可設定狀態或截止日期。
+# en: da48f81c8e0a51d38bc780345579d845a415e4c6
+outline-no-statuses-yet = 這份清單還沒有狀態。建立幾個狀態，例如待辦、進行中和已完成，項目就會在這裡依狀態分組。
 # en: 064c87e25e9cca38db987bafd98c9fc9b3003456
 outline-line-to-parent = 到「{ $parent }」的線
 # en: 99fec066e5bc2f5acc70261b4b5dd4b171fb491a
@@ -2359,6 +2363,18 @@ deck-slide-n-of-total = 第 { $n }／{ $total } 張投影片
 common-notes = 備忘稿
 # en: bd0dad7cbf71b13b2e545d8ce477027ffc106b45
 deck-n-hides-them = 按 N 隱藏
+# en: 744bbca464cc761c3a526ff080c72daf8f91fa27
+deck-presenter-window = 簡報者視窗
+# en: e08cf18e7db3d05e7cf3105b390e26734a9ccda9
+deck-presenter-blocked = 瀏覽器封鎖了簡報者視窗。請允許這個頁面的彈出式視窗，然後再試一次。
+# en: d7ebdba2a17c43306bd92a09aa573622d02214a1
+deck-on-screen = 螢幕上
+# en: 4c4ef4c3d4a1f6d1ef13fdc302197a5993a828d9
+deck-time-elapsed = 視窗開啟後的時間
+# en: 87a0cc375d191c7a25394fe8d35ce08eb52f009e
+deck-no-notes = 這張投影片沒有備忘稿
+# en: 61b1b9e088831332e698b8129a2ebaf5c5f5bb0b
+deck-nothing-after = 簡報結束
 # en: 45c44dc2566819f835fd788e2b7a6c5bee5177c4
 deck-take-this-deck-home = 把這份簡報帶走
 # en: acc1edc431e346786fab17d4f10e195ca72257d6
@@ -2878,10 +2894,8 @@ trip-name-of-stop-n = 停靠點 { $n } 的名稱
 trip-note-for-stop-n = 停靠點 { $n } 的註記
 # en: 0a8abf5522e2f20b1f976982533aabd909645324
 trip-about-time-by-car = 開車約 { $time }
-# en: 7f85e32db6c77473c8b172d1ad1dab75462705a3
-trip-tap-map-to-add-first = 點選地圖新增第一個停靠點，或用「插入」依名稱加入地點。
-# en: 472fd6a8979384a06de401f16cafb9cfdd9a824c
-trip-insert-place-by-name = 用「插入」依名稱加入地點。
+# en: 56df3e7c8ddc5246926f6536a1d1860d9017c0ef
+trip-tap-map-to-add-first = 點選地圖新增第一個停靠點，或依名稱尋找。
 # Finding a place by name
 # en: b75a19207f834200f4801a2db37886567baf25bc
 trip-place-by-name = 依名稱找地點
@@ -3199,6 +3213,8 @@ open-opened-name = 已開啟 { $name }
 open-that-file-is-not-words = 小小辦公室無法讀取那個檔案。
 # en: 1d08903947cc83b648f8ad96b1e23466a2dbed11
 open-that-file-is-too-large = 那個檔案太大了。
+# en: 942a87c2eaa56bc304a8fe5c11c3ea1a7bb4cf7d
+open-no-pictures = 無法放入圖片：整份文件都存在它的連結裡，圖片太大，放不下。
 # en: 8f432852569edbf7610713a6554e7a61396327d5
 open-keep-them-on-this-device = 儲存到此裝置
 # en: c4fe6d8b035f6108e8a7e0037667dacf3d6cca25
@@ -3251,6 +3267,18 @@ keys-this-page = 這個頁面
 
 # en: 475c848673a3f79fa778f01c2bd5a721d4c41707
 find-not-found = 找不到
+# en: a7cf7b25a703b308887c7f1d100c4326ef20ac46
+find-replace = 取代
+# en: 606bf0a89010326d9c3bf6f231f4927c11d72cce
+find-replace-all = 全部取代
+# en: dde4069f73a2562217989480ad01f4397bf6ea8b
+find-replace-with = 取代為
+# en: 11dc6507e941f0dd759bb657442591f3d95c7d0a
+find-replaced-n = { $n ->
+       *[other] 已取代 { $n } 處
+    }
+# en: 809671e3568d7a100a14089a7d26b585584a2abe
+find-not-replaced = 未變更：它在鎖定的儲存格、公式或另一份文件中
 
 ## a menu narrowed by typing (kit/ui/menu.ts)
 

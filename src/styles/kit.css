@@ -1403,6 +1403,7 @@
   }
   .to-find {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.25em;
     padding: 0.25em 0.25em 0.25em 0.5em;
@@ -1410,6 +1411,14 @@
     border-radius: var(--to-radius);
     background: var(--to-surface);
     box-shadow: var(--to-shadow);
+  }
+  .to-find-row {
+    display: flex;
+    flex-basis: 100%;
+    gap: 0.25em;
+  }
+  .to-find-put {
+    flex: 1;
   }
   .to-find-input {
     width: 14em;
@@ -1432,6 +1441,13 @@
     font-size: calc(0.8125 * var(--to-scale));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  [data-found] {
+    background-color: color-mix(in srgb, var(--to-warning) 35%, transparent);
+  }
+  [data-found='now'] {
+    background-color: var(--to-warning);
+    color: #18181b;
   }
   ::highlight(to-find) {
     background-color: color-mix(in srgb, var(--to-warning) 35%, transparent);

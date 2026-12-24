@@ -20,9 +20,10 @@
 import { html } from 'lit';
 import { appOf } from '../core/apps.ts';
 import { encodeDoc } from '../core/codec.ts';
-import { write } from '../../doc/index.ts';
+import { parse, write } from '../../doc/index.ts';
 import { t } from '../core/i18n.ts';
 import { icon, UI } from '../draw/icons.ts';
+import { imagesKept } from '../draw/image-picture.ts';
 import { readFile, readPlain, readZip, type InZip, type Plain } from '../core/plain.ts';
 import { keepDocuments, keeping, setPrivate } from '../share/privacy.ts';
 import { origin } from '../core/network.ts';
@@ -34,10 +35,15 @@ import '../ui/dialog.ts';
 
 const known = (id: string) => !!appOf(id);
 
+/** What a file's document calls itself, by its head or a heading; '' where only its first words would name it, so the file's name does. */
+const namedIn = (app: string, text: string): string => {
+  const { head, blocks } = parse(text);
+  return head.title || blocks.some((b) => b.k === 'h') ? appOf(app)!.title(text) : '';
+};
 /** A document read from a file as a link's hash, called by the file's name when it names nothing itself. */
 function linkOf(plain: Pick<Plain, 'app' | 'text' | 'title'>): string {
   const def = appOf(plain.app)!;
-  const doc = plain.title && !def.title(plain.text) ? def.retitle(plain.text, plain.title) : plain.text;
+  const doc = plain.title && !namedIn(plain.app, plain.text) ? def.retitle(plain.text, plain.title) : plain.text;
   return routeHash(def.id, encodeDoc(doc));
 }
 
@@ -74,11 +80,17 @@ const FOREIGN = /\.(?:docx?|docm|dotx?|rtf|odt|ott|fodt|pages|wpd|wps|epub|mobi|
 /** pandoc's converter, which runs in the browser that opens it: the file never leaves the device. */
 const PANDOC = `${origin('pandoc')}/app/`;
 
+const isImage = (file: File) => file.type.startsWith('image/');
+
 const isZip = (file: File) => /\.zip$/i.test(file.name) || /^application\/(?:x-)?zip/.test(file.type);
 
 /** Open a file: its document, in its app, as a new entry in the tab's history (Back returns); a zip's documents, kept or offered. */
 export async function openFile(file: File, fallback: string): Promise<boolean> {
   if (isZip(file)) return openZip(file, fallback);
+  if (isImage(file) && !imagesKept()) {
+    toast(t('open-no-pictures'));
+    return false;
+  }
   if (FOREIGN.test(file.name)) {
     void cannotOpen(file.name);
     return false;
@@ -97,7 +109,7 @@ export async function openFile(file: File, fallback: string): Promise<boolean> {
   return true;
 }
 
-/** A file dropped anywhere on the page opens (the shell's): `before` makes the link current first, `app` is the app open now. Returns the undo. */
+/** A file dropped anywhere on the page opens (the shell's), and a picture pasted in a document says why it does not go in: `before` makes the link current first, `app` is the app open now. Returns the undo. */
 export function opensDropped(before: () => void, app: () => string): () => void {
   const over = (e: DragEvent) => {
     if (!e.dataTransfer?.types.includes('Files')) return;
@@ -111,9 +123,15 @@ export function opensDropped(before: () => void, app: () => string): () => void 
     before();
     void openFile(file, app());
   };
+  // Capturing: an editor's own paste may stop there. Cells copied as words and a picture of them are words.
+  const paste = (e: ClipboardEvent) => {
+    const dt = e.clipboardData;
+    if (dt && !imagesKept() && !dt.getData('text/plain') && [...dt.files].some(isImage) && app()) toast(t('open-no-pictures'));
+  };
+  window.addEventListener('paste', paste, true);
   window.addEventListener('dragover', over);
   window.addEventListener('drop', drop);
-  return () => (window.removeEventListener('dragover', over), window.removeEventListener('drop', drop));
+  return () => (window.removeEventListener('paste', paste, true), window.removeEventListener('dragover', over), window.removeEventListener('drop', drop));
 }
 
 /** A plain-parameter link ("#title=…&doc=…", kit/core/plain.ts) made the packed link it stands for, the address replaced (Back does not return to it). */
@@ -129,7 +147,7 @@ export function unplain(pageApp: string) {
 /** A zip's document as it opens: a locked one is its link; one with words is called by its file's name if it names nothing. */
 const opens = (d: InZip) => (d.payload ? routeHash(d.app, d.payload) : linkOf(d));
 /** As it is kept: its text as it was written, and the name the zip gives it. */
-const kept = (d: InZip) => ({ app: d.app, title: d.payload ? '' : appOf(d.app)!.title(d.text) || d.title, hash: routeHash(d.app, d.payload || encodeDoc(d.text)) });
+const kept = (d: InZip) => ({ app: d.app, title: d.payload ? '' : namedIn(d.app, d.text) || d.title || appOf(d.app)!.title(d.text), hash: routeHash(d.app, d.payload || encodeDoc(d.text)) });
 
 /** A zip opened: its documents kept (Saved) or offered (Private); one alone opens. */
 async function openZip(file: File, fallback: string): Promise<boolean> {
@@ -189,7 +207,7 @@ async function offer(docs: InZip[]) {
         <ul class="to-zip-docs">
           ${docs.map((x) => {
             const href = opens(x);
-            return html`<li><a href=${href} @click=${(e: Event) => (e.preventDefault(), open(href))}>${icon(def.icon, 16)}<span>${appOf(x.app)!.title(x.text) || x.title || t('common-untitled')}</span></a></li>`;
+            return html`<li><a href=${href} @click=${(e: Event) => (e.preventDefault(), open(href))}>${icon(def.icon, 16)}<span>${namedIn(x.app, x.text) || x.title || def.title(x.text) || t('common-untitled')}</span></a></li>`;
           })}
         </ul>`,
     )}

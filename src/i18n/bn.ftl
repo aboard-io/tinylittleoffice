@@ -48,6 +48,8 @@ home-blank = খালি
 common-templates = টেমপ্লেট
 # en: c647789831582ba7f4b6aad72ea6f425b98aad6f
 home-app-documents = { $app } ডকুমেন্ট
+# en: 0b072ecfbd8a1cfc0dcf5810bf6315aaf71d1d8c
+home-recent-documents = সাম্প্রতিক ডকুমেন্ট
 # en: f6fdbe48dc54dd86f63097a03bd24094dedd713a
 common-forget = মুছুন
 # en: bbc98cac8e5e1a213d5aa04b3618196a6d28bf49
@@ -1805,8 +1807,10 @@ outline-remove-due-date = শেষ তারিখ সরান
 outline-agenda = এজেন্ডা
 # en: aa73cdd3260a16a41d572c06ee0da42cb4b85286
 outline-by-status = স্ট্যাটাস অনুযায়ী
-# en: 0e719dcbe720c315d66c977072f10251b56bd994
-outline-nothing-to-do-yet = এখনো করার কিছু নেই। কাজ, স্ট্যাটাস বা শেষ তারিখ আছে এমন আইটেম এখানে দেখা যাবে।
+# en: 5ea2bbd62741b78101175cae49d07c1737f73ae8
+outline-nothing-to-do-yet = এখনো করার কিছু নেই। কোনো আইটেমের শুরুতে [ ] লিখলে সেটি কাজ হয়ে যায়; স্ট্যাটাস বা শেষ তারিখ দিতে তার বুলেটে ট্যাপ করুন।
+# en: da48f81c8e0a51d38bc780345579d845a415e4c6
+outline-no-statuses-yet = এই তালিকায় এখনো কোনো স্ট্যাটাস নেই। করতে হবে, চলছে, হয়ে গেছে, এমন কয়েকটি স্ট্যাটাস বানালে আইটেমগুলো সেই অনুযায়ী এখানে ভাগ হবে।
 # en: 064c87e25e9cca38db987bafd98c9fc9b3003456
 outline-line-to-parent = “{ $parent }”-তে লাইন
 # en: 99fec066e5bc2f5acc70261b4b5dd4b171fb491a
@@ -2203,6 +2207,18 @@ deck-slide-n-of-total = { $total }টির মধ্যে স্লাইড {
 common-notes = নোট
 # en: bd0dad7cbf71b13b2e545d8ce477027ffc106b45
 deck-n-hides-them = N চাপলে লুকায়
+# en: 744bbca464cc761c3a526ff080c72daf8f91fa27
+deck-presenter-window = উপস্থাপকের উইন্ডো
+# en: e08cf18e7db3d05e7cf3105b390e26734a9ccda9
+deck-presenter-blocked = ব্রাউজার উপস্থাপকের উইন্ডোটি আটকে দিয়েছে। এই পেজের জন্য পপ-আপ চালু করে আবার চেষ্টা করুন।
+# en: d7ebdba2a17c43306bd92a09aa573622d02214a1
+deck-on-screen = স্ক্রিনে
+# en: 4c4ef4c3d4a1f6d1ef13fdc302197a5993a828d9
+deck-time-elapsed = উইন্ডো খোলার পর থেকে সময়
+# en: 87a0cc375d191c7a25394fe8d35ce08eb52f009e
+deck-no-notes = এই স্লাইডে কোনো নোট নেই
+# en: 61b1b9e088831332e698b8129a2ebaf5c5f5bb0b
+deck-nothing-after = প্রেজেন্টেশন শেষ
 # en: 45c44dc2566819f835fd788e2b7a6c5bee5177c4
 deck-take-this-deck-home = এই ডেক সঙ্গে নিয়ে যান
 # en: acc1edc431e346786fab17d4f10e195ca72257d6
@@ -2683,10 +2699,8 @@ trip-name-of-stop-n = স্টপ { $n }-এর নাম
 trip-note-for-stop-n = স্টপ { $n }-এর নোট
 # en: 0a8abf5522e2f20b1f976982533aabd909645324
 trip-about-time-by-car = গাড়িতে প্রায় { $time }
-# en: 7f85e32db6c77473c8b172d1ad1dab75462705a3
-trip-tap-map-to-add-first = প্রথম স্টপ যোগ করতে ম্যাপে ট্যাপ করুন, বা নাম দিয়ে জায়গা যোগ করুন।
-# en: 472fd6a8979384a06de401f16cafb9cfdd9a824c
-trip-insert-place-by-name = নাম দিয়ে জায়গা যোগ করুন।
+# en: 56df3e7c8ddc5246926f6536a1d1860d9017c0ef
+trip-tap-map-to-add-first = প্রথম স্টপ যোগ করতে ম্যাপে ট্যাপ করুন, বা নাম দিয়ে খুঁজুন।
 # en: b75a19207f834200f4801a2db37886567baf25bc
 trip-place-by-name = নাম দিয়ে একটি জায়গা
 # en: 7d7388a1d59910888c95c66fed24ad82cb5edbf2
@@ -2974,6 +2988,19 @@ common-move-selected-items-up-or = বাছাই করা আইটেম ও
 home-no-document-here-has-those = কোনো ডকুমেন্ট মেলেনি
 # en: 475c848673a3f79fa778f01c2bd5a721d4c41707
 find-not-found = পাওয়া যায়নি
+# en: a7cf7b25a703b308887c7f1d100c4326ef20ac46
+find-replace = বদলান
+# en: 606bf0a89010326d9c3bf6f231f4927c11d72cce
+find-replace-all = সব বদলান
+# en: dde4069f73a2562217989480ad01f4397bf6ea8b
+find-replace-with = যা দিয়ে বদলাবেন
+# en: 11dc6507e941f0dd759bb657442591f3d95c7d0a
+find-replaced-n = { $n ->
+        [one] এক জায়গায় বদলানো হয়েছে
+       *[other] { $n } জায়গায় বদলানো হয়েছে
+    }
+# en: 809671e3568d7a100a14089a7d26b585584a2abe
+find-not-replaced = বদলানো হয়নি: এটি লক করা সেল, ফর্মুলা বা অন্য ডকুমেন্টে আছে
 # en: a9c25fead588babdd6b90b343a47f716f722312e
 menu-nothing-starts-q = “{ $q }”-এর কোনো মিল নেই
 # en: bc447a3151935ceff76e781c90fb02c45d25f004
@@ -3218,6 +3245,8 @@ open-opened-name = { $name } খোলা হয়েছে
 open-that-file-is-not-words = ছোট্টমোট্ট অফিস ওই ফাইলটি পড়তে পারে না।
 # en: 1d08903947cc83b648f8ad96b1e23466a2dbed11
 open-that-file-is-too-large = ফাইলটি খুব বড়।
+# en: 942a87c2eaa56bc304a8fe5c11c3ea1a7bb4cf7d
+open-no-pictures = ছবি যোগ করা যায় না: পুরো ডকুমেন্ট এর লিংকেই থাকে, আর ছবি তার জন্য খুব বড়।
 
 
 ## who did what, listed for review beside a document several people write (kit/ui/review-panel.ts)

@@ -16,6 +16,7 @@ import { mount, tick, until } from '../../../../test/browser/helpers.ts';
 import { remScale } from '../../../kit/ui/zoom.ts';
 import { host } from '../../../kit/core/host.ts';
 import { picker } from '../../../kit/draw/image-picture.ts';
+import { find } from '../../../kit/ui/find.ts';
 
 async function editor(value = ''): Promise<{ el: ToWriteEditor; changes: string[]; last: () => string | undefined }> {
   document.body.innerHTML = '';
@@ -1211,4 +1212,35 @@ test('a Link column’s cells open their addresses: a web page, an email or a ph
   cell(el, 'B1').focus();
   await el.updateComplete;
   await until(() => go('B1') === null);
+});
+
+test('Replace in the find box: the match shown, then every one, in words, a note, a cell and a field, each undone in one step; what is locked or placed stays', async () => {
+  const text = '---\nto: Ann Lee\n---\nDear **Ann**, ann and Ann^[Ann too]\n\nWho | Sum\n--- | ---\nAnn | 1\nAnn | 2\n{lock=A1}\n\n```outline\n- Ann\n```\n';
+  const { el, last } = await editor(text);
+  const box = await find(el);
+  const field = (sel: string) => box.querySelector<HTMLInputElement>(sel)!;
+  field('.to-find-input').value = 'ann';
+  field('.to-find-input').dispatchEvent(new Event('input'));
+  await box.updateComplete;
+  // The field, three in the words, the note, two cells, and the outline's picture and name.
+  await until(() => /of 9/.test(box.querySelector('.to-find-count')!.textContent!));
+  expect(el.querySelectorAll('[data-found]').length).toBe(3);
+  box.querySelector<HTMLButtonElement>('.to-find-more')!.click();
+  await until(() => document.activeElement === field('.to-find-put'));
+  await box.updateComplete;
+  // The first match is the field; the next one is in the words, bold.
+  box.next();
+  field('.to-find-put').value = 'Bo';
+  field('.to-find-one').click();
+  await until(() => last()?.includes('Dear **Bo**, ann') === true);
+  expect(last()).toContain('to: Ann Lee');
+  el.dispatchEvent(new CustomEvent('docundo', { cancelable: true, bubbles: true }));
+  await until(() => last() === text);
+  field('.to-find-all').click();
+  await until(() => last() !== text);
+  expect(last()).toBe(text.replaceAll(/ann/gi, 'Bo').replace('Bo | 1', 'Ann | 1').replace('- Bo', '- Ann'));
+  el.dispatchEvent(new CustomEvent('docundo', { cancelable: true, bubbles: true }));
+  await until(() => last() === text);
+  box.close();
+  expect(el.querySelectorAll('[data-found]').length).toBe(0);
 });

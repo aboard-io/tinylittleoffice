@@ -75,6 +75,8 @@ common-templates = Plantillas
 # The list of an app's documents kept on this device, under its tile: "Write documents"
 # en: c647789831582ba7f4b6aad72ea6f425b98aad6f
 home-app-documents = { $app }: documentos
+# en: 0b072ecfbd8a1cfc0dcf5810bf6315aaf71d1d8c
+home-recent-documents = Documentos recientes
 # en: f6fdbe48dc54dd86f63097a03bd24094dedd713a
 common-forget = Eliminar
 # The button that forgets one kept document: "Forget Launch notes"
@@ -2012,8 +2014,10 @@ outline-remove-due-date = Quitar la fecha límite
 outline-agenda = Agenda
 # en: aa73cdd3260a16a41d572c06ee0da42cb4b85286
 outline-by-status = Por estado
-# en: 0e719dcbe720c315d66c977072f10251b56bd994
-outline-nothing-to-do-yet = Aún no hay nada que hacer. Aquí aparecen los elementos con una tarea, un estado o una fecha límite.
+# en: 5ea2bbd62741b78101175cae49d07c1737f73ae8
+outline-nothing-to-do-yet = Aún no hay nada que hacer. Escribe [ ] al principio de un elemento para convertirlo en tarea, o toca su viñeta para darle un estado o una fecha límite.
+# en: da48f81c8e0a51d38bc780345579d845a415e4c6
+outline-no-statuses-yet = Esta lista aún no tiene estados. Crea unos cuantos, como Por hacer, En curso y Hecho, y los elementos se agruparán aquí según ellos.
 # en: 064c87e25e9cca38db987bafd98c9fc9b3003456
 outline-line-to-parent = Línea hacia «{ $parent }»
 # en: 99fec066e5bc2f5acc70261b4b5dd4b171fb491a
@@ -2420,6 +2424,18 @@ deck-slide-n-of-total = Diapositiva { $n } de { $total }
 common-notes = Notas
 # en: bd0dad7cbf71b13b2e545d8ce477027ffc106b45
 deck-n-hides-them = N las oculta
+# en: 744bbca464cc761c3a526ff080c72daf8f91fa27
+deck-presenter-window = Ventana del presentador
+# en: e08cf18e7db3d05e7cf3105b390e26734a9ccda9
+deck-presenter-blocked = El navegador bloqueó la ventana del presentador. Permite las ventanas emergentes en esta página e inténtalo de nuevo.
+# en: d7ebdba2a17c43306bd92a09aa573622d02214a1
+deck-on-screen = En pantalla
+# en: 4c4ef4c3d4a1f6d1ef13fdc302197a5993a828d9
+deck-time-elapsed = Tiempo desde que se abrió la ventana
+# en: 87a0cc375d191c7a25394fe8d35ce08eb52f009e
+deck-no-notes = Esta diapositiva no tiene notas
+# en: 61b1b9e088831332e698b8129a2ebaf5c5f5bb0b
+deck-nothing-after = Fin de la presentación
 # en: 45c44dc2566819f835fd788e2b7a6c5bee5177c4
 deck-take-this-deck-home = Llévate esta presentación
 # en: acc1edc431e346786fab17d4f10e195ca72257d6
@@ -2947,10 +2963,8 @@ trip-name-of-stop-n = Nombre de la parada { $n }
 trip-note-for-stop-n = Nota de la parada { $n }
 # en: 0a8abf5522e2f20b1f976982533aabd909645324
 trip-about-time-by-car = unos { $time } en coche
-# en: 7f85e32db6c77473c8b172d1ad1dab75462705a3
-trip-tap-map-to-add-first = Toca el mapa para añadir la primera parada o busca un lugar por nombre en Insertar.
-# en: 472fd6a8979384a06de401f16cafb9cfdd9a824c
-trip-insert-place-by-name = Busca un lugar por nombre en Insertar.
+# en: 56df3e7c8ddc5246926f6536a1d1860d9017c0ef
+trip-tap-map-to-add-first = Toca el mapa para añadir la primera parada o búscala por nombre.
 # Finding a place by name
 # en: b75a19207f834200f4801a2db37886567baf25bc
 trip-place-by-name = Un lugar por nombre
@@ -3273,6 +3287,8 @@ open-opened-name = Se abrió { $name }
 open-that-file-is-not-words = Oficinita Diminuta no puede leer ese archivo.
 # en: 1d08903947cc83b648f8ad96b1e23466a2dbed11
 open-that-file-is-too-large = Ese archivo es demasiado grande.
+# en: 942a87c2eaa56bc304a8fe5c11c3ea1a7bb4cf7d
+open-no-pictures = No se pueden poner imágenes: todo el documento se guarda en su enlace, y una imagen es demasiado grande para eso.
 # en: 8f432852569edbf7610713a6554e7a61396327d5
 open-keep-them-on-this-device = Guardarlos en este dispositivo
 # en: c4fe6d8b035f6108e8a7e0037667dacf3d6cca25
@@ -3329,6 +3345,20 @@ keys-this-page = Esta página
 
 # en: 475c848673a3f79fa778f01c2bd5a721d4c41707
 find-not-found = No se encontró
+# en: a7cf7b25a703b308887c7f1d100c4326ef20ac46
+find-replace = Reemplazar
+# en: 606bf0a89010326d9c3bf6f231f4927c11d72cce
+find-replace-all = Reemplazar todo
+# en: dde4069f73a2562217989480ad01f4397bf6ea8b
+find-replace-with = Reemplazar con
+# en: 11dc6507e941f0dd759bb657442591f3d95c7d0a
+find-replaced-n = { $n ->
+        [one] Reemplazado en un lugar
+        [many] Reemplazado en { $n } de lugares
+       *[other] Reemplazado en { $n } lugares
+    }
+# en: 809671e3568d7a100a14089a7d26b585584a2abe
+find-not-replaced = Sin cambios: está en una celda bloqueada, una fórmula u otro documento
 
 ## a menu narrowed by typing (kit/ui/menu.ts)
 

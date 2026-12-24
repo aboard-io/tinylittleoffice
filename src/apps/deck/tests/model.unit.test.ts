@@ -7,28 +7,11 @@ import { applyAll, parse, plainText, write } from '../../../doc/index.ts';
 import deck from '../def.ts';
 // The registry, so a sheet on a slide is drawn by its own app.
 import '../../../kit/core/apps.ts';
-import {
-  addSlide,
-  duplicateSlides,
-  FORMATS,
-  isBlank,
-  loosen,
-  moveSlide,
-  panelOf,
-  removeSlide,
-  retitle,
-  slideBlocks,
-  setIcon,
-  setLayout,
-  setSub,
-  settingsOf,
-  slideNotes,
-  slidesOf,
-  titleOf,
-} from '../model.ts';
+import { addSlide, duplicateSlides, FORMATS, isBlank, loosen, moveSlide, panelOf, removeSlide, slideBlocks, setIcon, setLayout, setSub, settingsOf, slideNotes, slidesOf } from '../model.ts';
 import { buildPptx, deckToPptx } from '../pptx.ts';
 import { decodeDoc } from '../../../kit/core/codec.ts';
 import { parseHash } from '../../../kit/core/route.ts';
+import { nameOf, retitle } from '../../../kit/text/text-layer.ts';
 import { templates } from '../templates.ts';
 import { contrast, THEMES } from '../theme.ts';
 import { closingPage, deckFrames, frameMs, takeHomeLink, wantsClosing, deckPages, deckToHtml, layoutSlide, lookOf, pageCount, pagesOf, sheetsOf, slidePage, slideSteps, wrap } from '../view.ts';
@@ -136,8 +119,8 @@ test('the header: theme, transition, colour, qr and format read leniently; the n
   const s = settingsOf(parse('---\ntheme: Midnight\ntransition: ZOOM\ncolor: red\nqr: no\nformat: zine\nsides: 2\npages: 12\n---\n## Hi\n'));
   expect(s).toEqual({ theme: 'midnight', transition: 'zoom', color: 'red', qr: false, format: 'zine', two: true, pages: 12 });
   expect(settingsOf(parse('---\ntheme: nope\nformat: nope\n---\n'))).toEqual({ theme: '', transition: '', color: '', qr: true, format: '', two: false, pages: 0 });
-  expect(titleOf(TALK)).toBe('Small sites, made by hand');
-  expect(titleOf('---\ntitle: Named\n---\n## Hi\n')).toBe('Named');
+  expect(nameOf(parse(TALK))).toBe('Small sites, made by hand');
+  expect(nameOf(parse('---\ntitle: Named\n---\n## Hi\n'))).toBe('Named');
   expect(retitle('## Hi\n', 'Named')).toBe('---\ntitle: Named\n---\n## Hi\n');
   expect(FORMATS.map((f) => f.id)).toEqual(['', 'zine', 'booklet', 'brochure', 'comic', 'poster', 'badges']);
 });
@@ -343,7 +326,7 @@ test('every template is canonical, has a name, and draws', () => {
   expect(new Set(templates().map((x) => x.name)).size).toBe(templates().length);
   for (const x of templates()) {
     expect(write(parse(x.doc)), x.id).toBe(x.doc);
-    expect(titleOf(x.doc), x.id).toBeTruthy();
+    expect(nameOf(parse(x.doc)), x.id).toBeTruthy();
     expect(deck.view(x.doc).length, x.id).toBeGreaterThan(0);
     // A real document: a blurb, no filler, no blank slide, dates this year's and next.
     expect(x.blurb.length, x.id).toBeGreaterThan(20);

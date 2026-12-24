@@ -6,7 +6,6 @@
  * Write draws is the Doc itself (docs/kernel.md §3); nothing is kept but the document.
  */
 import {
-  apply,
   applyAll,
   atEnd,
   evaluateTable,
@@ -14,12 +13,10 @@ import {
   isText,
   notesOf,
   noteRuns,
-  parse,
   plainText,
   putCells,
   tableAt,
   usedSize,
-  write,
   type Block,
   type Cells,
   type ColType,
@@ -45,16 +42,6 @@ export const fieldsOf = (doc: Doc): [string, string][] => Object.entries(doc.hea
 
 /** The heading that is the document's title: a level-1 heading with the class title. */
 export const titleBlock = (doc: Doc): Extract<Block, { k: 'h' }> | undefined => doc.blocks.find((b): b is Extract<Block, { k: 'h' }> => b.k === 'h' && b.level === 1 && hasClass(b, 'title'));
-
-/** The document's name: the head's title, else its title heading's words, else nothing. */
-export function titleOf(text: string): string {
-  const doc = parse(text);
-  if (doc.head.title) return doc.head.title;
-  const h = titleBlock(doc);
-  return h ? plainText(h.runs).trim() : '';
-}
-/** The document with this name: one head op, written back (the shell's one mechanism for every app). */
-export const retitle = (text: string, title: string): string => write(apply(parse(text), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
 
 const count = (s: string) => (s.match(/\S+/g) ?? []).length;
 /** How many words the text holds: its blocks of words and its footnotes. */
@@ -161,11 +148,3 @@ export const duplicateBlock = (doc: Doc, at: number): Op[] => (doc.blocks[at] ? 
 export const removeBlock = (doc: Doc, at: number): Op[] => (doc.blocks[at] ? [{ op: 'splice', at, n: 1, blocks: [] }] : []);
 /** Blocks put in after the block at `at` (a paste onto a card in hand). */
 export const putAfter = (at: number, blocks: Block[]): Op[] => (blocks.length ? [{ op: 'splice', at: at + 1, n: 0, blocks }] : []);
-
-/** The words of another document held in a fence: its head's title, else its first heading's words, else its first words. */
-export function fenceTitle(body: string): string {
-  const d = parse(body);
-  if (d.head.title) return d.head.title;
-  const h = d.blocks.find((b) => b.k === 'h') ?? d.blocks.find((b) => isText(b) && b.runs.length);
-  return h && isText(h) ? plainText(h.runs).trim() : '';
-}

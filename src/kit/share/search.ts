@@ -29,8 +29,8 @@ export interface Found {
   context: Seg[][];
 }
 
-/** Lower case, accents off, character for character, so a match's place in the folded text is its place in the text. */
-export const fold = (s: string) => [...s].map((c) => c.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().slice(0, 1) || c).join('');
+/** Lower case, accents off, each character as long as it was (an emoji is two), so a match's place in the folded text is its place in the text. */
+export const fold = (s: string) => [...s].map((c) => (c.length > 1 ? c.toLowerCase() : c.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().slice(0, 1) || c)).join('');
 
 /** The search as its terms: words, and phrases in quotes. */
 export function termsOf(q: string): string[] {
@@ -145,7 +145,7 @@ export function linesOf(text: string): string[] {
 
 /**
  * Whether what is typed starts any of these texts, or a word in one (case and accents aside): the drawer's one search
- * (kit/ui/drawer.ts), the same for an app, a document, a template and a command. `q` is folded and trimmed already.
+ * (kit/ui/drawer.ts), the same for an app, a template and a command. `q` is folded and trimmed already.
  */
 export const startsAWord = (q: string, ...texts: string[]): boolean =>
   texts.some((text) => {

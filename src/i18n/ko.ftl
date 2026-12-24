@@ -71,6 +71,8 @@ common-templates = 템플릿
 # The list of an app's documents kept on this device, under its tile: "Write documents"
 # en: c647789831582ba7f4b6aad72ea6f425b98aad6f
 home-app-documents = { $app } 문서
+# en: 0b072ecfbd8a1cfc0dcf5810bf6315aaf71d1d8c
+home-recent-documents = 최근 문서
 # en: f6fdbe48dc54dd86f63097a03bd24094dedd713a
 common-forget = 삭제
 # The button that forgets one kept document: "Forget Launch notes"
@@ -1922,8 +1924,10 @@ outline-remove-due-date = 마감일 제거
 outline-agenda = 일정표
 # en: aa73cdd3260a16a41d572c06ee0da42cb4b85286
 outline-by-status = 상태별
-# en: 0e719dcbe720c315d66c977072f10251b56bd994
-outline-nothing-to-do-yet = 아직 할 일이 없습니다. 할 일, 상태 또는 마감일이 있는 항목이 여기에 표시됩니다.
+# en: 5ea2bbd62741b78101175cae49d07c1737f73ae8
+outline-nothing-to-do-yet = 아직 할 일이 없습니다. 항목 맨 앞에 [ ]를 입력하면 할 일이 되고, 글머리 기호를 탭하면 상태나 마감일을 지정할 수 있습니다.
+# en: da48f81c8e0a51d38bc780345579d845a415e4c6
+outline-no-statuses-yet = 이 목록에는 아직 상태가 없습니다. 할 일, 진행 중, 완료 같은 상태를 만들면 항목이 여기에 상태별로 묶입니다.
 # en: 064c87e25e9cca38db987bafd98c9fc9b3003456
 outline-line-to-parent = “{ $parent }”에 연결된 선
 # en: 99fec066e5bc2f5acc70261b4b5dd4b171fb491a
@@ -2325,6 +2329,18 @@ deck-slide-n-of-total = 슬라이드 { $n }/{ $total }
 common-notes = 노트
 # en: bd0dad7cbf71b13b2e545d8ce477027ffc106b45
 deck-n-hides-them = N 키로 숨기기
+# en: 744bbca464cc761c3a526ff080c72daf8f91fa27
+deck-presenter-window = 발표자 창
+# en: e08cf18e7db3d05e7cf3105b390e26734a9ccda9
+deck-presenter-blocked = 브라우저가 발표자 창을 차단했습니다. 이 페이지의 팝업을 허용한 다음 다시 시도하세요.
+# en: d7ebdba2a17c43306bd92a09aa573622d02214a1
+deck-on-screen = 화면에 표시 중
+# en: 4c4ef4c3d4a1f6d1ef13fdc302197a5993a828d9
+deck-time-elapsed = 창을 연 뒤 지난 시간
+# en: 87a0cc375d191c7a25394fe8d35ce08eb52f009e
+deck-no-notes = 이 슬라이드에는 노트가 없습니다
+# en: 61b1b9e088831332e698b8129a2ebaf5c5f5bb0b
+deck-nothing-after = 프레젠테이션 끝
 # en: 45c44dc2566819f835fd788e2b7a6c5bee5177c4
 deck-take-this-deck-home = 이 프레젠테이션 가져가기
 # en: acc1edc431e346786fab17d4f10e195ca72257d6
@@ -2846,10 +2862,8 @@ trip-name-of-stop-n = 경유지 { $n } 이름
 trip-note-for-stop-n = 경유지 { $n } 메모
 # en: 0a8abf5522e2f20b1f976982533aabd909645324
 trip-about-time-by-car = 자동차로 약 { $time }
-# en: 7f85e32db6c77473c8b172d1ad1dab75462705a3
-trip-tap-map-to-add-first = 지도를 탭해서 첫 경유지를 추가하거나 이름으로 장소를 삽입하세요.
-# en: 472fd6a8979384a06de401f16cafb9cfdd9a824c
-trip-insert-place-by-name = 이름으로 장소를 삽입하세요.
+# en: 56df3e7c8ddc5246926f6536a1d1860d9017c0ef
+trip-tap-map-to-add-first = 지도를 탭해서 첫 경유지를 추가하거나 이름으로 찾으세요.
 # Finding a place by name
 # en: b75a19207f834200f4801a2db37886567baf25bc
 trip-place-by-name = 이름으로 장소 찾기
@@ -3166,6 +3180,8 @@ open-opened-name = 열었습니다: { $name }
 open-that-file-is-not-words = 아주 작은 오피스에서 읽을 수 없는 파일입니다.
 # en: 1d08903947cc83b648f8ad96b1e23466a2dbed11
 open-that-file-is-too-large = 파일이 너무 큽니다.
+# en: 942a87c2eaa56bc304a8fe5c11c3ea1a7bb4cf7d
+open-no-pictures = 사진은 넣을 수 없습니다. 문서 전체가 링크에 저장되는데 사진은 너무 큽니다.
 # en: 8f432852569edbf7610713a6554e7a61396327d5
 open-keep-them-on-this-device = 이 기기에 저장
 # en: c4fe6d8b035f6108e8a7e0037667dacf3d6cca25
@@ -3218,6 +3234,18 @@ keys-this-page = 이 페이지
 
 # en: 475c848673a3f79fa778f01c2bd5a721d4c41707
 find-not-found = 결과 없음
+# en: a7cf7b25a703b308887c7f1d100c4326ef20ac46
+find-replace = 바꾸기
+# en: 606bf0a89010326d9c3bf6f231f4927c11d72cce
+find-replace-all = 모두 바꾸기
+# en: dde4069f73a2562217989480ad01f4397bf6ea8b
+find-replace-with = 바꿀 내용
+# en: 11dc6507e941f0dd759bb657442591f3d95c7d0a
+find-replaced-n = { $n ->
+       *[other] { $n }곳을 바꿨습니다
+    }
+# en: 809671e3568d7a100a14089a7d26b585584a2abe
+find-not-replaced = 바꾸지 못했습니다: 잠긴 셀, 수식 또는 다른 문서 안에 있습니다
 
 ## a menu narrowed by typing (kit/ui/menu.ts)
 

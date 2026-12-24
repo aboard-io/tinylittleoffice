@@ -8,7 +8,7 @@ import { parse } from '../../doc/index.ts';
 import { defineApp, isStill } from '../../kit/core/app.ts';
 import { utf8 } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
-import { retitle, titleOf } from './model.ts';
+import { nameOf, retitle } from '../../kit/text/text-layer.ts';
 import { docToDocx, docToHtml, docToMarkdown, docToRtf, pages } from './view.ts';
 import { writeToDeck, writeToOutline } from './convert.ts';
 
@@ -30,7 +30,7 @@ export default defineApp({
   blank: () => '',
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),
-  title: titleOf,
+  title: (doc) => nameOf(parse(doc)),
   // A page of words: on a slide, what fits and "See more", never shrunk past reading (deck/view.ts).
   long: true,
   retitle,
