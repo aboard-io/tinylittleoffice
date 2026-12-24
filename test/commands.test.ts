@@ -2,13 +2,14 @@
 // the string that broke its rule. And what the registry writes (docs/editing.md's tables, the skill's keys) is current.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { keyList, keyOf, keysText, labelOf, normalKey, runKey, command, say } from '../src/kit/core/commands.ts';
 import { flatMessages } from '../scripts/ftl.ts';
 import { editingTables } from '../scripts/commands.ts';
 import { makeSkill } from '../scripts/make-skill.ts';
 import { apps } from '../src/kit/core/apps.ts';
-import { allCommands, collisions } from './commands-graph.ts';
+import { allCommands, available, collisions, graphOf, onItsOwn, openersOf } from './commands-graph.ts';
 import { SHADOWS } from './commands-shadows.ts';
 
 const root = join(import.meta.dirname, '..');
@@ -36,9 +37,9 @@ describe('the registry is whole', () => {
     expect(crooked, 'keys not written Mod+Alt+Shift+Key').toStrictEqual([]);
   });
   test('a menu named in a where is a menu some command opens, and that command is drawn somewhere a person reaches', () => {
-    const menus = new Set(all.filter((c) => c.menu).map((c) => `${c.scope}:${c.menu}`));
-    const orphans = all.flatMap((c) => c.where.filter((w) => w.startsWith('menu:') && !menus.has(`${c.scope}:${w.slice(5)}`)).map((w) => `${c.id} in ${w}`));
-    expect(orphans).toStrictEqual([]);
+    const g = graphOf(all);
+    const opens = (c: (typeof all)[number], w: string) => openersOf(g, c.id).some((m) => `menu:${m.menu}` === w);
+    expect(all.flatMap((c) => c.where.filter((w) => w.startsWith('menu:') && !opens(c, w)).map((w) => `${c.id} in ${w}`))).toStrictEqual([]);
   });
   test('the size of everything is three commands of the page, found by the drawer’s search, and none takes a key: Ctrl+=, Ctrl+- and Ctrl+0 are the browser’s own zoom', () => {
     const size = all.filter((c) => ['kit.larger', 'kit.smaller', 'kit.normal-size'].includes(c.id));
@@ -67,13 +68,8 @@ describe('the graph lints', () => {
   });
 
   test('every command in a bar or a menu has keys, or the bar’s arrows reach it (the bar is a toolbar; a menu’s items are walked by its arrows once it is open)', () => {
-    const menus = new Map(all.filter((c) => c.menu).map((c) => [`${c.scope}:${c.menu}`, c]));
-    const reached = (c: (typeof all)[number]): boolean =>
-      !!c.keys ||
-      c.where.includes('bar') ||
-      c.where.includes('drawer') ||
-      c.where.includes('in-doc') ||
-      c.where.some((w) => w.startsWith('menu:') && !!menus.get(`${c.scope}:${w.slice(5)}`) && reached(menus.get(`${c.scope}:${w.slice(5)}`)!));
+    const g = graphOf(all);
+    const reached = (c: (typeof all)[number]): boolean => (!!c.keys || ['bar', 'drawer', 'in-doc'].some((w) => c.where.includes(w as 'bar')) ? true : openersOf(g, c.id).some(reached));
     expect(all.filter((c) => c.where.some((w) => w === 'bar' || w.startsWith('menu:')) && !reached(c)).map((c) => c.id)).toStrictEqual([]);
   });
 
@@ -122,6 +118,60 @@ describe('the graph lints', () => {
       .filter((f) => /['"`]⌘|replace\(['"]Mod\+/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(root.length + 1));
     expect(spellers).toStrictEqual([]);
+  });
+});
+
+describe('the graph evaluated where a person stands (test/commands-graph.ts available)', () => {
+  const scopes = fc.constantFrom('kit', 'text', 'one', 'two');
+  /** A registry: commands of a few scopes, in bars and menus and by keys alone, in force and dimmed as its context says, some of them menus. */
+  const registry = fc
+    .uniqueArray(
+      fc.record({
+        name: fc.constantFrom(...'abcdefghij'),
+        scope: scopes,
+        where: fc.subarray(['bar', 'menu:m', 'menu:n', 'context', 'keys-only'] as const, { minLength: 1 }),
+        menu: fc.constantFrom(undefined, undefined, 'm', 'n'),
+        keys: fc.constantFrom(undefined, undefined, 'Mod+B', 'Tab / Mod+Y'),
+        when: fc.constantFrom(undefined, 'on', 'off'),
+        disabled: fc.constantFrom(undefined, 'on', 'off'),
+      }),
+      { selector: (c) => `${c.scope}.${c.name}`, maxLength: 24 },
+    )
+    .map((some) =>
+      some.map(({ name, scope, when, disabled, ...rest }) =>
+        command<{ on: boolean }>({
+          id: `${scope}.${name}`,
+          scope,
+          label: () => name,
+          ...rest,
+          where: [...rest.where],
+          ...(when ? { when: (c) => c.on === (when === 'on') } : {}),
+          ...(disabled ? { disabled: (c) => c.on === (disabled === 'on') } : {}),
+          does: () => true,
+        }),
+      ),
+    );
+  test('property: what is available is live in a scope at hand, is come to by itself or by a menu that is available, and is all of that', () => {
+    fc.assert(
+      fc.property(registry, fc.dictionary(scopes, fc.record({ on: fc.boolean() }, { noNullPrototype: true })), (cmds, contexts) => {
+        const g = graphOf(cmds);
+        const now = available(g, contexts);
+        for (const c of cmds) {
+          const here = contexts[c.scope];
+          const can = !!here && (!c.when || c.when(here)) && !c.disabled?.(here);
+          const menus = openersOf(g, c.id).filter((m) => now.has(m.id) && m !== c);
+          if (now.has(c.id)) expect(can && (onItsOwn(c) || menus.length > 0), c.id).toBe(true);
+          else expect(can && onItsOwn(c), c.id).toBe(false);
+        }
+      }),
+    );
+  });
+  test('every edge of the site’s graph joins what is there, and every scope holds its commands', () => {
+    const g = graphOf(all);
+    const there = new Set([...g.scopes, ...all.map((c) => c.id)]);
+    expect(g.edges.filter((e) => !there.has(e.to) || (e.kind !== 'key' && !there.has(e.from)))).toStrictEqual([]);
+    expect(g.edges.filter((e) => e.kind === 'scope' && g.commands.has(e.to))).toHaveLength(all.length);
+    expect(available(g, {})).toStrictEqual(new Set());
   });
 });
 
