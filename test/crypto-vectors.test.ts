@@ -2,12 +2,13 @@
 // password's seal, a short link's cipher and a journal's keys and entries. Each is checked twice: against the kit, and against
 // WebCrypto called directly with the layout the documents describe, so the JSON is enough for another
 // implementation to check itself against.
-import { test, expect } from 'vitest';
+import { test, expect, vi } from 'vitest';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fromBase64Url, toBase64Url, unwrap, wrap } from '../src/kit/core/codec.ts';
-import { deriveKey, sealAt, unseal } from '../src/kit/share/crypt.ts';
-import { sealShortAt, shortLink, unshorten } from '../src/kit/share/short.ts';
-import { journalAddress, openEntry, PAD, readerKeys, sealEntryAt, verifierOf, writerKeys, type Kind } from '../src/kit/share/journal.ts';
+import { newLocker, seal, unseal } from '../src/kit/share/crypt.ts';
+import { shorten, shortLink, unshorten } from '../src/kit/share/short.ts';
+import { drawing } from './drawing.ts';
+import { journalAddress, openEntry, PAD, readerKeys, sealEntry, verifierOf, writerKeys, type Kind } from '../src/kit/share/journal.ts';
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`vectors/${name}`, import.meta.url), 'utf8'));
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
@@ -66,7 +67,7 @@ for (const [i, v] of (read('password.json').vectors as Record<string, string>[])
     const salt = unhex(v.saltHex),
       iv = unhex(v.ivHex);
     // The kit's key is the vector's: AES-GCM under the raw key opens what the kit sealed.
-    expect(await sealAt({ salt, key: await deriveKey(v.password, salt) }, v.flag, utf8(v.document), iv)).toBe(v.sealed);
+    expect(await drawing([salt, iv], async () => seal(await newLocker(v.password), v.flag, utf8(v.document)))).toBe(v.sealed);
     // The layout: "e", its checksum, then base62 of salt | iv | ciphertext and tag (v1: "E" and base64url of the
     // same bytes); AES-GCM by hand opens it.
     expect(v.sealed[0]).toBe('e');
@@ -90,7 +91,11 @@ for (const [i, v] of (read('password.json').vectors as Record<string, string>[])
 test('short links: the ciphertext and the link', async () => {
   for (const v of read('short-links.json').vectors as Record<string, string>[]) {
     expect(toBase64Url(unhex(v.keyHex))).toBe(v.key);
-    expect(await sealShortAt(v.link, unhex(v.keyHex), unhex(v.ivHex))).toEqual({ c: v.c, iv: v.iv });
+    const service = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ id: v.id, exp: 1 }, { status: 201 }));
+    const at = 'https://tinier.tinylittleoffice.com/';
+    expect((await drawing([unhex(v.keyHex), unhex(v.ivHex)], () => shorten(v.link, 3600, at))).short).toBe(v.short);
+    expect(service.mock.calls.map(([to, init]) => [to, JSON.parse(String(init?.body))])).toEqual([[`${at}api`, { c: v.c, iv: v.iv, ttl: 3600 }]]);
+    service.mockRestore();
     expect(await unshorten(v.c, v.iv, v.key)).toBe(v.link);
     const k = await subtle.importKey('raw', unhex(v.keyHex), 'AES-GCM', false, ['decrypt']);
     expect(new TextDecoder().decode(await subtle.decrypt({ name: 'AES-GCM', iv: unhex(v.ivHex) }, k, b64(v.c)))).toBe(v.link);
@@ -175,7 +180,7 @@ for (const [i, v] of (read('journal.json').vectors as (Record<string, string> & 
     expect({ id: w.id, token: w.token, read: w.read }).toEqual({ id: v.id, token: v.token, read: v.read });
     expect((await readerKeys(v.read)).id).toBe(v.id);
     expect(await verifierOf(v.token)).toBe(v.verifier);
-    expect(await sealEntryAt(w, v.seq, v.kind, v.content, unhex(v.ivHex))).toEqual({ seq: v.seq, kind: v.kind, iv: v.iv, c: v.c });
+    expect(await drawing([unhex(v.ivHex)], () => sealEntry(w, v.seq, v.kind, v.content))).toEqual({ seq: v.seq, kind: v.kind, iv: v.iv, c: v.c });
     // AES-GCM by hand, under the read key, with the additional data, gives the padded plaintext.
     const raw = await subtle.importKey('raw', unhex(v.readHex), 'AES-GCM', false, ['decrypt']);
     expect(hex(new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: unhex(v.ivHex), additionalData: utf8(v.additionalData) }, raw, unhex(v.ciphertextAndTagHex))))).toBe(v.plaintextHex);
@@ -187,18 +192,17 @@ for (const [i, v] of (read('journal.json').vectors as (Record<string, string> & 
   });
 }
 
-test("the entry points that take an IV are the tests' alone: nothing in the site calls them", () => {
-  const files = (dir: string): string[] =>
-    readdirSync(new URL(dir, import.meta.url), { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(`${dir}${d.name}/`) : d.name.endsWith('.ts') ? [`${dir}${d.name}`] : []));
-  const callers = [...files('../src/'), ...files('../backends/')].filter((f) => {
-    const text = readFileSync(new URL(f, import.meta.url), 'utf8');
-    const uses = (text.match(/\bsealAt\(|\bsealShortAt\(|\bsealEntryAt\(/g) ?? []).length;
-    const defines = (text.match(/function sealAt\(|function sealShortAt\(|function sealEntryAt\(/g) ?? []).length;
-    const ownSeal = (text.match(/return sealAt\(locker|=> sealShortAt\(link, rawKey, crypto\.getRandomValues|return sealEntryAt\(keys, seq, kind, content, globalThis\.crypto\.getRandomValues/g) ?? [])
-      .length;
-    return uses - defines - ownSeal > 0;
-  });
-  expect(callers).toEqual([]);
+test("the one entry point that takes an IV is the tests' alone: box.ts makes it and calls it with a fresh one, and no other file so much as names it", () => {
+  const root = new URL('../', import.meta.url);
+  const files = ['src/', 'backends/', 'packages/', 'scripts/'].flatMap((dir) =>
+    (readdirSync(new URL(dir, root), { recursive: true }) as string[]).filter((f) => /\.(ts|js|mjs|html)$/.test(f) && !/node_modules|dist\//.test(f)).map((f) => dir + f),
+  );
+  const text = (f: string) => readFileSync(new URL(f, root), 'utf8');
+  expect(files.filter((f) => text(f).includes('sealAtIvForTests'))).toEqual(['src/kit/share/box.ts']);
+  expect(text('src/kit/share/box.ts').match(/.*sealAtIvForTests.*/g)).toEqual([
+    expect.stringMatching(/=> sealAtIvForTests\(key, random\(IV_BYTES\), plain, context\);$/),
+    expect.stringMatching(/^export async function sealAtIvForTests\(/),
+  ]);
 });
 
 test('the vectors\' text is written with "~" for 62, and the same text with "-" (as written before) is the same bytes', () => {

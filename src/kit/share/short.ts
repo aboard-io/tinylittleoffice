@@ -5,6 +5,7 @@
  * once made (Paul, 2026-10-11): it expires on its own, an hour to a month after it was made, and one address may
  * make a hundred a day.
  */
+import * as box from './box.ts';
 import { toBase64Url, fromBase64Url } from '../core/codec.ts';
 import { language, t } from '../core/i18n.ts';
 import { dateString } from '../core/dates.ts';
@@ -63,30 +64,11 @@ export interface Shortened {
   expires: number;
 }
 
-const buf = (s: string) => Uint8Array.from(fromBase64Url(s)) as Uint8Array<ArrayBuffer>;
-const utf8 = (s: string) => new TextEncoder().encode(s);
-
 /** A short link: the service, its id, and the key after "#". */
 export const shortLink = (id: string, key: string, at = TINIER) => `${at}${id}#${key}`;
 /** The longest link a short link holds, in characters (bytes, past ASCII): what fits in SHORT_MAX base64url characters of ciphertext, less AES-GCM's 16-byte tag. */
 export const SHORT_LINK_MAX = Math.floor((SHORT_MAX * 3) / 4) - 16;
 
-const seal = (link: string, rawKey: Uint8Array<ArrayBuffer>) => sealShortAt(link, rawKey, crypto.getRandomValues(new Uint8Array(12)));
-
-/**
- * For the test vectors alone (test/crypto-vectors.test.ts, docs/crypto/short-links.md): a short link's
- * ciphertext with the IV given rather than drawn. An IV is drawn fresh for every link; nothing in the site
- * calls this, and a test holds it to that.
- * @internal
- */
-export async function sealShortAt(link: string, rawKey: Uint8Array<ArrayBuffer>, iv: Uint8Array<ArrayBuffer>): Promise<{ c: string; iv: string }> {
-  if (iv.length !== 12) throw new Error('an IV is 12 bytes');
-  const key = await crypto.subtle.importKey('raw', rawKey, 'AES-GCM', false, ['encrypt']);
-  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, utf8(link)));
-  const out = { c: toBase64Url(c), iv: toBase64Url(iv) };
-  if (out.c.length > SHORT_MAX) throw new Error(t('share-this-document-is-too-long'));
-  return out;
-}
 function failed(res: Response): Error {
   if (res.status === 429) return new Error(t('share-hundred-links-day-from-one'));
   return new Error(t('share-could-not-shorten-link'));
@@ -94,16 +76,22 @@ function failed(res: Response): Error {
 
 /** A new short link for `link`, good for `seconds`. */
 export async function shorten(link: string, seconds: number, at = TINIER): Promise<Shortened> {
-  const raw = crypto.getRandomValues(new Uint8Array(32)); // AES-256
-  const { c, iv } = await seal(link, raw);
+  const raw = box.random(32);
+  const sealed = await box.seal(await box.keyOf(raw), box.utf8(link));
+  const [c, iv] = [toBase64Url(sealed.c), toBase64Url(sealed.iv)];
+  if (c.length > SHORT_MAX) throw new Error(t('share-this-document-is-too-long'));
   const res = await fetch(at + 'api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ c, iv, ttl: seconds }) });
   if (!res.ok) throw failed(res);
   const { id, exp } = (await res.json()) as { id: string; exp: number };
   return { short: shortLink(id, toBase64Url(raw), at), id, expires: exp };
 }
 
-/** For tests and the page: open a short link's ciphertext with its key. */
-export async function unshorten(c: string, iv: string, key: string): Promise<string> {
-  const k = await crypto.subtle.importKey('raw', buf(key), 'AES-GCM', false, ['decrypt']);
-  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf(iv) }, k, buf(c)));
+/** The long link a short link's ciphertext holds, opened with its key; null when it does not open. */
+export async function unshorten(c: string, iv: string, key: string): Promise<string | null> {
+  try {
+    const plain = await box.open(await box.keyOf(fromBase64Url(key)), { iv: fromBase64Url(iv), c: fromBase64Url(c) });
+    return plain && new TextDecoder().decode(plain);
+  } catch {
+    return null; // Not base64url, or a key of another length.
+  }
 }

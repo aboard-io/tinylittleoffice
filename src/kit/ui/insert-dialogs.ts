@@ -85,7 +85,8 @@ async function openShort(link: string): Promise<Block | null> {
     const r = await fetch(`${p.at}api/${p.id}`);
     if (!r.ok) return null;
     const { c, iv } = (await r.json()) as { c: string; iv: string };
-    return asFence(linkToFence(await unshorten(c, iv, p.key)));
+    const long = await unshorten(c, iv, p.key);
+    return long === null ? null : asFence(linkToFence(long));
   } catch {
     return null;
   }
