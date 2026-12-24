@@ -115,12 +115,22 @@ export const textWidth = (text: string, px: number, bold = false) => {
 /** Width of code in px: every character of a monospace face is as wide, 0.6em in Plex Mono. */
 export const monoWidth = (text: string, px: number) => [...text].length * px * 0.6;
 
+/** How many characters from the start of a text fit a width: at least one, and never half of an emoji. */
+function fitting(text: string, max: number, px: number, bold: boolean): number {
+  // No character is under a tenth of its size wide, so a long text is not measured past what could fit.
+  let [lo, hi] = [1, Math.min(text.length, Math.max(1, Math.ceil(max / (px * 0.1))))];
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (textWidth(text.slice(0, mid), px, bold) <= max) lo = mid;
+    else hi = mid - 1;
+  }
+  return /[\ud800-\udbff]/.test(text[lo - 1]) && /[\udc00-\udfff]/.test(text[lo] ?? '') ? (lo > 1 ? lo - 1 : 2) : lo;
+}
+
 /** Cut text to fit a width, with an ellipsis. */
 export function clip(text: string, max: number, px: number, bold = false): string {
   if (textWidth(text, px, bold) <= max) return text;
-  let t = text;
-  while (t.length > 1 && textWidth(t + '…', px, bold) > max) t = t.slice(0, -1);
-  return t.trimEnd() + '…';
+  return text.slice(0, fitting(text, max - textWidth('…', px, bold), px, bold)).trimEnd() + '…';
 }
 
 /**
@@ -145,9 +155,10 @@ function breakWord(word: string, max: number, px: number, bold: boolean): string
   if (max <= 0 || textWidth(word.trimEnd(), px, bold) <= max) return [word];
   const out: string[] = [];
   let rest = word;
-  while (rest && textWidth(rest.trimEnd(), px, bold) > max) {
-    let n = 1;
-    while (n < rest.length && textWidth(rest.slice(0, n + 1), px, bold) <= max) n++;
+  while (rest) {
+    const n = fitting(rest, max, px, bold);
+    // (All of it, or all but the space that ends a word.)
+    if (n >= rest.trimEnd().length) break;
     const soft = Math.max(...['/', '.', '-', '?', '&', '=', '_'].map((c) => rest.lastIndexOf(c, n - 1)));
     const at = soft >= Math.ceil(n * 0.66) ? soft + 1 : n;
     out.push(rest.slice(0, at));

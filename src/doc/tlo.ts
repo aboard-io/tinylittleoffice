@@ -27,14 +27,26 @@ import { shortcodeEmoji } from './shortcodes.ts';
 
 /* ---------- attributes ---------- */
 
-const ATTRS = /\s*(?<!\\)\{((?:[#.][\w-]+|[\w-]+=(?:"[^"]*"|[^\s"{}]*))(?:\s+(?:[#.][\w-]+|[\w-]+=(?:"[^"]*"|[^\s"{}]*)))*)\}\s*$/;
+const ATTRS = /\{((?:[#.][\w-]+|[\w-]+=(?:"[^"]*"|[^\s"{}]*))(?:\s+(?:[#.][\w-]+|[\w-]+=(?:"[^"]*"|[^\s"{}]*)))*)\}\s*$/y;
+
+/** The attributes at a line's end: their text, and where the spaces before their "{" start. */
+function attrsAt(line: string): { index: number; text: string } | null {
+  if (!line.trimEnd().endsWith('}')) return null;
+  for (let i = line.indexOf('{'); i >= 0; i = line.indexOf('{', i + 1)) {
+    if (line[i - 1] === '\\') continue;
+    ATTRS.lastIndex = i;
+    const m = ATTRS.exec(line);
+    if (m) return { index: line.slice(0, i).trimEnd().length, text: m[1] };
+  }
+  return null;
+}
 
 /** Splits a line into its words and the attributes at its end, if any. */
 export function splitAttrs(line: string): [string, Attrs | undefined] {
-  const m = ATTRS.exec(line);
+  const m = attrsAt(line);
   if (!m) return [unescapeTail(line), undefined];
   const a: Attrs = {};
-  for (const part of m[1].match(/[#.][\w-]+|[\w-]+=(?:"[^"]*"|[^\s"{}]*)/g)!) {
+  for (const part of m.text.match(/[#.][\w-]+|[\w-]+=(?:"[^"]*"|[^\s"{}]*)/g)!) {
     if (part[0] === '#') a.id = part.slice(1);
     else if (part[0] === '.') (a.cls ??= []).push(part.slice(1));
     else {
@@ -52,7 +64,7 @@ export function splitAttrs(line: string): [string, Attrs | undefined] {
 /** Undoes the "\{" written where words at a line's end only look like attributes. */
 function unescapeTail(line: string): string {
   const plain = line.replace(/\\\{(?=[^{]*$)/, '{');
-  return plain !== line && ATTRS.test(plain) ? plain : line;
+  return plain !== line && attrsAt(plain) ? plain : line;
 }
 
 /** Attributes as written: " {#id .cls key=value}", or nothing. */
@@ -69,14 +81,45 @@ function attrsText(a?: Attrs): string {
 /* ---------- reading ---------- */
 
 const FENCE = /^(`{3,}|~{3,})\s*([\w-]*)\s*(.*)$/;
-// A closing run of "#" is dropped, as in Markdown. An escaped "\#" at the end belongs to the words.
-const HEADING = /^(#{1,6})(?:\s+(.*?))?\s*(?:(?<!\\)#+)?\s*$/d;
+/**
+ * A heading's level, its words, and the character after them. A closing run of "#" is dropped, as in Markdown; an
+ * escaped "\#" at the end belongs to the words.
+ */
+function headingOf(line: string): { level: 1 | 2 | 3 | 4 | 5 | 6; words: string; after: string } | null {
+  const marks = /^#{1,6}/.exec(line)?.[0].length ?? 0;
+  if (!marks) return null;
+  const end = line.trimEnd().length;
+  let close = end;
+  while (close > marks && line[close - 1] === '#') close--;
+  if (line[close - 1] === '\\') close = Math.min(end, close + 1);
+  const words = line.slice(marks, close);
+  const from = marks + words.length - words.trimStart().length;
+  // Nothing but "#" and spaces after the marks, or a space before the words.
+  if (words.trim() && from === marks) return null;
+  const to = words.trim() ? marks + words.trimEnd().length : 0;
+  if (to && /[\u2028\u2029]/.test(line.slice(from, to))) return null;
+  return { level: marks as 1 | 2 | 3 | 4 | 5 | 6, words: to ? line.slice(from, to) : '', after: to ? (line[to] ?? '') : '' };
+}
 const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])(?:\s+(.*))?$/;
 const RULE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 /** Whether a line reads as a rule, with or without attributes at its end: "***", "--- {.title}". */
-const isRule = (line: string) => RULE.test(((m) => (m ? line.slice(0, m.index) : line))(ATTRS.exec(line)));
+const isRule = (line: string) => RULE.test(((m) => (m ? line.slice(0, m.index) : line))(attrsAt(line)));
 const SEP = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
-const EDGE = /^~\s+(.+?)\s+(<->|->|<-|--)\s+(.+?)(?::\s+(.*))?$/;
+const ARROW = /(?<=\s)(?:<->|->|<-|--)(?=\s)/g;
+
+/** An edge's line, "~ a -> b: label", in its parts. */
+function edgeOf(line: string): { from: string; to: string; dir: Dir; label?: string } | null {
+  if (!/^~\s/.test(line) || /[\u2028\u2029]/.test(line)) return null;
+  for (const m of line.matchAll(ARROW)) {
+    const from = line.slice(1, m.index).trim();
+    if (!from) continue;
+    const rest = line.slice(m.index + m[0].length).trim();
+    if (!rest) return null;
+    const colon = rest.slice(1).search(/:\s/) + 1;
+    return { from, to: colon ? rest.slice(0, colon) : rest, dir: m[0] as Dir, ...(colon ? { label: rest.slice(colon + 1).trim() } : {}) };
+  }
+  return null;
+}
 
 /** The cells of a table row. Pipes split them; "\|" is a pipe in a cell. */
 export function cells(line: string): string[] {
@@ -117,7 +160,7 @@ function readHead(lines: string[]): [Head, number] {
 const GUARDED = /^(#{1,6}(\s|$)|[-*+](\s|$)|\d{1,9}[.)](\s|$)|>|~\s|```|~~~|\||\{)/;
 /** Removes that backslash, and no other: "\`" is an escaped backtick. */
 // Words that are only "{...}" keep their backslash here, so splitAttrs does not read them as attributes.
-const unblock = (s: string) => (s[0] === '\\' && !/\s/.test(s[1] ?? '') && (GUARDED.test(s.slice(1)) || isRule(s.slice(1))) && !(s[1] === '{' && ATTRS.test(s.slice(1))) ? s.slice(1) : s);
+const unblock = (s: string) => (s[0] === '\\' && !/\s/.test(s[1] ?? '') && (GUARDED.test(s.slice(1)) || isRule(s.slice(1))) && !(s[1] === '{' && attrsAt(s.slice(1))) ? s.slice(1) : s);
 
 /** A block before its words are parsed: `text` is still inline Markdown. */
 type Raw =
@@ -169,8 +212,8 @@ function unlinkEnds(runs: Run[], start: boolean): Run[] {
   const linked = (r: Run | undefined): r is Run => !!r && !r.ic && r.fn === undefined && !!r.href;
   let out = runs;
   const last = out[out.length - 1];
-  const tail = linked(last) ? /\s+$/.exec(last.t) : null;
-  if (tail) out = normalRuns([...out.slice(0, -1), { ...last, t: last.t.slice(0, tail.index) }, { t: tail[0] }]);
+  const words = linked(last) ? last.t.trimEnd() : '';
+  if (linked(last) && words !== last.t) out = normalRuns([...out.slice(0, -1), { ...last, t: words }, { t: last.t.slice(words.length) }]);
   const first = out[0];
   const head = start && linked(first) ? /^\s+/.exec(first.t) : null;
   if (head) out = normalRuns([{ t: head[0] }, { ...first, t: first.t.slice(head[0].length) }, ...out.slice(1)]);
@@ -190,26 +233,29 @@ function trimLine(runs: Run[], start: boolean): Run[] {
 }
 
 const NOTE_DEF = /^\[\^([^\]\s]+)\]:\s*([\s\S]*)$/;
-const NOTE_REF = /\[\^([^\]\s]+)\]/g;
+const NOTE_REF = /\[\^([^\]\s]{1,999})\]/g;
 
 /**
  * Folds Markdown's reference footnotes into the inline form: the "[^id]: the note" paragraph goes, and each "[^id]"
  * in the words becomes "^[the note]". A reference with no note stays as written.
  */
 function foldNotes(blocks: Raw[]): Raw[] {
-  const defs = new Map<string, string>();
+  const defs = new Map<string, string[]>();
   // In a paragraph that opens with a definition, each "[^id]:" line starts one and the lines under it continue it.
   const isDefs = (b: Raw): b is Extract<Raw, { k: 'p' }> => b.k === 'p' && NOTE_DEF.test(b.text);
   for (const b of blocks.filter(isDefs)) {
     let id = '';
     for (const line of b.text.split('\n')) {
       const m = NOTE_DEF.exec(line);
-      if (m) defs.set((id = m[1]), m[2].trim());
-      else if (id) defs.set(id, `${defs.get(id)} ${line.trim()}`.trim());
+      if (m) defs.set((id = m[1]), [m[2].trim()]);
+      else if (id) defs.get(id)!.push(line.trim());
     }
   }
   if (!defs.size) return blocks;
-  const fold = (t: string) => t.replace(NOTE_REF, (ref, id) => (defs.has(id) ? `^[${balanceNote(defs.get(id)!)}]` : ref));
+  const notes = new Map([...defs].map(([id, lines]) => [id, `^[${balanceNote(lines.filter(Boolean).join(' '))}]`]));
+  // One long note named many times would fill the memory: past this many characters, a reference stays as written.
+  let room = 4_000_000;
+  const fold = (t: string) => t.replace(NOTE_REF, (ref, id) => (notes.has(id) && (room -= notes.get(id)!.length) > 0 ? notes.get(id)! : ref));
   return blocks.filter((b) => !isDefs(b)).map((b) => ('text' in b ? { ...b, text: fold(b.text) } : b));
 }
 
@@ -267,14 +313,13 @@ export function parse(text: string): Doc {
       blocks.push({ k: 'hr', ...(a ? { a } : {}) });
       continue;
     }
-    const h = HEADING.exec(t);
+    const h = headingOf(t);
     if (h) {
       flush();
       indents = [];
       // Words ending in an escaped space keep it: "# a\\ ".
-      const end = h.indices![2]?.[1] ?? 0;
-      const [text, a] = splitAttrs(h[2] && ODD.test(h[2]) && /\s/.test(t[end] ?? '') ? h[2] + t[end] : (h[2] ?? ''));
-      blocks.push({ k: 'h', level: h[1].length as 1 | 2 | 3 | 4 | 5 | 6, text, ...(a ? { a } : {}) });
+      const [text, a] = splitAttrs(ODD.test(h.words) && /\s/.test(h.after) ? h.words + h.after : h.words);
+      blocks.push({ k: 'h', level: h.level, text, ...(a ? { a } : {}) });
       continue;
     }
     // A line below that is an item ("-" or "- |") is not a separator, and an indented line under an item continues
@@ -296,12 +341,11 @@ export function parse(text: string): Doc {
     }
     // An edge's attributes end its line.
     const [edgeLine, edgeA] = t.startsWith('~') ? splitAttrs(t) : [t, undefined];
-    const edge = EDGE.exec(edgeLine);
+    const edge = edgeOf(edgeLine);
     if (edge) {
       flush();
-      const label = edge[4] ?? '';
-      const a = edgeA;
-      blocks.push({ k: 'edge', from: edge[1], to: edge[3], dir: edge[2] as Dir, ...(label ? { label } : {}), ...(a ? { a } : {}) });
+      const { label, ...ends } = edge;
+      blocks.push({ k: 'edge', ...ends, ...(label ? { label } : {}), ...(edgeA ? { a: edgeA } : {}) });
       continue;
     }
     const item = ITEM.exec(line);
@@ -377,7 +421,7 @@ function guard(line: string): string {
 /** Where a block's first two lines would read as a table's head and separator ("a | b", "--- | ---"), escapes the second: "\---". */
 const unTable = (lines: string[]): string[] =>
   lines.length > 1 && lines[0].includes('|') && SEP.test(lines[1]) && lines[1].includes('-') && /^\s*[-:|]/.test(lines[1]) ? [lines[0], '\\' + lines[1].trimStart(), ...lines.slice(2)] : lines;
-const guardEnd = (s: string) => (ATTRS.test(s) ? s.replace(/\{(?=[^{]*$)/, '\\{') : s);
+const guardEnd = (s: string) => (attrsAt(s) ? s.replace(/\{(?=[^{]*$)/, '\\{') : s);
 
 /** The header's lines, or '' when it is empty. */
 function writeHead(head: Head): string {
@@ -452,7 +496,7 @@ export function writeBlock(b: Block, n = 1): string {
       return [row(head), row(head.map(() => '---')), ...b.rows.map(row), ...(at ? [at.trim()] : [])].join('\n');
     }
     case 'fence': {
-      const longest = Math.max(2, ...(b.body.match(/`{3,}/g) ?? []).map((m) => m.length));
+      const longest = (b.body.match(/`{3,}/g) ?? []).reduce((n, m) => Math.max(n, m.length), 2);
       const ticks = '`'.repeat(longest + 1);
       return `${ticks}${b.lang}${at}\n${b.body}${b.body ? '\n' : ''}${ticks}`;
     }
@@ -497,7 +541,8 @@ const MARKS: [string, 'b' | 'i' | 'u' | 's' | 'h'][] = [
   ['*', 'i'],
   ['_', 'i'],
 ];
-const LINK = /^\[((?:\\.|[^\]\\\n])+)\]\(\s*<?((?:https?:\/\/|mailto:|tel:|#)(?:[^()\s>]|\([^()\s>]*\))*)>?\s*\)/;
+/** What follows a link's words: "](address)". */
+const ADDRESS = /^\]\(\s*<?((?:https?:\/\/|mailto:|tel:|#)(?:[^()\s>]|\([^()\s>]*\))*)>?\s*\)/;
 const ICON = /^:([a-z][a-z0-9-]*):/;
 const SHORTCODE = /^:([a-z0-9][a-z0-9_]*):/;
 /** A web or mail address, up to a mark that follows it. Read at a line's start, after a space, a "(" or a link's "[". */
@@ -530,10 +575,18 @@ export function parseInline(s: string, kept?: string[]): Run[] {
     if (buf) push(buf);
     buf = '';
   };
-  /** Whether a mark opened here closes later. As in Markdown, no space may sit just inside either end. */
+  /** Whether a mark opening here has a closing partner later, as Markdown wants: no space inside either end. */
+  const closers = new Map<string, number>();
   const closes = (from: number, mark: string) => {
-    for (let j = s.indexOf(mark, from); j > from; j = s.indexOf(mark, j + 1)) if (s[j - 1] !== ' ' && !escaped(j)) return true;
-    return false;
+    const first = s.indexOf(mark, from);
+    if (first <= from) return false;
+    // The next closer is remembered, so a line of marks is read once and not again from each.
+    let j = closers.get(mark) ?? -1;
+    if (j < from) {
+      for (j = first; j >= 0 && (s[j - 1] === ' ' || escaped(j));) j = s.indexOf(mark, j + 1);
+      closers.set(mark, j < 0 ? Infinity : j);
+    }
+    return j >= 0 && j < Infinity;
   };
   /** Whether the character at j follows an odd run of backslashes. */
   const escaped = (j: number) => {
@@ -543,6 +596,9 @@ export function parseInline(s: string, kept?: string[]): Run[] {
   };
   let linkEnd = -1;
   let linkClose = -1;
+  let ends: Int32Array | undefined;
+  let notes: Int32Array | undefined;
+  let address: { at: number; m: RegExpExecArray | null } | undefined;
   for (let i = 0; i < s.length;) {
     if (i === linkEnd) {
       flush();
@@ -570,7 +626,7 @@ export function parseInline(s: string, kept?: string[]): Run[] {
     }
     // A footnote: the words from "^[" to the matching "]". Brackets inside balance, and "\]" is a bracket.
     if (c === '^' && s[i + 1] === '[') {
-      const end = noteEnd(s, i + 2);
+      const end = (notes ??= noteEnds(s))[i + 2];
       if (end >= 0) {
         flush();
         push('', { fn: s.slice(i + 2, end) });
@@ -579,13 +635,14 @@ export function parseInline(s: string, kept?: string[]): Run[] {
       }
     }
     if (c === '[' && href === undefined) {
-      const m = LINK.exec(s.slice(i));
-      if (m) {
+      const end = (ends ??= wordEnds(s))[i + 1];
+      if (end > i + 1 && address?.at !== end) address = { at: end, m: ADDRESS.exec(s.slice(end)) };
+      if (end > i + 1 && address?.m) {
         flush();
-        href = m[2];
+        href = address.m[1];
         // The words are parsed in place; the address is skipped when they end.
-        linkEnd = i + 1 + m[1].length;
-        linkClose = i + m[0].length;
+        linkEnd = end;
+        linkClose = end + address.m[0].length;
         i++;
         continue;
       }
@@ -594,7 +651,7 @@ export function parseInline(s: string, kept?: string[]): Run[] {
     if ((c === 'h' || c === 'm') && (i === 0 || /[\s([]/.test(s[i - 1]))) {
       const m = new RegExp('^' + URL).exec(s.slice(i));
       if (m) {
-        const url = m[0].replace(/[.,;:!?)]+$/, '');
+        const url = m[0].slice(0, addressEnd(m[0]));
         buf += url;
         i += url.length;
         continue;
@@ -661,22 +718,46 @@ export function parseInline(s: string, kept?: string[]): Run[] {
 /** Takes a run's marks off the spaces at its ends, as the writer does. A link keeps its spaces. */
 function unspaced(r: Run): Run[] {
   if (r.ic || r.fn !== undefined || !(r.b || r.i || r.u || r.s || r.h || r.c)) return [r];
-  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(r.t)!;
-  if (!m[1] && !m[3]) return [r];
+  const t = r.t.trimStart();
+  const words = t.trimEnd();
+  if (words === r.t) return [r];
   const plain: Run = { t: '', ...(r.href ? { href: r.href } : {}) };
-  return [{ ...plain, t: m[1] }, ...(m[2] ? [{ ...r, t: m[2] }] : []), { ...plain, t: m[3] }];
+  return [{ ...plain, t: r.t.slice(0, r.t.length - t.length) }, ...(words ? [{ ...r, t: words }] : []), { ...plain, t: t.slice(words.length) }];
 }
 
-/** The index of the "]" that closes a note opened at `from`, or -1. Brackets inside balance; escaped ones are skipped. */
-function noteEnd(s: string, from: number): number {
-  let depth = 0;
-  for (let j = from; j < s.length; j++) {
-    const c = s[j];
-    if (c === '\\') j++;
-    else if (c === '[') depth++;
-    else if (c === ']' && !depth--) return j;
+/*
+ * Where a bracket ends, for every position at once: read from the right, so that a line of brackets takes one pass and
+ * not one from each bracket. -1 where nothing ends it.
+ */
+
+/** For a note whose words start at each position, the "]" that closes it. Brackets inside balance; an escaped one is a word. */
+function noteEnds(s: string): Int32Array {
+  const end = new Int32Array(s.length + 2).fill(-1);
+  for (let j = s.length - 1; j >= 0; j--) {
+    if (s[j] === '\\') end[j] = end[j + 2];
+    else if (s[j] === ']') end[j] = j;
+    else if (s[j] === '[') end[j] = end[j + 1] < 0 ? -1 : end[end[j + 1] + 1];
+    else end[j] = end[j + 1];
   }
-  return -1;
+  return end;
+}
+
+/** For a link whose words start at each position, the unescaped "]" after them on their line, when a "(" follows it. */
+function wordEnds(s: string): Int32Array {
+  const end = new Int32Array(s.length + 2).fill(-1);
+  for (let j = s.length - 1; j >= 0; j--) {
+    if (s[j] === '\\') end[j] = /[\n\r\u2028\u2029]/.test(s[j + 1] ?? '') ? -1 : end[j + 2];
+    else if (s[j] === ']') end[j] = s[j + 1] === '(' ? j : -1;
+    else if (s[j] !== '\n') end[j] = end[j + 1];
+  }
+  return end;
+}
+
+/** Where a web address ends: before the punctuation of the sentence it is in. */
+function addressEnd(url: string): number {
+  let end = url.length;
+  while (end && '.,;:!?)'.includes(url[end - 1])) end--;
+  return end;
 }
 
 /** A note's words escaped to sit between "^[" and "]": unbalanced brackets, and a last backslash that would escape the "]". */
@@ -697,7 +778,7 @@ export function escapeInline(t: string): string {
   // A web address is read whole, so nothing inside it is escaped.
   return t
     .split(new RegExp(`((?:^|(?<=[\\s(]))${URL})`))
-    .flatMap((part, n) => (n % 2 ? ((m) => [m![1], '', m![2]])(/^(.*?)([.,;:!?)]*)$/.exec(part)) : [part]))
+    .flatMap((part, n) => (n % 2 ? ((end) => [part.slice(0, end), '', part.slice(end)])(addressEnd(part)) : [part]))
     .map((part, n) => (n % 2 ? part : escapePlain(part)))
     .join('');
 }
@@ -711,8 +792,10 @@ function escapePlain(t: string): string {
     const pair = '=+~'.includes(c) && (i === 0 || i === t.length - 1 || t[i - 1] === c || t[i + 1] === c);
     out += pair || '\\`*_'.includes(c) ? '\\' + c : c;
   }
+  const ends = out.includes('[') ? wordEnds(out) : null;
+  const last = out.lastIndexOf(']');
   return out
-    .replace(/\[(?=(?:\\.|[^\]\\\n])*\]\()|\[(?![^\]]*\])/g, '\\[')
+    .replace(/\[/g, (c, i: number) => (i > last || ends![i + 1] >= 0 ? '\\[' : c))
     .replace(/\^(?=\[|$)/g, '\\^')
     .replace(/:(?=(?:[a-z][a-z0-9-]*|\d[a-z0-9]*):)/g, '\\:')
     .replace(/<(?=\/?u>)/g, '\\<');
@@ -860,20 +943,20 @@ function markedPlain(runs: Run[], esc: (t: string) => string): string {
       continue;
     }
     const want = new Set<string>(FLAGS.filter(([f]) => r[f]).map(([f]) => f));
-    const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(r.t)!;
-    if (!m[2]) {
+    const words = r.t.trim();
+    close(want);
+    if (!words) {
       // Spaces carry no marks, but marks they lack end here.
-      close(want);
       out += r.t;
       continue;
     }
-    close(want);
-    out += m[1];
+    const at = r.t.length - r.t.trimStart().length;
+    out += r.t.slice(0, at);
     for (const [f, d] of FLAGS) if (want.has(f) && !open.includes(f)) ((out += d), open.push(f));
-    out += r.c ? `\`${m[2]}\`` : esc(m[2]);
-    if (m[3]) {
+    out += r.c ? `\`${words}\`` : esc(words);
+    if (at + words.length < r.t.length) {
       close(new Set());
-      out += m[3];
+      out += r.t.slice(at + words.length);
     }
   }
   close(new Set());
