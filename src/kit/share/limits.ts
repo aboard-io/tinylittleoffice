@@ -71,9 +71,9 @@ export const TARGETS: Target[] = [
   // did (Internet Explorer at 2,083), and much software that passes links on still does.
   { id: 'link', max: URL_LIMIT, cost: full, where: () => t('share-some-browsers'), unit: 'characters' },
   { id: 'discord', max: 2000, cost: full, where: () => t('share-discord-message'), unit: 'characters' },
-  // An NFC tag holds a link as an NDEF record: 7 bytes of framing, with "https://" packed into one byte.
-  { id: 'ntag216', max: 888, cost: (u) => bytes(u) - 7 + 7, where: () => t('share-nfc-sticker'), unit: 'bytes' },
-  { id: 'ntag215', max: 504, cost: (u) => bytes(u) - 7 + 7, where: () => t('share-small-nfc-sticker'), unit: 'bytes' },
+  // An NFC tag holds a link as an NDEF record: 7 bytes of framing, less the 7 that packing "https://" into one byte saves.
+  { id: 'ntag216', max: 888, cost: bytes, where: () => t('share-nfc-sticker'), unit: 'bytes' },
+  { id: 'ntag215', max: 504, cost: bytes, where: () => t('share-small-nfc-sticker'), unit: 'bytes' },
   { id: 'sms', max: 160, cost: full, where: () => t('share-text-message'), unit: 'characters' },
   // Mastodon counts a link as 23 characters. X does too: it wraps links in t.co, which takes up to 4,096 characters
   // (its documentation). Mastodon and Bluesky publish no longest link.

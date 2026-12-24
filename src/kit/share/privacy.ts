@@ -12,12 +12,10 @@
 import { forgetOpened } from './locked.ts';
 import { keeping, setKeeping, store } from '../core/store.ts';
 import { newLocker, reopenWith, unlock as opened, type Locker } from './crypt.ts';
-import { forgetAll, keepAll, library, type Kept } from './library.ts';
+import { forgetAll, keepAll, LIBRARY, library, type Kept } from './library.ts';
 import { keptLinks } from './kept-links.ts';
 import { keepOffline } from './offline.ts';
 
-/** The preferences this site may keep. `copiesSaid` lists the documents the reader was told are copies (kit/core/shell.ts). */
-export const PREFS = ['to-theme', 'tinyoffice.shortTtl', 'tinyoffice.size', 'tinyoffice.copiesSaid'];
 /** The key for short links made here. */
 const LINKS = 'tinyoffice.links';
 
@@ -43,7 +41,9 @@ export async function setPrivate(privately: boolean) {
   await keepOffline(!privately);
 }
 
-export const prefsKept = (): number => PREFS.filter((k) => store.get(k) !== null).length;
+/** Everything kept that is neither a document nor a short link: a preference added later is counted, and forgotten, with the rest. */
+const prefs = () => store.keys().filter((k) => k !== LINKS && k !== LIBRARY);
+export const prefsKept = (): number => prefs().length;
 
 /* ---------- the password ---------- */
 
@@ -85,7 +85,7 @@ export async function holdings(): Promise<Holdings> {
 }
 
 export function forgetPrefs() {
-  for (const k of PREFS) store.remove(k);
+  for (const k of prefs()) store.remove(k);
   changed();
 }
 export function forgetDocuments() {

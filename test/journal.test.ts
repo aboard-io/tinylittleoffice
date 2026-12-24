@@ -139,6 +139,8 @@ test('on Cloudflare, as wrangler runs it here: the Worker and its Durable Object
       .run();
     const journal = new Journal(url.href, await writerKeys(newSecret()));
     const ops = (by: string) => ({ by, at: NOW, client: by, ops: [] });
+    // Asked for before it is made: nothing there, and it can be made after.
+    await expect(journal.read()).rejects.toThrow();
     await journal.make({ by: 'ann', at: NOW, app: 'write', text: 'Hello.\n' });
     await expect(journal.make({ by: 'ann', at: NOW, app: 'write', text: 'Again.\n' })).rejects.toThrow(/there already/);
     const held = journal.poll(1);

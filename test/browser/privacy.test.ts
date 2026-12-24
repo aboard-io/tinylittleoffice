@@ -4,7 +4,7 @@ import { test, expect, afterEach, vi } from 'vitest';
 import { link, mount, privacyAlone, tick, until, said, openShare as openShareFromDrawer } from './helpers.ts';
 import { decodeDoc, encodeDoc, isSealed } from '../../src/kit/core/codec.ts';
 import { parseHash } from '../../src/kit/core/route.ts';
-import { PREFS, forgetPrefs, prefsKept, lockWith, unlock } from '../../src/kit/share/privacy.ts';
+import { forgetPrefs, prefsKept, lockWith, unlock } from '../../src/kit/share/privacy.ts';
 import { pack } from '../../src/kit/share/crypt.ts';
 import { forgetAll, keep, library } from '../../src/kit/share/library.ts';
 import { keepLink } from '../../src/kit/share/kept-links.ts';
@@ -187,7 +187,7 @@ test('what this device holds, item by item with Forget, and no Download everythi
   keep({ id: 'c', app: 'write', title: '', hash: `#/v1/write/${await pack('secret', await lockWith('pw'))}`, at: Date.now() - 2 });
   keepLink({ link: 'https://tinier.example/abcdefg#k', title: 'Launch notes', made: Date.now(), expires: Date.now() + 86_400_000 });
   // The preferences other test files on this origin left on the device are not this test's: gone, then the one it sets.
-  for (const k of PREFS) (store.remove(k), localStorage.removeItem(k));
+  forgetPrefs();
   store.set('to-theme', 'dark');
   await mount('');
   // The Privacy dialog alone (the menu no longer opens it: Paul, 2026-10-11), as a page without a document draws it.
@@ -220,11 +220,14 @@ test('what this device holds, item by item with Forget, and no Download everythi
 test('the copies already told are counted among the preferences and forgotten with them', () => {
   try {
     setKeeping(true);
-    for (const k of PREFS) store.remove(k);
+    forgetPrefs();
     expect(prefsKept()).toBe(0);
     store.set('tinyoffice.copiesSaid', '["abc"]');
     expect(localStorage.getItem('tinyoffice.copiesSaid')).toBe('["abc"]');
     expect(prefsKept()).toBe(1);
+    // The rest too, whichever part of the site keeps it: the map, the preview and the Mastodon server were once missed.
+    for (const k of ['map', 'preview', 'mastodon']) store.set(`tinyoffice.${k}`, '1');
+    expect(prefsKept()).toBe(4);
     forgetPrefs();
     expect(prefsKept()).toBe(0);
     expect(localStorage.getItem('tinyoffice.copiesSaid')).toBeNull();

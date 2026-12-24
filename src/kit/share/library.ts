@@ -20,7 +20,7 @@ export interface Kept {
   at: number;
 }
 
-const KEY = 'tinyoffice.library';
+export const LIBRARY = 'tinyoffice.library';
 
 const valid = (k: Kept) => !!k && typeof k.id === 'string' && typeof k.app === 'string' && typeof k.hash === 'string' && typeof k.at === 'number';
 
@@ -31,7 +31,7 @@ const asWritten = (k: Kept): Kept => ({ ...k, hash: k.hash.replace(/^#\/[vb]2\//
 export function library(): Kept[] {
   if (!keeping()) return [];
   try {
-    const all = JSON.parse(store.get(KEY) ?? '[]');
+    const all = JSON.parse(store.get(LIBRARY) ?? '[]');
     return Array.isArray(all)
       ? all
           .filter(valid)
@@ -48,8 +48,8 @@ function write(all: Kept[]): boolean {
   const seen = new Set<string>();
   const list = all.sort((a, b) => b.at - a.at).filter((k) => !seen.has(k.hash) && !!seen.add(k.hash));
   try {
-    if (list.length) store.set(KEY, JSON.stringify(list));
-    else store.remove(KEY);
+    if (list.length) store.set(LIBRARY, JSON.stringify(list));
+    else store.remove(LIBRARY);
     return true;
   } catch {
     return false;
@@ -86,7 +86,7 @@ export function forget(id: string) {
 }
 
 export function forgetAll() {
-  if (keeping()) store.remove(KEY);
+  if (keeping()) store.remove(LIBRARY);
 }
 
 /** The first line of a document that has a letter or a digit, without its marks, for one with no title. */

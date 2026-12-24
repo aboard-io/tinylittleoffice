@@ -119,12 +119,6 @@ function grid(v: unknown, what: string, most: number): string[][] {
   });
   return v as string[][];
 }
-const tableOf = (doc: Doc, at: number): TableBlock => {
-  const b = doc.blocks[at];
-  if (b?.k !== 'table') throw new RangeError(`no table at ${at}`);
-  return b;
-};
-
 /**
  * Throws a RangeError or TypeError naming the fault unless `apply` can do `op` to `doc`: a known kind, indexes inside
  * the document, and content that fits the schema and the kernel's bounds (json.ts checkBlock, keptHead). `apply` and
@@ -167,7 +161,7 @@ export function checkOp(doc: Doc, op: Op): void {
       return;
     }
     case 'cells': {
-      tableOf(doc, whole(op.at, 'at'));
+      table(doc, whole(op.at, 'at'));
       const r = whole(op.r, 'r');
       const c = whole(op.c, 'c');
       // A paste past the edge writes what fits, so this refuses only positions no table can have.
@@ -177,7 +171,7 @@ export function checkOp(doc: Doc, op: Op): void {
       return;
     }
     case 'rows': {
-      const b = tableOf(doc, whole(op.at, 'at'));
+      const b = table(doc, whole(op.at, 'at'));
       const r = whole(op.r, 'r');
       if (op.rows !== undefined) {
         const rows = grid(op.rows, 'rows', MAX_ROWS);
@@ -189,7 +183,7 @@ export function checkOp(doc: Doc, op: Op): void {
       return;
     }
     case 'cols': {
-      const b = tableOf(doc, whole(op.at, 'at'));
+      const b = table(doc, whole(op.at, 'at'));
       const c = whole(op.c, 'c');
       if (op.cols !== undefined) {
         if (!Array.isArray(op.cols) || c > b.cols.length || b.cols.length + op.cols.length > MAX_COLS)
@@ -203,7 +197,7 @@ export function checkOp(doc: Doc, op: Op): void {
       return;
     }
     case 'col': {
-      const b = tableOf(doc, whole(op.at, 'at'));
+      const b = table(doc, whole(op.at, 'at'));
       const c = whole(op.c, 'c');
       if (c >= b.cols.length) throw new RangeError(`no column ${c} in a table of ${b.cols.length}`);
       fitColumn(op.col, 'col');
