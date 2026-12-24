@@ -76,6 +76,19 @@ test('a formula that names cells past the end keeps saying so: a row or a column
   expect(write(applyAll(applyAll(doc, ops), invertAll(doc, ops)))).toBe(write(doc));
 });
 
+test('a sort keeps each row’s sums its own: a formula reads the cells of the row it is on, and a column of formulas sorts by what they come to', () => {
+  const rent = 'Who | Room:number | Share:number\n--- | --- | ---\nDana | 120 | =B1*2\nAnn | 200 | =SUM(B2:B2)*2\nBob | 90 | =B3/SUM(B1:B3)*820\n';
+  const shares = (text: string) => Object.fromEntries(readSheet(parse(text)).values.map((r) => [r[0], r[2]]));
+  const was = { Dana: 240, Ann: 400, Bob: 180 };
+  expect(shares(rent)).toEqual(was);
+  const byName = after(rent, (d) => sortBy(d, 0));
+  expect(colA(byName)).toEqual(['Ann', 'Bob', 'Dana']);
+  expect(shares(byName)).toEqual(was);
+  expect(tableAt(parse(byName), 0)!.rows.map((r) => r[2])).toEqual(['=SUM(B1:B1)*2', '=B2/SUM(B1:B3)*820', '=B3*2']);
+  expect(colA(after(rent, (d) => sortBy(d, 2)))).toEqual(['Bob', 'Dana', 'Ann']);
+  expect(colA(after(rent, (d) => sortBy(d, 2, true)))).toEqual(['Ann', 'Dana', 'Bob']);
+});
+
 test('rows put in and taken out: formulas follow; the names over the columns are no row', () => {
   const put = after(SHEET, (d) => insertRows(d, 1, 1));
   expect(colA(put)).toEqual(['Rent', '', 'Food', 'Total']);

@@ -200,7 +200,7 @@ export function putRect(doc: Doc, cells: Cells, force?: true): Op[] {
 /** The rows in order of column c. */
 export function sortBy(doc: Doc, c: number, descending = false): Op[] {
   const b = ensure(new Builder(doc), c + 1);
-  return b.push(...putRect(b.doc, sortRows(b.table, c, descending), true)).ops;
+  return b.push(...putRect(b.doc, sortRows(b.table, c, descending, evaluateTable(b.table).values), true)).ops;
 }
 
 /** `n` blank rows put in before row r. Nothing to move when r is past the rows held. */
