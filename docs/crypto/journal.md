@@ -66,6 +66,11 @@ reader's address, every word, and no way to write. With a writer's, everything. 
 storage, can withhold a journal or cut it short, never forge an entry, move one or read one: a reader that has seen
 the order longer than it is now has found that.
 
+Two limits of that. AES-GCM's key is one key for sealing and opening, so what keeps a reader from writing is the
+server's check of the token and not the seal: a reader who also held the server's storage could seal an entry that
+opens. And an entry says its place but not what came before it, so a server could show two people two orders, made of
+entries each really written for its place. `by` is a writer's own word, as above.
+
 ## Checking it yourself
 
 `test/vectors/journal.json` gives, for a fixed secret, the read key, the token, the id and the verifier, and for a
