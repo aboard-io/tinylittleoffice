@@ -577,7 +577,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     this.change([{ op: 'splice', at, n: 1, blocks: [withAlign(b, next)] }], { before: null, after: null, card: at, cardAfter: at });
     this.holdCard(at);
   }
-  /** The label of a card's Edit, or ''. `editNow` runs it. */
+  /** The label of a card's Edit, or ''. `editHeld` runs it. */
   editLabel(at: number): string {
     const e = this.editOf(at);
     return e && e !== SEP ? e.label : '';
@@ -586,7 +586,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     const e = this.editOf(this.cardAt);
     if (e && e !== SEP) void e.does();
   }
-  /** Whether a card can open in a new tab. `openNow` opens it. */
+  /** Whether a card can open in a new tab. `openHeld` opens it. */
   opensIn(at: number): boolean {
     return this.openOf(at).length > 0;
   }

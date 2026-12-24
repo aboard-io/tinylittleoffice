@@ -1,10 +1,7 @@
 /**
- * The Outliner's commands (kit/core/commands.ts), its editor the context: the bar (Insert ▾, the marks and Link and
- * Footnote, which are the words' own with the row's <to-text> as their context, Icon, Indent, Bring out, Move up and
- * down, Numbered, the zoom, Fold all, Connect, View as ▾), and the keys of a row (docs/editing.md §3 and §8): Tab and
- * Shift+Tab, Alt+Up/Down, Mod+Alt+Up/Down fold and unfold, Mod+Shift+. and Mod+Shift+, zoom in and out, Mod+D, and
- * the arrows between rows at the edge of a row's words. A key acts on the row it is typed in; a button on the row
- * that has the caret. Rows chosen whole are the rows controller's (kit/text/rows-commands.ts).
+ * The Outliner's commands (kit/core/commands.ts): its bar and the keys of a row (docs/editing.md, sections 3 and 8).
+ * The marks, links and footnotes belong to the row's <to-text>, and rows chosen whole to the rows controller
+ * (kit/text/rows-commands.ts).
  */
 import { ArrowDown, ArrowUp, Eye, FoldVertical, Link2, ListChecks, ListOrdered, Plus, Tag, UnfoldVertical, ZoomIn, ZoomOut } from 'lucide';
 import { appOf, apps } from '../../kit/core/apps.ts';
@@ -17,7 +14,7 @@ import type { ToOutlineEditor } from './editor.ts';
 
 type O = ToOutlineEditor;
 const cmd = commandsOf<O>('outline');
-/** The row a key was typed in, or the row with the caret for a button. */
+/** The row a key was typed in, or the current row for a button. */
 const at = (o: O, e?: Event) => (e instanceof KeyboardEvent ? o.rowOfKey(e) : o.sel);
 const none = (o: O) => !o.itemAt(o.sel);
 const words = (o: O) => !!o.itemAt(o.sel) && !o.itemAt(o.sel)!.doc;
@@ -25,7 +22,7 @@ const words = (o: O) => !!o.itemAt(o.sel) && !o.itemAt(o.sel)!.doc;
 export const INSERTS: Command<O>[] = [
   cmd('insert.item', 'outline-item', { icon: Plus, where: ['menu:insert'], does: (o) => o.addItem() }),
   cmd('insert.doc', 'common-tiny-little-office-doc-ellipsis', { icon: UI.insert, where: ['menu:insert'], does: (o) => o.insertLinked() }),
-  // The compound bullet (Paul, 2026-10-15): a task's box, a status of the document's set, a due day.
+  // An item's task box, status and due day.
   cmd('insert.task', 'common-task', { icon: UI.check, where: ['menu:insert'], disabled: (o) => !words(o), does: (o) => o.addTask() }),
   cmd('insert.due', 'outline-due-date', { icon: UI.calendar, where: ['menu:insert'], disabled: (o) => !words(o), does: (o) => o.addDue() }),
   cmd('insert.statuses', 'outline-statuses', { icon: Tag, where: ['menu:insert'], does: (o) => o.editStatuses() }),
@@ -116,7 +113,7 @@ const OUTLINE: Command<O>[] = [
   cmd('view', 'outline-view-as', { icon: Eye, menu: 'view', where: ['bar'], more: 'phone', heading: 'common-view', document: true, takesFocus: true, does: () => undefined }),
   cmd('icon', 'common-icon', { icon: UI.icon, where: ['bar'], more: true, heading: 'common-format', disabled: (o) => !words(o), does: (o) => o.pickIcon() }),
   cmd('view.page', 'outline-as-page', { icon: UI.print, where: ['menu:view'], does: (o) => o.showPage() }),
-  // The compound bullet's views (Paul, 2026-10-15): the things to do as a table, sorted by status or by day; the items by status.
+  // The items with a task, a status or a due day, as a table.
   cmd('view.agenda', 'outline-agenda', { icon: ListChecks, where: ['menu:view'], document: true, does: (o) => o.showAgenda() }),
   cmd('view.status', 'outline-by-status', { icon: Tag, where: ['menu:view'], document: true, does: (o) => o.showByStatus() }),
   ...(def.handoffs ?? []).map((h, i) => cmd(`view.${h.to}${i}`, () => h.label(), { icon: appOf(h.to)?.icon, where: ['menu:view'], when: () => !!appOf(h.to), does: (o) => o.openAs(h) })),

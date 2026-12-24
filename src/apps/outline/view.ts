@@ -1,8 +1,6 @@
 /**
- * An outline drawn, with no DOM: a dot per item, deeper ones stepped in, the words wrapped with their marks,
- * the kind of line to the parent named before them, a document under an item as a card, the footnotes
- * and the joins listed under it. Fits a letter page's width; as tall as it needs. What def.ts builds its
- * pages on, and the print and the thumbnail.
+ * Draws an outline without a DOM, on a page as wide as a letter page and as tall as it needs. def.ts uses it for
+ * print, thumbnails and pictures.
  */
 import { listNumbers, markNotes, noteNumbers, noteRuns, notesOf, plainText, type Dir, type Doc, type Run } from '../../doc/index.ts';
 import type { Page } from '../../kit/core/app.ts';
@@ -13,15 +11,14 @@ import { docGist, hasChildren, liveLinks, readOutline } from './model.ts';
 
 export { docGist };
 
-/** How each kind of line looks, drawn. */
 export const ARROW: Record<Dir, string> = { '--': '—', '->': '→', '<-': '←', '<->': '↔' };
 
-/** A run as drawn: a note's mark is its number, raised. */
+/** A run to draw. `sup` is a footnote's raised number. */
 export type Piece = Run & { sup?: boolean };
 
 const pieceWidth = (p: Piece, px: number) => (p.ic ? px : p.c ? monoWidth(p.t, px) : textWidth(p.t, p.sup ? px * 0.65 : px, !!p.b));
 
-/** Rich words wrapped to a width: lines of pieces, broken between words, every mark kept on its piece. */
+/** Wraps runs to a width, between words. */
 export function wrapRuns(runs: Piece[], max: number, px: number): Piece[][] {
   const lines: Piece[][] = [[]];
   let width = 0;
@@ -40,7 +37,7 @@ export function wrapRuns(runs: Piece[], max: number, px: number): Piece[][] {
   return lines;
 }
 
-/** One line of rich words as SVG: tspans carry the marks, a note's number is raised, a link is in the accent, an icon is its glyph. y is the baseline. */
+/** One line of runs as SVG. y is the baseline. */
 export function richText(x: number, y: number, pieces: Piece[], px: number, fill = INK): string {
   let out = '';
   let at = x;
@@ -50,7 +47,7 @@ export function richText(x: number, y: number, pieces: Piece[], px: number, fill
     spans = '';
   };
   let left = x;
-  // Neighbouring words with the same marks share one tspan.
+  // Neighbors with the same marks share a tspan.
   const same = (a: Piece, b: Piece) => !a.ic && !b.ic && a.b === b.b && a.i === b.i && a.u === b.u && a.s === b.s && a.c === b.c && a.href === b.href && a.sup === b.sup;
   const joined: Piece[] = [];
   for (const p of pieces) {
@@ -83,7 +80,7 @@ export function richText(x: number, y: number, pieces: Piece[], px: number, fill
   return out;
 }
 
-/** The outline drawn: a dot per item, deeper ones stepped in, the words wrapped. `small`: larger type and the first dozen items, for a thumbnail. */
+/** The outline as a page. `small` is a thumbnail: larger type and the first dozen items. */
 export function outlinePage(doc: Doc, w = 720, small = false): Page {
   const v = readOutline(doc);
   const items = v.items;
@@ -93,7 +90,7 @@ export function outlinePage(doc: Doc, w = 720, small = false): Page {
   let y = 44;
   let svg = '';
   const next = noteNumbers();
-  // Numbered items count as the text export counts them: the items drawn, a document ending the list.
+  // The same numbers as in the text export. A document ends a list.
   const count = listNumbers();
   let drawn = 0;
   items.forEach((it, i) => {
@@ -102,7 +99,7 @@ export function outlinePage(doc: Doc, w = 720, small = false): Page {
     const x = margin + it.depth * step;
     if (it.doc) {
       count({ k: 'hr' });
-      // Another document, as a card where its item would be: its app and its first line.
+      // A document, as a card with its app and first line.
       const { app, gist } = docGist(it.doc);
       const cw = Math.min(w - x - margin, 360);
       svg += rect(x, y + 4, cw, 44, SHADE, `stroke="${LINE}" rx="6"`);
@@ -110,13 +107,12 @@ export function outlinePage(doc: Doc, w = 720, small = false): Page {
       y += 60;
       return;
     }
-    // The kind of line to the parent, and its name, small before the words.
+    // The arrow and name of the line to the parent, small, before the words.
     const kind = it.depth && (it.dir || it.label) ? `${ARROW[it.dir ?? '--']}${it.label ? ' ' + it.label : ''}` : '';
     const indent = kind ? textWidth(kind, px * 0.75) + 8 : 0;
-    // Bold is the words' own (#65): the top level is told by its marker, a filled dot or a bold number, never its words' weight.
+    // Top-level items are marked by a filled dot or a bold number. Their words are bold only when the text says so.
     const lines = wrapRuns(markNotes(it.runs, next), w - x - margin - indent, px);
     const n = plainText(it.runs).trim() ? count({ k: 'li', depth: it.depth, ...(it.ord ? { ord: true as const } : {}), runs: [] }) : undefined;
-    // A numbered item's number stands where the dot would.
     if (n) svg += `<text x="${r(x - 6)}" y="${r(y + px)}" font-size="${r(px * 0.85)}" text-anchor="end" fill="${ACCENT}"${it.depth ? '' : ' font-weight="600"'}>${n}.</text>`;
     else svg += `<circle cx="${r(x - 12)}" cy="${r(y + px * 0.65)}" r="${it.depth ? 3 : 4}" fill="${it.depth ? 'none' : ACCENT}" stroke="${ACCENT}" stroke-width="1.5"/>`;
     if (kind) svg += `<text x="${r(x)}" y="${r(y + px)}" font-size="${r(px * 0.75)}" fill="${ACCENT}">${xml(kind)}</text>`;
@@ -124,7 +120,7 @@ export function outlinePage(doc: Doc, w = 720, small = false): Page {
     y += px * 0.45;
   });
   if (!items.some((it) => plainText(it.runs).trim() || it.doc)) svg += `<text x="${margin}" y="${r(y + px)}" font-size="${r(px)}" fill="${MUTED}">${xml(t('outline-empty-outline'))}</text>`;
-  // The footnotes, listed under the outline, small.
+  // The footnotes.
   const notes = small ? [] : notesOf(items.filter((it) => !it.doc));
   if (notes.length) {
     y += 12;
@@ -135,7 +131,7 @@ export function outlinePage(doc: Doc, w = 720, small = false): Page {
     });
     y += px * 0.45;
   }
-  // The joins, listed under the outline.
+  // The joins.
   const links = small ? [] : liveLinks(v);
   if (links.length) {
     y += 16;
@@ -150,7 +146,7 @@ export function outlinePage(doc: Doc, w = 720, small = false): Page {
   return { w, h: Math.max(200, y + 40), svg, alt: doc.head.title || (first ? plainText(first.runs).trim() : t('outline-empty-outline')) };
 }
 
-/** An app's id as a person reads it on a card. (The registry is not reachable from a view without a cycle; the few names are said here.) */
+/** An app's name on a card. The registry imports this file, so the names are repeated here. */
 export function appName(id: string): string {
   const names: Record<string, () => string> = {
     sheet: () => t('common-spreadsheet'),

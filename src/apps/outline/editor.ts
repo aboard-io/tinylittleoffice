@@ -1,21 +1,12 @@
 /**
- * <to-outline-editor>: an outliner. Every row is an item, its words a <to-text shape=line> over the item's
- * block; Enter makes another, Tab and Shift+Tab take it in and out with its family, Alt+Up/Down move
- * it, Mod+Alt+Up/Down fold it, a handle drags it onto another item, and any item can be zoomed in on. The one bar formats the words of
- * the chosen row, arranges it, zooms, folds, connects and shows the outline as other things. Each item's
- * bullet is the line to its parent, tapped to turn it (plain, an arrow out, an arrow back, both ways) and to
- * name it; Connect joins any two items. Every change is operations on the document (model.ts): the kernel's
- * family helpers for the tree, splices for lines, joins and documents, and the row editor's own ops for words.
- * Folds, the zoom, the chosen row and connecting are the editor's state, not the document's. The footnotes are
- * listed under the outline (<to-notes>, kit/draw/notes.ts), each typed there: a mark tapped, or Footnote, puts the caret
- * in its note; Enter or Escape come back to the mark.
+ * <to-outline-editor>: the Outliner. Each row's words are a <to-text shape=line> over one item's block. An item's
+ * bullet shows the line to its parent, and a tap on it opens a menu to change or name that line. Connect joins any
+ * two items.
  *
- * It behaves as a bulleted list does: Enter at the start of words pushes the row down, Backspace at the start joins
- * the row to the item before it and Delete at the end joins the next one in. Rows can be chosen whole, as nodes (a
- * range): Shift+arrows from the caret, Escape in the words, a tap on a row's handle, Select All twice. A range is a span
- * of blocks, every chosen row's family with it; it is copied, cut, pasted, deleted, duplicated, indented and moved as
- * one, from the keys or from a small bar that comes up under it. All of that is the kit's rows controller (kit/text/rows.ts);
- * this editor gives it the rows and the operations. Any list can be numbered ("1. " typed at the start of a row too).
+ * Folds are in the document (`{.shut}`), so a link and an undo keep them. The zoom, the current row and connecting
+ * are only in the editor. Choosing whole rows, their drag, clipboard and bar are the kit's rows controller
+ * (kit/text/rows.ts); this file gives it the rows and the operations. docs/editing.md, sections 3 and 8, describes
+ * the keys.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
@@ -117,14 +108,14 @@ import '../../kit/text/text.ts';
 import '../../kit/ui/context.ts';
 import './style.css';
 
-/** A few words of an item, for a menu or a label: the first four, or 28 characters, then an ellipsis. */
+/** The first four words of an item, up to 28 characters, for a menu or a label. */
 function short(words: string): string {
   const w = words.replace(/\s+/g, ' ').trim();
   const cut = w.split(' ').slice(0, 4).join(' ').slice(0, 28);
   return cut.length < w.length ? `${cut.replace(/[\s,;:.]+$/, '')}…` : w;
 }
 
-/** A status color's name, by its word (the Calendar's names, with yellow and gray). */
+/** The status colors' names. */
 const COLOR_NAMES: Record<string, () => string> = {
   red: () => t('common-red'),
   orange: () => t('common-orange'),
@@ -138,7 +129,7 @@ const COLOR_NAMES: Record<string, () => string> = {
 
 export const tag = 'to-outline-editor';
 
-/** How each kind of line is said. */
+/** The kinds of line, named. */
 const DIR_NAME: Record<Dir, () => string> = {
   '--': () => t('outline-a-plain-line'),
   '->': () => t('outline-arrow-from-parent'),
@@ -147,17 +138,16 @@ const DIR_NAME: Record<Dir, () => string> = {
 };
 const DIR_ICON: Record<Dir, typeof ArrowRight | null> = { '--': null, '->': ArrowRight, '<-': ArrowLeft, '<->': ArrowLeftRight };
 
-/** A document's link as a ref ("<app>\n<text>"), or null when the words are not one (the host reads it: kit/core/host.ts). */
+/** A document's link as a ref ("<app>\n<text>"), or null when the words are not one (kit/core/host.ts). */
 function refOfLink(words: string): string | null {
   const placed = host.read(words);
   return placed ? fenceRef(placed) : null;
 }
 
-/** Where the selection was before an edit: rows chosen whole, or the caret in a row's words. What an undo puts back (the entry's mark). */
-/** Where the selection was: the rows chosen, a caret in a row, or the footnote whose words were typed. */
+/** The selection before an edit, for undo: rows chosen whole, a caret in a row, or a footnote that was typed in. */
 type Mark = { range: RowRange<number> } | { at: number; offset: number } | { note: number };
 type Ends = { from: string; to: string; dir: Dir; label?: string; edge: boolean };
-/** A line's two ends, as t() takes them. */
+/** A line's two ends, as arguments for t(). */
 const ft = (e: Ends) => ({ from: e.from, to: e.to });
 
 export class ToOutlineEditor extends DocElement<OutlineView> {
@@ -176,45 +166,45 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     showing: { state: true },
   };
   /**
-   * Items folded shut, by block index: the document's own (`{.shut}`, model.ts SHUT), so the link carries the folds and
-   * an undo brings them back. Read-only, a reader's own folds over them (`viewFolds`), which write nothing.
+   * The folded items, by block index: the document's own, and on a read-only outline the reader's own changes to them
+   * (`viewFolds`).
    */
   get folded(): Set<number> {
     const shut = new Set(this.items.flatMap((it) => (it.shut ? [it.at] : [])));
     if (this.readOnly) for (const [at, s] of this.viewFolds) s ? shut.add(at) : shut.delete(at);
     return shut;
   }
-  /** Read-only, the items a reader folded or opened by their arrows, by block index: the view's, never the document's (a new document starts without them). */
+  /** On a read-only outline, the items the reader folded or opened. A new document clears them. */
   private viewFolds = new Map<number, boolean>();
-  /** The item zoomed in on, by block index; -1 for the whole outline. */
+  /** The block index of the item zoomed in on, or -1. */
   declare zoom: number;
-  /** The chosen row, by block index; -1 for none. */
+  /** The block index of the current row, or -1. */
   declare sel: number;
-  /** Connecting: the item the join starts from (-1 until it is picked); null when not connecting. */
+  /** Connecting: `from` is the first item, or -1 until it is picked. Null when not connecting. */
   declare connecting: { from: number } | null;
-  /** The block (an item or a join) whose line menu is open; -1 for none. */
+  /** The block whose line menu is open, or -1. */
   declare menuFor: number;
-  /** The block whose line is being named, and the name so far; -1 when the dialog is closed. */
+  /** The block whose line is being named, or -1. */
   declare naming: number;
-  /** The row whose due day is being typed (a date field where its chip was), -1 for none. */
+  /** The row whose due day is being edited, or -1. */
   declare dating: number;
-  /** The statuses as they are being edited in their dialog (`was`: the name before, for the items that carry it); null while it is closed. */
+  /** The statuses in their open dialog, or null. `was` is a status's name before the dialog. */
   declare statusDraft: { name: string; word: string; was: string }[] | null;
-  /** Find's terms while it is open: only the rows whose words hold every one are shown (sparse); null otherwise. */
+  /** Find's words while it is open, or null. Only rows that contain all of them are shown. */
   declare filter: string[] | null;
-  /** The agenda dialog open, and its order: by status (the set's order), by due day, or the outline's. */
+  /** Whether the agenda is open, and its order: by status, by due day, or as in the outline. */
   declare agenda: boolean;
   declare agendaSort: 'status' | 'due' | null;
   declare byStatus: boolean;
-  /** The outline shown as a page, in a dialog. */
+  /** Whether the outline is shown as a page, in a dialog. */
   declare showing: boolean;
-  /** The row editor last focused: what the bar's text tools act on. */
+  /** The row editor that last had the focus. The bar's text commands act on it. */
   field: ToText | null = null;
-  /** One array per block, so a row's editor sees the same `blocks` until its block changes. */
+  /** One array per block, so that a row's editor gets the same `blocks` until its block changes. */
   private rowBlocks = new WeakMap<Block, Block[]>();
-  /** The block a row shows when the outline has none yet; it enters the document with the first letter typed. */
+  /** The row shown when the outline is empty. It enters the document when something is typed. */
   private ghost: Block = { k: 'li', depth: 0, runs: [] };
-  /** Rows chosen whole, as nodes: the kit's one implementation (keys, handle, drag, clipboard, the bar under them). */
+  /** Rows chosen whole (kit/text/rows.ts). */
   readonly rows = new Rows<number>(this, {
     rows: () => this.rowItems(),
     box: () => this.querySelector<HTMLElement>('.ol'),
@@ -261,22 +251,22 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     return readOutline(doc);
   }
   protected willUpdate(changed: Map<string, unknown>) {
-    // A new document (not this editor's own text, nor another's ops on it) is read with its own folds alone.
+    // A document from outside drops the reader's folds.
     if (changed.has('value') && !this.ours(this.value)) this.viewFolds.clear();
     super.willUpdate(changed);
-    // Loose words (headings, paragraphs) arriving are made an outline: one splice, undoable like any edit (a document
-    // arriving has no history yet; one undone back to loose words is left as the undo left it).
+    // Turns a document of headings and paragraphs into an outline, as an edit that can be undone. Only when it has no
+    // history, so that an undo of this is not redone here.
     if (changed.has('value') && this.view.loose && !this.canUndo && !this.canRedo) this.edit(listify(this.doc));
     if (this.zoom >= 0 && indexAt(this.view, this.zoom) < 0) this.zoom = -1;
   }
-  /** Every edit: folds and the zoom follow the blocks they belong to; the selection before it is kept for its undo. */
+  /** Makes an edit, moves the zoom with its block and records the selection for undo. */
   edit(ops: Op[], key?: string, mark?: unknown) {
     const r = this.rows.range;
     const now: Mark | undefined = r ? { range: { ...r } } : this.sel >= 0 ? { at: this.sel, offset: this.caretIn(this.sel) } : undefined;
     super.edit(ops, key, mark ?? now);
     this.remap(ops);
   }
-  /** After an undo the selection comes back as it was before the edit; after a redo, where the edit left it. */
+  /** Undo restores the selection from before the edit. Redo goes to where the edit left it. */
   protected undone(entry: Entry, redo: boolean) {
     this.menuFor = -1;
     this.connecting = null;
@@ -289,17 +279,17 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
       const r = redo ? { anchor: mapAt(entry.ops, mark.range.anchor), focus: mapAt(entry.ops, mark.range.focus) } : mark.range;
       if (ok(r.anchor) && ok(r.focus)) return this.rows.select(r);
     } else if (mark && 'at' in mark && !redo && ok(mark.at)) return this.focusRow(mark.at, mark.offset);
-    // Else the row the change touched first.
+    // Otherwise, the first row that changed.
     const first = firstAt(entry);
     if (first < 0 || !this.items.length) return;
     const near = [...this.items].reverse().find((it) => it.at <= first) ?? this.items[0];
     this.focusRow(near.at);
   }
-  /** The zoom is a block index: moved with its block, dropped with it (the folds are the blocks' own). */
+  /** The zoom is a block index, so it moves or goes with its block. */
   private remap(ops: Op[]) {
     if (this.zoom >= 0) this.zoom = mapAt(ops, this.zoom);
   }
-  /** Another's ops: a reader's own folds follow the items they belong to. */
+  /** Moves the reader's folds with their items after someone else's operations. */
   protected followed(ops: Op[]) {
     if (!this.viewFolds.size) return;
     const was = [...this.viewFolds];
@@ -307,10 +297,10 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
   }
   connectedCallback() {
     super.connectedCallback();
-    // (The rows controller hears the keys first; Escape while connecting is connecting's, so it is caught on the way down.)
+    // Captured, because the rows controller would otherwise handle Escape first while connecting.
     this.addEventListener('keydown', this.onEscape, true);
     this.addEventListener('keydown', this.onKey);
-    // Capturing: before a row's own editor hears a paste.
+    // Captured, before a row's own editor handles a paste.
     this.addEventListener('paste', this.onPaste, true);
   }
   disconnectedCallback() {
@@ -332,7 +322,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     return this.items[indexAt(this.view, at)];
   }
 
-  /** The rows on screen: those inside the zoom, not hidden under a fold; with Find open, only those whose words hold every term, folds aside. */
+  /** The rows on screen: inside the zoom and not under a fold. With Find open, the rows that match, folded or not. */
   visible(): Item[] {
     const items = this.items;
     const z = indexAt(this.view, this.zoom);
@@ -352,20 +342,20 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     }
     return out;
   }
-  /** The depth the zoom starts at: rows are drawn stepped in from there. */
+  /** The depth of the zoomed item. Rows are indented from there. */
   private get base(): number {
     return this.itemAt(this.zoom)?.depth ?? 0;
   }
 
   /* ---------- focus ---------- */
 
-  /** Where a person starts: the first row's words, the caret at their end (the empty outline's one row). */
+  /** Focuses the end of the first row. */
   async focusFirst() {
     await this.updateComplete;
     const first = this.querySelector<HTMLElement>('.ol-row');
     if (first) this.focusRow(Number(first.dataset.at));
   }
-  /** Choose the row at `at` and put the caret in its words (at the end, or at `offset`). */
+  /** Focuses a row's words at `offset`. */
   focusRow(at: number, offset: number | 'end' = 'end') {
     this.sel = at;
     void this.updateComplete.then(() => {
@@ -377,7 +367,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
       tx.sel = caret(0, offset === 'end' ? len : Math.min(offset, len));
     });
   }
-  /** Where the caret is in a row's words, or its end. */
+  /** The caret's offset in a row, or the end. */
   private caretIn(at: number): number {
     const tx = this.querySelector<ToText>(`.ol-row[data-at="${at}"] to-text`);
     const s = tx?.sel;
@@ -385,11 +375,10 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     return s ? s.focus.offset : b && isText(b) ? runLength(b.runs) : 0;
   }
 
-  /* ---------- the words ---------- */
 
   /* ---------- rows chosen whole (kit/text/rows.ts) ---------- */
 
-  /** The rows on screen as the rows controller takes them: each with its element and its family's blocks. */
+  /** The rows on screen for the rows controller, each with its family's blocks. */
   private rowItems(): RowItem<number>[] {
     return this.visible().map((it) => {
       const host = this;
@@ -402,11 +391,11 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
       };
     });
   }
-  /** The rows inside the zoom go no shallower than its first level. */
+  /** The smallest depth a row may have inside the zoom. */
   private get floor(): number {
     return this.zoom >= 0 ? this.base + 1 : 0;
   }
-  /** The chosen rows taken away, families and all; the caret into the row before (or after, or the empty outline's first row). */
+  /** Removes the chosen rows with their families, and moves the caret to a neighboring row. */
   private deleteSpan(s: RowSpan) {
     const vis = this.visible();
     const first = vis.findIndex((x) => x.at >= s.from);
@@ -430,7 +419,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     this.edit(ops);
     return { anchor: mapAt(ops, r.anchor), focus: mapAt(ops, r.focus) };
   }
-  /** The chosen rows again, right after them; the copy is chosen. */
+  /** Duplicates the chosen rows and chooses the copy. */
   private duplicate(s: RowSpan): RowRange<number> | null {
     const r = this.rows.range;
     const d = duplicateSpan(this.doc, this.view, s);
@@ -438,7 +427,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     this.edit(d.ops);
     return r && { anchor: r.anchor - s.from + d.at, focus: r.focus - s.from + d.at };
   }
-  /** Mod+D in a row's words: the row and its family again after it, the caret in the copy where it was. */
+  /** Mod+D: duplicates a row and its family, with the caret at the same place in the copy. */
   duplicateRow(at: number) {
     const s = { from: at, to: family(this.doc, at, this.view.depths) };
     const offset = this.caretIn(at);
@@ -446,7 +435,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     this.edit(d.ops);
     this.focusRow(d.at, offset);
   }
-  /** Numbered or not: the range's top rows, or the list the chosen row belongs to. */
+  /** Numbered: changes the chosen top rows, or the list the current row is in. */
   number() {
     const s = this.rows.range ? this.rows.span() : null;
     if (s) {
@@ -460,7 +449,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const b = this.doc.blocks[at];
     return b?.k === 'li' && !!b.ord;
   }
-  /** The outline's own item in the bar under chosen rows: Numbered, after Move down. */
+  /** Adds Numbered to the bar under chosen rows. */
   private extraItems(s: RowSpan): ContextEntry[] {
     const tops = topsOf(this.view, s);
     return [{ label: t('outline-numbered'), icon: ListOrdered, pressed: tops.length > 0 && tops.every((it) => this.isOrd(it.at)), disabled: !tops.some((it) => !it.doc), does: () => this.number() }];
@@ -468,14 +457,14 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
 
   /* ---------- the clipboard ---------- */
 
-  /** What chosen rows put on the clipboard: their words as items, the shallowest at the margin, and our HTML with the TLO in it. */
+  /** The chosen rows for the clipboard, with the shallowest at the margin, as TLO and as the suite's HTML. */
   private clip(s: RowSpan): Clip {
     const blocks = copySpan(this.doc, this.view, s);
     return { text: plainOf(blocks), html: docToHtml(blocks) };
   }
   /**
-   * A paste into a row (chosen rows are the rows controller's): lines or list items go in as items after the row's
-   * family (words alone, and words copied from a row, are the row's to paste).
+   * A paste into a row. Several lines or list items become items after the row's family; other text goes into the
+   * row.
    */
   private onPaste = (e: ClipboardEvent) => {
     const el = e.target as HTMLElement;
@@ -492,7 +481,10 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const at = Number(row.dataset.at);
     this.pasteData(data, at >= 0 ? at : null);
   };
-  /** Pasted data put in as items: ours (or plain text) read as TLO, HTML from elsewhere as blocks; the caret at the end of the last. */
+  /**
+   * Pastes data as items and moves the caret to the end of the last one. TLO and plain text are read as TLO, and
+   * other HTML as blocks.
+   */
   private pasteData(data: Clip, target: RowSpan | number | null) {
     const html = !data.html.includes(`content="${GENERATOR}"`) && data.html.trim() ? htmlToBlocks(data.html) : [];
     const t0 = target ?? (this.itemAt(this.sel) ? this.sel : null);
@@ -514,19 +506,20 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const was = it && !it.doc ? nameOf(it.runs) : '';
     const doc = applyAll(this.doc, all);
     const after = doc.blocks[where];
-    // Joins name items by their words, so they follow a renamed item.
+    // Joins refer to an item by its words, so rename them too.
     const now = after && isText(after) ? nameOf(after.runs) : '';
     const renames = was && now !== was ? renameIn(doc, readOutline(doc), was, now) : [];
-    // A task's box checked or unchecked in the words (a tap on it, Mod+Enter): the status follows it.
+    // The box of a task was changed in the words, so its status has to follow.
     const before = this.doc.blocks[where];
     const ticked = after?.k === 'li' && before?.k === 'li' && after.done !== undefined && after.done !== before.done ? followTick(doc, where) : [];
-    // A Tiny Little Office link pasted as an item is that document, under this item.
+    // A pasted Tiny Little Office link becomes that document, under this item.
     const link = after?.k === 'li' ? refOfLink(plainText(after.runs)) : null;
     const asDoc: Op[] = link && after?.k === 'li' ? [{ op: 'splice', at: where, n: 1, blocks: [docBlock(after.depth, link)] }] : [];
     this.edit([...all, ...renames, ...ticked, ...asDoc], kind === 'type' && !asDoc.length ? `type:${where}` : undefined);
     if (ghost) this.focusRow(where, e.detail.sel.focus.offset);
     else if (asDoc.length) this.focusRow(where);
-    // "1. " typed at the start of a row numbers its list: a step of its own, so an undo gives the marker back.
+    // "1. " typed at the start of a row numbers its list. It is its own undo step, so an undo brings the typed text
+    // back.
     const o = ops.length === 1 ? ops[0] : null;
     if (!asDoc.length && o?.op === 'text' && o.from === 2 && o.to === 2 && plainText(o.runs) === ' ') this.numberShortcut(where);
   }
@@ -538,7 +531,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     this.edit([...ops, ...setOrdered(next, siblingsOf(readOutline(next), at), true)]);
     this.focusRow(at, 0);
   }
-  /** Enter: at the start of words the row is pushed down, at the end a new item, in the middle the words split (model.ts, enterAt). */
+  /** Enter (model.ts `enterAt`). */
   private onEnter(at: number) {
     if (at < 0) return;
     const r = enterAt(this.doc, this.view, at, this.caretIn(at), this.folded.has(at));
@@ -546,9 +539,9 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     this.focusRow(r.at, r.offset);
   }
   /**
-   * Backspace at the start of a row, or Delete at its end. An empty row goes (its family comes out a level) and the
-   * caret goes to the row above (Delete: below). A row with words is joined to the item before it, unfolded first if
-   * it is hidden; Delete joins the next item into the row.
+   * Backspace at the start of a row, or Delete at its end. An empty row is removed, and its children move out a
+   * level. Otherwise the row joins the item before it, which is unfolded first if it is hidden, or the next item
+   * joins this row.
    */
   private onExit(at: number, dir: 'back' | 'forward') {
     const it = this.itemAt(at);
@@ -572,7 +565,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     this.edit(r.ops);
     this.focusRow(r.at, r.offset);
   }
-  /** The folds that hide item i opened. */
+  /** Opens the folds that hide item i. */
   private unhide(i: number) {
     const ops: Op[] = [];
     for (let p = parentOf(this.items, i); p >= 0; p = parentOf(this.items, p)) if (this.items[p].shut) ops.push(...setShut(this.doc, this.items[p].at, false));
@@ -603,16 +596,14 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     this.edit(ops);
     this.focusRow(this.landing(ops, at), offset);
   }
-  /** Where a family moved by these ops now starts: the move's `to`. */
+  /** Where a moved family now starts, from the move's `to`. */
   private landing(ops: Op[], at: number): number {
     const move = ops.find((o) => o.op === 'move');
     return move && move.op === 'move' ? move.to : at;
   }
   /**
-   * Read-only, an item activated (its row, anything on it) is picked (kit/core/element.ts): its block, and its place
-   * among the items, from 0. Its fold arrow is picked too, and says so (`part: 'fold'`, with `shut`, 1 where the arrow
-   * folds it and 0 where it opens it), so a page tells a fold from a pick; the arrow folds it as well (`chose`), in the
-   * view alone.
+   * The detail of "docpick" on a read-only outline: the item's block and its index. A fold arrow is picked too, with
+   * `part: 'fold'` and `shut`, 1 where it folds the item and 0 where it opens it.
    */
   protected pickOf(el: Element): Picked | null {
     const row = el.closest<HTMLElement>('.ol-row[data-at]');
@@ -621,11 +612,11 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const item = indexAt(this.view, at);
     return el.closest('.ol-fold') ? { at, item, part: 'fold', shut: this.folded.has(at) ? 0 : 1 } : { at, item };
   }
-  /** Read-only, a fold arrow picked folds or opens its item in the view. */
+  /** On a read-only outline, a fold arrow also folds the item on the screen. */
   protected chose(pick: Picked) {
     if (pick.part === 'fold') this.fold(pick.at, pick.shut === 1);
   }
-  /** An item folded or opened: written in the document (`{.shut}`); read-only, in the view alone, nothing written. */
+  /** Folds or opens an item, in the document or, when read-only, only on the screen. */
   fold(at: number, shut = !this.folded.has(at)) {
     if (!this.readOnly) return this.edit(setShut(this.doc, at, shut));
     this.viewFolds.set(at, shut);
@@ -647,7 +638,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const p = parentOf(this.items, i);
     this.zoomTo(p >= 0 ? this.items[p].at : -1);
   }
-  /** A new item at the end of what is shown, from Insert or a tap under the last row: at the margin, or last inside the zoomed item. */
+  /** Adds an item at the end of what is shown. */
   addItem() {
     const vis = this.visible();
     const last = vis[vis.length - 1];
@@ -668,10 +659,10 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const menu = this.querySelector<ToMenu>('.ol-line-menu')!;
     await menu.updateComplete;
     menu.openAt(from);
-    // (A toggle event does not bubble: the popover itself says when it has closed.)
+    // A toggle event does not bubble, so listen on the popover itself.
     menu.menu.addEventListener('toggle', (e) => (e as ToggleEvent).newState === 'closed' && this.menuFor === at && (this.menuFor = -1), { once: true });
   }
-  /** The two ends of a line: an item's parent and the item, or a join's. */
+  /** The names at the two ends of a line: an item and its parent, or a join's two items. */
   private endsOf(at: number): Ends | null {
     const b = this.doc.blocks[at];
     if (b?.k === 'edge') return { from: short(b.from), to: short(b.to), dir: b.dir, label: b.label, edge: true };
@@ -690,9 +681,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const at = this.menuFor;
     const ends = at >= 0 ? this.endsOf(at) : null;
     if (!ends) return [];
-    // The item's own things first (its status, its due day, its line's name, the zoom); the kinds of line last, under the
-    // parent's name alone, a few words of it (Paul, 2026-10-15: the menu named both items in full, a sentence each).
-    // (A document's own words in a menu are quoted, as everywhere: “Building it…”.)
+    // The item's own commands first, then the kinds of line under a short heading.
     const said = ends.edge ? t('outline-connection-from-from-to-to', ft(ends)) : t('outline-line-to-parent', { parent: ends.from });
     const kinds: [Dir, string][] = [
       ['--', t('outline-plain-line')],
@@ -710,9 +699,8 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     ];
   }
   /**
-   * The line's name typed where it is shown: its chip becomes a field (one comes where there was none), drawn and
-   * focused at once, in the menu's or the tap's own handler (iOS raises its keyboard only so). Enter or a tap
-   * elsewhere keeps it, emptied takes the name away; Escape leaves it be.
+   * Turns a line's name into a field. Runs synchronously from the event's own handler, or iOS does not show the
+   * keyboard. Enter or a tap elsewhere keeps the name, an empty name removes it, and Escape drops the change.
    */
   private openNaming(at: number) {
     this.naming = at;
@@ -735,7 +723,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const label = value.replace(/\s+/g, ' ').trim();
     if (keep && label !== (this.endsOf(at)?.label ?? '')) this.edit(b?.k === 'edge' ? setLink(this.doc, at, { label }) : setLine(this.doc, this.view, at, { label }));
   }
-  /** Connect: start from the chosen item, or pick one first; everything else goes grey until the other end is tapped. */
+  /** Connect: starts from the current item, or from the next one tapped. */
   connect() {
     const it = this.itemAt(this.sel);
     this.connecting = this.connecting ? null : { from: it && !it.doc && plainText(it.runs).trim() ? it.at : -1 };
@@ -750,13 +738,13 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
 
   /* ---------- documents ---------- */
 
-  /** A document under the item chosen when it was asked for (or at the end). */
+  /** Inserts a document under an item, or at the end. */
   private putDoc(sel: number, ref: string) {
     const r = insertDoc(this.doc, this.view, sel, ref);
     this.edit(r.ops);
     this.focusRow(r.at);
   }
-  /** A new document of that app, made in its own editor in the dialog: Done puts it under the chosen item, Cancel puts nothing. */
+  /** Makes a document in another app's editor, in a dialog, and inserts it on Done. */
   async insertApp(id: string) {
     const sel = this.sel;
     const fence = await makeDoc(id);
@@ -767,7 +755,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const fence = await askDocLink();
     if (fence?.k === 'fence') this.putDoc(sel, fenceRef(fence));
   }
-  /** The document under an item, edited in its own app in the dialog: Done writes it back as one step. */
+  /** Edits a document under an item in its app, in a dialog. Done is one undo step. */
   private async editRow(at: number) {
     const b = this.doc.blocks[at];
     if (b?.k !== 'fence' || (!appOf(b.lang) && b.lang !== LOCKED_LANG)) return;
@@ -775,7 +763,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     if (next && this.doc.blocks[at] === b) this.edit(setDoc(this.doc, at, fenceRef(next)));
     this.focusRow(at);
   }
-  /** A document's link pasted over its card replaces it: the way an edit made in its own app comes back. */
+  /** A link pasted over a document's card replaces the document, to bring back an edit made in its own app. */
   private onDocPaste(at: number, e: ClipboardEvent) {
     const ref = refOfLink(pasted(e.clipboardData).text);
     const b = this.doc.blocks[at];
@@ -786,7 +774,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
 
   /* ---------- keys ---------- */
 
-  /** Escape while connecting cancels it (before the rows controller would take the Escape for the row). */
+  /** Escape stops connecting. */
   private onEscape = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !this.connecting) return;
     const target = e.composedPath()[0] as HTMLElement;
@@ -795,7 +783,9 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     e.stopPropagation();
     this.connecting = null;
   };
-  /** The Outliner's keys (commands.ts), in a row: never from a popover or a dialog, nor while rows are chosen whole (the rows controller's). */
+  /**
+   * The Outliner's keys (commands.ts), while the focus is in a row. The rows controller has the keys for chosen rows.
+   */
   private onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented) return;
     const target = e.composedPath()[0] as HTMLElement;
@@ -804,19 +794,19 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     if (this.rowOfKey(e) < 0) return;
     runKey(e, COMMANDS, this);
   };
-  /** The row a key was typed in (-1: none). */
+  /** The row a key was typed in, or -1. */
   rowOfKey(e: KeyboardEvent): number {
     const row = (e.composedPath()[0] as HTMLElement).closest?.('.ol-row') as HTMLElement | null;
     const at = row ? Number(row.dataset.at) : NaN;
     return Number.isFinite(at) && at >= 0 ? at : -1;
   }
-  /** Delete or Backspace on a document's row (not in words): the row goes. False anywhere else. */
+  /** Delete or Backspace on a document's row removes it. False when the focus is in words. */
   removeDocRow(at: number, e?: Event): boolean {
     if (!this.itemAt(at)?.doc || (e?.target as HTMLElement | null)?.closest?.('to-text')) return false;
     this.removeRow(at);
     return true;
   }
-  /** A plain arrow at the edge of a row's words: on to the row before or after (Up and Down under where the caret was). False inside the words. */
+  /** An arrow at the edge of a row's words goes to the next row. False inside the words. */
   stepRow(e: KeyboardEvent): boolean {
     const at = this.rowOfKey(e);
     const vis = this.visible();
@@ -839,7 +829,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const b = this.doc.blocks[at];
     return b && isText(b) ? runLength(b.runs) : 0;
   }
-  /** Whether the caret is on the first (up) or last (down) line of its words, where Up/Down leave the row; inside a long item they walk its lines. */
+  /** Whether the caret is on the first or last line of its words, where Up or Down leaves the row. */
   atEdgeLine(tx: ToText, up: boolean): boolean {
     const dom = document.getSelection();
     if (!dom?.rangeCount) return true;
@@ -853,7 +843,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const bottom = Math.max(...lines.map((r) => r.bottom));
     return up ? caretRect.top - top < lh / 2 : bottom - caretRect.bottom < lh / 2;
   }
-  /** Where the caret lands in the row it moves to: under where it was (its last line going up, its first going down). */
+  /** The offset in the next row that is under the caret's place on the screen. */
   columnIn(at: number, up: boolean): number | 'end' {
     const dom = document.getSelection();
     const x = dom?.rangeCount ? dom.getRangeAt(0).getBoundingClientRect().left : NaN;
@@ -876,9 +866,9 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     return pos ? pos.offset : x > line.right ? 'end' : 0;
   }
 
-  /* ---------- dragging (the rows controller's pointer drag lands here) ---------- */
+  /* ---------- dragging: the rows controller calls this ---------- */
 
-  /** The family at `at` placed under or after the item at `to`; the caret follows it. */
+  /** Moves a family under an item or after it, and moves the caret with it. */
   dropAt(at: number, to: number, how: 'under' | 'after') {
     const ops = placeItem(this.doc, this.view, at, to, how);
     if (!ops) return;
@@ -888,7 +878,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
 
   /* ---------- the bar ---------- */
 
-  /** The outline opened as another kind of document, in that app, in a new tab. */
+  /** Opens the outline as another kind of document, in a new tab. */
   openAs(h: Handoff) {
     window.open(host.link(h.to, handOff(h, write(this.doc))), '_blank', 'noopener');
   }
@@ -902,7 +892,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     if (name) this.field?.exec('icon', name);
   }
 
-  /** The bar, drawn from the registry (commands.ts): the marks act on the chosen row's <to-text>. Connect is shown in the bar while it is on. */
+  /** The bar (commands.ts). The commands for marks act on the current row's <to-text>. */
   private renderBar() {
     const it = this.itemAt(this.sel);
     return html`<to-bar class="ol-bar">${cmdBar(
@@ -926,15 +916,15 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
 
   /* ---------- the rows ---------- */
 
-  /** The bullet that is a line to the parent: a dot, or an arrow which way it points; tapped, it opens the line's menu. */
+  /** An item's bullet: a dot, a number or an arrow. A tap opens the line's menu. */
   private bullet(at: number, ends: Ends, n?: number): TemplateResult {
     const glyph = DIR_ICON[ends.dir];
     const label = `${ends.edge ? t('outline-connection-from-from-to-to', ft(ends)) : t('outline-line-from-from-to-to', ft(ends))}: ${DIR_NAME[ends.dir]()}${ends.label ? t('outline-named-label', { label: ends.label }) : ''}. ${t('outline-change-it')}`;
     return html`<button type="button" class="ol-kind" data-dir=${ends.dir} aria-label=${label} title=${label} aria-haspopup="menu" aria-expanded=${this.menuFor === at ? 'true' : 'false'} @mousedown=${(e: Event) => e.preventDefault()} @click=${(e: MouseEvent) => (e.shiftKey && this.itemAt(at) ? this.rows.choose(at, true) : void this.openLineMenu(at, e.currentTarget as HTMLElement))}>${n ? html`<b class="ol-n">${n}.</b>` : glyph ? icon(glyph, 14) : html`<span></span>`}</button>`;
   }
-  /** A line's name, as a chip before the words; tapped, its name is typed there. */
+  /** A line's name, before the words. A tap edits it. */
   private chip(at: number, label?: string) {
-    // -1 is "no row is naming" and also the empty document's ghost row: the ghost never shows the field.
+    // The empty outline's row is also at -1, so check for that.
     if (this.naming === at && at >= 0)
       return html`<input class="ol-label ol-label-in" aria-label=${t('outline-name-of-line')} placeholder=${t('outline-e-g-owns-feeds-reports')} .value=${label ?? ''} autocomplete="off" spellcheck="false"
         @keydown=${(e: KeyboardEvent) => {
@@ -948,22 +938,19 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
       ? html`<button type="button" class="ol-label to-chip accent" aria-label=${t('outline-line-named-label-change-it', { label })} @click=${() => this.openNaming(at)}>${label}</button>`
       : nothing;
   }
-  /* ---------- the compound bullet: a status of the document's set, a task's box, a due day (Paul, 2026-10-15) ---------- */
+  /* ---------- a row's task box, status and due day ---------- */
 
-  /** The document's statuses, from its head. */
   get statuses(): Status[] {
     return statusesOf(this.doc);
   }
-  /** The status, a pill before the words in its color; tapped, the next of the set (round the end). */
+  /** The status before the words. A tap changes it to the next one. */
   private statusChip(at: number, it: Item) {
     if (!it.status) return nothing;
     const s = this.statuses.find((x) => x.name === it.status) ?? { name: it.status, color: STATUS_COLORS.gray };
     return html`<button type="button" class="ol-status to-chip tint" style="--chip:${s.color}" aria-label=${t('outline-status-status-tap-for-next', { status: s.name })} title=${t('outline-status')} @mousedown=${(e: Event) => e.preventDefault()} @click=${() => this.cycleStatus(at)}>${s.name}</button>`;
   }
   /**
-   * A task's box, drawn in the row (the words' own marker is hidden in a row, style.css, so without this a task showed
-   * nothing; Paul, 2026-10-15: "What happened to statuses on the outliner and checkboxes"): a checkbox, tapped to check
-   * or uncheck, the status following (tick).
+   * A task's box. The row draws it, because style.css hides the one <to-text> draws. The status follows it (`tick`).
    */
   private taskBox(at: number, block: Block | undefined) {
     if (block?.k !== 'li' || block.done === undefined) return nothing;
@@ -977,7 +964,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const i = st.findIndex((x) => x.name === it.status);
     this.edit(setStatus(this.doc, at, st[(i + 1) % st.length].name, st));
   }
-  /** The line menu's rows for the status (the set, and none) and the due day. */
+  /** The line menu's items for the status and the due day. */
   private statusItems(at: number): MenuItem[] {
     const it = this.itemAt(at);
     if (!it || it.doc) return [];
@@ -991,16 +978,16 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
       ...(due ? [{ label: t('outline-remove-due-date'), icon: UI.close, does: () => this.edit(setDue(this.doc, at, undefined)) }] : []),
     ];
   }
-  /** A day as the reader's language says it: "Oct 20", with the year when it is not this one. */
+  /** A day in the reader's language: "Oct 20", with the year when it is not this one. */
   private dayWords(due: string): string {
     const [y, m, d] = due.split('-').map(Number);
     if (!y || !m || !d) return due;
     const thisYear = new Date().getFullYear() === y;
     return dateWords({ month: 'short', day: 'numeric', ...(thisYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(Date.UTC(y, m - 1, d));
   }
-  /** The due day, a chip after the words; tapped, a date field where it was. */
+  /** The due day after the words. A tap turns it into a date field. */
   private dueChip(at: number, it: Item) {
-    // -1 is "no row is dating" and also the empty document's ghost row, which showed a date field on every new outline (Paul, 2026-10-15).
+    // The empty outline's row is also at -1, so check for that.
     if (this.dating === at && at >= 0)
       return html`<input type="date" class="ol-due-in" aria-label=${t('outline-due-date')} .value=${it.due ?? defaultDue(this.view, indexAt(this.view, at))} autocomplete="off"
         @keydown=${(e: KeyboardEvent) => {
@@ -1021,11 +1008,11 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     this.performUpdate();
     const box = this.querySelector<HTMLInputElement>('input.ol-due-in');
     box?.focus({ preventScroll: true });
-    // The browser's own picker, opened at once where the browser allows it (a tap; not a key's command, which throws).
+    // Opens the browser's date picker. It throws when the call does not come from a tap.
     try {
       box?.showPicker?.();
     } catch {
-      /* the field is there to type in */
+      /* The field still accepts typing. */
     }
   }
   private saveDue(keep: boolean, value: string) {
@@ -1040,18 +1027,18 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     if (keep) this.edit(setDue(this.doc, at, value || undefined));
     if (!this.agenda && !this.byStatus) void this.updateComplete.then(() => this.focusRow(at));
   }
-  /** Insert ▾: the item in hand a task (a box before its words), or, a task already, its box checked or unchecked. */
+  /** Insert ▾ Task: makes the current item a task, or checks its box if it is one. */
   addTask() {
     const it = this.itemAt(this.sel);
     if (!it || it.doc) return;
     const b = this.doc.blocks[it.at];
     this.edit(b?.k === 'li' && b.done !== undefined ? tick(this.doc, it.at) : makeTask(this.doc, it.at, true));
   }
-  /** Mod+Enter in a row: its task's box checked or unchecked (a row that is no task is left alone). */
+  /** Mod+Enter: checks or unchecks a task. */
   tickAt(at: number) {
     this.edit(tick(this.doc, at));
   }
-  /** Insert ▾: a due day on the item in hand, starting from today or the nearest day to come above it, typed where it shows. */
+  /** Insert ▾ Due day: starts from the nearest future day above, or today. */
   addDue() {
     const it = this.itemAt(this.sel);
     if (!it || it.doc) return;
@@ -1059,9 +1046,8 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     void this.updateComplete.then(() => this.openDating(it.at));
   }
   /**
-   * Insert ▾'s Statuses, and the line menu's Edit statuses…: the set in a dialog, a name and a color a row, to rename, recolor,
-   * add, take away and reorder by taking away and adding (Paul, 2026-10-15: "Can I edit statuses"). A document with no set
-   * gets TODO, DOING and DONE to start from, and the item in hand the first, once Done.
+   * Opens the dialog that edits the document's statuses. Without any, it starts from TODO, DOING and DONE, and gives
+   * the current item the first of them on Done.
    */
   editStatuses() {
     const st = this.statuses.length ? this.statuses : statusesOf({ head: { statuses: DEFAULT_STATUSES }, blocks: [] });
@@ -1096,7 +1082,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     if (!draft) return;
     const fresh = !this.statuses.length;
     const ops = applyStatuses(this.doc, this.view, draft);
-    // A set made just now: the item in hand gets its first status.
+    // The set is new, so give the current item its first status.
     const it = this.itemAt(this.sel);
     if (fresh && ops.length && it && !it.doc && !it.status) {
       const doc = applyAll(this.doc, ops);
@@ -1111,7 +1097,10 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     this.agendaSort = null;
     this.byStatus = false;
   }
-  /** Another document under an item: its app and first line, a way to open it in its own app, and the way back (its link pasted over the card). */
+  /**
+   * A document under an item, as a card with its first line and a link to open it. Its new link can be pasted over
+   * the card.
+   */
   private renderDoc(it: Item) {
     const { app, gist } = docGist(it.doc!);
     const body = it.doc!.slice(it.doc!.indexOf('\n') + 1);
@@ -1185,7 +1174,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     </nav>`;
   }
 
-  /** The joins, under the outline: each with its kind of line, its name, and a way to take it away. */
+  /** The joins, listed under the outline. */
   private renderLinks(links: Link[]) {
     if (!links.length) return nothing;
     return html`<section class="ol-links" aria-label=${t('common-connections')}>
@@ -1206,14 +1195,14 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const items = this.items;
     const vis = this.visible();
     const c = this.connecting;
-    // Footnotes number through the whole outline, as the page does: each item's marks count on from the items before.
+    // Footnotes are numbered through the whole outline.
     const noteStart = new Map<number, number>();
     let noted = 0;
     for (const it of items) {
       noteStart.set(it.at, noted);
       noted += it.runs.filter((r) => r.fn !== undefined).length;
     }
-    // Numbered items show their numbers as the text writes them.
+    // Numbered items show the numbers the text export gives them.
     const count = listNumbers();
     const numbers = this.doc.blocks.map((b) => count(b));
     const s = this.rows.range ? this.rows.span() : null;
@@ -1239,13 +1228,12 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
       <to-dialog class="ol-by-status" heading=${t('outline-by-status')} @to-close=${() => (this.byStatus = false)} .body=${this.byStatus ? this.byStatusBody() : nothing}></to-dialog>`;
   }
 
-  /* ---------- the views of the compound bullet: an agenda, the items by status (Paul, 2026-10-15) ---------- */
+  /* ---------- the agenda, and the items by status ---------- */
 
-  /** The row's element, by its block. */
   private rowEl(at: number): HTMLElement | null {
     return at < 0 ? null : this.querySelector<HTMLElement>(`.ol-row[data-at="${at}"]`);
   }
-  /** The items with something to do: a task, a status or a due day; never a document. */
+  /** The items with a task box, a status or a due day. */
   private todo(): Item[] {
     return this.items.filter((it) => !it.doc && (it.status || it.due || (this.doc.blocks[it.at] as { done?: boolean }).done !== undefined));
   }
@@ -1257,7 +1245,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     this.byStatus = true;
     void this.updateComplete.then(() => this.querySelector<ToDialog>('to-dialog.ol-by-status')?.show());
   }
-  /** A row of a view tapped: the dialog closes and the item has the caret, as the central thing. */
+  /** Closes the view and focuses the item. */
   private goTo(at: number) {
     this.agenda = false;
     this.byStatus = false;
@@ -1267,10 +1255,8 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     void this.updateComplete.then(() => this.focusRow(at));
   }
   /**
-   * A row of a view (the agenda, by status): the item's box, its status, its words and its due day, each the row's own
-   * (the box ticks, the status goes to the next, the day is picked, as in the outline: Paul, 2026-10-15, "If I click on a
-   * TODO in a view or a status or a checkbox I should be able to change that in the data"); the words tapped close the
-   * view and give the item the caret ("If I click on a line close the window and let me edit").
+   * A row of the agenda or of the items by status. The box, status and due day can be changed here as in the outline,
+   * and a tap on the words goes to the item.
    */
   private viewRow(it: Item) {
     const block = this.doc.blocks[it.at];
@@ -1297,7 +1283,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
   }
   private byStatusBody() {
     const st = this.statuses;
-    // No set yet: what the view needs, and the way to make one.
+    // The document has no statuses, so offer to make them.
     if (!st.length)
       return html`<p class="to-hint">${t('outline-no-statuses-yet')}</p>
         <button type="button" class="to-btn primary ol-make-statuses" @click=${() => (this.querySelector<ToDialog>('to-dialog.ol-by-status')?.close(), this.editStatuses())}>${t('outline-edit-statuses')}</button>`;
@@ -1319,15 +1305,15 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
       )}</div>`;
   }
 
-  /* ---------- Find: the matching rows alone, the terms marked; a tap lands on one (Paul, 2026-10-15) ---------- */
+  /* ---------- Find ---------- */
 
-  /** Whether an item's words hold every term (case and accents aside, as the find bar reads them). */
+  /** Whether an item contains every word, ignoring case and accents as the find bar does. */
   private matchesFind(it: Item): boolean {
     if (!this.filter?.length || it.doc) return false;
     const f = fold(plainText(it.runs));
     return this.filter.every((term) => f.includes(term));
   }
-  /** The find bar's search: the rows that match are the ones shown, the terms marked in them; each in turn brought into view. */
+  /** Shows only the matching rows and marks the words in them. */
   find(terms: string[]): Found {
     this.filter = terms;
     const rows = this.visible();
@@ -1363,7 +1349,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
       },
     };
   }
-  /** A row tapped while Find shows the matches: the filter lifts, the item is zoomed to, and its words have the caret. */
+  /** A tap on a row while Find is open closes the filter, zooms to the item and focuses it. */
   land(at: number) {
     this.filter = null;
     highlights()?.delete('to-find');
@@ -1376,14 +1362,14 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
 
   /* ---------- the footnotes, under the outline ---------- */
 
-  /** Every item's footnote marks, in the order of the outline (their blocks are the items' own). */
+  /** Every item's footnote marks, in order. */
   private marks(): NoteMark[] {
     return this.items.flatMap((it) => (it.doc ? [] : noteMarks([this.doc.blocks[it.at]]).map((m) => ({ ...m, block: it.at }))));
   }
   get notesEl(): ToNotes | null {
     return this.querySelector<ToNotes>('to-notes.ol-fn');
   }
-  /** A mark tapped in a row, or a footnote just put in: the caret in its note's words under the outline. */
+  /** Moves the caret to a footnote's words. */
   private onNote(at: number, e: CustomEvent<NoteAt>) {
     e.stopPropagation();
     const first = this.marks().findIndex((m) => m.block === at);
@@ -1394,19 +1380,19 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     if (!m || m.fn === e.detail.fn) return;
     this.edit([{ op: 'text', at: m.block, from: m.offset, to: m.offset + 1, runs: [{ t: '', fn: e.detail.fn }] }], `note:${e.detail.nth}`, { note: e.detail.nth } satisfies Mark);
   };
-  /** Back from a note to its row, the caret after the mark. */
+  /** Returns the caret to just after the footnote's mark. */
   private onNoteBack = (e: CustomEvent<{ nth: number }>) => {
     const m = this.marks()[e.detail.nth];
     if (m) this.focusRow(m.block, m.offset + 1);
   };
-  /** A note left empty: its mark goes (the caret where it was, when the note was left for the words). */
+  /** Removes the mark of a footnote left empty. */
   private onNoteRemove = (e: CustomEvent<{ nth: number; back: boolean }>) => {
     const m = this.marks()[e.detail.nth];
     if (!m) return;
     this.edit([{ op: 'text', at: m.block, from: m.offset, to: m.offset + 1, runs: [] }], undefined, { at: m.block, offset: m.offset + 1 } satisfies Mark);
     if (e.detail.back) this.focusRow(m.block, m.offset);
   };
-  /** The footnotes, under the outline, numbered as their marks are (as a slide's are at its foot). */
+  /** The footnotes, numbered as their marks are. */
   private renderNotes() {
     const notes = this.marks().map((m) => m.fn);
     if (!notes.length) return nothing;
