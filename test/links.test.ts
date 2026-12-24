@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { read } from '../src/api.ts';
 import { appOf } from '../src/kit/core/apps.ts';
 import { unpackDoc } from '../src/kit/core/codec.ts';
+import { CARD_ID, newId } from '../backends/cards/cards.ts';
 import { parseHash, withoutCard } from '../src/kit/core/route.ts';
 import { unseal } from '../src/kit/share/crypt.ts';
 import { linkToFence } from '../src/kit/text/clipboard.ts';
@@ -81,6 +82,8 @@ test('a preview card’s id, in the path or the query, leaves the app’s page a
   // A card's page with no document is the site's root; a site not at a host's root keeps its folder.
   expect(withoutCard('https://tinylittleoffice.com/c/abc1234', isApp)).toBe('https://tinylittleoffice.com/');
   expect(withoutCard('https://aboard-io.github.io/tinylittleoffice/c/abc1234#/v1/write/yABC', isApp)).toBe('https://aboard-io.github.io/tinylittleoffice/write/#/v1/write/yABC');
+  // The ids the server makes now, whatever their length.
+  expect(withoutCard(`https://tinylittleoffice.com/c/${newId(CARD_ID)}#/b2/write/wABC`, isApp)).toBe('https://tinylittleoffice.com/write/#/b2/write/wABC');
 });
 
 test('a link a newer Tiny Little Office made is never read as a document here: refused, and kept as a link when pasted', () => {

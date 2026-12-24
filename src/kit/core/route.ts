@@ -124,7 +124,7 @@ export function siteOf(href: string, isApp: (id: string) => boolean): string {
  */
 export function withoutCard(href: string, isApp: (id: string) => boolean): string {
   const here = new URL(href);
-  const shared = /^(.*\/)c\/[a-z0-9]{7}$/.exec(here.pathname);
+  const shared = /^(.*\/)c\/[a-z0-9]{7,12}$/.exec(here.pathname);
   if (shared) {
     const app = parseHash(here.hash).app;
     here.pathname = `${shared[1]}${app && isApp(app) ? `${app}/` : ''}`;
