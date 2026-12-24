@@ -8,6 +8,7 @@ import { chartData, suggestChart } from '../../../kit/draw/chart.ts';
 import { toExcelFormula } from '../../../kit/file/xlsx.ts';
 import {
   addColumn,
+  closed,
   deleteRows,
   holdRef,
   insertRows,
@@ -435,6 +436,11 @@ test('a chart leaves out the total row; a sheet without one is drawn to its last
   const d = chartOfSheet(readSheet(parse(SHEET)));
   expect([d.labels, d.series.map((s) => s.values)]).toEqual([['Rent', 'Food'], [[1200, 450]]]);
   expect(chartOfSheet(readSheet(parse(SHEET.replace('=SUM(B1:B2)', '1650')))).labels).toEqual(['Rent', 'Food', 'Total']);
+});
+
+test('a formula left without its last brackets is given them; words, and one cut short, are left as typed', () => {
+  expect(['=SUM(B1:B4', '=ROUND(SUM(B1:B4)/(2+1', '=IF(A1="(", 1, 2', '=SUM(B1:B4)'].map(closed)).toEqual(['=SUM(B1:B4)', '=ROUND(SUM(B1:B4)/(2+1))', '=IF(A1="(", 1, 2)', '=SUM(B1:B4)']);
+  for (const same of ['(a', '=SUM(', '=SUM(B1,', '=IF(A1="b', '=B1)']) expect(closed(same)).toBe(same);
 });
 
 test('F4: the reference at the caret goes round A1, $A$1, A$1, $A1, both ends of a range alike; words and a number have none', () => {

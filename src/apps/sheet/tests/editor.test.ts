@@ -957,6 +957,41 @@ test('pointing a formula at a cell with the arrow keys highlights that cell, gen
   await until(() => pointed() === null);
 });
 
+test('a formula takes a range: a drag from the first cell pointed at, Shift+click, or Shift and the arrows; the bracket left open is closed as the cell is left', async () => {
+  const { el, last } = await editor('A:number | B:number | C\n--- | --- | ---\n1 | 2 |\n3 | 4 |\n5 | 6 |\n');
+  const total = cell(el, 'C1');
+  const td = (ref: string) => cell(el, ref).closest('td')!;
+  const mouse = (ref: string, type: string, o: MouseEventInit = {}) => td(ref).dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, buttons: 1, ...o }));
+  await type(el, total, '=SUM(');
+  mouse('A1', 'mousedown');
+  await until(() => total.value === '=SUM(A1' && total.selectionStart === 7);
+  mouse('B2', 'mouseover');
+  await until(() => total.value === '=SUM(A1:B2' && total.selectionStart === 10);
+  await until(() => el.querySelectorAll('td.pointed').length === 4);
+  mouse('A3', 'mouseover');
+  await until(() => total.value === '=SUM(A1:A3' && total.selectionStart === 10);
+  window.dispatchEvent(new MouseEvent('mouseup'));
+  mouse('B3', 'mouseover');
+  expect(total.value).toBe('=SUM(A1:A3');
+  mouse('B3', 'mousedown', { shiftKey: true });
+  await until(() => total.value === '=SUM(A1:B3' && total.selectionStart === 10);
+  window.dispatchEvent(new MouseEvent('mouseup'));
+  expect(document.activeElement).toBe(total);
+  key(total, 'Enter');
+  await until(() => document.activeElement === cell(el, 'C2'));
+  await until(() => last()!.includes('1 | 2 | =SUM(A1:B3)\n'));
+  expect(cell(el, 'C1').value).toBe('21');
+  // The keys: Up points, Shift+Up stretches, Escape puts back what the cell held.
+  const c4 = cell(el, 'B4');
+  await type(el, c4, '=SUM(');
+  key(c4, 'ArrowUp');
+  await until(() => c4.value === '=SUM(B3' && c4.selectionStart === 7);
+  key(c4, 'ArrowUp', { shiftKey: true });
+  await until(() => c4.value === '=SUM(B2:B3' && c4.selectionStart === 10);
+  key(c4, 'Escape');
+  await until(() => c4.value === '');
+});
+
 test("a column's name copies, cuts and pastes as the browser's own input does: never the block under it (Paul, 2026-10-13: the bolded top row)", async () => {
   const { el, last } = await editor(SHEET);
   const name = el.querySelector<HTMLInputElement>('thead tr.names input.cn')!;

@@ -50,6 +50,13 @@ export const MIN_COLS = 3;
 /** A formula up to the caret, where it waits for a value: a reference pointed at fits there. */
 export const WANTS_REF = /[=+\-*/^(,:&<>]\s*$/;
 
+/** A formula with the brackets it leaves open closed at its end, as "=SUM(B1:B4" is meant; one cut short elsewhere stays as typed. */
+export function closed(raw: string): string {
+  const bare = raw.replace(/"[^"]*"/g, '0');
+  if (!raw.startsWith('=') || bare.includes('"') || !/[\w%)]\s*$/.test(bare)) return raw;
+  return raw + ')'.repeat(Math.max(0, bare.split('(').length - bare.split(')').length));
+}
+
 /**
  * F4 in a formula: the reference the caret is in or beside held in turn by its column and row, its row, its column and
  * neither (A1, $A$1, A$1, $A1), both ends of a range alike. The formula and where the reference ends; null with none there.
