@@ -1995,6 +1995,8 @@ export class ToBoardEditor extends DocElement<BoardView> {
     const look = inHand && this.shaped ? { ...this.lookOf(l), ...this.shaped } : this.lookOf(l);
     const width = typeof look.width === 'number' && !look.collapsed ? look.width : undefined;
     const tone = this.toneOf(l);
+    // Add a card is under every open lane's cards; a lane with none takes a click anywhere under its head too.
+    const adds = !this.readOnly && !this.carryOnly && !look.collapsed;
     const count = html`<span class="board-count" aria-label=${t('board-n-cards', { n: l.cards.length })}>${l.cards.length}</span>`;
     // Collapsed, the lane is a strip: its name and its count on a button that opens it, and in hand its buttons.
     const head = look.collapsed
@@ -2042,6 +2044,7 @@ export class ToBoardEditor extends DocElement<BoardView> {
       ?data-shaping=${inHand}
       data-drop=${this.dropAt(i) ?? nothing}
       aria-label=${l.name || t('board-lane')}
+      @click=${(e: MouseEvent) => adds && !l.cards.length && (e.target === e.currentTarget || (e.target as Element).matches('.board-none')) && this.addToLane(l.name)}
     >
       ${inHand ? this.handle(l, i, 'start', width) : nothing}
       ${head}
@@ -2058,6 +2061,7 @@ export class ToBoardEditor extends DocElement<BoardView> {
           : nothing
       }
       ${l.cards.some((c) => c.row !== this.carrying) || slot >= 0 ? nothing : html`<p class="to-hint board-none">${t('board-no-cards')}</p>`}
+      ${adds ? html`<button type="button" class="to-btn board-add-card" @click=${() => this.addToLane(l.name)}>${icon(UI.plus, 16)}<span>${t('board-add-card')}</span></button>` : nothing}
       ${inHand ? this.handle(l, i, 'end', width) : nothing}
     </section>`;
   }
