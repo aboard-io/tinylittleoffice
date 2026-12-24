@@ -2,7 +2,7 @@
 // on it, the contextual bar under it recolours, resizes, copies, cuts, pastes and deletes, alt text is kept, pixel mode paints a grid that can become the background, undo takes it back, and at
 // phone width the bar is one row and nothing is wider than the screen.
 import { test, expect } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 // The page's styles first, as on the site, so the layers come in their order.
 import '../../../styles.css';
 import '../editor.ts';
@@ -66,7 +66,8 @@ test('a tool and a tap make a shape of the default size; a drag draws one; the k
   key(el, 'ArrowRight');
   await el.updateComplete;
   expect(last()).toContain('\nr | 14 | 13 | 12 | 6 | 0 |\n');
-  // E then a drag: an ellipse the size of the drag.
+  // With nothing in hand, E then a drag: an ellipse the size of the drag.
+  key(el, 'Escape');
   key(el, 'e');
   await el.updateComplete;
   await tap(el, 300, 200, [400, 280]);
@@ -633,7 +634,7 @@ test("§1 Mod+A chooses every shape (never the page's text); Delete then takes t
 test('§5 Escape: one step per press, the chosen shape first, then the tool back to Select; a join being drawn is dropped', async () => {
   const { el } = await editor(DRAWING);
   await tap(el, 96, 80);
-  await press(el, 'r');
+  await tapBar(el, 'draw.tool.r');
   expect(onInBar(el, 'draw.tool.r')).toBe(true);
   expect(await press(el, 'Escape')).toBe(true);
   expect(handles(el)).toBe(0);
@@ -645,9 +646,9 @@ test('§5 Escape: one step per press, the chosen shape first, then the tool back
   ptr(el, 'pointerdown', 96, 80);
   ptr(el, 'pointermove', 200, 200);
   await el.updateComplete;
-  expect(el.querySelector('svg.draw-canvas line[stroke-dasharray="5 4"]')).not.toBeNull();
+  expect(el.querySelector('svg.draw-canvas [data-idx="-1"] line')).not.toBeNull();
   await press(el, 'Escape');
-  expect(el.querySelector('svg.draw-canvas line[stroke-dasharray="5 4"]')).toBeNull();
+  expect(el.querySelector('svg.draw-canvas [data-idx="-1"] line')).toBeNull();
   ptr(el, 'pointerup', 320, 80);
   await el.updateComplete;
   expect(onInBar(el, 'draw.tool.k')).toBe(true);
@@ -819,7 +820,7 @@ test('§5 a pinch zooms the canvas, and lets go of the drag the first finger beg
   ptr(el, 'pointerup', 380, 200, { pointerType: 'touch', pointerId: 2 });
   ptr(el, 'pointerup', 300, 200, { pointerType: 'touch', pointerId: 1 });
   await el.updateComplete;
-  expect(stage.style.width).toBe('200%');
+  expect(stage.style.getPropertyValue('--zoom')).toBe('2');
   expect(last()).toBeUndefined();
 });
 
@@ -1124,4 +1125,114 @@ test('the focus is a ring on the paper, seen over it, not round the room below i
   wrap.focus({ focusVisible: true } as FocusOptions);
   expect(getComputedStyle(canvas(el)).outlineStyle).toBe('solid');
   expect(getComputedStyle(wrap).outlineStyle).toBe('none');
+});
+
+const TWO = 'Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\no | 4 | 6 | 16 | 8 | 1b | Browser\no | 32 | 6 | 16 | 8 | 1b | Server\n';
+const targets = (el: HTMLElement) => el.querySelectorAll('.draw-target').length;
+/** Where shape i's line runs on the canvas: x1, y1, x2, y2. */
+const lineOf = (el: HTMLElement, i: number) => ['x1', 'y1', 'x2', 'y2'].map((a) => +el.querySelector(`svg.draw-canvas [data-idx="${i}"] line:last-of-type`)!.getAttribute(a)!);
+
+test('an arrow drawn from shape to shape attaches to both, ringed as it is dragged; it follows them as they move and resize; each is one undo step', async () => {
+  const { el, last } = await editor(TWO);
+  await press(el, 'a');
+  ptr(el, 'pointerdown', 100, 90);
+  ptr(el, 'pointermove', 250, 200);
+  await el.updateComplete;
+  expect(targets(el)).toBe(1);
+  ptr(el, 'pointermove', 300, 90);
+  await el.updateComplete;
+  expect(targets(el)).toBe(2);
+  ptr(el, 'pointerup', 300, 90);
+  await el.updateComplete;
+  expect(targets(el)).toBe(0);
+  expect(last()).toBe(`${TWO}k | 0 | 1 | 0 | 0 | 0 |\n`);
+  const was = lineOf(el, 2);
+  // While Server is dragged the arrow's end goes with it, before the pointer lifts.
+  ptr(el, 'pointerdown', 320, 80);
+  ptr(el, 'pointermove', 320, 240);
+  await el.updateComplete;
+  expect(lineOf(el, 2)[3]).toBeGreaterThan(was[3] + 50);
+  ptr(el, 'pointerup', 320, 240);
+  await el.updateComplete;
+  expect(rows(last())).toEqual(['o | 4 | 6 | 16 | 8 | 1b | Browser', 'o | 32 | 26 | 16 | 8 | 1b | Server', 'k | 0 | 1 | 0 | 0 | 0 |']);
+  const moved = lineOf(el, 2);
+  await press(el, 'ArrowRight', { ctrlKey: true });
+  expect(lineOf(el, 2)).not.toEqual(moved);
+  await undo(el);
+  await undo(el);
+  expect(lineOf(el, 2)).toEqual(was);
+  await undo(el);
+  expect(last()).toBe(TWO);
+});
+
+test('an end let go on empty canvas stays free, and the other follows its shape; the end is dragged onto a shape to attach it and off to free it', async () => {
+  const { el, last } = await editor(TWO);
+  await tapBar(el, 'draw.tool.j');
+  await el.updateComplete;
+  await tap(el, 96, 80, [200, 304]);
+  expect(rows(last()).at(-1)).toBe('j | 0 | -1 | 25 | 38 | 0 |');
+  expect(lineOf(el, 2).slice(2)).toEqual([200, 304]);
+  expect(handles(el)).toBe(2);
+  // The free end onto Server.
+  await tap(el, 200, 304, [320, 80]);
+  expect(rows(last()).at(-1)).toBe('j | 0 | 1 | 0 | 0 | 0 |');
+  // The start off Browser, onto nothing.
+  const [x, y] = lineOf(el, 2);
+  await tap(el, x, y, [96, 320]);
+  expect(rows(last()).at(-1)).toBe('j | -1 | 1 | 12 | 40 | 0 |');
+  await undo(el);
+  expect(rows(last()).at(-1)).toBe('j | 0 | 1 | 0 | 0 | 0 |');
+  // With Ctrl held nothing attaches.
+  await press(el, 'Escape');
+  await press(el, 'a');
+  ptr(el, 'pointerdown', 96, 80);
+  ptr(el, 'pointermove', 320, 80, { ctrlKey: true });
+  ptr(el, 'pointerup', 320, 80, { ctrlKey: true });
+  await el.updateComplete;
+  expect(rows(last()).at(-1)).toBe('a | 12 | 10 | 28 | 0 | 0 |');
+});
+
+test('typed on a shape in hand, a letter is its words and no tool: after the last word of a label, and first on a new shape; with nothing in hand the letters are tools', async () => {
+  const { el, last } = await editor();
+  await press(el, 'r');
+  await tap(el, 100, 100, [240, 180]);
+  await userEvent.keyboard('Laptop');
+  await until(() => !!rows(last())[0]?.endsWith('| Laptop'));
+  expect(rows(last())).toHaveLength(1);
+  await userEvent.keyboard('{Enter}');
+  await until(() => !!words(el).hidden);
+  expect(button(el, 'Select').getAttribute('aria-pressed')).toBe('true');
+  await userEvent.keyboard(' ');
+  expect(words(el).hidden).toBe(true);
+  await userEvent.keyboard('s{Enter}');
+  await until(() => !!rows(last())[0]?.endsWith('| Laptops'));
+  // [ still rotates; nothing in hand, P is the pen.
+  await userEvent.keyboard('[[');
+  await until(() => /345/.test(last()!));
+  await userEvent.keyboard('{Escape}p');
+  await until(() => button(el, 'Pen').getAttribute('aria-pressed') === 'true');
+  expect(rows(last())).toHaveLength(1);
+});
+
+test('a shape dragged past the edge stops where the pointer meets it, so it can always be reached', async () => {
+  const { el, last } = await editor(TWO);
+  await tap(el, 96, 80, [-400, 80]);
+  expect(rows(last())[0]).toBe('o | -8 | 6 | 16 | 8 | 1b | Browser');
+});
+
+test('the whole paper shows at zoom 1: on a wide screen as large as its frame, at phone width as wide as the screen', async () => {
+  for (const [w, h] of [
+    [1280, 800],
+    [390, 844],
+  ]) {
+    await page.viewport(w, h);
+    const { el } = await editor(TWO);
+    const [paper, frame] = [canvas(el), el.querySelector<HTMLElement>('.draw-wrap')!].map((x) => x.getBoundingClientRect());
+    expect(paper.bottom).toBeLessThanOrEqual(frame.bottom + 1);
+    expect(paper.top).toBeGreaterThanOrEqual(frame.top - 1);
+    expect(paper.width / paper.height).toBeCloseTo(1.6, 1);
+    if (w === 390) expect(paper.width).toBeGreaterThan(330);
+    else expect(paper.height).toBeGreaterThan(0.9 * frame.height);
+  }
+  await page.viewport(1100, 800);
 });

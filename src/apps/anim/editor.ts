@@ -205,6 +205,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
       frame: () => (this.mode === 'move' ? this.querySelector<HTMLElement>('.anim-wrap') : null),
       picture: () => this.stageEl,
       zoom: () => this.zoom,
+      held: () => !!this.drag,
       start: () => {
         // A second finger: whatever the first one began is let go, as it was.
         this.pinching = true;
@@ -278,11 +279,10 @@ export class ToAnimEditor extends DocElement<AnimView> {
     cancelAnimationFrame(this.raf);
     this.frame = Math.min(this.view.frames - 1, Math.round(this.clock));
   }
-  /** Play from the moment in hand (from the start, when a play that stops has ended), as the motion repeats: for ever, once, a number of times, or back and forth. */
+  /** Play from the moment in hand (from the start, when it is the last), as the motion repeats: for ever, once, a number of times, or back and forth. */
   toggle() {
     if (this.playing) return this.pause();
-    const { frames, loop } = this.view;
-    const from = (loop === 'once' || typeof loop === 'number') && this.frame >= frames - 1 ? 0 : this.frame;
+    const from = this.frame >= this.view.frames - 1 ? 0 : this.frame;
     this.playing = true;
     const t0 = performance.now() - (from / this.view.fps) * 1000;
     const tick = () => {
@@ -368,15 +368,24 @@ export class ToAnimEditor extends DocElement<AnimView> {
     this.edit(ops, key, { before: [...this.sels], after: [...after] } satisfies Mark);
     this.sels = after;
   }
-  /** Each shape in hand keyed at this moment, changed as asked (a function of where it is now, or the same change for all). */
+  /**
+   * The moment a move of the shapes in hand is for: this one, or, at the start with none of them keyed yet, the last, so
+   * that a first drag is a motion from where they were drawn to where they are let go.
+   */
+  private goal(): number {
+    const { keys, frames } = this.view;
+    return this.frame === 0 && this.sels.every((i) => !keys[i]?.length) ? frames - 1 : this.frame;
+  }
+  /** Each shape in hand keyed at this moment, changed as asked (a function of where it is now, or the same change for all). A run of one `burst` is one undo step; all but the depth's are moves. */
   key(change: Partial<AnimKey> | ((at: AnimKey, i: number) => Partial<AnimKey>) = {}, burst?: string) {
     if (!this.sels.length) return;
+    if (burst && burst !== 'z') this.frame = this.goal();
     const v = this.view;
     const list = this.sels.map((i) => {
       const at = stateAt(v, i, this.frame);
       return { i, key: { ...at, ...(typeof change === 'function' ? change(at, i) : change), t: this.frame } };
     });
-    this.act(withKeys(this.doc, list), burst);
+    this.act(withKeys(this.doc, list), burst && `${burst}:${this.sels.join(',')}:${this.frame}`);
   }
   toggleFx(letter: string) {
     const on = stateAt(this.view, this.sel, this.frame).fx.includes(letter);
@@ -385,17 +394,14 @@ export class ToAnimEditor extends DocElement<AnimView> {
   /** The shapes in hand moved by (x, y) at this moment, never off the stage. */
   nudge(x: number, y: number) {
     const v = this.view;
-    this.key(
-      (at, i) => {
-        const [x0, x1, y0, y1] = room(v, i);
-        return { dx: clamp(at.dx + x, Math.min(x0, at.dx), Math.max(x1, at.dx)), dy: clamp(at.dy + y, Math.min(y0, at.dy), Math.max(y1, at.dy)) };
-      },
-      `nudge:${this.sels.join(',')}:${this.frame}`,
-    );
+    this.key((at, i) => {
+      const [x0, x1, y0, y1] = room(v, i);
+      return { dx: clamp(at.dx + x, Math.min(x0, at.dx), Math.max(x1, at.dx)), dy: clamp(at.dy + y, Math.min(y0, at.dy), Math.max(y1, at.dy)) };
+    }, 'nudge');
   }
   /** The shapes in hand grown (or shrunk) a tenth at this moment. */
   grow(by: number) {
-    this.key((at) => ({ s: clamp(Math.round((at.s + by) * 10) / 10, 0.2, 4) }), `size:${this.sels.join(',')}:${this.frame}`);
+    this.key((at) => ({ s: clamp(Math.round((at.s + by) * 10) / 10, 0.2, 4) }), 'size');
   }
   removeKeyHere() {
     let doc = this.doc;
@@ -613,6 +619,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
       if (Math.hypot(e.clientX - d.tap.cx, e.clientY - d.tap.cy) < 4) return;
       d.tap = undefined;
     }
+    this.frame = this.goal();
     const [x, y] = this.point(e);
     const v = this.view;
     let list: { i: number; key: AnimKey }[];
@@ -725,7 +732,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     if (this.mode === 'draw') return t('anim-draw-shapes-move-sets-them');
     if (!this.view.shapes.length) return t('anim-nothing-here-yet-draw-something');
     if (this.sel < 0) return t('anim-tap-shape-then-drag-it');
-    return t('anim-drag-it-to-where-it', { s: this.secs(this.frame) });
+    return t('anim-drag-it-to-where-it', { s: this.secs(this.goal()) });
   }
 
   private renderBar() {
@@ -779,7 +786,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     // Each says what it does in its tooltip: depth is which shape is in front, size is how large, spin is in the plane, turn about the upright axis.
     const slider = (label: string, tip: string, field: 'z' | 's' | 'r' | 'u', min: number, max: number, step: number, shown: string) =>
       html`<label class="anim-slider anim-${field}" title=${tip}><span>${label} <b>${shown}</b></span>
-        <input type="range" min=${min} max=${max} step=${step} aria-description=${tip} .value=${String(at[field] ?? 0)} @input=${(e: Event) => this.key({ [field]: parseFloat((e.target as HTMLInputElement).value) }, `${field}:${this.sels.join(',')}:${this.frame}`)} /></label>`;
+        <input type="range" min=${min} max=${max} step=${step} aria-description=${tip} .value=${String(at[field] ?? 0)} @input=${(e: Event) => this.key({ [field]: parseFloat((e.target as HTMLInputElement).value) }, field)} /></label>`;
     return html`<div class="anim-props">
       ${slider(t('anim-depth'), t('anim-which-shape-is-in-front'), 'z', -MAX_Z, MAX_Z, 1, `${Math.round(at.z)}`)}
       ${slider(t('common-size'), t('anim-how-large-shape-is-drawn'), 's', 0.2, 4, 0.1, `${at.s.toFixed(1)}×`)}

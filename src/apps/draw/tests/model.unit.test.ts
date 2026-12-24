@@ -37,7 +37,17 @@ import {
   alignOp,
   nextAlign,
   wordsOver,
+  attach,
+  endsOf,
+  isLine,
+  isLink,
+  linkEnds,
+  turnedBounds,
+  withEnds,
+  type Kind,
+  type Place,
 } from '../model.ts';
+import fc from 'fast-check';
 import { drawingPage, drawingToSvg, shapeSvg } from '../view.ts';
 import { templates } from '../templates.ts';
 import def, { tileOfDoc } from '../def.ts';
@@ -561,4 +571,104 @@ test("a label keeps the spaces a person typed at its lines' ends, through the do
 
 test("a kind named for an Object's own property is no shape (a review, 2026-10-17)", () => {
   for (const name of ['constructor', 'toString', '__proto__']) expect(kinds(`Kind | X | Y | W | H\n--- | --- | --- | --- | ---\n${name} | 1 | 1 | 4 | 4\nr | 1 | 1 | 4 | 4\n`), name).toBe('r');
+});
+
+/* ---------- lines attached to shapes, for any drawing ---------- */
+
+const GRIDS = { x: fc.integer({ min: 0, max: 70 }), y: fc.integer({ min: 0, max: 42 }), w: fc.integer({ min: 1, max: 24 }), h: fc.integer({ min: 1, max: 20 }) };
+const boxArb = fc
+  .record({ k: fc.constantFrom<Kind>('r', 'o', 'e', 'd', 'h', 'p', 'c', 'n', 't', 'i'), ...GRIDS, rot: fc.constantFrom(undefined, undefined, 30, 90) })
+  .map(({ k, x, y, w, h, rot }): Shape => ({ k, x: x * 8, y: y * 8, w: w * 8, h: h * 8, f: 0, text: '', ...(rot ? { rot } : {}) }));
+/** Boxes, each with its number as its words, so it is known wherever it goes. */
+const boxesArb = fc.array(boxArb, { minLength: 1, maxLength: 6 }).map((all) => all.map((s, i) => ({ ...s, text: `S${i}` })));
+const placeArb = fc.tuple(fc.integer({ min: 0, max: W }), fc.integer({ min: 0, max: H })) as fc.Arbitrary<Place>;
+const line = (k: Kind): Shape => ({ k, x: 0, y: 0, w: 0, h: 0, f: 1, text: 'words', c: 'r' });
+const docOf = (shapes: Shape[]) => parse(shapesToTlo(shapes));
+
+test('attach: never a line, never one shape twice, never a shape holding both ends; a free end is on the grid; the ends are the same read back', () => {
+  fc.assert(
+    fc.property(boxesArb, placeArb, placeArb, fc.constantFrom<Kind>('l', 'a'), (boxes, from, to, k) => {
+      const all = [...boxes, line('l'), { ...line('a'), x: from[0], y: from[1], w: 80, h: 80 }];
+      const ends = attach(all, from, to);
+      ends.forEach((e, n) => {
+        if (typeof e !== 'number') return void expect(e).toEqual((n ? to : from).map((v) => Math.round(v / 8) * 8));
+        const [x, y, w, h] = turnedBounds(all[e], all);
+        const at = n ? to : from;
+        expect(isLine(all[e].k)).toBe(false);
+        expect(at[0] >= x - 12 && at[0] <= x + w + 12 && at[1] >= y - 12 && at[1] <= y + h + 12).toBe(true);
+      });
+      if (typeof ends[0] === 'number') expect(ends[0]).not.toBe(ends[1]);
+      const made = withEnds(line(k), ends);
+      expect(endsOf(made)).toEqual(ends);
+      expect([made.f, made.text, made.c]).toEqual([1, 'words', 'r']);
+      expect(made.k).toBe(ends.some((e) => typeof e === 'number') ? (k === 'a' ? 'k' : 'j') : k);
+      // Written and read, it is the same line, drawn the same.
+      const back = readDrawing(docOf([...boxes, made])).shapes;
+      expect(back.at(-1)).toEqual(made);
+      expect(shapeSvg(back.at(-1)!, back)).toBe(shapeSvg(made, [...boxes, made]));
+    }),
+  );
+});
+
+test('an attached end is on the edge of its shape, a free one at its place, whatever is moved, sized, restacked, copied or taken out', () => {
+  type Step = { do: 'move' | 'size' | 'front' | 'back' | 'remove' | 'copy'; i: number; x: number; y: number };
+  const step: fc.Arbitrary<Step> = fc.record({
+    do: fc.constantFrom('move', 'size', 'front', 'back', 'remove', 'copy'),
+    i: fc.nat(9),
+    x: fc.integer({ min: 1, max: 40 }),
+    y: fc.integer({ min: 1, max: 30 }),
+  });
+  fc.assert(
+    fc.property(boxesArb, placeArb, placeArb, fc.array(step, { maxLength: 8 }), (boxes, from, to, steps) => {
+      const made = withEnds(line('a'), attach(boxes, from, to));
+      if (!isLink(made.k)) return;
+      const named = (all: Shape[], s: Shape) => endsOf(s).map((e) => (typeof e === 'number' ? all[e].text : e));
+      const want = named(boxes, made);
+      let doc = docOf([...boxes, made]);
+      let gone = false;
+      for (const st of steps) {
+        const all = readDrawing(doc).shapes;
+        const i = st.i % (all.length || 1);
+        if (!all[i] || (isLink(all[i].k) && st.do !== 'front' && st.do !== 'back')) continue;
+        // Taken out only with a shape it is attached to.
+        gone ||= st.do === 'remove' && all.some((s) => isLink(s.k) && endsOf(s).includes(i));
+        const ops =
+          st.do === 'move'
+            ? patchShape(doc, i, { x: st.x * 8, y: st.y * 8 })
+            : st.do === 'size'
+              ? patchShape(doc, i, { w: st.x * 8, h: st.y * 8 })
+              : st.do === 'remove'
+                ? removeShape(doc, i)
+                : st.do === 'copy'
+                  ? duplicateShapes(doc, [i]).ops
+                  : restack(doc, i, st.do === 'front').ops;
+        doc = applyAll(doc, ops);
+      }
+      const all = readDrawing(doc).shapes;
+      const joins = all.filter((s) => isLink(s.k));
+      expect(joins).toHaveLength(gone ? 0 : 1);
+      if (gone) return;
+      expect(named(all, joins[0])).toEqual(want);
+      const run = linkEnds(joins[0], all)!;
+      endsOf(joins[0]).forEach((e, n) => {
+        const at = run.slice(n * 2, n * 2 + 2);
+        if (typeof e !== 'number') return void expect(at).toEqual(e);
+        const s = all[e];
+        expect(at[0] >= s.x - 3.01 && at[0] <= s.x + s.w + 3.01 && at[1] >= s.y - 3.01 && at[1] <= s.y + s.h + 3.01).toBe(true);
+      });
+    }),
+  );
+});
+
+test('a half-free arrow on the clipboard: with its shape its free end goes along; without it, it is dropped', () => {
+  const arrow = withEnds(line('a'), [0, [200, 304]]);
+  const all: Shape[] = [{ k: 'r', x: 0, y: 0, w: 80, h: 80, f: 0, text: '' }, arrow];
+  expect(pickShapes(all, [1])).toEqual([]);
+  expect(pickShapes(all, [0, 1])).toEqual(all);
+  const doc = docOf(all);
+  const pasted = readDrawing(applyAll(doc, pasteShapes(doc, all).ops)).shapes;
+  expect(endsOf(pasted[3])).toEqual([2, [208, 312]]);
+  // The marquee takes it when its shape and its free end are inside.
+  expect(shapesWithin(all, -1, -1, 100, 100)).toEqual([0]);
+  expect(shapesWithin(all, -1, -1, 200, 304)).toEqual([0, 1]);
 });

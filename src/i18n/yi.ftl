@@ -1663,6 +1663,8 @@ draw-xl = XL
 
 # en: aba6eb7da15924b741fdff98ff19be9915cd84f1
 draw-drag-to-move-corner-handle = שלעפט צו רוקן. דער ווינקל־האנטהאב טוישט די גרייס, דער קיילעכדיגער דרייט. Enter אדער צוויי מאל דריקן רעדאקטירט טעקסט.
+# en: 58ec6777e5bfd129cd3cab4ead047518d5ea8a5f
+draw-drag-end-onto-shape = שלעפט אן עק אויף א פארעם צו פארבינדן אים.
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = צייכן־פלאך. V קלייבט אויס; R, E, D, L, A, T צייכענען; פיילן רוקן; [ און ] דרייען; Enter רעדאקטירט טעקסט; Delete נעמט אוועק.
 # en: 4421c5912fa5d727f23883b0a69028e195e3717b

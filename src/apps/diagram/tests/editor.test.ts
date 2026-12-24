@@ -971,6 +971,9 @@ test('a letter typed on the ghost makes it real, and its words take the letter (
   input(line(el), 'insertParagraph');
   await settle(el);
   expect(document.activeElement).toBe(el.querySelector('.dg-pic g.dg-thing.ghost'));
+  // The line that reaches it is drawn faint too, and is no button of its own.
+  expect([...el.querySelectorAll('.dg-pic g.ghost[tabindex]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Name']);
+  expect(el.querySelectorAll('.dg-pic g.ghost').length).toBeGreaterThan(1);
   await userEvent.keyboard('Gus');
   await settle(el);
   expect(el.querySelector('.dg-pic g.dg-thing.ghost')).toBeNull();
@@ -1413,4 +1416,41 @@ test('in the dark, a network’s words are the page’s ink, never a dark color 
   } finally {
     setTheme('auto');
   }
+});
+
+test('the buttons for the thing in hand are under the picture’s frame, clear of the picture, and a word that fits its thing is on one line as it is typed', async () => {
+  const { el } = await editor('- Launch\n  - Design\n  - Build\n    - Test\n  - Ship\n');
+  await tap(el, thing(el, 'Launch'));
+  await until(() => ctx(el).matches(':popover-open'));
+  await tick();
+  expect(ctx(el).getBoundingClientRect().top).toBeGreaterThanOrEqual(el.querySelector('.dg-wrap')!.getBoundingClientRect().bottom);
+  expect(ctx(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  const tx = line(el).tx;
+  expect(tx.getBoundingClientRect().height).toBeLessThan(1.8 * parseFloat(getComputedStyle(tx).fontSize) * (line(el).getBoundingClientRect().height / line(el).offsetHeight));
+});
+
+test('at phone width the hint has whole sentences: one with no room is out of sight, none is cut', async () => {
+  await page.viewport(390, 844);
+  try {
+    const { el } = await editor(NET);
+    const p = el.querySelector<HTMLElement>('.dg-hint')!;
+    const box = p.getBoundingClientRect();
+    const seen = [...p.children].map((s) => s.getBoundingClientRect()).filter((r) => r.left < box.right);
+    expect(p.children.length).toBeGreaterThan(1);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const r of seen) expect(r.bottom).toBeLessThanOrEqual(box.bottom + 1);
+  } finally {
+    await page.viewport(1100, 800);
+  }
+});
+
+test('a character typed on a thing goes after its words, none lost: Enter is done with them, and the typing goes on', async () => {
+  const { el, last } = await editor(ORG);
+  await tap(el, thing(el, 'Ben Okoro'));
+  await key(el, 'Enter');
+  await until(() => document.activeElement === thing(el, 'Ben Okoro'));
+  await userEvent.keyboard('s x');
+  await until(() => last().includes('- Ben Okoro | Engineerings x\n'));
+  await userEvent.keyboard('{Escape}');
+  await until(() => last() === ORG);
 });

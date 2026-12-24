@@ -221,6 +221,9 @@ export function keyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlK
 /** Whether a key pressed is one of a command's. */
 const pressedIs = (cmd: Command, key: string): boolean => keyList(cmd.keys).includes(key);
 
+/** Whether a key types on a chosen shape or thing: a character (not a space; [ and ] rotate a shape), a dead key, or an input method's; without Ctrl, ⌘ or Alt. */
+export const typesOn = (e: KeyboardEvent): boolean => !e.ctrlKey && !e.metaKey && !e.altKey && /^([^\s[\]]|Dead|Process)$/u.test(e.key);
+
 /**
  * A key answered by a scope: the first command among `cmds` in force here whose keys it is runs, and the key stops
  * (its default prevented: the next scope out lets it be). Nothing during an IME's composition, nothing a scope

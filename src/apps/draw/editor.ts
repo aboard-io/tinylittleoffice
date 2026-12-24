@@ -11,8 +11,8 @@
  */
 import { html, nothing, svg, type PropertyDeclarations } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
-import { cmdBar, cmdClass } from '../../kit/ui/bar.ts';
-import { type Command, contextOf, labelOf, phone, run, runKey } from '../../kit/core/commands.ts';
+import { cmdBar, cmdClass, hintLine } from '../../kit/ui/bar.ts';
+import { type Command, contextOf, labelOf, phone, run, runKey, typesOn } from '../../kit/core/commands.ts';
 import COMMANDS, { ALIGN_KEYS, CANVAS_KEYS, PIXEL_INKS, PIXEL_KEYS, TURN_STEP, TYPING, type Tool } from './commands.ts';
 import { DocElement, type Entry } from '../../kit/core/element.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
@@ -34,12 +34,15 @@ import {
   W,
   addShape,
   alignOp,
+  attach,
   bounds,
   canTurn,
   describeDrawing,
   duplicateShapes,
+  endsOf,
   floodSquare,
   iconOf,
+  isLine,
   isLink,
   labelLines,
   labelPlain,
@@ -59,18 +62,22 @@ import {
   setGrid,
   setPixels,
   setTile,
+  shapeAt,
   shapesFromText,
   shapesTable,
   shapesToTlo,
   shapesWithin,
+  shifted,
   simplify,
   strokeShape,
   turnPoint,
   turnedBounds,
+  withEnds,
   wordsOver,
   type Align,
   type DrawView,
   type Kind,
+  type Place,
   type Shape,
 } from './model.ts';
 import { TILE_SIDE, arrowDefs, shapeSvg, turnOf, type Theme } from './view.ts';
@@ -91,10 +98,10 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 export const THEME: Theme = { ink: 'var(--to-ink)', paper: 'var(--to-surface)', shade: 'var(--to-surface-2)' };
 
 type Drag =
-  | { mode: 'link'; from: number; to: [number, number] }
-  | { mode: 'draw'; start: [number, number]; shape: Shape }
-  | { mode: 'move'; idx: number; off: [number, number]; orig: Shape; twice: boolean }
+  | { mode: 'draw'; from: Place; shape: Shape }
+  | { mode: 'move'; idx: number; from: Place; orig: Shape; twice: boolean }
   | { mode: 'resize'; idx: number; orig: Shape }
+  | { mode: 'end'; idx: number; end: 0 | 1; orig: Shape }
   | { mode: 'turn'; idx: number; orig: Shape }
   | { mode: 'marquee'; from: [number, number]; to: [number, number]; base: number[] }
   | { mode: 'free'; pts: [number, number][] };
@@ -237,6 +244,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
       frame: () => this.querySelector<HTMLElement>('.draw-wrap[data-spatial]'),
       picture: () => this.querySelector('svg.draw-canvas'),
       zoom: () => this.zoom,
+      held: () => !!this.drag && this.drag.mode !== 'marquee',
       start: () => {
         // A second finger: whatever the first one began is let go.
         this.pinching = true;
@@ -288,7 +296,8 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const bar = this.querySelector<ToContext>('.draw-context');
     if (!bar) return;
     const s = this.shapes[this.editing >= 0 ? this.editing : this.sel];
-    if (!s || this.view.grid || this.drag) return void (bar.isOpen && bar.hide());
+    // (A tool in hand draws on the canvas, so the bar is off it.)
+    if (!s || this.view.grid || this.drag || this.tool !== 'select') return void (bar.isOpen && bar.hide());
     const words = this.wordsEl;
     bar.show(this.editing >= 0 && words ? words : () => this.shapeRect());
   }
@@ -380,13 +389,14 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const c = this.chosen;
     return c.length === 2 && c.every((i) => !isLink(this.shapes[i].k)) ? [c[0], c[1]] : null;
   }
-  /** The chosen shapes moved by the keys (by dx, dy) or resized (by dw, dh), never off the canvas; a run of presses is one undo step. */
+  /** The chosen shapes moved by the keys (by dx, dy) or resized (by dw, dh), never off the canvas; of a join, its free end. A run of presses is one undo step. */
   private nudge(dx: number, dy: number, resize: boolean): boolean {
-    const c = this.chosen.filter((i) => !isLink(this.shapes[i].k));
+    const c = this.chosen.filter((i) => !isLink(this.shapes[i].k) || endsOf(this.shapes[i]).some(Array.isArray));
     if (!c.length) return false;
     const patches: [number, Partial<Shape>][] = c.map((i) => {
       const s = this.shapes[i];
-      const line = s.k === 'l' || s.k === 'a';
+      const line = isLine(s.k);
+      if (isLink(s.k)) return [i, { w: clamp(s.w + dx, 0, W), h: clamp(s.h + dy, 0, H) }];
       if (resize) {
         const w = line ? clamp(s.w + dx, -s.x, W - s.x) : clamp(s.w + dx, GRID, W - s.x);
         const h = line ? clamp(s.h + dy, -s.y, H - s.y) : clamp(s.h + dy, GRID, H - s.y);
@@ -452,9 +462,10 @@ export class ToDrawEditor extends DocElement<DrawView> {
 
   /* ---------- the pointer on the canvas ---------- */
 
-  private point(e: PointerEvent): [number, number] {
+  /** The pointer on the canvas, held to its edges: nothing is drawn or dragged out of reach. */
+  private point(e: PointerEvent): Place {
     const b = this.svgEl!.getBoundingClientRect();
-    return [((e.clientX - b.left) * W) / b.width, ((e.clientY - b.top) * H) / b.height];
+    return [clamp(((e.clientX - b.left) * W) / b.width, 0, W), clamp(((e.clientY - b.top) * H) / b.height, 0, H)];
   }
   /** Where a person starts: the canvas, with the select tool and nothing chosen. */
   async focusFirst() {
@@ -497,7 +508,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     if (this.tool === 'k') {
       // Joining: press on one shape, let go on another.
       const from = idxAttr ? parseInt(idxAttr, 10) : -1;
-      if (from >= 0 && !isLink(this.shapes[from].k)) this.drag = { mode: 'link', from, to: [x, y] };
+      if (from >= 0 && !isLink(this.shapes[from].k)) this.drag = { mode: 'draw', from: [x, y], shape: { k: 'k', x: from, y: -1, w: x, h: y, f: 0, text: '' } };
       return;
     }
     if (this.tool === 'select') {
@@ -505,7 +516,9 @@ export class ToDrawEditor extends DocElement<DrawView> {
       if (target.closest('.rotor') && this.chosen.length === 1) {
         this.drag = { mode: 'turn', idx: this.sel, orig: this.shapes[this.sel] };
       } else if (target.classList.contains('handle') && this.chosen.length === 1) {
-        this.drag = { mode: 'resize', idx: this.sel, orig: this.shapes[this.sel] };
+        const end = target.getAttribute('data-end');
+        const [idx, orig] = [this.sel, this.shapes[this.sel]];
+        this.drag = end ? { mode: 'end', idx, end: end === '0' ? 0 : 1, orig } : { mode: 'resize', idx, orig };
       } else if (idx >= 0 && e.shiftKey) {
         // Shift+tap: the shape added to the chosen ones, or taken away from them.
         this.picked = this.chosen.includes(idx) ? this.chosen.filter((i) => i !== idx) : [...this.chosen, idx];
@@ -516,8 +529,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
         // A shape among the chosen keeps them all in hand, so a drag moves them together.
         if (!this.chosen.includes(idx)) this.sel = idx;
         const s = this.shapes[idx];
-        // (A join has no place of its own to move to: it goes where its shapes go.)
-        if (!isLink(s.k)) this.drag = { mode: 'move', idx, off: [x - s.x, y - s.y], orig: s, twice };
+        this.drag = { mode: 'move', idx, from: [x, y], orig: s, twice };
       } else {
         // On nothing: a tap lets the shapes go; a drag draws a box, and the shapes inside it are chosen (Shift adds them).
         const base = e.shiftKey ? this.chosen : [];
@@ -527,7 +539,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
       return;
     }
     const shape: Shape = { k: this.tool, x: snap(x), y: snap(y), w: 0, h: 0, f: 0, text: this.tool === 't' ? t('common-text') : this.tool === 'i' ? this.stamp : '' };
-    this.drag = { mode: 'draw', start: [snap(x), snap(y)], shape };
+    this.drag = { mode: 'draw', from: [x, y], shape };
   }
 
   private onMove(e: PointerEvent) {
@@ -537,16 +549,15 @@ export class ToDrawEditor extends DocElement<DrawView> {
     if (d.mode === 'free') {
       const last = d.pts[d.pts.length - 1];
       if (Math.hypot(x - last[0], y - last[1]) >= 2) this.drag = { ...d, pts: [...d.pts, [x, y]] };
-    } else if (d.mode === 'link') {
-      this.drag = { ...d, to: [x, y] };
     } else if (d.mode === 'draw') {
       const s = d.shape;
-      const [sx, sy] = d.start;
+      const [sx, sy] = d.from.map(snap);
       let w = snap(x) - sx;
       let h = snap(y) - sy;
-      if (s.k === 'l' || s.k === 'a') {
-        if (e.shiftKey) Math.abs(w) > Math.abs(h) ? (h = 0) : (w = 0);
-        this.drag = { ...d, shape: { ...s, w, h } };
+      if (isLine(s.k)) {
+        // Shift holds a line to an axis. An end on a shape attaches to it, unless Ctrl or ⌘ is down.
+        const to: Place = !e.shiftKey ? [x, y] : Math.abs(w) > Math.abs(h) ? [x, d.from[1]] : [d.from[0], y];
+        this.drag = { ...d, shape: withEnds(s, attach(e.ctrlKey || e.metaKey ? [] : this.view.shapes, d.from, to)) };
       } else {
         // Shift makes a box a square, an ellipse a circle.
         if (e.shiftKey) {
@@ -556,11 +567,10 @@ export class ToDrawEditor extends DocElement<DrawView> {
         this.drag = { ...d, shape: { ...s, x: Math.min(sx, sx + w), y: Math.min(sy, sy + h), w: Math.abs(w), h: Math.abs(h) } };
       }
     } else if (d.mode === 'move') {
-      // The shape under the pointer snaps to the grid; the others chosen with it go the same way.
-      const dx = snap(x - d.off[0]) - d.orig.x;
-      const dy = snap(y - d.off[1]) - d.orig.y;
+      // The shapes in hand go together, by whole grid steps. (A join goes where its shapes go; its free end is moved.)
+      const [dx, dy] = [snap(x - d.from[0]), snap(y - d.from[1])];
       const moving = new Set(this.chosen.includes(d.idx) ? this.chosen : [d.idx]);
-      this.live = this.view.shapes.map((s, i) => (moving.has(i) && !isLink(s.k) ? { ...s, x: s.x + dx, y: s.y + dy } : s));
+      this.live = dx || dy ? this.view.shapes.map((s, i) => (moving.has(i) ? shifted(s, dx, dy) : s)) : null;
     } else if (d.mode === 'marquee') {
       this.drag = { ...d, to: [x, y] };
       if (Math.hypot(x - d.from[0], y - d.from[1]) >= 4) this.picked = [...new Set([...d.base, ...shapesWithin(this.view.shapes, d.from[0], d.from[1], x, y)])];
@@ -576,33 +586,34 @@ export class ToDrawEditor extends DocElement<DrawView> {
       const s = d.orig;
       // A turned shape is resized in its own frame: the pointer turned back about its centre first.
       const [px, py] = s.rot ? turnPoint(x, y, s.x + s.w / 2, s.y + s.h / 2, -s.rot) : [x, y];
-      let w = snap(px) - s.x;
-      let h = snap(py) - s.y;
-      if (s.k !== 'l' && s.k !== 'a') {
-        w = Math.max(GRID, w);
-        h = Math.max(GRID, h);
-      }
+      const [w, h] = [Math.max(GRID, snap(px) - s.x), Math.max(GRID, snap(py) - s.y)];
       this.live = this.view.shapes.map((sh, i) => (i === d.idx ? { ...sh, w, h } : sh));
+    } else if (d.mode === 'end') {
+      // One end of a line: onto a shape it attaches, elsewhere it is let go there.
+      const all = this.view.shapes;
+      const ends = endsOf(d.orig);
+      const other = ends[1 - d.end];
+      const o = typeof other === 'number' ? all[other] : null;
+      const at = e.ctrlKey || e.metaKey ? -1 : shapeAt(all, [x, y], o ? [o.x + o.w / 2, o.y + o.h / 2] : (other as Place));
+      ends[d.end] = at >= 0 ? at : [snap(x), snap(y)];
+      this.live = all.map((s, i) => (i === d.idx ? withEnds(s, ends) : s));
     }
   }
 
-  private onUp(e: PointerEvent) {
+  private onUp() {
     if (this.pinching) return;
     const d = this.drag;
     this.drag = null;
     if (!d) return;
     if (d.mode === 'free') return this.stroke(simplify(d.pts));
     if (d.mode === 'marquee') return;
-    if (d.mode === 'link') {
-      const over = (document.elementFromPoint(e.clientX, e.clientY) as Element | null)?.closest('[data-idx]')?.getAttribute('data-idx');
-      if (over) this.join(d.from, parseInt(over, 10));
-      return;
-    }
     if (d.mode === 'draw') {
       let s = d.shape;
+      // Join wants a shape at either end; let go elsewhere, it makes nothing.
+      if (this.tool === 'k' && endsOf(s).some(Array.isArray)) return;
       // A tap without a drag drops a default-sized shape.
-      if (Math.abs(s.w) < GRID && Math.abs(s.h) < GRID) s = sized(s);
-      if (s.k !== 'l' && s.k !== 'a') s = { ...s, x: Math.min(s.x, W - s.w), y: Math.min(s.y, H - s.h) };
+      if (!isLink(s.k) && Math.abs(s.w) < GRID && Math.abs(s.h) < GRID) s = sized(s);
+      if (!isLine(s.k)) s = { ...s, x: Math.min(s.x, W - s.w), y: Math.min(s.y, H - s.h) };
       this.add(s);
       // (Here, in the pointer's own handler, so a phone lets the focus go to the words and brings up its keyboard.)
       if (s.k === 't') this.openWords();
@@ -616,6 +627,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
       if (r) this.change(patchShape(this.doc, d.idx, { w: r.w, h: r.h }), [d.idx]);
       return;
     }
+    if (d.mode === 'end') return this.change(patchShape(this.doc, d.idx, live?.[d.idx] ?? {}), [d.idx]);
     if (d.mode === 'turn') {
       const r = live?.[d.idx];
       if (r && (r.rot ?? 0) !== (d.orig.rot ?? 0)) this.change(patchShape(this.doc, d.idx, { rot: r.rot ?? 0 }), [d.idx]);
@@ -623,7 +635,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     }
     const patches: [number, Partial<Shape>][] = (live ?? []).flatMap((s, i): [number, Partial<Shape>][] => {
       const was = this.view.shapes[i];
-      return was && (s.x !== was.x || s.y !== was.y) ? [[i, { x: s.x, y: s.y }]] : [];
+      return was && s !== was ? [[i, s]] : [];
     });
     if (patches.length) this.change(patchShapes(this.doc, patches));
     // (Here, in the pointer's own handler, so a phone lets the focus go to the words and brings up its keyboard.)
@@ -638,6 +650,8 @@ export class ToDrawEditor extends DocElement<DrawView> {
     if (e.defaultPrevented || !at.classList?.contains('draw-wrap')) return;
     if (this.view.grid) return void runKey(e, PIXEL_KEYS, this);
     const mod = e.metaKey || e.ctrlKey;
+    // A character typed with one shape in hand is its words'. They take the key itself, as the focus is in them before it types.
+    if (typesOn(e) && this.tool === 'select' && this.chosen.length === 1 && this.selected?.k !== 'i' && !this.readOnly) return this.openWords(this.sel, true);
     const lower = e.key.toLowerCase();
     const clip = mod && !e.altKey && !e.shiftKey ? ({ c: 'copy', x: 'cut', v: 'paste' } as const)[lower as 'c' | 'x' | 'v'] : undefined;
     if (clip && !this.pen.length && (this.chosen.length || clip === 'paste')) {
@@ -656,7 +670,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
   };
   /** Escape, one step out per press: a join begun, then the chosen shapes, then the tool back to Select; false with nothing to step out of. */
   stepOut(): boolean {
-    if (this.drag?.mode === 'link') this.drag = null;
+    if (this.drag?.mode === 'draw') this.drag = null;
     else if (this.joinFrom >= 0) this.joinFrom = -1;
     else if (this.chosen.length) this.sel = -1;
     else if (this.tool !== 'select') {
@@ -740,11 +754,11 @@ export class ToDrawEditor extends DocElement<DrawView> {
     return new DOMRect(r.left + (x - 4) * k, r.top + (y - 4) * k, (x1 - x + 10) * k, (y1 - y + 10) * k);
   }
   /**
-   * The shape's words in the editor over it, focused and all selected, synchronously: called from the tap's,
+   * The shape's words in the editor over it, focused and all selected (or, `add`, the caret after them), synchronously: called from the tap's,
    * the key's or the button's own handler, so iOS lets the focus in and raises the keyboard. An icon shape
    * opens the icon picker instead.
    */
-  openWords(i = this.sel) {
+  openWords(i = this.sel, add = false) {
     const s = this.view.shapes[i];
     const el = this.wordsEl;
     if (!s || !el || this.view.grid) return;
@@ -761,7 +775,8 @@ export class ToDrawEditor extends DocElement<DrawView> {
     this.placeWords();
     // The focus now, in this handler (a phone's keyboard comes up only so); the selection once the words are drawn.
     el.tx?.focus({ preventScroll: true });
-    el.sel = { anchor: { block: 0, offset: 0 }, focus: { block: 0, offset: runLength(this.wordsBlocks[0].k === 'p' ? this.wordsBlocks[0].runs : []) } };
+    const end = runLength(this.wordsBlocks[0].k === 'p' ? this.wordsBlocks[0].runs : []);
+    el.sel = { anchor: { block: 0, offset: add ? end : 0 }, focus: { block: 0, offset: end } };
   }
   /**
    * The editor put exactly over the shape's words: the same font at the size the canvas shows it, centred in
@@ -1021,14 +1036,14 @@ export class ToDrawEditor extends DocElement<DrawView> {
     if (this.tool !== 'select') return t('draw-drag-on-canvas-to-draw');
     if (this.editing >= 0) return t('draw-type-words-enter-is-done');
     if (this.chosen.length > 1) return t('draw-drag-to-move-them-together');
-    if (this.selected) return t('draw-drag-to-move-corner-handle');
+    if (this.selected) return isLine(this.selected.k) ? t('draw-drag-end-onto-shape') : t('draw-drag-to-move-corner-handle');
     return t('draw-tap-shape-to-select-it');
   }
 
   render() {
     const v = this.view;
     return html`${this.readOnly ? nothing : v.grid ? this.renderPixelBar() : this.renderBar()}
-      <p class="draw-hint to-hint">${this.hint()}</p>
+      ${hintLine(this.hint(), 'draw-hint')}
       ${v.grid ? this.renderPixels() : this.renderCanvas()}
       <to-context class="draw-context" .label=${t('draw-shape-in-hand')} .items=${this.contextItems()}></to-context>
       ${this.renderAlt()}`;
@@ -1059,7 +1074,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const c = this.chosen;
     const marks = c.map((i) => {
       const s = this.shapes[i];
-      if (isLink(s.k)) {
+      if (isLine(s.k)) {
         const ends = linkEnds(s, this.shapes);
         return ends
           ? svg`<line x1=${ends[0]} y1=${ends[1]} x2=${ends[2]} y2=${ends[3]} stroke="var(--to-accent)" stroke-width="6" stroke-linecap="round" opacity="0.35" pointer-events="none" />`
@@ -1070,27 +1085,42 @@ export class ToDrawEditor extends DocElement<DrawView> {
       return svg`<rect x=${x - 3} y=${y - 3} width=${w + 6} height=${h + 6} transform=${turnOf(s) || nothing} fill="none" stroke="var(--to-accent)" stroke-dasharray="4 3" pointer-events="none" />`;
     });
     const s = c.length === 1 ? this.shapes[c[0]] : null;
-    if (!s || isLink(s.k)) return marks;
-    // The handle is at the shape's end: its far corner, or where its line stops. A shape that turns has a round handle above its top's middle.
-    const [hx, hy] = [s.x + s.w, s.y + s.h];
+    if (!s) return marks;
     const hit = coarse() ? 44 / this.scale() : 0;
-    const turns = canTurn(s.k);
+    const handle = (
+      x: number,
+      y: number,
+      size = hit,
+      end?: number,
+    ) => svg`${size > 12 ? svg`<rect class="handle handle-hit" data-end=${end ?? nothing} x=${x - size / 2} y=${y - size / 2} width=${size} height=${size} fill="transparent" />` : nothing}
+      <rect class="handle" data-end=${end ?? nothing} x=${x - 6} y=${y - 6} width="12" height="12" fill="var(--to-surface)" stroke="var(--to-accent)" stroke-width="2" />`;
+    if (isLine(s.k)) {
+      // A line has a handle at each end, their reach no more than half of it, so its middle still moves it.
+      const e = linkEnds(s, this.shapes);
+      const reach = e ? Math.min(hit, Math.hypot(e[2] - e[0], e[3] - e[1]) / 2) : 0;
+      return e ? svg`${marks}${handle(e[0], e[1], reach, 0)}${handle(e[2], e[3], reach, 1)}` : marks;
+    }
+    // The handle is at the shape's far corner; the round one above its top's middle turns it.
     const [rx, ry] = [s.x + s.w / 2, s.y - 22];
-    return svg`${marks}<g transform=${turnOf(s) || nothing}>${hit > 12 ? svg`<rect class="handle handle-hit" x=${hx - hit / 2} y=${hy - hit / 2} width=${hit} height=${hit} fill="transparent" />` : nothing}
-      <rect class="handle" x=${hx - 6} y=${hy - 6} width="12" height="12" fill="var(--to-surface)" stroke="var(--to-accent)" stroke-width="2" />
-      ${
-        turns
-          ? svg`<g class="rotor" role="presentation"><line x1=${rx} y1=${s.y - 3} x2=${rx} y2=${ry + 6} stroke="var(--to-accent)" stroke-width="1.5" pointer-events="none" />
+    return svg`${marks}<g transform=${turnOf(s) || nothing}>${handle(s.x + s.w, s.y + s.h)}
+      <g class="rotor" role="presentation"><line x1=${rx} y1=${s.y - 3} x2=${rx} y2=${ry + 6} stroke="var(--to-accent)" stroke-width="1.5" pointer-events="none" />
           ${hit > 12 ? svg`<circle class="rotor-hit" cx=${rx} cy=${ry} r=${hit / 2} fill="transparent" />` : nothing}
-          <circle cx=${rx} cy=${ry} r="6" fill="var(--to-surface)" stroke="var(--to-accent)" stroke-width="2" /></g>`
-          : nothing
-      }</g>`;
+          <circle cx=${rx} cy=${ry} r="6" fill="var(--to-surface)" stroke="var(--to-accent)" stroke-width="2" /></g></g>`;
+  }
+  /** The shapes the line being drawn (or the end being dragged) is attached to, ringed while the pointer is down. */
+  private renderTargets() {
+    const d = this.drag;
+    const s = d?.mode === 'draw' ? d.shape : d?.mode === 'end' ? this.shapes[d.idx] : null;
+    if (!s || !isLink(s.k)) return nothing;
+    return endsOf(s).map((e) => {
+      const at = typeof e === 'number' ? this.shapes[e] : undefined;
+      return at ? svg`<rect class="draw-target" x=${at.x - 3} y=${at.y - 3} width=${at.w + 6} height=${at.h + 6} rx="4" transform=${turnOf(at) || nothing} />` : nothing;
+    });
   }
 
   private renderCanvas() {
     const v = this.view;
     const d = this.drag;
-    const from = d?.mode === 'link' ? this.shapes[d.from] : null;
     const tile = v.tile;
     return html`<div class="draw-wrap" data-spatial tabindex="0" role="application" aria-label=${t('draw-drawing-canvas-v-selects-r')} @wheel=${(e: WheelEvent) => {
       // Ctrl (or a pinch on a trackpad) and the wheel zoom; the wheel alone scrolls as usual.
@@ -1098,7 +1128,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
       e.preventDefault();
       this.zoomBy(-Math.sign(e.deltaY) * 0.25);
     }}>
-      <div class="draw-stage" style="width:${this.zoom * 100}%">
+      <div class="draw-stage" style="--zoom:${this.zoom}">
       <svg class="draw-canvas ${this.tool === 'select' ? '' : 'tool'} ${d ? 'held' : ''} ${this.zoom <= 1 ? 'fit' : ''}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label=${v.alt || describeDrawing(v.shapes) || t('draw-empty-drawing')}
         @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onUp}
         @dblclick=${() => (this.pen.length ? this.closePen() : this.editing < 0 && this.chosen.length === 1 && this.openWords())}>
@@ -1118,8 +1148,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
         ${this.shapes.map((sh, i) => this.renderShape(sh, i))}
         ${d?.mode === 'draw' ? this.renderShape(d.shape, -1, true) : nothing}
         ${d?.mode === 'free' ? svg`<polyline points=${d.pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="var(--to-accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>` : nothing}
-        ${d?.mode === 'link' && from ? svg`<line x1=${from.x + from.w / 2} y1=${from.y + from.h / 2} x2=${d.to[0]} y2=${d.to[1]} stroke="var(--to-accent)" stroke-width="2" stroke-dasharray="5 4" pointer-events="none" />` : nothing}
-        ${this.renderSelection()}
+        ${this.renderSelection()} ${this.renderTargets()}
         ${
           d?.mode === 'marquee' && Math.hypot(d.to[0] - d.from[0], d.to[1] - d.from[1]) >= 4
             ? svg`<rect class="draw-marquee" x=${Math.min(d.from[0], d.to[0])} y=${Math.min(d.from[1], d.to[1])} width=${Math.abs(d.to[0] - d.from[0])} height=${Math.abs(d.to[1] - d.from[1])} fill="var(--to-accent)" fill-opacity="0.08" stroke="var(--to-accent)" stroke-dasharray="5 4" pointer-events="none" />`

@@ -210,3 +210,8 @@ export interface DateNavOpts {
  */
 export const dateNav = (o: DateNavOpts): TemplateResult =>
   html`<span class="to-datenav" role="group" aria-label=${o.label}>${tool({ label: o.prev, icon: ChevronLeft, does: o.onPrev })}<span class="to-datenav-label" aria-live="polite">${o.label}</span>${tool({ label: o.next, icon: ChevronRight, does: o.onNext })}${o.onToday ? btn({ label: t('common-today'), cls: 'to-datenav-today', does: o.onToday }) : nothing}</span>`;
+
+const SENTENCES = new Intl.Segmenter(undefined, { granularity: 'sentence' });
+/** The hint under a bar. A sentence that does not fit is left out whole, never cut (kit.css `.to-hint-line`). */
+export const hintLine = (text: string, cls: string): TemplateResult =>
+  html`<p class="to-hint to-hint-line ${cls}" aria-live="polite">${[...SENTENCES.segment(text)].map((s) => html`<span>${s.segment}</span>`)}</p>`;

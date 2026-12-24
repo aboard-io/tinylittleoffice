@@ -216,7 +216,8 @@ the lines as curves y = f(x).
 **draw** (Drawing Tool): a table `Kind | X | Y | W | H | Style | Label`, in units of 8px.
 
 - Kinds: `r o e d h p c n t i l a v w k j`. A join (`k` arrow, `j` line) has the row numbers of its two shapes in X and Y.
-  `Points` and `Rot` columns appear when needed. Head: `alt:`.
+  One of them may be -1: that end is free, at the point given by W and H. `Points` and `Rot` columns appear when needed.
+  Head: `alt:`.
 - Pixel art is `grid: 16` in the head and one paragraph of letters, a line a row: `a` to `h` are the inks and `.` is
   clear. `tile:` in the head makes it a background.
 

@@ -4,6 +4,9 @@
    the site's own page and chrome page.css's. */
 @layer responsive {
   @media (max-width: 760px) {
+    .to-hint-line {
+      --lines: 3;
+    }
     :root {
       --to-gutter-k: 0.75;
     }

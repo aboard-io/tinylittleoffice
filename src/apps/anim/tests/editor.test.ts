@@ -691,3 +691,72 @@ test('a motion shown read-only is shown in Draw mode as well: Draw inside it is 
   expect(draw.hasAttribute('readonly')).toBe(false);
   expect(draw.querySelector('to-bar')).not.toBeNull();
 });
+
+test('the first drag makes a motion: at the start, a shape with no keys yet is keyed at the end, from where it was drawn; back at the start a drag keys the start; play from the end starts again', async () => {
+  const { el, last } = await editor(SHAPES);
+  await tap(el, 96, 320);
+  const end = String(el.view.frames - 1);
+  expect(el.querySelector('.anim-hint')!.textContent).toBe(`Drag it to where it goes at ${((el.view.frames - 1) / el.view.fps).toFixed(1)} s.`);
+  // A tap moves neither the shape nor the time.
+  expect([scrub(el), last()]).toEqual(['0', undefined]);
+  await drag(el, 96, 320, [296, 120]);
+  expect(scrub(el)).toBe(end);
+  expect(keysTable(last())).toBe(`Shape | Keys\n--- | ---\n1 | 0,0,0,0,1,0; ${end},200,-200,0,1,0\n`);
+  // Play from the end runs from the start.
+  key(el, ' ');
+  await until(() => el.playing && el.clock > 0 && el.clock < el.view.frames - 1);
+  key(el, ' ');
+  await press(el, 'Home');
+  await drag(el, 96, 320, [104, 320]);
+  expect(scrub(el)).toBe('0');
+  expect(keysTable(last())).toContain(`\n1 | 0,8,0,0,1,0; ${end},200,-200,0,1,0\n`);
+  await undo(el);
+  await undo(el);
+  expect(last()).toBe(SHAPES);
+});
+
+test('the arrows, the size and the sliders make a motion the same way, a run of presses one undo step; the depth and K are for the moment in hand', async () => {
+  const { el, last } = await editor(SHAPES);
+  await tap(el, 96, 320);
+  const end = el.view.frames - 1;
+  await press(el, 'ArrowRight');
+  await press(el, 'ArrowRight');
+  expect(keysTable(last())).toContain(`\n1 | 0,0,0,0,1,0; ${end},16,0,0,1,0\n`);
+  await undo(el);
+  expect(last()).toBe(SHAPES);
+  for (const [field, want] of [
+    ['r', `0,0,0,0,1,0; ${end},0,0,0,1,90`],
+    ['z', '0,0,0,50,1,0'],
+  ]) {
+    await press(el, 'Home');
+    const slider = el.querySelector<HTMLInputElement>(`.anim-${field} input`)!;
+    slider.value = field === 'z' ? '50' : '90';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+    await quiet(el);
+    expect(keysTable(last())).toContain(`\n1 | ${want}\n`);
+    await undo(el);
+  }
+  await press(el, 'Home');
+  await press(el, 'k');
+  expect(keysTable(last())).toContain('\n1 | 0,0,0,0,1,0\n');
+});
+
+test('a finger that holds a shape keeps it: the browser is told not to pan, which would take the drag away; on the empty stage it may', async () => {
+  const { el } = await editor(LIFT);
+  const svg = stage(el);
+  const pans = () => {
+    const e = new TouchEvent('touchmove', { bubbles: true, cancelable: true });
+    svg.dispatchEvent(e);
+    return !e.defaultPrevented;
+  };
+  const down = (x: number, y: number) => {
+    const at = { ...screen(svg, x, y), button: 0, buttons: 1, pointerId: 1, pointerType: 'touch', bubbles: true, isPrimary: true };
+    document.elementFromPoint(at.clientX, at.clientY)!.dispatchEvent(new PointerEvent('pointerdown', at));
+  };
+  down(500, 100);
+  expect(pans()).toBe(true);
+  down(96, 320);
+  expect(pans()).toBe(false);
+  svg.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+  expect(pans()).toBe(true);
+});

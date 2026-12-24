@@ -28,8 +28,8 @@
 import { html, nothing, svg, type PropertyDeclarations } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { apply, applyAll, family, normalRuns, parse, runLength, sliceRuns, write, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
-import { cmdBar, cmdMenu } from '../../kit/ui/bar.ts';
-import { contextOf, runKey } from '../../kit/core/commands.ts';
+import { cmdBar, cmdMenu, hintLine } from '../../kit/ui/bar.ts';
+import { contextOf, runKey, typesOn } from '../../kit/core/commands.ts';
 import COMMANDS, { PICTURE, WORDS } from './commands.ts';
 import { GENERATOR, docToHtml, pasteFrom, clipOfItems, pasted } from '../../kit/text/clipboard.ts';
 import { type ContextEntry, type ToContext } from '../../kit/ui/context.ts';
@@ -38,7 +38,7 @@ import { t } from '../../kit/core/i18n.ts';
 import { currentHash } from '../../kit/core/route.ts';
 import type { TextOps, ToText } from '../../kit/text/text.ts';
 import { caret, insertRuns } from '../../kit/text/textops.ts';
-import { isLink, wordsOver } from '../draw/model.ts';
+import { isLine, isLink, wordsOver } from '../draw/model.ts';
 import { arrowDefs, fitLabel, shapeSvg, type Theme } from '../draw/view.ts';
 import { KIND_ICON, kindHint, kindName, newWords, thingName } from './kinds.ts';
 import {
@@ -245,6 +245,7 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
       frame: () => this.wrap,
       picture: () => this.querySelector('svg.dg-pic'),
       zoom: () => this.shown(),
+      held: () => !!this.drag,
       start: () => {
         // A second finger: the drag the first began is let go, and the tap it would end in is not one.
         this.onCancel();
@@ -285,13 +286,16 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     if (this.target) this.placeWords();
     this.syncContext();
   }
-  /** The things to do to the thing open sit under its words while a thing is in hand. */
+  /** The foot of the picture's frame: the things to do to a thing sit under it, off the picture. */
+  private foot = (): DOMRect | null => {
+    const r = this.wrap?.getBoundingClientRect();
+    return r ? new DOMRect(r.left, r.bottom, r.width, 0) : null;
+  };
   private syncContext() {
     const ctx = this.ctx;
-    const el = this.wordsEl;
     if (!ctx) return;
-    if (this.target && el && !el.hidden) {
-      if (!ctx.isOpen) ctx.show(el);
+    if (this.target && !this.wordsEl?.hidden) {
+      if (!ctx.isOpen) ctx.show(this.foot);
       else ctx.refresh();
     } else ctx.hide();
   }
@@ -379,7 +383,8 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     el.hidden = false;
     this.placeWords();
     el.tx?.focus({ preventScroll: true });
-    const [from, to] = sel ?? [0, runLength(found.runs)];
+    const end = runLength(found.runs);
+    const [from, to] = sel?.map((n) => Math.min(n, end)) ?? [0, end];
     el.sel = { anchor: { block: 0, offset: from }, focus: { block: 0, offset: to } };
   }
   /**
@@ -992,6 +997,8 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
       });
       return;
     }
+    // A character typed on a thing goes after its words, which take the key as the focus is in them before it types.
+    if (hit && this.joining === null && typesOn(e)) return this.open(hit, [Infinity, Infinity]);
     this.here = g && hit ? hit : null;
     try {
       runKey(e, PICTURE, this);
@@ -1160,7 +1167,7 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     // hold them, nothing doubles, and its icon stays drawn, a new one at once (Paul, 2026-10-18).
     const body = unsafeSVG(shapeSvg(s, all, THEME, !!hit || !!s.flow));
     // The ghost: drawn faint, a tap (or Enter) away from being real; the lines that reach it, faint with it.
-    const box = s.k !== 'w' && s.k !== 'v' && s.k !== 't';
+    const box = !isLine(s.k) && s.k !== 'w' && s.k !== 'v' && s.k !== 't';
     if (s.ghost && box) return svg`<g class="dg-thing ghost" data-i=${i} tabindex="0" role="button" aria-label=${s.text}>${body}</g>`;
     if (s.ghost) return svg`<g class="ghost">${body}</g>`;
     // A swimlane's own line: tapped, a connection to give words to.
@@ -1190,7 +1197,7 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
             'diagram.kind': () => cmdMenu(own('kind'), this, COMMANDS, '', { words: true, caret: true, icon: KIND_ICON[kind] }),
           })}${this.undoTools()}</to-bar>`
     }
-      ${this.readOnly ? nothing : html`<p class="dg-hint to-hint" aria-live="polite">${hint}</p>`}
+      ${this.readOnly ? nothing : hintLine(hint, 'dg-hint')}
       <div class="dg-wrap ${this.joining !== null ? 'joining' : ''}" data-spatial tabindex="-1" @click=${this.onClick} @keydown=${this.onKey} @wheel=${this.onWheel} @scroll=${this.onScroll}>
         <svg class="dg-pic" viewBox="0 0 ${d.w} ${d.h}" style=${kind === 'lanes' ? `${width};--dg-pin:${this.pin}px` : width} xmlns="http://www.w3.org/2000/svg" role="group" aria-label=${kindName(kind)}
           @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onCancel}>

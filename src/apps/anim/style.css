@@ -89,13 +89,9 @@
     stroke-dasharray: none;
     vector-effect: non-scaling-stroke;
   }
-  /* Draw mode: Draw's hint wraps rather than being cut (two lines at most on a phone), and its canvas leaves the room
-     for that and for the row. */
-  .anim-draw .draw-hint {
-    white-space: normal;
-  }
-  .anim-draw .draw-wrap[data-spatial] {
-    height: calc(var(--to-col-h) - 7.25rem - var(--anim-row-h));
+  /* Draw mode: Draw's canvas leaves room for the row. */
+  to-draw-editor.anim-draw {
+    --draw-foot: var(--anim-row-h);
   }
 
   .anim-props {

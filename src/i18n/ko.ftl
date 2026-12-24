@@ -1594,6 +1594,8 @@ draw-xl = XL
 
 # en: aba6eb7da15924b741fdff98ff19be9915cd84f1
 draw-drag-to-move-corner-handle = 끌면 이동합니다. 모서리 핸들은 크기 조절, 둥근 핸들은 회전입니다. Enter나 두 번 탭으로 텍스트를 편집합니다.
+# en: 58ec6777e5bfd129cd3cab4ead047518d5ea8a5f
+draw-drag-end-onto-shape = 끝점을 도형으로 끌면 연결됩니다.
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = 그리기 캔버스. V는 선택, R, E, D, L, A, T는 그리기, 화살표는 조금씩 이동, [와 ]는 회전, Enter는 텍스트 편집, Delete는 삭제입니다.
 # en: 4421c5912fa5d727f23883b0a69028e195e3717b

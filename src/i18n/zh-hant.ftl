@@ -1627,6 +1627,8 @@ draw-xl = XL
 
 # en: aba6eb7da15924b741fdff98ff19be9915cd84f1
 draw-drag-to-move-corner-handle = 拖曳移動。角落的控點調整大小，圓形控點旋轉。按 Enter 或點兩下編輯文字。
+# en: 58ec6777e5bfd129cd3cab4ead047518d5ea8a5f
+draw-drag-end-onto-shape = 把一端拖曳到圖形上即可連接。
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = 繪圖畫布。V 選取；R、E、D、L、A、T 繪製；方向鍵微移；[ 和 ] 旋轉；Enter 編輯文字；Delete 移除。
 # en: 4421c5912fa5d727f23883b0a69028e195e3717b

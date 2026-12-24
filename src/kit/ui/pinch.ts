@@ -164,6 +164,8 @@ export interface ZoomHandlers {
   picture(): Element | null;
   /** The zoom as shown now. */
   zoom(): number;
+  /** One finger holds a thing of the picture: the browser does not pan under it. (Chromium passes over `touch-action` on what is inside an <svg>.) */
+  held?(): boolean;
   /** The second finger is down: whatever the first began is let go. */
   start?(): void;
   /** The zoom drawn while the fingers are down, unrounded (the canvas holds it to its range); resolves once drawn. */
@@ -231,10 +233,10 @@ export function pinchZoom(host: HTMLElement, h: ZoomHandlers): () => void {
       keep(was);
     },
   });
-  // Two fingers in the frame are the canvas's: the browser neither pans nor zooms under them.
+  // Two fingers in the frame are the canvas's, and so is one that holds a thing: the browser neither pans nor zooms under them.
   const hold = (e: TouchEvent) => {
     const w = h.frame();
-    if (e.touches.length > 1 && e.cancelable && w?.contains(e.target as Node)) e.preventDefault();
+    if ((e.touches.length > 1 || h.held?.()) && e.cancelable && w?.contains(e.target as Node)) e.preventDefault();
   };
   host.addEventListener('touchmove', hold, { passive: false });
   return () => {
