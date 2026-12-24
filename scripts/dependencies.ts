@@ -1,16 +1,13 @@
 /**
- * docs/dependencies.md, written from package.json and the lockfile: every dependency at its exact version,
- * its license (its own package.json in node_modules, else the lockfile's), the native web API it beat and
- * why (scripts/dependencies.json, one hand-written line each, required: a dependency without one fails the
- * script), and the bytes it adds to the site. Then what the runtime dependencies bring with them.
+ * Writes docs/dependencies.md from package.json, the lockfile and scripts/dependencies.json, which gives each
+ * dependency's reason. A dependency without a reason fails the script.
  *
- *   node scripts/dependencies.ts            write docs/dependencies.md, keeping the sizes it already holds
+ *   node scripts/dependencies.ts            write the page, keeping the sizes it holds
  *   node scripts/dependencies.ts --sizes    build the site first and measure what each package adds (slow)
- *   node scripts/dependencies.ts --check    write nothing; fail if docs/dependencies.md is not current
+ *   node scripts/dependencies.ts --check    write nothing; fail if the page is stale
  *
- * A size is measured from the build itself: each JavaScript chunk's minified bytes, shared among the
- * modules in it by the length each module rendered, and summed by the package a module came from. The
- * sizes move with every change to the code, so the check leaves them be and holds everything else.
+ * A chunk's minified bytes are shared among its modules by the length each rendered, then summed by package. Sizes
+ * change with the code, so the check ignores them.
  */
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -22,9 +19,8 @@ const root = resolve(import.meta.dirname, '..');
 const DOC = resolve(root, 'docs/dependencies.md');
 
 /**
- * The type, IBM Plex (src/styles/fonts.css): the woff2 files in public/fonts/, each family from IBM's own release on
- * npm at the version named, copied as released, under the SIL Open Font License 1.1 (public/fonts/LICENSE.txt). They
- * are files the site serves, not packages the build reads; test/fonts.test.ts holds this list to the folder and the CSS.
+ * The woff2 files in public/fonts/, by family, with the version of IBM's npm release each was copied from. The site
+ * serves these files; the build does not read the packages. test/fonts.test.ts checks this list against the folder and the CSS.
  */
 export const FONTS: { family: string; from: string; version: string; for: string; files: string[] }[] = [
   {
@@ -128,9 +124,9 @@ function dependenciesDoc(sizes: Record<string, string> = existsSync(DOC) ? sizes
   const runtime = Object.keys(pkg.dependencies ?? {}).sort();
   const dev = Object.keys(pkg.devDependencies ?? {}).sort();
   const missing = [...runtime, ...dev].filter((n) => !why[n]?.trim());
-  if (missing.length) throw new Error(`scripts/dependencies.json has no line for ${missing.join(', ')}: name the native API each one beat, and why.`);
+  if (missing.length) throw new Error(`scripts/dependencies.json has no line for ${missing.join(', ')}: say what each one does that the browser does not.`);
   const extra = Object.keys(why).filter((n) => !runtime.includes(n) && !dev.includes(n));
-  if (extra.length) throw new Error(`scripts/dependencies.json names ${extra.join(', ')}, which package.json does not: take the line out.`);
+  if (extra.length) throw new Error(`scripts/dependencies.json names ${extra.join(', ')}, which package.json does not: remove the line.`);
 
   const entry = (name: string) => {
     const key = locate(lock, name);
@@ -180,22 +176,20 @@ function dependenciesDoc(sizes: Record<string, string> = existsSync(DOC) ? sizes
 
   return `# Dependencies
 
-Every package Tiny Little Office depends on, at the exact version the lockfile holds, with its license, the
-native web API it beat and why, and what it adds to the site. The standing rule (Paul, 2026-10-09): the
-browser first; a dependency names what it beat. This page is written by \`npm run docs:deps\`
-(\`scripts/dependencies.ts\`) from package.json, package-lock.json and the reasons in
-\`scripts/dependencies.json\`; a test fails when it is out of date, and the script fails for a dependency
-with no reason.
+Every package Tiny Little Office depends on, with its exact version, its license, why the browser's own APIs are not
+enough, and what it adds to the site. Use a browser API where one does the job. A new dependency needs a reason in
+\`scripts/dependencies.json\`.
 
-"Adds" is the minified JavaScript the build carries for that package and what it brings, in all its chunks
-(its own share in brackets where the two differ); all of it is in the one app file a visit fetches once (the map
-runs only in the Trip Planner, mathjs only in the Calculator). It is measured by
-\`npm run docs:deps -- --sizes\`, which builds the site, and moves a little with every build. Nothing is
-vendored: every byte of code comes from npm through the committed lockfile; the type's files are IBM's, below.
+\`npm run docs:deps\` writes this page from package.json, package-lock.json and those reasons. A test fails when it is
+stale.
+
+"Adds" is the minified JavaScript in the build for that package and the packages it brings, with its own share in
+brackets where that differs. \`npm run docs:deps -- --sizes\` measures it by building the site. All code comes from npm
+through the committed lockfile, and none is copied into the repository.
 
 ## Built into the site
 
-| Package | Version | License | The native API it beat, and why | Adds |
+| Package | Version | License | What it does, and why not the browser | Adds |
 | --- | --- | --- | --- | --- |
 ${runtime.map((n) => row(n, adds(n))).join('\n')}
 
@@ -207,15 +201,13 @@ ${inner.join('\n')}
 
 ## Type
 
-The type is IBM Plex, and the site serves it itself: no font comes from another host (the policy's \`font-src\` is
-\`'self'\`). The files are IBM's own release, copied as released into \`public/fonts/\` with the license beside them
-(\`public/fonts/LICENSE.txt\`, the SIL Open Font License 1.1, OFL-1.1), listed in \`scripts/dependencies.ts\`
-(\`FONTS\`) and declared in \`src/styles/fonts.css\`, each face behind its \`unicode-range\` so a page loads only the
-faces its words need. The browser has fonts of its own, but each system's differs in width, so the same words would
-fit a slot on one and not on another; Plex is one type everywhere, and the type the box measures in. Hebrew and
-Yiddish are drawn in Plex Sans Hebrew; the Serif and Mono looks have no Hebrew face from IBM, so their Hebrew is the
-device's, as their Arabic is. Bengali, Korean, Japanese and Chinese are drawn in the device's own type, and Urdu in
-its Nastaliq.
+The type is IBM Plex. The site serves the files itself (\`font-src 'self'\`), copied as released into \`public/fonts/\`
+with their license (\`public/fonts/LICENSE.txt\`, the SIL Open Font License 1.1). \`src/styles/fonts.css\` declares
+each face with a \`unicode-range\`, so a page loads only the faces its words need.
+
+System fonts differ in width, so the same words would fit a slot on one device and not on another. Plex is the same
+everywhere, and it is what the box measures in. Plex has no Hebrew or Arabic in its Serif and Mono, so those looks use
+the device's. Bengali, Korean, Japanese, Chinese and Urdu use the device's type.
 
 | Family | From | Version | License | For | Files |
 | --- | --- | --- | --- | --- | --- |
@@ -223,20 +215,17 @@ ${FONTS.map((f) => `| ${f.family} | \`${f.from}\` | ${f.version} | OFL-1.1 | ${f
 
 ## Data, not packages
 
-The icon picker's Emoji set (\`src/kit/draw/emoji-data.ts\`: every base emoji's character, name, keywords and
-group) is data, not code: the browser lists no emoji by name, and the characters themselves are drawn by the
-system's own font. It is written by \`npm run emoji\` (\`scripts/emoji.ts\`) from Unicode's
-[emoji-test.txt](${EMOJI_SOURCES.test}) (which emoji are fully qualified, and their groups) and CLDR's English
-[annotations](${EMOJI_SOURCES.annotations}) and [derived annotations](${EMOJI_SOURCES.derived}) (names and
-keywords), at those pinned versions, under the Unicode license (Unicode-3.0), and checked in. It loads only with
-the picker; neither source is a dependency.
+\`src/kit/draw/emoji-data.ts\` lists every base emoji's character, name, keywords and group for the icon picker. The
+browser has no such list. The system's own font draws the characters. \`npm run emoji\` (\`scripts/emoji.ts\`) writes the
+file from Unicode's [emoji-test.txt](${EMOJI_SOURCES.test}) and CLDR's English
+[annotations](${EMOJI_SOURCES.annotations}) and [derived annotations](${EMOJI_SOURCES.derived}), at those pinned
+versions, under the Unicode license (Unicode-3.0).
 
 ## For building and testing
 
-None of these reaches the site; they build it, check it and deploy it. With what they bring, the lockfile
-holds ${devAll} packages for development.
+None of these reaches the site. With what they bring, the lockfile holds ${devAll} packages for development.
 
-| Package | Version | License | The native API it beat, and why | Adds |
+| Package | Version | License | What it does, and why not the browser | Adds |
 | --- | --- | --- | --- | --- |
 ${dev.map((n) => row(n, 'not shipped')).join('\n')}
 `;

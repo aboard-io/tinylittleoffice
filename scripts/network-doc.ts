@@ -1,11 +1,10 @@
 /**
- * docs/network.md and public/network.html (the site's /network), written from src/kit/core/network.ts: every
- * request the site can make, when, what it carries and what stops it. The words around the list are
- * here, as prose the script carries; the list is the registry's, so the page cannot drift from the code.
- * The page is plain HTML: no script, the site's colors inline, dark when the device is.
+ * Writes docs/network.md and public/network.html (the site's /network) from src/kit/core/network.ts: every request
+ * the site can make, when, what it carries and what stops it. The words around the list are PROSE, below. The page is
+ * plain HTML with no script.
  *
  *   node scripts/network-doc.ts           write both
- *   node scripts/network-doc.ts --check   write nothing; fail if either is not what the registry says
+ *   node scripts/network-doc.ts --check   write nothing; fail if either is stale
  */
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,75 +18,49 @@ const allowedBy = (r: Reach) => (r.csp ? r.csp.map((d) => `\`${CSP[d]}\``).join(
 
 const PROSE = `# What leaves your browser
 
-Tiny Little Office keeps a document in its link. Opening one asks the site for its own files and nothing
-else. This page lists every other request the site can make: when it happens, what it carries, and what
-stops it. The Content-Security-Policy in \`public/_headers\` allows these places and no others, so a request
-not on this list is refused by the browser itself.
+Tiny Little Office keeps a document in its link. Opening one asks the site for its own files. This page lists every
+request the site can make: when it happens, what it carries, and what stops it. The Content-Security-Policy in
+\`public/_headers\` allows only the hosts listed here, so the browser refuses any other.
 
 ## Every request the site can make
 
 {{requests}}
 
-A document fetches nothing from any other site but a trip's map (OpenFreeMap's, in the Trip Planner and under a trip
-drawn anywhere else), by the Map switch. A link in it is
-words that go somewhere when the reader follows them; nothing else in a document is drawn from another site's
-address. A picture a host keeps (an \`image\` fence naming the host's reference, src/doc/image.ts) is drawn on the site
-as a card with its words, since the site keeps no bytes and its host has no pictures: nothing is fetched for it. A
-page of a host that keeps pictures fetches them from that host's own address, which that page's own
-Content-Security-Policy allows; the site's policy stays as it is.
+A document fetches nothing from another site except a trip's map. A picture kept by a host (an \`image\` fence,
+src/doc/image.ts) is drawn on the site as a card with its words, and nothing is fetched. A page built on the library
+fetches such a picture from its own host, if that page's own policy allows it.
 
-## Why each of these is asked directly
+## More about each
 
-- **The map.** A trip's map comes from OpenFreeMap (its style, its vector tiles, its sprites and its fonts;
-  MapLibre draws them here, fetched with the first map, never part of the app file; OpenFreeMap is made for this,
-  with no key and no limit, and asks for no referrer): the Trip Planner's while it is on the screen, and a trip
-  drawn on a slide, a page, an outline's item, a card or in an export as a picture, drawn here once a visit at the
-  zoom that fits its places, from only the tiles its box needs, and written into a file made of it (a card, a PDF,
-  a PNG, a PowerPoint). Place search only when a search is tapped. The home page's pictures of the templates are
-  drawn without a map, so a visitor who has not opened a trip tells no one anything, and Map in the Trip Planner's
-  bar, turned off, turns the map off everywhere. It is asked directly, by the browser with its own name; nothing
-  keeps it but the browser's own cache. The site sends no referrer. Until 2026-11-27 a trip drawn elsewhere was on
-  OpenStreetMap's own tile servers, which are not for an app's use; nothing asks them now.
-- **Short links.** Only when a short link is made or opened; the service holds
-  ciphertext it cannot read, whose key is in the short link's fragment, which browsers never send
-  (backends/tinier/tinier.ts).
-- **A preview.** Only when a person shares with a network from Share with "Show a preview of the first page" on:
-  a picture of the first page, the title and the first words go to the site's own \`/card\`, and the link
-  shared carries the card's id in its path (\`/c/<id>\`, before the "#"): the one page the site's Worker serves, the
-  app's page with the card's tags, which the shell moves to the app's own address as it opens. The card is kept
-  readable for a month, then forgotten (backends/cards/cards.ts); the document and its link are never sent.
-- **Sharing to a service.** Share's Bluesky, Mastodon, X and LinkedIn open that service's own compose box in
-  a new tab, with the title and the link in it: no script of theirs runs here. The link is the document, so
-  whoever reads the post can read it. "Any https address" there is the Mastodon server the person names.
-- **Fonts and icons.** Self-hosted, from the site itself: the type is IBM Plex (\`public/fonts/\`), each face
-  fetched when a page's words need it, and the policy's \`font-src\` is \`'self'\` alone; the icons and the emoji
-  are in the site's own app file.
-- **Offline.** With Save in browser on, the site's service worker (\`/sw.js\`, from \`src/sw.ts\`) keeps the
-  site's own files on the device: the home page and one for each app, the app file, its stylesheet, the manifest
-  and icons and the Latin faces when it is installed, and each file a page fetches afterwards (an app's templates,
-  a language, a face). It asks only the site, and only for its files; a page is asked of the network first, so a
-  visit online is never stale. It never keeps a document (the document is after the "#", which never reaches it)
-  nor a shared link's \`/c/<id>\` page. Turning Save in browser off unregisters it and deletes everything it kept; while
-  it is off nothing registers.
-- **Links.** A link in a document that leaves the site opens only after the reader is shown where it goes
-  and says Go (kit/ui/link-guard.ts), in a new tab with no referrer.
+- **The map.** OpenFreeMap needs no key and sets no limit. MapLibre draws the map in the browser. It is a file of the
+  site's own, fetched with the first map. The Trip Planner asks for the map while it is on the screen. A trip drawn on
+  a slide, a page, an outline's item, a card or an export becomes a picture, made once a visit from only the tiles it
+  needs. That picture is written into the file made from it (a card, a PDF, a PNG, a PowerPoint).
+- **Short links.** The service holds ciphertext it cannot read. The key is in the short link's fragment, which browsers
+  never send (backends/tinier/tinier.ts).
+- **A preview.** The shared link carries the card's id in its path (\`/c/<id>\`, before the "#"). That page is the app's
+  page with the card's tags. The card is deleted after a month (backends/cards/cards.ts).
+- **Sharing to a service.** Share's Bluesky, Mastodon, X and LinkedIn open that service's own compose box in a new tab.
+  No script of theirs runs here. The link is the document, so whoever reads the post can read the document.
+- **Fonts and icons.** The site serves them itself. The policy's \`font-src\` is \`'self'\`.
+- **Offline.** The service worker (\`src/sw.ts\`) asks only the site, and only for its files. When it is installed it
+  keeps the home page, a page for each app, the app file, its stylesheet, the manifest, the icons and the Latin fonts.
+  Later it keeps each file a page fetches. It asks the network for a page first, so a visit online is never stale. It
+  never keeps a document, or a shared link's \`/c/<id>\` page.
+- **Links.** A link in a document that leaves the site opens only after the reader sees where it goes and chooses Go
+  (kit/ui/link-guard.ts). It opens in a new tab with no referrer.
 
-## Nothing else
+## Telemetry
 
-No analytics, no error reporting, no fonts or scripts from a CDN, no tag manager, no fetch the person did
-not cause. \`test/network.test.ts\` reads the source (\`src/\` and the services in \`backends/\`) and fails
-on any host that is not on this page, and on any analytics, error-reporting, font-CDN or tag-manager host
-anywhere in the site.
+There is none: no analytics, no error reporting, no fonts or scripts from a CDN and no tag manager.
+\`test/network.test.ts\` reads the source and fails on any such host.
 
 ## How this page is kept true
 
-It is written from \`src/kit/core/network.ts\`, the one list of every host, by \`scripts/network-doc.ts\`
-(\`npm run docs:network\`, which \`npm run build\` runs first); a test fails when the committed page is not
-what the list says. Every module that asks the web takes its host from that list, so a new host cannot be
-reached without appearing here. The policy's \`connect-src\` and \`img-src\` are written from the same list
-(scripts/headers.ts), and \`test/csp.test.ts\` holds each host to the directive the list names and nothing
-else; the policy has no \`frame-src\` or \`media-src\` of its own, so no frame, film or sound comes from
-another site.
+\`scripts/network-doc.ts\` (\`npm run docs:network\`) writes it from \`src/kit/core/network.ts\`. Every module that asks the
+web takes its host from that list. \`test/network.test.ts\` fails when the source names a host that is not on the list,
+or when this page is stale. \`scripts/headers.ts\` writes the policy's \`connect-src\` and \`img-src\` from the same list,
+and \`test/csp.test.ts\` checks them.
 `;
 
 /* ---------- Markdown ---------- */
@@ -149,7 +122,7 @@ function proseHtml(): string {
     .join('\n');
 }
 
-/** The site's type, IBM Plex, from its own files (src/styles/fonts.css has every face; this page needs three). */
+/** The three faces this page needs, from the site's own files. */
 const FACES = [
   ['IBM Plex Sans', 'IBMPlexSans-Regular', 400],
   ['IBM Plex Sans', 'IBMPlexSans-SemiBold', 600],
@@ -198,7 +171,7 @@ ${STYLE}
 <main>
 <p class="home"><a href="./">Tiny Little Office</a></p>
 ${proseHtml()}
-<p class="note">Written from <code>src/kit/core/network.ts</code>; the same page is <code>docs/network.md</code> in the repository.</p>
+<p class="note">Written from <code>src/kit/core/network.ts</code>. The same page is <code>docs/network.md</code> in the repository.</p>
 </main>
 </body>
 </html>

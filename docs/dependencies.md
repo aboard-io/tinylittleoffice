@@ -1,29 +1,27 @@
 # Dependencies
 
-Every package Tiny Little Office depends on, at the exact version the lockfile holds, with its license, the
-native web API it beat and why, and what it adds to the site. The standing rule (Paul, 2026-10-09): the
-browser first; a dependency names what it beat. This page is written by `npm run docs:deps`
-(`scripts/dependencies.ts`) from package.json, package-lock.json and the reasons in
-`scripts/dependencies.json`; a test fails when it is out of date, and the script fails for a dependency
-with no reason.
+Every package Tiny Little Office depends on, with its exact version, its license, why the browser's own APIs are not
+enough, and what it adds to the site. Use a browser API where one does the job. A new dependency needs a reason in
+`scripts/dependencies.json`.
 
-"Adds" is the minified JavaScript the build carries for that package and what it brings, in all its chunks
-(its own share in brackets where the two differ); all of it is in the one app file a visit fetches once (the map
-runs only in the Trip Planner, mathjs only in the Calculator). It is measured by
-`npm run docs:deps -- --sizes`, which builds the site, and moves a little with every build. Nothing is
-vendored: every byte of code comes from npm through the committed lockfile; the type's files are IBM's, below.
+`npm run docs:deps` writes this page from package.json, package-lock.json and those reasons. A test fails when it is
+stale.
+
+"Adds" is the minified JavaScript in the build for that package and the packages it brings, with its own share in
+brackets where that differs. `npm run docs:deps -- --sizes` measures it by building the site. All code comes from npm
+through the committed lockfile, and none is copied into the repository.
 
 ## Built into the site
 
-| Package | Version | License | The native API it beat, and why | Adds |
+| Package | Version | License | What it does, and why not the browser | Adds |
 | --- | --- | --- | --- | --- |
-| `@fluent/bundle` | 0.19.1 | Apache-2.0 | Every string a person sees (src/kit/core/i18n.ts reads src/i18n/<code>.ftl; Paul, 2026-10-15: "Use Fluent"). Intl picks a plural form (PluralRules), writes a number (NumberFormat) and names a language (DisplayNames), and Fluent uses each of them for that; what the browser does not have is a message format: stable ids, a translator's file with comments, and a plural or any other choice written by the translator in the language's own categories, which a hand-rolled syntax had done until then. Part of the one app file. | none (its own: not measured) |
-| `d3-sankey` | 0.12.3 | BSD-3-Clause | Sankey charts (src/kit/draw/chart.ts). SVG draws the picture, but no browser API lays out a flow: placing the nodes in columns and relaxing the links so they cross least is the library's whole job. | 10.8 KB (its own: 6.8 KB) |
-| `fflate` | 0.8.3 | MIT | The link codec and every zip (src/kit/core/codec.ts, src/kit/file/zip.ts). CompressionStream has no preset dictionary, which makes short documents 20 to 35 percent smaller, is asynchronous, and writes a gzip stream, not a zip archive (.docx, .xlsx, .pptx). | 16.1 KB |
-| `lit` | 3.3.3 | BSD-3-Clause | Every element's drawing (the kit and the editors). Custom elements are native; lit adds the drawing of a template again with only its changed parts, which the browser does not do, and reactive properties that ask for it. | 18.1 KB (its own: none) |
-| `lucide` | 1.79.0 | ISC | The icons (src/kit/draw/icons.ts). The browser has no icon set and emoji draw differently on every system; Lucide is SVG paths, each a module, and the whole set is in the app file, so a document may name any icon, online or off. | 461.5 KB |
-| `maplibre-gl` | 6.19.0 | BSD-3-Clause | A trip's map, the Trip Planner's (src/apps/trip/editor.ts) and as a picture under a trip drawn anywhere else (src/apps/trip/picture.ts), drawn from OpenFreeMap's vector tiles. The browser has no map: laying out and drawing vector tiles in WebGL, panning and pinch-zooming them, with markers and a route, is the library's whole job. A file of its own in the build, with its worker and its stylesheet, fetched with the first map and never part of the app file (Paul, 2026-10-15: "hot-load it for that path"). | 900.3 KB |
-| `mathjs` | 15.3.0 | Apache-2.0 | The Calculator's units, big numbers and algebra (src/apps/calc/math.ts). The browser's only expression reader is eval, which the page's policy forbids, and Intl formats units without converting them. A custom build, run only by the Calculator. | 469.0 KB (its own: 381.9 KB) |
+| `@fluent/bundle` | 0.19.1 | Apache-2.0 | Every string a person sees (src/kit/core/i18n.ts reads src/i18n/<code>.ftl). Intl picks a plural form, writes a number and names a language, and Fluent uses it for those. The browser has no message format: stable ids, a file with comments for translators, and plurals written in each language's own categories. | none (its own: not measured) |
+| `d3-sankey` | 0.12.3 | BSD-3-Clause | Sankey charts (src/kit/draw/chart.ts). SVG draws the picture, but no browser API places the nodes in columns so the links cross least. | 10.8 KB (its own: 6.8 KB) |
+| `fflate` | 0.8.3 | MIT | The link codec and every zip (src/kit/core/codec.ts, src/kit/file/zip.ts). CompressionStream takes no preset dictionary, which makes short documents 20 to 35 percent smaller. It is also asynchronous, and it does not write zip archives (.docx, .xlsx, .pptx). | 16.1 KB |
+| `lit` | 3.3.3 | BSD-3-Clause | Draws every element (the kit and the editors). Custom elements are native, but the browser does not redraw only the changed parts of a template. | 18.1 KB (its own: none) |
+| `lucide` | 1.79.0 | ISC | The icons (src/kit/draw/icons.ts). The browser has no icon set, and emoji look different on every system. The whole set is in the app file, so a document can name any icon, online or off. | 461.5 KB |
+| `maplibre-gl` | 6.19.0 | BSD-3-Clause | A trip's map (src/apps/trip/editor.ts, src/apps/trip/picture.ts), drawn from OpenFreeMap's vector tiles. The browser has no map. It is a file of its own in the build, fetched with the first map. | 900.3 KB |
+| `mathjs` | 15.3.0 | Apache-2.0 | The Calculator's units, big numbers and algebra (src/apps/calc/math.ts). The browser's only expression reader is eval, which the page's policy forbids. Intl formats units but does not convert them. A custom build, run only by the Calculator. | 469.0 KB (its own: 381.9 KB) |
 
 ## What those bring with them
 
@@ -75,15 +73,13 @@ vendored: every byte of code comes from npm through the committed lockfile; the 
 
 ## Type
 
-The type is IBM Plex, and the site serves it itself: no font comes from another host (the policy's `font-src` is
-`'self'`). The files are IBM's own release, copied as released into `public/fonts/` with the license beside them
-(`public/fonts/LICENSE.txt`, the SIL Open Font License 1.1, OFL-1.1), listed in `scripts/dependencies.ts`
-(`FONTS`) and declared in `src/styles/fonts.css`, each face behind its `unicode-range` so a page loads only the
-faces its words need. The browser has fonts of its own, but each system's differs in width, so the same words would
-fit a slot on one and not on another; Plex is one type everywhere, and the type the box measures in. Hebrew and
-Yiddish are drawn in Plex Sans Hebrew; the Serif and Mono looks have no Hebrew face from IBM, so their Hebrew is the
-device's, as their Arabic is. Bengali, Korean, Japanese and Chinese are drawn in the device's own type, and Urdu in
-its Nastaliq.
+The type is IBM Plex. The site serves the files itself (`font-src 'self'`), copied as released into `public/fonts/`
+with their license (`public/fonts/LICENSE.txt`, the SIL Open Font License 1.1). `src/styles/fonts.css` declares
+each face with a `unicode-range`, so a page loads only the faces its words need.
+
+System fonts differ in width, so the same words would fit a slot on one device and not on another. Plex is the same
+everywhere, and it is what the box measures in. Plex has no Hebrew or Arabic in its Serif and Mono, so those looks use
+the device's. Bengali, Korean, Japanese, Chinese and Urdu use the device's type.
 
 | Family | From | Version | License | For | Files |
 | --- | --- | --- | --- | --- | --- |
@@ -96,33 +92,30 @@ its Nastaliq.
 
 ## Data, not packages
 
-The icon picker's Emoji set (`src/kit/draw/emoji-data.ts`: every base emoji's character, name, keywords and
-group) is data, not code: the browser lists no emoji by name, and the characters themselves are drawn by the
-system's own font. It is written by `npm run emoji` (`scripts/emoji.ts`) from Unicode's
-[emoji-test.txt](https://unicode.org/Public/17.0.0/emoji/emoji-test.txt) (which emoji are fully qualified, and their groups) and CLDR's English
-[annotations](https://cdn.jsdelivr.net/npm/cldr-annotations-full@48.2.0/annotations/en/annotations.json) and [derived annotations](https://cdn.jsdelivr.net/npm/cldr-annotations-derived-full@48.2.0/annotationsDerived/en/annotations.json) (names and
-keywords), at those pinned versions, under the Unicode license (Unicode-3.0), and checked in. It loads only with
-the picker; neither source is a dependency.
+`src/kit/draw/emoji-data.ts` lists every base emoji's character, name, keywords and group for the icon picker. The
+browser has no such list. The system's own font draws the characters. `npm run emoji` (`scripts/emoji.ts`) writes the
+file from Unicode's [emoji-test.txt](https://unicode.org/Public/17.0.0/emoji/emoji-test.txt) and CLDR's English
+[annotations](https://cdn.jsdelivr.net/npm/cldr-annotations-full@48.2.0/annotations/en/annotations.json) and [derived annotations](https://cdn.jsdelivr.net/npm/cldr-annotations-derived-full@48.2.0/annotationsDerived/en/annotations.json), at those pinned
+versions, under the Unicode license (Unicode-3.0).
 
 ## For building and testing
 
-None of these reaches the site; they build it, check it and deploy it. With what they bring, the lockfile
-holds 306 packages for development.
+None of these reaches the site. With what they bring, the lockfile holds 306 packages for development.
 
-| Package | Version | License | The native API it beat, and why | Adds |
+| Package | Version | License | What it does, and why not the browser | Adds |
 | --- | --- | --- | --- | --- |
-| `@axe-core/playwright` | 4.13.0 | MPL-2.0 | The accessibility checks in e2e/a11y.spec.ts. Chromium exposes its accessibility tree but no rules to judge it by; axe is the rule set. Tests only. | not shipped |
-| `@fluent/syntax` | 0.19.0 | Apache-2.0 | Reads and writes the .ftl files with their comments for the checks and the scripts (scripts/ftl.ts, scripts/i18n-extract.ts): the group a message is in, `# same`, `# draft from`. @fluent/bundle's own parser drops comments, and the browser has none for Fluent. Not built into the site. | not shipped |
-| `@playwright/test` | 1.64.0 | Apache-2.0 | The end-to-end runner (e2e/). node:test has no browser; WebDriver BiDi is a protocol, not a runner, and WebKit at phone size is what an iPhone gets. Tests only. | not shipped |
-| `@storybook/web-components-vite` | 10.6.2 | MIT | Storybook's renderer for custom elements (the kit's are Lit's, no React) on Vite, the build the repository has: stories return a template or an element, and the elements are the kit's own. Not built into the site. | not shipped |
+| `@axe-core/playwright` | 4.13.0 | MPL-2.0 | The accessibility checks in e2e/a11y.spec.ts. Chromium exposes its accessibility tree but has no rules to check it with. Tests only. | not shipped |
+| `@fluent/syntax` | 0.19.0 | Apache-2.0 | Reads and writes the .ftl files with their comments (scripts/ftl.ts, scripts/i18n-extract.ts), which carry the groups, `# same` and `# draft from`. @fluent/bundle's parser drops comments. Not built into the site. | not shipped |
+| `@playwright/test` | 1.64.0 | Apache-2.0 | The end-to-end runner (e2e/). node:test has no browser, and WebDriver BiDi is a protocol without a runner. It also runs WebKit at phone size, as on an iPhone. Tests only. | not shipped |
+| `@storybook/web-components-vite` | 10.6.2 | MIT | Storybook's renderer for custom elements, on Vite. Not built into the site. | not shipped |
 | `@types/d3-sankey` | 0.12.5 | MIT | Types for d3-sankey, which ships none. Not built into the site. | not shipped |
 | `@types/node` | 26.6.4 | MIT | Types for the scripts and tests that run under node. Not built into the site. | not shipped |
-| `@vitest/browser-playwright` | 5.0.5 | MIT | Lets Vitest run the DOM tests in a real Chromium through Playwright (test/browser/, src/apps/*/tests/). A simulated DOM would pass what a browser fails. Tests only. | not shipped |
-| `fast-check` | 4.10.2 | MIT | The properties fuzzed from TLO's grammar (test/doc/tlo-grammar.ts, test/doc/properties.test.ts): generators of documents, texts and operations, and shrinking a failure to its smallest case; and the random walks over the chrome (test/browser/walks.test.ts, its model-based testing: fc.commands and asyncModelRun). The native alternative is nothing: no browser or node API generates or shrinks test cases. Tests only. | not shipped |
+| `@vitest/browser-playwright` | 5.0.5 | MIT | Runs the DOM tests in a real Chromium through Playwright (test/browser/, src/apps/*/tests/). A simulated DOM passes things a browser fails. Tests only. | not shipped |
+| `fast-check` | 4.10.2 | MIT | Property tests from TLO's grammar (test/doc/tlo-grammar.ts, test/doc/properties.test.ts) and random walks over the chrome (test/browser/walks.test.ts). It generates cases and shrinks a failure to its smallest. No browser or node API does either. Tests only. | not shipped |
 | `playwright` | 1.64.0 | Apache-2.0 | The browsers themselves (Chromium, WebKit) for the browser tests and e2e, pinned to @playwright/test's version. Tests only. | not shipped |
-| `prettier` | 3.9.10 | MIT | The one style of the code (npm run format writes it, npm run lint checks it: .prettierrc is single quotes, lines to 200, templates left as written). Node has no formatter, and a style held by hand drifted with every builder. Not built into the site. | not shipped |
-| `storybook` | 10.6.2 | MIT | The Storybook of the kit and the editors (npm run storybook, .storybook/, stories/): every element and every app's editor alone on a page, as a host holds them. The browser can show an element on a page of its own, but not a catalog of them with controls, a theme toggle and each story's events; Storybook is that catalog. Its own Vite config, never the site's. Not built into the site. | not shipped |
-| `typescript` | 7.0.2 | Apache-2.0 | The type check (npm run lint), and its scanner reads the source for the lints of the code (test/lints.ts: the words in templates, the module graph). Node strips types natively and runs the scripts as written, but checks none of them, and has no tokenizer for TypeScript. Not built into the site. | not shipped |
-| `vite` | 8.4.4 | MIT | The build. Browsers load ES modules unbundled, but a page per app, one app file and the templates and languages beside it under hashed names a browser may keep forever, the service worker's list, minified code and the CSP's script hashes are a build's work. The service worker itself (src/sw.ts) is the browser's own Service Worker and Cache Storage, with no library. Not built into the site. | not shipped |
-| `vitest` | 5.0.5 | MIT | The unit and browser tests. node:test runs the unit tests' shape but not in a browser; one runner for both layers keeps one way to write a test. Not built into the site. | not shipped |
-| `wrangler` | 4.157.0 | MIT OR Apache-2.0 | Deploys the two Workers and runs them locally (npm run deploy, tinier:dev). Cloudflare's REST API could, by hand; wrangler is Cloudflare's own tool for it. Not built into the site. | not shipped |
+| `prettier` | 3.9.10 | MIT | Formats the code (npm run format writes, npm run lint checks). Node has no formatter. Not built into the site. | not shipped |
+| `storybook` | 10.6.2 | MIT | A catalog of the kit's elements and the editors, each alone on a page with controls and a theme toggle (npm run storybook, .storybook/, stories/). The browser has no such catalog. It has its own Vite config. Not built into the site. | not shipped |
+| `typescript` | 7.0.2 | Apache-2.0 | The type check, and the scanner the code's lints read the source with (test/lints.ts). Node strips types and runs the scripts as written, but does not check them, and has no tokenizer for TypeScript. Not built into the site. | not shipped |
+| `vite` | 8.4.4 | MIT | The build. Browsers load ES modules unbundled, but they do not minify code, hash file names so they can be cached for good, list the service worker's files or hash the scripts for the policy. Not built into the site. | not shipped |
+| `vitest` | 5.0.5 | MIT | The unit and browser tests. node:test does not run in a browser, and one runner means one way to write a test. Not built into the site. | not shipped |
+| `wrangler` | 4.157.0 | MIT OR Apache-2.0 | Cloudflare's own tool to deploy the three Workers and run them locally (npm run deploy, tinier:dev). The alternative is its REST API by hand. Not built into the site. | not shipped |
