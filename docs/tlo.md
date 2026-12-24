@@ -1,67 +1,73 @@
 # TLO: the document format
 
-Every Tiny Little Office document is one text, written in TLO: Markdown, with a few additions. The link holds
-this text, compressed (`#/b2/<app>/<payload>`, `b` while version 2 is a beta; `#/v1/…` links are read as ever); a `.tlo` file is this text. A language model writes it the way it
-writes any Markdown, and this page is its reference. A person never types it: every label, link, card and field
-is a form or direct manipulation, and the code writes the text (Paul, 2026-10-09: "I should never, ever, ever edit Markdown as a human. Only as an LLM agent.").
+Every Tiny Little Office document is one text in TLO, which is Markdown with a few additions. A link holds this text,
+compressed (`#/b2/<app>/<payload>` while version 2 is a beta; `#/v1/…` links still open). A `.tlo` file is this text. A
+language model writes TLO as it writes any Markdown, and this page is its reference. A person never needs to type it: the
+editors write it.
 
-There is one reader and one writer for every app, the kernel's (`src/doc/tlo.ts`, `parse` and `write`; the model
-is `src/doc/model.ts`, described in `src/doc/README.md` and `docs/kernel.md`). An app is a view of the kernel's
-document; it never parses text of its own.
+One reader and one writer serve every app: `parse` and `write` in `src/doc/tlo.ts`. `src/doc/README.md` and
+`docs/kernel.md` describe the code.
 
 ## The rules every app keeps
 
-1. **The text is stable.** For every canonical text `x`, `write(parse(x)) === x`, byte for byte. The gate is
-   `test/doc/corpus.test.ts`, over every template.
-2. **Markdown's own forms first.** Headings, paragraphs, lists, task lists, tables, quotes and rules mean what
-   Markdown means by them. An addition only where Markdown has nothing.
-3. **Records go in tables.** Many things of one shape (stops, shapes, invoice lines, products) are the rows of a
-   table; the header row names the columns and gives the type where it matters: `Price:money`.
-4. **Settings go in the head.** Anything the document has once (a title, a currency, a time zone, a chart, units,
-   a theme) is a `key: value` line in the head.
-5. **Read leniently, write canonically.** Markdown as a person or a model loosely writes it is read (other bullet
-   marks, a table with outer pipes, `Price: money`, Markdown's reference footnotes); the writer writes one form.
-6. **Words are inline Markdown.** `**bold**`, `*italic*`, `++underline++`, `~~strike~~`, `==highlight==`, `` `code` `` (its words verbatim, in a monospace face),
-   `:icon-name:`, `[words](address)` and `^[a footnote]`; `\` escapes. The writer escapes as little as reads back.
-   An emoji's shortcode as chat writes it (`:raising_hand:`, `:tada:`, `:thumbs_up:`: src/doc/shortcodes.ts, none of
-   them an icon's name) is read as the emoji itself, words like any other, and written as the emoji; a `:name:` that
-   names neither an icon nor an emoji stays words, and the lint names it (kind `icon`).
-   Words that would read as syntax are written so they read back as the same words, whatever runs sit beside them
-   (a pasted `**`, `:smile:`, `[a](b)` or `^[` stays words): first with only `\\` doubled, and where that would read
-   differently, with every mark escaped: `\*`, `\_`, `` \` ``, `\\`, an `=`, `+` or `~` doubled or at either end
-   of the words, a `[` that a link's `](` follows or that nothing closes, a `^` before a `[` or at the end, the `:`
-   that opens `:name:`, and `\<u>`. A line that opens like a block (`# `, `- `, `1. `, `> `, `|`, `~ `, a fence, a
-   rule, `![`, `{`) gets a `\` in front, on every line of a paragraph and of an item; words that are only
-   `{#id}`-like keep that backslash; a heading's words that end in `#` are written `\#`, so they are not its
-   closing hashes.
-   Every space a person typed is kept: a space at a line's end (or start) is written `\ ` (the last trailing one
-   and the first leading one; the spaces between are kept by being between), in a paragraph, a heading, an item,
-   a quote's end and a table cell, and a line of a block with nothing on it (a line break at a paragraph's end, or
-   two in a row) is a line of one `\`. A reader trims a line's ends up to an escaped space and never past it.
-   A mark holds no space at its ends, as in Markdown: `**a** b`, never `**a **` (which is words); the space is
-   kept, outside the mark. A space between marked words may be marked with them (`**a b**`).
+1. **The text is stable.** For every canonical text `x`, `write(parse(x)) === x`, byte for byte. `test/doc/corpus.test.ts`
+   checks it.
+2. **Markdown's own forms first.** Headings, paragraphs, lists, task lists, tables, quotes and rules mean what they mean
+   in Markdown.
+3. **Records go in tables.** Many things of one shape (stops, shapes, invoice lines) are the rows of a table. The header
+   row names the columns and gives a type where it matters: `Price:money`.
+4. **Settings go in the head.** Anything the document has once (a title, a currency, a theme) is a `key: value` line in
+   the head.
+5. **Read leniently, write canonically.** Loose Markdown is read: other bullet marks, tables with outer pipes,
+   `Price: money`, reference footnotes. The writer writes one form.
+6. **Words are inline Markdown**, described next.
+
+## Words are inline Markdown
+
+| Written | Is |
+| --- | --- |
+| `**bold**`, `*italic*`, `++underline++`, `~~strike~~`, `==highlight==` | a mark |
+| `` `code` `` | code, its words verbatim |
+| `:icon-name:` | an icon |
+| `[words](address)` | a link |
+| `^[a footnote]` | a footnote |
+| `\` | escapes the next character |
+
+- **Emoji.** A chat shortcode (`:raising_hand:`, `:tada:`; src/doc/shortcodes.ts) is read as the emoji and written as the
+  emoji. A `:name:` that is neither an icon nor an emoji stays words, and the lint reports it (kind `icon`).
+- **Escapes.** Words that look like syntax are written so they read back as the same words. The writer escapes as little
+  as it can: first only `\` itself, and every mark only if the words would otherwise read differently. A line that would
+  open a block (`# `, `- `, `1. `, `> `, `|`, `~ `, a fence, a rule, `![`, `{`) gets a `\` in front. So does a `#` at the
+  end of a heading, and words that look like attributes (`{#id}`).
+- **Spaces.** Every space is kept. One at the start or end of a line is written as `\` and a space. An empty line inside a
+  block is a line with one `\`.
+- **Marks and spaces.** A mark has no space at its ends: `**a** b`, not `**a **`, which is plain words. A space between
+  marked words can be marked: `**a b**`.
+- **Addresses.** An address may contain one pair of parentheses (`…/Grand_Concourse_(Bronx)`). A lone one is written
+  `%28` or `%29`.
 
 ## The model
 
-A document is a head and a list of blocks. Eight kinds of block:
+A document is a head and a list of blocks. There are eight kinds:
 
 | Kind | Written | Notes |
 | --- | --- | --- |
 | `h` | `# Words` … `###### Words` | Level 1 to 6. |
-| `p` | a paragraph | A line break inside it is a line of its own in the text. An empty paragraph is `<br>`. |
+| `p` | a paragraph | A line break in the text is a line break in the paragraph. An empty paragraph is `<br>`. |
 | `li` | `- words`, `1. words`, `- [ ] words`, `- [x] words` | Nested by two spaces. |
 | `quote` | `> words` | A note: a speaker's note, a page's aside. |
-| `hr` | `---` | A break: the next slide, page or card. `--- {.rule}` is a horizontal rule, a line that breaks nothing (the Word Processor's). |
-| `table` | `Name | Price:money` / `--- | ---` / rows | Cells are raw strings (formulas start with `=`; an apostrophe before words keeps them words, `'=SUM(1)`, `'007`, as in a spreadsheet). Written without outer pipes. |
-| `fence` | ```` ```<lang> ```` … ```` ``` ```` | `lang` names an app: another document, its whole TLO text. Else text kept as written. |
-| `edge` | `~ A -> B: label` | A connection by the things' words (or `#id`): `->`, `<-`, `<->`, `--`. |
+| `hr` | `---` | A break: the next slide, page or card. `--- {.rule}` is a horizontal rule, which breaks nothing (the Word Processor's). |
+| `table` | `Name | Price:money` / `--- | ---` / rows | Cells are raw strings. A formula starts with `=`. An apostrophe keeps a cell as words (`'=SUM(1)`, `'007`). Written without outer pipes. |
+| `fence` | ```` ```<lang> ```` … ```` ``` ```` | When `lang` names an app, the body is another document's whole TLO text. Otherwise it is text kept as written. |
+| `edge` | `~ A -> B: label` | Connects two things by their words or `#id`: `->`, `<-`, `<->`, `--`. |
 
-Any block may end with attributes: `{#id .class key=value}` (classes before values). A link is words, wherever
-it is: a web address alone on a line, or a link alone on a line, `[The title](https://…)`, is a paragraph like
-any other, and Markdown's picture line, `![alt](address)`, reads as the words `!` and a link whose words are
-the alt (Paul, 2026-10-11: no picture from the web, ever, and no embeds). Nothing in a document is fetched from another site.
-A picture a host keeps, where the host keeps bytes (Paul, 2026-10-19), is a fence named `image`: its words and size
-after the language, its body the host's own reference, never a web address or the bytes as a data URL:
+Any block may end with attributes: `{#id .class key=value}`, classes before values.
+
+Nothing in a document is fetched from another site, except a trip's map. A web address or link alone on a line is a
+paragraph. Markdown's picture line, `![alt](address)`, reads as the word `!` and a link.
+
+A page built on the library may keep pictures itself. Such a picture is a fence named `image`. Its body is the host's own
+reference, never a web address or a data URL:
 
 ````
 ```image {alt="The table of records on the stoop" w=640 h=480}
@@ -69,20 +75,17 @@ asset:7f3a9c
 ```
 ````
 
-A page that keeps no pictures, the site above all, draws it as a card saying the picture is not kept here, with its
-words, and fetches nothing; a page that keeps them draws it from its own address (docs/library.md, Images, where the
-host keeps them). An attribute beyond `alt`, `w` and `h` (`class=thumb`) is the host's, kept as written.
-An address may hold one pair of brackets, as Wikipedia's do (`…/Grand_Concourse_(Bronx)`); a lone bracket is
-written `%28` or `%29`.
+The site keeps no pictures, so it draws a card with the words and fetches nothing. A page that keeps them draws the
+picture from its own address (docs/library.md, "Images, where the host keeps them"). Other attributes (`class=thumb`)
+belong to the host and are kept as written.
 
 ### Column types
 
-`text`, `number`, `money`, `percent`, `date`, `time`, `check`, `url`, `rich` (inline Markdown, written by the
-code), `long`, `icon`, `name` (each cell names the cell to its right, for formulas), `option` (one of the words
-the column holds).
-A money column may name its currency in parentheses, a symbol of up to three characters or an ISO 4217 code:
-`Price:money(€)`, `Price:money(EUR)` (a code is shown as the reader's browser writes it); one that names none
-is in the head's `currency:` where the app has one (the Word Processor), else in dollars.
+`text`, `number`, `money`, `percent`, `date`, `time`, `check`, `url`, `rich` (inline Markdown), `long`, `icon`, `name`
+(each cell names the cell to its right, for formulas), `option` (one of the words already in the column).
+
+A money column may name its currency, as a symbol of up to three characters or an ISO 4217 code: `Price:money(€)`,
+`Price:money(EUR)`. Without one, the Word Processor uses the head's `currency:`, and otherwise it is dollars.
 
 ### The head
 
@@ -92,32 +95,35 @@ title: The document's name
 ---
 ```
 
-The shell's keys are `title`, `by` and `created` (and `app` in a `.tlo` file). A table's `lock:` and
-`chart:` ride on the head for a sheet and on the table's attributes anywhere else.
+The keys every app uses are `title`, `by` and `created`, and `app` in a `.tlo` file. A sheet's `lock:` and `chart:` are in
+the head. Any other table's are in the table's attributes.
 
 ### Fences the kit knows
 
-- ```` ```sheet ````, ```` ```draw ````, ```` ```trip ```` and every other app id: another document, drawn small
-  by its app where it sits. Under an outline item it says its depth: ```` ```sheet {depth=2} ````.
-- ```` ```qr ```` with nothing in it: the QR code of this document's own link, drawn afresh as the document
-  changes; with an address in it, that address's code (Insert ▾ → QR code of this document).
-- ```` ```locked ```` holding a link's fragment, `#/b2/write/e…` (or v1's `#/v1/write/E…`): a document locked with a password, kept sealed. It is
-  drawn as a locked card (its app and nothing more can be read) until its password is given in an editor.
+- **An app's id** (```` ```sheet ````, ```` ```draw ````, ```` ```trip ````): another document, drawn small where it sits.
+  Under an outline item it gives its depth: ```` ```sheet {depth=2} ````.
+- ```` ```qr ````: a QR code. Empty, it is the code of this document's own link. With an address in it, it is that
+  address's code.
+- ```` ```locked ````: a document locked with a password. The body is its link's fragment, `#/b2/write/e…` (or v1's
+  `#/v1/write/E…`). It is drawn as a card that shows only its app, until its password is given in an editor.
 
 ## The document as JSON
 
-The kernel's document can go in and out as JSON too, for a program or an agent that would rather hand over
-structure than write the text: the same document, a head and a list of blocks, nothing added or renamed. The
-API's `toJson(text)` gives it (and `read(url).json`; `tinyoffice json <link>` on the command line) and
-`fromJson(json)` gives the canonical TLO text back (`tinyoffice link <app> --json doc.json`), so for every
-document `fromJson(toJson(x)) === write(parse(x))`, byte for byte, every space with it. Download → Data (JSON)
-saves it as a `.json` file with `app` in its head, as a `.tlo` has, and one dropped on the page opens again.
+A program can use JSON in place of the text. It holds the same head and list of blocks.
 
-The contract is the JSON Schema (2020-12) at
-[`packages/doc/schema/tlo.schema.json`](../packages/doc/schema/tlo.schema.json), written from the kernel's
-types in `src/doc/model.ts` by `scripts/schema.ts` (`npm run schema`; a test fails when it is stale). Its keys
-come in the order the types name them, `k` first; a head's and an attribute's keys in the document's own order.
-A document that does not fit is refused, naming where: `blocks[0].runs[0].t is missing`.
+| | Text to JSON | JSON to text |
+| --- | --- | --- |
+| The API | `toJson(text)`, `read(url).json` | `fromJson(json)` |
+| The command line | `tinyoffice json <link>` | `tinyoffice link <app> --json doc.json` |
+| The site | Download → Data (JSON) | drop the file on the page |
+
+For every document, `fromJson(toJson(x)) === write(parse(x))`, byte for byte. A downloaded file has `app` in its head, as
+a `.tlo` file does.
+
+The schema is [`packages/doc/schema/tlo.schema.json`](../packages/doc/schema/tlo.schema.json) (JSON Schema 2020-12),
+written from `src/doc/model.ts` by `npm run schema`. Keys come in the order the types name them, `k` first. The head's and
+attributes' keys keep the document's order. A document that does not fit is refused, with the place:
+`blocks[0].runs[0].t is missing`.
 
 ```json
 {
@@ -153,14 +159,15 @@ title: Chores
 
 The examples are canonical: what the code writes.
 
-**write** (Word Processor): rich text. `# Words {.title}` is the title heading; `#`, `##`, `###` headings; lists
-nest by two spaces; `{.center}`, `{.right}`, `{.justify}` align a block; `---` is a page break and `--- {.rule}` a
-horizontal rule. The Markdown download writes a rule as `---`, which opened again is a page break; the `.tlo` file
-keeps the difference. `paper: a4` in the
-head (letter where absent and the reader is in North America); `look: serif|mono|mixed|inverse|book|news` in the
-head sets the type (sans where absent). A table is a table block worked out in place by
-the formula engine. An invoice is a text whose fields are head keys (`from`, `to`, `number`, `date`, `due`,
-`tax`, `currency`, `terms`) and whose lines are a table.
+**write** (Word Processor): rich text.
+
+- `# Words {.title}` is the title. `#`, `##` and `###` are headings. `{.center}`, `{.right}` and `{.justify}` align a
+  block.
+- `---` is a page break and `--- {.rule}` a horizontal rule. The Markdown download writes both as `---`.
+- Head: `paper: a4` (without it, Letter for a reader in North America); `look: serif|mono|mixed|inverse|book|news` for
+  the type (sans without it).
+- Formulas work in any table. An invoice is a text whose fields are head keys (`from`, `to`, `number`, `date`, `due`,
+  `tax`, `currency`, `terms`) and whose lines are a table.
 
 **outline** (Outliner): a nested list, the first level its roots.
 
@@ -173,19 +180,22 @@ the formula engine. An invoice is a text whose fields are head keys (`from`, `to
 ~ Pricing -> Marketing: feeds
 ```
 
-An item joins its parent plainly, or `{.from}`, `{.to}`, `{.both}`, with `label="…"`. A text of headings and
-paragraphs reads as a tree too. An item may be a task (`- [ ]`, `- [x]`), carry a status of the document's own
-set, written once in the head (`statuses: TODO=red, DOING=yellow, DONE=green`, a name and a color each, the last
-the done one, which a task's box follows), `{status=DOING}`, and a due day, `{due=2026-10-20}`. An item folded
-shut, its family hidden, is `{.shut}`; without it an item is open.
+- An item joins its parent with a plain line, or an arrow: `{.from}`, `{.to}`, `{.both}`, with `label="…"`.
+- Headings and paragraphs also read as a tree.
+- An item may be a task (`- [ ]`, `- [x]`), and have a due day (`{due=2026-10-20}`) and a status (`{status=DOING}`). The
+  head names the statuses with their colors, the done one last: `statuses: TODO=red, DOING=yellow, DONE=green`. Marking a
+  task done sets that last status.
+- `{.shut}` hides an item's children.
 
-**deck** (Presentation Builder): a slide between each `---`. `## :icon-name: Headline {.title}` (or `.two`,
-`.icon`); `- ` bullets; a paragraph `|` between the columns of a `.two` slide; `> ` speaker notes; a fence or a
-table is the slide's document; a link in a slide's words, or alone on a line, is a link. Head: `theme: midnight`, `transition: cut`
-(`slide`, `zoom`), `color: red`, `qr: no` (no closing QR slide), and `format: zine` (`booklet`, `brochure`,
-`comic`, `poster`, `badges`) for a printed thing, with `sides: 2` and `pages: 12`.
+**deck** (Presentation Builder): slides separated by `---`.
 
-**sheet** (Spreadsheet): one table. Its rows are rows 1, 2, 3 (`=SUM(B1:B3)`), at most 26 columns (A to Z).
+- `## :icon-name: Headline {.title}` (or `.two`, `.icon`), then `- ` bullets and `> ` speaker notes. A paragraph `|`
+  separates the columns of a `.two` slide. A fence or a table is the slide's document.
+- Head: `theme: midnight`; `transition: cut` (`slide`, `zoom`); `color: red`; `qr: no` for no closing QR slide; and
+  `format: zine` (`booklet`, `brochure`, `comic`, `poster`, `badges`) for a printed thing, with `sides: 2` and
+  `pages: 12`.
+
+**sheet** (Spreadsheet): one table. Its rows are 1, 2, 3 (`=SUM(B1:B3)`), with at most 26 columns (A to Z).
 
 ```
 ---
@@ -197,52 +207,62 @@ Q1 | 120
 Q2 | 180
 ```
 
-`chart:` is `bar`, `line`, `pie` or `sankey` (rows of From | To | Amount); `lock: C1:C6, E7` the cells a reader is
-to leave be.
+`chart:` is `bar`, `line`, `pie` or `sankey` (rows of From | To | Amount). `lock: C1:C6, E7` names the cells a reader
+should not change.
 
-**calc** (Calculator): a tape, one paragraph, an expression a line (`a = 12` names its answer); `mode: graph` in
-the head draws the lines as curves y = f(x).
+**calc** (Calculator): one paragraph, an expression a line. `a = 12` names its answer. `mode: graph` in the head draws
+the lines as curves y = f(x).
 
-**draw** (Drawing Tool): a table `Kind | X | Y | W | H | Style | Label` in 8px grid units; a join (`k` arrow, `j`
-line) holds the row numbers of the two shapes in X and Y; `Points` and `Rot` columns appear while needed. Kinds:
-`r o e d h p c n t i l a v w k j`. Head: `alt:`. Pixel art is `grid: 16` in the head and one paragraph of letters
-(a to h the inks, `.` clear), a line a row; `tile:` in the head is a background.
+**draw** (Drawing Tool): a table `Kind | X | Y | W | H | Style | Label`, in units of 8px.
 
-**anim** (Animator): a drawing, plus a table `Shape | Keys` (the shape's row number; keys
-`frame,dx,dy,depth,size,spin[,effects]` between `; `). Head: `frames`, `fps`, `loop` (`once`, a number, `bounce`).
+- Kinds: `r o e d h p c n t i l a v w k j`. A join (`k` arrow, `j` line) has the row numbers of its two shapes in X and Y.
+  `Points` and `Rot` columns appear when needed. Head: `alt:`.
+- Pixel art is `grid: 16` in the head and one paragraph of letters, a line a row: `a` to `h` are the inks and `.` is
+  clear. `tile:` in the head makes it a background.
 
-**diagram** (Diagram Maker): list items and connections, the head's `kind:` saying how they are drawn:
-`mind` and `family` (a nested list), `org` (`- Name | Role`, a dotted line an edge `~ Ben -- Eve: advises`),
-`lanes` (`- Who: what they do`, a step a line: the steps on the margin in order, the steps indented under one its
-branches, each rejoining at the next step on the margin, unless an edge of its own goes on to a later step; an edge
-back to an earlier step is a loop, and the flow still goes on; any number of lines may come into one step; a line the
-flow draws that an edge draws too is drawn once; a step at the far end of `<->` edges alone, with no branch, is a
-look-up beside the flow; `- Desk:` alone names a lane, the lanes drawn in the order they are first named, a tree made
-from swimlanes keeping that order in its head, `lanes: Desk, Lab`, for when it is swimlanes again; edges join any two
-steps, a step named by its words or by `Who: words` where two have the same),
-`timeline` (`- When: what happened`), `venn` (`- Set: thing, thing`, and `- A & B: thing`), `seating`
-(`- Table: Ann, Bob`; its place cards print eight to a sheet), `net` (edges, and `- name` for a thing on its own).
-An item's line to the one above is written as the Outliner writes it, and a tree (`mind`, `org`, `family`) and
-`lanes` draw it so: `{.from}` an arrow to it, `{.to}` back, `{.both}`, and `{label=Yes}` its words. Where a kind
-draws its things as boxes (the trees, `lanes`, `net`) an item's class gives it Draw's shape: `{.rectangle}`,
-`{.rounded}`, `{.ellipse}`, `{.diamond}`, `{.hexagon}`, `{.parallelogram}`, `{.cylinder}`, `{.note}`; without one,
-`lanes` draws a step where the flow starts or ends round, a step ending in `?` a hexagon, any other a box. A thing's own words never separate: where one of them would read as a separator the
-code writes a backslash before it, `\,` a comma in a thing of a list, `\:` a colon ending a word in a key (or in a
-line with none), `\|` a bar that is not a second line, `\&` an ampersand in a set's name, `\\` a backslash before
-one of them; the backslash is in the item's words, so the text holds it doubled (`- Top table: Smith\\, Jones, Ann`
-is two guests). An unescaped separator still separates. A connection names things by their plain words, and a name
-holding an arrow or `: ` (`~ A -- B -> C`) is read against the things there are, a whole name first.
+**anim** (Animator): a drawing, plus a table `Shape | Keys`. Shape is a row number of the drawing. Keys are
+`frame,dx,dy,depth,size,spin[,effects]`, separated by `; `. Head: `frames`, `fps`, `loop` (`once`, a number, `bounce`).
 
-**cal** (Calendar): an item a span. `- 2027-03-01: Launch`, `- 2027-03-01 to 2027-03-03: Offsite`,
-`- 2027-03-10 09:00-10:30: Retro {color=green every=week times=9}` (or `until=2027-06-01`),
-`- 2027-03-10 22:00 to 2027-03-11 01:00: Party`. Head: `zone: America/New_York` (without one, the times are read in the reader's own zone, so a 17:30 is half past five wherever it is opened), the colors' names
-(`green: Sam`), and `view: gantt` for a schedule, where an item's depth nests it under the one above,
-`{done=40%}` says how far along it is and `- [x]` that it is done.
+**diagram** (Diagram Maker): list items and connections. The head's `kind:` says how to draw them:
 
-**trip** (Trip Planner): a table `Place | Lat:number | Lon:number | Note`. Head: `units: km` or `miles` (hours of
-driving where absent), `route: dots` for places that are not a route.
+| `kind:` | Written |
+| --- | --- |
+| `mind`, `family` | a nested list |
+| `org` | `- Name | Role`. A dotted line is an edge: `~ Ben -- Eve: advises` |
+| `lanes` | `- Who: what they do`, a step a line (below) |
+| `timeline` | `- When: what happened` |
+| `venn` | `- Set: thing, thing` and `- A & B: thing` |
+| `seating` | `- Table: Ann, Bob` |
+| `net` | edges, and `- name` for a thing on its own |
+
+- **Lanes.** The steps at the margin run in order. Steps indented under one are its branches, and each branch rejoins at
+  the next step at the margin, unless its own edge goes to a later step. An edge back to an earlier step is a loop, and
+  the flow still goes on. A step reached only by `<->` edges, with no branch, is a look-up beside the flow. `- Desk:`
+  alone names a lane. Lanes are drawn in the order they are first named. If two steps have the same words, an edge names
+  one as `Who: words`. A tree made from lanes keeps their order in its head: `lanes: Desk, Lab`.
+- **Lines.** In a tree and in `lanes`, an item's line to the one above takes `{.from}`, `{.to}`, `{.both}` and
+  `{label=Yes}`, as in the Outliner.
+- **Shapes.** In a tree, `lanes` and `net`, an item's class gives its shape: `{.rectangle}`, `{.rounded}`, `{.ellipse}`,
+  `{.diamond}`, `{.hexagon}`, `{.parallelogram}`, `{.cylinder}`, `{.note}`. Without one, `lanes` draws the start and end
+  round, a step ending in `?` as a hexagon, and any other as a box.
+- **Separators in names.** A backslash keeps `,`, `:`, `|` or `&` as part of a name. It is part of the item's words, so
+  the text doubles it: `- Top table: Smith\\, Jones, Ann` is two guests. An edge names things by their plain words. A name
+  that holds an arrow or `: ` is matched whole against the things there are.
+
+**cal** (Calendar): an item is an event.
+
+- `- 2027-03-01: Launch`, `- 2027-03-01 to 2027-03-03: Offsite`,
+  `- 2027-03-10 09:00-10:30: Retro {color=green every=week times=9}` (or `until=2027-06-01`),
+  `- 2027-03-10 22:00 to 2027-03-11 01:00: Party`.
+- Head: `zone: America/New_York` (without it, times are read in the reader's own zone), and names for the colors
+  (`green: Sam`).
+- `view: gantt` in the head makes a schedule. An item's depth nests it, `{done=40%}` gives its progress, and `- [x]` marks
+  it done.
+
+**trip** (Trip Planner): a table `Place | Lat:number | Lon:number | Note`. Head: `units: km` or `miles` (without it, hours
+of driving), and `route: dots` for places that are not a route.
 
 ## Opening another app's reading
 
-The Download menu's "Open in" turns a document into another app's (a text as slides, an outline as a mind map, a
-trip as a calendar): pure functions in `src/apps/<id>/convert.ts`, listed in `docs/exports.md`.
+The Download menu's "Open in" turns a document into another app's: a text as slides, an outline as a mind map, a trip as
+a calendar. The conversions are pure functions in `src/apps/<id>/convert.ts`, listed in `docs/exports.md`.
