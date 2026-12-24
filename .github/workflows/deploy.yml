@@ -1,15 +1,12 @@
-# A deploy is a tag v* that is not a beta (v2.0.0-beta.1 never reaches the live site) (docs/self-host.md, "How tinylittleoffice.com is deployed"): on its push, or by hand for a tag
-# already pushed, the runner checks the tag out and runs scripts/deploy.mjs, the same script a maintainer's machine
-# runs: every check CI runs, then the shortener's migrations, the two Workers and the command line on npm (signed
-# with provenance from here). Then the live site is fetched file by file and compared with the build
-# (scripts/verify-deploy.ts), and the release is made: the tag built again (the same bytes), attested by GitHub, with
-# notes naming the commit and the policy's script hashes (scripts/release-notes.ts).
+# Deploys the site when a tag v* is pushed, or by hand for a tag that exists (docs/self-host.md, "How tinylittleoffice.com
+# is deployed"). A beta's tag, such as v2.0.0-beta.1, deploys nothing. It runs scripts/deploy.mjs (the checks, the
+# migrations, the Workers, npm), compares the live site with the build file by file, then makes the release.
 #
-# The three secrets are the repository's (CLOUDFLARE_API_TOKEN, an account token for Workers Scripts, D1 and Account
-# Settings, and Workers Routes and Zone Read on the one zone; CLOUDFLARE_ACCOUNT_ID; NPM_TOKEN), given to the deploy
-# step alone. Who may push a tag v* is a tag ruleset (docs/self-host.md, "From GitHub, on a tag"); the environment `production` asks for no
-# reviewer, since the tag is the approval. Every action is pinned by its commit, the version beside it, so a moved tag
-# cannot run in a job that holds a token (test/deploy.test.ts).
+# Secrets: CLOUDFLARE_API_TOKEN (Workers Scripts, D1, Account Settings; Workers Routes and Zone Read on the one zone),
+# CLOUDFLARE_ACCOUNT_ID and NPM_TOKEN. Only the deploy step gets them. The environment `production` has no reviewer,
+# because a tag ruleset limits who may push a tag v*.
+# Pin every action by its commit, with the version beside it: a moved tag could run other code in a job that holds a
+# token (test/deploy.test.ts).
 name: Deploy
 
 on:
@@ -25,14 +22,14 @@ on:
 permissions:
   contents: read
 
-# One deploy at a time, and the next waits for the one under way rather than cancelling it.
+# One deploy at a time. The next one waits.
 concurrency:
   group: deploy
   cancel-in-progress: false
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
-  # The address the site is published at (the canonical link and the link-preview tags).
+  # The site's address, for the canonical link and the link previews.
   VITE_SITE_URL: https://tinylittleoffice.com/
 
 jobs:
@@ -42,7 +39,7 @@ jobs:
     environment: production
     permissions:
       contents: read
-      # For npm's provenance: the runner's identity, signed into the package's record.
+      # For npm's provenance, which signs the package with the runner's identity.
       id-token: write
     env:
       # The smoke run's preview port (playwright.config.ts).
@@ -51,7 +48,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ inputs.tag || github.ref }}
-          # The whole history and the tags: version.json names the tag, and verify-deploy finds its commit.
+          # version.json names the tag and verify-deploy finds its commit, so the history and tags are needed.
           fetch-depth: 0
       - name: The ref is a tag v*
         run: |
@@ -76,7 +73,7 @@ jobs:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm run deploy
       - name: The live site is the build, file by file
-        # A minute for the new files to reach every edge, then once more if any still differ.
+        # New files take up to a minute to reach every edge, so it tries twice.
         run: |
           npm run verify-deploy -- https://tinylittleoffice.com/ || { sleep 60; npm run verify-deploy -- https://tinylittleoffice.com/; }
 
@@ -94,7 +91,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ inputs.tag || github.ref }}
-          # build:verify checks the commit out twice, and version.json names the tag.
+          # build:verify checks the commit out twice, and version.json names the tag, so the history is needed.
           fetch-depth: 0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:

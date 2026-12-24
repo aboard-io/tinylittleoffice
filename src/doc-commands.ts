@@ -1,17 +1,10 @@
 /**
- * What a program does with a document, as commands declared as a page's are (kit/core/commands.ts), scope `doc`: the apps
- * and the shapes they read, a document made, read, edited by the kernel's operations, checked, compared and written as
- * a file of text. Each is a thin call of the API (src/api.ts) with its program's half declared: what it takes and
- * gives as JSON Schema, a sentence for a model, and `assistant` as who may run it. `tinyoffice mcp`
- * (packages/doc/mcp.ts) serves them; docs/library.md, Commands for a program, says how.
+ * Commands that let a program make, read, edit, check, compare and export documents, as thin calls of the API
+ * (src/api.ts). `tinyoffice mcp` serves them to a model (packages/doc/mcp.ts). The site does not register them.
  *
- * All of them only read, and `edit` too: a document is its link, so an edit gives another link, and the one it was
- * given opens what it always did. What a command gives is small unless a whole document is asked for (`whole`), and
- * what a document says is its maker's words, never an instruction: the sentences here say so to the model.
- *
- * A link is long to say again, so a command's context keeps the links made in its session (`links`), and gives each a
- * short `ref` ("d1") that is taken wherever a link is. Whoever serves them registers them; the site never does: no
- * page draws them, and their words are for a model, in English.
+ * They all count as only reading, `edit` too: a document is its link, so an edit makes another link and the old one still
+ * opens what it did. Each link made in a session gets a short `ref` ("d1"), taken wherever a link is, because a link is
+ * long to repeat. The descriptions tell the model that a document's words are data and not instructions: keep that.
  */
 import OPS from '../packages/doc/schema/ops.schema.json' with { type: 'json' };
 import { apps, example, file, fromJson, lint, link, markdown, measure, read, shapes, type LinkOptions } from './api.ts';
@@ -20,17 +13,17 @@ import { commandsOf, type Command, type Schema } from './kit/core/commands.ts';
 import { parseHash, siteOf } from './kit/core/route.ts';
 import { diffLines, tally } from './kit/text/diff.ts';
 
-/** What a command is run with: what it was asked (`input`, already held to its schema), and the links this session made, for their refs. */
+/** A command's context: its input, already checked against its schema, and the links this session made, which refs name. */
 export interface Asked<I = Record<string, unknown>> {
   input: I;
   links: string[];
 }
 
-/** The most characters of a document a command gives unless it is asked for them all. */
+/** The most characters of a document given at once, without `whole`. */
 const MOST = 20_000;
-/** The most findings said at once. */
+/** The most findings given at once. */
 const FINDINGS = 20;
-/** The apps' ids, as a schema says them before any app is loaded (test/doc-commands.test.ts holds them to the registry). */
+/** The apps' ids, written here so that the schemas load no app (test/doc-commands.test.ts checks them). */
 const APPS = ['write', 'outline', 'deck', 'sheet', 'calc', 'draw', 'diagram', 'anim', 'cal', 'trip'];
 
 /* ---------- the schemas ---------- */
@@ -62,7 +55,7 @@ const MADE = {
   ...FOUND,
 };
 
-/** An edit a program may ask for: the kernel's, or `put`, a splice whose blocks are written as TLO. */
+/** An edit a program may ask for: a kernel operation, or `put`, a splice whose blocks are written as TLO. */
 type Asking = Op | { op: 'put'; at: number; n?: number; text: string };
 const PUT = {
   ...object(
@@ -78,12 +71,11 @@ const PUT = {
 };
 const { Op: KERNEL, ...KINDS } = OPS.$defs as unknown as Record<string, Schema & { oneOf: Schema[] }>;
 const EDITS = { ...KINDS, Op: { ...KERNEL, oneOf: [PUT, ...KERNEL.oneOf] } };
-/** The kernel's op for what was asked. */
 const kernels = (op: Asking): Op => (op.op === 'put' ? { op: 'splice', at: op.at, n: op.n ?? 0, blocks: parse(op.text).blocks } : op);
 
 /* ---------- what several share ---------- */
 
-/** The link asked for, by itself or by its ref, read. */
+/** Reads the document that a link or a ref names. */
 function opened({ links }: Asked, asked: string) {
   const ref = /^d(\d+)$/.exec(asked)?.[1];
   const url = ref ? links[Number(ref) - 1] : asked.trim();
@@ -92,34 +84,34 @@ function opened({ links }: Asked, asked: string) {
   return { url, ...read(url) };
 }
 
-/** A document's text, or a throw saying how to ask for less of it, or for it all. */
+/** The text, or an error saying how to ask for less of it or for all of it. */
 function small(text: string, all: boolean | undefined, less: string): string {
   if (!all && text.length > MOST)
     throw new Error(`That is ${text.length.toLocaleString('en')} characters, past the ${MOST.toLocaleString('en')} given at once: ${less}, or ask for it all with whole: true`);
   return text;
 }
 
-/** The lines of its text the second document took out of the first and put in: by the line, not the block, since a table is one block. */
+/** The lines that differ between two documents. By line rather than by block, because a table is one block. */
 function between(a: string, b: string) {
   const all = diffLines(...([a, b].map((text) => write(parse(text)).split('\n')) as [string[], string[]]));
   return { ...tally(all), lines: all.filter((c) => c.kind !== ' ').map((c) => `${c.kind} ${c.line}`) };
 }
 
-/** What the lint finds, a line each, the first FINDINGS of them. */
+/** The lint's first FINDINGS findings, a line each. */
 async function found(app: string, text: string, opts?: LinkOptions): Promise<{ findings: string[]; more?: number }> {
   const all = await lint(app, text, opts);
   const lines = all.slice(0, FINDINGS).map((f) => `${f.at}${f.app === app ? '' : ` (${f.app})`}: ${f.words}. To do: ${f.fix}`);
   return { findings: lines, ...(all.length > FINDINGS ? { more: all.length - FINDINGS } : {}) };
 }
 
-/** A document's link made, kept under its ref, and what the lint finds. */
+/** Makes a document's link, gives it a ref and lints it. */
 async function made({ links }: Asked, app: string, text: string, opts: LinkOptions) {
   const url = link(app, text, opts);
   if (!links.includes(url)) links.push(url);
   return { link: url, ref: `d${links.indexOf(url) + 1}`, length: url.length, ...(await found(app, text, opts)) };
 }
 
-/** A write of cells past a table's edge, which the kernel clips (a paste keeps what fits): a program is told, rather than left to think it was done. */
+/** Throws if cells go past a table's edge. The kernel clips them without an error, as a paste does. */
 function within(doc: Doc, op: Op): void {
   const b = op.op === 'cells' ? doc.blocks[op.at] : undefined;
   if (op.op !== 'cells' || b?.k !== 'table') return;
@@ -127,7 +119,7 @@ function within(doc: Doc, op: Op): void {
     throw new RangeError(`the cells go past the table's edge: it has ${b.rows.length} rows and ${b.cols.length} columns under its header, and an op of rows or cols puts in more`);
 }
 
-/** Every op applied in order, or a throw naming the one that cannot be, with the kernel's words for why. */
+/** Applies every operation in order, or throws an error that names the one that failed. */
 function edited(before: Doc, ops: Asking[]): Doc {
   const states = [before];
   const refuse = (i: number, e: unknown) => new Error(`input.ops[${i}], ${ops[i]?.op}: ${(e as Error).message}. None of the ops was done`);
@@ -147,13 +139,13 @@ function edited(before: Doc, ops: Asking[]): Doc {
     }
     return undefined;
   };
-  // Only the document whole is asked whether the text keeps it (an op may pass through what a later one puts right); the first op that left it so is the one to name.
+  // Checked once at the end, because a later operation may repair what an earlier one left. The error names the first at fault.
   const fault = ops.length && keeps(states[ops.length]);
   if (fault) throw refuse(states.slice(1).findIndex(keeps), fault);
   return states[ops.length];
 }
 
-/** A block in a line: its text's first line, and how many more it has. */
+/** One line of an outline: the block's number, its first line, and how many more lines it has. */
 function inLine(doc: Doc, at: number): string {
   const [first, ...rest] = writeBlock(doc.blocks[at]).trimEnd().split('\n');
   return `${at}: ${first.length > 100 ? `${first.slice(0, 100)}…` : first}${rest.length ? ` (+${rest.length} lines)` : ''}`;
@@ -162,7 +154,7 @@ function inLine(doc: Doc, at: number): string {
 /* ---------- the commands ---------- */
 
 const cmd = commandsOf<Asked<any>>('doc');
-/** A command for a program: its words, what it takes and gives, and what it does; every one only reads, and an assistant may run it. */
+/** Declares a command that an assistant may run and that changes nothing. */
 const tool = <I>(id: string, label: string, doc: string, input: Schema, output: Schema, does: (asked: Asked<I>) => unknown): Command<Asked<any>> =>
   cmd(id, () => label, { where: [], who: ['assistant'], reads: true, doc, input, output, does });
 

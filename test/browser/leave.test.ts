@@ -236,6 +236,32 @@ test('under Saved, or with nothing changed, the icon goes home at once', async (
   expect(asked(shell)?.open ?? false).toBe(false);
 });
 
+test('under Saved with the browser’s storage full: said once, and leaving asks, since the document is in its link alone', async () => {
+  await setPrivate(false);
+  const set = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k: string, v: string) {
+    if (k === 'tinyoffice.library') throw new DOMException('full', 'QuotaExceededError');
+    set.call(this, k, v);
+  };
+  try {
+    const shell = await mount('#/b2/write');
+    await type(shell, 'No room');
+    shell.keepNow();
+    await until(() => said().includes('storage is full'));
+    expect(library()).toEqual([]);
+    expect(unloadAsks()).toBe(true);
+    icon(shell).click();
+    await until(() => asked(shell).open);
+    // Save in browser cannot work either: the dialog stays and the document with it.
+    shell.querySelector<HTMLButtonElement>('.to-leave-keep')!.click();
+    await until(() => said().includes('storage is full'));
+    expect(asked(shell).open).toBe(true);
+    expect(location.hash).toContain('#/b2/write/');
+  } finally {
+    Storage.prototype.setItem = set;
+  }
+});
+
 test('closing the tab warns exactly while the document is Private and changed', async () => {
   const shell = await mount('#/b2/write');
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));

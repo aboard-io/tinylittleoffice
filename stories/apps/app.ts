@@ -40,7 +40,7 @@ export const appMeta = (app: string, ids: string[], start = ids[0] ?? ''): Parti
 
 /** The editor over a template, editable. */
 export const editable = (): AppStory => ({});
-/** The same, read-only: shown, not edited (docs/library.md, step 8). */
+/** The same, read-only: shown, not edited (docs/library.md, Read-only). */
 export const readOnly = (): AppStory => ({ args: { readOnly: true } });
 /** A new document: the app's blank. */
 export const blank = (app: string): AppStory => ({

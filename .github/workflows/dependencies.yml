@@ -1,9 +1,7 @@
-# docs/dependencies.md names each dependency's exact version, and CI fails a tree whose page and lockfile disagree
-# (test/lints.test.ts). Dependabot moves the lockfile and not the page (#29 broke main so, 2026-10-19), so on its pull
-# requests this writes the page again and commits it to the branch. A push with the workflow's own token starts no
-# workflow, so it then starts CI on the new commit by hand. The install runs no package's scripts: the page is read
-# from package.json, the lockfile and node_modules, nothing built.
-# Every action is pinned by its commit, the version beside it (test/deploy.test.ts).
+# Dependabot changes the lockfile but not docs/dependencies.md, which names each exact version, and CI fails when the two
+# differ (test/lints.test.ts). So on Dependabot's pull requests this rewrites the page and commits it to the branch.
+# A push with the workflow's own token starts no workflow, so this starts CI itself. The install runs no package's scripts.
+# Pin every action by its commit, with the version beside it (test/deploy.test.ts).
 name: Dependencies page
 
 on:

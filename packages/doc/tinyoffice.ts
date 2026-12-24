@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
- * tinyoffice: Tiny Little Office from the command line, over src/api.ts (the module the site serves at /api.js). USAGE
- * below lists what it does. Node 24 runs this file as it is; the npm package carries it bundled (vite.cli.config.ts),
- * with the skill's folder beside it, since Node strips no types under node_modules.
+ * The command line, over src/api.ts. USAGE lists the commands. Node 24 runs this file as it is in a checkout. The npm
+ * package has a bundled copy (vite.cli.config.ts), because Node does not strip types under node_modules.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -56,7 +55,7 @@ const USAGE = `tinyoffice (or tinylittleoffice, as npx runs it):
                                                     npx -y tinylittleoffice mcp
 `;
 
-// Piped into `head`, the rest is not wanted: stop quietly.
+// Stop quietly when the reader closes the pipe, as `head` does.
 process.stdout.on('error', (e: NodeJS.ErrnoException) => (e.code === 'EPIPE' ? process.exit(0) : die(e.message)));
 
 const [cmd = '', ...rest] = process.argv.slice(2);
@@ -77,9 +76,8 @@ function die(message: string, code = 2): never {
 const words = (path?: string) => (path && path !== '-' ? (existsSync(path) ? readFileSync(path, 'utf8') : die(`no file ${path}`)) : readFileSync(0, 'utf8'));
 
 /**
- * The skill's files, by their paths in its folder (SKILL.md, references/<name>.md): dist/skill/tinyoffice/ beside the
- * built command line in the package, else the repository's skill/tinyoffice/ beside this file's folder in a checkout
- * (its template left out). Never a copy of its own.
+ * The skill's files by their paths in its folder. In the package they are beside the built command line, and in a
+ * checkout they are in skill/tinyoffice/.
  */
 function skillFiles(): Record<string, string> {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -119,8 +117,7 @@ async function main() {
     }
     case 'link': {
       if (flags.password !== undefined) die(PASSWORD_REFUSED);
-      // --json: the document is JSON (its app given, or in its head). One argument that is a file: a .tlo, its app in
-      // its head. Else the app, then the file (or stdin).
+      // With one argument that is a file, the app is in the file's head. Otherwise the app comes first, then the file.
       const one = args.length === 1 && existsSync(args[0]) ? args[0] : null;
       const tlo = flags.json ? fromTlo(fromJson(words(one ?? args[1]))) : one ? fromTlo(words(one)) : null;
       const given = one ? undefined : args[0];
@@ -230,7 +227,7 @@ async function main() {
       if (!into) return void process.stdout.write(files['SKILL.md']);
       const folder = join(into, 'tinyoffice');
       if (existsSync(join(folder, 'SKILL.md')) && !flags.force) die(`${folder} is there already; --force replaces it`, 1);
-      // Replaced whole: a reference of an earlier version that this one does not carry would be read as current.
+      // Remove references that this version no longer has, or an agent would read them as current.
       if (existsSync(join(folder, 'references'))) for (const f of readdirSync(join(folder, 'references'))) if (f.endsWith('.md') && !files[`references/${f}`]) rmSync(join(folder, 'references', f));
       for (const [f, text] of Object.entries(files)) {
         mkdirSync(dirname(join(folder, f)), { recursive: true });

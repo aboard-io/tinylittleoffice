@@ -1,10 +1,7 @@
 /**
- * What every story shares: the editors as a page that is not the site holds them (src/editors.ts and its stylesheet,
- * src/editors.css), set up once (`setup`: the theme, the size, the language), with the host a page gives (documents
- * open on tinylittleoffice.com, not at the Storybook's own address). The toolbar's Theme is the kit's own
- * (`setTheme`), and its Language `setLanguage`. A story whose element is the site's page (its chrome, home page and
- * dialogs: stories/site/) sets `parameters.page`, and gets the site's page.css under the editors' sheet while it is
- * shown, as the site has it (src/styles.css).
+ * What every story shares: the editors set up as a page that is not the site sets them up, with links that open on
+ * tinylittleoffice.com. The toolbar changes the theme and the language. A story of the site's own page (stories/site/)
+ * sets `parameters.page` to have the site's page.css as well.
  */
 import type { Decorator, Loader, Preview } from '@storybook/web-components-vite';
 import { languages, setLanguage, setTheme, setup, type Theme } from '../src/editors.ts';
@@ -19,9 +16,8 @@ Object.assign(
 );
 
 /**
- * The site's page.css, on only while a story that asks for it is shown: put in after the editors' sheet, the first
- * time it is asked for, so its rules come at the end of each layer as in the site's (src/styles.css), the layers in
- * their order whatever comes first.
+ * The site's page.css, on only while a story asks for it. It must come after the editors' sheet, so that its rules come
+ * last in each layer, as in src/styles.css.
  */
 const page = Object.assign(document.createElement('style'), { id: 'sb-page-css', textContent: `@layer tokens, kit, apps, responsive, a11y;\n${pageCss}` });
 
@@ -70,7 +66,7 @@ const preview: Preview = {
   parameters: {
     layout: 'padded',
     controls: { expanded: true },
-    // The kit's ground is the page's, set by the theme: Storybook's own backgrounds would hide it.
+    // Storybook's backgrounds would hide the theme's.
     backgrounds: { disable: true },
     options: {
       storySort: { order: ['Foundations', 'Kit', ['Core', 'UI', 'Data', 'Text', 'Draw'], 'Apps', 'Site'] },

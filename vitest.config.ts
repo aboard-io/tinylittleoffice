@@ -1,3 +1,4 @@
+/** The tests under Vitest: `unit` in Node and `browser` in Chromium. The smoke run on the built site is Playwright's (e2e/). */
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -5,9 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { egressCommands } from './test/egress.ts';
 
 /**
- * The commands the browser tests ran (src/kit/core/commands.ts `trace`, set by test/browser/setup.ts), added to the map the
- * registry's lint reads (test/commands-covered.json): every command is run by at least one test. A browser command runs
- * in this process, so the files' writes never interleave; ids only join, sorted, so a run of some files keeps the rest.
+ * Adds the commands the browser tests ran to test/commands-covered.json, which a lint reads to check that a test runs
+ * every command (`trace` in src/kit/core/commands.ts). It only adds ids, so a run of a few files keeps the rest.
  */
 const COVERED = new URL('./test/commands-covered.json', import.meta.url);
 const recordCommands = (_ctx: unknown, ids: string[]) => {
@@ -21,13 +21,7 @@ const recordCommands = (_ctx: unknown, ids: string[]) => {
   if (all.length !== had.length) writeFileSync(COVERED, `${JSON.stringify(all, null, 1)}\n`);
 };
 
-/**
- * Two kinds of test. "unit" runs pure modules under node (the codec, the QR code, the strings, the colour
- * tokens). "browser" runs everything that touches the DOM in a real Chromium through Playwright: the shell,
- * the bar, the menus, each app's editor (src/apps/<id>/tests/). e2e/ (Playwright itself) is the small smoke
- * run on the built site, desktop and phone.
- */
-/** A browser project's settings (each project gets its own instance, named for it: Vitest names an instance in place). */
+/** A browser project's settings. Each project needs its own object, because Vitest names the instance in place. */
 const browser = (name: string) => ({
   enabled: true,
   headless: true,
@@ -37,24 +31,23 @@ const browser = (name: string) => ({
   commands: { recordCommands, ...egressCommands },
 });
 /**
- * Vite's cache, the browser tests' pre-bundled dependencies among it, is the checkout's own (.vite/, ignored by git),
- * never node_modules/.vite: a worktree's node_modules is a link to the main checkout's, and every run of the browser
- * tests writes its dependencies afresh as it starts. Two suites at once in two checkouts (the deploy's and a builder's)
- * rewrote one directory under each other, and a file then loaded a dependency of the other run's writing: an iframe
- * that never became ready, or a second copy of Lit in one page (2026-10-12).
+ * Vite's cache is in the checkout's .vite/ and not node_modules/.vite. Worktrees share one node_modules by a link, and
+ * two suites running at once would overwrite each other's bundled dependencies: a page then gets a second copy of Lit, or
+ * an iframe that never becomes ready.
  */
 const cacheDir = fileURLToPath(new URL('./.vite', import.meta.url));
-/** The browser files that count what the device holds or what the browser sends, or register a service worker; they run after the others (see below). */
+/** Browser tests that count what is stored or sent, or register a service worker. They run after the others. */
 const ALONE = ['test/browser/egress.test.ts', 'test/browser/privacy.test.ts', 'test/browser/sw.test.ts'];
 
 export default defineConfig({
   cacheDir,
   test: {
-    // Off: it keeps each module as first compiled, the environment written into it, so VITE_FUZZ_RUNS and every other VITE_ value stayed what an earlier run's was.
+    // Off, because it caches modules with the environment written into them: VITE_FUZZ_RUNS would keep an earlier run's value.
     fsModuleCache: false,
     projects: [
-      // An app's model and view tests are node tests too: src/apps/<id>/tests/*.unit.test.ts.
+      // Pure modules under Node. An app's are in src/apps/<id>/tests/*.unit.test.ts.
       { cacheDir, test: { name: 'unit', fsModuleCache: false, include: ['test/*.test.ts', 'test/doc/*.test.ts', 'src/**/tests/*.unit.test.ts'], environment: 'node' } },
+      // Everything that touches the DOM, in Chromium.
       {
         cacheDir,
         test: {
@@ -67,8 +60,7 @@ export default defineConfig({
       },
       {
         cacheDir,
-        // The files that count what the origin holds run after the rest, alone: browser files share one origin's
-        // localStorage, so a file that turns Saved on or chooses a language while these count would be counted.
+        // Browser files share one origin's localStorage, so another file running at the same time would be counted.
         test: {
           name: 'browser-alone',
           include: ALONE,

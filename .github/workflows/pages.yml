@@ -1,12 +1,9 @@
-# The mirror on GitHub Pages (docs/mirror.md; Paul, 2026-10-15, issue #13: "a link keeps opening when
-# tinylittleoffice.com is down or rate-limited"): once a deploy of tinylittleoffice.com has succeeded, the tag it
-# deployed is built again for https://aboard-io.github.io/tinylittleoffice/ (npm run build:mirror: the site's address
-# under a path, each page's policy in a <meta> since Pages sends no headers, no preview cards, the production
-# shortener) and published to Pages, the repository's default address, no custom domain. Then the mirror's
-# /version.json must name the tag. By hand, for a tag already deployed: Actions, Pages mirror, Run workflow.
+# The mirror on GitHub Pages, so that a link still opens when tinylittleoffice.com is down (docs/mirror.md). After a deploy
+# succeeds, this builds the same tag for the mirror's address (npm run build:mirror) and publishes it. Then the mirror's
+# /version.json must name the tag. To run it by hand for a deployed tag: Actions, Pages mirror, Run workflow.
 #
-# Pages is enabled for GitHub Actions as its source (Settings, Pages; or `gh api -X POST repos/<owner>/<repo>/pages
-# -f build_type=workflow`). Every action is pinned by its commit, the version beside it (test/deploy.test.ts).
+# Pages must have GitHub Actions as its source (Settings, Pages; or `gh api -X POST repos/<owner>/<repo>/pages
+# -f build_type=workflow`). Pin every action by its commit, with the version beside it (test/deploy.test.ts).
 name: Pages mirror
 
 on:
@@ -23,7 +20,7 @@ on:
 permissions:
   contents: read
 
-# One publish at a time, and the next waits for the one under way.
+# One publish at a time. The next one waits.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -39,7 +36,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      # For deploy-pages: to publish, and the runner's identity it publishes with.
+      # deploy-pages needs both: to publish, and to prove which workflow does.
       pages: write
       id-token: write
     environment:
@@ -51,8 +48,8 @@ jobs:
         env:
           ASKED: ${{ inputs.tag }}
           RAN: ${{ github.event.workflow_run.head_branch }}
-        # By hand, the tag asked for; after a deploy, the tag it ran for (a tag push's run names it), or, for a deploy run
-        # by hand, the tag the site says it runs, which that deploy has just checked file by file.
+        # The tag asked for by hand, or the tag the deploy ran for. A deploy started by hand does not name its tag, so
+        # then it is the tag the live site says it runs.
         run: |
           tag="$ASKED"
           [[ -z "$tag" && "$RAN" == v* ]] && tag="$RAN"
@@ -62,7 +59,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: refs/tags/${{ steps.tag.outputs.tag }}
-          # The whole history and the tags: version.json names the tag.
+          # version.json names the tag, so the history and tags are needed.
           fetch-depth: 0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -77,7 +74,7 @@ jobs:
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
-          # /.well-known/llms.txt, the guide where some agents look for it.
+          # For /.well-known/llms.txt, where some agents look.
           include-hidden-files: true
       - name: Publish
         id: deployment
@@ -85,7 +82,7 @@ jobs:
       - name: The mirror says it runs the tag
         env:
           TAG: ${{ steps.tag.outputs.tag }}
-        # Pages keeps a file ten minutes (max-age=600): asked by a new address each time, up to ten minutes for the new files.
+        # Pages caches a file for ten minutes, so each try uses a new address, for up to ten minutes.
         run: |
           for i in $(seq 1 20); do
             got=$(curl -fsS -H 'Cache-Control: no-cache' "${MIRROR}version.json?run=$GITHUB_RUN_ID-$i" | jq -r '.tag // empty' || true)

@@ -1,6 +1,5 @@
-# Updates to the dependencies, once a week, as one pull request for the site's and one for the tools'. A pull request
-# that moves a version gets `npm run docs:deps` committed to its branch by .github/workflows/dependencies.yml
-# (docs/dependencies.md names each exact version, and CI's check of that page fails it otherwise).
+# Weekly dependency updates: one pull request for the site's packages and one for the tools'.
+# .github/workflows/dependencies.yml then updates docs/dependencies.md on the branch, or CI would fail.
 version: 2
 updates:
   - package-ecosystem: npm
