@@ -1,24 +1,14 @@
 /**
- * <to-write-table>: a table block inside a text, as a small grid of fields over the sheet's view of it
- * (model.ts tableView): the names over the columns, the values worked out in place, the cell being typed
- * in showing its raw formula, a locked cell left be, and one blank row under the last to type the next
- * line into. It keeps a grid's ways (docs/editing.md §4): the arrows go from cell to cell (sideways from
- * either end of the words), Enter commits and goes down and Shift+Enter up, Escape puts back what the cell
- * held (and, pressed again, steps out to the table in hand), Mod+Enter goes back to the words; Shift+arrows,
- * Shift+click and a drag stretch a range, which Delete clears and the clipboard carries as tab-separated
- * text with our table HTML; the handle at its corner fills; a tap on a cell while a formula wants a value
- * puts in its reference. A column's head and a row's number choose the column or the row and open what can
- * be done to it (what the column holds, the Spreadsheet's types from the kit's columns.ts, Money asking its currency; put one in,
- * take it out, name it: its name typed where it is shown, in the head; an Option column's cells offer the words it holds), the + puts a column in at the end; a row is never added
- * by a key alone. The handle in the corner takes the table itself in hand (moved, copied, taken out).
+ * <to-write-table>: a table inside a text, as a small grid of fields. The cell being typed in shows its formula and
+ * the others their values. One blank row is drawn under the last, to type the next line into. docs/editing.md,
+ * section 4, describes the keys.
  *
- * Every change is an event the host turns into ops: wt-cell (r, c, raw), wt-do (a command, and the cell to
- * focus after it; the host calls preventDefault), wt-exit (back to the words). A host that does not take
- * commands (`commands` unset) gets the grid without the heads' menus, and a range written cell by cell.
+ * It does not change the document. It fires events that the host turns into operations: wt-cell (r, c, raw), wt-do (a
+ * command, and the cell to focus after it) and wt-exit (back to the words). The host calls preventDefault on a wt-do
+ * it handles. When `commands` is unset the heads have no menus, and a range is written cell by cell.
  *
- * A cell is a <textarea> one line tall that grows with its words (CSS field-sizing), so a narrow column wraps them
- * rather than cutting them short (the review of 2026-10-11: a worksheet's question read "First…" on a phone); Enter
- * never puts a line in. An Option column's cell is an <input>, for the words its column holds (a <datalist>).
+ * A cell is a <textarea> that grows with its words, so a narrow column wraps them. An Option column's cell is an
+ * <input>, because only that can have a <datalist>.
  */
 import { LitElement, html, nothing } from 'lit';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, GripVertical, Pencil, Trash2 } from 'lucide';
@@ -51,7 +41,7 @@ import '../../kit/ui/menu.ts';
 
 export const TABLE_TAG = 'to-write-table';
 
-/** What the grid asks its host to do; `focus` is the cell to be in afterwards (and `end` the range's far corner). */
+/** What the grid asks its host to do. `focus` is the cell to focus afterwards, and `end` the range's other corner. */
 export type TableCmd = (
   | { cmd: 'put'; cells: Cells }
   | { cmd: 'rowsIn'; r: number; n: number }
@@ -64,12 +54,12 @@ export type TableCmd = (
 
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
-/** A cell's field: a <textarea> that wraps its words, or an Option column's <input>. */
+/** A cell's field. */
 type Field = HTMLInputElement | HTMLTextAreaElement;
 const isField = (el: unknown): el is Field => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
 let tables = 0;
 
-/** Follow a pointer that `el` has captured: `move` as it goes, then `done` once it lifts. */
+/** Follows a pointer until it lifts. */
 function follow(el: HTMLElement, move: (e: PointerEvent) => void, done = () => {}) {
   const up = () => {
     el.removeEventListener('pointermove', move);
@@ -94,28 +84,31 @@ export class ToWriteTable extends LitElement {
     naming: { state: true },
   };
   declare view: SheetView | null;
-  /** The host answers wt-do: the heads open menus, the corner holds the table's handle, the + adds a column. */
+  /** Set when the host handles wt-do. Shows the menus, the table's handle and the + column. */
   declare commands: boolean;
-  /** The cell being typed in, if any. */
+  /** The cell being typed in. */
   declare focused: [number, number] | null;
-  /** The far corner of a range; the focused cell is the corner it was started from. */
+  /** The far corner of the range. The other corner is `focused`. */
   declare end: [number, number] | null;
-  /** While the fill handle is dragged: the cells it would fill. */
+  /** The cells the fill handle would fill, while it is dragged. */
   declare fillTo: Range | null;
   declare menuRow: number;
   declare menuCol: number;
-  /** The column whose name is being typed in its head, or -1. */
+  /** The column whose name is being edited, or -1. */
   declare naming: number;
-  /** The cell the range is anchored at (the last focused, kept while a menu has the focus). */
+  /** The cell the range starts from. Kept while a menu has the focus. */
   private anchor: [number, number] = [0, 0];
-  /** What the cell held when it took the focus, for Escape. */
+  /** The cell's text when it took the focus, for Escape. */
   private orig = '';
   private dragging = false;
-  /** Whether the cell had the focus when the pointer went down (a first tap chooses the cell, a second edits it). */
+  /**
+   * Whether the cell had the focus when the pointer went down. The first tap selects the cell and the second edits
+   * it.
+   */
   private hadFocus = false;
-  /** What we last put on the clipboard, so pasting it back moves formulas' references. */
+  /** The last thing copied from this grid. Pasting it back moves the references in its formulas. */
   private clip: { text: string; r: number; c: number; cut: boolean } | null = null;
-  /** Names this grid's lists of an Option column's words apart from another's. */
+  /** Makes the ids of this grid's <datalist>s unique on the page. */
   private uid = `wt${++tables}`;
 
   constructor() {
@@ -138,7 +131,7 @@ export class ToWriteTable extends LitElement {
   private get cols(): Column[] {
     return this.view?.cols ?? [];
   }
-  /** Rows drawn: the table's, and the blank one under them. */
+  /** The number of rows drawn, with the blank one. */
   private get drawn(): number {
     return (this.view?.table.rows.length ?? 0) + 1;
   }
@@ -151,11 +144,10 @@ export class ToWriteTable extends LitElement {
   private onGrid(r: number, c: number): [number, number] {
     return [clamp(r, 0, this.drawn - 1), clamp(c, 0, Math.max(0, this.cols.length - 1))];
   }
-  /** The range chosen: one cell unless a far corner has been set. */
+  /** The chosen range, at least one cell. */
   get range(): Range {
     return rangeOf(this.anchor, this.end ?? this.anchor);
   }
-  /** Whether more than one cell is chosen. */
   get many(): boolean {
     return !!this.end && (this.end[0] !== this.anchor[0] || this.end[1] !== this.anchor[1]);
   }
@@ -166,7 +158,7 @@ export class ToWriteTable extends LitElement {
   private do(cmd: TableCmd) {
     const ev = new CustomEvent<TableCmd>('wt-do', { detail: cmd, bubbles: true, cancelable: true });
     this.dispatchEvent(ev);
-    // A host that takes no commands still gets a range written: a cell at a time.
+    // A host without commands gets the range one cell at a time.
     if (!ev.defaultPrevented && cmd.cmd === 'put')
       cmd.cells.values.forEach((row, i) => row.forEach((raw, j) => this.raw(cmd.cells.r + i, cmd.cells.c + j) !== raw && this.setCell(cmd.cells.r + i, cmd.cells.c + j, raw)));
   }
@@ -176,7 +168,7 @@ export class ToWriteTable extends LitElement {
 
   /* ---------- focus ---------- */
 
-  /** Put the caret in a cell once it is drawn, its words chosen (typing replaces them); `end` keeps a range from it. */
+  /** Focuses a cell once it is drawn, with its text selected and a range to `end`. */
   async focusCell(r: number, c: number, end: [number, number] | null = null) {
     await this.updateComplete;
     [r, c] = this.onGrid(r, c);
@@ -186,7 +178,7 @@ export class ToWriteTable extends LitElement {
     el?.focus({ preventScroll: true });
     el?.select();
   }
-  /** The table itself in hand: its card takes the focus (the host shows what can be done to it). */
+  /** Focuses the table's card, so that the host shows its context bar. */
   private hand() {
     this.closest<HTMLElement>('.tx-card')?.focus({ preventScroll: true });
   }
@@ -204,7 +196,7 @@ export class ToWriteTable extends LitElement {
     this.hadFocus = ed === this.input(r, c);
     if (isField(ed) && this.contains(ed) && this.focused && this.point(ed, r, c)) return e.preventDefault();
     if (e.shiftKey && this.focused) {
-      // Shift+click stretches the range to here; the cell it started from keeps the focus.
+      // The cell the range starts from keeps the focus.
       e.preventDefault();
       this.end = [r, c];
       return;
@@ -214,20 +206,20 @@ export class ToWriteTable extends LitElement {
     this.dragging = true;
     window.addEventListener('pointerup', () => (this.dragging = false), { once: true });
   }
-  /** Dragging across cells with the mouse chooses a range. */
+  /** Dragging a mouse across cells chooses a range. */
   private onCellOver(e: PointerEvent, r: number, c: number) {
     if (!this.dragging || e.buttons !== 1) return;
     if (r === this.anchor[0] && c === this.anchor[1] && !this.end) return;
     this.end = [r, c];
     getSelection()?.removeAllRanges();
   }
-  /** A first tap on a cell chooses it whole, so typing replaces it; a tap on the cell being typed in puts the caret there. */
+  /** The first tap selects a cell's text, so that typing replaces it. The next one places the caret. */
   private onCellClick(r: number, c: number) {
     if (this.hadFocus || this.many) return;
     this.input(r, c)?.select();
   }
 
-  /** While a formula is typed and waits for a value, a cell tapped puts its reference in at the caret. */
+  /** While a formula expects a value, a tap on a cell inserts its reference. */
   private point(ed: Field, r: number, c: number): boolean {
     const [sr, sc] = this.focused!;
     const val = ed.value;
@@ -251,12 +243,12 @@ export class ToWriteTable extends LitElement {
     try {
       handle.setPointerCapture(e.pointerId);
     } catch {
-      /* the pointer has already gone; the listeners below still see what follows */
+      /* The pointer is already gone. The listeners below still work. */
     }
     const move = (ev: PointerEvent) => {
       const at = this.cellAt(ev.clientX, ev.clientY);
       if (!at) return;
-      // A fill goes one way: whichever of down/up or across the pointer has gone furthest.
+      // Fill in one direction: the one the pointer has moved furthest in.
       const dr = at[0] > src.r1 ? at[0] - src.r1 : at[0] < src.r0 ? at[0] - src.r0 : 0;
       const dc = at[1] > src.c1 ? at[1] - src.c1 : at[1] < src.c0 ? at[1] - src.c0 : 0;
       this.fillTo =
@@ -276,7 +268,7 @@ export class ToWriteTable extends LitElement {
     const input = e.target;
     if (!isField(input) || !this.view) return;
     const some = input.selectionStart !== input.selectionEnd && !(input.selectionStart === 0 && input.selectionEnd === input.value.length);
-    // Some of a cell's words, picked out, are ordinary words; otherwise it is the cell (or the range) that is copied.
+    // When part of a cell's text is selected, the browser copies the text.
     if (!this.many && some) return;
     const g = this.range;
     const text = copyCells(this.view.table, g);
@@ -288,7 +280,7 @@ export class ToWriteTable extends LitElement {
     this.clip = { text, r: g.r0, c: g.c0, cut: e.type === 'cut' };
     if (e.type === 'cut') this.do({ cmd: 'put', cells: clearCells(g), focus: this.anchor, end: this.end });
   };
-  /** Tab-separated text, or a table in HTML (ours or anyone's) when the text is not that. */
+  /** The clipboard as tab-separated text, from its text or from a table in its HTML. */
   private pastedText(dt: DataTransfer): string {
     const { text } = pasted(dt);
     if (/[\t\n]/.test(text.replace(/\n$/, ''))) return text;
@@ -306,13 +298,13 @@ export class ToWriteTable extends LitElement {
     const text = this.pastedText(dt);
     const ours = this.clip && this.clip.text === text.replace(/\n$/, '') ? this.clip : null;
     const block = /[\t\n]/.test(text.replace(/\n$/, ''));
-    // One value into one cell being typed in: the browser pastes the words.
+    // A single value goes into the field as ordinary text.
     if (!block && !ours && !this.many) return;
     e.preventDefault();
     const g = this.range;
-    // A copy moves its formulas' references by how far it travelled; a cut keeps them as they were.
+    // A copy shifts its formulas' references by the distance moved. A cut keeps them.
     const moved = ours && !ours.cut ? { dr: g.r0 - ours.r, dc: g.c0 - ours.c } : undefined;
-    // A block wider than the table widens it, up to the last letter.
+    // A block wider than the table adds columns, up to Z.
     const widest = Math.max(
       ...text
         .replace(/\n$/, '')
@@ -336,7 +328,7 @@ export class ToWriteTable extends LitElement {
     const all = input.selectionStart === 0 && input.selectionEnd === input.value.length;
     const arrow = ARROWS[e.key];
     if (e.shiftKey && !mod && !e.altKey && arrow && (arrow[0] !== 0 || all || this.many)) {
-      // Shift+arrows stretch the range (sideways only when no words inside the cell are being chosen).
+      // Shift+arrows extend the range. Sideways they do so only when no text in the cell is selected.
       e.preventDefault();
       const [fr, fc] = this.end ?? this.anchor;
       this.end = this.onGrid(fr + arrow[0], fc + arrow[1]);
@@ -347,7 +339,7 @@ export class ToWriteTable extends LitElement {
       return this.do({ cmd: 'put', cells: clearCells(this.range), focus: this.anchor, end: this.end });
     }
     if (e.key === 'Escape') {
-      // One step a press: the range let go; else what the cell held put back; else the table itself in hand.
+      // Escape does one thing per press: drops the range, then restores the cell, then focuses the table.
       e.preventDefault();
       e.stopPropagation();
       if (this.many) return void (this.end = null);
@@ -361,7 +353,7 @@ export class ToWriteTable extends LitElement {
     }
     if (e.key === 'Enter') {
       e.preventDefault();
-      // Mod+Enter: done with the table, back to the words after it. Enter goes down, Shift+Enter up; never a row put in.
+      // Mod+Enter returns to the words. Enter goes down and Shift+Enter up; neither adds a row.
       if (mod) return void this.dispatchEvent(new CustomEvent('wt-exit', { bubbles: true }));
       return void this.focusCell(e.shiftKey ? r - 1 : r + 1, c);
     }
@@ -384,14 +376,14 @@ export class ToWriteTable extends LitElement {
 
   /* ---------- the menus of a row and a column ---------- */
 
-  /** The rows a row command works on: the chosen ones, when they take in row r; else r alone. */
+  /** The rows a row command acts on: the chosen ones if they include r, else r. */
   private rowsFor(r: number): [number, number] {
     const g = this.range;
     return this.many && r >= g.r0 && r <= g.r1 ? [g.r0, g.r1] : [r, r];
   }
   private async openRowMenu(r: number, from: HTMLElement) {
     const [r0, r1] = this.rowsFor(r);
-    // The row is chosen (its first cell has the focus), and what can be done to it opens beside its number.
+    // Choose the row, then open its menu.
     if (r0 === r1) await this.focusCell(r, 0, [r, this.cols.length - 1]);
     this.menuRow = r;
     await this.updateComplete;
@@ -435,8 +427,8 @@ export class ToWriteTable extends LitElement {
   }
 
   /**
-   * The column's name typed where it is shown: its head becomes a field, drawn and focused at once, in the menu's
-   * own handler (iOS raises its keyboard only so). Enter or a tap elsewhere keeps it; Escape leaves the name be.
+   * Turns a column's head into a field. Runs synchronously from the menu's own handler, or iOS does not show the
+   * keyboard. Enter or a tap elsewhere keeps the name, and Escape drops it.
    */
   private nameColumn(c: number) {
     this.naming = c;
@@ -484,7 +476,7 @@ export class ToWriteTable extends LitElement {
                 const num = typeof val === 'number' && col.type !== 'check';
                 const inRange = many && r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1;
                 const inFill = !!fill && r >= fill.r0 && r <= fill.r1 && c >= fill.c0 && c <= fill.c1;
-                // A Link column's address, while the cell is not being typed in: a small way to open it, as the Spreadsheet has.
+                // A small button that opens a Link column's address, except while the cell is being typed in.
                 const link = col.type === 'url' && !here ? cellLink(val) : '';
                 const cls = `${num ? 'num' : ''} ${locked ? 'locked' : ''} ${isError(val) ? 'err' : ''} ${link ? 'link' : ''}`;
                 const shown = here ? raw : formatCell(val, col.type, currencyAt(v, c));
@@ -544,7 +536,7 @@ export class ToWriteTable extends LitElement {
           : nothing
       }`;
   }
-  /** The heads when the host takes commands: the table's handle, a button for each column, the + for one more. */
+  /** The heads when the host handles commands: the table's handle, a button per column, and +. */
   private renderHeads(cols: Column[]) {
     const name = (col: Column, c: number) => (isLetterName(col.name) ? COL_NAMES[c] : col.name);
     return html`<td class="wt-corner">

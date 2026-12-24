@@ -1,8 +1,7 @@
 /**
- * A text opened as another app (the Download menu's "Open in"): pure functions from this document's text to
- * the other app's. As slides, a slide a heading (the title heading the title slide), what follows it on the
- * slide, a page break a new slide too, a horizontal rule nothing (in a deck a rule would start a slide). As
- * an outline, the kernel's own reading of headings and paragraphs as a tree (outline/model.ts `listify`).
+ * Turns a text into another app's document, for "Open in". As slides, each heading or page break starts a slide, and
+ * a horizontal rule is dropped because a rule in a deck also starts a slide. As an outline, the headings and
+ * paragraphs become a tree (outline/model.ts `listify`).
  */
 import { applyAll, isRule, parse, plainText, write, type Block, type Doc, type Head } from '../../doc/index.ts';
 import { listify } from '../outline/model.ts';
@@ -15,7 +14,7 @@ const head = (text: string): Head => {
   return title ? { title } : {};
 };
 
-/** The blocks with the title heading taken out (the head carries the name). */
+/** The blocks without the title, which the head has. */
 const body = (doc: Doc): Block[] => {
   const t = titleBlock(doc);
   return doc.blocks.filter((b) => b !== t);
@@ -36,7 +35,7 @@ export function writeToDeck(text: string): string {
       cur = null;
     } else {
       if (!cur) slides.push((cur = []));
-      // A heading further down is a line of the slide; the rest goes as it is.
+      // A lower heading becomes a bold line on the slide.
       cur.push(b.k === 'h' ? { k: 'p', runs: b.runs.map((r) => ({ ...r, b: true as const })) } : b);
     }
   }

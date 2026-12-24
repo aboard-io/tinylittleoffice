@@ -1,15 +1,9 @@
 /**
- * Write's templates: Blank is the app's own page; these are the rest, each the shape of a document and a hint at
- * each part (Paul, 2026-10-11: "just little summaries and hints to what they might say rather than the content
- * themselves"). The shape is the headings in order, the address block's lines, the date line, the greeting and
- * sign-off, the title's attributes, the page breaks, one footnote where a template teaches footnotes; every
- * paragraph of prose is one hint in italics, saying what goes there. The numeric parts keep their numbers: the
- * invoice's lines, the recipe's scaling, the thesis's table, the grant's budget, the newsletter's dates, the
- * minutes' sums. Each is canonical as the kernel writes it, so it round-trips byte for byte (the corpus test holds
- * every one). The invoice is a text whose fields are head fields and whose lines are a table
- * block the formula engine works out in place: Amount is =Qty×Price and locked, the blank row under the lines is
- * inside the subtotal's reach so a line added there is summed, and the tax rate sits in its own row's Qty cell,
- * where a formula can read it.
+ * The Word Processor's templates other than Blank. Each has a document's structure and, in italics, one hint per
+ * paragraph about what to write. Tables keep real numbers, so that their formulas show results.
+ *
+ * In the invoice, Amount is =Qty×Price and locked. The subtotal's range includes the blank row, so that a line added
+ * there is counted. The tax rate is in its row's Qty cell, where a formula can read it.
  */
 import type { Template } from '../../kit/core/app.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -816,7 +810,7 @@ Name | ZIP code | Date:date
 `;
 
 export const templates = (): Template[] => [
-  // The everyday ones.
+  // Everyday documents.
   { id: 'letter', name: t('write-a-letter'), blurb: t('write-your-address-date-greeting-point'), doc: LETTER },
   { id: 'cover', name: t('write-cover-letter'), blurb: t('write-applying-for-job-position-what'), doc: COVER },
   { id: 'memo', name: t('write-memo'), blurb: t('write-to-from-date-and-subject'), doc: MEMO },
@@ -830,7 +824,7 @@ export const templates = (): Template[] => [
   { id: 'recipe', name: t('write-recipe'), blurb: t('write-what-you-need-in-table'), doc: RECIPE },
   { id: 'faq', name: t('write-questions-and-answers'), blurb: t('write-questions-people-ask-each-heading'), doc: FAQ },
   { id: 'press', name: t('write-press-release'), blurb: t('write-news-in-first-line-detail'), doc: PRESS },
-  // Writing with a shape of its own.
+  // Longer forms of writing.
   { id: 'news', name: t('write-news-article'), blurb: t('write-headline-byline-story-in-two'), doc: NEWS },
   { id: 'interview', name: t('write-interview'), blurb: t('write-introduction-then-questions-and-answers'), doc: INTERVIEW },
   { id: 'book-review', name: t('write-book-review'), blurb: t('write-book-stars-what-it-is'), doc: BOOK_REVIEW },
