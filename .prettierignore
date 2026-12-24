@@ -1,4 +1,4 @@
-# Generated outputs are their scripts' (docs, the skill, llms.txt); Markdown and HTML are written as they are.
+# Generated files (docs, the skill, llms.txt) stay as their scripts write them. Markdown and HTML are not formatted.
 node_modules/
 dist/
 docs/
@@ -12,9 +12,9 @@ package-lock.json
 *.md
 *.html
 *.d.ts
-# A language file is data in the extractor's own form, one 'key': 'value' line each (scripts/i18n-extract.ts reads it).
+# The language files, which scripts/i18n-extract.ts also writes.
 src/i18n/
-# Data written by a script, one line each, kept as the script writes it.
+# Data files that a script writes, one entry per line.
 src/kit/draw/icons-meta.ts
 src/kit/draw/emoji-data.ts
 src/apps/trip/countries.ts
@@ -22,9 +22,9 @@ scripts/country-boxes.json
 test/commands-covered.json
 test/doc/corpus/*.json
 test/links/corpus.json
-# The document's JSON Schema, written from the kernel's types by scripts/schema.ts.
+# The document's JSON Schema, which scripts/schema.ts writes.
 packages/doc/schema/
-# Each app's examples, as scripts/make-skill.ts writes them.
+# Each app's examples, which scripts/make-skill.ts writes.
 packages/doc/examples/
-# A built site, bytes and all: the budgets' lint weighs it.
+# A built site whose size the budgets test measures, so its bytes must not change.
 test/fixtures/lints/built/

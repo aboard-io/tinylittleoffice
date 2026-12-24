@@ -19,14 +19,13 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <!-- For a program that fetches the page: the guide to making a document as a link (scripts/make-skill.ts). -->
     <link rel="alternate" type="text/plain" href="/llms.txt" title="For agents" />
-    <!-- The type, IBM Plex, is the site's own (src/styles/fonts.css): the two faces every page draws first (the words
-         and the headings), fetched at once beside the app file and the stylesheet. -->
+    <!-- The two fonts that every page needs first, for text and headings (src/styles/fonts.css). -->
     <link rel="preload" href="./fonts/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./fonts/IBMPlexSans-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
-    <!-- Link previews. A document lives in the part of the address after "#", which is never sent to a server, so a
-         link previews as its app's card (public/og/, greeked: scripts/make-cards.ts). A link shared with a network from
-         the app, with its preview on, carries "?c=<id>": the site's Worker writes that card into these tags, each
-         written once here (backends/cards/site.ts, backends/cards/cards.ts). -->
+    <!-- Link previews. A document is in the part of the address after "#", which browsers do not send to a server, so its
+         preview is its app's general card (public/og/, drawn by scripts/make-cards.ts). A link shared with its preview on
+         has "?c=<id>", and the site's Worker puts that card into these tags (backends/cards/site.ts). It expects each
+         tag once. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Tiny Little Office" />
     <meta property="og:title" content="Tiny Little Office: the link is the document" />
@@ -41,10 +40,10 @@
     <meta name="twitter:description" content="A tiny office suite where the link is the document. No accounts. Nothing is saved anywhere unless you choose to keep it on this device." />
     <meta name="twitter:image" content="%VITE_SITE_URL%og.png" />
     <script>
-      // Light or dark, before the first paint: the choice in the menu if there is one (kept on the device with Save in browser
-      // on or off alike: kit/core/store.ts), otherwise whatever the device says (kit/ui/theme.ts keeps it afterwards).
-      // In the page, so a first visit asks for no file of its own; the build writes its hash into the
-      // Content-Security-Policy beside the apps' page scripts (vite.config.ts), and no other inline script runs.
+      // Sets the theme before the first paint: the one chosen in the menu, or else the device's (kit/ui/theme.ts takes
+      // over later). The choice is stored even when Save in browser is off (kit/core/store.ts). The script is inline so
+      // that it needs no request. The build puts its hash in the Content-Security-Policy (vite.config.ts), and no other
+      // inline script runs except the apps' page scripts.
       (function () {
         var mq = window.matchMedia('(prefers-color-scheme: dark)');
         var apply = function () {
@@ -55,9 +54,8 @@
         apply();
       })();
 
-      // iPhones and iPads zoom in on a box whose type is under 16px when it is tapped, and stay zoomed. Told the
-      // page may not zoom, iOS no longer does that, but still lets a person pinch to zoom; elsewhere the setting
-      // would stop the pinch, so it is said to iOS alone.
+      // iPhones and iPads zoom in when a field with text under 16px is tapped, and stay zoomed. maximum-scale=1 stops
+      // that, and iOS still lets a person pinch to zoom. Other browsers would block the pinch, so it is only set on iOS.
       (function () {
         var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         var vp = document.querySelector('meta[name="viewport"]');
@@ -67,8 +65,8 @@
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
-    <!-- What the page says before any script runs, taken away as the shell starts (kit/core/shell.ts): the build writes the
-         apps' names here, or on an app's page its name, its line and its templates' names (scripts/seo.ts). -->
+    <!-- The text before any script runs. The build adds the apps' names, or on an app's page its name, description and
+         templates' names (scripts/seo.ts). The shell removes it when it starts (kit/core/shell.ts). -->
     <header id="to-first"><h1>Tiny Little Office</h1></header>
     <to-shell></to-shell>
     <noscript>

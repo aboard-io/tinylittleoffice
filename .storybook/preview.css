@@ -1,5 +1,5 @@
-/* The Storybook's page. It does what a page that holds the editors does for itself (docs/library.md, Theming): sets the
-   root's font size, the body's ground and type, and the height of a canvas. */
+/* The Storybook's page. It sets what a page with the editors sets for itself (docs/library.md, Theming): the root's font
+   size, the body's background and font, and the height of a canvas. */
 html {
   font-size: calc(100% * var(--to-doc, 1));
 }
@@ -9,12 +9,12 @@ body {
   color: var(--to-ink);
   font: 1rem/var(--to-line) var(--to-font);
 }
-/* A story's own box, under Storybook's padding. */
+/* A story's box, inside Storybook's padding. */
 .sb-box {
   --to-col-h: 70vh;
   display: block;
 }
-/* Two or more of a thing beside each other: two editors sharing a document, the kit's states of one element. */
+/* Things side by side: two editors sharing a document, or the states of one element. */
 .sb-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
@@ -122,7 +122,7 @@ body {
   min-height: 16rem;
   border: 1px solid var(--to-border);
 }
-/* stories/kit/ui/: the stand-ins a story draws beside the kit's elements. */
+/* stories/kit/ui/: what a story draws beside the kit's elements. */
 .sb-dialog-form {
   display: grid;
   gap: 1rem;
@@ -166,8 +166,7 @@ body {
   gap: 0.5rem;
   margin-bottom: 1rem;
 }
-/* Kit/Text (stories/kit/text/): the words beside a host's own column, its review panel of changes and its comments'
-   notes, as a host would draw them; the kit draws none of these. */
+/* Kit/Text (stories/kit/text/): the parts of a page that a host draws around the text, its review panel and its comments. */
 .sb-review {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 18rem;

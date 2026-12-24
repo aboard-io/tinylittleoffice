@@ -1,4 +1,4 @@
-# What the image is built from: the source, without what npm ci and the build make again, and no secrets.
+# Leaves out what npm ci and the build make again, and any secrets.
 node_modules/
 dist/
 data/

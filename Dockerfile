@@ -1,26 +1,25 @@
 # Tiny Little Office in one container, without Cloudflare (docs/self-host.md, "Without Cloudflare"): the site, its
-# short-link service and the journal, one Node process on three ports, over one SQLite file in /data. Built by `npm run selfhost:build`.
+# short-link service and the journal, as one Node process on three ports with one SQLite file in /data. Built by
+# `npm run selfhost:build`.
 #
-# The pages are built for the addresses a browser reaches them at: SITE (the canonical link, the cards) and TINIER
-# (the short links, written into the pages and their Content-Security-Policy). Change them, and build again.
+# The build writes the addresses into the pages: SITE (the canonical link, the cards) and TINIER (the short links and the
+# Content-Security-Policy). Build again after changing them.
 
 FROM node:24-slim AS build
 WORKDIR /src
 ARG SITE=http://localhost:8000
 ARG TINIER=http://localhost:8001
-# The commit the image is built from, which the image's files alone cannot say (no .git): `npm run selfhost:build`
-# passes it from the checkout (scripts/version.ts --env), and About and /version.json name it.
+# The commit being built, for About and /version.json. The image has no .git, so `npm run selfhost:build` passes it from
+# the checkout (scripts/version.ts --env).
 ARG COMMIT= TAG= BUILT=
 ENV VITE_SITE_URL=${SITE}/ VITE_TINIER=${TINIER}/ TLO_COMMIT=${COMMIT} TLO_TAG=${TAG} TLO_BUILT=${BUILT}
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-# The build without the checks before it (npm run build is the lint, then this): they read the tree through git, and
-# the image is made from the files alone. A commit is checked where it is made (CI, npm run deploy).
+# The build without the lint that `npm run build` runs first, because the lint needs git.
 RUN npm run build:site
 
-# Only what the process runs: node itself (no npm, no yarn), the build, the server, and the services it runs (backends/cards/,
-# backends/tinier/, backends/journal/, backends/postgres/, the headers' reading).
+# Only what the process runs: node (without npm and yarn), the build, the server and its services.
 FROM node:24-alpine AS node
 FROM alpine:3.24
 RUN apk add --no-cache libstdc++ && adduser -D -u 1000 node
