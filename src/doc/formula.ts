@@ -505,9 +505,10 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
           }
           case 'SUMIF':
           case 'COUNTIF': {
+            // With no cells named to add up, SUMIF adds up the ones it tests.
             // Only the cells whose test passes are worked out, so a total of inflows may sit among the flows it sums.
             const [range, test, sums] = n.args;
-            if (range?.k !== 'range' || !test || (n.fn === 'SUMIF' && sums?.k !== 'range')) throw new FormulaError('#VALUE');
+            if (range?.k !== 'range' || !test || (n.fn === 'SUMIF' && sums && sums.k !== 'range')) throw new FormulaError('#VALUE');
             const want = evalNode(test);
             const op = typeof want === 'string' ? /^(<>|<=|>=|<|>|=)(.*)$/.exec(want) : null;
             const target = op ? parseLiteral(op[2]) : want;
@@ -517,7 +518,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
               return op?.[1] === '<>' ? !same : same;
             };
             const over = rangeCells(range.v[0], range.v[1]);
-            const into = sums?.k === 'range' ? rangeCells(sums.v[0], sums.v[1]) : [];
+            const into = sums?.k === 'range' ? rangeCells(sums.v[0], sums.v[1]) : over;
             let total = 0;
             over.forEach(([r, c], i) => {
               if (!matches(cell(r, c))) return;
