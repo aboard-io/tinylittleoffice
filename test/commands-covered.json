@@ -374,6 +374,7 @@
  "sheet.filldown",
  "sheet.fillright",
  "sheet.fit",
+ "sheet.hold",
  "sheet.insert.above",
  "sheet.insert.below",
  "sheet.insert.chart",

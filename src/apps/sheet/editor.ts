@@ -92,6 +92,7 @@ import {
   MIN_COLS,
   WANTS_REF,
   defaultType,
+  holdRef,
   addColumn,
   currencyAt,
   deleteRows,
@@ -1129,6 +1130,16 @@ export class ToSheetEditor extends DocElement<SheetView> {
     else this.typeIn(h.r, h.c);
     return true;
   }
+  /** F4 in a formula: the reference at the caret held in place by a "$" or let move, in turn (holdRef). */
+  holdHere(): boolean {
+    const ed = this.editor();
+    const next = ed && holdRef(ed.value, ed.selectionEnd ?? ed.value.length);
+    if (!next) return false;
+    const [r, c] = this.sel;
+    if (!isLocked(this.view.table.lock, r, c)) this.setCell(r, c, next.raw);
+    void this.caretTo(next.caret, ed);
+    return true;
+  }
   /** Tab and Shift+Tab: the next and previous cell, row after row; at either end of the sheet the focus goes on. */
   tabKey(back: boolean): boolean {
     const h = this.here;
@@ -1241,7 +1252,8 @@ export class ToSheetEditor extends DocElement<SheetView> {
           @compositionend=${(e: Event) => this.setCell(sr, sc, (e.target as HTMLInputElement).value)}
           @keydown=${(e: KeyboardEvent) => {
             if (e.isComposing || this.pointWithKey(e)) return;
-            if (e.key === 'Enter') {
+            if (e.key === 'F4' && this.holdHere()) e.preventDefault();
+            else if (e.key === 'Enter') {
               e.preventDefault();
               this.focusCell(sr + (e.shiftKey ? -1 : 1), sc);
             } else if (e.key === 'Escape') {

@@ -130,12 +130,18 @@
     color: var(--to-ink);
     cursor: pointer;
   }
-  .calc-ans:hover:not(:disabled) {
+  .calc-ans:hover {
     background: var(--to-surface-2);
   }
-  .calc-ans:disabled {
-    color: var(--to-ink-3);
-    cursor: default;
+  /* Why a line has no answer, where the answer would be. */
+  .calc-why {
+    flex: none;
+    max-width: 50%;
+    padding: 0 0.5rem;
+    font: 0.875rem var(--to-font);
+    text-align: right;
+    overflow-wrap: anywhere;
+    color: var(--to-ink-2);
   }
   .calc-drop {
     flex: none;

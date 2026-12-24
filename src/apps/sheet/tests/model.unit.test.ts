@@ -6,7 +6,25 @@ import { pageSvg } from '../../../kit/draw/draw.ts';
 import { applyAll, invertAll, parse, tableAt, write, type Doc } from '../../../doc/index.ts';
 import { chartData, suggestChart } from '../../../kit/draw/chart.ts';
 import { toExcelFormula } from '../../../kit/file/xlsx.ts';
-import { addColumn, deleteRows, insertRows, moveRows, putRect, reorderRefs, rowsMoved, readSheet, removable, removeColumn, rename, setCell, setChart, setLock, setType, sortBy } from '../model.ts';
+import {
+  addColumn,
+  deleteRows,
+  holdRef,
+  insertRows,
+  moveRows,
+  putRect,
+  reorderRefs,
+  rowsMoved,
+  readSheet,
+  removable,
+  removeColumn,
+  rename,
+  setCell,
+  setChart,
+  setLock,
+  setType,
+  sortBy,
+} from '../model.ts';
 import { chartOf, chartOfSheet, gridPage, sheetPages, sheetToCsv, tablePage } from '../view.ts';
 import { templates } from '../templates.ts';
 import def from '../def.ts';
@@ -417,6 +435,25 @@ test('a chart leaves out the total row; a sheet without one is drawn to its last
   const d = chartOfSheet(readSheet(parse(SHEET)));
   expect([d.labels, d.series.map((s) => s.values)]).toEqual([['Rent', 'Food'], [[1200, 450]]]);
   expect(chartOfSheet(readSheet(parse(SHEET.replace('=SUM(B1:B2)', '1650')))).labels).toEqual(['Rent', 'Food', 'Total']);
+});
+
+test('F4: the reference at the caret goes round A1, $A$1, A$1, $A1, both ends of a range alike; words and a number have none', () => {
+  let at = { raw: '=B2*C1', caret: 6 };
+  const seen = Array.from({ length: 4 }, () => (at = holdRef(at.raw, at.caret)!));
+  expect(seen).toEqual([
+    { raw: '=B2*$C$1', caret: 8 },
+    { raw: '=B2*C$1', caret: 7 },
+    { raw: '=B2*$C1', caret: 7 },
+    { raw: '=B2*C1', caret: 6 },
+  ]);
+  expect(holdRef('=B2*C1', 1)!.raw).toBe('=$B$2*C1');
+  expect(holdRef('=SUM(A1:B3)', 8)).toEqual({ raw: '=SUM($A$1:$B$3)', caret: 14 });
+  for (const [f, caret] of [
+    ['=2+"A1"', 6],
+    ['=B2+1', 5],
+    ['A1', 2],
+  ] as const)
+    expect(holdRef(f, caret), f).toBeNull();
 });
 
 test('an option column: typed in the header as the kernel writes types, read back the same, its cells words; byte-stable', () => {

@@ -50,6 +50,22 @@ export const MIN_COLS = 3;
 /** A formula up to the caret, where it waits for a value: a reference pointed at fits there. */
 export const WANTS_REF = /[=+\-*/^(,:&<>]\s*$/;
 
+/**
+ * F4 in a formula: the reference the caret is in or beside held in turn by its column and row, its row, its column and
+ * neither (A1, $A$1, A$1, $A1), both ends of a range alike. The formula and where the reference ends; null with none there.
+ */
+export function holdRef(raw: string, caret: number): { raw: string; caret: number } | null {
+  let end = -1;
+  const next = mapRefs(raw, (a, b, at, whole) => {
+    if (end >= 0 || caret < at || caret > at + whole.length) return null;
+    const held = { fixR: a.fixR === a.fixC, fixC: !a.fixC };
+    const ref = refText({ ...a, ...held }, b && { ...b, ...held });
+    end = at + ref.length;
+    return ref;
+  });
+  return end < 0 ? null : { raw: next, caret: end };
+}
+
 /** What the sheet draws, read from the document. */
 export interface SheetView {
   /** The table block, or -1 while the document has none. */

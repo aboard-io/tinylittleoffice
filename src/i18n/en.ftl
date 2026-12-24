@@ -759,6 +759,8 @@ sheet-choices = Choices
 sheet-choices-for-ref = Choices for { $ref }
 sheet-has-one = The sheet already has a chart
 sheet-edit-cell-caret-at-its = Edit cell with cursor at end
+# F4 in a formula: a reference that moves when it is copied (A1) or stays where it is ($A$1).
+sheet-switch-reference = Switch between A1 and $A$1
 sheet-put-back-what-cell-held = Restore cell value
 sheet-put-dated-rows-on-calendar = Put the dated rows on a calendar
 
@@ -1701,6 +1703,13 @@ calc-tape = Tape
 calc-line-n = Line { $n }
 calc-put-answer-in-line = Insert { $answer }
 calc-no-answer = No answer
+# Beside a line of the calculation, where its answer would be; $word is what was typed ("foo").
+calc-unknown-word = Unknown: { $word }
+# Beside a line that adds or converts kilograms to meters.
+calc-units-do-not-match = Units don’t match
+# Beside a line cut short, such as "5 +" or "(3".
+calc-unfinished = Unfinished
+calc-cannot-divide-by-zero = Can’t divide by 0
 calc-take-away-line-n = Delete line { $n }
 calc-sum = Sum
 calc-type-or-tap = Type or tap

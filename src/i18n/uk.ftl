@@ -1331,6 +1331,8 @@ sheet-choices-for-ref = Варіанти для { $ref }
 sheet-has-one = В аркуші вже є діаграма
 # en: f0dfb92a1f16391ab3bd5478ce9d8c0f2d74bf95
 sheet-edit-cell-caret-at-its = Редагувати клітинку з курсором у кінці
+# en: 1b307a3a0e6d8c059cab840d4d9e2887f3ea225c
+sheet-switch-reference = Перемкнути між A1 і $A$1
 # en: 28d1a54d2e35ad87c0d19942f68d70ddbf67bcee
 sheet-put-back-what-cell-held = Повернути значення клітинки
 # en: 2b69414b3787eaa8a38f2f1a9c4a48aff7dd78a5
@@ -3130,6 +3132,14 @@ calc-line-n = Рядок { $n }
 calc-put-answer-in-line = Вставити { $answer }
 # en: a9c16dd084ce3781568419133b0fa0c0f57aa727
 calc-no-answer = Немає відповіді
+# en: 6580d195c8cfbb480530c20961129332d693e323
+calc-unknown-word = Невідомо: { $word }
+# en: 2fa2d9a3e8a4836d5332089d9260bad2e9d603c9
+calc-units-do-not-match = Одиниці не збігаються
+# en: 21e6da94829aaf186d60564f705b93134f0ad13b
+calc-unfinished = Не закінчено
+# en: 34f88269e785b7f6eea2432dd5558521c92dad91
+calc-cannot-divide-by-zero = На 0 ділити не можна
 # en: cf23123f857abeda1d28fc9b85cc7eba8d20f3b1
 calc-take-away-line-n = Видалити рядок { $n }
 # en: fc9ce14b28c6f2c3b72caf056ca604b2b96f7d2b

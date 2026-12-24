@@ -123,7 +123,7 @@ test('a column head opens what it holds, a sort, add and remove; names follow th
   await el.updateComplete;
   expect(last()).toMatch(/^Item \| Cost:money \| Paid on:date\n/);
   await pick(el, head(1), 'High to low');
-  expect(last()).toMatch(/\nTotal \| =SUM\(B1:B2\) \|\nRent \| 1200 \|\nFood \| 450 \|\n$/);
+  expect(last()).toMatch(/\nRent \| 1200 \|\nFood \| 450 \|\nTotal \| =SUM\(B1:B2\) \|\n$/);
   await pick(el, head(1), 'Add a column after');
   expect([...el.querySelectorAll('th .cl')].map((x) => x.textContent)).toEqual(['A', 'B', 'C', 'D']);
   expect(last()).toMatch(/^Item \| Cost:money \| ColC \| Paid on:date\n/);
@@ -287,6 +287,34 @@ test('a block: Shift+arrow stretches it, Delete clears it, fill carries the firs
   b1.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
   await el.updateComplete;
   expect(last()).toContain('Rent |\nFood |\n');
+});
+
+test('a share of the total: F4 holds the total at the caret, in the cell and in the strip, and the fill down divides each row by it', async () => {
+  const { el, last } = await editor('Item | Cost:number | Share:percent\n--- | --- | ---\nRent | 60 |\nFood | 40 |\nTotal | =SUM(B1:B2) |\n');
+  const c1 = cell(el, 'C1');
+  await type(el, c1, '=B1/B3');
+  c1.setSelectionRange(6, 6);
+  key(c1, 'F4');
+  await until(() => c1.value === '=B1/$B$3');
+  key(c1, 'F4');
+  await until(() => c1.value === '=B1/B$3');
+  await until(() => c1.selectionStart === 7);
+  const strip = el.querySelector<HTMLInputElement>('.sheet-fx .fx')!;
+  strip.focus();
+  strip.setSelectionRange(3, 3);
+  key(strip, 'F4');
+  await until(() => strip.value === '=$B$1/B$3');
+  strip.setSelectionRange(3, 3);
+  key(strip, 'F4');
+  await until(() => strip.value === '=B$1/B$3');
+  await type(el, strip, '=B1/B$3');
+  cell(el, 'C1').focus();
+  key(cell(el, 'C1'), 'ArrowDown', { shiftKey: true });
+  await el.updateComplete;
+  key(cell(el, 'C1'), 'd', { ctrlKey: true });
+  await el.updateComplete;
+  expect(last()).toContain('Rent | 60 | =B1/B$3\nFood | 40 | =B2/B$3\n');
+  expect([cell(el, 'C1').value, cell(el, 'C2').value]).toEqual(['60%', '40%']);
 });
 
 test('at phone width: the bar is one row of 44px buttons, inputs are 16px, nothing is wider than the screen, and tapping cells never scrolls the page', async () => {

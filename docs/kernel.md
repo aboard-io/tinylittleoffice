@@ -318,7 +318,7 @@ export function tableAt(doc: Doc, at: number): Table | null;
 export function withTable(doc: Doc, at: number, t: Table): Op[];
 export const firstTable = (doc: Doc) => doc.blocks.findIndex((b) => b.k === 'table');
 // and over a table's cells:
-refToRC, rcToRef, rangeOf, rangeRef, lockedRanges, isLocked, withLock, remapLock, shiftFormula, movedIn, movedOut,
+refToRC, rcToRef, rangeOf, rangeRef, lockedRanges, isLocked, withLock, remapLock, mapRefs, refText, shiftFormula, remapRefs, movedIn, movedOut,
 usedSize, copyCells, pasteCells, clearCells, fillCells, seriesOf, sortRows, nameKey, namedCells, ROWS (= 1000, the most a reference may name), MAX_COLS (26)
 
 // src/doc/formula.ts
@@ -326,12 +326,18 @@ export type CellValue = number | string | null;
 export interface Evaluated { values: CellValue[][]; named: Map<string, [number, number]> }   // values for every used row, `cols.length` wide
 export function evaluateTable(t: Table, today = todaySerial()): Evaluated;   // tokenize, parse, evaluate
 export function evaluate(doc: Doc, at = firstTable(doc)): Evaluated | null; // evaluateTable(tableAt(doc, at))
-export { FUNCTIONS, COLUMN_TYPES, parseLiteral, formatValue, formatCell, dateToSerial, serialToIso, todaySerial }
+export { FUNCTIONS, COLUMN_TYPES, footRow, isError, parseLiteral, formatValue, formatCell, dateToSerial, serialToIso, todaySerial }
 ```
 
 The sheet editor's view is `tableAt(doc, firstTable(doc))` plus its padding (`drawn` rows, `MIN_COLS` columns); `evaluateTable` returns `null` for a cell past the used rows. The Spreadsheet's exports (CSV, .xlsx with `toExcelFormula`) take `Table` + `Evaluated`.
 
 Because `evaluate` takes any `Doc` and block index, a table block inside a Write document or on a slide is evaluated in place, and Write draws it with the sheet's own page.
+
+**References.** `A1` moves when it is filled, copied, pasted or sorted with its row; a `$` before the column, the row or both holds that part (`$A1`, `A$1`, `$A$1`, and either end of a range). Rows and columns put in, taken out or moved shift every reference, `$` or not, since the cell it names has moved. Every rewrite goes through `mapRefs`, which leaves words in quotes alone.
+
+**Joining, comparing, looking up.** `&` joins words, binding looser than `+` and tighter than a comparison; a cell of a date column joins as it is written. Words compare in any case. `XLOOKUP(what, look in, give back, if none, near)` and `VLOOKUP(what, range, column, near)` look for the same words or number unless told otherwise, which for VLOOKUP is not Excel's default: `near` is -1 for the nearest below or 1 for the nearest above in XLOOKUP, `TRUE` for the nearest below in VLOOKUP. Nothing found is `#N/A`. The workbook export writes VLOOKUP's default out, so Excel gives the same answer.
+
+**The foot.** `footRow(t)` is where a table's total begins: the first row that has no typed number and has a formula adding up (SUM, AVG, MIN, MAX, COUNT, MEDIAN, PRODUCT, SUMIF, COUNTIF) every row above it. The rows under it are the foot too when they hold no typed number, or are worked out with the total (tax, a grand total, the pay and what is left). Where more data follows, there is no foot. A sort leaves the foot where it is, a chart leaves it out, and a row put in right above it, or above the first row, is taken into its ranges.
 
 **Words that look like something else** (2026-10-17). A cell is a formula when it starts with `=`, and a cell that reads as a number, a date or a percentage in its column is one; a cell meant as words whatever it starts with is written with an apostrophe before them, as Excel and Sheets write one: `'=SUM(1)` is the words =SUM(1), `'007` the words 007, `'2027-03-01` in a date column the words, never the day. `parseLiteral` reads it, and `evaluateTable` with it: the apostrophe is not among the words, and it is read only where what follows would read as something else (a formula, a number, a date, another such apostrophe), so `'Tis` is 'Tis, as written before the rule. A rich column's cell is inline Markdown, which has its own escape: a `=` at its start is written `\=`, and its words read back through `parseInline`; a rich cell that is no formula is words whatever they say, never a number or a date (`007` in a rich column is 007, as it is drawn), so the `=` alone needs the escape. `asWords(words, type)` writes a cell so (as the words are where they read as themselves), and it is the one way a program writes words into a cell (tinylittleoffice/doc, and the kit); the text layer, the workbook and the sheet show the words, and the sheet's cell, edited, shows the apostrophe, as a spreadsheet's formula bar does. The format itself needs nothing: a cell's apostrophe and backslash are kept as written (`\` written `\\`). The property in test/doc/properties.test.ts holds any words in any column to it: never a formula, kept by the format, read back as the words.
 
