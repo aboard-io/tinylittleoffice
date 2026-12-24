@@ -1,7 +1,5 @@
 /**
- * Calendar drawn and written out, with no DOM: the month pages (or, for a schedule, the chart) for print,
- * PDF, PNG and thumbnails; the file a calendar app reads (iCalendar, RFC 5545, through the kit's writer) and
- * a CSV.
+ * Draws the Calendar without a DOM: month pages or the schedule's chart. Also writes iCalendar (RFC 5545) and CSV.
  */
 import { dayToYmd, ymdToDay, type Doc } from '../../doc/index.ts';
 import type { Page } from '../../kit/core/app.ts';
@@ -18,13 +16,10 @@ const CH = 84;
 const monthName = (y: number, m: number) => dateWords({ month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(y, m - 1, 1));
 const weekday = (wd: number) => dateWords({ weekday: 'short', timeZone: 'UTC' }).format(Date.UTC(2023, 0, 1 + wd));
 
-/**
- * The calendar as months: a page for each month that has something in it (`max` at most), every span on the
- * days it covers, a repeating span on every day it comes round to; what the colours stand for at the foot.
- */
+/** A page for each month that has something in it, at most `max`, with the colors' meanings at the foot. */
 function monthPages(v: CalView, max = 3, now = new Date()): Page[] {
   const zone = v.tz;
-  // The months with something in them: a repeat counts for its first hundred days, so the ones shown stay near its start.
+  // A repeat counts for its first hundred days only, so that the pages stay near its start.
   const days = v.items.flatMap((s) => {
     const [a] = spanDays(s, zone);
     return occurrences(s, a, a + 100, zone).map((o) => spanDays(o, zone));
@@ -66,7 +61,7 @@ function monthPages(v: CalView, max = 3, now = new Date()): Page[] {
         const q = s.kind === 't' && starts ? utcToParts(spanStartMs(s), zone) : null;
         const time = q ? `${q.h}:${pad2(q.min)} ` : '';
         const yy = top + 24 + line++ * 19;
-        // A span over several days is one bar across them, named where it starts (and at each new week).
+        // A span of several days is one bar, named where it starts and in each new week.
         svg += rect(x + (starts ? 4 : 0), yy, CW - (starts ? 4 : 0) - (day === b ? 4 : 0), 16, hex, `rx="${starts && day === b ? 4 : 0}" fill-opacity="${s.kind === 'd' ? 1 : 0.18}"`);
         if (starts || i % 7 === 0) svg += text(x + 8, yy + 12, clip(time + (s.words || t('common-untitled')), CW - 12, 11), { px: 11, fill: s.kind === 'd' ? '#fff' : INK });
         if (starts && p.m === m) alt.push(`${p.d}: ${time}${s.words || t('common-untitled')}`);
@@ -85,7 +80,7 @@ function monthPages(v: CalView, max = 3, now = new Date()): Page[] {
   });
 }
 
-/** The schedule as a page: a task a row, a bar over its days, how far along it is filled in; a task with parts a bracket over them. */
+/** The schedule as a page. A task with subtasks is a bracket over them. */
 function ganttPage(v: CalView, max = Infinity): Page {
   const bars = ganttBars(v).slice(0, max);
   const range = ganttRange(bars);
@@ -113,7 +108,7 @@ function ganttPage(v: CalView, max = Infinity): Page {
   return { w, h: 76 + bars.length * ROW, svg, alt };
 }
 
-/** The document drawn: the schedule, or the months. Small, the first month or the first tasks. */
+/** The document's pages. With `small`, only the first month or the first tasks. */
 export function calPages(doc: Doc, small = false): Page[] {
   const v = readCal(doc);
   if (v.gantt) return [ganttPage(v, small ? 8 : Infinity)];
@@ -124,7 +119,10 @@ export function calPages(doc: Doc, small = false): Page[] {
 
 const FREQ: Record<Every, string> = { d: 'DAILY', w: 'WEEKLY', m: 'MONTHLY', y: 'YEARLY' };
 
-/** The calendar as events: an all-day span over floating dates (DTEND the day after), a timed one as UTC instants, a repeat as its RRULE, how far along in the description. */
+/**
+ * The calendar as iCalendar. An all-day event's DTEND is the day after its last, as the format requires. Timed events
+ * are in UTC, and progress goes in the description.
+ */
 export function calToIcs(doc: Doc, stampMs: number): string {
   const v = readCal(doc);
   const zone = v.tz;
@@ -134,7 +132,7 @@ export function calToIcs(doc: Doc, stampMs: number): string {
     if (s.kind === 'd') lines.push(`DTSTART;VALUE=DATE:${icsDate(dayString(s.start))}`, `DTEND;VALUE=DATE:${icsDate(dayString(s.start + s.dur))}`);
     else lines.push(`DTSTART:${icsStamp(spanStartMs(s))}`, `DTEND:${icsStamp(spanEndMs(s))}`);
     if (s.repeat) {
-      // UNTIL is of DTSTART's kind: a date, or the end of that day in the calendar's zone as an instant.
+      // UNTIL must have DTSTART's type: a date, or the end of that day as an instant.
       const rp = s.repeat;
       const until = rp.until === undefined ? '' : s.kind === 'd' ? icsDate(dayString(rp.until)) : icsStamp(clockMinutes(rp.until, 23, 59, zone) * 60000);
       lines.push(`RRULE:FREQ=${FREQ[rp.every]}${rp.count ? `;COUNT=${rp.count}` : until ? `;UNTIL=${until}` : ''}`);
@@ -147,7 +145,7 @@ export function calToIcs(doc: Doc, stampMs: number): string {
   return vcalendar(events);
 }
 
-/** The calendar as rows for a spreadsheet: a schedule as its tasks (level, start, end, days, done), a calendar as its spans. */
+/** The calendar as rows: a schedule's tasks with their progress, or a calendar's spans. */
 export function calToCsv(doc: Doc, sep = ','): string {
   const v = readCal(doc);
   const zone = v.tz;

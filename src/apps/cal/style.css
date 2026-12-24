@@ -1,17 +1,13 @@
-/* Calendar: a month of days in a grid of seven, a span a chip on each day it covers (a span of days a solid bar,
-   a time a tinted one), the month as a list under it; the year as twelve small months; the schedule as tasks
-   down the side and their bars on days that scroll sideways. A span's colour (--c) is its own; everything
-   else is the theme's tokens. Every control is 44px to the finger; inputs are 16px so a phone does not zoom. */
+/* The Calendar. --c is a span's own color. */
 @layer apps {
-  /* Its words are typed in the dialog and the schedule's rows, not at the column's end: no room below it for a caret
-     at the middle (page.css .to-main.to-wide). */
+  /* Removes the space page.css leaves below the column for the caret. */
   .to-main:has(> to-cal-editor) {
     padding-bottom: var(--to-gutter);
   }
   to-cal-editor {
     display: block;
   }
-  /* On a phone the month's name, previous and next are above the days: the bar has no room for them. */
+  /* On a phone the bar has no room for the month's navigation, so it is above the days. */
   to-cal-editor > .to-datenav {
     justify-content: space-between;
     padding: 0.375em 0;
@@ -26,15 +22,15 @@
     overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
-    /* A finger dragged along a week sweeps days; dragged up or down it scrolls the page; a double tap never zooms. */
+    /* A finger drags across days sideways and scrolls the page up and down. */
     touch-action: pan-y;
   }
   .cal-row {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
-  /* A weekday's short name ("Mon"), or its narrow one ("M") where the grid is narrow (a phone, a large size): the
-     columns are a seventh of the grid each, and the short names had run into each other. Clipped as a backstop. */
+  /* A weekday's short name ("Mon"), or its narrow one ("M") where the columns are narrow. Clipped, so that
+     neighbors never overlap. */
   .cal-wd {
     padding: 0.375rem 0.375rem 0.25rem;
     font-size: 0.75rem;
@@ -62,7 +58,7 @@
     flex-direction: column;
     gap: 0.125rem;
     min-width: 0;
-    /* At most as tall as a day is wide (a seventh of the grid) until its events need more: a month, not a column. */
+    /* At most as tall as a day is wide (a seventh of the grid), unless its events need more. */
     min-height: min(5.75rem, 100cqw / 7);
     padding: 0.125rem 0.1875rem 0.25rem;
     border-top: 1px solid var(--to-border);
@@ -120,7 +116,7 @@
     border-radius: 0.25rem;
     cursor: pointer;
   }
-  /* White words on the colour, the colour darkened a little so they read (4.5:1) on orange and green too. */
+  /* The color is darkened so that white words have a contrast of 4.5:1 on orange and green too. */
   .cal-chip.day {
     color: #fff;
     background: color-mix(in oklab, var(--c) 80%, #000);
@@ -139,7 +135,7 @@
     vertical-align: -1px;
   }
 
-  /* ---- what the colours stand for; the month as a list ---- */
+  /* ---- the legend, and the month as a list ---- */
   .cal-legend {
     display: flex;
     flex-wrap: wrap;
@@ -264,7 +260,7 @@
     border-right: 1px solid var(--to-border);
     min-width: 0;
   }
-  /* A row is as tall as the chart's (44px); its line is drawn inside it, so the two columns stay level. */
+  /* The line is inside the row's 44px, so that the rows line up with the chart's. */
   .cal-tasks li {
     height: 2.75rem;
     box-shadow: inset 0 1px var(--to-border);
@@ -301,7 +297,7 @@
     height: 2.75rem;
     cursor: grab;
   }
-  /* The tick is a real 44px button on the row. */
+  /* A 44px button. */
   .cal-tick {
     width: 2.75rem;
     height: 2.75rem;
@@ -477,7 +473,7 @@
       min-height: 1rem;
       line-height: 1rem;
     }
-    /* No room for a time on a phone's chip: the list under the month has it. */
+    /* A phone's chip has no room for the time. The list under the month shows it. */
     .cal-chip b {
       display: none;
     }
@@ -491,7 +487,7 @@
       font-size: 0.6875rem;
       text-align: center;
     }
-    /* The task's words need the room on a phone: the chart scrolls beside them. */
+    /* On a phone the tasks' words need the room. */
     .cal-gantt {
       grid-template-columns: minmax(9.375rem, 48%) minmax(0, 1fr);
     }
