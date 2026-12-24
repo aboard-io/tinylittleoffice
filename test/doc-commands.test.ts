@@ -5,7 +5,7 @@
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { session } from '../packages/doc/mcp.ts';
-import { link, read } from '../src/api.ts';
+import { example, shapes, link, read } from '../src/api.ts';
 import { DOC_COMMANDS } from '../src/doc-commands.ts';
 import { applyAll, parse, write, type Doc, type Op } from '../src/doc/index.ts';
 import { checked } from '../src/doc/json.ts';
@@ -104,6 +104,24 @@ describe('what each does', () => {
     const swapped = await call('doc_edit', { link: 'd1', ops: [{ op: 'put', at: 2, n: 1, text: '# Three\n' }] });
     expect(read(swapped.gave.link).text).toBe('# One\n\n---\n\n# Three\n');
     expect((await call('doc_edit', { link: 'd1', ops: [{ op: 'put', at: 9, text }] })).refused).toMatch(/^input\.ops\[0\], put: /);
+  });
+
+  test('doc.export gives every kind of file it says it does', async () => {
+    const call = open();
+    const said: [string, string[]][] = [
+      ['html', ['write', 'deck']],
+      ['csv', ['sheet']],
+      ['ics', ['cal']],
+      ['svg', ['draw', 'diagram']],
+      ...(['md', 'tlo', 'json'] as const).map((as): [string, string[]] => [as, ['write', 'outline', 'deck', 'sheet', 'calc', 'draw', 'diagram', 'anim', 'cal', 'trip']]),
+    ];
+    for (const [as, apps] of said)
+      for (const app of apps) {
+        const [{ text }] = await example(app, (await shapes(app))[0].id);
+        const { gave, refused } = await call('doc_export', { link: link(app, text), as });
+        expect(refused, `${app} as ${as}`).toBeUndefined();
+        expect(gave.text.length, `${app} as ${as}`).toBeGreaterThan(5);
+      }
   });
 
   test('a refusal names the op or the field, says what belongs there and gives an example, and nothing is done', async () => {

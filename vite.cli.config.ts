@@ -12,7 +12,7 @@
  *                their own words, so it carries no language's messages: ./api.js has the site's
  *
  * `npm run build:cli` makes both; the deploy makes them before it publishes, and test/package.test.ts packs the
- * package and installs it. What only a browser loads (the editors and their styles) is in api.js too, never run.
+ * package and installs it. What only a browser loads (the editors, the trip's map) is in neither.
  * Neither mode empties the folder: each removes only its own files from the last build, so the library's beside them
  * (`npm run build:lib`, vite.lib.config.ts) stay.
  */
@@ -48,6 +48,14 @@ const noWords: Plugin = {
   load: (id) => (id === '\0no-words' ? "export default '';" : undefined),
 };
 
+/** What only a browser loads (each app's editor, the trip's map), left out of the library: nothing in Node asks for it. */
+const noEditors: Plugin = {
+  name: 'tinyoffice-api-no-editors',
+  enforce: 'pre',
+  resolveId: (id) => (id === './editor.ts' || id.startsWith('maplibre-gl') ? '\0browser-only' : undefined),
+  load: (id) => (id === '\0browser-only' ? "throw new Error('This part of Tiny Little Office runs in a browser');" : undefined),
+};
+
 export default defineConfig(({ mode }) => ({
   publicDir: false,
   logLevel: 'warn',
@@ -60,7 +68,7 @@ export default defineConfig(({ mode }) => ({
         for (const f of mode === 'api' ? ['api.js'] : ['tinyoffice.js', 'skill']) rmSync(resolve(DIST, f), { recursive: true, force: true });
       },
     },
-    ...(mode === 'api' ? [] : [skill, noWords]),
+    ...(mode === 'api' ? [noEditors] : [skill, noWords]),
   ],
   build: {
     target: 'node24',
