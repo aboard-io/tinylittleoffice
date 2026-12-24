@@ -1,81 +1,67 @@
 # Running your own copy
 
-Tiny Little Office runs on anyone's Cloudflare account exactly as it runs at tinylittleoffice.com: the same
-code, the same three Workers, nothing of ours in between. Or it runs on any machine with Node or Docker, as one process
-over one SQLite file ([Without Cloudflare](#without-cloudflare-one-process-and-sqlite), below). A document is its link, so a copy of your own
-needs no data from ours; a link made on one copy opens on another (the part after `#` is the document, and
-any copy reads it). This takes about thirty minutes, most of it waiting for a domain's certificate.
+You can run Tiny Little Office on your own Cloudflare account, or as one process on any machine with Node or Docker
+([Without Cloudflare](#without-cloudflare-one-process-and-sqlite)). Your copy needs no data from ours, because a
+document is its link. A link made on one copy opens on another: any copy can read the part after `#`. On Cloudflare this
+takes about thirty minutes, most of it waiting for a certificate.
 
 ## What you are deploying
 
 | Worker | Config | What it is | Storage |
 | --- | --- | --- | --- |
-| the site | `backends/cloudflare/site/wrangler.jsonc` | `dist/` as static assets, with `dist/_headers` (the Content-Security-Policy), and a small Worker (`backends/cards/`) that runs first only for the home page, each app's page and `/card`: the preview cards a person sends with a link to a network | D1: the `cards` table, in the shortener's database |
-| tinier | `backends/cloudflare/tinier/wrangler.jsonc` | the short-link service: ciphertext in, ciphertext out, a hundred links a day per address (docs/crypto/short-links.md) | D1: the links and the daily counts, swept hourly by a cron trigger (the cards with them) |
-| the journal | `backends/cloudflare/journal/wrangler.jsonc` | the journal service for a page built on the library: sealed entries in one order, a document several people edit at once or a person's own store (docs/crypto/journal.md); a hundred journals a day per address | a Durable Object a journal, its rows in the object's own SQLite database, swept by its alarm; the daily counts in the shortener's D1 database |
+| the site | `backends/cloudflare/site/wrangler.jsonc` | `dist/` as static files with the headers in `dist/_headers`. A small Worker (`backends/cards/`) runs only for `/card` and `/c/<id>`, the preview cards | D1: the `cards` table, in the shortener's database |
+| tinier | `backends/cloudflare/tinier/wrangler.jsonc` | the short links: encrypted, a hundred a day per address (docs/crypto/short-links.md) | D1: the links and the daily counts. An hourly cron deletes what has expired, cards too |
+| the journal | `backends/cloudflare/journal/wrangler.jsonc` | for pages built on the library: a document several people edit, or a person's own store, encrypted (docs/crypto/journal.md). A hundred new journals a day per address | a Durable Object for each journal, with its own SQLite database. The daily counts are in the shortener's D1 database |
 
-Each has `observability` off and `workers_dev` off: no logs, and no `*.workers.dev` copy. Keep it that way
-unless you mean to change what your copy knows about its readers.
+Each has `observability` off, so there are no logs, and `workers_dev` off, so there is no `*.workers.dev` copy. Turning
+logs on lets your copy record its readers.
 
 ## What you need
 
-- A Cloudflare account, and a domain whose DNS is on it (a zone). Workers, D1 and Durable Objects with SQLite
-  storage all have a free tier; check Cloudflare's current limits for what your readers will need.
+- A Cloudflare account, and a domain whose DNS is on it. Workers, D1 and Durable Objects have free tiers. Check
+  Cloudflare's current limits.
 - Node 24 or later, and git.
 
 ## 1. The code
 
+Fork aboard-io/tinylittleoffice, then:
+
 ```sh
-git clone https://github.com/<you>/tinylittleoffice.git && cd tinylittleoffice   # your fork of aboard-io/tinylittleoffice, so your copy is your commits
+git clone https://github.com/<you>/tinylittleoffice.git && cd tinylittleoffice
 npm ci
 npx wrangler login
 ```
 
 ## 2. Your names
 
-Choose three addresses, for example `office.example.org` (the site), `tinier.example.org` and
-`journal.example.org`. Then change ours to yours, in six places:
+Choose three addresses, for example `office.example.org` (the site), `tinier.example.org` and `journal.example.org`.
+Then make three changes:
 
-1. **The routes.** In `backends/cloudflare/site/wrangler.jsonc`, `backends/cloudflare/tinier/wrangler.jsonc` and
-   `backends/cloudflare/journal/wrangler.jsonc`, set each `routes` pattern to its address, keeping `"custom_domain": true`.
-   Cloudflare makes the DNS record and the certificate the first time it deploys.
-2. **The site the Workers serve.** In `backends/cloudflare/tinier/wrangler.jsonc` and `backends/cloudflare/journal/wrangler.jsonc`,
-   set `"vars": { "SITE": "https://office.example.org" }`, in place of ours. tinier lets only that site call it, and
-   leads a short link nowhere else; the journal lets only its pages write. (Without the var each falls back to
-   `https://tinylittleoffice.com`, and your site would be refused.) The files name ours, tinylittleoffice.com and its
-   mirror on GitHub Pages; the var may name several, comma-separated, yours first (docs/mirror.md). A page built on
-   the library that uses the journal from another origin names that origin here.
-3. **The build's settings,** in a file `.env.production` (not committed; `.env.example` lists them):
+1. **The routes.** In each of the three `wrangler.jsonc` files, set the `routes` pattern to its address and keep
+   `"custom_domain": true`. Cloudflare makes the DNS record and the certificate on the first deploy.
+2. **The site the Workers serve.** In tinier's and the journal's `wrangler.jsonc`, set
+   `"vars": { "SITE": "https://office.example.org" }`. tinier answers only that site's pages and opens only its links.
+   The journal lets only its pages write. Without the var, both use `https://tinylittleoffice.com` and refuse your site.
+   The var can name several sites, separated by commas, yours first (docs/mirror.md). A page built on the library that
+   uses the journal from another origin needs that origin here.
+3. **The build's settings**, in a file `.env.production` (not committed; `.env.example` lists them):
 
    ```sh
    VITE_SITE_URL=https://office.example.org/        # the canonical link, the share cards, the sitemap and the structured data
-   VITE_TINIER=https://tinier.example.org/          # your short-link service
+   VITE_TINIER=https://tinier.example.org/          # your short links. The build also puts this address in the policy
    ```
 
-4. **The policy.** The build writes the `connect-src` of `dist/_headers` from `src/kit/core/network.ts`, whose
-   `tinier` entry names `tinier.tinylittleoffice.com`; a build with `VITE_TINIER` set to an address of its own writes
-   that address there instead, so the browser lets the pages reach your tinier and no other.
-5. **The brake.** tinier counts its own, a hundred links a day per address, in D1, under a keyed hash: set the
-   Worker secret `BRAKE_KEY` (backends/cloudflare/tinier/wrangler.jsonc says how). The site's own Worker (`backends/cards/`, which keeps the
-   preview cards a person sends with a link to a network) counts cards the same way under its own `BRAKE_KEY`.
-6. **The cards' and the counts' database.** `backends/cloudflare/site/wrangler.jsonc` binds the shortener's database too (the `cards`
-   table), and so does `backends/cloudflare/journal/wrangler.jsonc` (the `brakes` table alone): put the same `database_id` in both as in
-   `backends/cloudflare/tinier/wrangler.jsonc`.
-
-## 3. The short links' database
+## 3. The database and the secrets
 
 ```sh
 npx wrangler d1 create tinier
 ```
 
-Put the `database_id` it prints into `backends/cloudflare/tinier/wrangler.jsonc` (it is not a secret, but it is your account's,
-so a fork that is public will show it). The tables are `backends/tinier/migrations/` (wrangler's numbered
-`NNNN_name.sql` files, the directory `migrations_dir` names); the deploy applies the ones the database has not had,
-before the shortener ships, so there is nothing to run by hand. Each is safe on a database that has its tables
-already, as one made before wrangler kept its record does.
+Put the `database_id` it prints into all three `wrangler.jsonc` files. It is not a secret. The deploy makes the tables,
+from `backends/tinier/migrations/`.
 
-Then give tinier the secret its daily counts are kept under: any long random string, kept nowhere else. This is
-the one thing set by hand, once; the deploy checks it is there and stops, saying so, if it is not.
+Each Worker needs its own `BRAKE_KEY`, a long random string. It keys the hash that daily counts are kept under. Set them
+once. Without its key a Worker refuses every request it gets, and the deploy stops.
 
 ```sh
 openssl rand -base64 32 | npx wrangler secret put BRAKE_KEY -c backends/cloudflare/tinier/wrangler.jsonc
@@ -83,64 +69,54 @@ openssl rand -base64 32 | npx wrangler secret put BRAKE_KEY -c backends/cloudfla
 openssl rand -base64 32 | npx wrangler secret put BRAKE_KEY -c backends/cloudflare/journal/wrangler.jsonc
 ```
 
-The second is the site's Worker's own, for the preview cards; the third the journal's, for the journals made. Without
-its key a Worker answers nothing and says why. On a development machine, put `BRAKE_KEY=<any string>` in
-`backends/cloudflare/tinier/.dev.vars` for `npm run tinier:dev`, in `backends/cloudflare/journal/.dev.vars` for `npm run journal:dev` and in
-`backends/cloudflare/site/.dev.vars` for `npm run site:dev` (all ignored by git); each applies the migrations to its local database, and
-`site:dev` serves the build in `dist/` with the Worker in front, where the dev server sends `/card`.
+To run a Worker on a development machine, put `BRAKE_KEY=<any string>` in the `.dev.vars` file beside its
+`wrangler.jsonc` (ignored by git). Then use `npm run tinier:dev`, `npm run journal:dev`, or `npm run site:dev`, which
+serves the build in `dist/`. Each applies the migrations to its local database.
 
 ## 4. Deploy
 
-The deploy reads three credentials from the environment, or else from the checkout's `.env` (ignored by git;
-`.env.example` lists them), and stops before it does anything, naming the one that is missing:
+The deploy reads three credentials from the environment, or from the checkout's `.env` (ignored by git). It stops before
+doing anything if one is missing.
 
 | Name | What |
 | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | an account API token (My Profile, or the account's Manage Account → Account API Tokens): **Workers Scripts: Edit**, **D1: Edit** and **Account Settings: Read** on the account; **Workers Routes: Edit** and **Zone: Read** on your zone |
-| `CLOUDFLARE_ACCOUNT_ID` | the account's id (the dashboard's Workers & Pages overview shows it) |
-| `NPM_TOKEN` | a granular npm token that may publish the command line's package; asked for only when `packages/doc` is not private |
+| `CLOUDFLARE_API_TOKEN` | an account API token with **Workers Scripts: Edit**, **D1: Edit** and **Account Settings: Read** on the account, and **Workers Routes: Edit** and **Zone: Read** on your zone |
+| `CLOUDFLARE_ACCOUNT_ID` | the account's id, from the dashboard's Workers & Pages overview |
+| `NPM_TOKEN` | a granular npm token that may publish `packages/doc`. Needed only when `packages/doc/package.json` is not `private`: a copy of your own can set `"private": true` |
 
 ```sh
 npm run deploy
 ```
 
-That checks each Worker's `BRAKE_KEY` is set, runs the checks we run before shipping (the types, the strings, the unit
-and browser tests, the build, what the build wrote, and the smoke run on the built site when something on screen
-changed), then applies the shortener's migrations, deploys the three Workers in turn, and publishes the command line
-to npm when its version is new. `npm run deploy -- --dry-run` makes every check and prints the steps it would
-take, and ships nothing. No credential is printed, and none is seen by the tests or the build: the script takes
-them out of the environment first and hands them to Wrangler and npm alone.
+The deploy:
 
-Last, the deploy publishes the command line to npm, as `tinylittleoffice` (`npx tinylittleoffice lint …`), when
-`packages/doc/package.json` has a version npm does not and the checkout's `.env` holds `NPM_TOKEN` (a granular
-access token of the npm account that owns the package). Without one it says so and goes on: the site does not
-wait for npm. A copy of your own needs no package of its own: `npx tinylittleoffice link … --site https://your.site/`
-makes links to your copy.
+1. checks that each Worker has its `BRAKE_KEY`
+2. runs the checks: types, strings, unit and browser tests, the build, and the smoke tests when something on screen changed
+3. applies the shortener's migrations
+4. deploys the three Workers
+5. publishes `packages/doc` to npm if npm does not have its version
 
-Open your site, write something, make a short link and open it in another browser.
+`npm run deploy -- --dry-run` runs the checks, prints the steps and deploys nothing. The tests and the build never see
+the credentials: the script takes them out of the environment and gives them only to Wrangler and npm.
+
+Then open your site, write something, make a short link and open it in another browser. The published command line works
+with your copy: `npx tinylittleoffice link … --site https://your.site/`.
 
 ### From GitHub, on a tag
 
-A fork can deploy the way tinylittleoffice.com does: `.github/workflows/deploy.yml` runs the same script on a
-GitHub runner when a tag `v*` is pushed. Put the three names above in the fork's Settings → Secrets and variables →
-Actions as repository secrets, make an environment `production` (Settings → Environments; no reviewers needed), and
-change `https://tinylittleoffice.com/` in the workflow to your address. The workflows assume these settings, set by
-hand on GitHub as aboard-io/tinylittleoffice has them:
+`.github/workflows/deploy.yml` runs the same script on a GitHub runner when a `v*` tag is pushed. In your fork, change
+`https://tinylittleoffice.com/` in the workflow to your address, then set these on GitHub:
 
-- Settings → Environments → `production`: no required reviewers (the tag is the approval), no wait timer;
-  **Deployment branches and tags**: selected, the tag rule `v*`, so nothing but a tag deploys. Stronger: keep the
-  three secrets in that environment rather than the repository (the workflow reads them the same way), so only a
-  run from a tag `v*` can read them at all, not any workflow someone with write access adds on a branch.
-- A tag ruleset (Settings → Rules → Rulesets → New tag ruleset): enforcement **Active**, target the pattern `v*`;
-  **Restrict creations**, **Restrict updates**, **Restrict deletions**, **Block force pushes**; bypass list: the
-  **Maintain** role (and the organization's admins), so only maintainers can create a tag `v*`, and so only they
-  can deploy. The workflows assume this ruleset: a tag `v*` that exists is a maintainer's decision to ship.
-- Settings → Actions → General → Workflow permissions: leave **Read repository contents** as the default; the
-  deploy workflow asks for its own per job: the deploy `contents: read` and `id-token: write` (npm's provenance),
-  the release `contents: write`, `id-token: write` and `attestations: write`.
-- A branch ruleset on `main` requiring the check `check` (the CI workflow's one job, `.github/workflows/ci.yml`:
-  every check a deploy runs, then the lints, the advisories and the build made twice), chosen once CI has run on
-  main once.
+- **Settings → Environments → `production`**: no required reviewers and no wait timer. Under **Deployment branches and
+  tags**, allow only the tag rule `v*`. Put the three credentials in this environment as secrets. Only a run from a `v*`
+  tag can then read them. Repository secrets also work, but any workflow on any branch can read those.
+- **Settings → Rules → Rulesets → New tag ruleset**: active, for the pattern `v*`, with **Restrict creations**,
+  **Restrict updates**, **Restrict deletions** and **Block force pushes**. Let only the **Maintain** role and admins
+  bypass it. A `v*` tag deploys, so this decides who can deploy.
+- **Settings → Actions → General → Workflow permissions**: **Read repository contents**. The workflow asks for what else
+  each job needs.
+- **A branch ruleset on `main`** that requires the check `check`, the CI workflow's one job. You can choose it once CI has
+  run on `main`.
 
 Then:
 
@@ -148,120 +124,107 @@ Then:
 git tag -s v1.0.0 -m "v1.0.0" && git push origin v1.0.0
 ```
 
+A beta's tag (`v2.0.0-beta.1`) starts no deploy, and `npm run deploy` refuses a beta's version. It would replace the
+live site and become npm's `latest`.
+
 ### How tinylittleoffice.com is deployed
 
-A beta's tag (`v2.0.0-beta.1`) starts no deploy, and `npm run deploy` refuses a beta's version: either would put it in
-the live site's place and make it npm's `latest`.
+Every deploy is a `v*` tag on https://github.com/aboard-io/tinylittleoffice. Its log is public: the **Actions** tab, the
+workflow **Deploy**, one run per tag. A run:
 
-Every deploy of tinylittleoffice.com is a tag `v*` on https://github.com/aboard-io/tinylittleoffice, and its whole
-log is public: the repository's **Actions** tab, the workflow **Deploy**, one run per tag. A run:
-
-1. checks the tag out and installs what the lockfile names (`npm ci`), the browsers and the fonts the tests measure in;
-2. runs `npm run deploy` with the three secrets, which only that step is given: the checks, the shortener's
-   migrations, the site, the shortener, the journal, and the command line on npm, published with **provenance** (npm's record
-   of the repository, the commit and the workflow run that built the package, vouched for by the runner's identity:
-   the package's page on npmjs.com shows it, and `npm audit signatures` checks it); a prerelease (1.1.0-next) is
-   published under its own tag, `next`, and `latest` is moved to it, so `npx tinylittleoffice` is always the newest;
-3. fetches every file of the live site and compares it with the build (`npm run verify-deploy`), and fails the
-   run if one differs;
-4. builds the tag again, shows it is the same bytes, attests it, checks once more that it is what the site
-   serves, and makes the GitHub release with the archive and its notes (`scripts/release-notes.ts`: the commit,
-   the policy's script hashes, how to check them).
+1. checks out the tag and installs what the lockfile names (`npm ci`), the browsers and the test fonts;
+2. runs `npm run deploy`, the only step that gets the three secrets. The npm package is published with **provenance**,
+   npm's record of the repository, commit and workflow run that built it. The package's page on npmjs.com shows it, and
+   `npm audit signatures` checks it;
+3. fetches every file of the live site and fails if one differs from the build (`npm run verify-deploy`);
+4. builds the tag again, checks that the bytes are the same, attests them, compares the site once more, and makes the
+   GitHub release with the archive and its notes (`scripts/release-notes.ts`).
 
 To check it yourself, from any clone:
 
 ```sh
-npm run verify-deploy -- https://tinylittleoffice.com/        # the commit the site says it runs, built here and compared file by file
-gh attestation verify tinylittleoffice-v1.0.0.tar.gz -R aboard-io/tinylittleoffice   # the release's archive, built by that workflow
+npm run verify-deploy -- https://tinylittleoffice.com/        # builds the commit the site names and compares every file
+gh attestation verify tinylittleoffice-v1.0.0.tar.gz -R aboard-io/tinylittleoffice   # the release's archive
 ```
 
 ## 5. Telling copies apart
 
-A copy of your own is not ours, and its readers deserve to know which one they are reading. The About
-dialog (the menu, then About) names the commit the copy was built from, linked to that commit in the
-repository it came from; the site serves the same as `/version.json` (the commit, the tag, the build time
-and the policy's script hashes; docs/threat-model.md, "Checking it yourself"), and the home page's foot ends
-with its tag or commit. Build from a commit you have pushed, so
-anyone can read the code your copy runs, and anyone can build it again and compare.
+About and the foot of the home page name the commit or tag a copy was built from. `/version.json` gives the commit, the
+tag, the commit's date and the policy's script hashes. Build from a commit you have pushed, so your readers can read the
+code your copy runs, build it and compare.
 
 ## Keeping up
 
-Pull from this repository into your fork, read what changed, `npm ci` and deploy again. A document needs no
-migration: the format is read leniently and written the same way on every copy.
+Pull from this repository into your fork, read what changed, run `npm ci` and deploy again. Documents need no migration.
 
 ## Without a short-link service
 
-It is optional. Without tinier, the short link is the one thing that does not work: Share still copies
-the Edit link and the Present link, draws the QR code and hands the link to the device's share sheet.
+tinier is optional. Without it, only short links stop working. The Edit link, the Present link, the QR code and the
+device's share sheet still work.
 
 ## Without Cloudflare: one process and SQLite
 
-The same code runs on one machine as one Node process, with nothing in front of it and nothing to install beyond
-Node 24 (Paul, issue #7: "ideally it would just all be JS + sqlite instead of something heavy like nginx"):
-`backends/node/server.ts`, on three ports, built on `node:http` and `node:sqlite`, which Node has built in.
+`backends/node/server.ts` runs everything as one Node process on three ports. It needs only Node 24 (`node:http` and
+`node:sqlite`), and runs the same code as the Workers:
 
 | Port | What | The code it runs |
 | --- | --- | --- |
-| 8000 | the site: `dist/`, each file with the headers `dist/_headers` gives it (the Content-Security-Policy reaches the browser as the file says it), and the preview cards (`/c/<id>`, `/card`) | `backends/cards/site.ts`, as the site's Worker runs it |
-| 8001 | the short links | `backends/tinier/tinier.ts`, as tinier's Worker runs it |
-| 8002 | the journal, for a page built on the library | `backends/journal/journal.ts`, as the journal's Worker runs it in a Durable Object a journal |
+| 8000 | the site: `dist/` with the headers in `dist/_headers`, and the preview cards (`/c/<id>`, `/card`) | `backends/cards/site.ts` |
+| 8001 | the short links | `backends/tinier/tinier.ts` |
+| 8002 | the journal, for a page built on the library | `backends/journal/journal.ts` |
 
-All three keep their rows in one SQLite file, through the same statements the Workers run on D1 and in the objects
-(`backends/tinier/d1.ts`, over `backends/node/sqlite.ts`); the tables are `backends/tinier/migrations/` and the journal's
-`SCHEMA`, applied each time it starts. Or in Postgres ([below](#over-postgres)). The hourly sweep runs in the process. Nothing is logged but the addresses it
-listens on, and it fetches nothing.
+All three keep their rows in one SQLite file, or in Postgres ([below](#over-postgres)). The process makes the tables as
+it starts and deletes expired rows every hour. It logs only the addresses it listens on, and makes no requests of its own.
 
-**What works:** everything: every app, Share, short links, preview cards, the offline copy.
+What differs from Cloudflare:
 
-**What differs:** there is no edge cache, so every card page is read from the file and every request reaches your
-machine; the card pages and the short links are on your box, not ours, and a short link made on it opens only while it
-runs; the backup is the one SQLite file (`data/tinier.sqlite`, or the Docker volume `data`); and the commit a Docker
-build was made from is not named in About, since the image is built from the files without their history. A
-browser keeps short links, passwords and the offline copy to a secure page: `https://`, or `http://localhost`.
-On any other address, put the ports behind TLS (a tunnel, or a proxy that ends TLS) and give the `https://`
-addresses below.
+- There is no edge cache, so every request reaches your machine.
+- A short link opens only while your machine runs.
+- The backup is the one SQLite file, `data/tinier.sqlite`, or the Docker volume `data`.
+- Browsers allow encryption and the offline copy only on `https://` or `http://localhost`. On any other address, put the
+  ports behind TLS (a tunnel or a proxy) and use the `https://` addresses below.
 
 With Docker, from a checkout:
 
 ```sh
 echo "BRAKE_KEY=$(openssl rand -base64 32)" >> .env
-npm run selfhost:build   # docker compose build: npm ci and the build in one image, then a small one with node and dist/ alone,
-                         # About naming the commit checked out (scripts/version.ts --env; plain `docker compose build` names none)
-npm run selfhost:up      # docker compose up -d: the site on :8000, the short links on :8001, the journal on :8002, the file on the volume data
+npm run selfhost:build   # docker compose build, with the commit for About (plain `docker compose build` names none)
+npm run selfhost:up      # docker compose up -d
 ```
 
-Without Docker, the build and the process:
+Without Docker:
 
 ```sh
 VITE_SITE_URL=http://localhost:8000/ VITE_TINIER=http://localhost:8001/ npm run build
-BRAKE_KEY=… npm run selfhost   # node backends/node/server.ts, reading .env if there is one
+BRAKE_KEY=… npm run selfhost   # node backends/node/server.ts, which reads .env if there is one
 ```
 
-The settings (`.env.example` lists them; compose reads the checkout's `.env`):
+The settings, in the environment or `.env` (`.env.example` lists them):
 
 | Name | Default | What |
 | --- | --- | --- |
-| `BRAKE_KEY` | none: it will not start without one | the secret the daily counts are kept under (a hundred links and a hundred cards a day per address); any long random string, kept nowhere else |
-| `SITE` | `http://localhost:8000` | the site's address as a browser reaches it: the one origin the shortener answers, and where a short link leads; Docker builds the pages for it too |
-| `TINIER` | `http://localhost:8001` | the shortener's address as a browser reaches it, which Docker builds into the pages and their policy (`VITE_TINIER` to a build without Docker) |
-| `PORT`, `TINIER_PORT`, `JOURNAL_PORT` | `8000`, `8001`, `8002` | the three ports (in Docker, the ports on the host) |
-| `DB` | `data/tinier.sqlite` | the SQLite file (in Docker, `/data/tinier.sqlite` on the volume), or a `postgres://` address ([below](#over-postgres)) |
-| `IP_HEADER` | none | behind a proxy, the header that names the reader's address (`x-forwarded-for`): the last address in it, the one the proxy appended, so the brake counts each reader and not the proxy. With it set, let the ports be reached through the proxy alone (`HOST=127.0.0.1`, or the proxy's network), since a client that reaches them directly names any address it likes |
+| `BRAKE_KEY` | none, and it will not start without one | the secret the daily counts are kept under. Any long random string |
+| `SITE` | `http://localhost:8000` | the site's address as a browser reaches it. The shortener answers only its pages and opens only its links |
+| `TINIER` | `http://localhost:8001` | the shortener's address as a browser reaches it. Without Docker, the build reads `VITE_TINIER` instead |
+| `PORT`, `TINIER_PORT`, `JOURNAL_PORT` | `8000`, `8001`, `8002` | the ports (in Docker, the ports on the host) |
+| `HOST` | `0.0.0.0` | the address all three listen on |
+| `DB` | `data/tinier.sqlite` | the SQLite file (in Docker, `/data/tinier.sqlite` on the volume), or a `postgres://` address |
+| `IP_HEADER` | none | behind a proxy, the header with the reader's address (`x-forwarded-for`). The last address in it is used, so the daily limits count each reader and not the proxy. Set it only if clients cannot reach the ports except through the proxy (`HOST=127.0.0.1`), because a client can put any address in the header |
 
-`SITE` and `TINIER` are written into the build: change them and build again.
+`SITE` and `TINIER` are written into the build. If you change them, build again.
 
 ### Over Postgres
 
-The same process keeps its rows in Postgres when `DB` is a `postgres://` address. The client is node-postgres, which
-this repository does not depend on: install it beside the checkout (again after each `npm ci`).
+When `DB` is a `postgres://` address, the rows are kept in Postgres. The client, node-postgres, is not a dependency of
+this repository. Install it beside the checkout, and again after each `npm ci`:
 
 ```sh
 npm install --no-save pg
 DB=postgres://office:…@db.example.org/office BRAKE_KEY=… npm run selfhost
 ```
 
-The tables (`backends/postgres/postgres.ts`) are made as it starts, in the address's own schema, so the user needs to
-create tables there the first time. With Docker, add the client to the image and give the container the address:
+The process makes the tables (`backends/postgres/postgres.ts`) in the address's own schema, so its user must be allowed
+to create them the first time. With Docker, add the client to the image and give the container the address:
 
 ```dockerfile
 FROM node:24-alpine AS pg
@@ -271,9 +234,10 @@ FROM tinylittleoffice
 COPY --from=pg /app/node_modules ./node_modules
 ```
 
-Nothing moves the rows of a SQLite file to Postgres. A row that is swept is overwritten in the SQLite file; Postgres
-leaves it to its vacuum, its log and your backups. Several processes may share one database: a journal's held read is
-then told at once of the entries its own process takes, and of another's within 25 seconds.
+- Nothing moves rows from a SQLite file to Postgres.
+- SQLite overwrites a deleted row in the file. Postgres leaves it to its vacuum, its log and your backups.
+- Several processes can share one database. A held read on a journal hears of its own process's entries at once, and of
+  another process's within 25 seconds.
 
-A database of another kind, or another client, is a script of your own: `start(options(process.env), rows)` from
+For another kind of database, write a script that calls `start(options(process.env), rows)` from
 `backends/node/server.ts`, where `rows` is `{ store, journals, close }` (backends/README.md, "Stores").
