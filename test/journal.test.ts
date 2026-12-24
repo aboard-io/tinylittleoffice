@@ -4,9 +4,13 @@
 // against the handler: the keys a secret gives, an entry sealed for its place and no other, the four requests; and over
 // it a document two writers and a reader share (multiparty.ts), its history, and a person's store (sync.ts).
 import { test, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import { createTestHarness } from 'wrangler';
 import { handle, MAX_BYTES, MAX_ENTRY, SCHEMA, SqlStore, TTL, WAIT_MS, waiters, type Entry, type Store } from '../backends/journal/journal.ts';
 import { sqlite } from '../backends/node/sqlite.ts';
+import type { SQL } from '../backends/tinier/d1.ts';
 import { Journal, journalAddress, newSecret, openEntry, PAD, parseAddress, readerAddressOf, readerKeys, sealEntry, verifierOf, writerKeys } from '../src/kit/share/journal.ts';
 import { newShared, openShared, SNAPSHOT_EVERY, textAt, versions } from '../src/kit/share/multiparty.ts';
 import { SyncStore } from '../src/kit/share/sync.ts';
@@ -101,6 +105,55 @@ test('a held read answers when an entry comes, or when its time is up', async ()
   expect(Date.now() - t).toBeGreaterThanOrEqual(15);
   expect(WAIT_MS).toBe(25_000);
 });
+
+test('an entry that lands while a held read is still reading the journal answers it at once', async () => {
+  // A database a network away: what it read is on its way back while the entry is written, and its wake goes by.
+  const store = new (class extends MemStore {
+    async journal(id: string) {
+      const j = await super.journal(id);
+      await new Promise((r) => setTimeout(r, 20));
+      return j;
+    }
+  })();
+  const wake = waiters();
+  const w = await made(store);
+  const e2 = await w.entry(2, 'ops', { by: 'ann', at: NOW, client: 'c1', ops: [] });
+  const held = handle(req('GET', `${w.path}?after=1&wait=1`), store, KEY, NOW, SITE, wake);
+  await store.append(w.keys.id, e2, NOW + TTL);
+  wake.wake(w.keys.id);
+  const got = (await (await held).json()) as { last: number; entries: Entry[] };
+  expect(got.last).toBe(2);
+  expect(got.entries.map((e) => e.seq)).toEqual([2]);
+});
+
+test('on Cloudflare, as wrangler runs it here: the Worker and its Durable Object make a journal, append in one order, hold a read and refuse what they should', async () => {
+  const server = createTestHarness({
+    root: fileURLToPath(new URL('..', import.meta.url)),
+    workers: [{ configPath: 'backends/cloudflare/journal/wrangler.jsonc', secrets: { BRAKE_KEY: KEY } }],
+  });
+  try {
+    const { url } = await server.listen();
+    const { DB } = await server.getWorker<{ DB: SQL }>().getEnv();
+    await DB.prepare(readFileSync(new URL('../backends/tinier/migrations/0002_brakes.sql', import.meta.url), 'utf8'))
+      .bind()
+      .run();
+    const journal = new Journal(url.href, await writerKeys(newSecret()));
+    const ops = (by: string) => ({ by, at: NOW, client: by, ops: [] });
+    await journal.make({ by: 'ann', at: NOW, app: 'write', text: 'Hello.\n' });
+    await expect(journal.make({ by: 'ann', at: NOW, app: 'write', text: 'Again.\n' })).rejects.toThrow(/there already/);
+    const held = journal.poll(1);
+    expect(await journal.append(2, 'ops', ops('ann'))).toEqual({ seq: 2 });
+    expect((await held).entries.map((e) => e.seq)).toEqual([2]);
+    const at3 = await Promise.all(['a', 'b', 'c', 'd'].map((by) => journal.append(3, 'ops', ops(by))));
+    expect(at3.filter((r) => 'seq' in r)).toEqual([{ seq: 3 }]);
+    expect(await journal.append(4, 'snapshot', { by: 'ann', at: NOW, app: 'write', text: 'Whole.\n' })).toEqual({ seq: 4 });
+    expect(await journal.read()).toMatchObject({ last: 4, snapshot: 4, entries: [{ seq: 4, kind: 'snapshot' }] });
+    expect((await journal.read(1)).entries.map((e) => e.seq)).toEqual([1, 2, 3, 4]);
+    expect(await DB.prepare('SELECT n FROM brakes').bind().first()).toEqual({ n: 2 });
+  } finally {
+    await server.close();
+  }
+}, 60_000);
 
 test('what it refuses: a body that is not JSON of the right shape, a first entry that is no snapshot, an entry too big, a journal full, an id of the wrong shape, another site’s page writing, a path that is nothing', async () => {
   const store = new MemStore();

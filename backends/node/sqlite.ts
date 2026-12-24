@@ -6,21 +6,27 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
-import type { SQL } from '../tinier/d1.ts';
+import { sqliteAs, type SQL } from '../tinier/d1.ts';
 
-/** D1's prepare → bind → first, run or all, over a node:sqlite database; a statement is prepared once and kept. */
+/** A node:sqlite database as the stores' SQL; a statement is prepared once and kept. */
 export function sqlite(db: DatabaseSync): SQL {
   const kept = new Map<string, ReturnType<DatabaseSync['prepare']>>();
   const statement = (query: string) => kept.get(query) ?? kept.set(query, db.prepare(query)).get(query)!;
-  return {
-    prepare: (query) => ({
-      bind: (...values) => ({
-        first: async <T>() => (statement(query).get(...(values as SQLInputValue[])) as T | undefined) ?? null,
-        run: async () => ({ meta: { changes: Number(statement(query).run(...(values as SQLInputValue[])).changes) } }),
-        all: async <T>() => ({ results: statement(query).all(...(values as SQLInputValue[])) as T[] }),
-      }),
-    }),
-  };
+  return sqliteAs(
+    (query, values) => statement(query).all(...(values as SQLInputValue[])),
+    (run) => {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const done = run();
+        db.exec('COMMIT');
+        return done;
+      } catch (e) {
+        // Some errors (a full disk) have rolled it back already.
+        if (db.isTransaction) db.exec('ROLLBACK');
+        throw e;
+      }
+    },
+  );
 }
 
 /** backends/tinier/migrations/, in the order `wrangler d1 migrations apply` takes them (by name: NNNN_name.sql). */

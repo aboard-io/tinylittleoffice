@@ -119,6 +119,13 @@ test('what a card may be: a PNG of 1200 by 630 of at most 400 KB, a title of 120
   expect((await ask(post(body({ title: '😀'.repeat(120), text: 'x'.repeat(300), png: b64(png(1200, 630, 400 * 1024)) })))).status).toBe(201);
 });
 
+test('a NUL in a card’s words, which a Postgres text column refuses, is left out and the card kept', async () => {
+  const store = new MemStore();
+  const made = await site(store)(post(body({ title: 'Pl\0ans', text: 'The\0 first.' })));
+  expect(made.status).toBe(201);
+  expect([...store.cards.values()][0]).toMatchObject({ title: 'Plans', text: 'The first.' });
+});
+
 test('the brake: a hundred cards a day from one address, the 101st refused until the next UTC day', async () => {
   expect(DAILY).toBe(100);
   const store = new MemStore();

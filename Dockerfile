@@ -20,7 +20,7 @@ COPY . .
 RUN npm run build:site
 
 # Only what the process runs: node itself (no npm, no yarn), the build, the server, and the services it runs (backends/cards/,
-# backends/tinier/, backends/journal/, the headers' reading).
+# backends/tinier/, backends/journal/, backends/postgres/, the headers' reading).
 FROM node:24-alpine AS node
 FROM alpine:3.24
 RUN apk add --no-cache libstdc++ && adduser -D -u 1000 node
@@ -34,6 +34,7 @@ COPY --from=build /src/backends/cards/cards.ts /src/backends/cards/site.ts ./bac
 COPY --from=build /src/backends/tinier/tinier.ts /src/backends/tinier/brake.ts /src/backends/tinier/d1.ts /src/backends/tinier/page.html ./backends/tinier/
 COPY --from=build /src/backends/tinier/migrations ./backends/tinier/migrations
 COPY --from=build /src/backends/journal/journal.ts ./backends/journal/
+COPY --from=build /src/backends/postgres ./backends/postgres
 COPY --from=build /src/scripts/headers.ts ./scripts/
 COPY --from=build /src/src/kit/core/network.ts ./src/kit/core/
 RUN mkdir /data && chown node:node /data

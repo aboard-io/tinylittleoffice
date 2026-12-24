@@ -126,7 +126,9 @@ async function readCard(req: Request): Promise<(Card & { png: Uint8Array }) | st
   if (bytes.length > CARD_PNG_MAX) return 'The picture is over 400 KB.';
   const size = pngSize(bytes);
   if (!size || size.w !== CARD_W || size.h !== CARD_H) return 'A card is a PNG of 1200 by 630.';
-  return { app, title: title.trim(), text: words.trim(), png: bytes, exp: 0 };
+  // Without U+0000, which no page shows and a text column of Postgres refuses.
+  const clean = (s: string) => s.replaceAll('\0', '').trim();
+  return { app, title: clean(title), text: clean(words), png: bytes, exp: 0 };
 }
 
 /** POST /card: kept for a month under a new id; over the limits, 400 with the sentence; past the day's hundred, 429. */
