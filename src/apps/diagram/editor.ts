@@ -38,7 +38,7 @@ import { t } from '../../kit/core/i18n.ts';
 import { currentHash } from '../../kit/core/route.ts';
 import type { TextOps, ToText } from '../../kit/text/text.ts';
 import { caret, insertRuns } from '../../kit/text/textops.ts';
-import { isLink, wordsOver } from '../draw/model.ts';
+import { isLine, isLink, wordsOver } from '../draw/model.ts';
 import { arrowDefs, fitLabel, shapeSvg, type Theme } from '../draw/view.ts';
 import { KIND_ICON, kindHint, kindName, newWords, thingName } from './kinds.ts';
 import {
@@ -1168,7 +1168,7 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     // hold them, nothing doubles, and its icon stays drawn, a new one at once (Paul, 2026-10-18).
     const body = unsafeSVG(shapeSvg(s, all, THEME, !!hit || !!s.flow));
     // The ghost: drawn faint, a tap (or Enter) away from being real; the lines that reach it, faint with it.
-    const box = s.k !== 'w' && s.k !== 'v' && s.k !== 't';
+    const box = !isLine(s.k) && s.k !== 'w' && s.k !== 'v' && s.k !== 't';
     if (s.ghost && box) return svg`<g class="dg-thing ghost" data-i=${i} tabindex="0" role="button" aria-label=${s.text}>${body}</g>`;
     if (s.ghost) return svg`<g class="ghost">${body}</g>`;
     // A swimlane's own line: tapped, a connection to give words to.

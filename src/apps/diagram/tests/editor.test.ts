@@ -971,6 +971,9 @@ test('a letter typed on the ghost makes it real, and its words take the letter (
   input(line(el), 'insertParagraph');
   await settle(el);
   expect(document.activeElement).toBe(el.querySelector('.dg-pic g.dg-thing.ghost'));
+  // The line that reaches it is drawn faint too, and is no button of its own.
+  expect([...el.querySelectorAll('.dg-pic g.ghost[tabindex]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Name']);
+  expect(el.querySelectorAll('.dg-pic g.ghost').length).toBeGreaterThan(1);
   await userEvent.keyboard('Gus');
   await settle(el);
   expect(el.querySelector('.dg-pic g.dg-thing.ghost')).toBeNull();
