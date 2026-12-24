@@ -207,8 +207,8 @@ export function searchIcons(query: string, limit = 180): string[] {
  * 1. a name equal to the query
  * 2. a name with a word equal to it
  * 3. a name that starts with it
- * 4. a name with a word that starts with it
- * 5. a tag that starts with it
+ * 4. a name whose words start with the words typed
+ * 5. the same, counting the keywords too
  *
  * Ties go to the shorter name, then alphabetically. Hyphens in the query separate words ("thumbs-up"). With `alias`,
  * a keyword equal to the query counts as a word of the name. Emoji need this, because a CLDR name is a description

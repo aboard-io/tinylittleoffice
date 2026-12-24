@@ -1,19 +1,19 @@
 /**
- * The service worker: Tiny Little Office kept on the device, so it opens offline. Registered only while Save in
- * browser is on, and removed with its caches when it is turned off (kit/share/offline.ts); a private visit has none.
+ * The service worker, which makes the site open offline. It is registered only while Save in browser is on, and
+ * removed with its caches when that is turned off (kit/share/offline.ts). A private visit has none.
  *
- *   - Installed, it keeps this build's files: the pages, the app file, the stylesheet, the manifest
- *     and the icons, and the Latin faces (scripts/sw-manifest.ts writes the list and the cache's name into dist/sw.js).
- *   - A file with a hash in its name (the app file, a templates file, a language) and a face of the type are kept the
- *     first time the page asks for one and served from the cache after: a hash never changes meaning.
- *   - A page, and anything else of the site's, is asked of the network first, so an online visit is never stale; the
- *     kept copy answers when the network does not. Only a page of the list is kept, at its address without a query:
- *     a shared link's "/c/<id>" page carries a card's words, and nothing of a document is ever kept here (the document is after
- *     the "#", which never reaches the worker).
- *   - A new build is a new sw.js (its list and its cache's name change), which the browser installs on the next online
- *     visit; activated, it deletes the caches of the builds before it.
+ * - At install it caches this build's files: the pages, the app file, the stylesheet, the manifest, the icons and the
+ *   Latin fonts. scripts/sw-manifest.ts writes the list and the cache's name into dist/sw.js.
+ * - A file with a hash in its name (the app file, templates, a language) and a font are cached when first requested,
+ *   and served from the cache after that. A hashed file does not change.
+ * - Pages and the site's other files are fetched from the network first, so that an online visit is up to date, and
+ *   from the cache when that fails. Only the pages in the list are cached, by their address without a query. A shared
+ *   link's "/c/<id>" page contains a card's words, so it is not cached. No part of a document is cached: it is after
+ *   the "#", which does not reach the worker.
+ * - A new build has a new sw.js, because the list and the cache's name change. The browser installs it on the next
+ *   online visit, and it then deletes the older builds' caches.
  *
- * Plain script, no imports: built as an entry of its own (vite.config.ts) and registered as a classic worker.
+ * It has no imports, because it is built as its own entry (vite.config.ts) and registered as a classic worker.
  */
 
 interface Waiting extends Event {
@@ -33,15 +33,15 @@ interface WorkerScope {
 }
 const scope = self as unknown as WorkerScope;
 
-/** This build's cache and the files kept at install, relative to the site's root: filled in by scripts/sw-manifest.ts. */
+/** This build's cache and the files to cache at install, relative to the site's root. scripts/sw-manifest.ts fills it in. */
 const BUILD: { cache: string; files: string[] } = JSON.parse('{"cache":"tlo-dev","files":[]}');
-/** Every cache this worker makes is named so; the kit deletes them all when Save in browser is turned off. */
+/** The prefix of the caches' names. The kit deletes every cache with it when Save in browser is turned off. */
 const PREFIX = 'tlo-';
 
 const root = scope.registration.scope;
-/** The pages of the list, by their address. */
+/** The addresses of the pages in the list. */
 const pages = new Set(BUILD.files.filter((f) => f === '' || f.endsWith('/')).map((f) => new URL(f, root).href));
-/** A file whose name says what it is for good: hashed (the build's own), or a face of the type. */
+/** A file that does not change under its name: one with a hash, or a font. */
 const lasting = (url: URL) => /-[\w-]{8}\.(?:js|css)$/.test(url.pathname) || /\/fonts\/[^/]+\.woff2$/.test(url.pathname);
 
 scope.addEventListener('install', (e) => {
@@ -62,7 +62,7 @@ scope.addEventListener('activate', (e) => {
   );
 });
 
-/** From the cache, else from the network and kept. */
+/** From the cache, or else from the network and then cached. */
 async function cacheFirst(request: Request): Promise<Response> {
   const hit = await caches.match(request);
   if (hit) return hit;
@@ -71,7 +71,7 @@ async function cacheFirst(request: Request): Promise<Response> {
   return response;
 }
 
-/** From the network (a page of the list kept afresh, by its address alone), else the kept copy. */
+/** From the network, or else the cache. A page in the list is cached again, by its address without a query. */
 async function networkFirst(request: Request, url: URL): Promise<Response> {
   const page = url.origin + url.pathname;
   try {

@@ -40,17 +40,17 @@ export const fromJson = (json: string): string => writeDoc(jsonDoc(json));
 export interface LinkOptions {
   /** The document's name (into its head). */
   title?: string;
-  /** Who made it: a person, or an agent's name; a claim, shown as such. */
+  /** Who made it: a person's or an agent's name. It is a claim, and is shown as one. */
   by?: string;
   /** A view: a file to download on arrival ('pdf', 'docx', 'csv', …), or 'embed'. */
   view?: string;
-  /** Open as pages to read (the Display Link), not in the editor. */
+  /** Open as pages to read (a Present link), not in the editor. */
   display?: boolean;
   /** A deck's show link: open presenting. */
   show?: boolean;
   /** The language the link opens in, as src/i18n names it ('ht', 'pt-br'); the reader's browser's when absent. */
   lang?: string;
-  /** The site the link opens on; this one by default. */
+  /** The language the link opens in, as src/i18n names it ('ht', 'pt-br'). Without it, the reader's browser's. */
   site?: string;
   /** Refused, so that nobody uses a weak one. `seal: true` makes a password. */
   password?: never;
@@ -104,7 +104,7 @@ export const plain = (app: string, text: string, opts: Pick<LinkOptions, 'title'
 
 export interface Read {
   app: string;
-  /** '' for the editor; a file's extension, or 'embed'. */
+  /** '' for the editor, a file's extension, or 'embed'. */
   view: string;
   /** The document's TLO text. */
   text: string;
@@ -146,7 +146,7 @@ export function read(url: string): Read {
 }
 
 /**
- * What a document says, in Markdown: the text a screen reader reads on its Display Link (src/doc/text.ts). The title
+ * What a document says, in Markdown: the text a screen reader reads in its Present link (src/doc/text.ts). The title
  * comes first if the document's head names one and the first heading does not already say it.
  */
 export async function markdown(app: string, text: string): Promise<string> {
@@ -171,7 +171,7 @@ export function fromTlo(file: string): { app: string; text: string } {
   return { app, text };
 }
 
-/** What the second link's document changed in the first's, block by block. */
+/** What the second document changed in the first, block by block. */
 export function compare(a: string, b: string): { same: boolean; removed: number; added: number; changes: Change[] } {
   const [ra, rb] = [read(a), read(b)];
   const changes = diff(ra.text, rb.text);
@@ -181,8 +181,8 @@ export function compare(a: string, b: string): { same: boolean; removed: number;
 export type { Finding, Measure } from './lint.ts';
 
 /**
- * What a reader would see wrong in a document: a label too long for its box, a headline cut, a connection that names
- * nothing, a link too long to paste (src/lint.ts). Documents placed inside it are checked too. [] means it is clean.
+ * What a reader would see wrong in a document: a label too long for its box, a cut headline, a connection to a
+ * missing thing, a link too long to paste (src/lint.ts). Embedded documents are checked too. [] means it is clean.
  */
 export async function lint(app: string, text: string, opts: LinkOptions = {}): Promise<import('./lint.ts').Finding[]> {
   // The lint needs every icon's name to report a `:name:` that is none of them.

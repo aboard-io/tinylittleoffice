@@ -1,6 +1,6 @@
 /**
- * The Board for a page: the npm package serves this as `tinylittleoffice/board` (docs/library.md, The library's own apps).
- * The built file imports the kit from editors.js, so the page has one Lit and one registry. Its words are in
+ * The Board for a page: the npm package serves this as `tinylittleoffice/board` (docs/library.md, The library's own
+ * apps). The built file imports the kit from editors.js, so the page has one Lit and one registry. Its strings are in
  * src/i18n/ (`board-…`) and ship with the editors' languages.
  */
 import { appOf, registerApp } from './kit/core/apps.ts';

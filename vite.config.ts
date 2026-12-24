@@ -11,22 +11,23 @@ import { gitFacts, versionJson, versionOf } from './scripts/version.ts';
 import type { AppDef } from './src/kit/core/app.ts';
 
 /**
- * The registry and the page scripts, read from the source under node at the end of the build (the
- * definitions touch no DOM). Loaded by a computed path, so the config's own bundler does not follow the
- * apps into their editors and stylesheets.
+ * Imports a source module under node at the end of the build: the registry and the page scripts, which have no DOM.
+ * The path is computed so that the config's bundler does not follow the apps into their editors and stylesheets.
  */
 const fromSource = <T>(path: string): Promise<T> => import(pathToFileURL(resolve(import.meta.dirname, path)).href) as Promise<T>;
 
 /**
- * After the build: the pages (scripts/seo.ts: a page per app with its name and line in its tags and its first text,
- * the embed page, the JSON-LD on each, the sitemap and robots.txt's line naming it); the Content-Security-Policy's
- * script hashes (the apps' page scripts and the theme script in the page) and hosts written into _headers
- * (public/_headers has the placeholders, scripts/headers.ts fills them); the service worker's list of files and its
- * cache's name, written into dist/sw.js (scripts/sw-manifest.ts); for a host other than Cloudflare's, the manifest's id
- * under the site's path and each page's policy in its own <meta> (scripts/mirror.ts: the mirror on GitHub Pages,
- * VITE_CSP_META=1); and which build this is, dist/version.json (the
- * commit, its tag and date, those hashes: scripts/version.ts).
- * For agents, /.well-known/llms.txt is /llms.txt again and /examples/<app>.json each app's examples.
+ * What runs after the bundler, in dist/:
+ *
+ * - the pages: one per app and the embed page, with their tags, first text and JSON-LD, and the sitemap and
+ *   robots.txt (scripts/seo.ts)
+ * - _headers, with the hashes of the page scripts and the allowed hosts put in the Content-Security-Policy
+ *   (scripts/headers.ts)
+ * - sw.js, with its list of files and its cache's name (scripts/sw-manifest.ts)
+ * - for a host other than Cloudflare, such as the mirror on GitHub Pages, the manifest's id and each page's policy in
+ *   a <meta> (scripts/mirror.ts)
+ * - version.json: the commit, its tag and date, and the hashes (scripts/version.ts)
+ * - for agents, /.well-known/llms.txt, a copy of /llms.txt, and /examples/<app>.json, each app's examples
  */
 function afterBuild(host: ReturnType<typeof hostOf>): Plugin {
   return {
@@ -38,19 +39,19 @@ function afterBuild(host: ReturnType<typeof hostOf>): Plugin {
       const dist = resolve(import.meta.dirname, 'dist');
       const facts = gitFacts(import.meta.dirname);
       writePages(dist, { site: host.site, apps: await listed(apps()), built: facts.built });
-      // The policy's script hashes: the apps' page scripts and the built pages' own inline scripts (the theme script in
-      // the shell, the same on every page), read as scripts/check-build.ts reads them (scripts/headers.ts).
+      // The hashes for the policy: the apps' page scripts and the inline scripts in the built pages (the theme
+      // script, which is the same on each).
       const inline = inlineScripts(readFileSync(resolve(dist, 'index.html'), 'utf8'));
       const hashes = [...new Set([...pageScripts(), ...inline].map(scriptHash))];
       writeFileSync(resolve(dist, '_headers'), fillHeaders(readFileSync(resolve(dist, '_headers'), 'utf8'), { scripts: hashes, tinier: host.tinier }));
-      // A host other than Cloudflare's (the mirror: scripts/mirror.ts), before the worker's list is hashed from the pages.
+      // Before the worker's list is hashed from the pages.
       forHost(dist, host);
       writeWorker(
         dist,
         apps().map((a) => a.id),
       );
-      // For agents: the short guide where some look for it too, and each app's examples (packages/doc/examples, written
-      // by scripts/make-skill.ts) as static files, so an agent that can only fetch reads them.
+      // Static files, for an agent that can only fetch: the short guide at a second address where some look for it,
+      // and each app's examples (written by scripts/make-skill.ts).
       mkdirSync(resolve(dist, '.well-known'), { recursive: true });
       copyFileSync(resolve(dist, 'llms.txt'), resolve(dist, '.well-known', 'llms.txt'));
       mkdirSync(resolve(dist, 'examples'), { recursive: true });
@@ -61,11 +62,10 @@ function afterBuild(host: ReturnType<typeof hostOf>): Plugin {
 }
 
 /**
- * Which file a module goes in: an app's templates are `templates-<app>` and a language other than English
- * `lang-<code>` (its .ftl file, as text), each fetched when asked for; every other module (the kit, every app's editor,
- * commands and view, English's en.ftl, the icon library, the emoji and the math) is `app`, the one file the pages name. A dynamic import
- * of a module in `app` is a static one in the build: the module is already there. The service worker (src/sw.ts) is
- * an entry of its own, dist/sw.js.
+ * Which file of the build a module goes in. An app's templates are `templates-<app>` and a language other than
+ * English is `lang-<code>`, each fetched when needed. All other modules (the kit, the editors, the views, English,
+ * the icons, the emoji and the math) are in `app`, the one file that the pages name. The service worker is its own
+ * entry, dist/sw.js.
  */
 export function fileOf(id: string): string {
   const path = id.replaceAll('\\', '/');
@@ -75,14 +75,13 @@ export function fileOf(id: string): string {
   if (lang && lang[1] !== 'en') return `lang-${lang[1]}`;
   const pkg = /\/node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(path);
   if (pkg && MAP.has(pkg[1])) return 'map';
-  // (The bundler's own runtime, a virtual module, is the app file's: never a file of its own between the two groups.)
+  // The bundler's runtime, a virtual module, is in the app file too, so that it does not become a third file.
   return /\/src\/sw\.ts$/.test(path) ? 'sw' : 'app';
 }
 
 /**
- * The map's packages: maplibre-gl and everything it brings with it (the lockfile says), which the Trip Planner imports
- * with its first map and nothing else needs. They are the one file the app file fetches lazily beyond the templates and
- * the languages (Paul, 2026-10-15: "hot-load it for that path"); its worker is a file of its own too (?worker&url).
+ * The map's packages: maplibre-gl and its dependencies, from the lockfile. Only the Trip Planner needs them, so they
+ * are one file fetched with the first map. Its worker is another (?worker&url).
  */
 const MAP = ((): Set<string> => {
   const lock = JSON.parse(readFileSync(resolve(import.meta.dirname, 'package-lock.json'), 'utf8')) as { packages: Record<string, { dependencies?: Record<string, string> }> };
@@ -96,10 +95,7 @@ const MAP = ((): Set<string> => {
   return out;
 })();
 
-/**
- * `npm run preview` serves the build with the cache's headers dist/_headers gives each file (scripts/headers.ts), so the
- * smoke run sees what a browser keeps on the site: the hashed files a year, the pages asked for each time.
- */
+/** Makes `npm run preview` send the cache headers from dist/_headers (scripts/headers.ts), so that the smoke tests see the same caching as on the site. */
 const previewCache = (): Plugin => ({
   name: 'tinyoffice-preview-cache',
   configurePreviewServer(server) {
@@ -108,7 +104,7 @@ const previewCache = (): Plugin => ({
     server.middlewares.use((req, res, next) => {
       const cache = headersFor(rules, new URL(req.url ?? '/', 'http://x').pathname)['Cache-Control'];
       if (cache) {
-        // The static server writes its own Cache-Control with the head: the build's goes in last.
+        // The static server sets its own Cache-Control when it writes the head, so the build's is set last.
         const writeHead = res.writeHead.bind(res) as (...a: unknown[]) => typeof res;
         res.writeHead = ((code: number, ...rest: unknown[]) => {
           const headers = rest.find((r): r is Record<string, unknown> => !!r && typeof r === 'object');
@@ -125,17 +121,17 @@ const previewCache = (): Plugin => ({
 export default defineConfig(({ mode }) => ({
   base: './',
   server: {
-    // The dev box's own name, beside localhost; VITE_ALLOWED_HOSTS adds more (comma-separated).
+    // A development machine's name. VITE_ALLOWED_HOSTS adds more (comma-separated).
     allowedHosts: [
       'pefdev.exe.xyz',
       ...(loadEnv(mode, import.meta.dirname)
         .VITE_ALLOWED_HOSTS?.split(',')
         .filter(Boolean) ?? []),
     ],
-    // The shortener on this machine (npm run tinier:dev), under the dev server's own address.
+    // The shortener on this machine (npm run tinier:dev), under the dev server's address.
     proxy: {
       '/tinier/': { target: 'http://127.0.0.1:8787', rewrite: (p) => p.slice('/tinier'.length) },
-      // The site's Worker on this machine (npm run site:dev): the preview cards (backends/cards/site.ts).
+      // The site's Worker on this machine (npm run site:dev), for the preview cards (backends/cards/site.ts).
       '/card': { target: 'http://127.0.0.1:8789' },
     },
   },
@@ -143,26 +139,25 @@ export default defineConfig(({ mode }) => ({
   build: {
     target: 'es2022',
     outDir: 'dist',
-    // One stylesheet beside the one app file (the editors' styles and the map's are in it).
+    // One stylesheet for the one app file.
     cssCodeSplit: false,
-    // No preload helper: the only lazy files, the templates and the languages, need nothing the app file does not hold.
+    // The lazy files import only from the app file, so there is nothing to preload.
     modulePreload: false,
-    // The app file is one file on purpose (its size is held by budgets.json, not by this warning).
+    // The app file is large on purpose. budgets.json limits it.
     chunkSizeWarningLimit: 4096,
-    // (The API for programs, /api.js, is a build of its own after this one: vite.api.config.ts.)
+    // /api.js is a separate build after this one (vite.api.config.ts).
     rollupOptions: {
       input: { app: resolve(import.meta.dirname, 'index.html'), sw: resolve(import.meta.dirname, 'src/sw.ts') },
-      // A dynamic import of a module the app file holds anyway is not a split, and is meant: no warning for each.
+      // Some lazy imports are of modules in the app file. That is intended, so no warning.
       checks: { ineffectiveDynamicImport: false },
       output: {
-        // The worker at the site's root, under a name that never changes: its scope is the whole site, and a new build is a new sw.js.
+        // The worker is at the site's root, so that its scope is the whole site, under a name that does not change.
         entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js'),
         chunkFileNames: (chunk) => `assets/${chunk.facadeModuleId ? fileOf(chunk.facadeModuleId) : chunk.name}-[hash].js`,
         assetFileNames: (asset) => (asset.names.some((n) => n.endsWith('.css')) ? 'assets/app-[hash][extname]' : 'assets/[name]-[hash][extname]'),
-        // Every module fileOf puts in the app file is one group, so the bundler splits off only the templates, the languages and
-        // the map: the map's modules are left out of the group and become the chunk its dynamic import makes, named by
-        // fileOf (a group of their own would have the bundler's runtime helpers, shared by two groups, in a third file every
-        // page would fetch first).
+        // One group for the app file, so that only the templates, the languages and the map are split off. The map
+        // has no group of its own, because the bundler's runtime, shared by two groups, would then go in a third file
+        // that every page fetches.
         codeSplitting: { groups: [{ name: 'app', test: (id: string) => fileOf(id) === 'app' }] },
       },
     },

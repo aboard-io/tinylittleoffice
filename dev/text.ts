@@ -1,7 +1,7 @@
 /**
- * The editor alone, for looking at while Write does not exist: the three shapes side by side over the same
- * document, each applying its ops with the kernel and keeping its own op log, the TLO written under each.
- * Dev only (vite serves this folder; the build does not take it): npm run dev, then /dev/text.html.
+ * A page for working on the editor alone: its three shapes side by side over the same document. Each applies its
+ * operations with the kernel, keeps its own history, and shows its TLO below. Dev only: run npm run dev and open
+ * /dev/text.html.
  */
 import { html, render } from 'lit';
 import { applyAll, parse, write, type Doc } from '../src/doc/index.ts';

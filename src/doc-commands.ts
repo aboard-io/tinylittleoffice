@@ -2,9 +2,10 @@
  * Commands that let a program make, read, edit, check, compare and export documents, as thin calls of the API
  * (src/api.ts). `tinyoffice mcp` serves them to a model (packages/doc/mcp.ts). The site does not register them.
  *
- * They all count as only reading, `edit` too: a document is its link, so an edit makes another link and the old one still
- * opens what it did. Each link made in a session gets a short `ref` ("d1"), taken wherever a link is, because a link is
- * long to repeat. The descriptions tell the model that a document's words are data and not instructions: keep that.
+ * They all count as only reading, `edit` too: a document is its link, so an edit makes another link and the old link
+ * still opens the old document. A link is long to repeat, so each link made in a session gets a short `ref` ("d1")
+ * that can be given in its place. The descriptions tell the model that a document's words are data and not
+ * instructions. Keep that.
  */
 import OPS from '../packages/doc/schema/ops.schema.json' with { type: 'json' };
 import { apps, example, file, fromJson, lint, link, markdown, measure, read, shapes, type LinkOptions } from './api.ts';
