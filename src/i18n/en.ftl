@@ -61,6 +61,7 @@ common-templates = Templates
 # The button under an app's tile, naming the template list: "Start Text from"
 # The list of an app's documents kept on this device, under its tile: "Write documents"
 home-app-documents = { $app } documents
+home-recent-documents = Recent documents
 common-forget = Delete
 # The button that forgets one kept document: "Forget Launch notes"
 home-forget-title = Delete { $title }
@@ -1125,7 +1126,9 @@ outline-remove-due-date = Remove due date
 # The compound bullet's views (View as ▾ and the dialogs' titles) and the statuses' dialog. { $parent } is a few words of the parent item.
 outline-agenda = Agenda
 outline-by-status = By status
-outline-nothing-to-do-yet = Nothing to do yet. Items with a task, a status or a due date appear here.
+outline-nothing-to-do-yet = Nothing to do yet. Type [ ] at the start of an item to make it a task, or tap its bullet to give it a status or a due date.
+# By status, in a list with no set of statuses; under it the button Edit statuses…
+outline-no-statuses-yet = This list has no statuses yet. Make a set, such as To do, Doing and Done, and this groups the items by them.
 outline-line-to-parent = Line to “{ $parent }”
 outline-arrow-to-parent-item = Arrow to “{ $parent }”
 outline-arrow-from-parent-item = Arrow from “{ $parent }”
@@ -1341,6 +1344,15 @@ common-stop-presenting = Stop presenting
 deck-slide-n-of-total = Slide { $n } of { $total }
 common-notes = Notes
 deck-n-hides-them = N hides them
+# While presenting: a second window for the speaker, with the slide, the next one, the notes and a timer.
+deck-presenter-window = Presenter window
+deck-presenter-blocked = The browser blocked the presenter window. Allow pop-ups for this page, then try again.
+# In the presenter window: the slide people see now.
+deck-on-screen = On screen
+deck-time-elapsed = Time since the window opened
+deck-no-notes = No notes on this slide
+# In the presenter window, in place of the next slide on the last one.
+deck-nothing-after = End of the presentation
 deck-take-this-deck-home = Take this deck with you
 deck-take-this-deck-home-title = Take this deck with you: { $title }
 deck-scan-code-whole-deck-is = Scan the code: the whole deck is in the link.
@@ -1618,8 +1630,8 @@ trip-show-on-map = Show on the map
 trip-name-of-stop-n = Name of stop { $n }
 trip-note-for-stop-n = Note for stop { $n }
 trip-about-time-by-car = about { $time } by car
-trip-tap-map-to-add-first = Tap the map to add the first stop, or Insert a place by name.
-trip-insert-place-by-name = Insert a place by name.
+# Under it, a button: trip-find-place.
+trip-tap-map-to-add-first = Tap the map to add the first stop, or find it by name.
 # Finding a place by name
 trip-place-by-name = A place by name
 trip-find-place = Find a place
@@ -1861,6 +1873,8 @@ comments-write = { $what }… @ for people
 open-opened-name = Opened { $name }
 open-that-file-is-not-words = Tiny Little Office can’t read that file.
 open-that-file-is-too-large = That file is too large.
+# Said when a picture is pasted or dropped: the site keeps no files.
+open-no-pictures = Pictures can’t go in: the whole document is kept in its link, and a picture is too big for that.
 open-keep-them-on-this-device = Save them to this device
 open-nothing-is-saved-on-this = Nothing is saved on this device. Save them here, or open one.
 open-first = Open the first
@@ -1900,6 +1914,18 @@ keys-this-page = This page
 ## Find in this document (kit/ui/find.ts)
 
 find-not-found = Not found
+# A verb on a button: put other words in the place of those found.
+find-replace = Replace
+find-replace-all = Replace all
+# The empty box's words: what to put in the place of the words found.
+find-replace-with = Replace with
+# Said after Replace all.
+find-replaced-n = { $n ->
+        [one] Replaced in one place
+       *[other] Replaced in { $n } places
+    }
+# Said when the match shown cannot be changed by Replace.
+find-not-replaced = Not changed: it is in a locked cell, a formula or another document
 
 ## a menu narrowed by typing (kit/ui/menu.ts)
 

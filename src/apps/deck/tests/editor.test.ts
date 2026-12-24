@@ -795,7 +795,7 @@ test('Insert ▾ Picture, only where the host keeps pictures: the file chosen is
     const opener = el.querySelector<HTMLElement>('to-insert button')!;
     await pick(el, opener, 'Picture…');
     await until(() => !!last()?.includes('```image'));
-    expect(last()).toBe('## Plan\n\n---\n\n```image {alt="the stoop" w=1 h=1}\ntest:1\n```\n');
+    expect(last()).toBe('## Plan\n\n```image {alt="the stoop" w=1 h=1}\ntest:1\n```\n');
     await until(() => !!el.querySelector('figure.deck-sub svg image'));
     expect(el.querySelector('figure.deck-sub svg image')!.getAttribute('href')).toMatch(/^blob:/);
   } finally {
@@ -836,7 +836,7 @@ test('a picture file pasted or dropped, where the host keeps pictures, is put to
     box(el, 'words').dispatchEvent(paste);
     expect(paste.defaultPrevented).toBe(true);
     await until(() => !!last()?.includes('test:1'));
-    expect(last()).toBe('## Plan\n\n---\n\n```image {alt="the stoop" w=1 h=1}\ntest:1\n```\n');
+    expect(last()).toBe('## Plan\n\n```image {alt="the stoop" w=1 h=1}\ntest:1\n```\n');
     await until(() => !!el.querySelector('figure.deck-sub svg image'));
     // Dropped on the editor while the slide holds one already: on a new slide after it, as Insert ▾ puts one.
     const over = new DragEvent('dragover', { dataTransfer: withFile('porch.png'), bubbles: true, cancelable: true });
@@ -871,9 +871,25 @@ test('Insert ▾ puts other local documents on the slide: an outline is made in 
     .dispatchEvent(new CustomEvent('docchange', { detail: '- Write it\n', bubbles: true }));
   docDialog()!.querySelector<HTMLButtonElement>('.to-doc-dialog-done')!.click();
   await until(() => (last() ?? '').includes('```outline'));
-  // The slide has its headline, so the outline goes on a new slide after it.
-  expect(last()).toBe('## Plan\n\n---\n\n```outline\n- Write it\n```\n');
+  // The slide has only its headline, so the outline goes under it.
+  expect(last()).toBe('## Plan\n\n```outline\n- Write it\n```\n');
   await until(() => !!el.querySelector('figure.deck-sub svg'));
+});
+
+test('Insert fills a slide with no words but its headline, its empty bullets taken; one with words, a cover or a document keeps what it has and a new slide follows', async () => {
+  const put = async (doc: string) => {
+    const { el, last } = await editor(doc);
+    el.insertQr();
+    await settle(el);
+    // Typing goes on in the headline of the slide it is on.
+    expect(document.activeElement).toBe(box(el, 'title'));
+    return last()!.replace(/```[^]*?```\n/g, '[]\n');
+  };
+  expect(await put('## Plan\n\n- \n\n> Say hello.\n')).toBe('## Plan\n\n[]\n\n> Say hello.\n');
+  expect(await put('## Plan {.two}\n\n|\n')).toBe('## Plan {.two}\n\n[]\n');
+  expect(await put('## Plan\n\n- One\n')).toBe('## Plan\n\n- One\n\n---\n\n[]\n');
+  expect(await put('## Plan {.title}\n')).toBe('## Plan {.title}\n\n---\n\n[]\n');
+  expect(await put('## Plan\n\n```outline\n- a\n```\n')).toBe('## Plan\n\n[]\n\n---\n\n[]\n');
 });
 
 test("the table on a slide: Insert ▾ Table opens the Spreadsheet at three by three; its menu's Edit opens it again; Cancel changes nothing", async () => {
@@ -1023,5 +1039,44 @@ test('on a dark page a plain deck’s thumbnails are light words on the dark, as
   } finally {
     if (was === undefined) delete root.dataset.theme;
     else root.dataset.theme = was;
+  }
+});
+
+test('the presenter window: the slide, what comes next, the notes and a timer; its keys and buttons turn the show; it goes when the show ends', async () => {
+  const { el } = await editor('---\nqr: no\n---\n## One\n\n- First\n- Second\n\n> Smile.\n\n---\n\n## Two\n');
+  const real = window.open;
+  let win: Window | null = null;
+  window.open = ((...a: Parameters<typeof window.open>) => (win = real.apply(window, a))) as typeof window.open;
+  try {
+    el.present();
+    await until(() => !!el.querySelector('.deck-show .notes'));
+    button(el, 'Presenter window').click();
+    await until(() => !!win?.document.querySelector('.deck-presenter time'));
+    const doc = win!.document;
+    const slides = () => [...doc.querySelectorAll('main svg')].map((s) => s.textContent!.replace(/\s+/g, ' ').trim());
+    expect(doc.querySelector('time')!.textContent).toMatch(/^0:0\d$/);
+    expect(doc.querySelector('.notes')!.textContent).toBe('Smile.');
+    // Nothing of the notes on the slide people see.
+    await until(() => !el.querySelector('.deck-show .notes'));
+    expect(slides()[0]).not.toContain('First');
+    expect(slides()[1]).toContain('First');
+    doc.body.dispatchEvent(new (win as unknown as typeof globalThis).KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    await until(() => el.shown === 1 && slides()[1].includes('Second'));
+    doc.querySelector<HTMLButtonElement>('button[aria-label="Next"]')!.click();
+    await until(() => slides()[1] === 'Two');
+    doc.querySelector<HTMLButtonElement>('button[aria-label="Next"]')!.click();
+    await until(() => el.showing === 1 && doc.querySelector('main')!.textContent!.includes('End of the presentation'));
+    expect(doc.querySelector('.notes')!.textContent).toBe('No notes on this slide');
+    el.show(-1);
+    await until(() => win!.closed);
+    // Not allowed: said, and the show goes on with its notes.
+    window.open = () => null;
+    el.present();
+    await el.updateComplete;
+    el.togglePresenter();
+    await until(() => !!el.querySelector('.deck-show .notes'));
+  } finally {
+    window.open = real;
+    el.show(-1);
   }
 });

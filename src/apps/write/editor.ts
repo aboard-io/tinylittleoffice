@@ -35,16 +35,18 @@ import { SEP, type ContextEntry, type ToContext } from '../../kit/ui/context.ts'
 import { editFence, editTable, makeDoc, newTable } from '../../kit/ui/doc-dialog.ts';
 import { DocElement, firstAt, type Entry } from '../../kit/core/element.ts';
 import { UI } from '../../kit/draw/icons.ts';
+import type { Hit } from '../../kit/ui/find.ts';
 import { language, t } from '../../kit/core/i18n.ts';
 import { noteIndex, noteMarks, type ToNotes } from '../../kit/draw/notes.ts';
 import { askDocLink } from '../../kit/ui/insert-dialogs.ts';
 import { blockLength, caret, carrySel, insertBlocks, isWords, type Sel } from '../../kit/text/textops.ts';
 import type { NoteAt, TextOps, ToText } from '../../kit/text/text.ts';
+import { putWords, replaceWords, type Spot } from '../../kit/text/replace.ts';
+import { nameOf } from '../../kit/text/text-layer.ts';
 import {
   PAPERS,
   defaultPaper,
   duplicateBlock,
-  fenceTitle,
   fieldsOf,
   moveBlock,
   paperOf,
@@ -343,6 +345,34 @@ export class ToWriteEditor extends DocElement<Doc> {
   /** The Word Processor's keys (commands.ts: the alignments, the page break), after the words have answered theirs. */
   private onKey = (e: KeyboardEvent) => runKey(e, COMMANDS, this);
 
+  /** The find box's Replace (kit/ui/find.ts): every `words` in the text, its notes, its tables and its fields put as `to`, or those at `hit`; one step. */
+  replace(words: string, to: string, hit?: Hit): number {
+    const field = hit instanceof Range ? '' : (/^write-field-(.*)/.exec(hit?.id ?? '')?.[1] ?? '');
+    const only = hit && this.spotOf(hit);
+    const { ops, n } = replaceWords(
+      this.doc,
+      words,
+      to,
+      (s) => !hit || (!!only && s.at === only.at && ('r' in s ? 'r' in only && s.r === only.r && s.c === only.c : 'offset' in only && s.offset === only.offset)),
+    );
+    const heads = fieldsOf(this.doc)
+      .filter(([k]) => !hit || k === field)
+      .map(([key, v]): Op => ({ op: 'head', key, value: putWords(v, words, to) }))
+      .filter((op) => op.op === 'head' && op.value !== this.doc.head[op.key]);
+    this.apply([...ops, ...heads]);
+    return n + heads.length;
+  }
+  /** Where a match on the page is in the document; null in a field, or in a document placed in this one. */
+  private spotOf(hit: Hit): Spot | null {
+    const node = hit instanceof Range ? hit.startContainer.parentElement! : hit;
+    const at = this.text.blockEls().findIndex((b) => b.contains(node));
+    if (!(hit instanceof Range)) return at < 0 ? null : { at, r: Number(hit.dataset.r), c: Number(hit.dataset.c) };
+    if (at >= 0) return this.isCard(at) ? null : { at, offset: this.text.readPos(hit.startContainer, hit.startOffset)!.offset };
+    const note = [...(this.notesEl?.querySelectorAll('to-text') ?? [])].findIndex((x) => x.contains(node));
+    const m = noteMarks(this.doc.blocks)[note];
+    return m ? { at: m.block, offset: m.offset } : null;
+  }
+
   /* ---------- the paper and the fields ---------- */
 
   setPaper(paper: Paper) {
@@ -410,7 +440,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     if (b.k === 'fence' && b.lang) {
       const def = lookup.appOf(b.lang);
       const page = def?.view(b.body, { small: true })[0];
-      const name = fenceTitle(b.body) || def?.name || b.lang;
+      const name = nameOf(parse(b.body)) || def?.name || b.lang;
       return html`<figure class="write-doc">
         ${page ? html`<svg viewBox="0 0 ${page.w} ${page.h}" role="img" aria-label=${name}>${unsafeSVG(page.svg)}</svg>` : html`<pre>${b.body.split('\n').slice(0, 6).join('\n')}</pre>`}
         <figcaption><b>${name}</b><small>${def?.name ?? b.lang}</small></figcaption>

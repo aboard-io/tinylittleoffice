@@ -1,6 +1,7 @@
 // Calendar's model under node: spans read from list items and written back canonically, repeats coming round,
 // zones and clock changes, every command as operations (applied, undone by their inverse), the schedule's bars,
 // the pages, the iCalendar and the CSV.
+import fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { applyAll, invertAll, parse, write, ymdToDay, type Doc, type Op } from '../../../doc/index.ts';
 import { icsFold } from '../../../kit/file/ics.ts';
@@ -31,6 +32,7 @@ import {
   resizeItem,
   setGantt,
   spanStartMs,
+  timeIn,
   draftOf,
   writeZone,
   type Span,
@@ -423,4 +425,37 @@ test("a calendar with no zone is read in the reader's own: a template's 17:30 is
   expect(shown(london, 'Packing', 'America/New_York')).toBe('12:30 PM');
   // Without a reader named, the reader is this device.
   expect(readCal(parse(shifts)).tz).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+});
+
+test('a time typed at the start or end of an event’s words is read; a number alone, or a time in the middle, is not', () => {
+  const read = (s: string, half = true) => {
+    const x = timeIn(s, half);
+    if (!x) return null;
+    const clock = (n: number) => `${Math.floor(n / 60) % 24}:${String(n % 60).padStart(2, '0')}`;
+    return `${clock(x.from)}-${clock(x.from + x.dur)} ${s.slice(0, x.at) + s.slice(x.end)}`;
+  };
+  expect(read('Standup 10am')).toBe('10:00-11:00 Standup');
+  expect(read('Lunch 12:30-1:30')).toBe('12:30-13:30 Lunch');
+  expect(read('Lunch 12:30-1:30', false)).toBe('12:30-13:30 Lunch');
+  expect(read('10:15 a.m. to 11 a.m. Dentist')).toBe('10:15-11:00 Dentist');
+  expect(read('Chat 9-5pm')).toBe('9:00-17:00 Chat');
+  expect(read('Call 11-1pm')).toBe('11:00-13:00 Call');
+  expect(read('Party 10pm–1am')).toBe('22:00-1:00 Party');
+  expect(read('Tea at 3:30')).toBe('15:30-16:30 Tea');
+  expect(read('Tea @ 3:30', false)).toBe('3:30-4:30 Tea');
+  expect(read('Tee 03:30')).toBe('3:30-4:30 Tee');
+  expect(read('Noon 12pm')).toBe('12:00-13:00 Noon');
+  expect(read('Room 12 10am')).toBe('10:00-11:00 Room 12');
+  for (const s of ['Launch', 'Party 2027', 'Room 12', 'Won 3-1', 'Meet 10am sharp', 'Bus 25:00', 'Bus 13pm', '10am', '10amish talk', 'Repeat 9:75', '']) expect(read(s), s).toBeNull();
+});
+
+test('any time written on either clock is read back as it was', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 0, max: 1439 }), fc.integer({ min: 1, max: 1439 }), fc.boolean(), (from, dur, half) => {
+      const to = (from + dur) % 1440;
+      const two = (n: number) => String(n).padStart(2, '0');
+      const twelve = (n: number) => `${Math.floor(n / 60) % 12 || 12}:${two(n % 60)}${n < 720 ? 'am' : 'pm'}`;
+      expect(timeIn(`Call ${twelve(from)}-${twelve(to)}`, half)).toEqual({ from, dur, at: 4, end: 4 + 2 + twelve(from).length + twelve(to).length });
+    }),
+  );
 });

@@ -27,7 +27,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { motion, reducedMotion } from '../../kit/draw/motion.ts';
 import { pinchZoom } from '../../kit/ui/pinch.ts';
-import { ChevronDown, ChevronUp, GripVertical, StickyNote } from 'lucide';
+import { AppWindow, ChevronDown, ChevronUp, GripVertical, StickyNote } from 'lucide';
 import { applyAll, parse, plainText, write, type Block, type Doc, type Op } from '../../doc/index.ts';
 import { lookup } from '../../kit/core/app.ts';
 import { cmdBar, tool } from '../../kit/ui/bar.ts';
@@ -40,6 +40,7 @@ import { pageSvg } from '../../kit/draw/draw.ts';
 import { DocElement, firstAt, type Entry, type Picked } from '../../kit/core/element.ts';
 import { icon, iconNamed, UI } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
+import { toast } from '../../kit/core/say.ts';
 import { noteMarks, type NoteMark, type ToNotes } from '../../kit/draw/notes.ts';
 import { askDocLink } from '../../kit/ui/insert-dialogs.ts';
 import type { MenuItem, ToMenu } from '../../kit/ui/menu.ts';
@@ -70,6 +71,7 @@ import {
   type Slide,
 } from './model.ts';
 import { closingPage, emptySlide, wantsClosing, geometryOf, layoutSlide, lookOf, pageCount, pageOf, pageSize, sheetsOf, SH, slidePage, slideSteps, subPage, SW, type Look } from './view.ts';
+import { Presenter } from './presenter.ts';
 import { PLAIN_ON_DARK } from './theme.ts';
 import { drawnDark, onTheme } from '../../kit/ui/theme.ts';
 import '../../kit/ui/bar.ts';
@@ -131,6 +133,8 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   declare sheets: boolean;
   /** The sub-document's menu is open. */
   declare subMenu: boolean;
+  /** The speaker's own window while presenting. */
+  private presenter: Presenter | null = null;
   /** Presenting began with the deck's show link ("?show"): the way out says "Edit this deck". */
   private fromLink = false;
   /** The selection the editor last reported, and which box it was in. */
@@ -231,6 +235,8 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   }
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.presenter?.close();
+    this.presenter = null;
     this.removeEventListener('keydown', this.onEditKey);
     this.removeEventListener('text-escape', this.onTextEscape);
     this.removeEventListener('text-selectall', this.onSelectAll);
@@ -611,13 +617,18 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const made = this.existing();
     this.change([...made.ops, ...setIcon(made.doc, made.s, name)]);
   }
-  /** Another document on the slide: on this one if it has nothing on it, else on a new slide after it. */
+  /** Another document on the slide: under the headline where there are no words yet (a cover keeps its own), else on a new slide after it. */
   private putSub(block: Block) {
     const s = this.slide;
-    const blank = this.cur >= this.slides.length || (s.sub < 0 && !s.items.length && !s.right.length && !plainText(s.title).trim() && !s.icon);
-    if (!blank) return this.newSlide('', [block]);
+    const words = [...s.items, ...s.right].some((it) => it.runs.some((r) => r.t.trim() || r.ic || r.fn !== undefined));
+    const cover = s.layout === 't' && !!plainText(s.title).trim();
+    if (this.cur < this.slides.length && (s.sub >= 0 || words || cover)) return this.newSlide('', [block]);
     const made = this.existing();
-    this.change([...made.ops, ...setSub(made.s, block)]);
+    // Empty bullets and an empty column go.
+    const [from, to] = made.s.words;
+    const kept = made.doc.blocks.slice(from, to).filter((b) => !(b.k === 'li' || b.k === 'p') || !/^\|?$/.test(plainText(b.runs).trim()));
+    this.change([...made.ops, { op: 'splice', at: from, n: to - from, blocks: [...kept, block] }]);
+    this.focusBox('title');
   }
   private subItems(): MenuItem[] {
     const s = this.slide;
@@ -771,6 +782,31 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.fromLink = fromLink;
     if (this.slides.length) this.show(0);
   }
+  /** The presenter's window opened, or closed again (presenter.ts); a browser that will not open one is said so. */
+  togglePresenter() {
+    const was = this.presenter;
+    was?.close();
+    this.presenter = was ? null : Presenter.open(this.onShowKey, () => ((this.presenter = null), this.requestUpdate()));
+    if (!was && !this.presenter) toast(t('deck-presenter-blocked'));
+    this.requestUpdate();
+  }
+  private drawPresenter() {
+    if (!this.presenter) return;
+    if (this.showing < 0) return this.togglePresenter();
+    const look = lookOf(this.settings);
+    const page = (i: number, shown?: number) => (i < this.slides.length ? slidePage(this.doc, this.slides[i], look, shown) : i < this.total() ? this.end : null);
+    this.presenter.draw({
+      now: page(this.showing, this.shown)!,
+      next: this.shown < this.steps() ? page(this.showing, this.shown + 1) : page(this.showing + 1, 0),
+      notes: this.slides[this.showing]?.noteLines ?? [],
+      place: t('deck-slide-n-of-total', { n: this.showing + 1, total: this.total() }),
+      controls: this.turns(),
+    });
+  }
+  /** The show's Previous and Next. */
+  private turns = () =>
+    html`${tool({ label: t('common-previous'), icon: ChevronUp, disabled: this.showing === 0 && this.shown === 0, does: () => this.back() })}
+    ${tool({ label: t('common-next'), icon: ChevronDown, does: () => this.forward() })}`;
   forward() {
     if (this.shown < this.steps()) this.shown++;
     else if (this.showing + 1 < this.total()) this.show(this.showing + 1);
@@ -1099,13 +1135,13 @@ export class ToDeckEditor extends DocElement<Slide[]> {
       ${keyed(this.showing, html`<div class="frame ${motion}"><svg viewBox="0 0 ${SW} ${SH}" role="img" aria-label=${p.alt || ''}>${unsafeSVG(p.svg)}</svg></div>`)}
       <p class="sr-only" aria-live="polite">${t('deck-slide-n-of-total', { n: this.showing + 1, total })}: ${p.alt ?? ''}</p>
       <div class="ctl" role="group" aria-label=${t('deck-presentation')} @click=${(e: Event) => e.stopPropagation()}>
-        ${tool({ label: t('common-previous'), icon: ChevronUp, disabled: this.showing === 0 && this.shown === 0, does: () => this.back() })}
-        ${tool({ label: t('common-next'), icon: ChevronDown, does: () => this.forward() })}
+        ${this.turns()}
+        ${coarse() ? nothing : tool({ label: t('deck-presenter-window'), icon: AppWindow, keys: 'P', pressed: !!this.presenter, does: () => this.togglePresenter() })}
         ${s?.noteLines.length ? tool({ label: t('common-notes'), icon: StickyNote, keys: 'N', pressed: this.noting, does: () => (this.noting = !this.noting) }) : nothing}
         ${tool({ label: this.fromLink ? t('deck-edit-this-deck') : t('common-stop-presenting'), icon: UI.close, keys: 'Esc', does: () => this.show(-1) })}
       </div>
       <span class="pos">${this.showing + 1} / ${total}</span>
-      ${s?.noteLines.length && this.noting ? html`<div class="notes" @click=${(e: Event) => e.stopPropagation()}><b>${t('common-notes')}</b> ${s.noteLines.map((ln) => html`<p>${ln}</p>`)}${coarse() ? nothing : html`<small>${t('deck-n-hides-them')}</small>`}</div>` : nothing}
+      ${s?.noteLines.length && this.noting && !this.presenter ? html`<div class="notes" @click=${(e: Event) => e.stopPropagation()}><b>${t('common-notes')}</b> ${s.noteLines.map((ln) => html`<p>${ln}</p>`)}${coarse() ? nothing : html`<small>${t('deck-n-hides-them')}</small>`}</div>` : nothing}
     </div>`;
   }
 
@@ -1136,6 +1172,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
       <to-menu class="deck-submenu" .label=${t('common-this-document')} .items=${this.subMenu ? this.subItems() : []}></to-menu>`;
   }
   protected updated(changed: PropertyValues<this>) {
+    this.drawPresenter();
     if (this.focusNext) void this.updateComplete.then(() => this.placeFocus());
     // A slide that comes on in the show starts its animations from the beginning; the one leaving is paused.
     // With reduced motion, every animation here rests where it ends (kit/draw/motion.ts).

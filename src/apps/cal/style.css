@@ -370,6 +370,10 @@
     cursor: grab;
     touch-action: none;
   }
+  .cal-chart .track.again {
+    cursor: auto;
+    stroke-dasharray: 3 3;
+  }
   .cal-chart .done {
     fill: var(--c);
   }

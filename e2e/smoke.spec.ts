@@ -44,8 +44,8 @@ test('home loads, the Word Processor opens, nothing throws, axe passes', async (
   // Done (the keyboard's, on a phone): the words let go, and the header, which steps aside on a phone while they have
   // the focus (kit/ui/chrome.ts), is back.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  // A new document has its name from the start: "New Document <today> #1".
-  await expect(page.locator('.to-title')).toHaveValue(/^New Document \d{4}-\d{2}-\d{2} #1$/);
+  // A new document is named by its first words.
+  await expect(page.locator('.to-title')).toHaveValue('A line written on the phone.');
   await page.locator('.to-title').fill('Hello');
   await page.locator('.to-title').press('Enter');
   await expect(page).toHaveTitle('Hello · Tiny Little Office');

@@ -4,12 +4,14 @@
  * slide, a page break a new slide too, a horizontal rule nothing (in a deck a rule would start a slide). As
  * an outline, the kernel's own reading of headings and paragraphs as a tree (outline/model.ts `listify`).
  */
-import { applyAll, isRule, parse, write, type Block, type Doc, type Head } from '../../doc/index.ts';
+import { applyAll, isRule, parse, plainText, write, type Block, type Doc, type Head } from '../../doc/index.ts';
 import { listify } from '../outline/model.ts';
-import { titleBlock, titleOf } from './model.ts';
+import { titleBlock } from './model.ts';
 
 const head = (text: string): Head => {
-  const title = titleOf(text);
+  const doc = parse(text);
+  const h = titleBlock(doc);
+  const title = doc.head.title || (h ? plainText(h.runs).trim() : '');
   return title ? { title } : {};
 };
 

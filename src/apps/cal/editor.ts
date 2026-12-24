@@ -20,7 +20,25 @@
  */
 import { html, nothing, svg, type PropertyDeclarations } from 'lit';
 import { CalendarDays, ChartGantt, Check, CopyPlus, GripVertical, Grid3x3, Repeat as RepeatIcon } from 'lucide';
-import { applyAll, dayToYmd, family, parse, placeFamily, runLength, write, ymdString, ymdToDay, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
+import {
+  applyAll,
+  dayToYmd,
+  family,
+  isAtomic,
+  normalRuns,
+  parse,
+  placeFamily,
+  plainText,
+  runLength,
+  sliceRuns,
+  write,
+  ymdString,
+  ymdToDay,
+  type Block,
+  type Doc,
+  type Op,
+  type Run,
+} from '../../doc/index.ts';
 import { btn, cmdBar, cmdMenu, cmdTool, dateNav } from '../../kit/ui/bar.ts';
 import { drawnIn, labelOf, phone, run, runKey } from '../../kit/core/commands.ts';
 import COMMANDS, { AT } from './commands.ts';
@@ -30,7 +48,7 @@ import type { ToDialog } from '../../kit/ui/dialog.ts';
 import { DocElement, firstAt, type Entry, type Picked } from '../../kit/core/element.ts';
 import { Rows, type Clip, type DropHow, type RowItem, type RowRange, type RowSpan } from '../../kit/text/rows.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
-import { t } from '../../kit/core/i18n.ts';
+import { language, t } from '../../kit/core/i18n.ts';
 import { dateWords } from '../../kit/core/dates.ts';
 import { caret } from '../../kit/text/textops.ts';
 import type { TextOps, ToText } from '../../kit/text/text.ts';
@@ -67,6 +85,7 @@ import {
   spanDays,
   spanEndMs,
   spanStartMs,
+  timeIn,
   type CalView,
   type Draft,
   type Every,
@@ -95,6 +114,8 @@ interface Editing {
   block: Block;
   after?: Item;
   legend: string;
+  /** The day whose time the words say ("Lunch 12:30-1:30"): Done takes the time out of them. Null once a person has set when it is. */
+  said?: number | null;
 }
 
 const ROW = 44;
@@ -357,6 +378,8 @@ export class ToCalEditor extends DocElement<CalView> {
   private done = () => {
     const e = this.editing;
     if (!e) return;
+    const time = e.said != null ? timeIn(plainText(e.d.label), this.half) : null;
+    if (time) e.d.label = normalRuns([...sliceRuns(e.d.label, 0, time.at), ...sliceRuns(e.d.label, time.end, runLength(e.d.label))]);
     const ops = putItem(this.doc, this.view, e.item, e.d, this.zone, e.after);
     if (e.legend.trim() !== (this.view.legend[e.d.color] ?? '')) ops.push(...nameColor(e.d.color, e.legend));
     this.editing = null;
@@ -393,7 +416,27 @@ export class ToCalEditor extends DocElement<CalView> {
     if (!ed) return;
     const block = applyAll({ head: {}, blocks: [ed.block] }, e.detail.ops).blocks[0];
     this.editing = { ...ed, block, d: { ...ed.d, label: 'runs' in block ? block.runs : [] } };
+    this.hearTime();
   };
+  /** This reader's clock has twelve hours. */
+  private get half(): boolean {
+    return !!new Intl.DateTimeFormat(language() || undefined, { hour: 'numeric' }).resolvedOptions().hour12;
+  }
+  /** A time typed in the words of a one-day event sets when it is, as they are typed; taken out of them again, it is all day. */
+  private hearTime() {
+    const e = this.editing!;
+    const d = e.d;
+    if (this.view.gantt || e.said === null || (e.said === undefined && (d.kind === 't' || d.dur > 1)) || d.label.some(isAtomic)) return;
+    const day = e.said ?? d.start;
+    const time = timeIn(plainText(d.label), this.half);
+    if (time) this.editing = { ...e, said: day, d: { ...d, kind: 't', start: clockMinutes(day, 0, time.from, this.zone), dur: time.dur } };
+    else if (e.said !== undefined) this.editing = { ...e, said: undefined, d: { ...d, kind: 'd', start: day, dur: 1 } };
+  }
+  /** When it is, set by hand: the words are words from here on. */
+  private byHand(p: Partial<Draft>) {
+    if (this.editing) this.editing = { ...this.editing, said: null };
+    this.patch(p);
+  }
 
   /* ---------- the draft's fields, in the viewer's zone ---------- */
 
@@ -414,19 +457,19 @@ export class ToCalEditor extends DocElement<CalView> {
     const s = this.editing!.d;
     const at = this.at(date, time);
     // Moving the start moves the whole span; its length stays.
-    if (at !== null && at !== s.start) this.patch({ start: at });
+    if (at !== null && at !== s.start) this.byHand({ start: at });
   }
   private setEnd(date: string, time: string) {
     const s = this.editing!.d;
     const at = this.at(date, time);
-    if (at !== null) this.patch({ dur: s.kind === 'd' ? Math.max(1, at - s.start + 1) : Math.max(0, at - s.start) });
+    if (at !== null) this.byHand({ dur: s.kind === 'd' ? Math.max(1, at - s.start + 1) : Math.max(0, at - s.start) });
   }
   private setAllDay(allDay: boolean) {
     const s = this.editing!.d;
     if (allDay && s.kind === 't') {
       const [a, b] = spanDays(s, this.zone);
-      this.patch({ kind: 'd', start: a, dur: Math.max(1, b - a + 1) });
-    } else if (!allDay && s.kind === 'd') this.patch({ kind: 't', start: clockMinutes(s.start, 9, 0, this.zone), dur: 60 });
+      this.byHand({ kind: 'd', start: a, dur: Math.max(1, b - a + 1) });
+    } else if (!allDay && s.kind === 'd') this.byHand({ kind: 't', start: clockMinutes(s.start, 9, 0, this.zone), dur: 60 });
   }
   /** How the draft repeats: every so often, for ever, so many times, or until a day (never before its first). */
   private setRepeat(every: Every | '', end: { count?: number; until?: string } = {}) {
@@ -1130,9 +1173,15 @@ export class ToCalEditor extends DocElement<CalView> {
             const h = ROW - 16;
             const c = CAL_COLORS[b.item.color]?.hex ?? CAL_COLORS[''].hex;
             if (b.parent) return svg`<g class="bar parent"><path d="M${x} ${y + 4}h${w}v14l-7 -7h${-(w - 14)}l-7 7z" /></g>`;
+            // The task's other times, each on its own days.
+            const again = (o: Item) => {
+              const [first, last] = spanDays(o, v.tz);
+              return first === b.start ? nothing : svg`<rect class="track again" x=${(first - from) * z} y=${y} width=${(last - first + 1) * z} height=${h} rx="5" />`;
+            };
             return svg`<g class="bar ${moving ? 'moving' : ''}" style="--c:${c}">
               <rect class="track" x=${x} y=${y} width=${w} height=${h} rx="5" data-at=${b.item.at} @pointerdown=${(e: PointerEvent) => this.onBarDown(e, b.item, 'move')} />
               ${b.done ? svg`<rect class="done" x=${x} y=${y} width=${(w * b.done) / 100} height=${h} rx="5" pointer-events="none" />` : nothing}
+              ${b.item.repeat && !moving ? occurrences(b.item, from, to - 1, this.repeatZone).map((o) => again(o)) : nothing}
               ${b.item.kind === 'd' ? svg`<rect class="grip" x=${x + w - 12} y=${y - 8} width="44" height=${ROW} data-at=${b.item.at} @pointerdown=${(e: PointerEvent) => this.onBarDown(e, b.item, 'size')} />` : nothing}
             </g>`;
           })}
@@ -1151,7 +1200,7 @@ export class ToCalEditor extends DocElement<CalView> {
       <button type="button" class="cal-grip to-rows-handle" aria-pressed=${String(ranged)} aria-label=${t('cal-choose-task', { task: name })} title=${t('cal-choose-task', { task: name })}>${icon(GripVertical, 16)}</button>
       <to-text class="cal-words" shape="line" .blocks=${this.blocksFor(i)} label=${name} placeholder=${t('common-task')} @focusin=${() => (this.cur = at)} @text-ops=${(e: CustomEvent<TextOps>) => this.onWordsOps(i, e)} @text-enter=${(e: Event) => this.onWordsEnter(i, e)} @text-exit=${(e: CustomEvent<{ dir: 'back' | 'forward' }>) => this.onWordsExit(i, e)} @text-selectall=${(e: Event) => (e.stopPropagation(), this.rows.selectAll())}></to-text>
       ${parent ? nothing : html`<button type="button" class="cal-tick" role="checkbox" aria-checked=${ticked ? 'true' : 'false'} aria-label=${t('common-done-task', { task: name })} title=${t('common-done')} @click=${() => this.edit(toggleDone(this.view, i))}>${ticked ? icon(Check, 16) : nothing}</button>`}
-      <span id=${`cal-when-${at}`} hidden>${this.whenWords(i)}${done ? `, ${t('cal-n-done', { n: done })}` : ''}</span>
+      <span id=${`cal-when-${at}`} hidden>${this.whenWords(i)}${i.repeat ? `, ${repeatText(i.repeat)}` : ''}${done ? `, ${t('cal-n-done', { n: done })}` : ''}</span>
     </li>`;
   }
 

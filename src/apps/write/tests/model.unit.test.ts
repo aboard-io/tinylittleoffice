@@ -8,24 +8,8 @@ import write_ from '../def.ts';
 import { lint } from '../../../lint.ts';
 // The registry, so a document held in the text is drawn by its own app.
 import { appOf } from '../../../kit/core/apps.ts';
-import {
-  duplicateBlock,
-  fieldsOf,
-  moveBlock,
-  putAfter,
-  removeBlock,
-  retitle,
-  tableColIn,
-  tableColOut,
-  tablePut,
-  tableRename,
-  tableRowsIn,
-  tableRowsOut,
-  setCellAt,
-  tableView,
-  titleOf,
-  wordCount,
-} from '../model.ts';
+import { duplicateBlock, fieldsOf, moveBlock, putAfter, removeBlock, tableColIn, tableColOut, tablePut, tableRename, tableRowsIn, tableRowsOut, setCellAt, tableView, wordCount } from '../model.ts';
+import { nameOf, retitle } from '../../../kit/text/text-layer.ts';
 import { writeToDeck, writeToOutline } from '../convert.ts';
 import { templates } from '../templates.ts';
 import { LOOK_IDS, lookOf } from '../look.ts';
@@ -34,10 +18,14 @@ import { docToDocx, docToHtml, docToMarkdown, docToRtf, pages } from '../view.ts
 const ctx = { def: write_, title: 'Test', link: 'https://tinylittleoffice.com/#/v1/write/rAbc' };
 const invoice = () => templates().find((t) => t.id === 'invoice')!.doc;
 
-test('the name is the head title, else the title heading; retitle writes the head', () => {
-  expect(titleOf('# Hello there {.title}\n\nwords\n')).toBe('Hello there');
-  expect(titleOf('---\ntitle: Named\n---\n# Hello {.title}\n')).toBe('Named');
-  expect(titleOf('# Not a title\n')).toBe('');
+test('the name is the head title, else the title heading, else the first heading, else the first words; retitle writes the head', () => {
+  expect(nameOf(parse('# Hello there {.title}\n\nwords\n'))).toBe('Hello there');
+  expect(nameOf(parse('---\ntitle: Named\n---\n# Hello {.title}\n'))).toBe('Named');
+  expect(nameOf(parse('Hello,\n\n## Notes for Sunday\n\n# Later {.title}\n'))).toBe('Later');
+  expect(nameOf(parse('Hello,\n\n#\n\n## Notes for Sunday\n'))).toBe('Notes for Sunday');
+  expect(nameOf(parse('---\npaper: a4\n---\n***\n\n- Dear **Margaret**,\n'))).toBe('Dear Margaret');
+  expect(nameOf(parse(`${'word '.repeat(30)}\n`))).toBe(`${'word '.repeat(11)}word…`);
+  expect(nameOf(parse('\n'))).toBe('');
   expect(retitle('# Hello {.title}\n', 'Named')).toBe('---\ntitle: Named\n---\n# Hello {.title}\n');
   expect(retitle('---\ntitle: Named\n---\nwords\n', '')).toBe('words\n');
 });

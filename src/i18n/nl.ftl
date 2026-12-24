@@ -77,6 +77,8 @@ common-templates = Sjablonen
 # The list of an app's documents kept on this device, under its tile: "Write documents"
 # en: c647789831582ba7f4b6aad72ea6f425b98aad6f
 home-app-documents = Documenten van { $app }
+# en: 0b072ecfbd8a1cfc0dcf5810bf6315aaf71d1d8c
+home-recent-documents = Recente documenten
 # en: f6fdbe48dc54dd86f63097a03bd24094dedd713a
 common-forget = Wissen
 # The button that forgets one kept document: "Forget Launch notes"
@@ -2014,8 +2016,10 @@ outline-remove-due-date = Vervaldatum verwijderen
 outline-agenda = Agenda
 # en: aa73cdd3260a16a41d572c06ee0da42cb4b85286
 outline-by-status = Per status
-# en: 0e719dcbe720c315d66c977072f10251b56bd994
-outline-nothing-to-do-yet = Nog niets te doen. Items met een taak, een status of een vervaldatum verschijnen hier.
+# en: 5ea2bbd62741b78101175cae49d07c1737f73ae8
+outline-nothing-to-do-yet = Nog niets te doen. Typ [ ] aan het begin van een item om er een taak van te maken, of tik op het opsommingsteken voor een status of een vervaldatum.
+# en: da48f81c8e0a51d38bc780345579d845a415e4c6
+outline-no-statuses-yet = Deze lijst heeft nog geen statussen. Maak er een paar, zoals Te doen, Bezig en Klaar, dan worden de items hier daarop gegroepeerd.
 # en: 064c87e25e9cca38db987bafd98c9fc9b3003456
 outline-line-to-parent = Lijn naar “{ $parent }”
 # en: 99fec066e5bc2f5acc70261b4b5dd4b171fb491a
@@ -2427,6 +2431,18 @@ deck-slide-n-of-total = Dia { $n } van { $total }
 common-notes = Notities
 # en: bd0dad7cbf71b13b2e545d8ce477027ffc106b45
 deck-n-hides-them = N verbergt ze
+# en: 744bbca464cc761c3a526ff080c72daf8f91fa27
+deck-presenter-window = Presentatorvenster
+# en: e08cf18e7db3d05e7cf3105b390e26734a9ccda9
+deck-presenter-blocked = De browser heeft het presentatorvenster geblokkeerd. Sta pop-ups toe voor deze pagina en probeer het opnieuw.
+# en: d7ebdba2a17c43306bd92a09aa573622d02214a1
+deck-on-screen = Op het scherm
+# en: 4c4ef4c3d4a1f6d1ef13fdc302197a5993a828d9
+deck-time-elapsed = Tijd sinds het venster openging
+# en: 87a0cc375d191c7a25394fe8d35ce08eb52f009e
+deck-no-notes = Geen notities bij deze dia
+# en: 61b1b9e088831332e698b8129a2ebaf5c5f5bb0b
+deck-nothing-after = Einde van de presentatie
 # en: 45c44dc2566819f835fd788e2b7a6c5bee5177c4
 deck-take-this-deck-home = Neem deze presentatie mee
 # en: acc1edc431e346786fab17d4f10e195ca72257d6
@@ -2956,10 +2972,8 @@ trip-name-of-stop-n = Naam van stop { $n }
 trip-note-for-stop-n = Notitie bij stop { $n }
 # en: 0a8abf5522e2f20b1f976982533aabd909645324
 trip-about-time-by-car = ongeveer { $time } met de auto
-# en: 7f85e32db6c77473c8b172d1ad1dab75462705a3
-trip-tap-map-to-add-first = Tik op de kaart om de eerste stop toe te voegen, of voeg een plaats op naam in.
-# en: 472fd6a8979384a06de401f16cafb9cfdd9a824c
-trip-insert-place-by-name = Voeg een plaats op naam in.
+# en: 56df3e7c8ddc5246926f6536a1d1860d9017c0ef
+trip-tap-map-to-add-first = Tik op de kaart om de eerste stop toe te voegen, of zoek hem op naam.
 # Finding a place by name
 # en: b75a19207f834200f4801a2db37886567baf25bc
 trip-place-by-name = Een plaats op naam
@@ -3289,6 +3303,8 @@ open-opened-name = { $name } geopend
 open-that-file-is-not-words = Piepklein Kantoortje kan dat bestand niet lezen.
 # en: 1d08903947cc83b648f8ad96b1e23466a2dbed11
 open-that-file-is-too-large = Dat bestand is te groot.
+# en: 942a87c2eaa56bc304a8fe5c11c3ea1a7bb4cf7d
+open-no-pictures = Afbeeldingen kunnen er niet in: het hele document zit in de link, en daar is een afbeelding te groot voor.
 # en: 8f432852569edbf7610713a6554e7a61396327d5
 open-keep-them-on-this-device = Op dit apparaat opslaan
 # en: c4fe6d8b035f6108e8a7e0037667dacf3d6cca25
@@ -3343,6 +3359,19 @@ keys-this-page = Deze pagina
 
 # en: 475c848673a3f79fa778f01c2bd5a721d4c41707
 find-not-found = Niet gevonden
+# en: a7cf7b25a703b308887c7f1d100c4326ef20ac46
+find-replace = Vervangen
+# en: 606bf0a89010326d9c3bf6f231f4927c11d72cce
+find-replace-all = Alles vervangen
+# en: dde4069f73a2562217989480ad01f4397bf6ea8b
+find-replace-with = Vervangen door
+# en: 11dc6507e941f0dd759bb657442591f3d95c7d0a
+find-replaced-n = { $n ->
+        [one] Op één plek vervangen
+       *[other] Op { $n } plekken vervangen
+    }
+# en: 809671e3568d7a100a14089a7d26b585584a2abe
+find-not-replaced = Niet gewijzigd: het staat in een vergrendelde cel, een formule of een ander document
 
 ## a menu narrowed by typing (kit/ui/menu.ts)
 

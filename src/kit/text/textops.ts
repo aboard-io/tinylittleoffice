@@ -580,17 +580,24 @@ export function smartQuote(q: '"' | "'", before: string): string {
   return q === '"' ? (open ? '“' : '”') : open ? '‘' : '’';
 }
 
-/** A paragraph that begins "- ", "1. ", "# " or "> " becomes a list item, a heading or a quote as the space is typed: the shortcut's op, or null. */
+/**
+ * A paragraph that begins "- ", "1. ", "# " or "> " becomes a list item, a heading or a quote as the space is typed, and
+ * one (or an item) that begins "[ ] " or "[x] " a task: the shortcut's op, or null.
+ */
 export function shortcut(blocks: Block[], sel: Sel, shape: Shape): Edit | null {
-  if (!collapsed(sel) || shape === 'line') return null;
+  if (!collapsed(sel)) return null;
   const { block, offset } = sel.anchor;
   const b = blocks[block];
-  if (!b || b.k !== 'p') return null;
+  if (b?.k !== 'li' && (b?.k !== 'p' || shape === 'line')) return null;
   const head = sliceRuns(b.runs, 0, offset);
   if (head.length !== 1 || isAtomic(head[0]) || head[0].href) return null;
   const words = head[0].t;
   const rest = sliceRuns(b.runs, offset, runLength(b.runs));
   const a = b.a;
+  // (Slides, whose words are 'lines', draw no boxes.)
+  const box = shape === 'lines' ? null : /^\[([ xX]?)\]$/.exec(words);
+  if (box) return { ops: [{ op: 'splice', at: block, n: 1, blocks: [{ depth: 0, ...b, k: 'li', done: /x/i.test(box[1]), runs: rest }] }], sel: caret(block, 0) };
+  if (b.k === 'li') return null;
   // Three hyphens alone on a line in a document are a horizontal rule, with an empty paragraph after it for the caret.
   if (shape === 'doc' && words === '---' && !rest.length) return { ops: [{ op: 'splice', at: block, n: 1, blocks: [rule(), { k: 'p', runs: [], ...(a ? { a } : {}) }] }], sel: caret(block + 1, 0) };
   let made: Block | null = null;

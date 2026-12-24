@@ -1297,6 +1297,10 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
   }
   private byStatusBody() {
     const st = this.statuses;
+    // No set yet: what the view needs, and the way to make one.
+    if (!st.length)
+      return html`<p class="to-hint">${t('outline-no-statuses-yet')}</p>
+        <button type="button" class="to-btn primary ol-make-statuses" @click=${() => (this.querySelector<ToDialog>('to-dialog.ol-by-status')?.close(), this.editStatuses())}>${t('outline-edit-statuses')}</button>`;
     const items = this.todo();
     const groups = [
       ...st.map((s) => ({ name: s.name, color: s.color, items: items.filter((it) => it.status === s.name) })),

@@ -241,6 +241,16 @@ test('shortcuts and quotes: "- ", "1. ", "# " at a paragraph start; curly quotes
   expect(shortcut(h, caret(0, 2), 'lines')).toBeNull();
   expect(shortcut(p, caret(0, 1), 'line')).toBeNull();
   expect(shortcut(B, caret(1, 1), 'doc')).toBeNull();
+  // A box makes a task of an item, in a document or an outline's line, and of a paragraph in a document.
+  const li = parse('  - \\[ \\] milk {id=a}\n').blocks;
+  for (const shape of ['doc', 'line'] as const) expect(after(li, shortcut(li, caret(0, 3), shape))[0]).toEqual({ ...li[0], done: false, runs: [{ t: ' milk' }] });
+  expect(shortcut(li, caret(0, 3), 'lines')).toBeNull();
+  const x = parse('\\[x\\]go\n').blocks;
+  expect(after(x, shortcut(x, caret(0, 3), 'doc'))[0]).toEqual({ k: 'li', depth: 0, done: true, runs: [{ t: 'go' }] });
+  expect(shortcut(x, caret(0, 3), 'line')).toBeNull();
+  const task = parse('- [ ] \\[x\\] go\n').blocks;
+  // An item that is a task already is ticked by it, as the item made after a task is one.
+  expect(after(task, shortcut(task, caret(0, 3), 'doc'))[0]).toMatchObject({ k: 'li', done: true });
   expect(smartQuote('"', '')).toBe('“');
   expect(smartQuote('"', 'a')).toBe('”');
   expect(smartQuote("'", ' ')).toBe('‘');

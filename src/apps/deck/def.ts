@@ -6,14 +6,15 @@
  * a film of the deck (a GIF, and a WebM where the browser can make one), and the kit's print (the sheets, for a fold) and text.
  */
 import { Presentation } from 'lucide';
+import { parse } from '../../doc/index.ts';
 import { defineApp, isStill } from '../../kit/core/app.ts';
 import { pageSvg } from '../../kit/draw/draw.ts';
 import { encodeGif, type GifFrame } from '../../kit/file/gif.ts';
 import { t } from '../../kit/core/i18n.ts';
+import { nameOf, retitle } from '../../kit/text/text-layer.ts';
 import { canvas, drawn, pixels, raster } from '../../kit/draw/raster.ts';
 import { webmOf, webmReady, type WebmFrame } from '../../kit/file/webm.ts';
 import { zip } from '../../kit/file/zip.ts';
-import { retitle, titleOf } from './model.ts';
 import { buildPptx } from './pptx.ts';
 import { deckFrames, deckPages, deckToHtml } from './view.ts';
 
@@ -51,7 +52,7 @@ export default defineApp({
   blank: () => '',
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),
-  title: titleOf,
+  title: (doc) => nameOf(parse(doc)),
   retitle,
   view: (doc, opts) => deckPages(doc, opts?.small, isStill(opts), !!opts?.thumb),
   exports: [
@@ -62,7 +63,7 @@ export default defineApp({
       label: () => t('common-web-page-html'),
       mime: 'text/html',
       shows: 'own',
-      build: (doc, ctx) => deckToHtml(doc, ctx.title || titleOf(doc) || t('common-untitled-noun', { noun: t('deck-presentation-lowercase') }), ctx.link),
+      build: (doc, ctx) => deckToHtml(doc, ctx.title || nameOf(parse(doc)) || t('common-untitled-noun', { noun: t('deck-presentation-lowercase') }), ctx.link),
     },
     {
       ext: 'zip',

@@ -2012,3 +2012,30 @@ test('a lane dragged by its head, by a mouse: a ghost of its head, a rule where 
   await settle(el);
   expect(told).toHaveLength(3);
 });
+
+test('Add a card is under every lane’s cards, and an empty lane takes a click: an empty card at the lane’s end, the caret in its title, one undo; none read-only or carried only', async () => {
+  const { el, last } = await editor();
+  const adds = () => [...el.querySelectorAll<HTMLButtonElement>('.board-add-card')];
+  expect(adds().map((b) => b.textContent!.trim())).toEqual(['Add a card', 'Add a card', 'Add a card']);
+  adds()[1].click();
+  await settle(el);
+  expect(cards(el, 1)).toHaveLength(3);
+  expect(title(el, 1, 2).contains(document.activeElement)).toBe(true);
+  await type(el, () => title(el, 1, 2), 'Call');
+  expect(last()).toContain('\nCall | Doing |');
+  lanes(el)[2].querySelector<HTMLElement>('.board-none')!.click();
+  await settle(el);
+  expect(cards(el, 2)).toHaveLength(1);
+  await undo(el);
+  expect(cards(el, 2)).toHaveLength(0);
+  // A lane with cards is not added to by a click on the room in it.
+  lanes(el)[0].click();
+  await settle(el);
+  expect(cards(el, 0)).toHaveLength(1);
+  el.carryOnly = true;
+  await settle(el);
+  expect(adds()).toEqual([]);
+  lanes(el)[2].click();
+  await settle(el);
+  expect(cards(el, 2)).toHaveLength(0);
+});

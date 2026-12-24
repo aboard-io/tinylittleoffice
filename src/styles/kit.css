@@ -1424,6 +1424,7 @@
   }
   .to-find {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.25em;
     padding: 0.25em 0.25em 0.25em 0.5em;
@@ -1431,14 +1432,30 @@
     border-radius: var(--to-radius);
     background: var(--to-surface);
     box-shadow: var(--to-shadow);
+    max-width: min(34rem, calc(100vw - 1rem));
+  }
+  /* The words to find, the count and the buttons on one line where there is room, a phone's buttons under the words. */
+  .to-find-nav,
+  .to-find-row {
+    display: flex;
+    gap: 0.25em;
+  }
+  .to-find-row {
+    flex-wrap: wrap;
+    flex-basis: 100%;
   }
   .to-find-input {
-    width: 14em;
+    flex: 1 1 10em;
+    max-width: 14em;
     min-width: 0;
     font-size: var(--to-scale);
     border: 0;
     background: transparent;
     color: inherit;
+  }
+  .to-find-put {
+    flex-basis: 4em;
+    max-width: none;
   }
   .to-find-input:focus {
     outline: none;
@@ -1453,6 +1470,13 @@
     font-size: calc(0.8125 * var(--to-scale));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  [data-found] {
+    background-color: color-mix(in srgb, var(--to-warning) 35%, transparent);
+  }
+  [data-found='now'] {
+    background-color: var(--to-warning);
+    color: #18181b;
   }
   ::highlight(to-find) {
     background-color: color-mix(in srgb, var(--to-warning) 35%, transparent);

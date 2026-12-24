@@ -429,3 +429,38 @@ test('the foot ends with the build’s version once /version.json is read: its t
     vi.unstubAllGlobals();
   }
 });
+
+test('documents of two apps or more are one list above the apps, the newest five, each with its app; one app’s alone are under it only', async () => {
+  const { keep, forgetAll } = await import('../../src/kit/share/library.ts');
+  const { setKeeping } = await import('../../src/kit/core/store.ts');
+  const put = (id: string, app: string, ago: number) => keep({ id, app, title: id, hash: `#/v2/${app}/${encodeDoc(`---\ntitle: ${id}\n---\nGo.\n`)}`, at: Date.now() - ago });
+  const titles = (shell: HTMLElement) => [...shell.querySelectorAll('.to-recent li')].map((x) => x.querySelector('.to-drive-words span')!.textContent);
+  setKeeping(true);
+  forgetAll();
+  try {
+    put('Letter', 'write', 5000);
+    put('Essay', 'write', 9000);
+    let shell = await mount('');
+    await until(() => !!shell.querySelector('.to-drive'));
+    expect(shell.querySelector('.to-recent')).toBeNull();
+    put('Pitch', 'deck', 1000);
+    for (let i = 0; i < 4; i++) put(`List ${i}`, 'outline', 6000 + i * 500);
+    shell = await mount('');
+    await until(() => !!shell.querySelector('.to-recent'));
+    expect(shell.querySelector('.to-recent h2')!.textContent).toBe('Recent documents');
+    expect(titles(shell)).toEqual(['Pitch', 'Letter', 'List 0', 'List 1', 'List 2']);
+    expect(shell.querySelector('.to-recent small')!.textContent).toMatch(/^Slide Deck · |^Presentation Builder · /);
+    // Forgotten there, it is gone everywhere; a search puts the list away.
+    shell.querySelector<HTMLButtonElement>('.to-recent li button')!.click();
+    await until(() => titles(shell)[0] === 'Letter');
+    expect(shell.textContent).not.toContain('Pitch');
+    const box = shell.querySelector<HTMLInputElement>('.to-search')!;
+    box.value = 'essay';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await until(() => !!shell.querySelector('.to-found-docs'));
+    expect(shell.querySelector('.to-recent')).toBeNull();
+  } finally {
+    forgetAll();
+    setKeeping(false);
+  }
+});

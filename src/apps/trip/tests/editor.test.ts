@@ -493,6 +493,30 @@ test('a place by name: the search asks only when tapped, a result is a stop with
   expect(last()).toContain('\nÓbidos | 39.3606 | -9.1571 |\n');
 });
 
+test('a place found by name far from the others: the map shows them all', async () => {
+  window.fetch = (async () => new Response(JSON.stringify([{ name: 'Tokyo', display_name: 'Tokyo, Japan', lat: '35.6769', lon: '139.7639' }]))) as typeof fetch;
+  const { el } = await editor();
+  await mapReady(el);
+  await until(() => pins(el).length === 3);
+  el.findPlace();
+  const dialog = el.querySelector<HTMLDialogElement>('to-dialog.trip-find dialog')!;
+  await until(() => dialog.open);
+  const q = dialog.querySelector<HTMLInputElement>('input[type=search]')!;
+  q.value = 'Tokyo';
+  q.dispatchEvent(new Event('input', { bubbles: true }));
+  await settle(el);
+  dialog.querySelector<HTMLFormElement>('form')!.requestSubmit();
+  await until(() => !!dialog.querySelector('.trip-found button'));
+  dialog.querySelector<HTMLButtonElement>('.trip-found button')!.click();
+  const map = el.querySelector('.trip-map')!.getBoundingClientRect();
+  // A pin's point is the middle of its foot.
+  const inside = (p: HTMLElement) => {
+    const b = p.getBoundingClientRect();
+    return b.left + b.width / 2 >= map.left && b.left + b.width / 2 <= map.right && b.bottom >= map.top && b.bottom <= map.bottom;
+  };
+  await until(() => pins(el).length === 4 && pins(el).every(inside), 5000);
+});
+
 test('a search for a place that never reached the service says it did not work, not that there is no such place', async () => {
   window.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
   const { el } = await editor();
@@ -540,6 +564,10 @@ test('words that say where are made the table as they arrive; one undo takes the
 test('an empty trip asks for a tap or a name; the first stop is the table', async () => {
   const { el, last } = await editor('');
   expect(el.querySelector('.trip-empty')!.textContent).toContain('Tap the map');
+  // What the hint names is on the screen, under it.
+  el.querySelector<HTMLButtonElement>('.trip-empty button')!.click();
+  await until(() => !!el.querySelector('to-dialog.trip-find dialog[open]'));
+  el.querySelector<HTMLDialogElement>('to-dialog.trip-find dialog')!.close();
   await mapReady(el);
   const map = el.querySelector<HTMLElement>('.trip-map')!;
   const b = map.getBoundingClientRect();

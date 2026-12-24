@@ -30,7 +30,7 @@ import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'l
 import type * as ML from 'maplibre-gl';
 import { loaded, MAP_STYLE, maplibre, Z, type L } from './maplibre.ts';
 import { applyAll, parse, plainText, write, type Block, type Doc, type Op } from '../../doc/index.ts';
-import { cmdBar } from '../../kit/ui/bar.ts';
+import { btn, cmdBar } from '../../kit/ui/bar.ts';
 import { drawnIn, runKey } from '../../kit/core/commands.ts';
 import TRIP, { AT } from './commands.ts';
 import { clipText, docToHtml, GENERATOR, htmlToBlocks, pasted } from '../../kit/text/clipboard.ts';
@@ -418,7 +418,7 @@ export class ToTripEditor extends DocElement<TripView> {
     if (!map || !s.length) return;
     if (s.length === 1) return void map[animate ? 'easeTo' : 'jumpTo']({ center: [s[0].lon, s[0].lat], zoom: Z(12) });
     const bounds = s.reduce((b, p) => b.extend([p.lon, p.lat]), new (this.ml()!.LngLatBounds)());
-    map.fitBounds(bounds, { padding: 36, animate });
+    map.fitBounds(bounds, { padding: 36, maxZoom: Z(16), animate });
   }
   /** The map library, once it has loaded (every call that draws comes after the map, which needed it). */
   private ml(): L | null {
@@ -764,6 +764,7 @@ export class ToTripEditor extends DocElement<TripView> {
     const r = pasteStops(this.doc, this.view, this.placesOf(data), at);
     if (!r) return;
     this.edit(r.ops);
+    this.fit();
     this.rows.release();
     void this.focusField(r.at + r.n - 1, 'name', 'end');
   }
@@ -798,7 +799,7 @@ export class ToTripEditor extends DocElement<TripView> {
     this.query = '';
     this.found = null;
     this.add(p.lat, p.lon, p.name, this.findAfter);
-    this.map?.jumpTo({ center: [p.lon, p.lat], zoom: Math.max(this.map.getZoom(), Z(11)) });
+    this.fit();
     if (this.view.stops[this.cur]) void this.focusField(this.cur, 'note', 0);
   }
 
@@ -910,7 +911,7 @@ export class ToTripEditor extends DocElement<TripView> {
         ${
           n
             ? html`<ol class="trip-stops" tabindex="-1" aria-label=${t('trip-stops')}>${v.stops.map((s, i) => this.row(s, i))}</ol>`
-            : html`<p class="to-hint trip-empty">${this.showMap ? t('trip-tap-map-to-add-first') : t('trip-insert-place-by-name')}</p>`
+            : html`<div class="trip-empty">${this.showMap ? html`<p class="to-hint">${t('trip-tap-map-to-add-first')}</p>` : nothing}${this.readOnly ? nothing : btn({ label: t('trip-find-place'), icon: UI.search, does: () => this.findPlace() })}</div>`
         }
       </div>
       ${this.presenting >= 0 ? this.renderPresent() : this.rows.renderContext()}

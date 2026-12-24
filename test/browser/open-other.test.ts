@@ -2,7 +2,7 @@
 // Word Processor; another program's file (.docx, .rtf, .pdf…) is never opened as text, and a dialog says what to do
 // instead: copy and paste it, or turn it into Markdown with pandoc's converter, linked in a new tab.
 import { test, expect, afterEach } from 'vitest';
-import { dropFile, mount, until } from './helpers.ts';
+import { dropFile, mount, said, until } from './helpers.ts';
 import { decodeDoc } from '../../src/kit/core/codec.ts';
 import { parseHash } from '../../src/kit/core/route.ts';
 import type { ToDialog } from '../../src/kit/ui/dialog.ts';
@@ -48,4 +48,24 @@ test('another program’s file is not opened as text: a dialog offers copy and p
     await until(() => !!dialog()?.dialog?.open && dialog()!.heading.includes(name));
   }
   expect(location.hash).toBe('');
+});
+
+test('a picture dropped or pasted says why it does not go in, once; cells copied with a picture of them are words', async () => {
+  const shell = await mount('#/b2/write');
+  await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
+  const why = /^Pictures can’t go in/;
+  const picture = new File([new Uint8Array([137, 80, 78, 71])], 'cat.png', { type: 'image/png' });
+  dropFile(picture);
+  await until(() => why.test(said()));
+  const paste = (words = '') => {
+    const dt = new DataTransfer();
+    dt.items.add(picture);
+    if (words) dt.setData('text/plain', words);
+    shell.querySelector('to-text .tx')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  };
+  for (const r of document.querySelectorAll('.to-said')) r.textContent = '';
+  paste('a\tb');
+  expect(said()).toBe('');
+  paste();
+  await until(() => why.test(said()));
 });

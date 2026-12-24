@@ -147,13 +147,13 @@ export function read(url: string): Read {
 
 /**
  * What a document says, in Markdown: the text a screen reader reads on its Display Link (src/doc/text.ts). The title
- * comes first, unless the first heading is the same.
+ * comes first if the document's head names one and the first heading does not already say it.
  */
 export async function markdown(app: string, text: string): Promise<string> {
   const [{ appOf }, { textLayer }] = await Promise.all([import('./kit/core/apps.ts'), import('./kit/text/text-layer.ts')]);
   const def = appOf(app);
   const nodes = def ? textLayer(def, text) : textOf(parseText(text));
-  const title = (def ? def.title(text) : (parseText(text).head.title ?? '')).trim();
+  const title = (parseText(text).head.title ?? '').trim();
   const first = nodes[0];
   const said = first?.k === 'h' && first.level === 1 && plainText(first.runs).trim() === title;
   return textMarkdown(title && !said ? [{ k: 'h', level: 1, runs: [{ t: title }] }, ...nodes] : nodes);

@@ -15,6 +15,7 @@ import { glyphNamed } from '../../kit/draw/icons.ts';
 import { LOCKED_LANG, placedLink } from '../../kit/share/locked.ts';
 import { imageData, imageHref, imagePage, type ImageData } from '../../kit/draw/image-picture.ts';
 import { t } from '../../kit/core/i18n.ts';
+import { nameOf } from '../../kit/text/text-layer.ts';
 import { XML_HEAD, zip } from '../../kit/file/zip.ts';
 import { lookup, type ExportContext, type Page } from '../../kit/core/app.ts';
 import {
@@ -42,7 +43,7 @@ import {
 } from '../../doc/index.ts';
 import { currencyAt } from '../sheet/model.ts';
 import { tablePage } from '../sheet/view.ts';
-import { PAPERS, fenceTitle, fieldsOf, paperOf, tableView, titleBlock } from './model.ts';
+import { PAPERS, fieldsOf, paperOf, tableView, titleBlock } from './model.ts';
 import { lookOf, NAMED, STACKS, WIDTH, type Look } from './look.ts';
 
 /* ---------- words on a page ---------- */
@@ -175,7 +176,7 @@ export function fenceLink(lang: string, body: string, site = ''): string {
   return placedLink(lang, body, encodeDoc, site);
 }
 /** A placed document's own name: none for a locked one, whose title is sealed with it (kit/share/locked.ts). */
-const placedTitle = (lang: string, body: string): string => (lang === LOCKED_LANG ? '' : fenceTitle(body));
+const placedTitle = (lang: string, body: string): string => (lang === LOCKED_LANG ? '' : nameOf(parse(body)));
 /** The site a link is on ("https://tinylittleoffice.com/", or the mirror's "https://aboard-io.github.io/tinylittleoffice/"), or '' when there is none. */
 const siteAt = (link: string): string => {
   try {

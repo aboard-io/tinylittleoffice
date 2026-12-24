@@ -24,8 +24,8 @@ export interface Found {
   context: Seg[][];
 }
 
-/** Lower case without accents, one character for each, so positions match the original text. */
-export const fold = (s: string) => [...s].map((c) => c.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().slice(0, 1) || c).join('');
+/** Lower case without accents, each character as long as it was (an emoji is two), so positions match the original text. */
+export const fold = (s: string) => [...s].map((c) => (c.length > 1 ? c.toLowerCase() : c.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().slice(0, 1) || c)).join('');
 
 /** The search as words and quoted phrases. */
 export function termsOf(q: string): string[] {

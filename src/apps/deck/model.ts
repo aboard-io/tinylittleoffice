@@ -15,7 +15,7 @@
  * and "pages: 12". A slide records its block span, so the editor puts <to-text> straight over the blocks
  * and every command here is a list of the kernel's operations.
  */
-import { apply, isInnerDoc, isText, notesOf, pages, parse, plainText, write, type Attrs, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
+import { isInnerDoc, isText, notesOf, pages, plainText, type Attrs, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { ICON_COLORS, THEMES, themeOf } from './theme.ts';
 
@@ -212,22 +212,6 @@ export const iconHex = (s: Pick<Settings, 'theme' | 'color'>): string => ICON_CO
 
 /** A header field set, or removed when the value is the default (so an untouched deck costs nothing). */
 export const setHead = (key: string, value: string): Op[] => [{ op: 'head', key, value: value || undefined }];
-
-/* ---------- the name ---------- */
-
-const firstTitle = (doc: Doc): string => {
-  for (const s of slidesOf(doc)) {
-    const words = plainText(s.title).trim();
-    if (words) return words;
-  }
-  return '';
-};
-/** The deck's name: the head's title, else the first headline's words, else nothing. */
-export function titleOf(text: string): string {
-  const doc = parse(text);
-  return doc.head.title || firstTitle(doc);
-}
-export const retitle = (text: string, title: string): string => write(apply(parse(text), { op: 'head', key: 'title', value: title.replace(/\n/g, ' ').trim() || undefined }));
 
 /* ---------- commands, as operations ---------- */
 

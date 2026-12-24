@@ -9,6 +9,7 @@ import '../../../styles.css';
 import '../editor.ts';
 import type { ToOutlineEditor } from '../editor.ts';
 import type { ToText } from '../../../kit/text/text.ts';
+import type { ToDialog } from '../../../kit/ui/dialog.ts';
 import { caret } from '../../../kit/text/textops.ts';
 import { inBar, onInBar, tapBar, tick, until } from '../../../../test/browser/helpers.ts';
 import { decodeDoc, encodeDoc } from '../../../kit/core/codec.ts';
@@ -1225,4 +1226,29 @@ test('bold is the words’ own at every level: a top-level item is not bold unti
   expect(weight(0, 'Top')).toBeLessThan(600);
   expect(weight(2, 'Bold top')).toBe(weight(3, 'Bold child'));
   expect(weight(2, 'Bold top')).toBeGreaterThanOrEqual(600);
+});
+
+test('"[ ] " typed at the start of an item makes it a task, "[x] " a done one, its status following; undo gives the letters back', async () => {
+  const { el, last } = await editor('---\nstatuses: TODO=red, DONE=green\n---\n- Milk {status=TODO}\n- Eggs\n');
+  await choose(el, 1, 0);
+  await typeIn(el, 1, '[ ] ');
+  await until(() => last()?.includes('- [ ] Eggs') === true);
+  await choose(el, 0, 0);
+  await typeIn(el, 0, '[x] ');
+  await until(() => last()?.includes('- [x] Milk {status=DONE}') === true);
+  el.dispatchEvent(new CustomEvent('docundo', { cancelable: true, bubbles: true }));
+  await until(() => last()?.includes('- \\[x] Milk {status=TODO}') === true);
+});
+
+test('By status and Agenda on a plain list say what they need, and By status opens Statuses', async () => {
+  const { el } = await editor('- Milk\n');
+  const view = () => el.querySelector<HTMLButtonElement>('.ol-view-as button')!;
+  await pick(el, view(), 'Agenda');
+  await until(() => el.querySelector('to-dialog.ol-agenda dialog[open]')?.textContent!.includes('Type [ ]') === true);
+  el.querySelector<ToDialog>('to-dialog.ol-agenda')!.close();
+  await pick(el, view(), 'By status');
+  await until(() => !!el.querySelector('to-dialog.ol-by-status dialog[open] .ol-make-statuses'));
+  el.querySelector<HTMLButtonElement>('.ol-make-statuses')!.click();
+  await until(() => el.querySelectorAll('to-dialog.ol-statuses dialog[open] .ol-statuses-row').length === 3);
+  expect(el.querySelector('to-dialog.ol-by-status dialog[open]')).toBeNull();
 });
