@@ -8,6 +8,8 @@ import { MIGRATIONS, migrate, sqlite } from '../backends/node/sqlite.ts';
 import { brakeHash, brakeKey, DAILY, dayOf, sitesOf } from '../backends/tinier/brake.ts';
 import { newId } from '../backends/cards/cards.ts';
 import { handle, MAX_BYTES, TTLS } from '../backends/tinier/tinier.ts';
+import { drawing } from './drawing.ts';
+import { land, shortener } from './landing.ts';
 import { MemStore } from './memstore.ts';
 import { EXPIRIES, SHORT_MAX } from '../src/kit/share/short.ts';
 
@@ -317,15 +319,7 @@ test('tinier: SITE may name the site and its mirror, comma-separated; the API an
   expect(home).toContain("content='https://tinylittleoffice.com/og.png'");
   expect(home).toContain("const sites = 'https://tinylittleoffice.com,https://aboard-io.github.io/tinylittleoffice'.split(',');");
   // The real landing page leads to a mirror link, and not to another page of the mirror's host.
-  const { sealShortAt } = await import('../src/kit/share/short.ts');
-  const { toBase64Url } = await import('../src/kit/core/codec.ts');
-  const real = readFileSync(new URL('../backends/tinier/page.html', import.meta.url), 'utf8');
-  const script = /<script>([\s\S]*)<\/script>/
-    .exec(real)![1]
-    .replace("'{{id}}'", "'abcdefg'")
-    .replace("'{{sites}}'", `'${sitesOf(both).join(',')}'`);
-  const raw = Uint8Array.from({ length: 32 }, (_, i) => i);
-  const iv = Uint8Array.from({ length: 12 }, (_, i) => i);
+  const { service, short } = shortener(both);
   for (const [long, goes] of [
     ['https://aboard-io.github.io/tinylittleoffice/write/#/v1/write/yA', true],
     ['https://tinylittleoffice.com/write/#/v1/write/yA', true],
@@ -338,16 +332,9 @@ test('tinier: SITE may name the site and its mirror, comma-separated; the API an
     ['https://tinylittleoffice.com.evil.example/write/#/v1/write/yA', false],
     ['javascript:alert(1)', false],
   ] as const) {
-    const sealed = await sealShortAt(long, raw, iv);
-    let went = '';
-    const els: Record<string, { textContent: string; hidden: boolean; href: string }> = {};
-    const env = {
-      document: { getElementById: (n: string) => (els[n] ??= { textContent: '', hidden: true, href: '' }) },
-      location: { pathname: '/abcdefg', hash: `#${toBase64Url(raw)}`, replace: (to: string) => (went = to) },
-      fetch: async () => ({ ok: true, json: async () => ({ c: sealed.c, iv: sealed.iv, exp: 1 }) }),
-    };
-    await new Function('document', 'location', 'fetch', `return (async () => { await ${script.trim().replace(/;\s*$/, '')}; })();`)(env.document, env.location, env.fetch);
-    expect(went, long).toBe(goes ? `${long}?s=abcdefg&x=1` : '');
+    expect(await land(await short(long), service), long).toEqual(
+      goes ? { went: expect.stringMatching(/\?s=[a-z0-9]{7}&x=\d+$/), said: '' } : { went: '', said: 'That link does not go to Tiny Little Office.' },
+    );
   }
 });
 
@@ -364,29 +351,16 @@ test('tinier: the Workers log nothing, the shortener’s and the site’s alike;
 });
 
 test('tinier: the landing page opens a link whose key, IV and ciphertext are written with "~" or "-", and hands on only the id and the expiry', async () => {
-  const { sealShortAt } = await import('../src/kit/share/short.ts');
-  const { toBase64Url } = await import('../src/kit/core/codec.ts');
-  const page = readFileSync(new URL('../backends/tinier/page.html', import.meta.url), 'utf8');
-  const script = /<script>([\s\S]*)<\/script>/.exec(page)![1].replace("'{{id}}'", "'abcdefg'").replace("'{{sites}}'", "'https://tinylittleoffice.com'");
+  const { store, service, short } = shortener();
   const long = 'https://tinylittleoffice.com/text/#/v1/text/yA~b';
   // A key and an IV whose base64url holds 62 and 63 in several places.
-  const raw = Uint8Array.from({ length: 32 }, (_, i) => (i % 3 ? 0xfb : 0xff));
-  const iv = Uint8Array.from({ length: 12 }, () => 0xfb);
-  const sealed = await sealShortAt(long, raw, iv);
-  const key = toBase64Url(raw);
-  expect(key + sealed.iv).toContain('~');
+  // (The service, in this process, draws its id from the same source.)
+  const link = await drawing([Uint8Array.from({ length: 32 }, (_, i) => (i % 3 ? 0xfb : 0xff)), new Uint8Array(12).fill(0xfb), new Uint8Array(7)], () => short(long));
+  const [id, row] = [...store.rows][0];
+  expect(link.split('#')[1] + row.iv).toMatch(/~.*_.*~/);
   for (const form of [(s: string) => s, (s: string) => s.replace(/~/g, '-')]) {
-    let went = '';
-    const el = () => ({ textContent: '', hidden: true, href: '' });
-    const els: Record<string, ReturnType<typeof el>> = {};
-    const env = {
-      document: { getElementById: (n: string) => (els[n] ??= el()) },
-      location: { pathname: '/abcdefg', hash: `#${form(key)}`, replace: (to: string) => (went = to) },
-      fetch: async () => ({ ok: true, json: async () => ({ c: form(sealed.c), iv: form(sealed.iv), exp: 1 }) }),
-    };
-    await new Function('document', 'location', 'fetch', `return (async () => { await ${script.trim().replace(/;\s*$/, '')}; })();`)(env.document, env.location, env.fetch);
-    expect(els.err?.hidden ?? true, els.err?.textContent).toBe(true);
-    expect(went).toBe(`${long}?s=abcdefg&x=1`);
+    store.rows.set(id, { ...row, c: form(row.c), iv: form(row.iv) });
+    expect(await land(form(link), service)).toEqual({ went: `${long}?s=${id}&x=${row.exp}`, said: '' });
   }
 });
 

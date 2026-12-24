@@ -101,13 +101,8 @@ export const short: Backend = {
     const res = await fetch(`${m[1]}api/${m[2]}`);
     if (!res.ok) return null;
     const { c, iv } = (await res.json()) as { c: string; iv: string };
-    let long: string;
-    try {
-      long = await unshorten(c, iv, m[3]);
-    } catch {
-      return null;
-    }
-    return open(long, ask);
+    const long = await unshorten(c, iv, m[3]);
+    return long === null ? null : open(long, ask);
   },
 };
 

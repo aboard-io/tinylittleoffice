@@ -18,6 +18,7 @@ import {
   NOT_WORDS,
   WAIT_MS,
   bareWords,
+  cryptoUses,
   domNames,
   edgesOf,
   elementsOf,
@@ -428,6 +429,49 @@ describe('no word for what is gone: a sentence about something removed is rewrit
   }, 30_000);
   test('every file allowed still says one, so the list only shrinks', () => {
     expect(Object.keys(STALE_OK).filter((f) => !found([f]).length)).toStrictEqual([]);
+  });
+});
+
+/** The one file that encrypts and draws random bytes, for the site and everything built on it. */
+const BOX = 'src/kit/share/box.ts';
+/**
+ * What else asks WebCrypto (or node's) for anything, by file and call, with why it is not the box's. The services run
+ * on their own, apart from the site, and encrypt nothing. A new use fails, and one gone fails until it is taken off.
+ */
+const CRYPTO_OK: Record<string, string> = {
+  'src/kit/share/library.ts: crypto.randomUUID': 'a kept document’s id on this device: a name for its row, no secret, and never sent',
+  'backends/cards/cards.ts: crypto.getRandomValues': 'a short link’s and a card’s id, drawn by the service',
+  'backends/tinier/brake.ts: crypto.subtle.digest': 'the address a day’s count is kept under, hashed with the deployment’s key',
+  'backends/journal/journal.ts: crypto.subtle.digest': 'a writer’s token hashed, compared with the verifier the journal was made with',
+  "backends/node/http.ts: 'node:crypto'": 'a served file’s ETag, a hash of its size and time',
+  'backends/tinier/page.html: crypto.subtle.importKey': 'the landing page opens a short link in a page with no build; test/box.test.ts opens the box’s ciphertext with it',
+  'backends/tinier/page.html: crypto.subtle.decrypt': 'the same',
+};
+
+describe('encryption and random bytes come from one file (src/kit/share/box.ts), and Math.random from nowhere', () => {
+  const uses = (files: string[], root = ROOT) =>
+    files.flatMap((f) => cryptoUses(readFileSync(join(root, f), 'utf8'), f.endsWith('.html')).map((u) => ({ use: `${f}: ${u.words}`, at: `${f}:${u.line}: ${u.words}` })));
+  const shipped = uses(textFiles.filter((f) => /^(src|backends|packages|public)\/.*\.(ts|js|html)$|^index\.html$/.test(f) && !f.includes('/tests/') && f !== BOX));
+  test('the fixtures’ are found', () => {
+    expect(uses(['crypto.ts', 'crypto.html'], FIXTURES).map((u) => u.at)).toStrictEqual([
+      "crypto.ts:3: 'node:crypto'",
+      'crypto.ts:5: crypto.subtle.digest',
+      'crypto.ts:6: crypto.getRandomValues',
+      "crypto.ts:7: 'crypto'",
+      'crypto.ts:8: subtle',
+      'crypto.ts:9: subtle',
+      'crypto.ts:9: importKey',
+      'crypto.ts:10: Math.random',
+      'crypto.ts:11: Math',
+      'crypto.html:4: crypto.subtle.decrypt',
+    ]);
+  });
+  test('what ships has none but those listed (use kit/share/box.ts)', () => {
+    expect(shipped.filter((u) => !(u.use in CRYPTO_OK)).map((u) => u.at)).toStrictEqual([]);
+  });
+  test('every use listed is still there, so the list only shrinks', () => {
+    const found = new Set(shipped.map((u) => u.use));
+    expect(Object.keys(CRYPTO_OK).filter((u) => !found.has(u))).toStrictEqual([]);
   });
 });
 

@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { egressCommands } from './test/egress.ts';
 
 /**
  * The commands the browser tests ran (src/kit/core/commands.ts `trace`, set by test/browser/setup.ts), added to the map the
@@ -33,7 +34,7 @@ const browser = (name: string) => ({
   provider: playwright(),
   instances: [{ browser: 'chromium' as const, name }],
   screenshotFailures: false,
-  commands: { recordCommands },
+  commands: { recordCommands, ...egressCommands },
 });
 /**
  * Vite's cache, the browser tests' pre-bundled dependencies among it, is the checkout's own (.vite/, ignored by git),
@@ -43,8 +44,8 @@ const browser = (name: string) => ({
  * that never became ready, or a second copy of Lit in one page (2026-10-12).
  */
 const cacheDir = fileURLToPath(new URL('./.vite', import.meta.url));
-/** The browser files that count what the device holds, or register a service worker; they run after the others (see below). */
-const ALONE = ['test/browser/privacy.test.ts', 'test/browser/sw.test.ts'];
+/** The browser files that count what the device holds or what the browser sends, or register a service worker; they run after the others (see below). */
+const ALONE = ['test/browser/egress.test.ts', 'test/browser/privacy.test.ts', 'test/browser/sw.test.ts'];
 
 export default defineConfig({
   cacheDir,

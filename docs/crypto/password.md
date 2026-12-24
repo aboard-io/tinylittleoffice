@@ -1,6 +1,7 @@
 # A password on a document
 
-`src/kit/share/crypt.ts`, about a hundred lines. WebCrypto (`crypto.subtle`) and nothing else: no crypto library.
+`src/kit/share/crypt.ts`, about a hundred lines, over `src/kit/share/box.ts`, the one file of the site that calls
+WebCrypto (`crypto.subtle`), about sixty: no crypto library.
 Test vectors: `test/vectors/password.json`, made from their inputs and checked by `test/crypto-vectors.test.ts`
 against the kit and against WebCrypto called by hand.
 
@@ -101,7 +102,8 @@ format's version, outside the encryption. The plain (unsealed) payloads start wi
 - **A password is set.** The app makes it; a new salt is drawn and the key derived. The document is sealed
   under a fresh IV. The password is shown in the dialog until it closes and never again.
 - **Each edit.** The same key and salt, a fresh IV, a new payload in the address bar. Random 12-byte IVs are
-  safe for about 2^32 seals under one key, far beyond any document's edits.
+  safe for about 2^32 seals under one key. A key is one password's and one salt's, and an IV is drawn once an edit, so
+  a document would need billions of edits to come near it.
 - **Opening.** The salt is read from the payload, the key derived from the password typed, and AES-GCM
   decrypts. A wrong password and a damaged link look the same (the tag does not match), so the person is told
   both: that password does not open this link, and if they are sure of it, the link may have been cut short
@@ -136,5 +138,11 @@ sealed = "e" + check + base62(salt | iv | out)                                  
 
 The file is written by the test's own helper from the inputs it names (`TLO_WRITE_VECTORS=1 npx vitest run
 test/crypto-vectors.test.ts`), and the test fails when the file and the inputs disagree. The fixed salts and IVs
-exist only in the vectors; `sealAt` in crypt.ts, which takes an IV, is marked for tests, and a test fails if
-anything in the site calls it.
+exist only in the vectors: the test gives them to the kit as what the browser's random source drew, so the vectors
+are sealed as any document is. `sealAtIvForTests` in box.ts, the one function that takes an IV, is for AES-GCM's
+published vectors, and a test fails if any other file of the site or its services names it.
+
+`test/box.test.ts` holds the construction to its properties: a document opens to what was sealed; any one bit changed
+in the salt, the IV, the ciphertext or the tag, any cut, and any other password open nothing; a thousand seals draw a
+thousand IVs. `test/browser/egress.test.ts` watches what the browser sends while a document is sealed, edited and
+opened (docs/threat-model.md, "Checking it yourself").
