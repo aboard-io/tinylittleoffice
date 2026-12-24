@@ -34,6 +34,9 @@ export async function keyOf(raw: Uint8Array): Promise<CryptoKey> {
   return subtle().importKey('raw', view(raw), 'AES-GCM', false, USES);
 }
 
+/** What AES-GCM is told. No context is no word of one: Chromium takes additionalData undefined for a mistake. */
+const gcm = (iv: Uint8Array, context?: Uint8Array) => ({ name: 'AES-GCM', iv: view(iv), ...(context && { additionalData: view(context) }) });
+
 export interface Sealed {
   iv: Uint8Array;
   /** The ciphertext, its 16-byte tag last. */
@@ -49,14 +52,14 @@ export const seal = (key: CryptoKey, plain: Uint8Array, context?: Uint8Array): P
  */
 export async function sealAtIvForTests(key: CryptoKey, iv: Uint8Array, plain: Uint8Array, context?: Uint8Array): Promise<Sealed> {
   if (iv.length !== IV_BYTES) throw new Error('an IV is 12 bytes');
-  return { iv, c: new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv: view(iv), additionalData: context && view(context) }, key, view(plain))) };
+  return { iv, c: new Uint8Array(await subtle().encrypt(gcm(iv, context), key, view(plain))) };
 }
 
 /** What was sealed, or null: another key, another context, another IV, or a byte changed or missing; never which. */
 export async function open(key: CryptoKey, { iv, c }: Sealed, context?: Uint8Array): Promise<Bytes | null> {
   if (iv.length !== IV_BYTES) return null;
   try {
-    return new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: view(iv), additionalData: context && view(context) }, key, view(c)));
+    return new Uint8Array(await subtle().decrypt(gcm(iv, context), key, view(c)));
   } catch {
     return null;
   }

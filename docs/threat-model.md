@@ -274,10 +274,20 @@ makes the rest checkable by a stranger, and a test holds each.
   and CI hold the page current. Nothing vendored minified; the lockfile committed; `npm audit` in CI with no
   ignores. The fonts are IBM's own woff2 files, copied as released into `public/fonts/` with the SIL Open Font
   License beside them, served under `font-src 'self'` and nothing else (`test/csp.test.ts`).
-- **The crypto in the open.** WebCrypto with no library, one short document each with the byte layouts:
-  `docs/crypto/password.md` and `docs/crypto/short-links.md`. The vectors are `test/vectors/password.json` and
-  `short-links.json`, checked by `test/crypto-vectors.test.ts` against the kit and against WebCrypto called by
-  hand. "Logs nothing" for tinier is held by `test/tinier.test.ts`.
+- **Nothing but ciphertext, watched.** `test/browser/egress.test.ts` makes a short link, seals a document, edits it and
+  opens both, in a real browser with the real shortener answering, and records every request from outside the page
+  (`test/egress.ts`). No word of the document, no link, key or password may be in any address, header or body, as it is
+  or percent-encoded, in JSON, base64 or hex, whole or a twelve-byte piece; the only request that writes is the
+  shortener's POST of `{c, iv, ttl}`; every host asked is on the list above; and what the page keeps on the device
+  (storage, IndexedDB, cookies, caches) is swept for the same. Leaks made on purpose, each a different way out, must be
+  found by it. What it does not cover is whatever carries the link: a chat, a synced history, a bookmark.
+- **The crypto in the open.** WebCrypto with no library, called in one file, `src/kit/share/box.ts`, about sixty lines:
+  a lint (`test/lints.test.ts`) fails on any other use in what ships but those it lists, each with why (the shortener's
+  landing page opens a link in a page with no build; the services hash and draw ids), and on `Math.random` anywhere.
+  One short document each has the byte layouts: `docs/crypto/password.md`, `docs/crypto/short-links.md` and
+  `docs/crypto/journal.md`. The vectors are `test/vectors/`, checked by `test/crypto-vectors.test.ts` against the kit
+  and against WebCrypto called by hand; `test/box.test.ts` checks the file against published vectors and each format
+  against every one-bit change and every cut. "Logs nothing" for tinier is held by `test/tinier.test.ts`.
 - **A copy of your own.** `docs/self-host.md` deploys the same code to anyone's Cloudflare account, the shortener
   included, and About names the commit a copy runs, so a self-hoster's copy is distinguishable. Or it runs the same
   code on one machine, as one Node process over one SQLite file (`backends/node/`), where whoever runs the machine sees
