@@ -5,8 +5,8 @@
 // by the kit's rows (Escape, Shift+arrows, a tap on the number, Select All twice) with the bar under them, the
 // clipboard and a drag by the number; the units, dots and the map in the bar; a place found by name (the search
 // stubbed); loose words made the table; and at phone width rows a finger tall, the page never wider nor scrolled.
-import { afterEach, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { afterEach, expect, test } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 // The cascade's order is declared by the stylesheet, so it comes before the app's own (as in main.ts).
 import '../../../styles.css';
 import '../editor.ts';
@@ -196,8 +196,6 @@ test('a tap on a pin chooses its stop; a focused pin is nudged by the arrows (on
   await settle(el);
   expect(ranged(el)).toEqual([1]);
   await until(() => pins(el)[1].classList.contains('sel'));
-  // The clock held still: a burst is changes close in time, and a slow machine would split it.
-  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
   pins(el)[2].focus();
   key(pins(el)[2], 'ArrowRight');
   await settle(el);
@@ -207,7 +205,6 @@ test('a tap on a pin chooses its stop; a focused pin is nudged by the arrows (on
   const moved = readTrip(parse(last()!)).stops[2];
   expect(moved.lon).toBeGreaterThan(-8.6291);
   expect(moved.lat).toBeGreaterThan(41.1579);
-  clock.mockRestore();
   // The burst is one step back.
   await undo(el);
   expect(last()).toBe(ROUTE);
@@ -217,6 +214,20 @@ test('a tap on a pin chooses its stop; a focused pin is nudged by the arrows (on
   await settle(el);
   expect(names(el)).toEqual(['Lisbon', 'Coimbra']);
   expect(document.activeElement).toBe(box(el, 1).tx);
+});
+
+test('a tap on a pin adds no stop, where a tap on the map beside it adds one', async () => {
+  const { el } = await editor();
+  await mapReady(el);
+  await until(() => pins(el).length === 3);
+  await userEvent.click(pins(el)[1]);
+  expect(ranged(el)).toEqual([1]);
+  // Past the time in which a second tap would make it a double: a stop to come would have come.
+  await new Promise((r) => setTimeout(r, 400));
+  expect(names(el)).toHaveLength(3);
+  const map = el.querySelector<HTMLElement>('.trip-map')!;
+  await userEvent.click(map, { position: { x: 12, y: 60 } });
+  await until(() => names(el).length === 4);
 });
 
 test('Enter in the name goes to the note, Enter in the note asks for the next stop by name; Backspace in an empty stop takes it away', async () => {
