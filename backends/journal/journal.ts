@@ -1,28 +1,19 @@
 /**
- * The journal: sealed entries in one order under an id the server cannot read (backends/README.md). A document
- * several people edit at once is one (src/kit/share/multiparty.ts), and so is a person's own store of documents
- * (src/kit/share/sync.ts); the server holds ciphertext, an order and an expiry, and knows nothing else.
+ * The journal: encrypted entries in order, under an id. Shared documents (src/kit/share/multiparty.ts) and a person's
+ * store (src/kit/share/sync.ts) use it. The server holds ciphertext, the order, sizes and expiry. The requests,
+ * limits and rules are in backends/README.md, "The journal"; docs/crypto/journal.md lays out an entry.
  *
- *   PUT  /j/<id>                      {verifier, entry}                201 {seq: 1}      a new journal, its first entry a snapshot; a hundred a day per address
- *   POST /j/<id>                      Authorization: Bearer <token>; {seq, kind, iv, c}
- *                                                                      201 {seq}         appended at seq, the next in the order
- *                                                                      409 {entries}     seq was not the next: the entries past it, to carry one's own over
- *   GET  /j/<id>[?from=<seq>]         200 {last, snapshot, entries}                      from the latest snapshot, or from `from`
+ *   PUT  /j/<id>                      {verifier, entry}            201 {seq: 1}    a new journal; its first entry is a snapshot
+ *   POST /j/<id>                      Bearer token; {seq, kind, iv, c}
+ *                                                                  201 {seq}       appended
+ *                                                                  409 {entries}   seq was not the next: the newer entries
+ *   GET  /j/<id>[?from=<seq>]         200 {last, snapshot, entries}                from the latest snapshot, or from `from`
  *   GET  /j/<id>?after=<seq>&wait=1   the same, held up to WAIT_MS until there is an entry past `after`
  *
- * Anything else answers 404 as an unknown journal does; the API's only answers are 200, 201, 204, 400, 401, 404, 409,
- * 413 and 429. An id is 22 characters of base64url (the hash of the read key: whoever has the id has only ciphertext);
- * the verifier is the hash of the write token, which a writer sends and the server compares whole, so nothing the
- * server holds appends an entry. An entry is `kind` in the clear (`ops` or `snapshot`, so a reader starts from the
- * latest snapshot), a 12-byte IV and the ciphertext, at most MAX_ENTRY characters; a journal holds at most MAX_BYTES,
- * and is forgotten TTL after it was last written or read. The order is the server's one job: an entry is appended only
- * at the seq its writer names, the next one, so every entry was made against the whole order before it
- * (docs/kernel.md §12). A page of the site alone writes; anyone with the id may read, since the id gives ciphertext.
- *
- * This file is the whole of it apart from what every service shares (tinier/brake.ts) and where the rows live (a
- * Store): SqlStore keeps them in SQLite by the statements of SCHEMA, on Cloudflare in a Durable Object's own database
- * and on one machine in the process's file (cloudflare/journal/worker.ts, node/server.ts), postgres/ in Postgres; the
- * tests give it Maps. docs/crypto/journal.md says what an entry is, byte by byte.
+ * An id is a hash of the read key, so anyone with the id can read only ciphertext. The verifier is a hash of the
+ * write token, so what the server stores cannot be used to write. An entry is accepted only at the next seq, so its
+ * writer had seen every entry before it (docs/kernel.md §12). SqlStore keeps the rows in SQLite; postgres/ keeps them
+ * in Postgres.
  */
 import { bodyText, braked, json, SITE, sitesOf, type Counter } from '../tinier/brake.ts';
 import type { SQL } from '../tinier/d1.ts';
@@ -34,7 +25,7 @@ export interface Entry {
   iv: string;
   c: string;
 }
-/** A journal's row: who may write (the verifier), when to forget it, the last seq, the latest snapshot's, and its size. */
+/** A journal's row: the verifier, the expiry, the last seq, the latest snapshot's seq, and the size. */
 export interface Journal {
   id: string;
   verifier: string;
@@ -46,19 +37,19 @@ export interface Journal {
 
 export interface Store extends Counter {
   journal(id: string): Promise<Journal | null>;
-  /** A new journal with its first entry; false when the id is taken. */
+  /** Stores a new journal with its first entry. False when the id is taken. */
   make(journal: Journal, first: Entry): Promise<boolean>;
-  /** `entry` appended if its seq is the next, the row brought up to it and kept until `exp`, both or neither; false when it is not the next. */
+  /** Appends `entry` if its seq is the next, and updates the row, in one transaction. False when it is not the next. */
   append(id: string, entry: Entry, exp: number): Promise<boolean>;
   /** The entries from `from` on, in order. */
   read(id: string, from: number): Promise<Entry[]>;
-  /** The journal kept until `exp`. */
+  /** Moves the journal's expiry to `exp`. */
   touch(id: string, exp: number): Promise<void>;
-  /** Every journal past its time forgotten, with its entries. */
+  /** Deletes expired journals and their entries. */
   sweep(now: number): Promise<void>;
 }
 
-/** Who waits for an entry (a held GET), and is woken by one: a map in memory, one a process or a Durable Object. */
+/** The held GETs, in memory: one per process or Durable Object. */
 export interface Wake {
   wait(id: string, ms: number): Promise<void>;
   wake(id: string): void;
@@ -81,15 +72,15 @@ export function waiters(): Wake {
   };
 }
 
-/** The most an entry's ciphertext may be, in base64url characters (256 KB of bytes): a snapshot of a long document. */
+/** The longest ciphertext of an entry, in base64url characters (about 256 KB). */
 export const MAX_ENTRY = 350_000;
-/** The most a journal may hold, in characters of ciphertext. */
+/** The most ciphertext in a journal, in characters. */
 export const MAX_BYTES = 32 * 1024 * 1024;
-/** How long a journal lives past its last writing or reading: a year. */
+/** A journal expires a year after it was last written or read. */
 export const TTL = 365 * 86_400_000;
-/** How long a GET with wait=1 is held for an entry. */
+/** How long a GET with wait=1 is held. */
 export const WAIT_MS = 25_000;
-/** The statements both platforms run: the journals' rows and their entries, the order the primary key. */
+/** The SQLite tables. */
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS journals (id TEXT PRIMARY KEY, verifier TEXT NOT NULL, exp INTEGER NOT NULL, last INTEGER NOT NULL, snapshot INTEGER NOT NULL, bytes INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS journals_exp ON journals (exp);
 CREATE TABLE IF NOT EXISTS entries (id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, iv TEXT NOT NULL, c TEXT NOT NULL, PRIMARY KEY (id, seq));`;
@@ -103,7 +94,7 @@ const whole = (n: unknown): n is number => typeof n === 'number' && Number.isSaf
 const said = (error: string, site: string, status: number) => json({ error }, site, status);
 const gone = (site: string) => said('No such journal, or it has expired.', site, 404);
 
-/** The body as JSON of an object, held to the limit, or null. */
+/** The body as a JSON object, or null when it is over `most` bytes or is not one. */
 async function body(req: Request, most: number): Promise<Record<string, unknown> | null> {
   if (!/^application\/json\b/i.test(req.headers.get('content-type') ?? '')) return null;
   const text = await bodyText(req, most);
@@ -115,7 +106,7 @@ async function body(req: Request, most: number): Promise<Record<string, unknown>
     return null;
   }
 }
-/** An entry as a request gives one, or null. */
+/** An entry from a request, or null. */
 function entryOf(v: unknown): Entry | null {
   if (!v || typeof v !== 'object') return null;
   const { seq, kind, iv, c } = v as Record<string, unknown>;
@@ -130,7 +121,7 @@ const b64 = (bytes: Uint8Array) =>
     .replace(/\+/g, '~')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
-/** Whether the token sent is the journal's: its hash against the verifier, every character compared whatever the first differing one. */
+/** Whether the request's token matches the verifier. The comparison takes the same time wherever they differ. */
 async function mayWrite(req: Request, verifier: string): Promise<boolean> {
   const token = /^Bearer ([A-Za-z0-9_~-]{43})$/.exec(req.headers.get('authorization') ?? '')?.[1];
   if (!token) return false;
@@ -140,7 +131,7 @@ async function mayWrite(req: Request, verifier: string): Promise<boolean> {
   return differ === 0;
 }
 
-/** Answer one request. `key` is the brake's secret; `site` the sites whose pages may write (SITE, comma-separated); `wake` the waiters of this process or object. */
+/** Answers one request. `key` is the brake's secret. `site` lists the sites whose pages may write, separated by commas. */
 export async function handle(req: Request, store: Store, key: string, now: number, site: string, wake: Wake): Promise<Response> {
   const url = new URL(req.url);
   const origins = sitesOf(site).map((s) => new URL(s).origin);
@@ -166,7 +157,7 @@ async function answer(req: Request, url: URL, store: Store, key: string, now: nu
   const m = /^\/j\/([^/]+)$/.exec(url.pathname);
   if (!m || !ID.test(m[1])) return gone(site);
   const id = m[1];
-  // A page of another site never writes here: its request is refused before it is read.
+  // A page of another site may not write. Refused before the body is read.
   if (req.method !== 'GET' && !fromSite) return said('Bad request', site, 400);
 
   if (req.method === 'PUT') {
@@ -193,7 +184,7 @@ async function answer(req: Request, url: URL, store: Store, key: string, now: nu
     if (!entry) return said('Bad request', site, 400);
     if (journal.bytes + entry.c.length > MAX_BYTES) return said('This journal is full.', site, 413);
     if (entry.seq !== journal.last + 1 || !(await store.append(id, entry, now + TTL))) {
-      // Stale, or beaten to the seq: the entries the writer has not seen, from the one it named.
+      // Stale: returns the entries the writer has not seen.
       return json({ entries: await store.read(id, Math.min(entry.seq, journal.last + 1)) }, site, 409);
     }
     wake.wake(id);
@@ -209,7 +200,7 @@ async function answer(req: Request, url: URL, store: Store, key: string, now: nu
       if (!whole(n)) return said('Bad request', site, 400);
       start = n + 1;
       if (url.searchParams.get('wait') === '1' && journal.last <= n) {
-        // Waiting first, then looking again: an entry that landed as the journal was being read is seen here, a later one wakes this.
+        // Starts waiting before it looks again, so an entry that arrives in between is not missed.
         const woken = wake.wait(id, WAIT_MS);
         if (((await store.journal(id))?.last ?? 0) <= n) await woken;
       }
@@ -218,7 +209,7 @@ async function answer(req: Request, url: URL, store: Store, key: string, now: nu
       if (!whole(n) || n < 1) return said('Bad request', site, 400);
       start = n;
     }
-    // A reading keeps the journal a year more, written at most once a day: a journal in use lives on, a forgotten one goes.
+    // Reading extends the expiry, written at most once a day.
     if (journal.exp - now < TTL - 86_400_000) await store.touch(id, now + TTL);
     const fresh = after !== null ? await store.journal(id) : journal;
     const entries = await store.read(id, start);
@@ -227,7 +218,7 @@ async function answer(req: Request, url: URL, store: Store, key: string, now: nu
   return gone(site);
 }
 
-/** The rows in SQLite by SCHEMA's statements (D1's few calls, which `sqliteAs` gives node's and a Durable Object's); the brake's counts are the `counter`'s (D1's brakes table on Cloudflare). */
+/** The rows in SQLite. `counter` keeps the daily counts, which on Cloudflare are in D1. */
 export class SqlStore implements Store {
   private db: SQL;
   private counter: Counter;
@@ -241,8 +232,8 @@ export class SqlStore implements Store {
   async journal(id: string) {
     return (await this.db.prepare('SELECT id, verifier, exp, last, snapshot, bytes FROM journals WHERE id = ?').bind(id).first<Journal>()) ?? null;
   }
-  // A journal's row and its entry are written in one transaction, each on the same condition (the id free, the seq the
-  // next), so both are or neither is; the entry first, while the row still says so.
+  // The entry and the row are written in one transaction, each under the same condition. The entry goes first, while
+  // the row still meets it.
   async make(j: Journal, first: Entry) {
     const [, row] = await this.db.batch([
       this.db.prepare('INSERT INTO entries (id, seq, kind, iv, c) SELECT ?, 1, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM journals WHERE id = ?)').bind(j.id, first.kind, first.iv, first.c, j.id),

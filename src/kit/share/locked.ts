@@ -1,21 +1,14 @@
 /**
- * A document locked with a password, placed inside another. Its link is sealed (`E…`, kit/share/crypt.ts) and
- * carries nothing in the clear but its app: not its title, not a word. So the outer document holds the link
- * itself, in a fence the kit knows by "locked" (as it knows "qr"):
+ * A document locked with a password, placed inside another. The outer document holds its sealed link in a "locked"
+ * fence:
  *
  *   ```locked
- *   #/v1/write/E…
+ *   #/b2/write/e…
  *   ```
  *
- * and every place that draws a placed document draws it as a locked card, at the card's normal size for its
- * app: the lock, "Locked with a password", the app's icon and name. The registry's lookup knows the fence
- * (kit/core/apps.ts), so a text's pages, a slide, a print and every export draw the card with no
- * code of their own. In an editor a tap asks for the password (kit/ui/locked-doc.ts) and, opened, the card
- * draws the document (`view(…, { open: true })`), the opened copy held in memory for this visit alone and
- * never written into the outer document, whose link goes on holding the sealed one. A fence whose link
- * cannot be read draws the "cannot be read" card instead.
- *
- * Pure: no DOM, so the build and the node tests draw it.
+ * It is drawn as a card with a lock and the app's icon and name. A sealed link shows the app and nothing of the
+ * document. In an editor a tap asks for the password (kit/ui/locked-doc.ts); the card then draws the document. The
+ * opened text stays in memory for the visit and is not written into the outer document. No DOM.
  */
 import { Lock } from 'lucide';
 import { lookup, type AppDef, type Page, type ViewOpts } from '../core/app.ts';
@@ -27,43 +20,37 @@ import type { Block } from '../../doc/index.ts';
 
 export const LOCKED_LANG = 'locked';
 
-/**
- * Said when a password does not open a sealed link. AES-GCM cannot tell a wrong password from a link cut short in a
- * chat, so it says both, the cut first-hand: a person sure of their password asks for the link again.
- */
+/** Shown when a password does not open a link. AES-GCM cannot tell a wrong password from a damaged link, so it names both. */
 export const notOpened = () => t('locked-that-password-does-not-open');
 
-/** The fence that holds a sealed document by its link. */
+/** The fence for a sealed document. */
 export const lockedFence = (app: string, payload: string): Block => ({ k: 'fence', lang: LOCKED_LANG, body: routeHash(app, payload) });
 
-/** A locked fence's app and sealed payload, or null for a body that is not a sealed document's link (of an app here). */
+/** A locked fence's app and sealed payload, or null when the body is not a sealed link of a known app. */
 export function lockedOf(body: string): { app: string; payload: string } | null {
   const { app, payload, sealed } = parseHash(body.trim());
   return app && sealed && lookup.appOf(app) && app !== LOCKED_LANG ? { app, payload } : null;
 }
 
-/** The address a placed document opens at: a locked one's own link; else its text packed into one (`encode`). */
+/** The address a placed document opens at: a locked one's own link, or its text packed into one with `encode`. */
 export const placedLink = (lang: string, body: string, encode: (text: string) => string, site = ''): string => site + (lang === LOCKED_LANG ? body.trim() : routeHash(lang, encode(body)));
 
 /* ---------- opened this visit ---------- */
 
-/** The documents opened this visit, by their sealed payload: memory only, never written. */
+/** Documents opened this visit, by sealed payload. Kept in memory only. */
 const opened = new Map<string, string>();
-/** A sealed payload's text, opened this visit. */
 export const openedText = (payload: string): string | undefined => opened.get(payload);
 /** Whether a locked fence's document has been opened this visit. */
 export const isOpened = (body: string): boolean => {
   const it = lockedOf(body);
   return !!it && opened.has(it.payload);
 };
-/** A sealed payload opened: its text kept for the visit. */
 export const setOpened = (payload: string, text: string) => void opened.set(payload, text);
-/** Everything opened forgotten (the tests). */
 export const forgetOpened = () => opened.clear();
 
 /* ---------- the card ---------- */
 
-/** The card's size: the app's own small page, a blank one's. */
+/** The card's size, by app: the size of a blank document's small page. */
 const sizes = new Map<string, { w: number; h: number }>();
 function sizeOf(def: AppDef): { w: number; h: number } {
   let s = sizes.get(def.id);
@@ -75,7 +62,7 @@ function sizeOf(def: AppDef): { w: number; h: number } {
   return s;
 }
 
-/** The locked card for a document of `def`: the lock, the words, the app's icon and name, in the middle of its page. */
+/** The locked card: a lock, the words, and the app's icon and name. */
 export function lockedCard(def: AppDef): Page {
   const { w, h } = sizeOf(def);
   const u = Math.max(0.5, Math.min(w, h) / 320);
@@ -96,7 +83,7 @@ export function lockedCard(def: AppDef): Page {
   return { w, h, svg, alt: t('locked-app-document-locked-with-password', { app: name }) };
 }
 
-/** A placed document that cannot be read: said so, on a card of its own. */
+/** The card for a fence whose link cannot be read. */
 function unreadableCard(): Page {
   const w = 480;
   const h = 200;
@@ -109,7 +96,7 @@ function unreadableCard(): Page {
   };
 }
 
-/** A locked fence drawn: the locked card; in an editor (`open`), the document itself once opened this visit. */
+/** Draws a locked fence: the card, or with `open` the document itself if it was opened this visit. */
 export function lockedPage(body: string, opts: ViewOpts = {}): Page {
   const it = lockedOf(body);
   if (!it) return unreadableCard();
@@ -119,7 +106,7 @@ export function lockedPage(body: string, opts: ViewOpts = {}): Page {
   return lockedCard(def);
 }
 
-/** How the lookup knows a locked fence: enough of a definition for the hosts to draw it, and a name for its caption. */
+/** A stand-in app definition, so code that draws placed documents can draw a locked one. */
 export const lockedDoc: AppDef = {
   id: LOCKED_LANG,
   get name() {
@@ -139,6 +126,6 @@ export const lockedDoc: AppDef = {
   title: () => '',
   retitle: (doc) => doc,
   view: (body, opts) => [lockedPage(body, opts)],
-  // Nothing of what it holds: that it is locked.
+  // Says only that it is locked.
   text: () => [{ k: 'p', runs: [{ t: t('common-locked-document') }] }],
 };

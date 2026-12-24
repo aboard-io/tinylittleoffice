@@ -1,14 +1,6 @@
-// The site on Cloudflare: the build in dist/, served as static assets, with public/_headers. A small Worker
-// (backends/cloudflare/site/worker.ts) runs first only for the preview cards: "/c/<id>", the page a link shared with a network opens
-// (the app's page with the card's tags), "/card" and "/card/*". Every other path, the home page and each app's page
-// among them, is the assets alone, which Cloudflare serves without counting them. The link shortener is its own
-// Worker (tinier/).
-//
-// Until 2026-10-15 the Worker ran first for "/" and each app's page, to put a card's tags on a page opened with
-// ?c=<id>: on launch day that put every visit through the Worker, past the free plan's 100,000 requests a day
-// (124,273 by noon), and Cloudflare answered the pages with 429 (Paul: "we just broke through cloudflare's free tier
-// and the site is down"). A shared link's card is in its path now, so only those visits are the Worker's; a link made
-// before, with ?c= on the app's page, opens as built (the shell reads the hash) and previews as the app's card.
+// The site on Cloudflare: dist/ as static assets, with public/_headers. The Worker (worker.ts) runs only for the
+// preview cards: "/c/<id>", "/card" and "/card/*". Cloudflare serves every other path without counting it as a Worker
+// request. Do not add an app's page here: page views would then count against the free plan's 100,000 requests a day.
 {
   "$schema": "../../../node_modules/wrangler/config-schema.json",
   "name": "tinylittleoffice",
@@ -19,10 +11,10 @@
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    // The cards alone (test/cards.test.ts holds it): an app's page is never the Worker's.
+    // Checked by test/cards.test.ts.
     "run_worker_first": ["/c/*", "/card", "/card/*"],
   },
-  // The cards are kept in the shortener's database (backends/cloudflare/tinier/wrangler.jsonc, backends/tinier/migrations/), whose sweep forgets them.
+  // The shortener's database (backends/cloudflare/tinier/wrangler.jsonc). Its sweep deletes expired cards.
   "d1_databases": [
     {
       "binding": "DB",
@@ -31,14 +23,15 @@
       "migrations_dir": "../../tinier/migrations",
     },
   ],
-  // A hundred cards a day from one address, counted under a keyed hash (backends/tinier/brake.ts); the key is this Worker's own
-  // secret BRAKE_KEY (`wrangler secret put BRAKE_KEY`), set once by hand, never here.
-  // Only on its own domain: no workers.dev copy once this is live.
+  // The daily counts need this Worker's own secret, BRAKE_KEY (`wrangler secret put BRAKE_KEY`); see
+  // backends/tinier/brake.ts.
+  //
+  // Only on its own domain, with no workers.dev copy.
   "workers_dev": false,
   "routes": [
     { "pattern": "tinylittleoffice.com", "custom_domain": true },
     { "pattern": "www.tinylittleoffice.com", "custom_domain": true },
   ],
-  // The site keeps no record of who asked for what; see "What it is not" in the README.
+  // No logs, for privacy.
   "observability": { "enabled": false },
 }

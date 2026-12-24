@@ -1,60 +1,54 @@
 /**
- * A document several people edit at once, over a journal (backends/README.md, "Multiparty, over the journal";
- * docs/kernel.md §12). The latest snapshot and the entries after it, opened and applied, are the text. Each change the
- * editor tells (`mount`'s onOps) is appended as it comes, the pending ops of the moment in one entry at the next seq;
- * an append the journal answers stale brings the entries past it, which are carried over the pending ops (the kernel's
- * `cross`) and handed to the editor (`applyRemote`), and the append is tried again. The others' entries come by the
- * held GET and are taken the same way. An entry whose ops do not apply to the journal's document, or leave one the text
- * would not read back as written (the kernel's checkOp and keptDoc), is passed over by every replica alike, since the
- * kernel is the same everywhere, so no one entry can part them; a writer whose own ops would not apply, a crossing the
- * kernel finds (Conflict), an entry that will not open, or a snapshot that is not the document as it is here, means
- * this replica has parted from the journal: the pending ops are let go and the document taken from the journal whole
- * again (rule 4: the journal's order is the document), which the page hears as a reset. Every SNAPSHOT_EVERY entries a
- * writer appends a snapshot, so a reader joining pays for the recent changes alone. Who did what is in every entry:
- * `by`, the writer's own word; the journal is the document's history, each entry a version (`versions`, `textAt`).
+ * A document several people edit at once, over a journal (backends/README.md, "Multiparty, over the journal"; the
+ * sync rules are in docs/kernel.md §12). The text is the latest snapshot with the entries after it applied. A writer
+ * appends its pending ops as one entry. When the journal answers that the seq is stale, the newer entries are carried
+ * over the pending ops (`cross`), given to the editor, and the append is tried again.
+ *
+ * Every replica skips an entry whose ops do not apply, or that leaves a document its text would not keep. A replica
+ * that finds it no longer matches the journal drops its pending ops and loads the document from the journal again (a
+ * reset).
  */
 import { applyAll, cross, keptDoc, parse, write, type Doc, type Op } from '../../doc/index.ts';
 import { random } from './box.ts';
 import { Journal, journalAddress, newSecret, openEntry, parseAddress, writerKeys, type Entry, type Kind } from './journal.ts';
 
-/** An ops entry's content: who, when, which client (a writer knows its own entries as they come back) and the kernel's ops. */
+/** An ops entry's content. `client` lets a writer recognize its own entries. */
 export interface Ops {
   by: string;
   at: number;
   client: string;
   ops: Op[];
 }
-/** A snapshot's content: who wrote it and when, the app and the whole text. */
+/** A snapshot entry's content: the app and the whole text. */
 export interface Snapshot {
   by: string;
   at: number;
   app: string;
   text: string;
 }
-/** How many entries a writer lets pass before it appends a snapshot. */
+/** A writer appends a snapshot after this many entries, so a new reader loads only recent changes. */
 export const SNAPSHOT_EVERY = 500;
 
-/** A shared document, open: what the page holds beside the editor. */
+/** An open shared document. */
 export interface Shared {
   readonly app: string;
-  /** The text as it was opened, for the editor's value. */
+  /** The text when it was opened. */
   readonly text: string;
-  /** Whether this address writes (a reader's address only follows). */
+  /** False for a reader's address. */
   readonly writes: boolean;
-  /** The journal's last seq applied here. */
+  /** The last seq applied here. */
   readonly seq: number;
-  /** The editor's change, as its ops: appended as soon as it can be. */
+  /** Sends the editor's ops. */
   changed(ops: Op[]): void;
-  /** Others' ops as they apply here, over what is pending: for the editor's applyRemote. */
+  /** Others' ops, already carried over the pending ones, for the editor's applyRemote. */
   onRemote(fn: (ops: Op[]) => void): () => void;
-  /** The document taken whole again (a crossing, or an entry that would not open): the editor's new value. */
+  /** The document was loaded again; the text is the editor's new value. */
   onReset(fn: (text: string) => void): () => void;
-  /** Stop following and writing. */
   close(): void;
 }
 
 const clientId = () => Array.from(random(6), (b) => b.toString(16).padStart(2, '0')).join('');
-/** The document with `ops` applied, as every replica takes an entry: null where they do not apply, or leave what the text would not keep. */
+/** The document with `ops` applied, or null when they do not apply or the text would not keep the result. */
 const applied = (doc: Doc, ops: Op[]): Doc | null => {
   try {
     const next = applyAll(doc, ops);
@@ -67,10 +61,7 @@ const applied = (doc: Doc, ops: Op[]): Doc | null => {
 const snapshotOf = (v: unknown): Snapshot | null => (v && typeof v === 'object' && typeof (v as Snapshot).text === 'string' && typeof (v as Snapshot).app === 'string' ? (v as Snapshot) : null);
 const opsOf = (v: unknown): Ops | null => (v && typeof v === 'object' && Array.isArray((v as Ops).ops) ? (v as Ops) : null);
 
-/**
- * A new shared document at `service`, of `app`, holding `text` (as an editor writes it), its first entry a snapshot by
- * `by`: the writer's address, to keep and to give a fellow writer, and the reader's, to give someone who follows.
- */
+/** Makes a shared document at `service`, with a snapshot by `by` as its first entry. Returns the writer's address and the reader's. */
 export async function newShared(service: string, app: string, text: string, by: string): Promise<{ address: string; reader: string }> {
   const secret = newSecret();
   const keys = await writerKeys(secret);
@@ -78,28 +69,28 @@ export async function newShared(service: string, app: string, text: string, by: 
   return { address: journalAddress(service, keys.id, { secret }), reader: journalAddress(service, keys.id, { read: keys.read }) };
 }
 
-/** A shared document opened at its address, as `by` (the name its changes carry); null for an address that is not a journal's. */
+/** Opens a shared document. `by` is the name its changes carry. Null for an address that is not a journal's. */
 export async function openShared(address: string, by: string): Promise<Shared | null> {
   const at = await parseAddress(address);
   if (!at) return null;
   const journal = new Journal(at.service, at.keys);
-  /** This replica's mark on its entries; new after each reset, so an entry sent before one comes back as another's and is told. */
+  /** Marks this replica's entries. It changes at each reset, so an entry sent before a reset comes back as someone else's and reaches the editor. */
   let client = clientId();
   let doc: Doc = { head: {}, blocks: [] };
   let app = '';
   let seq = 0;
   let snapshotAt = 0;
-  /** Ops applied here and not yet taken by the journal, in order. */
+  /** Ops applied here and not yet in the journal, in order. */
   let pending: Op[] = [];
   let closed = false;
   const remotes = new Set<(ops: Op[]) => void>();
   const resets = new Set<(text: string) => void>();
   const stop = new AbortController();
-  /** One thing at a time with the journal: an append's answer and a poll's entries never cross. */
+  /** Runs appends and polls one at a time. */
   let chain: Promise<unknown> = Promise.resolve();
   const serially = <T>(f: () => Promise<T>): Promise<T> => (chain = chain.then(f, f)) as Promise<T>;
 
-  /** The document from the journal whole: the latest snapshot and what follows. */
+  /** Loads the document from the journal: the latest snapshot and what follows. */
   const load = async (): Promise<void> => {
     const got = await journal.read();
     const first = got.entries[0];
@@ -118,19 +109,19 @@ export async function openShared(address: string, by: string): Promise<Shared | 
     pending = [];
     client = clientId();
   };
-  /** The document taken again, and the page told. */
+  /** Loads the document again and tells the page. */
   const reset = async (): Promise<void> => {
     await load();
     const text = write(doc);
     for (const fn of resets) fn(text);
   };
-  /** Entries past `seq` taken in: a writer's own are what it had pending; the others' are carried over what is pending and told. */
+  /** Applies the entries past `seq`. Our own were already pending; others' are carried over what is pending. */
   const take = async (entries: Entry[]): Promise<void> => {
     for (const e of entries) {
       if (e.seq <= seq) continue;
       if (e.seq !== seq + 1) return reset();
       if (e.kind === 'snapshot') {
-        // Someone's snapshot: the document as the order left it, which is as it is here, or this replica has parted from the journal.
+        // A snapshot must match the document here; if not, this replica no longer matches the journal.
         const snap = snapshotOf(await openEntry(at.keys, e));
         if (!snap || snap.text !== write(doc)) return reset();
         seq = e.seq;
@@ -141,7 +132,7 @@ export async function openShared(address: string, by: string): Promise<Shared | 
       if (!content) return reset();
       const next = applied(doc, content.ops);
       if (content.client === client) {
-        // Our own entry, taken by the journal before its answer reached us: already applied here (and checked before it went).
+        // Our own entry, polled before the append's answer arrived.
         if (!next) return reset();
         pending = pending.slice(content.ops.length);
       } else if (next) {
@@ -157,14 +148,14 @@ export async function openShared(address: string, by: string): Promise<Shared | 
       seq = e.seq;
     }
   };
-  /** Everything pending appended as one entry at the next seq, again after each stale answer, until it is taken. */
+  /** Appends everything pending as one entry, again after each stale answer. */
   const flush = (): Promise<void> =>
     serially(async () => {
       if (closed || !at.keys.token) return;
       try {
         while (pending.length && !closed) {
           const ops = pending.slice();
-          // What the journal's document will be with them: an editor's ops apply where they were made, or this replica has parted from it.
+          // Ops that do not apply mean this replica no longer matches the journal.
           const next = applied(doc, ops);
           if (!next) return reset();
           const r = await journal.append(seq + 1, 'ops', { by, at: Date.now(), client, ops } satisfies Ops);
@@ -180,10 +171,10 @@ export async function openShared(address: string, by: string): Promise<Shared | 
           else await take(r.entries);
         }
       } catch {
-        // The journal unreachable, or refusing: what is pending stays here for the next change, or the next poll.
+        // The journal is unreachable or refused. The next change tries again.
       }
     });
-  /** The held GET, again and again, until closed; a journal unreachable is asked again, slower each time. */
+  /** Polls for entries until closed. After a failure it waits longer each time, up to 30 seconds. */
   const follow = async (): Promise<void> => {
     let pause = 1000;
     while (!closed) {
@@ -223,14 +214,14 @@ export async function openShared(address: string, by: string): Promise<Shared | 
   };
 }
 
-/** One entry of a shared document's history: its place, who made it and when, and whether it is a snapshot. */
+/** One entry of a shared document's history. */
 export interface Version {
   seq: number;
   by: string;
   at: number;
   kind: Kind;
 }
-/** The whole of a journal from its first entry, opened: each entry and what it holds; null for an address that is not a journal's or a journal that will not open. */
+/** Every entry from the first, opened. Null for an address that is not a journal's, or a journal that will not open. */
 async function history(address: string): Promise<{ entries: Entry[]; contents: (Ops | Snapshot)[] } | null> {
   const at = await parseAddress(address);
   if (!at) return null;
@@ -248,7 +239,7 @@ export async function versions(address: string): Promise<Version[] | null> {
   const h = await history(address);
   return h && h.entries.map((e, i) => ({ seq: e.seq, by: h.contents[i].by, at: h.contents[i].at, kind: e.kind }));
 }
-/** The document as it was after the entry at `seq`: the first snapshot and every entry through it applied. */
+/** The document as it was after the entry at `seq`. */
 export async function textAt(address: string, seq: number): Promise<string | null> {
   const h = await history(address);
   if (!h || !h.entries.length || !('text' in h.contents[0])) return null;

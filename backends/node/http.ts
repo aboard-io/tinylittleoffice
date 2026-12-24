@@ -1,9 +1,7 @@
 /**
- * node:http as the Fetch API the Workers are written to: a request in as a Request, a Response out (toRequest, send),
- * and the built site's files as the ASSETS binding serves them on Cloudflare (assets): the headers dist/_headers gives
- * each path, read by the one reading the build and the preview use (scripts/headers.ts headersFor), so the
- * Content-Security-Policy reaches the browser as the file says it; a folder's page at its address with a slash
- * (auto-trailing-slash), and dist/404.html for what is not there (404-page).
+ * Runs handlers written for the Fetch API on node:http (toRequest, send), and serves the built site as Cloudflare's
+ * ASSETS binding does (assets): the headers from dist/_headers, a folder's page at its address with a slash, and
+ * dist/404.html.
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
@@ -13,15 +11,14 @@ import { Readable } from 'node:stream';
 import { createGzip } from 'node:zlib';
 import { headersFor } from '../../scripts/headers.ts';
 
-/** The most a request may carry: a preview card's picture (400 KB, as base64) and its words, with room to spare. */
+/** The largest request body: room for a preview card's 400 KB picture in base64. */
 export const MAX_BODY = 1024 * 1024;
 
 /**
- * A node request as a Request at `origin`, its body read whole (null when it is over MAX_BODY). The address that
- * asked goes in cf-connecting-ip, where Cloudflare puts it and the brake reads it (backends/tinier/brake.ts): the socket's,
- * or `ipHeader`'s when a proxy in front names it. A proxy appends the address it saw to whatever the client sent under
- * that name, so the last one is the proxy's word and the first the client's (a review, 2026-10-17); whatever the client
- * sent under cf-connecting-ip is dropped.
+ * A node request as a Request at `origin`, or null when its body is over MAX_BODY. The client's address goes in
+ * cf-connecting-ip, where the brake reads it, replacing any the client sent. It is the socket's address, or the last
+ * one in `ipHeader` when a proxy sets it. A proxy appends to what the client sent, so only the last address can be
+ * trusted.
  */
 export async function toRequest(req: IncomingMessage, origin: string, ipHeader = ''): Promise<Request | null> {
   const headers = new Headers();
@@ -45,7 +42,7 @@ export async function toRequest(req: IncomingMessage, origin: string, ipHeader =
 
 const TEXT = /^(text\/|application\/(json|javascript|manifest\+json|xml)|image\/svg)/;
 
-/** A Response written to node, gzipped when the client takes it and the body is text. */
+/** Writes a Response to node, gzipped when the client accepts it and the body is text. */
 export async function send(res: ServerResponse, response: Response, acceptEncoding = ''): Promise<void> {
   const headers = new Headers(response.headers);
   const zip = response.body && !headers.has('content-encoding') && TEXT.test(headers.get('content-type') ?? '') && /\bgzip\b/.test(acceptEncoding);
@@ -84,7 +81,7 @@ const TYPES: Record<string, string> = {
   '.pdf': 'application/pdf',
 };
 
-/** The built site in `dir` as Cloudflare's ASSETS binding: fetch(request) → the file, with its _headers. */
+/** The built site in `dir`, with its _headers. */
 export function assets(dir: string): { fetch(req: Request): Promise<Response> } {
   const rules = readFileSync(join(dir, '_headers'), 'utf8');
   const file = (path: string) => {
@@ -113,8 +110,8 @@ export function assets(dir: string): { fetch(req: Request): Promise<Response> } 
         path = '';
       }
       const local = normalize(join(dir, path));
-      // Cloudflare never serves the headers file itself; nor is anything outside the build.
-      // The path as the file is found, "//_headers" and "/x/../_headers" alike: what the guard and the headers' rules see.
+      // Never serves `_headers`, `_redirects` or a file outside the build. `served` is the path after "//" and ".."
+      // are resolved, which the guard and the header rules use.
       const rel = relative(dir, local).split(sep).join('/');
       const served = `/${rel}${rel && path.endsWith('/') ? '/' : ''}`;
       const inside = path.startsWith('/') && !path.includes('\0') && (local + sep).startsWith(normalize(dir + sep)) && !/^\/_(headers|redirects)$/.test(served);

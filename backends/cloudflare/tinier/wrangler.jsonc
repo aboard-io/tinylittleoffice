@@ -1,30 +1,29 @@
-// tinier, the link shortener, as a Worker: the ciphertext and the daily counts in D1, swept hourly.
+// The link shortener as a Worker (backends/tinier/tinier.ts), with its rows and daily counts in D1.
 {
   "$schema": "../../../node_modules/wrangler/config-schema.json",
   "name": "tinier",
   "main": "worker.ts",
   "compatibility_date": "2026-10-08",
-  // Only on its own domain: no workers.dev copy once this is live.
+  // Only on its own domain, with no workers.dev copy.
   "workers_dev": false,
   "routes": [{ "pattern": "tinier.tinylittleoffice.com", "custom_domain": true }],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "tinier",
-      // Filled in by `npx wrangler d1 create tinier` on the account the site deploys from.
+      // From `npx wrangler d1 create tinier`, on the account the site deploys from.
       "database_id": "6ede155f-083c-4ab9-a33e-64eea0704bb5",
-      // The tables, as wrangler's numbered migrations (NNNN_name.sql), applied by the deploy before this Worker ships.
+      // The tables, as wrangler's numbered migrations. The deploy applies them before this Worker.
       "migrations_dir": "../../tinier/migrations",
     },
   ],
-  // The sites that may call the API, and the only places a short link may lead (backends/tinier/brake.ts SITE), comma-separated, the
-  // first the site's own: tinylittleoffice.com and its mirror on GitHub Pages (docs/mirror.md). A copy of your own
-  // names its own (docs/self-host.md).
+  // The sites that may call the API, separated by commas, and the only places a short link may lead
+  // (backends/tinier/brake.ts SITE). The first is the site's own; the second is its mirror (docs/mirror.md). A copy
+  // of your own names its own (docs/self-host.md).
   "vars": { "SITE": "https://tinylittleoffice.com,https://aboard-io.github.io/tinylittleoffice" },
-  // A hundred links a day from one address, counted in D1 under a keyed hash (tinier.ts); the key is the secret
-  // BRAKE_KEY (`wrangler secret put BRAKE_KEY`), never here. Expired links, and the counts of days before
-  // yesterday, go every hour; a read of an expired link removes it sooner.
+  // Hourly: deletes expired links and cards and old counts. The daily counts need the secret BRAKE_KEY (`wrangler
+  // secret put BRAKE_KEY`).
   "triggers": { "crons": ["17 * * * *"] },
-  // No logs: the server learns that a link was made, and keeps even that to itself.
+  // No logs, for privacy.
   "observability": { "enabled": false },
 }

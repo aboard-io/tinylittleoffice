@@ -1,12 +1,7 @@
 /**
- * Finding documents by what is in them: every word of the search must be
- * somewhere in the document (in any order; "words in quotes" together),
- * matched without regard to case or accents. The best come first: a word
- * in the title counts most, then the app or the folder, then the text, and
- * a match at the start of a word more than one inside it; the newest wins
- * a tie. Each result says where its words are: the title with them marked,
- * and the lines of the document that hold them, cut down to the part
- * around them.
+ * Searches documents by their content. Every word must be in the document, in any order; "words in quotes" must be
+ * together. Case and accents are ignored. A word in the title counts most, then the app or folder, then the text. A
+ * match at the start of a word counts more than one inside it. Ties go to the newest document.
  */
 import { isText, parse, plainText } from '../../doc/index.ts';
 
@@ -15,24 +10,24 @@ export interface Searchable {
   title: string;
   app: string;
   folder: string;
-  /** The document's text, a line each (its outline). */
+  /** The document's text, one entry per line (linesOf). */
   lines: string[];
   at: number;
 }
-/** A stretch of text, and whether it is a match. */
+/** A stretch of text, and whether it matches. */
 export type Seg = { t: string; hit: boolean };
 export interface Found {
   id: string;
   score: number;
   title: Seg[];
-  /** Up to two lines of the document that hold the words, each cut down to the part around them. */
+  /** Up to two lines that hold the words, each cut to the part around them. */
   context: Seg[][];
 }
 
-/** Lower case, accents off, character for character, so a match's place in the folded text is its place in the text. */
+/** Lower case without accents, one character for each, so positions match the original text. */
 export const fold = (s: string) => [...s].map((c) => c.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().slice(0, 1) || c).join('');
 
-/** The search as its terms: words, and phrases in quotes. */
+/** The search as words and quoted phrases. */
 export function termsOf(q: string): string[] {
   const out: string[] = [];
   for (const m of q.matchAll(/"([^"]+)"|(\S+)/g)) {
@@ -42,7 +37,7 @@ export function termsOf(q: string): string[] {
   return out;
 }
 
-/** Where the terms are in a text: [start, end) pairs, merged where they touch. */
+/** Where the terms are: [start, end) pairs, merged where they touch. */
 function hits(text: string, terms: string[]): [number, number][] {
   const f = fold(text);
   const spans: [number, number][] = [];
@@ -57,7 +52,7 @@ function hits(text: string, terms: string[]): [number, number][] {
   return merged;
 }
 
-/** A text as stretches, the matches marked. */
+/** Text split into matching and other stretches. */
 export function marked(text: string, terms: string[]): Seg[] {
   const out: Seg[] = [];
   let at = 0;
@@ -70,18 +65,17 @@ export function marked(text: string, terms: string[]): Seg[] {
   return out;
 }
 
-/** A long line cut to about `room` characters around its first match, "…" where it was cut. */
+/** A long line cut to about `room` characters around its first match. */
 function around(text: string, terms: string[], room = 110): Seg[] {
   const h = hits(text, terms);
   if (text.length <= room || !h.length) return marked(text.length > room ? text.slice(0, room) + '…' : text, terms);
   let from = Math.max(0, h[0][0] - Math.floor(room / 3));
-  // Start at a word.
   if (from > 0) from = text.indexOf(' ', from) + 1 || from;
   const to = Math.min(text.length, from + room);
   return marked((from > 0 ? '…' : '') + text.slice(from, to).trim() + (to < text.length ? '…' : ''), terms);
 }
 
-/** How well a term fits a text: 0 not there, 1 inside a word, 2 at the start of one, 3 the whole of a word. */
+/** How well a term fits a text: 0 absent, 1 inside a word, 2 at the start of a word, 3 a whole word. */
 function fit(text: string, term: string): number {
   const f = fold(text);
   let best = 0;
@@ -110,7 +104,7 @@ export function search(docs: Searchable[], q: string): Found[] {
       score += best;
     }
     if (!all) continue;
-    // The lines that hold the most of the words, in their order in the document.
+    // The two lines that hold the most words, in document order.
     const lines = d.lines
       .map((l, i) => ({ l: l.trim(), i, n: terms.filter((t) => fold(l).includes(t)).length }))
       .filter((x) => x.n && x.l && x.l !== d.title.trim())
@@ -123,11 +117,7 @@ export function search(docs: Searchable[], q: string): Found[] {
   return found.sort((a, b) => b.score - a.score || at.get(b.id)! - at.get(a.id)!);
 }
 
-/**
- * A document's text as lines to search, from the kernel: a line per block of words (marks left out), a
- * table's rows with their cells side by side, the lines of a document held inside it. The head's fields
- * other than the title (a calendar's zone, an invoice's "to") are lines too.
- */
+/** A document's text as lines to search: a line per text block and table row, the lines of documents inside it, and the head's fields except the title. */
 export function linesOf(text: string): string[] {
   const doc = parse(text);
   const out = Object.entries(doc.head)
@@ -136,17 +126,14 @@ export function linesOf(text: string): string[] {
   for (const b of doc.blocks) {
     if (isText(b)) out.push(...plainText(b.runs).split('\n'));
     else if (b.k === 'table') out.push(...b.rows.map((row) => row.filter(Boolean).join(' · ')));
-    // (A document locked with a password holds its sealed link: no words to find.)
+    // A locked document's body is a sealed link, with no words to find.
     else if (b.k === 'fence' && b.lang !== 'locked') out.push(...linesOf(b.body));
     else if (b.k === 'edge') out.push(`${b.from} → ${b.to}${b.label ? `: ${b.label}` : ''}`);
   }
   return out.filter((l) => l.trim());
 }
 
-/**
- * Whether what is typed starts any of these texts, or a word in one (case and accents aside): the drawer's one search
- * (kit/ui/drawer.ts), the same for an app, a document, a template and a command. `q` is folded and trimmed already.
- */
+/** Whether `q` (folded and trimmed) starts any of the texts or a word in one. The drawer's search uses it (kit/ui/drawer.ts). */
 export const startsAWord = (q: string, ...texts: string[]): boolean =>
   texts.some((text) => {
     const words = fold(text);

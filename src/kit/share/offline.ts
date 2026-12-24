@@ -1,23 +1,18 @@
 /**
- * Offline, through Save in browser (Paul, 2026-10-12: "Then offline is instant"): while it is on, the site's service
- * worker (src/sw.ts, dist/sw.js) keeps the pages, the app file and what the pages have fetched, so the site opens
- * with no network; turned off, the worker is unregistered and every cache it made is deleted, with the rest of what
- * the device held (kit/share/privacy.ts). Under Private nothing registers, and anything left from before is removed.
- * The worker keeps the site's files, never a document: the document is after the "#", which never reaches it.
+ * Offline use. While Save in browser is on, the service worker (src/sw.ts) keeps the site's files so the site opens
+ * without a network. Turning it off unregisters the worker and deletes its caches. The worker never sees a document:
+ * a document is after the "#", which a request does not carry.
  */
 import { keeping } from '../core/store.ts';
 
-/** The worker's caches are all named so (src/sw.ts). */
+/** The prefix of the worker's cache names (src/sw.ts). */
 const PREFIX = 'tlo-';
 
-/**
- * Where the worker is: at the site's root, beside the folder of the app file this code is in (assets/). Read from a
- * variable, so the bundler does not take the address for a file of the source to bundle.
- */
+/** The worker is at the site's root, one folder above this code's (assets/). The address goes through a variable so the bundler does not try to bundle it. */
 const here = import.meta.url;
 const workerUrl = (): string => new URL('../sw.js', here).href;
 
-/** The worker registered (on) or removed with its caches (off). Never throws: a browser without workers keeps nothing. */
+/** Registers the worker, or removes it and its caches. Never throws. */
 export async function keepOffline(on: boolean): Promise<void> {
   const workers = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
   try {
@@ -28,9 +23,9 @@ export async function keepOffline(on: boolean): Promise<void> {
     for (const r of (await workers?.getRegistrations()) ?? []) await r.unregister();
     if (typeof caches !== 'undefined') for (const k of await caches.keys()) if (k.startsWith(PREFIX)) await caches.delete(k);
   } catch {
-    // No worker here (a private window that refuses one, an address with none): the site works as before, online.
+    // No worker is possible here (some private windows): the site works online only.
   }
 }
 
-/** At load: registered under Saved, and nothing left under Private. */
+/** Run at load: registers the worker under Saved, and removes any left over under Private. */
 export const offlineAtLoad = (): Promise<void> => keepOffline(keeping());

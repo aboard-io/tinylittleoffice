@@ -1,6 +1,5 @@
--- How many links an address made on a UTC day, kept under h = base64url(sha256(BRAKE_KEY ‖ day ‖ address)),
--- never the address itself. day is the UTC day number (days since 1970-01-01); the hourly sweep deletes the
--- rows of every day but today and yesterday. Idempotent, as 0001_links.sql says.
+-- How many links, cards or journals an address made on a UTC day, under a keyed hash of the address
+-- (backends/tinier/brake.ts). day is days since 1970-01-01. The sweep keeps today's and yesterday's rows.
 CREATE TABLE IF NOT EXISTS brakes (
   h TEXT PRIMARY KEY,
   n INTEGER NOT NULL,

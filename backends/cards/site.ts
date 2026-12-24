@@ -1,19 +1,7 @@
 /**
- * The site's Worker, as a function of a request: the built site is static assets (dist/), and this answers only what
- * a static file cannot. Its wrangler.jsonc runs it first for the preview cards' paths alone (`run_worker_first`:
- * "/c/*", "/card" and "/card/*"); everything else, the pages among them, is the assets alone, served without counting
- * (since 2026-10-15, when the Worker in front of every page passed the free plan's requests a day and the pages
- * answered 429).
- *
- *   POST /card            a preview card kept for a month (cards.ts)
- *   GET  /card/<id>.png   its picture
- *   GET  /c/<id>          the page a link shared with a network opens (kit/share/card.ts withCardId): the card's app's
- *                         page with its tags saying the card; the document is the hash's, and the shell moves the
- *                         address to the app's page. An unknown or expired card goes to "/", where the hash still opens it
- *
- * No logic of its own beyond the routing: the cards are cards.ts, the brake backends/tinier/brake.ts, the rows
- * backends/tinier/d1.ts, so the tests run all of it under node with a store in Maps (test/cards.test.ts). A card's id
- * is CARD_ID letters (cards.ts); the seven-letter ids of the cards made before 2026-10-17 are read until they expire.
+ * The site's Worker as a function of a request. The built site is static files; this answers only the preview cards'
+ * paths (cards.ts). On Cloudflare every other path skips the Worker (`run_worker_first` in
+ * cloudflare/site/wrangler.jsonc), so page views do not count against the plan's daily requests.
  */
 import { cardPage, cardPng, postCard, type CardStore, type Edge } from './cards.ts';
 
@@ -21,7 +9,7 @@ export interface Site {
   /** The built files (the ASSETS binding). */
   assets: { fetch(req: Request): Promise<Response> };
   store: CardStore;
-  /** The brake's secret (the site Worker's own BRAKE_KEY). */
+  /** The secret for the daily counts (brake.ts). */
   key: string;
   edge: Edge;
   now: number;

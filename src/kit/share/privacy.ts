@@ -1,19 +1,13 @@
 /**
- * Privacy, in one place: everything that protects a document or touches what the device keeps.
+ * Save in browser, passwords, and the list of what the device holds, for the shell and <to-privacy>
+ * (kit/ui/privacy-dialog.ts).
  *
- *   - Private or Saved: whether the device keeps anything. Private (the default) writes nothing of the site's
- *     but the size of everything and the theme (kit/core/store.ts): no cookies. The language is in the link, never on the
- *     device (kit/core/i18n.ts). The browser's own history still
- *     holds every link opened, and a link is the document; that is not ours to clear. Saved keeps the preferences, the documents
- *     opened here (kit/share/library.ts) and the short links made here (kit/share/kept-links.ts), and the site itself
- *     is kept for offline by its service worker (kit/share/offline.ts). Turned back to Private, all of it goes from the
- *     device, the worker and its caches with it.
- *   - The password: a document sealed (kit/share/crypt.ts) and opened, here. A password is never kept, under
- *     Saved or not: the key that opened a document stays in memory for the visit, so it opens again
- *     without asking.
- *   - What the device holds, item by item.
- *
- * The shell and <to-privacy> (kit/ui/privacy-dialog.ts) only call this.
+ *   - Save in browser is off by default (Private). The device then keeps only the size of everything and the theme
+ *     (kit/core/store.ts), and there are no cookies. The browser's own history still holds every link opened, and the site
+ *     cannot clear it.
+ *   - When it is on (Saved), the device keeps preferences, the library (kit/share/library.ts), short links made here
+ *     (kit/share/kept-links.ts) and the site's files for offline use (kit/share/offline.ts). Turning it off removes them all.
+ *   - A password is never stored. The key that opened a document stays in memory for the visit.
  */
 import { forgetOpened } from './locked.ts';
 import { keeping, setKeeping, store } from '../core/store.ts';
@@ -22,9 +16,9 @@ import { forgetAll, keepAll, library, type Kept } from './library.ts';
 import { keptLinks } from './kept-links.ts';
 import { keepOffline } from './offline.ts';
 
-/** The preferences this site may keep, by key; with them which documents have been told they are copies (kit/core/shell.ts). */
+/** The preferences this site may keep. `copiesSaid` lists the documents the reader was told are copies (kit/core/shell.ts). */
 export const PREFS = ['to-theme', 'tinyoffice.shortTtl', 'tinyoffice.size', 'tinyoffice.copiesSaid'];
-/** Where the short links made here are kept. */
+/** The key for short links made here. */
 const LINKS = 'tinyoffice.links';
 
 const listeners = new Set<() => void>();
@@ -38,11 +32,7 @@ const changed = () => {
 
 export { keeping };
 
-/**
- * The switch, turned: keep things from now on, or forget all of it and keep nothing: what the device holds, and
- * what this visit holds in memory too, the passwords given and the texts they opened (Paul, 2026-10-12: "Are we
- * sure when I turn stuff off no cookies or local storage or in memory remains").
- */
+/** Turns Save in browser off or on. Turning it off also forgets this visit's password keys and the texts they opened. */
 export async function setPrivate(privately: boolean) {
   setKeeping(!privately);
   if (privately) {
@@ -57,20 +47,19 @@ export const prefsKept = (): number => PREFS.filter((k) => store.get(k) !== null
 
 /* ---------- the password ---------- */
 
-/** The keys that opened documents this visit: memory only, never written. */
+/** Keys that opened documents this visit. Kept in memory only. */
 const lockers: Locker[] = [];
 
-/** A new password's locker. */
 export const lockWith = (password: string): Promise<Locker> => newLocker(password);
 
-/** A password tried on a sealed payload (crypt.ts unlock), its locker kept for the visit: the text and the locker, or null. */
+/** Tries a password on a sealed payload (crypt.ts unlock) and keeps its key for the visit. */
 export async function unlock(password: string, payload: string): Promise<{ text: string; locker: Locker } | null> {
   const r = await opened(password, payload);
   if (r) lockers.push(r.locker);
   return r;
 }
 
-/** A sealed payload opened by a password already given this visit, or null. */
+/** Opens a sealed payload with a password already given this visit, or returns null. */
 export async function reopen(payload: string): Promise<{ text: string; locker: Locker } | null> {
   for (const locker of lockers) {
     const text = await reopenWith(locker, payload);
@@ -78,17 +67,16 @@ export async function reopen(payload: string): Promise<{ text: string; locker: L
   }
   return null;
 }
-/** A locker made here (a password set) opens its document again this visit too. */
+/** Keeps the key of a password set here, so its document opens again this visit. */
 export const remember = (locker: Locker) => void (lockers.includes(locker) || lockers.push(locker));
 
 /* ---------- what the device holds ---------- */
 
 export interface Holdings {
-  /** Preferences set (theme, size…). */
+  /** How many preferences are set. */
   prefs: number;
-  /** Documents in the library. */
   documents: number;
-  /** The short links made here. */
+  /** How many short links made here have not expired. */
   links: number;
 }
 
@@ -104,7 +92,7 @@ export function forgetDocuments() {
   forgetAll();
   changed();
 }
-/** Documents kept at once (a zip of them opened, kit/file/open.ts), what shows them told: how many were new. */
+/** Keeps several documents at once (from a zip, kit/file/open.ts). Returns how many were new. */
 export function keepDocuments(entries: Omit<Kept, 'id' | 'at'>[]): number {
   const n = keepAll(entries);
   changed();
@@ -114,7 +102,7 @@ export function forgetLinks() {
   store.remove(LINKS);
   changed();
 }
-/** Forget everything this site keeps here, and keep nothing from now on. */
+/** Forgets everything kept here and turns Save in browser off. */
 export async function forgetEverything() {
   for (const k of store.keys()) store.remove(k);
   await setPrivate(true);

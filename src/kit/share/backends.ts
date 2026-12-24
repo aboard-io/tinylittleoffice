@@ -1,10 +1,7 @@
 /**
- * The five backends behind one shape (backends/README.md, "Five backends, one shape"): where a document lives, as the
- * page that holds an editor sees it. `open(address, ask)` gives the document an address names and what to do with each
- * change; the backend is found by the address's form, and `place` puts what was opened in an editor on the page. The
- * link and the sealed link are the site's own ways (the codec, the seal), the short link opens to one of them, and a
- * journal's address is a shared document (src/kit/share/multiparty.ts); a person's store (src/kit/share/sync.ts) is an
- * index of those, and is opened by its own class.
+ * Where a document can live, for a page that holds an editor (backends/README.md, "Five backends, one shape"). `open`
+ * finds the backend from the address and returns the document and what to do with each change. `place` puts an opened
+ * document in an editor. A person's store (kit/share/sync.ts) is an index of documents and has its own class.
  */
 import type { Op } from '../../doc/index.ts';
 import { decodeDoc, encodeDoc } from '../core/codec.ts';
@@ -15,47 +12,46 @@ import { openShared } from './multiparty.ts';
 import { isJournalAddress } from './journal.ts';
 import { unshorten } from './short.ts';
 
-/** What a backend may ask the page for. */
 export interface Ask {
-  /** A password for a sealed document; null when the person gives none. */
+  /** A sealed document's password; null when the person gives none. */
   password?(): Promise<string | null>;
-  /** The name a shared document's changes carry: the person's own word. */
+  /** The name a shared document's changes carry. */
   by?: string;
 }
 
-/** A document, open: its app and text, and what the page does with it. */
+/** An open document. */
 export interface Opened {
   app: string;
   text: string;
-  /** The address that holds the document now: the one opened, until a change gives another (a link's, with every edit). */
+  /** The address opened. For a link the address changes with every edit (see `changed`). */
   address: string;
-  /** Shown, not edited: a reader's address. */
+  /** A reader's address: show it, do not edit it. */
   readOnly?: boolean;
-  /** A change the editor told, as its ops and the text after them: kept; the address that holds the document now. */
+  /** Keeps a change, given as its ops and the text after them. Returns the address that now holds the document. */
   changed(ops: Op[], text: string): Promise<string>;
-  /** Others' changes, where there can be any: ops to hand to the editor's applyRemote. */
+  /** Others' ops, for the editor's applyRemote. */
   remote?(fn: (ops: Op[]) => void): () => void;
-  /** The document taken whole again, where that can happen: the editor's new value. */
+  /** The document was loaded again; the text is the editor's new value. */
   reset?(fn: (text: string) => void): () => void;
   close(): void;
 }
 
 export interface Backend {
   name: 'link' | 'sealed' | 'short' | 'multiparty';
-  /** Whether an address is this backend's. */
+  /** Whether this backend handles an address. */
   owns(address: string): boolean;
-  /** The document the address names, or null when it names none this backend can open (a wrong password, a link gone). */
+  /** Opens the document, or returns null when it cannot (a wrong password, an expired link). */
   open(address: string, ask?: Ask): Promise<Opened | null>;
 }
 
-/** An address's fragment and what is before it: "https://site/write/#/v1/write/…" or "#/v1/write/…" alone. */
+/** An address as its fragment and what comes before it. */
 const split = (address: string): { before: string; hash: string } => {
   const i = address.indexOf('#');
   return i < 0 ? { before: address, hash: '' } : { before: address.slice(0, i), hash: address.slice(i) };
 };
 const still = { close() {} };
 
-/** The document in its address (docs/threat-model.md: the link is the document). */
+/** The document in its link. */
 export const link: Backend = {
   name: 'link',
   owns: (address) => {
@@ -72,7 +68,7 @@ export const link: Backend = {
   },
 };
 
-/** The document in its address under a password (docs/crypto/password.md). */
+/** The document in its link, sealed with a password (docs/crypto/password.md). */
 export const sealed: Backend = {
   name: 'sealed',
   owns: (address) => {
@@ -91,7 +87,7 @@ export const sealed: Backend = {
 };
 
 const SHORT = /^(https?:\/\/[^#?]*\/)([a-z0-9]{7})#([A-Za-z0-9_~-]{43})$/;
-/** A short link: the long link, fetched and opened, then that link's own backend (docs/crypto/short-links.md). */
+/** A short link: fetches and opens the long link, then uses that link's backend (docs/crypto/short-links.md). */
 export const short: Backend = {
   name: 'short',
   owns: (address) => SHORT.test(address.trim()),
@@ -106,7 +102,7 @@ export const short: Backend = {
   },
 };
 
-/** A document several people edit at once, in a journal (src/kit/share/multiparty.ts). */
+/** A document several people edit at once, in a journal (kit/share/multiparty.ts). */
 export const multiparty: Backend = {
   name: 'multiparty',
   owns: isJournalAddress,
@@ -126,23 +122,22 @@ export const multiparty: Backend = {
   },
 };
 
-/** Every backend, in the order addresses are tried. */
+/** In the order an address is tried. */
 export const backends: readonly Backend[] = [short, sealed, link, multiparty];
 
-/** The document an address names, by whichever backend owns the address; null for an address none does, or that will not open. */
+/** Opens the document at an address. Null when no backend handles it or it will not open. */
 export function open(address: string, ask?: Ask): Promise<Opened | null> {
   const backend = backends.find((b) => b.owns(address));
   return backend ? backend.open(address, ask) : Promise.resolve(null);
 }
 
-/** What `place` gives back: the editor mounted (kit/core/mount.ts Mounted), and the way to stop. */
+/** A mounted editor (kit/core/mount.ts), and `close` to stop following changes. */
 export interface Placement extends Mounted {
   close(): void;
 }
 /**
- * An opened document put in an editor on the page: mounted with its text, each change handed to the backend, and the
- * backend's own news (others' ops, the document taken whole again) handed to the editor. `moved` is told each time the
- * address that holds the document changes (a link's, with every edit); `own` is the page's, as for `mount`.
+ * Mounts an opened document and connects the editor and the backend. `moved` is called when the document's address
+ * changes, which for a link is every edit. `own` is passed to `mount`.
  */
 export async function place<C>(opened: Opened, into: Element, moved?: (address: string) => void, own?: Own<C>): Promise<Placement> {
   let at = opened.address;

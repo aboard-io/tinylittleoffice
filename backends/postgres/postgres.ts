@@ -1,13 +1,10 @@
 /**
- * Every service's rows in Postgres: the links, the cards and the daily counts (tinier/tinier.ts Store) and the journals
- * (journal/journal.ts Store), one class for both. The host brings the client: anything whose `query(text, params)`
- * answers `{rows}`, as node-postgres's Client and Pool do, so there is no package here.
+ * The links, cards, daily counts and journals in Postgres, in one class. The host supplies the client: anything whose
+ * `query(text, params)` answers `{rows}`, as node-postgres's Client and Pool do.
  *
- * Each method is one statement, and a statement is a transaction: no BEGIN is sent, which a pool would give to one
- * connection and the next statement to another, so any pool, pgbouncer in any mode and the drivers over HTTP all serve.
- * What must be written together (a journal's row and its entry) is written by one statement in two parts, the second
- * reading what the first returned. Two writers at one seq meet at the journal's row: the second waits for the first,
- * looks again (READ COMMITTED, Postgres's default) and finds the seq taken.
+ * Each method is one statement, so it is a transaction without BEGIN and works with any pool, pgbouncer mode or HTTP
+ * driver. When two writers append at one seq, the second waits on the journal's row, checks again (READ COMMITTED,
+ * the default) and finds the seq taken.
  */
 import { DAILY, dayOf } from '../tinier/brake.ts';
 import type { Card } from '../cards/cards.ts';
@@ -18,10 +15,7 @@ export interface Client {
   query(text: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
 }
 
-/**
- * The tables, made where they are not: one statement, so all of them or none, and one process at a time (the lock), so
- * several may start at once. A time is ms since the epoch, past an INTEGER's reach. An entry goes with its journal.
- */
+/** Makes the tables that are missing, in one statement. The lock lets several processes start at once. Times are ms since the epoch, too large for INTEGER. */
 const SCHEMA = `DO $$ BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('tinylittleoffice'));
   CREATE TABLE IF NOT EXISTS links (id TEXT PRIMARY KEY, c TEXT NOT NULL, iv TEXT NOT NULL, exp BIGINT NOT NULL);
@@ -34,13 +28,13 @@ const SCHEMA = `DO $$ BEGIN
   CREATE TABLE IF NOT EXISTS entries (id TEXT NOT NULL REFERENCES journals ON DELETE CASCADE, seq BIGINT NOT NULL, kind TEXT NOT NULL, iv TEXT NOT NULL, c TEXT NOT NULL, PRIMARY KEY (id, seq));
 END $$`;
 
-/** The stores over `db`, its tables made. */
+/** The stores over `db`. Makes the tables first. */
 export async function postgres(db: Client): Promise<PgStore> {
   await db.query(SCHEMA);
   return new PgStore(db);
 }
 
-/** A row's BIGINTs as numbers: a client hands them back as strings, since one could pass 2^53; none here does. */
+/** A row's BIGINTs as numbers: clients return them as strings. None here passes 2^53. */
 const numbers = <T>(row: Record<string, unknown> | undefined, ...names: (keyof T & string)[]) => (row ? ({ ...row, ...Object.fromEntries(names.map((n) => [n, Number(row[n])])) } as T) : null);
 
 class PgStore implements LinkStore, JournalStore {
@@ -105,7 +99,7 @@ class PgStore implements LinkStore, JournalStore {
     await this.rows('UPDATE journals SET exp = $2 WHERE id = $1', id, exp);
   }
 
-  /** Both services' sweep: every link, card and journal past its time, and the counts of every day but today and yesterday. */
+  /** Deletes expired links, cards and journals, and the counts of every day but today and yesterday. */
   async sweep(now: number) {
     await this.rows(
       `WITH l AS (DELETE FROM links WHERE exp < $1), c AS (DELETE FROM cards WHERE exp < $1), b AS (DELETE FROM brakes WHERE day < $2 OR day > $2 + 1)
