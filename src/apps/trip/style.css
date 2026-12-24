@@ -154,6 +154,11 @@
     padding: 0 0.375em;
     white-space: nowrap;
   }
+  @media (max-width: 760px) {
+    .trip-count {
+      display: none;
+    }
+  }
   .trip-empty {
     padding: 1.5rem 0;
     text-align: center;

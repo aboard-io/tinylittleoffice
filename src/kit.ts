@@ -31,7 +31,8 @@
  * - the registry: `registerApp` (after the suite's apps; kit/core/apps.ts), `appOf`, and `setup`, `editorTag` and
  *   `mount` (kit/core/mount.ts); `host`, which an app asks where a document opens;
  * - commands (kit/core/commands.ts): declared (`command`, `commandsOf`, `register`, `registered`, `inScope`), run
- *   (`live`, `run`, `runKey`), drawn (`cmdTool`, `cmdBtn`, `cmdMenu`, `drawnIn`, `contextOf`, `labelOf`, `keysText`);
+ *   (`live`, `run`, `runKey`), drawn (`cmdBar`, a bar with its More ▾; `cmdTool`, `cmdBtn`, `cmdMenu`, `drawnIn`, `contextOf`, `labelOf`,
+ *   `keysText`);
  * - words (kit/core/i18n.ts): `t`, `addStrings` (an app's own Fluent source, to English and any other language),
  *   `language`, `setLanguage` and `onLanguage`; and `toast`, the one voice;
  * - what an editor draws with: the bar (`<to-bar>`, `btn`, `tool`, and `dateNav`, back, what is on view, on and
@@ -100,7 +101,7 @@ export { command, commandsOf, contextOf, drawnIn, inScope, keysText, labelOf, li
 export { addStrings, language, onLanguage, setLanguage, t } from './kit/core/i18n.ts';
 export { toast, type Action } from './kit/core/say.ts';
 export { ToToast } from './kit/ui/toast.ts';
-export { btn, cmdBtn, cmdMenu, cmdTool, dateNav, tool, ToBar, type BtnOpts, type DateNavOpts } from './kit/ui/bar.ts';
+export { btn, cmdBar, cmdBtn, cmdMenu, cmdTool, dateNav, tool, ToBar, type BtnOpts, type DateNavOpts } from './kit/ui/bar.ts';
 export { ToMenu, type MenuItem } from './kit/ui/menu.ts';
 export { ToInsert } from './kit/ui/insert.ts';
 export { ToDialog } from './kit/ui/dialog.ts';

@@ -22,9 +22,9 @@ import { repeat } from 'lit/directives/repeat.js';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { ArrowLeft, ArrowLeftRight, ArrowRight, ChevronDown, ChevronRight, GripVertical, ListOrdered, Minus, ZoomIn } from 'lucide';
 import { applyAll, family, fenceRef, isAtomic, isText, listNumbers, plainText, runLength, write, type Block, type Doc, type Op } from '../../doc/index.ts';
-import { cmdBtn, cmdTool, tool } from '../../kit/ui/bar.ts';
-import { drawnIn, labelOf, runKey } from '../../kit/core/commands.ts';
-import { BOLD, CODE, FOOTNOTE, HIGHLIGHT, ITALIC, LINK, STRIKE, UNDERLINE } from '../../kit/text/text-commands.ts';
+import { cmdBar, cmdMenu, tool } from '../../kit/ui/bar.ts';
+import { runKey } from '../../kit/core/commands.ts';
+import { FORMAT } from '../../kit/text/text-commands.ts';
 import type { Handoff } from '../../kit/core/app.ts';
 import COMMANDS from './commands.ts';
 import { appOf, handOff } from '../../kit/core/apps.ts';
@@ -902,22 +902,26 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     if (name) this.field?.exec('icon', name);
   }
 
-  /** The bar, drawn from the registry (commands.ts): the marks are the words', the row's <to-text> their context. */
+  /** The bar, drawn from the registry (commands.ts): the marks act on the chosen row's <to-text>. Connect is shown in the bar while it is on. */
   private renderBar() {
     const it = this.itemAt(this.sel);
-    const x = it && !it.doc ? this.field : null;
-    const own = (id: string) => COMMANDS.find((c) => c.id === `outline.${id}`)!;
-    const view = own('view');
-    return html`<to-bar class="ol-bar">
-      <to-insert .items=${drawnIn(COMMANDS, 'menu:insert', this)}></to-insert>
-      ${[BOLD, ITALIC, UNDERLINE, STRIKE, HIGHLIGHT, CODE, LINK].map((c) => cmdTool(c, x))}
-      ${cmdTool(own('icon'), this)}
-      ${cmdTool(FOOTNOTE, x)}
-      ${['indent', 'outdent', 'up', 'down', 'numbered', 'zoomout', 'zoomin', 'foldall', 'unfoldall'].map((id) => cmdTool(own(id), this))}
-      ${cmdBtn(own('connect'), this, { icon: this.connecting ? UI.close : undefined })}
-      <to-menu class="ol-view-as" .label=${labelOf(view, this)} .icon=${view.icon} caret .items=${drawnIn(COMMANDS, 'menu:view', this)}></to-menu>
-      ${this.undoTools()}
-    </to-bar>`;
+    return html`<to-bar class="ol-bar">${cmdBar(
+      [
+        [COMMANDS, this],
+        [FORMAT, it && !it.doc ? this.field : null],
+      ],
+      {
+        'outline.view': () =>
+          cmdMenu(
+            COMMANDS.find((c) => c.id === 'outline.view')!,
+            this,
+            COMMANDS,
+            '',
+            { words: true, caret: true },
+          ),
+      },
+      this.connecting ? 'outline.connect' : '',
+    )}${this.undoTools()}</to-bar>`;
   }
 
   /* ---------- the rows ---------- */

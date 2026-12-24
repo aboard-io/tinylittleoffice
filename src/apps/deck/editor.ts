@@ -30,9 +30,9 @@ import { pinchZoom } from '../../kit/ui/pinch.ts';
 import { ChevronDown, ChevronUp, GripVertical, StickyNote } from 'lucide';
 import { applyAll, parse, plainText, write, type Block, type Doc, type Op } from '../../doc/index.ts';
 import { lookup } from '../../kit/core/app.ts';
-import { cmdMenu, cmdTool, tool } from '../../kit/ui/bar.ts';
-import { coarse, drawnIn, runKey } from '../../kit/core/commands.ts';
-import { BOLD, CODE, FOOTNOTE, HIGHLIGHT, INDENT, ITALIC, LINK, OUTDENT, STRIKE, UNDERLINE } from '../../kit/text/text-commands.ts';
+import { cmdBar, tool } from '../../kit/ui/bar.ts';
+import { coarse, runKey } from '../../kit/core/commands.ts';
+import { FORMAT, INDENT, OUTDENT } from '../../kit/text/text-commands.ts';
 import COMMANDS, { EDIT, SHOW } from './commands.ts';
 import { docToHtml, linkToFence, pasteFrom, plainOf, pasted } from '../../kit/text/clipboard.ts';
 import { editFence, editTable, makeDoc, newTable } from '../../kit/ui/doc-dialog.ts';
@@ -764,7 +764,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
       void this.updateComplete.then(() => this.querySelector<HTMLElement>('.deck-show')?.focus({ preventScroll: true }));
     }
     // Out of the show, the focus comes back to the button that began it.
-    if (i < 0 && was >= 0) void this.updateComplete.then(() => this.querySelector<HTMLButtonElement>('button.deck-present')?.focus({ preventScroll: true }));
+    if (i < 0 && was >= 0) void this.updateComplete.then(() => this.querySelector<HTMLButtonElement>('button.cmd-deck-present')?.focus({ preventScroll: true }));
   }
   /** Present from the first slide: what a show link ("…?show", kit/core/route.ts) asks of the deck on arrival. */
   present(fromLink = false) {
@@ -1114,27 +1114,14 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const look = lookOf(st);
     const g = geometryOf(st.format);
     const s = this.slide;
-    const box = this.sel ? this.current : null;
-    const canIndent = this.field !== 'title' && box?.kind === 'ul';
     const size = pageSize(st);
-    const own = (id: string) => COMMANDS.find((c) => c.id === `deck.${id}`)!;
-    const x = this.current;
     return html`${
       this.readOnly
         ? nothing
-        : html`<to-bar class="deck-bar">
-            <to-insert .items=${drawnIn(COMMANDS, 'menu:insert', this)}></to-insert>
-            ${g ? cmdTool(own('sheets'), this, { cls: 'deck-present' }) : cmdTool(own('present'), this, { cls: 'deck-present' })}
-            ${[BOLD, ITALIC, UNDERLINE, STRIKE, HIGHLIGHT, CODE, LINK].map((c) => cmdTool(c, x))}
-            ${cmdTool(FOOTNOTE, x, { disabled: !x })}
-            ${cmdTool(own('icon'), this)}
-            ${cmdTool(OUTDENT, x, { disabled: !canIndent })} ${cmdTool(INDENT, x, { disabled: !canIndent })}
-            ${cmdMenu(own('layout'), this, COMMANDS, 'deck-layout')} ${cmdMenu(own('look'), this, COMMANDS, 'deck-look')}
-            ${g ? nothing : cmdMenu(own('transition'), this, COMMANDS, 'deck-transition')}
-            ${cmdMenu(own('format'), this, COMMANDS, 'deck-format')}
-            ${cmdTool(own('qr'), this)} ${cmdTool(own('up'), this)} ${cmdTool(own('down'), this)} ${cmdTool(own('delete'), this)}
-            ${this.undoTools()}
-          </to-bar>`
+        : html`<to-bar class="deck-bar">${cmdBar([
+            [COMMANDS, this],
+            [[...FORMAT, OUTDENT, INDENT], this.current],
+          ])}${this.undoTools()}</to-bar>`
     }
       ${
         this.sheets && g

@@ -8,7 +8,7 @@ import '../../../styles.css';
 import '../editor.ts';
 import type { ToCalEditor } from '../editor.ts';
 import type { ToText } from '../../../kit/text/text.ts';
-import { tick, until } from '../../../../test/browser/helpers.ts';
+import { tapBar, tick, until } from '../../../../test/browser/helpers.ts';
 import { remScale } from '../../../kit/ui/zoom.ts';
 
 const DOC = '---\nzone: Europe/London\ngreen: Sam\n---\n- 2027-03-01: Launch\n- 2027-03-01 to 2027-03-03: Offsite {color=green}\n- 2027-03-10 09:00-10:30: Retro {every=week times=3}\n';
@@ -49,8 +49,9 @@ async function type(el: ToCalEditor, s: string) {
   }
 }
 const button = (root: ParentNode, words: string) => [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === words || b.getAttribute('aria-label') === words)!;
-async function pick(el: ToCalEditor, opener: HTMLElement, label: string) {
-  opener.click();
+async function pick(el: ToCalEditor, opener: HTMLElement | string, label: string) {
+  if (typeof opener === 'string') await tapBar(el, opener);
+  else opener.click();
   await until(() => !!document.querySelector('[popover]:popover-open'));
   const items = [...document.querySelectorAll<HTMLElement>('[popover]:popover-open [role^=menuitem]')];
   const item = items.find((x) => x.textContent!.includes(label));
@@ -145,7 +146,7 @@ test('a tap on a day opens a new span in the dialog; Done writes it in date orde
 
 test('a drag across days is a span over them, in the colour new spans take', async () => {
   const { el, last } = await editor();
-  await pick(el, el.querySelector<HTMLElement>('to-menu.cal-ink > button')!, 'Purple');
+  await pick(el, 'cal.ink', 'Purple');
   const grid = el.querySelector('.cal-grid')!;
   const [x0, y0] = centre(cell(el, '2027-03-15'));
   const [x1, y1] = centre(cell(el, '2027-03-17'));
@@ -221,7 +222,7 @@ test('all day off gives the span a time, shown and written in the zone; Enter in
 
 test('the year at a glance: a day with something on it is tinted; a tap on a day opens its month, marked', async () => {
   const { el } = await editor();
-  await pick(el, el.querySelector<HTMLElement>('to-menu.cal-view > button')!, 'Year');
+  await pick(el, 'cal.view', 'Year');
   expect(el.querySelectorAll('.cal-mini')).toHaveLength(12);
   expect(el.querySelector('.to-datenav-label')!.textContent).toBe('2027');
   const has = [...el.querySelectorAll<HTMLButtonElement>('.cal-mini-days .d.has')].map((b) => b.getAttribute('aria-label'));
@@ -235,7 +236,7 @@ test('the year at a glance: a day with something on it is tinted; a tap on a day
 
 test('the schedule: the head says so; a bar dragged moves its task, its end (44px to hit, past the bar) makes it longer', async () => {
   const { el, last } = await editor(DOC);
-  await pick(el, el.querySelector<HTMLElement>('to-menu.cal-view > button')!, 'Schedule');
+  await pick(el, 'cal.view', 'Schedule');
   expect(last()).toBe(DOC.replace('green: Sam\n', 'green: Sam\nview: gantt\n'));
   const fresh = await editor(PLAN);
   const e2 = fresh.el;

@@ -329,7 +329,7 @@ test('a pageâ€™s commands given to mount with where bar are drawn in the editorâ
   // After the editor's own tools, before Undo and Redo.
   const stops = [...bar.querySelectorAll<HTMLElement>('button')].filter((b) => !b.closest('[popover]'));
   const at = (el: Element) => stops.findIndex((b) => b === el || el.contains(b));
-  expect(at(own)).toBeGreaterThan(at(bar.querySelector('.write-paper')!));
+  expect(at(own)).toBeGreaterThan(at(bar.querySelector('.to-more')!));
   expect(at(own)).toBeLessThan(at(bar.querySelector('.cmd-kit-undo')!));
   own.querySelector<HTMLButtonElement>('.cmd-host-changes')!.click();
   const menu = own.querySelector<HTMLElement & { items: { label: string; does(): void }[] }>('to-menu.cmd-host-share')!;
@@ -391,7 +391,7 @@ test('a calendar mounted read-only: no tools, an event clicked or entered is pic
   expect(editor.hasAttribute('readonly')).toBe(true);
   // Where you are is still moved through; nothing that makes or colours is drawn, and no undo.
   expect(editor.querySelector('to-bar .to-datenav')).not.toBeNull();
-  expect(editor.querySelectorAll('to-insert, .cal-view, .cal-ink, .cal-zone, .cmd-kit-undo, .cmd-kit-redo')).toHaveLength(0);
+  expect(editor.querySelectorAll('to-insert, .to-more, .cmd-cal-view, .cmd-kit-undo, .cmd-kit-redo')).toHaveLength(0);
   const chip = editor.querySelector<HTMLElement>('.cal-chip')!;
   chip.click();
   expect(picks).toStrictEqual([{ at: 0, date: day, time: '09:00' }]);

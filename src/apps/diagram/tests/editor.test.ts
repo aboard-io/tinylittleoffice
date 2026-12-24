@@ -102,7 +102,7 @@ const action = (el: HTMLElement, label: string) => [...ctx(el).querySelectorAll<
 test('the picture from the document: a thing per person, each a button with its words; the kind in the bar', async () => {
   const { el } = await editor(ORG);
   expect(things(el).map((g) => g.getAttribute('aria-label'))).toEqual(['Ada Diaz | Chief executive', 'Ben Okoro | Engineering', 'Eve Marsh | Design', 'design partner']);
-  expect(el.querySelector('.dg-kind > button')!.textContent).toContain('Org chart');
+  expect(el.querySelector('.cmd-diagram-kind > button')!.textContent).toContain('Org chart');
   expect(el.querySelector('.dg-hint')!.textContent).toContain('Shift+Enter for their role');
   expect(isOpen(el)).toBe(false);
   // No box for words apart from the picture: the words are typed on it.
@@ -242,12 +242,12 @@ test('a drag onto another thing puts it under that one; the kind menu changes th
   // The click after a drop is not a tap.
   await tap(el, b);
   expect(isOpen(el)).toBe(false);
-  el.querySelector<HTMLButtonElement>('.dg-kind > button')!.click();
+  el.querySelector<HTMLButtonElement>('.cmd-diagram-kind > button')!.click();
   await until(() => !!document.querySelector('[popover]:popover-open'));
   [...document.querySelectorAll<HTMLElement>('[popover]:popover-open [role^=menuitem]')].find((x) => x.textContent!.includes('Org chart'))!.click();
   await settle(el);
   expect(last()).toMatch(/^---\nkind: org\n---\n/);
-  expect(el.querySelector('.dg-kind > button')!.textContent).toContain('Org chart');
+  expect(el.querySelector('.cmd-diagram-kind > button')!.textContent).toContain('Org chart');
 });
 
 test('a tap in a lane adds a step to it, its name already written', async () => {

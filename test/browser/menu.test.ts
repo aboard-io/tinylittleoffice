@@ -369,3 +369,57 @@ test('a buttonless menu draws no button of its own: openAt opens it beside what 
   expect(chosen).toStrictEqual(['rename']);
   expect(document.activeElement).toBe(item);
 });
+
+test('an item with items of its own is a menu within the menu: its items take the menu’s place under a row back, and the menu closes from there; in Hebrew the arrows are the other way round', async () => {
+  const chosen: string[] = [];
+  document.body.innerHTML = '<div id="box"></div>';
+  const items = [
+    { label: 'Bold', checked: true, does: () => chosen.push('bold') },
+    {
+      label: 'Look',
+      items: [
+        { label: 'Sans', does: () => chosen.push('sans') },
+        { label: 'Book', does: () => chosen.push('book') },
+      ],
+      does: () => chosen.push('look itself'),
+    },
+  ];
+  render(html`<to-menu label="More" .items=${items}></to-menu>`, document.querySelector('#box')!);
+  const el = document.querySelector<ToMenu>('to-menu')!;
+  await el.updateComplete;
+  const labels = () => [...el.querySelectorAll('.to-menu-item .to-menu-words')].map((x) => x.textContent!.trim());
+  for (const [dir, into, back] of [
+    ['ltr', '{ArrowRight}', '{ArrowLeft}'],
+    ['rtl', '{ArrowLeft}', '{ArrowRight}'],
+  ]) {
+    document.documentElement.dir = dir;
+    try {
+      await openByKey(el);
+      await until(() => named() === 'Bold');
+      // Bold has no submenu.
+      await userEvent.keyboard(into);
+      expect(labels()).toEqual(['Bold', 'Look']);
+      await userEvent.keyboard('{ArrowDown}' + into);
+      await until(() => named() === 'Sans');
+      expect(labels()).toEqual(['More', 'Sans', 'Book']);
+      expect(el.querySelector('[role=menu]')!.getAttribute('aria-label')).toBe('Look');
+      await userEvent.keyboard(back);
+      await until(() => named() === 'Look');
+      // Enter opens it too, and the first row goes back.
+      await userEvent.keyboard('{Enter}');
+      await until(() => named() === 'Sans');
+      await userEvent.keyboard('{ArrowUp}{Enter}');
+      await until(() => named() === 'Look');
+      await userEvent.keyboard('{Enter}');
+      await until(() => named() === 'Sans');
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+      await until(() => chosen.at(-1) === 'book');
+      expect(document.activeElement).toBe(el.button);
+      // It closes back to its first level.
+      await until(() => labels().length === 2);
+    } finally {
+      document.documentElement.dir = '';
+    }
+  }
+  expect(chosen).toEqual(['book', 'book']);
+});

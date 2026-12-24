@@ -28,8 +28,8 @@
 import { html, nothing, svg, type PropertyDeclarations } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { apply, applyAll, family, normalRuns, parse, runLength, sliceRuns, write, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
-import { cmdMenu, cmdTool } from '../../kit/ui/bar.ts';
-import { contextOf, drawnIn, runKey } from '../../kit/core/commands.ts';
+import { cmdBar, cmdMenu } from '../../kit/ui/bar.ts';
+import { contextOf, runKey } from '../../kit/core/commands.ts';
 import COMMANDS, { PICTURE, WORDS } from './commands.ts';
 import { GENERATOR, docToHtml, pasteFrom, clipOfItems, pasted } from '../../kit/text/clipboard.ts';
 import { type ContextEntry, type ToContext } from '../../kit/ui/context.ts';
@@ -51,7 +51,6 @@ import {
   edgesOf,
   follow,
   isListed,
-  joins,
   kindOf,
   lineOf,
   linesOf,
@@ -1185,14 +1184,9 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     return html`${
       this.readOnly
         ? nothing
-        : html`<to-bar class="dg-bar">
-            ${cmdMenu(own('kind'), this, COMMANDS, 'dg-kind', { words: true, caret: true, icon: KIND_ICON[kind] })}
-            <to-insert .items=${drawnIn(COMMANDS, 'menu:insert', this)}></to-insert>
-            ${joins(kind) ? cmdTool(own('join'), this) : nothing}
-            ${cmdTool(own('cards'), this, { cls: 'dg-cards', keep: false })}
-            ${cmdTool(own('zoomout'), this, { keep: false })} ${cmdTool(own('zoomin'), this, { keep: false })}
-            ${this.undoTools()}
-          </to-bar>`
+        : html`<to-bar class="dg-bar">${cmdBar([[COMMANDS, this]], {
+            'diagram.kind': () => cmdMenu(own('kind'), this, COMMANDS, '', { words: true, caret: true, icon: KIND_ICON[kind] }),
+          })}${this.undoTools()}</to-bar>`
     }
       ${this.readOnly ? nothing : html`<p class="dg-hint to-hint" aria-live="polite">${hint}</p>`}
       <div class="dg-wrap ${this.joining !== null ? 'joining' : ''}" data-spatial tabindex="-1" @click=${this.onClick} @keydown=${this.onKey} @wheel=${this.onWheel} @scroll=${this.onScroll}>

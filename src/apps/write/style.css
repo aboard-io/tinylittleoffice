@@ -168,30 +168,30 @@
     line-height: 1.02;
   }
 
-  /* The Look menu: each sample drawn in its look's type, by its place in the menu (look.ts's order). */
-  .write-look .to-menu-item:nth-of-type(1) .to-menu-words {
+  /* The Look menu: each item is set in its look's type. */
+  .cmd-write-look-sans .to-menu-words {
     font-family: var(--to-font);
   }
-  .write-look .to-menu-item:nth-of-type(2) .to-menu-words {
+  .cmd-write-look-serif .to-menu-words {
     font-family: var(--to-font-serif);
   }
-  .write-look .to-menu-item:nth-of-type(3) .to-menu-words {
+  .cmd-write-look-mono .to-menu-words {
     font-family: var(--to-font-mono);
   }
-  .write-look .to-menu-item:nth-of-type(4) .to-menu-words > span {
+  .cmd-write-look-mixed .to-menu-words > span {
     font-family: var(--to-font-serif);
   }
-  .write-look .to-menu-item:nth-of-type(5) .to-menu-words small {
+  .cmd-write-look-inverse .to-menu-words small {
     font-family: var(--to-font-serif);
   }
-  .write-look .to-menu-item:nth-of-type(6) .to-menu-words {
+  .cmd-write-look-book .to-menu-words {
     font-family: var(--to-font-serif);
   }
-  .write-look .to-menu-item:nth-of-type(6) .to-menu-words > span {
+  .cmd-write-look-book .to-menu-words > span {
     font-variant: small-caps;
     letter-spacing: 0.04em;
   }
-  .write-look .to-menu-item:nth-of-type(7) .to-menu-words > span {
+  .cmd-write-look-news .to-menu-words > span {
     font-family: 'Bodoni 72', Didot, 'Times New Roman', Times, serif;
     font-weight: 600;
   }

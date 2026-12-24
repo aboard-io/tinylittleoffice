@@ -12,7 +12,7 @@ import '../editor.ts';
 import type { ToWriteEditor } from '../editor.ts';
 import { templates } from '../templates.ts';
 import { isWords } from '../../../kit/text/textops.ts';
-import { mount, tick, until } from '../../../../test/browser/helpers.ts';
+import { inBar, mount, onInBar, tapBar, tick, until } from '../../../../test/browser/helpers.ts';
 import { remScale } from '../../../kit/ui/zoom.ts';
 import { host } from '../../../kit/core/host.ts';
 import { picker } from '../../../kit/draw/image-picture.ts';
@@ -51,8 +51,9 @@ async function typeCell(el: ToWriteEditor, inp: HTMLInputElement, value: string)
   await tick();
 }
 /** Open a menu from a button and pick the item with these words. */
-async function pick(el: ToWriteEditor, opener: HTMLElement, words: string) {
-  opener.click();
+async function pick(el: ToWriteEditor, opener: HTMLElement | string, words: string) {
+  if (typeof opener === 'string') await tapBar(el, opener);
+  else opener.click();
   await until(() => !!document.querySelector('[popover]:popover-open'));
   const items = [...document.querySelectorAll<HTMLElement>('[popover]:popover-open [role^=menuitem]')];
   const item = items.find((x) => x.textContent!.includes(words));
@@ -69,21 +70,21 @@ test('typing is the document; the bar makes the block a title and marks the word
   el.text.sel = { anchor: { block: 0, offset: 0 }, focus: { block: 0, offset: 0 } };
   await type(el, 'Hello there');
   expect(last()).toBe('Hello there\n');
-  button(el, 'Title').click();
+  await tapBar(el, 'write.title');
   await until(() => last() === '# Hello there {.title}\n');
   await until(() => el.querySelector('.write-page .tx h1.title')?.textContent === 'Hello there');
-  await until(() => button(el, 'Title').getAttribute('aria-pressed') === 'true');
+  await until(() => onInBar(el, 'write.title'));
   el.text.sel = { anchor: { block: 0, offset: 0 }, focus: { block: 0, offset: 5 } };
   await tick();
-  button(el, 'Bold').click();
+  await tapBar(el, 'text.bold');
   await until(() => last() === '# **Hello** there {.title}\n');
   // Code from the bar, after Highlight, and again to take it off.
   el.text.sel = { anchor: { block: 0, offset: 6 }, focus: { block: 0, offset: 11 } };
   await tick();
-  button(el.querySelector('.write-bar')!, 'Code').click();
+  await tapBar(el, 'text.code');
   await until(() => last() === '# **Hello** `there` {.title}\n');
   await until(() => el.querySelector('.write-page .tx h1.title code')?.textContent === 'there');
-  button(el.querySelector('.write-bar')!, 'Code').click();
+  await tapBar(el, 'text.code');
   await until(() => last() === '# **Hello** there {.title}\n');
   expect(el.querySelector('.write-foot')!.textContent).toContain('2 words');
   // The title the shell sets is a head op in the history, undone like any other.
@@ -99,27 +100,26 @@ const notes = (el: ToWriteEditor) => [...el.querySelectorAll<HTMLElement>('.writ
 
 test('Indent on a plain paragraph makes it a quote, as "> " does, and Outdent makes it a paragraph again (Paul, 2026-10-19: it was greyed out)', async () => {
   const { el, last } = await editor('One thing.\n\nAnother.\n\n# Head\n');
-  const bar = el.querySelector('.write-bar')!;
   // The words chosen, and the bar told, as a tap tells it.
   const choose = (el: ToWriteEditor, sel: NonNullable<ToWriteEditor['text']['sel']>) => ((el.text.sel = sel), el.text.dispatchEvent(new CustomEvent('text-select', { detail: sel, bubbles: true })));
   el.text.focus();
   choose(el, { anchor: { block: 0, offset: 2 }, focus: { block: 0, offset: 2 } });
-  await until(() => !button(bar, 'Indent').disabled);
-  expect(button(bar, 'Outdent').disabled).toBe(true);
-  button(bar, 'Indent').click();
+  await until(() => !inBar(el, 'text.indent')!.disabled);
+  expect(inBar(el, 'text.outdent')!.disabled).toBe(true);
+  await tapBar(el, 'text.indent');
   await until(() => last() === '> One thing.\n\nAnother.\n\n# Head\n');
   await until(() => el.querySelector('.write-page .tx blockquote')?.textContent === 'One thing.');
-  await until(() => !button(bar, 'Outdent').disabled);
-  button(bar, 'Outdent').click();
+  await until(() => !inBar(el, 'text.outdent')!.disabled);
+  await tapBar(el, 'text.outdent');
   await until(() => last() === 'One thing.\n\nAnother.\n\n# Head\n');
   // A section: every paragraph chosen is quoted together.
   choose(el, { anchor: { block: 0, offset: 0 }, focus: { block: 1, offset: 3 } });
-  await until(() => !button(bar, 'Indent').disabled);
-  button(bar, 'Indent').click();
+  await until(() => !inBar(el, 'text.indent')!.disabled);
+  await tapBar(el, 'text.indent');
   await until(() => last() === '> One thing.\n\n> Another.\n\n# Head\n');
   // A heading is not a paragraph: nothing to indent.
   choose(el, { anchor: { block: 2, offset: 1 }, focus: { block: 2, offset: 1 } });
-  await until(() => button(bar, 'Indent').disabled);
+  await until(() => inBar(el, 'text.indent')!.disabled);
   expect(last()).toContain('# Head\n');
 });
 
@@ -128,7 +128,7 @@ test('a footnote from the bar: its mark in the words and the caret in its note a
   el.text.focus();
   el.text.sel = { anchor: { block: 0, offset: 10 }, focus: { block: 0, offset: 10 } };
   await tick();
-  button(el, 'Footnote').click();
+  await tapBar(el, 'text.footnote');
   await until(() => !!el.querySelector('.write-page .write-text .tx .fn'));
   expect(document.querySelector('to-note-pop, .to-note-pop')).toBeNull();
   // The new note is at the foot, empty, with the caret in it.
@@ -320,7 +320,7 @@ test("a link alone on a line is words with a link, never a card; a tap on a task
   const r = li.getBoundingClientRect();
   li.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + 4, clientY: r.top + 8 }));
   await until(() => last() === '[The film](https://www.youtube.com/watch?v=dQw4w9WgXcQ)\n\n- [x] walk the dog\n');
-  await pick(el, el.querySelector<HTMLElement>('to-menu.write-paper button')!, 'A4');
+  await pick(el, 'write.paper', 'A4');
   await until(() => (last() ?? '').startsWith('---\npaper: a4\n---\n'));
   expect(el.querySelector('.write-page')!.getAttribute('data-paper')).toBe('a4');
 });
@@ -765,10 +765,10 @@ test('§7 Align is a keep menu: chosen by a pointer, the words keep the focus; t
   el.text.focus();
   el.text.sel = { anchor: { block: 0, offset: 2 }, focus: { block: 0, offset: 2 } };
   await tick();
-  const align = el.querySelector<HTMLElement>('to-menu.write-align')!;
-  const btn = align.querySelector<HTMLButtonElement>(':scope > button')!;
-  expect(btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).toBe(false);
-  btn.click();
+  // Opening More ▾ with a pointer, then Align in it, leaves the focus in the words.
+  const more = el.querySelector<HTMLButtonElement>('to-bar .to-more > button')!;
+  expect(more.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).toBe(false);
+  await tapBar(el, 'write.align');
   await until(() => !!document.querySelector('[popover]:popover-open'));
   expect(el.text.hasFocus()).toBe(true);
   const centre = [...document.querySelectorAll<HTMLElement>('[popover]:popover-open [role^=menuitem]')].find((x) => x.textContent!.includes('Center'))!;
@@ -922,9 +922,9 @@ test('Mod+Shift+L, E, R and J align the block in hand left, centred, right and j
     expect(key(el.text.tx, k, { metaKey: true, shiftKey: true }).defaultPrevented).toBe(true);
   }
   // The menu writes the keys beside each alignment.
-  el.querySelector<HTMLElement>('to-menu.write-align button')!.click();
+  await tapBar(el, 'write.align');
   await until(() => !!document.querySelector('[popover]:popover-open'));
-  const items = [...document.querySelectorAll<HTMLElement>('[popover]:popover-open [role^=menuitem]')];
+  const items = [...document.querySelectorAll<HTMLElement>('[popover]:popover-open [role=menuitemcheckbox]')];
   expect(items.map((x) => x.querySelector('kbd')?.textContent?.replace(/^Ctrl\+|^⌘/, ''))).toEqual(
     ['Shift+L', 'Shift+E', 'Shift+R', 'Shift+J'].map((x) => (navigator.platform.startsWith('Mac') ? x.replace('Shift+', '⇧') : x)),
   );
@@ -1001,10 +1001,9 @@ test('a document in the text: its bar is Edit then Open in a new tab; Edit opens
 
 test('the Look menu: each look a sample in its own type, the chosen one checked; a pick is the head field, Sans takes it away, and the page wears it', async () => {
   const { el, last } = await editor('# A title {.title}\n\nOne.\n\nTwo.\n');
-  const opener = el.querySelector<HTMLElement>('to-menu.write-look button')!;
-  expect(opener.getAttribute('aria-label')).toBe('Look: Sans');
+  expect(inBar(el, 'write.look')!.textContent!.trim()).toBe('Look: Sans');
   expect(el.querySelector('.write-page')!.getAttribute('data-look')).toBe('sans');
-  await pick(el, opener, 'Book');
+  await pick(el, 'write.look', 'Book');
   await until(() => last() === '---\nlook: book\n---\n# A title {.title}\n\nOne.\n\nTwo.\n');
   const page = el.querySelector<HTMLElement>('.write-page')!;
   expect(page.getAttribute('data-look')).toBe('book');
@@ -1013,15 +1012,14 @@ test('the Look menu: each look a sample in its own type, the chosen one checked;
   expect(getComputedStyle(second).textAlign).toBe('justify');
   expect(getComputedStyle(page.querySelector('.tx h1')!).fontFamily).toMatch(/^"IBM Plex Serif", Charter/);
   // The menu again: the samples are drawn in their looks' type, Book is the one checked.
-  opener.click();
-  await until(() => !!document.querySelector('[popover]:popover-open'));
+  await tapBar(el, 'write.look');
   const items = [...document.querySelectorAll<HTMLElement>('[popover]:popover-open [role=menuitemcheckbox]')];
   expect(items.map((x) => x.querySelector('.to-menu-words > span')!.textContent)).toEqual(['Sans', 'Serif', 'Typewriter', 'Serif and sans', 'Sans and serif', 'Book', 'Newspaper']);
   expect(items.find((x) => x.getAttribute('aria-checked') === 'true')!.textContent).toContain('Book');
   expect(getComputedStyle(items[2].querySelector('.to-menu-words')!).fontFamily).toMatch(/mono|Menlo|Consolas/i);
   items[6].click();
   await until(() => (last() ?? '').startsWith('---\nlook: news\n---\n'));
-  await pick(el, opener, 'Sans');
+  await pick(el, 'write.look', 'Sans');
   await until(() => last() === '# A title {.title}\n\nOne.\n\nTwo.\n');
   expect(el.querySelector('.write-page')!.getAttribute('data-look')).toBe('sans');
 });

@@ -324,11 +324,11 @@ test('the link is written fifteen seconds after the typing stops, once; at once 
 // 2026-10-18: "I switch to swimlanes. It works. I reload the URL, it's back to family tree").
 test('a diagram’s kind chosen is in the link at once, with no pause and no read', async () => {
   const shell = await mount(`#/v2/diagram/${encodeDoc('---\nkind: family\n---\n- Ada + Charles\n  - Byron\n')}`);
-  await until(() => !!shell.querySelector('to-diagram-editor .dg-kind > button'));
+  await until(() => !!shell.querySelector('to-diagram-editor .cmd-diagram-kind > button'));
   const written = vi.spyOn(history, 'replaceState');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
-    shell.querySelector<HTMLButtonElement>('to-diagram-editor .dg-kind > button')!.click();
+    shell.querySelector<HTMLButtonElement>('to-diagram-editor .cmd-diagram-kind > button')!.click();
     vi.useRealTimers();
     await until(() => !!document.querySelector('[popover]:popover-open [role^=menuitem]'));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

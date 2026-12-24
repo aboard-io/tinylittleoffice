@@ -646,6 +646,14 @@ bar-undo = 元に戻す
 bar-redo = やり直し
 # en: 24345a14377fd821d3932f4e82f6431640955b0b
 common-today = 今日
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+common-more = その他
+# en: 05058e0b630498611ebc41894f7b1670dcd5870e
+common-paragraph = 段落
+# en: e214b8a29923056887b7edf6635d90dcbb2abe88
+common-document = ドキュメント
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+common-view = 表示
 
 ## the editor (<to-text>): chips, cards and the bubbles
 
@@ -717,14 +725,10 @@ write-document-lowercase = ドキュメント
 common-words = 文章
 # en: 703864836e29b00a7c7490f714fd2d18474de840
 write-words-on-page-headings-lists = 見出し、リスト、リンク、注を使った文章。計算できる表も入れられ、レターサイズまたはA4で印刷できます。
-# en: e214b8a29923056887b7edf6635d90dcbb2abe88
-write-document = ドキュメント
 # en: c8e96421471b1b78515795f2327d6cc3b45fd88d
 write-here = 書き始めましょう…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = 小見出し
-# en: 05058e0b630498611ebc41894f7b1670dcd5870e
-write-paragraph = 段落
 # en: b4d812c8bee8056808c14f1b31b6765342c8437e
 common-bring-out = 字下げ解除
 # en: aacf42132cce6cf5c1608a5d27f90fcbf93ae851
@@ -1494,8 +1498,6 @@ draw-pink = ピンク
 draw-clear = 透明
 # en: b1985e387405e4d4afb40d5dac9b2656f5d6f770
 draw-shapes = 図形
-# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
-draw-more = その他
 # en: 34f9968677e8b728f4405bf338fba32c66bd2a77
 draw-icon = アイコン…
 # en: 64dd60fe1a049fe6db3eb1369dec2e42bf428e21
@@ -1528,8 +1530,6 @@ draw-place-icon = アイコンを置く
 common-zoom-in = 拡大
 # en: a4ae4b24a1f5369c2bff61abdbc221170e4b27d8
 common-zoom-out = 縮小
-# en: e30eff925100b7c3e119ed678e39009e962455b0
-draw-alt = ALT
 # en: f978200b112084eef0c088e1d0075ad2fbca39cf
 draw-alt-text = 代替テキスト
 # en: 5cb1c64554b7e1dc72e12360f2d04f33dc206b1d
@@ -2539,8 +2539,6 @@ cal-time-zone = タイムゾーン
 cal-times-in-zone = { $zone }の時刻
 # en: 650642b1d6b4b1ecc4ad7d38bbdf110d582c4baf
 cal-times-or-on = 回、または終了日
-# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
-cal-view = 表示
 # en: 97211a8888128314d9ca34d1005f08cb83ed5d9c
 cal-what = 内容
 # en: 879e32326c5217968ac8e3a14e4a8a5214957264

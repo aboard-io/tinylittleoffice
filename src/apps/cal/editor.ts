@@ -21,15 +21,15 @@
 import { html, nothing, svg, type PropertyDeclarations } from 'lit';
 import { CalendarDays, ChartGantt, Check, CopyPlus, GripVertical, Grid3x3, Repeat as RepeatIcon } from 'lucide';
 import { applyAll, dayToYmd, family, parse, placeFamily, runLength, write, ymdString, ymdToDay, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
-import { btn, cmdBtn, cmdMenu, dateNav } from '../../kit/ui/bar.ts';
-import { drawnIn, labelOf, run, runKey } from '../../kit/core/commands.ts';
+import { btn, cmdBar, cmdMenu, cmdTool, dateNav } from '../../kit/ui/bar.ts';
+import { drawnIn, labelOf, phone, run, runKey } from '../../kit/core/commands.ts';
 import COMMANDS, { AT } from './commands.ts';
 import { clipText, docToHtml, GENERATOR, htmlToBlocks, pasted } from '../../kit/text/clipboard.ts';
 import type { ContextEntry } from '../../kit/ui/context.ts';
 import type { ToDialog } from '../../kit/ui/dialog.ts';
 import { DocElement, firstAt, type Entry, type Picked } from '../../kit/core/element.ts';
 import { Rows, type Clip, type DropHow, type RowItem, type RowRange, type RowSpan } from '../../kit/text/rows.ts';
-import { icon, UI, type IconNode } from '../../kit/draw/icons.ts';
+import { icon, UI } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { dateWords } from '../../kit/core/dates.ts';
 import { caret } from '../../kit/text/textops.ts';
@@ -98,8 +98,6 @@ interface Editing {
 }
 
 const ROW = 44;
-/** A colour as an icon: a filled dot, for the bar's button. */
-const dot = (hex: string) => [['circle', { cx: 12, cy: 12, r: 8, fill: hex, stroke: hex }]] as IconNode;
 const HEAD = 44;
 
 /** Keep a pointer's moves coming here; a pointer the browser no longer knows (lifted already) is let go. */
@@ -892,7 +890,8 @@ export class ToCalEditor extends DocElement<CalView> {
     if (this.mode !== 'year') this.picked = -1;
     this.showDay(this.todayDay());
   }
-  private nav() {
+  /** Previous, the month's name and next. In the bar it includes Today. On a phone it is drawn above the days, without Today. */
+  private nav(today: boolean) {
     const own = (id: string) => COMMANDS.find((c) => c.id === `cal.${id}`)!;
     const p = this.view.gantt ? dayToYmd(this.ganttFrom() + this.scrolled) : this.shown;
     const label = this.view.gantt || this.mode !== 'year' ? this.monthName(p.y, p.m) : String(this.shown.y);
@@ -902,7 +901,7 @@ export class ToCalEditor extends DocElement<CalView> {
       next: labelOf(own('next'), this),
       onPrev: () => run(own('prev'), this),
       onNext: () => run(own('next'), this),
-      onToday: () => run(own('today'), this),
+      onToday: today ? () => run(own('today'), this) : undefined,
     });
   }
   private monthName(y: number, m: number) {
@@ -920,22 +919,25 @@ export class ToCalEditor extends DocElement<CalView> {
   render() {
     const v = this.view;
     const docZone = v.zone;
-    const ink = CAL_COLORS[this.ink];
     const own = (id: string) => COMMANDS.find((c) => c.id === `cal.${id}`)!;
     // Read-only, where you are is still moved through (back, on, Today), and nothing else of its own is drawn: a page's
     // own commands join it (kit/core/element.ts ownTools), so a page holding it has one bar.
     return html`<to-bar class="cal-bar">
-        ${this.nav()}
         ${
           this.readOnly
-            ? this.ownTools()
-            : html`${cmdMenu(own('view'), this, COMMANDS, 'cal-view', { icon: v.gantt ? ChartGantt : this.mode === 'year' ? Grid3x3 : CalendarDays })}
-                <to-insert .items=${drawnIn(COMMANDS, 'menu:insert', this)}></to-insert>
-                ${cmdMenu(own('ink'), this, COMMANDS, 'cal-ink', { icon: dot(ink.hex) })}
-                ${cmdBtn(own('zone'), this, { cls: 'cal-zone', keep: false })}
-                ${this.undoTools()}`
+            ? [this.nav(true), this.ownTools()]
+            : [
+                cmdBar([[COMMANDS, this]], {
+                  'cal.prev': () => (phone() ? nothing : this.nav(true)),
+                  'cal.next': () => nothing,
+                  'cal.today': () => (phone() ? cmdTool(own('today'), this) : nothing),
+                  'cal.view': () => cmdMenu(own('view'), this, COMMANDS, '', { icon: v.gantt ? ChartGantt : this.mode === 'year' ? Grid3x3 : CalendarDays }),
+                }),
+                this.undoTools(),
+              ]
         }
       </to-bar>
+      ${!this.readOnly && phone() ? this.nav(false) : nothing}
       ${v.gantt ? this.renderGantt() : this.mode === 'year' ? this.renderYear() : this.renderMonth()}
       ${this.rows.renderContext()}
       ${this.renderDialog()}

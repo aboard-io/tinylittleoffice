@@ -8,9 +8,9 @@ import '../../src/styles.css';
 import '../../src/apps/trip/editor.ts';
 import type { ToTripEditor } from '../../src/apps/trip/editor.ts';
 import { COUNTRIES } from '../../src/apps/trip/countries.ts';
-import { language, setLanguage, t } from '../../src/kit/core/i18n.ts';
+import { language, setLanguage } from '../../src/kit/core/i18n.ts';
 import { cdp, page } from 'vitest/browser';
-import { mount, openDrawerDoc, tick, until, settled } from './helpers.ts';
+import { mount, openDrawerDoc, tapBar, tick, until, settled } from './helpers.ts';
 import { LINK } from '../../src/kit/core/route.ts';
 
 type MapLike = {
@@ -61,7 +61,7 @@ const near = (el: ToTripEditor, code: string) => {
   const c = mapOf(el).getCenter();
   return Math.abs(c.lat - COUNTRIES[code][0]) < 1 && Math.abs(c.lng - COUNTRIES[code][1]) < 1 && mapOf(el).getZoom() === COUNTRIES[code][2] - 1;
 };
-const locate = (el: ToTripEditor) => el.querySelector<HTMLButtonElement>(`to-bar button[aria-label="${t('trip-where-i-am')}"]`)!;
+const locate = (el: ToTripEditor) => tapBar(el, 'trip.locate');
 
 afterEach(async () => {
   delete (navigator as { languages?: unknown }).languages;
@@ -108,18 +108,18 @@ test('Where I am centers the map on the device at a city’s zoom; refused, the 
   const el = await editor();
   expect(near(el, 'CA')).toBe(true);
   expect(asks).toHaveLength(0);
-  locate(el).click();
+  await locate(el);
   await until(() => Math.abs(mapOf(el).getCenter().lat - 45.5019) < 0.01);
   expect(mapOf(el).getZoom()).toBe(11);
   expect(asks).toHaveLength(1);
   expect(asks[0].timeout).toBe(5000);
   fakeGeo('refuse');
-  locate(el).click();
+  await locate(el);
   await until(() => near(el, 'CA'));
   // No geolocation at all: the country too.
   Object.defineProperty(navigator, 'geolocation', { value: undefined, configurable: true });
   mapOf(el).jumpTo({ center: [0, 0], zoom: 3 });
-  locate(el).click();
+  await locate(el);
   await until(() => near(el, 'CA'));
 });
 

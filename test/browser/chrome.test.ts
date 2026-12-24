@@ -360,8 +360,8 @@ test('the Outliner’s row dragged to the column’s edge scrolls the column', a
 test('presenting a deck covers the chrome: the header, the burger and the bar are under the show', async () => {
   await page.viewport(390, 844);
   const shell = await mount(`#/v2/deck/${encodeDoc('# One\n\n---\n\n# Two\n')}`);
-  await until(() => !!shell.querySelector('to-deck-editor button.deck-present'));
-  shell.querySelector<HTMLButtonElement>('to-deck-editor button.deck-present')!.click();
+  await until(() => !!shell.querySelector('to-deck-editor button.cmd-deck-present'));
+  shell.querySelector<HTMLButtonElement>('to-deck-editor button.cmd-deck-present')!.click();
   await until(() => !!shell.querySelector('.deck-show'));
   await tick(50);
   const show = shell.querySelector<HTMLElement>('.deck-show')!;

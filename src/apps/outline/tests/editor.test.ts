@@ -10,7 +10,7 @@ import '../editor.ts';
 import type { ToOutlineEditor } from '../editor.ts';
 import type { ToText } from '../../../kit/text/text.ts';
 import { caret } from '../../../kit/text/textops.ts';
-import { until, tick } from '../../../../test/browser/helpers.ts';
+import { inBar, onInBar, tapBar, tick, until } from '../../../../test/browser/helpers.ts';
 import { decodeDoc, encodeDoc } from '../../../kit/core/codec.ts';
 import { write, type Doc } from '../../../doc/index.ts';
 import { remScale } from '../../../kit/ui/zoom.ts';
@@ -34,7 +34,6 @@ async function editor(value = ''): Promise<{ el: ToOutlineEditor; last: () => st
 const row = (el: HTMLElement, at: number) => el.querySelector<HTMLElement>(`.ol-row[data-at="${at}"]`)!;
 const textOf = (el: HTMLElement, at: number) => row(el, at).querySelector<ToText>('to-text')!;
 const button = (el: HTMLElement, label: string) => el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-const byWords = (el: HTMLElement, words: string) => [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === words)!;
 const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.ol-row')].map((r) => Number(r.dataset.at));
 const input = (tx: ToText, inputType: string, data: string | null = null) => tx.tx.dispatchEvent(new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true }));
 /** The caret put in a row's words (at the end), as a tap does. */
@@ -56,8 +55,9 @@ async function keyOn(el: ToOutlineEditor, at: number, key: string, more: Keyboar
   await el.updateComplete;
   await tick();
 }
-async function pick(el: ToOutlineEditor, opener: HTMLElement, words: string) {
-  opener.click();
+async function pick(el: ToOutlineEditor, opener: HTMLElement | string, words: string) {
+  if (typeof opener === 'string') await tapBar(el, opener);
+  else opener.click();
   await until(() => !!document.querySelector('[popover]:popover-open'));
   const items = [...document.querySelectorAll<HTMLElement>('[popover]:popover-open [role^=menuitem]')];
   const item = items.find((x) => x.textContent!.trim().startsWith(words));
@@ -136,7 +136,7 @@ test('the bar arranges the chosen row: Indent, Move up, Bring out take the famil
   button(el, 'Indent').click();
   await el.updateComplete;
   expect(last()).toBe('- Launch\n  - Product\n    - Pricing\n    - Marketing\n');
-  button(el, 'Move up').click();
+  await tapBar(el, 'outline.up');
   await el.updateComplete;
   await tick();
   expect(last()).toBe('- Launch\n  - Product\n    - Marketing\n    - Pricing\n');
@@ -217,7 +217,7 @@ test('the bullet opens the kinds of line, each named for the items it joins; the
 test('Connect greys the outline until the other end is tapped; the join is turned, named, follows a renamed item and is taken away', async () => {
   const { el, last } = await editor(TREE);
   await choose(el, 2);
-  byWords(el, 'Connect').click();
+  await tapBar(el, 'outline.connect');
   await el.updateComplete;
   expect(el.querySelector('.ol')!.classList.contains('connecting')).toBe(true);
   expect(row(el, 2).classList.contains('source')).toBe(true);
@@ -251,7 +251,7 @@ test('Connect greys the outline until the other end is tapped; the join is turne
   expect(el.querySelector('.ol-links')).toBeNull();
   el.sel = -1;
   await el.updateComplete;
-  byWords(el, 'Connect').click();
+  await tapBar(el, 'outline.connect');
   await el.updateComplete;
   expect(el.querySelector('.ol-hint')!.textContent).toBe('Tap the item to connect from.');
   button(row(el, 0), 'Connect from “Launch”').click();
@@ -278,10 +278,10 @@ test('folding hides the family and counts it; Fold all and Unfold all; the zoom 
   await el.updateComplete;
   expect(rows(el)).toEqual([0, 1, 2, 3]);
   expect(changes.at(-1)).toBe(TREE);
-  button(el, 'Collapse all').click();
+  await tapBar(el, 'outline.foldall');
   await el.updateComplete;
   expect(rows(el)).toEqual([0]);
-  button(el, 'Expand all').click();
+  await tapBar(el, 'outline.unfoldall');
   await el.updateComplete;
   expect(rows(el)).toEqual([0, 1, 2, 3]);
   // Mod+Alt+Up folds the row the caret is in; Mod+Alt+Down unfolds it. Alt+Left/Right are the Mac's word jumps: left alone.
@@ -295,7 +295,7 @@ test('folding hides the family and counts it; Fold all and Unfold all; the zoom 
   expect(word.defaultPrevented).toBe(false);
   expect(rows(el)).toEqual([0, 1, 2, 3]);
   // Zoom: Mod+Shift+. on a row (Mod+, is a Mac's Settings); the rows step in from it; Zoom out goes to the parent, then everything.
-  expect(button(el, 'Zoom in').title).toContain('.');
+  expect(inBar(el, 'outline.zoomin')!.querySelector('kbd')!.textContent).toContain('.');
   await keyOn(el, 1, '>', { ctrlKey: true, shiftKey: true, code: 'Period' });
   expect(rows(el)).toEqual([1, 2]);
   expect(row(el, 2).style.getPropertyValue('--d')).toBe('1');
@@ -304,10 +304,10 @@ test('folding hides the family and counts it; Fold all and Unfold all; the zoom 
   await keyOn(el, 2, '<', { ctrlKey: true, shiftKey: true, code: 'Comma' });
   expect(rows(el)).toEqual([0, 1, 2, 3]);
   expect(el.querySelector('.ol-crumbs')!.textContent).toContain('Launch');
-  button(el, 'Zoom out').click();
+  await tapBar(el, 'outline.zoomout');
   await el.updateComplete;
   expect(el.querySelector('.ol-crumbs')).toBeNull();
-  expect(button(el, 'Zoom out')).toBeNull();
+  expect(inBar(el, 'outline.zoomout')!).toBeNull();
   // None of this touched the document.
   // Every change was a fold or an unfold: the words were never touched.
   expect(changes.every((c) => c.replace(/ \{\.shut\}/g, '') === TREE)).toBe(true);
@@ -347,7 +347,7 @@ test('Insert puts a document under the chosen item; a tap below the last row sta
   await el.updateComplete;
   expect(changes.length).toBe(n + 1);
   // View as: the page, drawn in a dialog.
-  await pick(el, el.querySelector<HTMLButtonElement>('.ol-view-as button')!, 'As a page');
+  await pick(el, 'outline.view', 'As a page');
   await until(() => !!el.querySelector('.ol-page-dialog dialog[open]'));
   expect(el.querySelector('.ol-page svg')!.outerHTML).toContain('Pricing');
 });
@@ -646,16 +646,16 @@ test('Select All twice chooses every row; Delete empties the outline, joins and 
 
 test('Numbered toggles the list the row belongs to; the bullets show 1. 2.; on chosen rows it numbers their top rows', async () => {
   const { el, last } = await editor('- A\n  - a1\n    - x\n  - a2\n- B\n');
-  expect(button(el, 'Numbered').disabled).toBe(true);
+  expect(inBar(el, 'outline.numbered')!.disabled).toBe(true);
   await choose(el, 1);
-  expect(button(el, 'Numbered').getAttribute('aria-pressed')).toBe('false');
-  button(el, 'Numbered').click();
+  expect(onInBar(el, 'outline.numbered')).toBe(false);
+  await tapBar(el, 'outline.numbered');
   await el.updateComplete;
   expect(last()).toBe('- A\n  1. a1\n    - x\n  2. a2\n- B\n');
   expect(row(el, 1).querySelector('.ol-n')!.textContent).toBe('1.');
   expect(row(el, 3).querySelector('.ol-n')!.textContent).toBe('2.');
   expect(row(el, 2).querySelector('.ol-n')).toBeNull();
-  expect(button(el, 'Numbered').getAttribute('aria-pressed')).toBe('true');
+  expect(onInBar(el, 'outline.numbered')).toBe(true);
   // Enter after a numbered row makes the next number.
   await choose(el, 3);
   input(textOf(el, 3), 'insertParagraph');
@@ -669,7 +669,7 @@ test('Numbered toggles the list the row belongs to; the bullets show 1. 2.; on c
   await until(() => !!document.querySelector('.ol-line-menu [popover]:popover-open'));
   document.querySelector<HTMLElement>('.ol-line-menu [popover]:popover-open')!.hidePopover();
   await choose(el, 1);
-  button(el, 'Numbered').click();
+  await tapBar(el, 'outline.numbered');
   await el.updateComplete;
   expect(last()).toBe('- A\n  - a1\n    - x\n  - a2\n- B\n');
   // Rows chosen: their top rows (A and B, not what is under them).
@@ -876,12 +876,12 @@ test('the bar: Indent before Bring out as under chosen rows; Connect, Zoom out a
     b.dispatchEvent(e);
     return e.defaultPrevented;
   };
-  expect(keeps(byWords(el, 'Connect'))).toBe(true);
-  expect(keeps(button(el, 'Zoom out'))).toBe(true);
+  expect(keeps(inBar(el, 'outline.connect')!)).toBe(true);
+  expect(keeps(inBar(el, 'outline.zoomout')!)).toBe(true);
   expect(keeps(row(el, 1).querySelector<HTMLElement>('.ol-fold')!)).toBe(true);
   expect(getComputedStyle(tree(el)).touchAction).toBe('manipulation');
   // Escape while connecting cancels connecting, and does not choose the row.
-  byWords(el, 'Connect').click();
+  await tapBar(el, 'outline.connect');
   await el.updateComplete;
   await keyOn(el, 1, 'Escape');
   expect(el.querySelector('.ol.connecting')).toBeNull();
@@ -997,7 +997,7 @@ test('footnotes are listed under the outline, numbered as their marks are, and t
   // The Footnote button puts a mark at the caret and the caret in its new note, in its place among the others.
   textOf(el, 0).sel = { anchor: { block: 0, offset: 3 }, focus: { block: 0, offset: 3 } };
   await tick();
-  button(el, 'Footnote').click();
+  await tapBar(el, 'text.footnote');
   await until(() => notes().length === 3 && notes()[0].hasFocus());
   input(notes()[0], 'insertText', 'x');
   await until(() => last() === '- One^[x]^[The first note]\n  - Two^[The **second** note!]\n');
@@ -1144,7 +1144,7 @@ test('Agenda lists the things to do, sorted by status or by day; By status group
   const { el } = await editor(
     '---\nstatuses: TODO=red, DOING=yellow, DONE=green\n---\n- Plan {status=DONE due=2027-03-09}\n  - [ ] Draft {status=TODO due=2027-03-01}\n  - Quotes {status=DOING}\n- Nothing here\n',
   );
-  await pick(el, el.querySelector<HTMLButtonElement>('.ol-view-as button')!, 'Agenda');
+  await pick(el, 'outline.view', 'Agenda');
   await until(() => !!el.querySelector('to-dialog.ol-agenda dialog[open] .ol-agenda-list'));
   const names = () => [...el.querySelectorAll<HTMLElement>('.ol-agenda-list .ol-agenda-item')].map((b) => b.textContent!.trim());
   expect(names()).toEqual(['Plan', 'Draft', 'Quotes']);
@@ -1166,7 +1166,7 @@ test('Agenda lists the things to do, sorted by status or by day; By status group
   el.querySelectorAll<HTMLButtonElement>('.ol-agenda-list .ol-agenda-item')[1].click();
   await until(() => !el.querySelector('to-dialog.ol-agenda dialog[open]'));
   await until(() => textOf(el, 0)?.hasFocus() === true);
-  await pick(el, el.querySelector<HTMLButtonElement>('.ol-view-as button')!, 'By status');
+  await pick(el, 'outline.view', 'By status');
   await until(() => !!el.querySelector('to-dialog.ol-by-status dialog[open] .ol-by-status-group'));
   expect([...el.querySelectorAll<HTMLElement>('.ol-by-status-group h3')].map((h) => h.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['TODO 1', 'DOING 1', 'DONE 1']);
   el.querySelector<HTMLButtonElement>('.ol-by-status-group .ol-agenda-item')!.click();
@@ -1176,7 +1176,7 @@ test('Agenda lists the things to do, sorted by status or by day; By status group
   const open = window.open;
   window.open = ((url?: string | URL) => (opened.push(String(url)), null)) as typeof window.open;
   try {
-    await pick(el, el.querySelector<HTMLButtonElement>('.ol-view-as button')!, 'Calendar');
+    await pick(el, 'outline.view', 'Calendar');
     await until(() => opened.length === 1);
     expect(opened[0]).toMatch(/#\/v2\/cal\//);
     expect(decodeDoc(opened[0].slice(opened[0].indexOf('#/v2/cal/') + '#/v2/cal/'.length))).toBe(

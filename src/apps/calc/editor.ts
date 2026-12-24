@@ -20,8 +20,8 @@ import { html, nothing, type PropertyDeclarations } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { GripVertical } from 'lucide';
 import { applyAll, write, type Doc, type Op } from '../../doc/index.ts';
-import { cmdTool, tool } from '../../kit/ui/bar.ts';
-import { drawnIn, runKey } from '../../kit/core/commands.ts';
+import { cmdBar, tool } from '../../kit/ui/bar.ts';
+import { runKey } from '../../kit/core/commands.ts';
 import COMMANDS, { ENTRY, LINE } from './commands.ts';
 import { docToHtml, GENERATOR, pasteFrom, pasted } from '../../kit/text/clipboard.ts';
 import { DocElement, firstAt, type Entry } from '../../kit/core/element.ts';
@@ -493,17 +493,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
     const v = this.view;
     const graph = v.mode === 'graph';
     const answer = live(this.entry, v.lines, v.mode);
-    const own = (id: string) => COMMANDS.find((c) => c.id === `calc.${id}`)!;
-    return html`${
-      this.readOnly
-        ? nothing
-        : html`<to-bar class="calc-bar">
-            ${cmdTool(own('calc'), this, { keep: false })} ${cmdTool(own('graph'), this, { keep: false })}
-            <to-insert .items=${drawnIn(COMMANDS, 'menu:insert', this)}></to-insert>
-            ${cmdTool(own('clear'), this, { keep: false })}
-            ${this.undoTools()}
-          </to-bar>`
-    }
+    return html`${this.readOnly ? nothing : html`<to-bar class="calc-bar">${cmdBar([[COMMANDS, this]])}${this.undoTools()}</to-bar>`}
       <div class="calc ${graph ? 'calc-graphing' : ''}">
         ${graph ? html`<figure class="calc-graph">${unsafeSVG(pageSvg(graphPage(v.lines), 'class="calc-plot"'))}</figure>` : nothing}
         <div class="calc-paper">${this.tapeRows(v)}</div>

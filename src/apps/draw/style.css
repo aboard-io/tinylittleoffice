@@ -78,17 +78,6 @@
     font-family: var(--to-font);
     pointer-events: none;
   }
-  /* The alt text button asks until it is written (dashed, amber), then is quiet. */
-  .draw-alt {
-    border-style: dashed;
-    border-color: var(--to-warning);
-    color: var(--to-warning);
-  }
-  .draw-alt.has {
-    border-style: solid;
-    border-color: var(--to-border);
-    color: inherit;
-  }
   .draw-alt-field {
     display: grid;
     gap: 0.375em;

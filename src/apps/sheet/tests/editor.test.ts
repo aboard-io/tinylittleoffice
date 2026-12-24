@@ -7,7 +7,7 @@ import '../../../styles.css';
 import '../editor.ts';
 import type { ToSheetEditor } from '../editor.ts';
 import type { ToText } from '../../../kit/text/text.ts';
-import { until, tick } from '../../../../test/browser/helpers.ts';
+import { inBar, onInBar, tapBar, tick, until } from '../../../../test/browser/helpers.ts';
 import { BASE, remScale } from '../../../kit/ui/zoom.ts';
 /** A length on the screen in the stylesheet's own pixels (the normal size draws at kit/ui/zoom.ts BASE). */
 const css = (px: number) => px / remScale();
@@ -39,8 +39,9 @@ async function type(el: ToSheetEditor, input: HTMLInputElement, value: string) {
   await el.updateComplete;
 }
 /** Open a menu from a button and pick the item with these words. */
-async function pick(el: ToSheetEditor, opener: HTMLElement, words: string) {
-  opener.click();
+async function pick(el: ToSheetEditor, opener: HTMLElement | string, words: string) {
+  if (typeof opener === 'string') await tapBar(el, opener);
+  else opener.click();
   await until(() => !!document.querySelector('[popover]:popover-open:not(.to-context)'));
   const items = [...document.querySelectorAll<HTMLElement>('[popover]:popover-open:not(.to-context) [role^=menuitem]')];
   const item = items.find((x) => x.textContent!.includes(words));
@@ -241,18 +242,18 @@ test('a model: named cells work, locked cells are left be, the lock moves with r
   expect(last()).toContain('lock: C1:C2');
   cell(el, 'C1').focus();
   await el.updateComplete;
-  const unlock = button(el, 'Unlock these cells');
-  expect(unlock.getAttribute('aria-pressed')).toBe('true');
-  unlock.click();
+  expect(inBar(el, 'sheet.lock')!.textContent).toContain('Unlock these cells');
+  expect(onInBar(el, 'sheet.lock')).toBe(true);
+  await tapBar(el, 'sheet.lock');
   await el.updateComplete;
   expect(last()).not.toContain('lock:');
   await type(el, cell(el, 'C1'), '5');
   expect(last()).toContain('| 5 |');
   // The chart menu turns the chart off and on.
-  await pick(el, el.querySelector<HTMLButtonElement>('.sheet-chartmenu button')!, 'No chart');
+  await pick(el, 'sheet.chart', 'No chart');
   expect(last()).not.toContain('chart:');
   expect(el.querySelector('.sheet-chart')).toBeNull();
-  await pick(el, el.querySelector<HTMLButtonElement>('.sheet-chartmenu button')!, 'Bars');
+  await pick(el, 'sheet.chart', 'Bars');
   expect(last()).toContain('chart: bar');
 });
 
@@ -264,7 +265,7 @@ test('a block: Shift+arrow stretches it, Delete clears it, fill carries the firs
   b1.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true }));
   await el.updateComplete;
   expect(el.querySelector('[aria-label="Selected cells"]')!.textContent).toBe('B1:B2');
-  button(el, 'Fill down from the top row').click();
+  await tapBar(el, 'sheet.filldown');
   await el.updateComplete;
   expect(last()).toContain('Food | 1200');
   // Copied as a block and pasted two rows down, a formula points at its new neighbours.
@@ -554,7 +555,7 @@ test('Mod+D fills down: the block from its top row, one cell from the cell above
   expect(key(b2, 'd', { ctrlKey: true }).defaultPrevented).toBe(true);
   await el.updateComplete;
   expect(last()).toContain('Food | 1200');
-  expect(button(el, 'Fill down from the top row').title).toMatch(/Ctrl\+D|⌘D/);
+  expect(inBar(el, 'sheet.filldown')!.querySelector('kbd')!.textContent).toMatch(/Ctrl\+D|⌘D/);
   const a1 = await block(el, 'A1', 'ArrowDown', 'ArrowDown');
   key(a1, 'd', { ctrlKey: true });
   await el.updateComplete;
@@ -742,11 +743,11 @@ test('a chart put in from Insert goes above the table; one already under it stay
   const figure = el.querySelector('.sheet-chart')!;
   expect(figure.compareDocumentPosition(el.querySelector('.sheet-scroll')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   // No chart takes the place away with it.
-  await pick(el, el.querySelector<HTMLButtonElement>('.sheet-chartmenu button')!, 'No chart');
+  await pick(el, 'sheet.chart', 'No chart');
   expect(last()).toBe('Month | Sales:money\n--- | ---\nJan | 10\nFeb | 20\n');
   // A document whose chart is below keeps it below.
   const below = await editor('---\nchart: line\n---\nMonth | Sales:money\n--- | ---\nJan | 10\nFeb | 20\n');
-  await pick(below.el, below.el.querySelector<HTMLButtonElement>('.sheet-chartmenu button')!, 'Bars');
+  await pick(below.el, 'sheet.chart', 'Bars');
   expect(below.last()).toBe('---\nchart: bar\n---\nMonth | Sales:money\n--- | ---\nJan | 10\nFeb | 20\n');
   const fig = below.el.querySelector('.sheet-chart')!;
   expect(fig.compareDocumentPosition(below.el.querySelector('.sheet-scroll')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
@@ -809,9 +810,9 @@ test("a column dragged by its grip grows by the drag in the sheet's own pixels: 
 
 test("the bar's tools keep the focus in the cell", async () => {
   const { el } = await editor(SHEET);
-  for (const label of ['Fill down from the top row', 'Fill right from the first column', 'Fit the columns to the page', 'Show all the text']) {
+  for (const b of [el.querySelector('.to-more > button')!, ...['filldown', 'fillright', 'fit', 'showall', 'lock'].map((id) => inBar(el, `sheet.${id}`)!)]) {
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
-    button(el, label).dispatchEvent(down);
+    b.dispatchEvent(down);
     expect(down.defaultPrevented).toBe(true);
   }
 });

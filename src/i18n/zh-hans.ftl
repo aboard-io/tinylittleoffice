@@ -647,6 +647,14 @@ bar-undo = 撤销
 bar-redo = 重做
 # en: 24345a14377fd821d3932f4e82f6431640955b0b
 common-today = 今天
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+common-more = 更多
+# en: 05058e0b630498611ebc41894f7b1670dcd5870e
+common-paragraph = 正文
+# en: e214b8a29923056887b7edf6635d90dcbb2abe88
+common-document = 文档
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+common-view = 视图
 
 ## the editor (<to-text>): chips, cards and the bubbles
 
@@ -718,14 +726,10 @@ write-document-lowercase = 文档
 common-words = 文字
 # en: 703864836e29b00a7c7490f714fd2d18474de840
 write-words-on-page-headings-lists = 页面上的文字：标题、列表、链接和注释，会自动计算的表格，可按 Letter 或 A4 打印。
-# en: e214b8a29923056887b7edf6635d90dcbb2abe88
-write-document = 文档
 # en: c8e96421471b1b78515795f2327d6cc3b45fd88d
 write-here = 开始写作…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = 副标题
-# en: 05058e0b630498611ebc41894f7b1670dcd5870e
-write-paragraph = 正文
 # en: b4d812c8bee8056808c14f1b31b6765342c8437e
 common-bring-out = 减少缩进
 # en: aacf42132cce6cf5c1608a5d27f90fcbf93ae851
@@ -1494,8 +1498,6 @@ draw-pink = 粉色
 draw-clear = 透明
 # en: b1985e387405e4d4afb40d5dac9b2656f5d6f770
 draw-shapes = 形状
-# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
-draw-more = 更多
 # en: 34f9968677e8b728f4405bf338fba32c66bd2a77
 draw-icon = 图标…
 # en: 64dd60fe1a049fe6db3eb1369dec2e42bf428e21
@@ -1528,9 +1530,6 @@ draw-place-icon = 放置图标
 common-zoom-in = 放大
 # en: a4ae4b24a1f5369c2bff61abdbc221170e4b27d8
 common-zoom-out = 缩小
-# same
-# en: e30eff925100b7c3e119ed678e39009e962455b0
-draw-alt = Alt
 # en: f978200b112084eef0c088e1d0075ad2fbca39cf
 draw-alt-text = 替代文字
 # en: 5cb1c64554b7e1dc72e12360f2d04f33dc206b1d
@@ -2545,8 +2544,6 @@ cal-time-zone = 时区
 cal-times-in-zone = { $zone }时间
 # en: 650642b1d6b4b1ecc4ad7d38bbdf110d582c4baf
 cal-times-or-on = 次，或到
-# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
-cal-view = 视图
 # en: 97211a8888128314d9ca34d1005f08cb83ed5d9c
 cal-what = 事项
 # en: 879e32326c5217968ac8e3a14e4a8a5214957264

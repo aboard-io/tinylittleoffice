@@ -11,10 +11,9 @@
  */
 import { html, nothing, svg, type PropertyDeclarations } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
-import { Accessibility, Grid2x2, Layers, Shapes } from 'lucide';
-import { cmdBtn, cmdMenu, cmdTool } from '../../kit/ui/bar.ts';
-import { contextOf, drawnIn, labelOf, run, runKey } from '../../kit/core/commands.ts';
-import COMMANDS, { ALIGN_KEYS, CANVAS_KEYS, PIXEL_INKS, PIXEL_KEYS, TOOLS, TURN_STEP, TYPING, type Tool } from './commands.ts';
+import { cmdBar, cmdClass } from '../../kit/ui/bar.ts';
+import { type Command, contextOf, labelOf, phone, run, runKey } from '../../kit/core/commands.ts';
+import COMMANDS, { ALIGN_KEYS, CANVAS_KEYS, PIXEL_INKS, PIXEL_KEYS, TURN_STEP, TYPING, type Tool } from './commands.ts';
 import { DocElement, type Entry } from '../../kit/core/element.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -1036,34 +1035,17 @@ export class ToDrawEditor extends DocElement<DrawView> {
   }
 
   private renderBar() {
-    const v = this.view;
-    const own = (id: string) => COMMANDS.find((c) => c.id === `draw.${id}`)!;
-    const alt = own('alt');
-    const arrange = ['front', 'back', 'duplicate', 'delete'].map(own);
-    return html`<to-bar class="draw-bar">
-      <to-insert .items=${drawnIn(COMMANDS, 'menu:insert', this)}></to-insert>
-      ${cmdMenu(own('mode'), this, COMMANDS, 'draw-mode', { words: true, caret: true, icon: v.grid ? Grid2x2 : Shapes })}
-      ${TOOLS.map((x) => cmdTool(own(`tool.${x.id}`), this, { keep: false }))}
-      ${cmdTool(own('icon'), this)}
-      <to-menu class="draw-arrange" icon-only .label=${labelOf(own('arrange'), this)} .icon=${Layers} .items=${drawnIn(arrange, 'menu:arrange', this).map((it) => ({ ...it, disabled: it.disabled || !this.selected }))}></to-menu>
-      <button type="button" class="to-btn draw-alt ${v.alt ? 'has' : ''}" aria-label=${labelOf(alt, this)} title=${labelOf(alt, this)} @click=${() => run(alt, this)}>${v.alt ? icon(UI.check, 16) : icon(Accessibility, 18)}<span>${t('draw-alt')}</span></button>
-      ${cmdTool(own('zoomout'), this, { keep: false })} ${cmdTool(own('zoomin'), this, { keep: false })}
-      ${this.undoTools()}
-    </to-bar>`;
+    // The active tool is always in the bar, even if it belongs under More. On a phone it replaces Freehand.
+    const now = this.tool === 'i' ? 'draw.icon' : `draw.tool.${this.tool}`;
+    const over: Record<string, () => unknown> = phone() && this.tool !== 'select' && this.tool !== 'f' ? { 'draw.tool.f': () => nothing } : {};
+    return html`<to-bar class="draw-bar">${cmdBar([[COMMANDS, this]], over, now)}${this.undoTools()}</to-bar>`;
   }
 
   private renderPixelBar() {
-    const own = (id: string) => COMMANDS.find((c) => c.id === `draw.${id}`)!;
-    return html`<to-bar class="draw-bar">
-      ${cmdMenu(own('mode'), this, COMMANDS, 'draw-mode', { words: true, caret: true, icon: Grid2x2 })}
-      ${PIXEL_INKS.map((ink) => {
-        const c = own(`pixel.${ink.k}`);
-        return html`<button type="button" class="to-btn to-tool draw-swatch cmd-draw-pixel-${ink.k}" aria-label=${labelOf(c)} title=${labelOf(c)} aria-pressed=${String(this.ink === ink.k)} @click=${() => run(c, this)}><span class="to-swatch" style="--swatch:${TILE_INKS[ink.k]}" aria-hidden="true"></span></button>`;
-      })}
-      ${['eraser', 'pencil', 'bucket', 'clear'].map((id) => cmdTool(own(id), this, { keep: false }))}
-      ${cmdBtn(own('background'), this, { keep: false })}
-      ${this.undoTools()}
-    </to-bar>`;
+    const ink = (c: Command) =>
+      html`<button type="button" class="to-btn to-tool draw-swatch ${cmdClass(c.id)}" aria-label=${labelOf(c)} title=${labelOf(c)} aria-pressed=${String(c.pressed!(this))} @click=${() => run(c, this)}><span class="to-swatch" style="--swatch:${c.swatch!()}" aria-hidden="true"></span></button>`;
+    const over = Object.fromEntries(COMMANDS.filter((c) => c.swatch && c.where.includes('bar')).map((c) => [c.id, () => ink(c)]));
+    return html`<to-bar class="draw-bar">${cmdBar([[COMMANDS, this]], over)}${this.undoTools()}</to-bar>`;
   }
 
   /** Drawn by the same code that makes the picture everywhere else (view.ts). */

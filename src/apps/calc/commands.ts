@@ -21,8 +21,8 @@ const fns = 'calc-functions';
 const more = 'calc-units-and-algebra';
 
 const CALC: Command<K>[] = [
-  cmd('calc', 'common-calculator', { icon: Calculator, where: ['bar'], document: true, pressed: (k) => !graph(k), does: (k) => k.mode('calc') }),
-  cmd('graph', 'calc-graph', { icon: ChartSpline, where: ['bar'], document: true, pressed: graph, does: (k) => k.mode('graph') }),
+  cmd('calc', 'common-calculator', { icon: Calculator, takesFocus: true, where: ['bar'], document: true, pressed: (k) => !graph(k), does: (k) => k.mode('calc') }),
+  cmd('graph', 'calc-graph', { icon: ChartSpline, takesFocus: true, where: ['bar'], document: true, pressed: graph, does: (k) => k.mode('graph') }),
   cmd('insert', 'common-insert', { icon: UI.insert, menu: 'insert', where: ['bar'], takesFocus: true, does: () => undefined }),
   typed('sin', 'calc-sine', 'sin(', fns),
   typed('cos', 'calc-cosine', 'cos(', fns),
@@ -37,7 +37,14 @@ const CALC: Command<K>[] = [
   typed('to', 'calc-convert-to', ' to ', more),
   typed('derivative', 'calc-derivative', 'derivative("x^2", "x")', more),
   typed('simplify', 'calc-simplify', 'simplify("2x + 3x")', more),
-  cmd('clear', (k) => (graph(k) ? t('calc-clear-graph') : t('calc-clear-tape')), { icon: UI.trash, where: ['bar'], document: true, disabled: (k) => !k.view.lines.length, does: (k) => k.clearTape() }),
+  cmd('clear', (k) => (graph(k) ? t('calc-clear-graph') : t('calc-clear-tape')), {
+    icon: UI.trash,
+    takesFocus: true,
+    where: ['bar'],
+    document: true,
+    disabled: (k) => !k.view.lines.length,
+    does: (k) => k.clearTape(),
+  }),
   cmd('enter', 'common-done', { at: 'entry', keys: 'Enter', where: ['keys-only'], does: (k) => k.enter() }),
   cmd('recall', 'common-next-or-one-before', {
     at: 'entry',

@@ -27,8 +27,9 @@ const ranged = (x: ToText) => !!x.sel && (x.sel.anchor.block !== x.sel.focus.blo
 const rich = (x: ToText) => !x.marksOnly;
 const lists = (x: ToText) => !x.marksOnly && x.shape !== 'line';
 
+/** A mark on the selected words. The selection bubble shows it too, so in the bar it is under More ▾. */
 const mark = (m: Mark, name: string, label: string, icon: IconNode, keys: string): Command<ToText> =>
-  cmd(name, label, { icon, keys, where: ['bar', 'context'], group: 'marks', pressed: (x) => !!x.sel && !!x.marks[m], does: (x) => x.exec(m) });
+  cmd(name, label, { icon, keys, where: ['bar', 'context'], more: true, heading: 'common-format', group: 'marks', pressed: (x) => !!x.sel && !!x.marks[m], does: (x) => x.exec(m) });
 
 const CUT = cmd('cut', 'common-cut', {
   icon: Scissors,
@@ -51,23 +52,33 @@ const COPY = cmd('copy', 'common-copy', {
   does: (x) => x.copyOut(false),
 });
 const PASTE = cmd('paste', 'common-paste', { icon: ClipboardPaste, keys: 'Mod+V', native: true, where: ['context'], group: 'clip', context: () => coarse(), does: (x) => x.pasteIn() });
-export const BOLD = mark('b', 'bold', 'bar-bold', UI.bold, 'Mod+B');
-export const ITALIC = mark('i', 'italic', 'bar-italic', UI.italic, 'Mod+I');
-export const UNDERLINE = mark('u', 'underline', 'bar-underline', UI.underline, 'Mod+U');
-export const STRIKE = mark('s', 'strike', 'bar-strikethrough', UI.strike, 'Mod+Shift+X');
-export const HIGHLIGHT = mark('h', 'highlight', 'bar-highlight', UI.highlight, 'Mod+Shift+H');
+const BOLD = mark('b', 'bold', 'bar-bold', UI.bold, 'Mod+B');
+const ITALIC = mark('i', 'italic', 'bar-italic', UI.italic, 'Mod+I');
+const UNDERLINE = mark('u', 'underline', 'bar-underline', UI.underline, 'Mod+U');
+const STRIKE = mark('s', 'strike', 'bar-strikethrough', UI.strike, 'Mod+Shift+X');
+const HIGHLIGHT = mark('h', 'highlight', 'bar-highlight', UI.highlight, 'Mod+Shift+H');
 export const CODE = mark('c', 'code', 'editor-code', UI.code, 'Mod+E');
-export const LINK = cmd('link', 'common-link', {
+const LINK = cmd('link', 'common-link', {
   icon: UI.link,
   keys: 'Mod+K',
   where: ['bar', 'context'],
+  more: true,
+  heading: 'common-format',
   group: 'link',
   when: rich,
   pressed: (x) => !!x.sel && !!x.marks.href,
   does: (x) => x.exec('link'),
 });
-export const FOOTNOTE = cmd('footnote', 'bar-footnote', { icon: UI.footnote, where: ['bar', 'context'], group: 'link', when: (x) => x.notes && !x.marksOnly, does: (x) => x.exec('fn') });
-export const BULLETS = cmd('bullets', 'bar-bulleted-list', {
+const FOOTNOTE = cmd('footnote', 'bar-footnote', {
+  icon: UI.footnote,
+  where: ['bar', 'context'],
+  more: true,
+  heading: 'common-format',
+  group: 'link',
+  when: (x) => x.notes && !x.marksOnly,
+  does: (x) => x.exec('fn'),
+});
+const BULLETS = cmd('bullets', 'bar-bulleted-list', {
   icon: UI.list,
   where: ['bar', 'context'],
   group: 'lists',
@@ -76,9 +87,11 @@ export const BULLETS = cmd('bullets', 'bar-bulleted-list', {
   pressed: (x) => x.kind === 'ul',
   does: (x) => x.exec('ul'),
 });
-export const NUMBERS = cmd('numbers', 'bar-numbered-list', {
+const NUMBERS = cmd('numbers', 'bar-numbered-list', {
   icon: UI.listOrdered,
   where: ['bar', 'context'],
+  more: true,
+  heading: 'common-paragraph',
   group: 'lists',
   when: lists,
   context: (x) => x.listable(),
@@ -95,6 +108,8 @@ export const OUTDENT = cmd('outdent', 'common-bring-out', {
   icon: UI.outdent,
   keys: 'Shift+Tab',
   where: ['bar'],
+  more: true,
+  heading: 'common-paragraph',
   when: lists,
   disabled: (x) => !x.sel || !(listed(x) || (x.shape === 'doc' && x.kind === 'quote')),
   does: (x, e) => (e instanceof KeyboardEvent ? x.shiftItem(-1) : x.exec('outdent')),
@@ -103,6 +118,8 @@ export const INDENT = cmd('indent', 'common-indent', {
   icon: UI.indent,
   keys: 'Tab',
   where: ['bar'],
+  more: true,
+  heading: 'common-paragraph',
   when: lists,
   disabled: (x) => !x.sel || !(listed(x) || (x.shape === 'doc' && x.kind === 'p')),
   does: (x, e) => (e instanceof KeyboardEvent ? x.shiftItem(1) : x.exec('indent')),
@@ -122,20 +139,16 @@ export const COMMENT = cmd('comment', 'common-comment', {
   does: (x) => x.dispatchEvent(new CustomEvent<Quote | null>('text-comment', { detail: quoteAt(x), bubbles: true })),
 });
 
+/** The marks, link and footnote. */
+export const FORMAT = [BOLD, ITALIC, UNDERLINE, STRIKE, HIGHLIGHT, CODE, LINK, FOOTNOTE];
+
 /** Every command of the words, in the order the bubble and the shortcuts dialog list them. */
 export const TEXT_COMMANDS = register([
   COMMENT,
   CUT,
   COPY,
   PASTE,
-  BOLD,
-  ITALIC,
-  UNDERLINE,
-  STRIKE,
-  HIGHLIGHT,
-  CODE,
-  LINK,
-  FOOTNOTE,
+  ...FORMAT,
   BULLETS,
   NUMBERS,
   INDENT,

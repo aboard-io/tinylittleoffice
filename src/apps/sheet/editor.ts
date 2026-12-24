@@ -42,8 +42,8 @@
  */
 import { html, nothing, type PropertyDeclarations } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
-import { ArrowDown, ArrowUp, Lock, LockOpen, MoveHorizontal, Trash2 } from 'lucide';
-import { cmdMenu, cmdTool } from '../../kit/ui/bar.ts';
+import { ArrowDown, ArrowUp, MoveHorizontal, Trash2 } from 'lucide';
+import { cmdBar, cmdMenu } from '../../kit/ui/bar.ts';
 import { contextOf, drawnIn, runKey } from '../../kit/core/commands.ts';
 import COMMANDS from './commands.ts';
 import type { TextOps, ToText, Sel } from '../../kit/text/text.ts';
@@ -1212,14 +1212,10 @@ export class ToSheetEditor extends DocElement<SheetView> {
     return html`${
       this.readOnly
         ? nothing
-        : html`<to-bar class="sheet-bar">
-            ${cmdTool(own('letters'), this)}
-            <to-insert .items=${this.inserts()}></to-insert>
-            ${cmdMenu(own('chart'), this, COMMANDS, 'sheet-chartmenu', { words: true, caret: true })}
-            ${['filldown', 'fillright', 'fit', 'showall'].map((id) => cmdTool(own(id), this, id === 'filldown' ? { disabled: !this.many } : {}))}
-            ${cmdTool(own('lock'), this, { icon: locked ? Lock : LockOpen })}
-            ${this.undoTools()}
-          </to-bar>`
+        : html`<to-bar class="sheet-bar">${cmdBar([[COMMANDS, this]], {
+            'sheet.insert': () => html`<to-insert .items=${this.inserts()}></to-insert>`,
+            'sheet.chart': () => cmdMenu(own('chart'), this, COMMANDS, '', { words: true, caret: true }),
+          })}${this.undoTools()}</to-bar>`
     }
       ${v.big ? html`<div class="sheet-big"><b>${v.big.value}</b><span>${v.big.label}</span></div>` : nothing}
       ${v.table.above ? figure : nothing}

@@ -28,7 +28,7 @@ export async function mount(hash = ''): Promise<ToShell> {
 export const link = (): string => currentHash();
 
 import { until } from './wait.ts';
-export { settled, tick, until } from './wait.ts';
+export { inBar, onInBar, settled, tapBar, tick, until } from './wait.ts';
 
 /** The drawer open with a document's This document in it, as a person opens it: the menu button. */
 export async function openDrawerDoc(shell: HTMLElement): Promise<HTMLElement> {

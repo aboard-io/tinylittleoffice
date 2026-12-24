@@ -1,4 +1,7 @@
-// A wait for something to be so, for any browser test: the shell's (helpers.ts) and a bare page's (editors.test.ts) alike.
+// Waits, and taps on an app's bar, for any browser test.
+import { cmdClass } from '../../src/kit/ui/bar.ts';
+import type { ToMenu } from '../../src/kit/ui/menu.ts';
+
 export const tick = (ms = 0) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
@@ -29,4 +32,29 @@ export async function settled(): Promise<void> {
   }
   await frame();
   await frame();
+}
+
+/** A command's button in an app's bar, or its item under More ▾ (open or closed), or null. */
+export function inBar(el: ParentNode, id: string): HTMLButtonElement | null {
+  const at = el.querySelector<HTMLElement>(`to-bar .${cmdClass(id)}`);
+  return at instanceof HTMLButtonElement || !at ? at : at.querySelector<HTMLButtonElement>(':scope > button');
+}
+/** Whether a bar command is on: pressed in the bar, checked under More. */
+export const onInBar = (el: ParentNode, id: string): boolean => {
+  const at = inBar(el, id)!;
+  return (at.getAttribute('aria-pressed') ?? at.getAttribute('aria-checked')) === 'true';
+};
+const press = (b: HTMLElement) => (b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })), b.click());
+/** Taps a bar command: its button, or More ▾ and then its item. A menu is left open. */
+export async function tapBar(el: ParentNode, id: string): Promise<void> {
+  await until(() => !!inBar(el, id), `no ${id} in the bar`);
+  const at = inBar(el, id)!;
+  const more = at.closest<ToMenu>('.to-more');
+  if (more) {
+    press(more.querySelector<HTMLElement>(':scope > button')!);
+    await until(() => !!more.querySelector(':popover-open'), 'More never opened');
+  }
+  if (at.disabled) throw new Error(`${id} is off`);
+  press(at);
+  await more?.updateComplete;
 }

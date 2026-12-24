@@ -629,6 +629,14 @@ bar-undo = 실행 취소
 bar-redo = 다시 실행
 # en: 24345a14377fd821d3932f4e82f6431640955b0b
 common-today = 오늘
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+common-more = 더 보기
+# en: 05058e0b630498611ebc41894f7b1670dcd5870e
+common-paragraph = 본문
+# en: e214b8a29923056887b7edf6635d90dcbb2abe88
+common-document = 문서
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+common-view = 보기
 
 ## the editor (<to-text>): chips, cards and the bubbles
 
@@ -696,14 +704,10 @@ write-document-lowercase = 문서
 common-words = 글
 # en: 703864836e29b00a7c7490f714fd2d18474de840
 write-words-on-page-headings-lists = 페이지에 쓰는 글입니다. 제목, 목록, 링크, 각주, 합계를 계산하는 표를 넣고 Letter나 A4 용지로 인쇄합니다.
-# en: e214b8a29923056887b7edf6635d90dcbb2abe88
-write-document = 문서
 # en: c8e96421471b1b78515795f2327d6cc3b45fd88d
 write-here = 글을 쓰기 시작하세요…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = 소제목
-# en: 05058e0b630498611ebc41894f7b1670dcd5870e
-write-paragraph = 본문
 # en: b4d812c8bee8056808c14f1b31b6765342c8437e
 common-bring-out = 내어쓰기
 # en: aacf42132cce6cf5c1608a5d27f90fcbf93ae851
@@ -1464,8 +1468,6 @@ draw-pink = 분홍
 draw-clear = 비어 있음
 # en: b1985e387405e4d4afb40d5dac9b2656f5d6f770
 draw-shapes = 도형
-# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
-draw-more = 더 보기
 # en: 34f9968677e8b728f4405bf338fba32c66bd2a77
 draw-icon = 아이콘…
 # en: 64dd60fe1a049fe6db3eb1369dec2e42bf428e21
@@ -1498,8 +1500,6 @@ draw-place-icon = 아이콘 놓기
 common-zoom-in = 확대
 # en: a4ae4b24a1f5369c2bff61abdbc221170e4b27d8
 common-zoom-out = 축소
-# en: e30eff925100b7c3e119ed678e39009e962455b0
-draw-alt = 대체 텍스트
 # en: f978200b112084eef0c088e1d0075ad2fbca39cf
 draw-alt-text = 대체 텍스트
 # en: 5cb1c64554b7e1dc72e12360f2d04f33dc206b1d
@@ -2515,8 +2515,6 @@ cal-time-zone = 시간대
 cal-times-in-zone = { $zone } 시간 기준
 # en: 650642b1d6b4b1ecc4ad7d38bbdf110d582c4baf
 cal-times-or-on = 회 반복, 또는 종료일
-# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
-cal-view = 보기
 # en: 97211a8888128314d9ca34d1005f08cb83ed5d9c
 cal-what = 내용
 # en: 879e32326c5217968ac8e3a14e4a8a5214957264

@@ -30,7 +30,7 @@ import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'l
 import type * as ML from 'maplibre-gl';
 import { loaded, MAP_STYLE, maplibre, Z, type L } from './maplibre.ts';
 import { applyAll, parse, plainText, write, type Block, type Doc, type Op } from '../../doc/index.ts';
-import { cmdMenu, cmdTool } from '../../kit/ui/bar.ts';
+import { cmdBar } from '../../kit/ui/bar.ts';
 import { drawnIn, runKey } from '../../kit/core/commands.ts';
 import TRIP, { AT } from './commands.ts';
 import { clipText, docToHtml, GENERATOR, htmlToBlocks, pasted } from '../../kit/text/clipboard.ts';
@@ -453,7 +453,7 @@ export class ToTripEditor extends DocElement<TripView> {
     void this.updateComplete.then(() => {
       this.map?.resize();
       this.fit(false);
-      this.querySelector<HTMLElement>('.trip-bar .trip-present-btn')?.focus();
+      this.querySelector<HTMLElement>('.trip-bar .cmd-trip-present')?.focus();
     });
   }
   private onPresentKey = (e: KeyboardEvent) => {
@@ -887,15 +887,11 @@ export class ToTripEditor extends DocElement<TripView> {
     const v = this.view;
     const n = v.stops.length;
     const total = n > 1 && v.linked ? formatLeg(routeKm(v.stops), v.units) : '';
-    const own = (id: string) => TRIP.find((c) => c.id === `trip.${id}`)!;
     return html`${
       this.readOnly
         ? nothing
         : html`<to-bar class="trip-bar">
-            <to-insert .items=${drawnIn(TRIP, 'menu:insert', this)}></to-insert>
-            ${cmdMenu(own('units'), this, TRIP, 'trip-units')}
-            ${['linked', 'fit', 'locate', 'map'].map((id) => cmdTool(own(id), this, { keep: false }))}
-            ${cmdTool(own('present'), this, { cls: 'trip-present-btn' })}
+            ${cmdBar([[TRIP, this]])}
             <span class="to-hint trip-count">${t('trip-n-stops', { n })}${total ? html` · <b>${total}</b>` : nothing}</span>
             ${this.undoTools()}
           </to-bar>`

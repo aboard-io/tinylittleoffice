@@ -12,6 +12,8 @@
  * A row (an item with `actions`) is one stop for Up and Down, its first action the focus when it is reached; Left and
  * Right go between its actions, and Enter or Space does the one in hand. A screen reader hears the row's words (its
  * group's name) and then the action.
+ * An item with `items` opens a submenu in the menu's place, by a tap, Enter or Right. Its first row goes back, as Left
+ * does. Right and Left swap in a right-to-left language.
  * `filter` (Insert ▾ has it): letters typed narrow the list to the items with a word that starts with them
  * (case and accents aside), said at the menu's top; Backspace takes a letter back, Escape the letters, then
  * the menu. The arrows walk what is left.
@@ -19,13 +21,16 @@
  * outline's item, a column's head); placed beside that, the focus given back to it.
  */
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
+import { ChevronLeft, ChevronRight } from 'lucide';
 import { icon, UI, type IconNode } from '../draw/icons.ts';
 import { t } from '../core/i18n.ts';
 import { fold } from '../share/search.ts';
-import { keysAria, keysKbd } from './bar.ts';
+import { cmdClass, keysAria, keysKbd } from './bar.ts';
 import { room } from './scroll.ts';
 
 export interface MenuItem {
+  /** A command's id, which gives the item its class (bar.ts cmdClass). */
+  id?: string;
   label: string;
   icon?: IconNode;
   /** A colour shown as a dot in the icon's place (a colour menu, a theme's). */
@@ -46,6 +51,8 @@ export interface MenuItem {
    * (the Download menu's formats: view, share, download, copy link). The row's own `does` is not called.
    */
   actions?: MenuAction[];
+  /** A submenu's items. The item's `does` is not called. */
+  items?: MenuItem[];
   does(): void;
 }
 
@@ -163,6 +170,12 @@ const nameOf = (el: HTMLElement) =>
 /** The row an action is in, or null for an item of its own. */
 const rowOf = (el: Element | null) => el?.closest<HTMLElement>('.to-menu-row') ?? null;
 
+/** Focuses an item and scrolls the menu, not the page, to show it. */
+function land(box: HTMLElement, el: HTMLElement) {
+  el.focus({ preventScroll: true });
+  const [b, r] = [box.getBoundingClientRect(), el.getBoundingClientRect()];
+  box.scrollTop += Math.max(0, r.bottom - b.bottom) + Math.min(0, r.top - b.top);
+}
 /**
  * A key pressed in a menu (or a listbox) whose items are `items`, the same in every one: ArrowDown and
  * ArrowUp to the next and the previous item, round the ends (from the menu itself, the first and the last);
@@ -174,7 +187,7 @@ export function menuKey(e: KeyboardEvent, box: HTMLElement, items: HTMLElement[]
   if (e.isComposing) return false;
   const n = items.length;
   const at = items.indexOf(focused as HTMLElement);
-  const go = (i: number) => n && items[((i % n) + n) % n].focus({ preventScroll: true });
+  const go = (i: number) => n && land(box, items[((i % n) + n) % n]);
   switch (e.key) {
     case 'ArrowDown':
       go(at < 0 ? 0 : at + 1);
@@ -216,7 +229,7 @@ export function menuKey(e: KeyboardEvent, box: HTMLElement, items: HTMLElement[]
       let hit = same ? find(key, at + 1) : find(s, Math.max(0, at));
       if (!hit && !same) hit = find((s = key), at + 1);
       typed.set(box, { s, at: now });
-      hit?.focus({ preventScroll: true });
+      if (hit) land(box, hit);
     }
   }
   e.preventDefault();
@@ -244,6 +257,7 @@ export class ToMenu extends LitElement {
     filter: { type: Boolean },
     buttonless: { type: Boolean },
     query: { state: true },
+    within: { state: true },
   };
   declare label: string;
   /** Another button the menu was opened from (openAt): placed beside it, focus goes back to it. */
@@ -265,6 +279,8 @@ export class ToMenu extends LitElement {
   declare buttonless: boolean;
   /** The letters typed so far, while `filter`. */
   declare query: string;
+  /** The item whose submenu is open, or null. */
+  declare private within: MenuItem | null;
   /** This opening came from a pointer on a `keep` menu: the focus stays where it was. */
   private kept = false;
   /** The menu is closing by a key (see closeByKey). */
@@ -286,6 +302,7 @@ export class ToMenu extends LitElement {
     this.filter = false;
     this.buttonless = false;
     this.query = '';
+    this.within = null;
   }
   createRenderRoot() {
     return this;
@@ -340,6 +357,7 @@ export class ToMenu extends LitElement {
       window.visualViewport?.removeEventListener('resize', this.replace);
       document.removeEventListener('keydown', this.onKeptKey, true);
       this.query = '';
+      this.within = null;
       // The focused item is gone with the menu: back to the button, unless the dismissing click put focus somewhere. Closed
       // by a key (Escape, Tab), always: the browser gives the focus back to what had it before the menu opened, which in
       // the drawer is its search box, not the button that the key opened the menu from; but a menu a pointer opened
@@ -357,6 +375,7 @@ export class ToMenu extends LitElement {
   private onKey = (e: KeyboardEvent) => {
     if (this.filter && this.narrow(e)) return;
     const now = document.activeElement as HTMLElement | null;
+    if (this.within && !e.isComposing && e.key === (this.rtl ? 'ArrowRight' : 'ArrowLeft')) return this.step(e, null);
     const row = rowOf(now);
     if (row && now && !e.isComposing) {
       const acts = [...row.querySelectorAll<HTMLElement>('[role=menuitem]')];
@@ -413,8 +432,30 @@ export class ToMenu extends LitElement {
     this.byKey = true;
     this.close();
   };
+  /** Opens an item's submenu, or goes back with null. The focus moves to the first item, or back to the item left. */
+  private async go(into: MenuItem | null) {
+    const left = this.within;
+    this.within = into;
+    await this.updateComplete;
+    place(this.menu, this.from);
+    if (into) this.menu.scrollTop = 0;
+    if (this.kept) return;
+    const items = this.menuItems();
+    const at = into ? items[1] : items.find((el) => nameOf(el) === left?.label.toLowerCase());
+    if (at ?? items[0]) land(this.menu, at ?? items[0]);
+  }
+  /** Handles the key that opens a submenu or goes back. */
+  private step(e: KeyboardEvent, into: MenuItem | null) {
+    e.preventDefault();
+    e.stopPropagation();
+    void this.go(into);
+  }
+  private get rtl(): boolean {
+    return getComputedStyle(this).direction === 'rtl';
+  }
   private choose(item: MenuItem | MenuAction) {
     if (!this.isOpen) return;
+    if ('items' in item && item.items) return void this.go(item);
     const from = this.from;
     const kept = this.kept;
     this.kept = false;
@@ -436,8 +477,8 @@ export class ToMenu extends LitElement {
             html`<button type="button" class="to-menu-act" role="menuitem" tabindex="-1" aria-label=${a.label} title=${a.label} @pointermove=${(e: PointerEvent) => !this.kept && hoverFocus(e)} @click=${() => this.choose(a)}>${icon(a.icon, 20)}</button>`,
         )}
       </div>`;
-    return html`<button type="button" class="to-menu-item ${item.danger ? 'to-danger' : ''}" role=${item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked=${item.checked === undefined ? nothing : String(item.checked)} aria-keyshortcuts=${keysAria(item.keys)} ?disabled=${item.disabled} tabindex="-1" @mousedown=${(e: Event) => this.keep && e.preventDefault()} @pointermove=${(e: PointerEvent) => !this.kept && hoverFocus(e)} @click=${() => this.choose(item)}>
-      ${item.icon ? icon(item.icon, 18) : item.swatch ? html`<span class="to-swatch" style="--swatch:${item.swatch}" aria-hidden="true"></span>` : nothing}<span class="to-menu-words"><span>${item.label}</span>${item.hint ? html`<small>${item.hint}</small>` : nothing}</span>${keysKbd(item.keys)}${item.checked ? icon(UI.check, 16, 'to-menu-check') : nothing}
+    return html`<button type="button" class="to-menu-item ${item.danger ? 'to-danger' : ''} ${item.id ? cmdClass(item.id) : ''}" role=${item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked=${item.checked === undefined ? nothing : String(item.checked)} aria-haspopup=${item.items ? 'menu' : nothing} aria-keyshortcuts=${keysAria(item.keys)} ?disabled=${item.disabled} tabindex="-1" @keydown=${item.items ? (e: KeyboardEvent) => e.key === (this.rtl ? 'ArrowLeft' : 'ArrowRight') && this.step(e, item) : nothing} @mousedown=${(e: Event) => this.keep && e.preventDefault()} @pointermove=${(e: PointerEvent) => !this.kept && hoverFocus(e)} @click=${() => this.choose(item)}>
+      ${item.icon ? icon(item.icon, 18) : item.swatch ? html`<span class="to-swatch" style="--swatch:${item.swatch}" aria-hidden="true"></span>` : nothing}<span class="to-menu-words"><span>${item.label}</span>${item.hint ? html`<small>${item.hint}</small>` : nothing}</span>${keysKbd(item.keys)}${item.checked ? icon(UI.check, 16, 'to-menu-check') : nothing}${item.items ? icon(ChevronRight, 16, 'to-menu-into') : nothing}
     </button>`;
   }
   render() {
@@ -455,7 +496,13 @@ export class ToMenu extends LitElement {
       );
       run = [];
     };
-    for (const item of this.items) {
+    const within = this.within;
+    // A submenu starts with a row back. Its items without a heading get the opened item's label as one.
+    if (within)
+      parts.push(
+        html`<div role="none"><button type="button" class="to-menu-item to-menu-back" role="menuitem" tabindex="-1" @mousedown=${(e: Event) => this.keep && e.preventDefault()} @click=${() => void this.go(null)}>${icon(ChevronLeft, 18, 'to-menu-into')}<span class="to-menu-words"><span>${label}</span></span></button></div>`,
+      );
+    for (const item of within?.items?.map((i) => ({ group: within.label, ...i })) ?? this.items) {
       if (!this.stays(item)) continue;
       if (item.group !== group) {
         flush();
@@ -470,7 +517,7 @@ export class ToMenu extends LitElement {
         ${this.swatch ? html`<span class="to-swatch" style="--swatch:${this.swatch}" aria-hidden="true"></span>` : this.icon ? icon(this.icon) : nothing}${this.iconOnly ? nothing : html`<span>${label}</span>`}${keysKbd(this.keys)}${this.caret ? icon(UI.down, 14, 'to-caret') : nothing}
         </button>`;
     return html`${button}
-      <div id=${this.uid} popover="auto" class="to-menu" role="menu" tabindex="-1" aria-label=${label} @toggle=${this.onToggle} @keydown=${this.onKey}>${this.query ? html`<div class="to-menu-filter" role="status">${parts.length ? t('menu-starting-q', { q: this.query }) : t('menu-nothing-starts-q', { q: this.query })}</div>` : nothing}${parts}</div>`;
+      <div id=${this.uid} popover="auto" class="to-menu" role="menu" tabindex="0" aria-label=${within?.label ?? label} @toggle=${this.onToggle} @keydown=${this.onKey}>${this.query ? html`<div class="to-menu-filter" role="status">${parts.length ? t('menu-starting-q', { q: this.query }) : t('menu-nothing-starts-q', { q: this.query })}</div>` : nothing}${parts}</div>`;
   }
 }
 customElements.define('to-menu', ToMenu);

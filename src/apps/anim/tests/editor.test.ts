@@ -10,7 +10,7 @@ import '../editor.ts';
 import type { ToAnimEditor } from '../editor.ts';
 import type { ToDialog } from '../../../kit/ui/dialog.ts';
 import def from '../def.ts';
-import { until } from '../../../../test/browser/helpers.ts';
+import { inBar, until } from '../../../../test/browser/helpers.ts';
 import { remScale } from '../../../kit/ui/zoom.ts';
 
 const SHAPES = 'Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\nt | 4 | 20 | 20 | 4 | 04 | Lift off\ni | 8 | 36 | 8 | 8 | 0b | rocket\n';
@@ -531,7 +531,7 @@ test("Draw mode: the shapes in hand go in and come out with the mode; Draw's own
   await until(() => selOf(draw).join() === '1', 'the rocket in hand never went into Draw');
   expect(selOf(draw)).toEqual([1]);
   // Draw's mode menu (Shapes / Pixels) is not offered here.
-  expect(draw.querySelector<HTMLElement>('.draw-mode')!.offsetParent).toBeNull();
+  expect(inBar(draw, 'draw.mode')).toBeNull();
   // A change Draw makes with a grid in it is put back, with a word why.
   const said: string[] = [];
   const hear = (e: Event) => said.push((e as CustomEvent<string>).detail);

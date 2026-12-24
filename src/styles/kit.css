@@ -159,9 +159,10 @@
 
   /* ---- the bar ---- */
   to-bar {
+    --to-bar-gap: calc(0.375 * var(--to-nav-font));
     display: flex;
     align-items: center;
-    gap: 0.375em;
+    gap: var(--to-bar-gap);
     padding: 0.375em var(--to-gutter);
     margin: 0 calc(-1 * var(--to-gutter));
     overflow-x: auto;
@@ -485,6 +486,10 @@
   .to-menu-words small,
   .to-option-words small {
     color: var(--to-ink-3);
+  }
+  /* A submenu's arrows, in and back. */
+  .to-menu-into:dir(rtl) {
+    transform: scaleX(-1);
   }
   .to-menu-check {
     color: var(--to-accent);

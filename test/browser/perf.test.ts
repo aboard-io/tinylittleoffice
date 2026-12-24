@@ -3,7 +3,7 @@
 // before anything reads it (the window's blur, leaving the page, Edit link); the bar is drawn again only when what it
 // shows changes; and one keystroke's synchronous work stays inside a budget.
 import { afterEach, expect, test, vi } from 'vitest';
-import { link, mount, settled, tick, until } from './helpers.ts';
+import { link, mount, onInBar, settled, tick, until } from './helpers.ts';
 import { decodeDoc, encodeDoc } from '../../src/kit/core/codec.ts';
 import { parseHash } from '../../src/kit/core/route.ts';
 import type { ToShell } from '../../src/kit/core/shell.ts';
@@ -135,7 +135,7 @@ test('the bar is drawn again only when what it shows changes: under five times o
   key(text, 'B');
   await ed.updateComplete;
   await tick(30);
-  expect(ed.querySelector('.write-bar button[aria-label^="Bold"]')!.getAttribute('aria-pressed')).toBe('true');
+  expect(onInBar(ed, 'text.bold')).toBe(true);
 });
 
 test('one keystroke in a 1,500-word document is under 12 ms of synchronous work', async () => {

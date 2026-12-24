@@ -32,7 +32,7 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit';
 import { applyAll, cross, invertAll, isText, keptDoc, parse, sayableRuns, write, type Doc, type Op } from '../../doc/index.ts';
 import { cmdBtn, cmdMenu, cmdTool } from '../ui/bar.ts';
-import { labelOf, type Command } from './commands.ts';
+import { labelOf, PHONE, type Command } from './commands.ts';
 import { REDO, UNDO } from './keys.ts';
 
 /**
@@ -141,6 +141,7 @@ export abstract class DocElement<V> extends LitElement {
     super.connectedCallback();
     this.addEventListener('docundo', this.onUndo);
     this.addEventListener('docredo', this.onRedo);
+    matchMedia(PHONE).addEventListener('change', this.onPhone);
     // Capturing, at the editor itself: before anything inside it hears them.
     for (const type of REFUSED) this.addEventListener(type, this.onRefused, true);
     for (const type of ['click', 'keydown']) this.addEventListener(type, this.onPick, true);
@@ -150,6 +151,7 @@ export abstract class DocElement<V> extends LitElement {
     super.disconnectedCallback();
     this.removeEventListener('docundo', this.onUndo);
     this.removeEventListener('docredo', this.onRedo);
+    matchMedia(PHONE).removeEventListener('change', this.onPhone);
     for (const type of REFUSED) this.removeEventListener(type, this.onRefused, true);
     for (const type of ['click', 'keydown']) this.removeEventListener(type, this.onPick, true);
     for (const type of ['pointerdown', 'dblclick']) this.removeEventListener(type, this.onItemDown, true);
@@ -172,6 +174,8 @@ export abstract class DocElement<V> extends LitElement {
   /** After an item is picked in a read-only editor: the app's own way of showing it, where it has one (a deck's slide). */
   protected chose(_pick: Picked): void {}
 
+  /** Redraws when the window crosses a phone's width, because `more: 'phone'` moves commands in the bar (commands.ts). */
+  private onPhone = () => this.requestUpdate();
   private onRefused = (e: Event) => {
     if (!this.readOnly) return;
     e.preventDefault();
