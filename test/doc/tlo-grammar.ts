@@ -353,7 +353,7 @@ const arbitraryColumn: fc.Arbitrary<Column> = fc
     currency: fc.option(pick(['£', 'GBP', 'R$']), { nil: undefined }),
   })
   .map((c) => (c.type === 'money' && c.currency ? { name: c.name, type: c.type, currency: c.currency } : { name: c.name, type: c.type }));
-const arbitraryCell = pick(['', '1', '2.5', 'words', '=A1+B1', '=SUM(A1:B3)', 'a | b', 'x\\y', 'two\nlines', '🚀', 'שלום', '-', '#', '=C2*2', ' ', '  ', ' a', 'b ', 'x\\ ', 'two \n']);
+const arbitraryCell = pick(['', '1', '2.5', 'words', '=A1+B1', '=SUM(A1:B3)', 'a | b', 'x\\y', 'two\nlines', '🚀', 'שלום', '-', '#', '=C2*2', '=$A$2+SUM(B$1:$C3)', ' ', '  ', ' a', 'b ', 'x\\ ', 'two \n']);
 
 /** A table: typed columns, raw cells (empty ones too), rows as wide as the columns. */
 export const arbitraryTable = (maxCols = 4, maxRows = 4): fc.Arbitrary<Extract<Block, { k: 'table' }>> =>
@@ -476,7 +476,7 @@ export function arbitraryOp(doc: Doc): fc.Arbitrary<Op> {
       }),
     );
   if (tables.length) {
-    const cell = pick(['', '9', '=A1', '=SUM(A1:C9)', 'w', '=B2*2']);
+    const cell = pick(['', '9', '=A1', '=SUM(A1:C9)', 'w', '=B2*2', '=$B2+SUM(A$1:$C$3)']);
     ops.push(
       pick(tables).chain((at) => {
         const t = doc.blocks[at] as Extract<Block, { k: 'table' }>;

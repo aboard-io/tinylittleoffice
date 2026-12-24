@@ -28,6 +28,7 @@ import { DocElement, firstAt, type Entry } from '../../kit/core/element.ts';
 import { pageSvg, SERIES } from '../../kit/draw/draw.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
+import { scrollerOf } from '../../kit/ui/scroll.ts';
 import { Rows, type Clip, type RowRange, type RowSpan } from '../../kit/text/rows.ts';
 import {
   addLine,
@@ -444,13 +445,16 @@ export class ToCalcEditor extends DocElement<CalcView> {
     this.worked = false;
   }
 
-  /** Enter: the line goes on the tape, worked out; on a graph, it is drawn. */
+  /** Enter: the line goes on the tape, worked out; on a graph, it is drawn. The line and its keys stay where they are on the screen, the tape scrolling up behind them once it is long. */
   enter() {
     if (!this.entry.trim()) return;
+    const box = this.display!;
+    const top = box.getBoundingClientRect().top;
     this.run((v) => addLine(v, this.entry));
     this.setEntry('');
     this.worked = true;
     this.recall = 0;
+    void this.updateComplete.then(() => (scrollerOf(box).scrollTop += box.getBoundingClientRect().top - top));
   }
   /** Keys in the line being typed (commands.ts). Up and Down recall the tape only with no modifier: Shift+Up is the box's own selection. */
   private onKey = (e: KeyboardEvent) => {

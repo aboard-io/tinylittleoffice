@@ -426,6 +426,13 @@ test('a row put in right above a total, or above the first row, is in the total;
   // Every row of the foot that adds up the same rows; a sum that is no total is left as the kernel has it.
   expect(after(SHEET + 'Average | =AVG(B1:B2)\n', (d) => insertRows(d, 2, 2))).toContain('Total | =SUM(B1:B4)\nAverage | =AVG(B1:B4)\n');
   expect(after('A:number | B\n--- | ---\n1 | =SUM(A1:A2)\n2 |\n3 |\n', (d) => insertRows(d, 2, 1))).toContain('=SUM(A1:A2)');
+  // Every range over the same rows takes it in, beside the bill or in it; a running total and a part of the rows do not.
+  const bill =
+    'Item | Cost:number | Paid | Run:number | Who | Share:number\n--- | --- | --- | --- | --- | ---\nPizza | 48 | Ann | =SUM(B$1:B1) | Ann | =SUMIF(C$1:C$3, E1, B$1:B$3)-B$4/2\nWine | 30 | Bo | =SUM(B$1:B2) | Bo | =SUMIF(C$1:C$3, E2, B$1:B$3)-B$4/2\nCab | 22 | Ann | =SUM(B$1:B3) | Last two | =SUM(B2:B3)\nTotal | =SUM(B1:B3) |  |  |  |\n';
+  const ends = (text: string) => tableAt(parse(text), 0)!.rows.map((x) => [x[3], x[5]].join(' '));
+  const under = after(bill, (d) => insertRows(d, 3, 1));
+  expect(ends(under)).toEqual(['=SUM(B$1:B1) =SUMIF(C$1:C$4, E1, B$1:B$4)-B$5/2', '=SUM(B$1:B2) =SUMIF(C$1:C$4, E2, B$1:B$4)-B$5/2', '=SUM(B$1:B3) =SUM(B2:B3)', ' ', ' ']);
+  expect(ends(after(bill, (d) => insertRows(d, 0, 1)))[1]).toBe('=SUM(B$2:B2) =SUMIF(C$1:C$4, E2, B$1:B$4)-B$5/2');
   // Undone in one step.
   const doc = parse(SHEET);
   const ops = insertRows(doc, 2, 1);

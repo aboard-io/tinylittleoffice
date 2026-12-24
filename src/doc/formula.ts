@@ -397,9 +397,11 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
     return v;
   }
 
+  /** A value as the number a sum wants: words that write one ("6%", "$1,200", in a column of words) are it, as in Excel. */
   function num(v: CellValue): number {
     if (v === null) return 0;
-    if (typeof v === 'number') return v;
+    const n = typeof v === 'string' ? parseLiteral(v, 'number') : v;
+    if (typeof n === 'number') return n;
     sound(v);
     throw new FormulaError('#VALUE');
   }
@@ -770,6 +772,8 @@ export function formatValue(v: CellValue): string {
  * named); a code ("GBP") as the browser writes that currency for its reader (Intl.NumberFormat).
  */
 export function formatMoney(v: number, currency = '$'): string {
+  // What rounds to nothing has no sign: the last cent of a loan is $0.00.
+  if (Math.abs(v) < 0.005) v = 0;
   if (/^[A-Z]{3}$/.test(currency))
     try {
       return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(v);
@@ -782,7 +786,7 @@ export function formatMoney(v: number, currency = '$'): string {
 /** A value as its column shows it: a date, money (in its currency), a percentage, a number with its commas, a check box. */
 export function formatCell(v: CellValue, type: string = 'text', currency?: string): string {
   if (typeof v !== 'number' || !isFinite(v)) return type === 'check' && v === null ? '' : formatValue(v);
-  const tidy = (n: number, digits: number) => n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 6) });
+  const tidy = (n: number, digits: number) => (n + 0).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 6) });
   if (type === 'date') return serialToIso(v);
   if (type === 'money') return formatMoney(v, currency || '$');
   if (type === 'percent') return tidy(Math.round(v * 1e8) / 1e6, 0) + '%';

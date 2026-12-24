@@ -191,6 +191,26 @@ test('a line with no answer says why beside it, whole on a phone', async () => {
   for (const x of el.querySelectorAll<HTMLElement>('.calc-why')) expect(x.scrollWidth).toBeLessThanOrEqual(x.clientWidth);
 });
 
+test('on a phone, the line and its keys stay under the finger as a long tape grows', async () => {
+  await page.viewport(390, 700);
+  try {
+    const { el } = await editor(Array.from({ length: 14 }, (_, i) => `${i} + 1`).join('\n') + '\n');
+    // As on the page, the column scrolls, not the document.
+    Object.assign(el.closest('main')!.style, { height: '700px', overflow: 'auto' });
+    display(el).scrollIntoView({ block: 'center' });
+    const top = () => display(el).getBoundingClientRect().top;
+    const was = top();
+    for (const s of ['7 * 6', '8 * 7']) {
+      await typeIn(el, display(el), s);
+      await press(el, display(el), 'Enter');
+      expect(Math.abs(top() - was)).toBeLessThan(2);
+    }
+    expect(lines(el)).toHaveLength(16);
+  } finally {
+    await page.viewport(1280, 800);
+  }
+});
+
 test('a line of the tape changed where it stands (the lines after follow), emptied or taken away; an answer goes back into the line', async () => {
   const { el, last } = await editor('a = 1\na + 1\na * 10\n');
   const second = el.querySelectorAll<HTMLInputElement>('.calc-line')[0];

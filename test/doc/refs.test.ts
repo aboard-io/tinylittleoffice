@@ -10,6 +10,7 @@ import {
   evaluateTable,
   fillCells,
   footRow,
+  formatCell,
   invertAll,
   isError,
   lockText,
@@ -174,10 +175,22 @@ test('& joins words, numbers and dates; comparisons read words in any case, an e
   expect(['=A1="rent"', '=A1<>"Rent"', '=D1=""', '=D1=0', '=A1=""', '=B1>"a"', '="a"<"B"', '=A1&"x"="RENTx"'].map(on)).toStrictEqual([1, 0, 1, 1, 0, 0, 1, 1]);
   expect(on('=IF(A1="Rent", "home", "other")')).toBe('home');
   expect(on('=A1+1')).toBe('#VALUE');
+  // Words that write a number, in a column of words, are it to a sign or a function that wants one number; a range passes over them.
+  expect(['=A1*B1', '=-C1', '=ROUND(A1, 1)', '=SUM(A1:C1)', '=D1+1'].map((f) => work(f, [['6%', '200', '$1,250.50', 'x']]))).toStrictEqual([12, -1250.5, 0.1, 200, '#VALUE']);
   expect(on('=SUMIF(B1:B1, ">"&1000)')).toBe(1200.5);
   // Words that start with "#" are words: only the engine's own codes are errors.
   expect(work('=COUNT(A1:B1)', [['#3 Main St', '5']])).toBe(1);
   expect(work('=COUNT(A1:B1)', [['#N/A', '5']])).toBe('#N/A');
+});
+
+test('what rounds to nothing is drawn without a sign', () => {
+  expect([formatCell(-2.5e-10, 'money'), formatCell(-2.5e-10, 'money', 'EUR').replace(/[^-\d]/g, ''), formatCell(-2.5e-10, 'number'), formatCell(-1e-12, 'percent')]).toStrictEqual([
+    '$0.00',
+    '000',
+    '0',
+    '0%',
+  ]);
+  expect([formatCell(-0.01, 'money'), formatCell(-3, 'number')]).toStrictEqual(['-$0.01', '-3']);
 });
 
 test('XLOOKUP and VLOOKUP: an exact match unless told, the nearest when asked, #N/A for nothing found', () => {

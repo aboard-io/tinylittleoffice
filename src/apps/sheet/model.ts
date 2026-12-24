@@ -232,24 +232,30 @@ export function sortBy(doc: Doc, c: number, descending = false): Op[] {
 }
 
 /**
- * `n` blank rows put in before row r. Nothing to move when r is past the rows held. A total takes in the rows put in
- * right above it, or before the first row it adds up.
+ * `n` blank rows put in before row r. Nothing to move when r is past the rows held. Put in right above a total, or
+ * before the first row it adds up, they are taken into the total, and into every range over the same rows (what each
+ * person paid, beside the bill). A running total's own row stays its last.
  */
 export function insertRows(doc: Doc, r: number, n: number): Op[] {
   const b = ensure(new Builder(doc));
-  if (r >= b.table.rows.length) return b.ops;
-  const foot = footRow(b.table);
+  const was = b.table;
+  if (r >= was.rows.length) return b.ops;
   b.push({ op: 'rows', at: b.at, r, n, rows: Array.from({ length: n }, () => []) });
-  if (r <= foot)
-    b.table.rows.slice(foot + n).forEach((row, i) =>
-      row.forEach((v, c) => {
-        const wider = mapRefs(v, (p, q) => {
-          if (!q || (p.r === q.r && p.c !== q.c)) return null;
-          return refText(r < foot && p.r === r + n ? { ...p, r } : p, q.r === r - 1 ? { ...q, r: q.r + n } : q);
-        });
-        if (wider !== v) b.push({ op: 'cells', at: b.at, r: foot + n + i, c, values: [[wider]], force: true });
-      }),
-    );
+  const foot = footRow(was);
+  if (r > foot || foot === was.rows.length) return b.ops;
+  /** The rows the total adds up, first and last. */
+  let top = foot;
+  was.rows[foot].forEach((v) => mapRefs(v, (p, q) => ((top = q?.r === foot - 1 ? Math.min(top, p.r) : top), null)));
+  if (r !== top && r !== foot) return b.ops;
+  b.table.rows.forEach((row, i) =>
+    row.forEach((v, c) => {
+      const wider = mapRefs(v, (p, q) => {
+        if (!q || p.r !== (r === top ? r + n : top) || q.r !== foot - 1 + (r === top ? n : 0) || (q.r === i && !q.fixR)) return null;
+        return r === top ? refText({ ...p, r }, q) : refText(p, { ...q, r: q.r + n });
+      });
+      if (wider !== v) b.push({ op: 'cells', at: b.at, r: i, c, values: [[wider]], force: true });
+    }),
+  );
   return b.ops;
 }
 
