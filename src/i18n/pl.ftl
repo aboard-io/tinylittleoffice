@@ -1737,6 +1737,8 @@ draw-xl = XL
 
 # en: aba6eb7da15924b741fdff98ff19be9915cd84f1
 draw-drag-to-move-corner-handle = Przeciągnij, by przesunąć. Uchwyt w rogu zmienia rozmiar, okrągły obraca. Enter lub podwójne stuknięcie edytuje tekst.
+# en: 58ec6777e5bfd129cd3cab4ead047518d5ea8a5f
+draw-drag-end-onto-shape = Przeciągnij koniec na kształt, by go przyczepić.
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = Obszar rysowania. V zaznacza; R, E, D, L, A, T rysują; strzałki przesuwają; [ i ] obracają; Enter edytuje tekst; Delete usuwa.
 # en: 4421c5912fa5d727f23883b0a69028e195e3717b

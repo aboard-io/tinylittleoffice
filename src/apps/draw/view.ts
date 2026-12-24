@@ -9,7 +9,7 @@ import { glyphNamed, iconNamed } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { TILE_INKS, tilePattern, type Tile } from '../../kit/draw/tile.ts';
 import { sliceRuns, type Doc, type Run } from '../../doc/index.ts';
-import { COLORS, H, W, canTurn, describeDrawing, iconOf, isLine, isLink, labelLines, linkEnds, paint, pairs, readDrawing, turnedBounds, type DrawView, type Shape } from './model.ts';
+import { COLORS, H, W, canTurn, describeDrawing, iconOf, isLine, labelLines, linkEnds, paint, pairs, readDrawing, turnedBounds, type DrawView, type Shape } from './model.ts';
 
 export interface Theme {
   ink: string;
@@ -58,7 +58,7 @@ function flatSvg(s: Shape, all: Shape[], th: Theme, hit: boolean): string {
   let body = '';
   let [tx, ty] = [X + w / 2, Y + h / 2];
   if (isLine(s.k)) {
-    const ends = isLink(s.k) ? linkEnds(s, all) : ([X, Y, X + w, Y + h] as [number, number, number, number]);
+    const ends = linkEnds(s, all);
     if (!ends) return '';
     const [x1, y1, x2, y2] = ends;
     [tx, ty] = [(x1 + x2) / 2, (y1 + y2) / 2];

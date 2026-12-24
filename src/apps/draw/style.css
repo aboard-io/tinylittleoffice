@@ -8,15 +8,11 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-  }
-  /* One line, always there, so the canvas never jumps when the hand changes. */
-  .draw-hint {
-    margin: 0;
-    padding: 0.25rem 0 0.5rem;
-    min-height: 1.6em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    /* The frame is the column's height below the bar and the hint (and above a host's foot); the whole paper shows in it at zoom 1. */
+    --draw-foot: 0px;
+    --draw-over: calc(5.875rem + var(--draw-foot));
+    --draw-h: max(12.5rem, calc(var(--to-col-h) - var(--draw-over)));
+    --draw-room: var(--draw-h);
   }
   /* The canvas is the page: no frame round it, to the screen's edges on a phone (the pixel grid keeps its frame). It
      takes the column's height below the bar and the hint, whatever the zoom, so a zoomed drawing scrolls inside it and
@@ -25,11 +21,11 @@
     margin-left: var(--to-bleed-l);
     margin-right: var(--to-bleed-r);
     overflow: auto;
-    max-height: calc(var(--to-col-h) - 5.875rem);
+    max-height: var(--draw-h);
     min-height: 12.5rem;
   }
   .draw-wrap[data-spatial] {
-    height: calc(var(--to-col-h) - 5.875rem);
+    height: var(--draw-h);
   }
   /* The ring is on the paper: round the frame it would be under the paper, and would take in the room below it on a
      screen taller than the paper. Zoomed, the paper's edges are out of sight, and the ring is the frame's. */
@@ -44,10 +40,12 @@
       outline-offset: -0.125rem;
     }
   }
-  /* The canvas and the words over it share one box, as wide as the zoom says. */
+  /* The canvas and the words over it share one box: at zoom 1 the paper is as large as the room lets it, in the middle. */
   .draw-stage {
+    --paper-w: calc(var(--zoom) * min(100%, var(--draw-room) * 1.6));
     position: relative;
-    margin: 0 auto;
+    margin: max(0px, calc((var(--draw-room) - var(--paper-w) / 1.6) / 2)) auto 0;
+    width: var(--paper-w);
   }
   svg.draw-canvas {
     display: block;
@@ -82,6 +80,17 @@
   }
   svg.draw-canvas .handle {
     cursor: nwse-resize;
+  }
+  svg.draw-canvas .handle[data-end] {
+    cursor: crosshair;
+  }
+  /* The shape a line's end will attach to when it is let go. */
+  .draw-target {
+    fill: var(--to-accent);
+    fill-opacity: 0.12;
+    stroke: var(--to-accent);
+    stroke-width: 3;
+    pointer-events: none;
   }
   svg.draw-canvas text {
     font-family: var(--to-font);
@@ -201,7 +210,19 @@
     background-size: 4rem 4rem;
     image-rendering: pixelated;
   }
+  /* On a phone the bars come and go with what is in hand. The paper keeps to the room between them, so it does not move. */
+  @media (pointer: coarse) {
+    to-draw-editor {
+      --draw-room: max(12.5rem, calc(100svh - var(--to-header-h) - var(--to-bar-h) - var(--draw-over)));
+    }
+  }
   @media (max-width: 760px) {
+    to-draw-editor {
+      --draw-over: calc(8.6rem + var(--draw-foot));
+    }
+    .draw-hint {
+      --lines: 3;
+    }
     .draw-pixel-wrap {
       grid-template-columns: minmax(0, 1fr);
     }

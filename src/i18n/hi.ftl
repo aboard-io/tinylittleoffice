@@ -1646,6 +1646,8 @@ draw-xl = XL
 
 # en: aba6eb7da15924b741fdff98ff19be9915cd84f1
 draw-drag-to-move-corner-handle = खिसकाने के लिए खींचें। कोने का हैंडल साइज़ बदलता है, गोल हैंडल घुमाता है। Enter या डबल टैप से टेक्स्ट एडिट करें।
+# en: 58ec6777e5bfd129cd3cab4ead047518d5ea8a5f
+draw-drag-end-onto-shape = किसी सिरे को आकृति पर खींचें, वह उससे जुड़ जाएगा।
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = ड्रॉइंग कैनवस। V चुनता है; R, E, D, L, A, T बनाते हैं; ऐरो थोड़ा खिसकाते हैं; [ और ] घुमाते हैं; Enter टेक्स्ट बदलता है; Delete हटाता है।
 # en: 4421c5912fa5d727f23883b0a69028e195e3717b

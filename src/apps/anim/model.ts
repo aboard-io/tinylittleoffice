@@ -474,10 +474,10 @@ export function duplicateShapes(doc: Doc, list: number[]): { ops: Op[]; sel: num
   return { ops, sel };
 }
 
-/** Which of these shapes stay when they are a drawing of their own: every shape, and the joins whose two ends are there. */
+/** Which of these shapes stay when they are a drawing of their own: every shape, and the joins whose two ends are there (or, one of them, free). */
 function keptOf(all: Shape[], list: number[]): number[] {
   const order = [...new Set(list)].filter((i) => all[i]).sort((a, b) => a - b);
-  const there = (n: number) => order.includes(n) && !isLink(all[n].k);
+  const there = (n: number) => n === -1 || (order.includes(n) && !isLink(all[n].k));
   return order.filter((i) => !isLink(all[i].k) || (there(all[i].x) && there(all[i].y) && all[i].x !== all[i].y));
 }
 
@@ -491,7 +491,7 @@ export function motionOf(doc: Doc, list: number[]): Doc | null {
   const kept = keptOf(v.shapes, list);
   if (!kept.length) return null;
   const now = new Map(kept.map((old, n) => [old, n]));
-  const shapes = kept.map((i) => (isLink(v.shapes[i].k) ? { ...v.shapes[i], x: now.get(v.shapes[i].x)!, y: now.get(v.shapes[i].y)! } : v.shapes[i]));
+  const shapes = kept.map((i) => (isLink(v.shapes[i].k) ? { ...v.shapes[i], x: now.get(v.shapes[i].x) ?? -1, y: now.get(v.shapes[i].y) ?? -1 } : v.shapes[i]));
   const keys = keysBlock(kept.map((i) => v.keys[i] ?? []));
   const head: Doc['head'] = { frames: String(v.frames), fps: String(v.fps) };
   if (loopText(v.loop)) head.loop = loopText(v.loop)!;
@@ -511,7 +511,7 @@ export function pasteMotion(doc: Doc, pasted: Doc): { ops: Op[]; sel: number[] }
   );
   if (!kept.length) return { ops: [], sel: [] };
   const now = new Map(kept.map((old, n) => [old, n]));
-  const shapes = kept.map((i) => (isLink(from.shapes[i].k) ? { ...from.shapes[i], x: now.get(from.shapes[i].x)!, y: now.get(from.shapes[i].y)! } : from.shapes[i]));
+  const shapes = kept.map((i) => (isLink(from.shapes[i].k) ? { ...from.shapes[i], x: now.get(from.shapes[i].x) ?? -1, y: now.get(from.shapes[i].y) ?? -1 } : from.shapes[i]));
   const v = readAnim(doc);
   const base = v.shapes.length;
   const { ops } = pasteShapes(doc, shapes);

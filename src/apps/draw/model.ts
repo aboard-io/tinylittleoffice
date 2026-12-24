@@ -23,7 +23,8 @@
  * t text, i icon (its label is the icon's name), l line, a arrow, v any shape and w a stroke (their corners
  * in a Points column, there only while one is drawn), and two that join shapes: k (arrow) and j (line).
  * For those, X and Y are not places but the numbers of the two shapes joined, counting rows from 0, so the
- * join follows its shapes wherever they go. Read leniently, a kind may be named in words ("rectangle",
+ * join follows its shapes wherever they go. One of the two may be -1: that end is at no shape but at the place W, H.
+ * Read leniently, a kind may be named in words ("rectangle",
  * "arrow") and the columns may come in any order. A label may start with an icon, ":rocket Launch", drawn
  * before the words; " | " in a label starts a second, smaller line. The words are rich: each line is inline
  * Markdown as the kernel writes runs (writeInline: **bold**, *italic*, ++underline++, ~~struck~~, ==marked==),
@@ -315,10 +316,64 @@ function pixelText(p: Tile): string {
 
 /* ---------- geometry the editor and the view share ---------- */
 
-/** Where a join's line runs: from the edge of one shape's box to the edge of the other's. Null if either is missing. */
+/** A place on the canvas, in px. */
+export type Place = [number, number];
+/** An end of a line: the number of the shape it is attached to, or a place. */
+export type End = number | Place;
+
+/** A line's two ends, its start first. */
+export const endsOf = (s: Shape): [End, End] =>
+  isLink(s.k)
+    ? [s.x < 0 ? [s.w, s.h] : s.x, s.y < 0 ? [s.w, s.h] : s.y]
+    : [
+        [s.x, s.y],
+        [s.x + s.w, s.y + s.h],
+      ];
+
+/** A line or an arrow with these ends: a join while either is a shape, else free. Its style and words stay. */
+export function withEnds(s: Shape, [p, q]: [End, End]): Shape {
+  const arrow = s.k === 'a' || s.k === 'k';
+  if (typeof p !== 'number' && typeof q !== 'number') return { ...s, k: arrow ? 'a' : 'l', x: p[0], y: p[1], w: q[0] - p[0], h: q[1] - p[1] };
+  const [w, h] = typeof p !== 'number' ? p : typeof q !== 'number' ? q : [0, 0];
+  return { ...s, k: arrow ? 'k' : 'j', x: typeof p === 'number' ? p : -1, y: typeof q === 'number' ? q : -1, w, h };
+}
+
+/** A shape moved by (dx, dy): of a join, its free end alone. */
+export const shifted = (s: Shape, dx: number, dy: number): Shape => (!isLink(s.k) ? { ...s, x: s.x + dx, y: s.y + dy } : s.x < 0 || s.y < 0 ? { ...s, w: s.w + dx, h: s.h + dy } : s);
+
+/** Whether a place is in a shape's box as it shows, turned; `by` px round it count too. */
+function holds(s: Shape, [px, py]: Place, by = 0): boolean {
+  const [x, y] = turnPoint(px, py, s.x + s.w / 2, s.y + s.h / 2, -(s.rot ?? 0));
+  return x >= s.x - by && x <= s.x + s.w + by && y >= s.y - by && y <= s.y + s.h + by;
+}
+
+/**
+ * The shape an end let go at `at` attaches to: the front one there, or within a grid step of it; -1 for none. A shape
+ * that also holds the line's other end is passed over, so a line drawn inside a box stays free.
+ */
+export function shapeAt(all: Shape[], at: Place, other: Place): number {
+  for (const by of [0, GRID]) {
+    const i = all.flatMap((s, n) => (!isLine(s.k) && s.k !== 'w' && holds(s, at, by) && !holds(s, other) ? [n] : [])).pop();
+    if (i !== undefined) return i;
+  }
+  return -1;
+}
+
+/** The ends of a line drawn from one place to another: each the shape there, else its place on the grid. */
+export function attach(all: Shape[], from: Place, to: Place): [End, End] {
+  const [p, q] = [shapeAt(all, from, to), shapeAt(all, to, from)];
+  const free = p === q;
+  return [free || p < 0 ? onGrid(from) : p, free || q < 0 ? onGrid(to) : q];
+}
+const onGrid = ([x, y]: Place): Place => [Math.round(x / GRID) * GRID, Math.round(y / GRID) * GRID];
+
+/** Where a line runs. A join's goes from the edge of one shape's box to the edge of the other's, or to the place an end is at; null if either is missing. */
 export function linkEnds(s: Shape, all: Shape[]): [number, number, number, number] | null {
-  const a = all[s.x];
-  const b = all[s.y];
+  if (!isLink(s.k)) return [s.x, s.y, s.x + s.w, s.y + s.h];
+  // An end at no shape is a box with no size, there.
+  const free: Shape = { ...s, k: 't', x: s.w, y: s.h, w: 0, h: 0 };
+  const a = s.x === -1 ? free : all[s.x];
+  const b = s.y === -1 ? free : all[s.y];
   if (!a || !b || a === b || isLink(a.k) || isLink(b.k)) return null;
   const mid = (q: Shape): [number, number] => [q.x + q.w / 2, q.y + q.h / 2];
   const [ax, ay] = mid(a);
@@ -327,7 +382,7 @@ export function linkEnds(s: Shape, all: Shape[]): [number, number, number, numbe
   const edge = (q: Shape, cx: number, cy: number, tx: number, ty: number): [number, number] => {
     const dx = tx - cx;
     const dy = ty - cy;
-    if (!dx && !dy) return [cx, cy];
+    if (q === free || (!dx && !dy)) return [cx, cy];
     const k = Math.min(dx ? (Math.abs(q.w) / 2 + 3) / Math.abs(dx) : Infinity, dy ? (Math.abs(q.h) / 2 + 3) / Math.abs(dy) : Infinity, 1);
     return [cx + dx * k, cy + dy * k];
   };
@@ -336,7 +391,7 @@ export function linkEnds(s: Shape, all: Shape[]): [number, number, number, numbe
 
 /** A shape's box as drawn: [x, y, w, h], never negative (a join's is the line between its shapes). */
 export function bounds(s: Shape, all: Shape[]): [number, number, number, number] {
-  const [x1, y1, x2, y2] = isLink(s.k) ? (linkEnds(s, all) ?? [0, 0, 0, 0]) : [s.x, s.y, s.x + s.w, s.y + s.h];
+  const [x1, y1, x2, y2] = linkEnds(s, all) ?? [0, 0, 0, 0];
   return [Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)];
 }
 
@@ -380,7 +435,8 @@ export function wordsOver(s: Shape, all: Shape[], k: number, ox: number, oy: num
       transform: `${about}scale(${shrink}) translate(${al === 'l' ? '0' : al === 'r' ? '-100%' : '-50%'}, -50%)`,
       textAlign: al === 'l' ? 'left' : al === 'r' ? 'right' : 'center',
       minWidth,
-      maxWidth: wrap ? minWidth : '',
+      // A little more than the drawn words may take: a browser sets them a hair wider, and a word that fits stays whole.
+      maxWidth: wrap ? `${((room + 10) * k) / shrink}px` : '',
       color: th.onTint && s.f === 1 && s.c ? th.onTint(paint(s, th.ink, th.paper, th.shade).text) : paint(s, th.ink, th.paper, th.shade).text,
     },
     left,
@@ -419,16 +475,14 @@ export function turnedBounds(s: Shape, all: Shape[]): [number, number, number, n
 
 /**
  * The shapes a marquee from (x0, y0) to (x1, y1) takes: every shape whose box (as it shows) lies inside it, and
- * every join whose two shapes are taken. In the drawing's order.
+ * every join whose two ends are. In the drawing's order.
  */
 export function shapesWithin(all: Shape[], x0: number, y0: number, x1: number, y1: number): number[] {
   const [l, t, r, b] = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
-  const inside = all.map((s) => {
-    if (isLink(s.k)) return false;
-    const [x, y, w, h] = turnedBounds(s, all);
-    return x >= l && y >= t && x + w <= r && y + h <= b;
-  });
-  return all.flatMap((s, i) => (inside[i] || (isLink(s.k) && inside[s.x] && inside[s.y]) ? [i] : []));
+  const within = (x: number, y: number, w = 0, h = 0) => x >= l && y >= t && x + w <= r && y + h <= b;
+  const inside = all.map((s) => !isLink(s.k) && within(...turnedBounds(s, all)));
+  const taken = (e: End) => (typeof e === 'number' ? inside[e] : within(...e));
+  return all.flatMap((s, i) => (inside[i] || (isLink(s.k) && endsOf(s).every(taken)) ? [i] : []));
 }
 
 /** A path with the points that do not change its course taken out (Ramer–Douglas–Peucker), so a hand's wobble is a few corners. */
@@ -704,21 +758,22 @@ export function floodSquare(p: Tile, x: number, y: number, ink: string): Tile {
 
 /* ---------- the clipboard: shapes as a drawing of their own ---------- */
 
-/** Joins kept only where both their shapes are there (and are no joins), renumbered past the ones dropped. */
+/** Joins kept only where both their shapes are there (and are no joins; one end may be free), renumbered past the ones dropped. */
 function keepJoins(shapes: Shape[]): Shape[] {
-  const ok = (n: number) => Number.isInteger(n) && !!shapes[n] && !isLink(shapes[n].k);
+  const ok = (n: number) => n === -1 || (!!shapes[n] && !isLink(shapes[n].k));
   const keep = shapes.map((s) => !isLink(s.k) || (ok(s.x) && ok(s.y) && s.x !== s.y));
   const now: number[] = [];
   let n = 0;
   keep.forEach((k, i) => (now[i] = k ? n++ : -1));
-  return shapes.flatMap((s, i) => (!keep[i] ? [] : isLink(s.k) ? [{ ...s, x: now[s.x], y: now[s.y] }] : [s]));
+  return shapes.flatMap((s, i) => (!keep[i] ? [] : isLink(s.k) ? [{ ...s, x: now[s.x] ?? -1, y: now[s.y] ?? -1 }] : [s]));
 }
 
 /** Shapes picked out of a drawing by number, in the drawing's order, as a drawing of their own: the joins among them renumbered, joins to a shape left behind dropped. */
 export function pickShapes(all: Shape[], picked: number[]): Shape[] {
   const order = [...new Set(picked)].filter((i) => all[i]).sort((a, b) => a - b);
-  const now = new Map(order.map((old, i) => [old, i]));
-  return keepJoins(order.map((i) => (isLink(all[i].k) ? { ...all[i], x: now.get(all[i].x) ?? -1, y: now.get(all[i].y) ?? -1 } : all[i])));
+  // (-1 stays -1, a free end; a shape left behind is no number at all.)
+  const now = new Map([[-1, -1], ...order.map((old, i) => [old, i] as const)]);
+  return keepJoins(order.map((i) => (isLink(all[i].k) ? { ...all[i], x: now.get(all[i].x) ?? NaN, y: now.get(all[i].y) ?? NaN } : all[i])));
 }
 
 /** Shapes as the table that holds them (Points only when one is drawn with the pen or by hand). */
@@ -751,7 +806,8 @@ export function pasteShapes(doc: Doc, shapes: Shape[], step = GRID): { ops: Op[]
   const first = kept.find((s) => !isLink(s.k));
   let d = step;
   while (first && have.some((s) => !isLink(s.k) && s.k === first.k && s.x === first.x + d && s.y === first.y + d)) d += GRID;
-  const moved = kept.map((s) => (isLink(s.k) ? { ...s, x: s.x + base, y: s.y + base } : { ...s, x: s.x + d, y: s.y + d }));
+  const on = (n: number) => (n < 0 ? n : n + base);
+  const moved = kept.map((s) => (isLink(s.k) ? { ...shifted(s, d, d), x: on(s.x), y: on(s.y) } : shifted(s, d, d)));
   const b = ensure(new Builder(doc), needOf(moved));
   b.push({ op: 'rows', at: b.view.at, r: b.table.rows.length, n: moved.length, rows: moved.map((s) => rowOf(b, s)) });
   let last = moved.length - 1;

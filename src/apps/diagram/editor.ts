@@ -28,7 +28,7 @@
 import { html, nothing, svg, type PropertyDeclarations } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { apply, applyAll, family, normalRuns, parse, runLength, sliceRuns, write, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
-import { cmdMenu, cmdTool } from '../../kit/ui/bar.ts';
+import { cmdMenu, cmdTool, hintLine } from '../../kit/ui/bar.ts';
 import { contextOf, drawnIn, runKey } from '../../kit/core/commands.ts';
 import COMMANDS, { PICTURE, WORDS } from './commands.ts';
 import { GENERATOR, docToHtml, pasteFrom, clipOfItems, pasted } from '../../kit/text/clipboard.ts';
@@ -286,13 +286,16 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     if (this.target) this.placeWords();
     this.syncContext();
   }
-  /** The things to do to the thing open sit under its words while a thing is in hand. */
+  /** The foot of the picture's frame: the things to do to a thing sit under it, off the picture. */
+  private foot = (): DOMRect | null => {
+    const r = this.wrap?.getBoundingClientRect();
+    return r ? new DOMRect(r.left, r.bottom, r.width, 0) : null;
+  };
   private syncContext() {
     const ctx = this.ctx;
-    const el = this.wordsEl;
     if (!ctx) return;
-    if (this.target && el && !el.hidden) {
-      if (!ctx.isOpen) ctx.show(el);
+    if (this.target && !this.wordsEl?.hidden) {
+      if (!ctx.isOpen) ctx.show(this.foot);
       else ctx.refresh();
     } else ctx.hide();
   }
@@ -1196,7 +1199,7 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
             ${this.undoTools()}
           </to-bar>`
     }
-      ${this.readOnly ? nothing : html`<p class="dg-hint to-hint" aria-live="polite">${hint}</p>`}
+      ${this.readOnly ? nothing : hintLine(hint, 'dg-hint')}
       <div class="dg-wrap ${this.joining !== null ? 'joining' : ''}" data-spatial tabindex="-1" @click=${this.onClick} @keydown=${this.onKey} @wheel=${this.onWheel} @scroll=${this.onScroll}>
         <svg class="dg-pic" viewBox="0 0 ${d.w} ${d.h}" style=${kind === 'lanes' ? `${width};--dg-pin:${this.pin}px` : width} xmlns="http://www.w3.org/2000/svg" role="group" aria-label=${kindName(kind)}
           @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onCancel}>

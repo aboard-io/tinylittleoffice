@@ -946,6 +946,7 @@ draw-type-words-enter-is-done = Type the text. Enter finishes, Shift+Enter adds 
 draw-xl = XL
 
 draw-drag-to-move-corner-handle = Drag to move. Corner handle resizes, round handle rotates. Enter or double-tap edits text.
+draw-drag-end-onto-shape = Drag an end onto a shape to attach it.
 draw-drawing-canvas-v-selects-r = Drawing canvas. V selects; R, E, D, L, A, T draw; arrows nudge; [ and ] rotate; Enter edits text; Delete removes.
 draw-tap-shape-to-select-it = Tap a shape to select it, or drag around several. Pick a tool to draw.
 draw-rotate-left = Rotate left

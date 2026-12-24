@@ -84,6 +84,22 @@
     color: var(--to-ink-3);
     font-size: 0.9em;
   }
+  /* The line under an app's bar that says what to do (bar.ts hintLine), two on a phone. Its height is always the same, so
+     what is under it never moves. A sentence that does not fit goes whole to the next column, out of sight. */
+  .to-hint-line {
+    --lines: 1;
+    flex: none;
+    columns: 1;
+    column-fill: auto;
+    margin: 0.25rem 0 0.5rem;
+    height: calc(var(--lines) * 1.5em);
+    line-height: 1.5;
+    overflow: hidden;
+  }
+  .to-hint-line span {
+    display: inline-block;
+    margin-inline-end: 0.3em;
+  }
   /* Nothing here yet, and what to do about it: words and a button, in a column (the site's empty views, a host's empty section). */
   .to-empty {
     display: flex;

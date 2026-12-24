@@ -1651,6 +1651,8 @@ draw-xl = TG
 
 # en: aba6eb7da15924b741fdff98ff19be9915cd84f1
 draw-drag-to-move-corner-handle = Rale pou deplase. Manch nan kwen an chanje gwosè, manch won an fè l vire. Enter oswa tape de fwa pou edite tèks.
+# en: 58ec6777e5bfd129cd3cab4ead047518d5ea8a5f
+draw-drag-end-onto-shape = Rale yon bout sou yon fòm pou tache l.
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = Twal desen. V chwazi; R, E, D, L, A, T desine; flèch yo pouse; [ ak ] vire; Enter edite tèks; Delete retire.
 # en: 4421c5912fa5d727f23883b0a69028e195e3717b

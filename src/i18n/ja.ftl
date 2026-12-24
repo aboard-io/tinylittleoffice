@@ -1616,6 +1616,8 @@ draw-xl = 特大
 
 # en: aba6eb7da15924b741fdff98ff19be9915cd84f1
 draw-drag-to-move-corner-handle = ドラッグで移動。角のハンドルで大きさ、丸いハンドルで回転。Enterかダブルタップでテキストを編集します。
+# en: 58ec6777e5bfd129cd3cab4ead047518d5ea8a5f
+draw-drag-end-onto-shape = 端を図形にドラッグすると、つながります。
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = 描画キャンバス。Vで選択、R・E・D・L・A・Tで描画、矢印で少し移動、[ と ] で回転、Enterでテキストを編集、Deleteで削除します。
 # en: 4421c5912fa5d727f23883b0a69028e195e3717b

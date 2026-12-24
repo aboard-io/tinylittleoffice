@@ -177,3 +177,8 @@ export interface DateNavOpts {
  */
 export const dateNav = (o: DateNavOpts): TemplateResult =>
   html`<span class="to-datenav" role="group" aria-label=${o.label}>${tool({ label: o.prev, icon: ChevronLeft, does: o.onPrev })}<span class="to-datenav-label" aria-live="polite">${o.label}</span>${tool({ label: o.next, icon: ChevronRight, does: o.onNext })}${btn({ label: t('common-today'), cls: 'to-datenav-today', does: o.onToday })}</span>`;
+
+const SENTENCES = new Intl.Segmenter(undefined, { granularity: 'sentence' });
+/** What to do now, in the line under a bar: a sentence that has no room there is left out whole (kit.css `.to-hint-line`), never cut. */
+export const hintLine = (text: string, cls: string): TemplateResult =>
+  html`<p class="to-hint to-hint-line ${cls}" aria-live="polite">${[...SENTENCES.segment(text)].map((s) => html`<span>${s.segment}</span>`)}</p>`;

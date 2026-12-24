@@ -10,15 +10,6 @@
     flex-direction: column;
     min-height: 0;
   }
-  /* One line, always there, so the picture never jumps when the hint changes. */
-  .dg-hint {
-    margin: 0;
-    padding: 0.25rem 0 0.5rem;
-    min-height: 1.6em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .dg-wrap {
     position: relative;
     /* The picture is the page: no frame round it, to the screen's edges on a phone. */
@@ -27,8 +18,8 @@
     background: var(--to-surface);
     overflow: auto;
     /* The column's height below the bar and the hint, whatever the zoom: a zoomed picture scrolls inside it, and two
-       fingers keep their point of it under them (kit/ui/pinch.ts). */
-    height: calc(var(--to-col-h) - 5.875rem);
+       fingers keep their point of it under them (kit/ui/pinch.ts). Under it is room for the things to do to a thing. */
+    height: calc(var(--to-col-h) - 7.25rem);
     min-height: 13.75rem;
     cursor: copy;
   }

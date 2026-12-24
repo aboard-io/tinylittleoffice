@@ -1490,6 +1490,8 @@ draw-xl = XL
 
 # en: aba6eb7da15924b741fdff98ff19be9915cd84f1
 draw-drag-to-move-corner-handle = সরাতে টানুন। কোণার হ্যান্ডেল মাপ বদলায়, গোল হ্যান্ডেল ঘোরায়। Enter বা ডাবল ট্যাপে লেখা এডিট করুন।
+# en: 58ec6777e5bfd129cd3cab4ead047518d5ea8a5f
+draw-drag-end-onto-shape = কোনো প্রান্ত একটি আকারে টেনে নিলে তা জুড়ে যায়।
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = আঁকার ক্যানভাস। V বাছাই করে; R, E, D, L, A, T আঁকে; অ্যারো একটু সরায়; [ ও ] ঘোরায়; Enter লেখা এডিট করে; Delete সরিয়ে দেয়।
 # en: 4421c5912fa5d727f23883b0a69028e195e3717b
