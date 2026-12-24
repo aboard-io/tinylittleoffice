@@ -87,11 +87,20 @@ test('Find finds kept documents by title and templates by name or app, each unde
     // The documents come before the templates, under their heading, each with its app.
     expect(names[0]).toBe('Meeting with the printers');
     expect(found[0].getAttribute('href')).toBe('#/v1/write/ymeet');
-    // A template by its app's name: every Word Processor template.
+    // A document by the words in it, which it says under its title, as the home page's search does.
+    const inside = '#/v2/write/' + encodeDoc('---\ntitle: Shed\n---\nBuy marmalade and nails.\n');
+    keep({ id: 'n', app: 'write', title: 'Shed', hash: inside, at: Date.now() });
+    find.value = 'nails marmalade';
+    find.dispatchEvent(new Event('input', { bubbles: true }));
+    await until(() => headings(dialog).join() === 'Documents');
+    const shed = shell.querySelector<HTMLAnchorElement>('.to-drawer-apps a.to-found')!;
+    expect(shed.querySelector('small')!.innerText).toBe('Word Processor\nBuy marmalade and nails.');
+    expect([...shed.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['marmalade', 'nails']);
+    // A template by its app's name: every Word Processor template, and the documents of that app.
     find.value = 'word processor';
     find.dispatchEvent(new Event('input', { bubbles: true }));
     const writes =
-      1 +
+      3 +
       (
         await apps()
           .find((a) => a.id === 'write')!

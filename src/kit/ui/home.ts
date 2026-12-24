@@ -19,7 +19,8 @@
  * the page beyond the apps' names. The two sites open in a new tab, unasked,
  * and the mail link opens the mail app: the chrome's own links (kit/ui/link-guard.ts `data-to-chrome`).
  *
- * Above the apps, while Save in browser is on and something is kept, a search box over the library (kit/share/search.ts):
+ * Above the apps, while Save in browser is on and documents of two apps or more are kept, the newest of them all in one list.
+ * Above that, once something is kept, a search box over the library (kit/share/search.ts):
  * under Private there is nothing to search, so nothing says so (Paul, 2026-10-12). Every word of it
  * somewhere in a document's title or text, the best first, each found document with its title and the
  * lines that hold the words, the words marked. Each document's link is decoded once, when first searched.
@@ -248,8 +249,15 @@ function keptLines(k: Kept): string[] {
   }
   return lines;
 }
+/** The kept documents that hold every word of a search, in their title or their text, the best first: Home's search and the drawer's. */
+export function findKept(kept: Kept[], query: string): { k: Kept; app: AppDef; title: Seg[]; context: Seg[][] }[] {
+  const names = new Map(apps().map((a) => [a.id, a]));
+  const byId = new Map(kept.map((k) => [k.id, k]));
+  const docs = kept.filter((k) => names.has(k.app)).map((k) => ({ id: k.id, title: k.title || t('common-untitled'), app: names.get(k.app)!.name, folder: '', lines: keptLines(k), at: k.at }));
+  return search(docs, query).map((f) => ({ k: byId.get(f.id)!, app: names.get(byId.get(f.id)!.app)!, title: f.title, context: f.context }));
+}
 /** Stretches of words, the found ones marked. */
-const segs = (s: Seg[]) => s.map((x) => (x.hit ? html`<mark>${x.t}</mark>` : x.t));
+export const segs = (s: Seg[]) => s.map((x) => (x.hit ? html`<mark>${x.t}</mark>` : x.t));
 
 export class ToHome extends LitElement {
   static properties = { unfolded: { state: true }, query: { state: true }, version: { state: true } };
@@ -287,37 +295,41 @@ export class ToHome extends LitElement {
     forget(k.id);
     this.redraw();
   }
+  /** Kept documents as rows: the first page small, the title, when it was last kept (its app before it where `named`), and Forget. */
+  private rows(kept: Kept[], label: string, named = false) {
+    const lang = document.documentElement.lang;
+    return html`<ul class="to-drive" aria-label=${label}>
+        ${kept.map((k) => {
+          const title = k.title || (isSealed(parseHash(k.hash).payload) ? t('common-locked-document') : t('common-untitled'));
+          const app = named ? `${apps().find((a) => a.id === k.app)?.name} · ` : '';
+          return html`<li>
+            <a class="to-drive-open" href=${k.hash}><to-preview hash=${k.hash}></to-preview><span class="to-drive-words"><span>${title}</span><small>${app}${ago(k.at, lang)}</small></span></a>
+            <button type="button" class="to-btn to-tool" aria-label=${t('home-forget-title', { title })} title=${t('common-forget')} @click=${() => this.forget(k)}>${icon(UI.close, 16)}</button>
+          </li>`;
+        })}
+      </ul>`;
+  }
+  /** The newest documents of every app in one list; with one app's alone, its own list is that list. */
+  private recent(kept: Kept[]) {
+    const mine = kept.filter((k) => apps().some((a) => a.id === k.app));
+    if (new Set(mine.map((k) => k.app)).size < 2) return nothing;
+    return html`<section class="to-recent"><h2>${t('home-recent-documents')}</h2>${this.rows(mine.slice(0, SHOWN), t('home-recent-documents'), true)}</section>`;
+  }
   /** An app's kept documents, newest first: five, then "n more". Nothing kept, nothing shown. */
   private drive(app: AppDef, kept: Kept[]) {
     if (!kept.length) return nothing;
     const all = this.unfolded.has(app.id);
     const shown = all ? kept : kept.slice(0, SHOWN);
-    const lang = document.documentElement.lang;
-    return html`<ul class="to-drive" aria-label=${t('home-app-documents', { app: app.name })}>
-        ${shown.map((k) => {
-          const title = k.title || (isSealed(parseHash(k.hash).payload) ? t('common-locked-document') : t('common-untitled'));
-          return html`<li>
-            <a class="to-drive-open" href=${k.hash}><to-preview hash=${k.hash}></to-preview><span class="to-drive-words"><span>${title}</span><small>${ago(k.at, lang)}</small></span></a>
-            <button type="button" class="to-btn to-tool" aria-label=${t('home-forget-title', { title })} title=${t('common-forget')} @click=${() => this.forget(k)}>${icon(UI.close, 16)}</button>
-          </li>`;
-        })}
-      </ul>
+    return html`${this.rows(shown, t('home-app-documents', { app: app.name }))}
       ${kept.length > SHOWN && !all ? html`<button type="button" class="to-btn to-drive-more" @click=${() => (this.unfolded = new Set([...this.unfolded, app.id]))}>${t('home-n-more', { n: kept.length - SHOWN })}</button>` : nothing}`;
   }
   /** The kept documents the search finds, the best first: the title and up to two lines, the words marked. */
   private renderFound(kept: Kept[]) {
-    const names = new Map(apps().map((a) => [a.id, a]));
-    const docs = kept.filter((k) => names.has(k.app)).map((k) => ({ id: k.id, title: k.title || t('common-untitled'), app: names.get(k.app)!.name, folder: '', lines: keptLines(k), at: k.at }));
-    const found = search(docs, this.query);
-    const byId = new Map(kept.map((k) => [k.id, k]));
+    const found = findKept(kept, this.query);
     if (!found.length) return html`<p class="to-hint" role="status">${t('home-no-document-here-has-those')}</p>`;
     return html`<p class="sr-only" role="status">${t('home-n-documents-found', { n: found.length })}</p>
       <ul class="to-found-docs" aria-label=${t('home-documents-found')}>
-        ${found.map((f) => {
-          const k = byId.get(f.id)!;
-          const a = names.get(k.app)!;
-          return html`<li><a href=${k.hash}><b>${segs(f.title)}</b> <small>${a.name} · ${ago(k.at, document.documentElement.lang)}</small>${f.context.map((c) => html`<small>${segs(c)}</small>`)}</a></li>`;
-        })}
+        ${found.map(({ k, app, title, context }) => html`<li><a href=${k.hash}><b>${segs(title)}</b> <small>${app.name} · ${ago(k.at, document.documentElement.lang)}</small>${context.map((c) => html`<small>${segs(c)}</small>`)}</a></li>`)}
       </ul>`;
   }
   /** Whose project it is and where it was made, the beta, where its source is, and how to write: one line. "Aboard Foundry" and "GitHub" are names, said as they are in every language. */
@@ -338,6 +350,7 @@ export class ToHome extends LitElement {
           : nothing
       }
       ${want ? this.renderFound(kept) : nothing}
+      ${want ? nothing : this.recent(kept)}
       <div class="to-apps" ?hidden=${!!want}>
         ${apps().map(
           (a) => html`<section class="to-app" aria-label=${a.name}>

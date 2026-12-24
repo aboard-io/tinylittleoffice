@@ -33,7 +33,7 @@ import type { AppDef } from '../core/app.ts';
 import { apps, siteRoot } from '../core/apps.ts';
 import { mark } from '../draw/mark.ts';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
-import { MAIL, preloadTemplates, templateHash, templatesOf as arrivedTemplates } from './home.ts';
+import { findKept, MAIL, preloadTemplates, segs, templateHash, templatesOf as arrivedTemplates } from './home.ts';
 import { library } from '../share/library.ts';
 import { icon, UI } from '../draw/icons.ts';
 import { startEditing } from './chrome.ts';
@@ -207,8 +207,8 @@ export class ToDrawer extends LitElement {
   }
 
   /**
-   * What the search finds, by one matching (search.ts startsAWord), under four headings in this order, each only with
-   * rows: Apps (by name and blurb), Documents kept here (by title), Templates (by name, blurb and app) and Commands (the
+   * What the search finds, by the start of a word (search.ts startsAWord), under four headings in this order, each only
+   * with rows: Apps (by name and blurb), Documents kept here (as Home's search finds them: home.ts findKept), Templates (by name, blurb and app) and Commands (the
    * offers as the drawer opened, by their words, each with its keys).
    */
   private renderFound(want: string, kept: ReturnType<typeof library>): TemplateResult {
@@ -219,11 +219,11 @@ export class ToDrawer extends LitElement {
     // The templates that have arrived; asked for here (a file an app), the list grows as the rest come.
     for (const a of all) if (!arrivedTemplates(a)) void preloadTemplates(a).then(() => this.requestUpdate());
     const templates = all.flatMap((a) => (arrivedTemplates(a) ?? []).filter((tpl) => has(tpl.name, tpl.blurb, a.name)).map((tpl) => ({ a, tpl })));
-    const docs = kept.filter((k) => has(k.title)).flatMap((k) => all.filter((a) => a.id === k.app).map((a) => ({ a, k })));
+    const docs = findKept(kept, want);
     const cmds = this.offered.filter((o) => has(labelOf(o.cmd, o.c)));
     if (!found.length && !templates.length && !docs.length && !cmds.length) return html`<p class="to-hint">${t('drawer-nothing-by-that-name')}</p>`;
     const group = (heading: string, rows: TemplateResult[]) => (rows.length ? html`<h3 class="to-drawer-head3">${heading}</h3>${rows}` : nothing);
-    const row = (href: string, ico: Parameters<typeof icon>[0], name: string, sub = '', preview = false) =>
+    const row = (href: string, ico: Parameters<typeof icon>[0], name: unknown, sub: unknown = '', preview = false) =>
       html`<a class="to-found" href=${href} @click=${() => this.close()}>${preview ? html`<to-preview hash=${href}></to-preview>` : icon(ico, 20)}<span class="to-found-words"><span>${name}</span>${sub ? html`<small>${sub}</small>` : nothing}</span></a>`;
     const command = (o: Offer) =>
       html`<button type="button" class="to-found to-found-cmd" ?disabled=${!!o.cmd.disabled?.(o.c as never)} aria-keyshortcuts=${keysAria(o.cmd.keys)} @click=${() => this.choose(o)}>${o.cmd.icon ? icon(o.cmd.icon, 20) : html`<span class="to-found-noicon"></span>`}<span class="to-found-words"><span>${labelOf(o.cmd, o.c)}</span></span>${keysKbd(o.cmd.keys)}</button>`;
@@ -233,7 +233,7 @@ export class ToDrawer extends LitElement {
     )}
       ${group(
         t('drawer-documents'),
-        docs.map(({ a, k }) => row(k.hash, a.icon, k.title || t('common-untitled'), a.name, true)),
+        docs.map(({ k, app, title, context }) => row(k.hash, app.icon, segs(title), html`${app.name}${context.map((c) => html`<br />${segs(c)}`)}`, true)),
       )}
       ${group(
         t('common-templates'),

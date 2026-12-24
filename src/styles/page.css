@@ -950,6 +950,14 @@
     margin: 0 0 0.375em;
     padding: 0;
   }
+  .to-recent {
+    margin: 0.5em 0 1em;
+  }
+  .to-recent h2 {
+    margin: 0;
+    padding: 0.25em 0.5em;
+    font: 600 calc(0.9375 * var(--to-scale)) / var(--to-line) var(--to-font);
+  }
   .to-drive li {
     display: flex;
     align-items: center;
