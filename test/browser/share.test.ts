@@ -261,7 +261,7 @@ test('every short link made is kept in the list folded under "n short links kept
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ id: 'abcdefg', exp: Date.now() + 7 * DAY }), { status: 201, headers: { 'content-type': 'application/json' } }));
   const d = await open(shell);
   let kept = d.querySelector<HTMLDetailsElement>('.to-kept-list')!;
-  expect(kept.querySelector('summary')!.textContent).toBe('1 short link kept here');
+  expect(kept.querySelector('summary')!.textContent).toBe('1 short link saved here');
   expect(kept.open).toBe(false);
   kept.querySelector('summary')!.click();
   await until(() => kept.open);
@@ -269,7 +269,7 @@ test('every short link made is kept in the list folded under "n short links kept
   expect(kept.querySelector('li small')!.textContent).toMatch(/^Expires in 3 days/);
 
   d.querySelector<HTMLButtonElement>('.to-make')!.click();
-  await until(() => d.querySelector('.to-kept-list summary')?.textContent === '2 short links kept here');
+  await until(() => d.querySelector('.to-kept-list summary')?.textContent === '2 short links saved here');
   const made = keptLinks().find((l) => l.link.includes('/abcdefg#'))!;
   expect(made).toMatchObject({ title: 'New notes', link: d.querySelector<HTMLInputElement>('.to-short-field')!.value });
   // Nothing about owning it: the link is all there is.
@@ -280,7 +280,7 @@ test('every short link made is kept in the list folded under "n short links kept
   kept.open = true;
   await tick();
   [...kept.querySelectorAll<HTMLButtonElement>('li button')].at(-1)!.click();
-  await until(() => d.querySelector('.to-kept-list summary')?.textContent === '1 short link kept here');
+  await until(() => d.querySelector('.to-kept-list summary')?.textContent === '1 short link saved here');
   dropKept(made.link);
 });
 

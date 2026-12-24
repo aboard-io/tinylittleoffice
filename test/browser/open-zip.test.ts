@@ -41,7 +41,7 @@ test('a zip as Download everything wrote it, dropped on an empty device: the sam
   const shell = await mount('');
   expect(shell.querySelector('.to-home')!.textContent).not.toContain('Launch notes');
   dropFile(file);
-  await until(() => toast() === '4 documents kept');
+  await until(() => toast() === '4 documents saved');
   expect(shape()).toEqual([
     { app: 'write', title: 'Launch notes', hash: `#/b2/write/${encodeDoc(launch)}` },
     { app: 'sheet', title: '', hash: `#/b2/sheet/${encodeDoc(sheet)}` },
@@ -54,7 +54,7 @@ test('a zip as Download everything wrote it, dropped on an empty device: the sam
   say('');
   await until(() => toast() === '');
   dropFile(file);
-  await until(() => toast() === '4 documents kept' && library().length === 4);
+  await until(() => toast() === '4 documents saved' && library().length === 4);
 });
 
 test('under Private a zip lists its documents by app and name: Open the first, a name, or Keep them on this device (Saved turned on, said so)', async () => {
@@ -91,7 +91,7 @@ test('under Private a zip lists its documents by app and name: Open the first, a
   dropFile(zipFile(docs));
   await until(() => !!dialog()?.dialog?.open);
   dialog().querySelector<HTMLButtonElement>('.to-zip-keep')!.click();
-  await until(() => toast() === 'Saving in this browser: 3 documents kept');
+  await until(() => toast() === 'Saving in this browser: 3 documents saved');
   expect(keeping()).toBe(true);
   expect(library().map((k) => [k.app, k.title])).toEqual([
     ['write', 'Plan'],
@@ -131,7 +131,7 @@ test('a zip dropped on the page, under Saved: its documents kept', async () => {
   const dt = new DataTransfer();
   dt.items.add(zipFile({ 'write/a.tlo': '---\ntitle: A\n---\nA\n', 'outline/b.tlo': '---\ntitle: B\n---\n- [ ] B\n' }));
   window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
-  await until(() => toast() === '2 documents kept');
+  await until(() => toast() === '2 documents saved');
   expect(library().map((k) => [k.app, k.title])).toEqual([
     ['write', 'A'],
     ['outline', 'B'],

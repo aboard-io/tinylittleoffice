@@ -291,7 +291,7 @@ share-chrome-and-edge = Chrome اور Edge
 share-nfc-sticker = ایک NFC اسٹیکر
 # en: 219dd04dbbbc2c0867d0f2c748fdc25f6aba89f2
 share-some-browsers = پرانے براؤزر
-# en: 77437a6dfcf7562798d4a066e19fd698b357c1a8
+# en: 5cd02d08ec29e704de2fb2d5d6b349ef5c195f20
 share-n-short-links-kept-here = { $n ->
         [one] یہاں رکھا ایک مختصر لنک
        *[other] یہاں رکھے { $n } مختصر لنکس
@@ -3258,14 +3258,14 @@ open-keep-them-on-this-device = انہیں اس ڈیوائس پر محفوظ ک�
 open-nothing-is-saved-on-this = اس ڈیوائس پر کچھ محفوظ نہیں ہے۔ انہیں یہاں محفوظ کریں، یا کوئی ایک کھولیں۔
 # en: 0826daee1d616f7de3a2b205eb2360fcaccc77ef
 open-first = پہلا کھولیں
-# en: 59d36bf6c42ab3ae1481fe62abbc67ffef7a8b22
+# en: 763d869ca65dede0b52332702f01690c355750bf
 open-saving-in-this-browser-n = اس براؤزر میں محفوظ ہو رہا ہے: { $n ->
         [one] { $n } دستاویز رکھی ہے
        *[other] { $n } دستاویزات رکھی ہیں
     }
 # en: 4fc6621d5b53d413dd1fd42cf7e7834ee3ecba5a
 open-that-zip-holds-no-documents = اس zip میں کوئی پڑھنے کے قابل دستاویز نہیں ملی۔
-# en: ed5d2e1ab481efa92392820d83922b25c236c730
+# en: c68610ca894ce2d4988558223dd470d92a3175eb
 open-n-documents-kept = { $n ->
         [one] { $n } دستاویز رکھی ہے
        *[other] { $n } دستاویزات رکھی ہیں

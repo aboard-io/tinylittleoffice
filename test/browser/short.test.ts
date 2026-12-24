@@ -80,7 +80,7 @@ test('a short link made here: the lifetime from the row, the link big with Copy 
   // Opened again: a new short link can be made; the one made is in the list kept here.
   await open(shell);
   expect(section(shell).querySelector('.to-make')).not.toBeNull();
-  expect(shell.querySelector('.to-kept-list summary')!.textContent).toBe('1 short link kept here');
+  expect(shell.querySelector('.to-kept-list summary')!.textContent).toBe('1 short link saved here');
 });
 
 test('opened by a short link: its lifetime shown; an edit leaves the address the document alone; a key or o in the address is not read', async () => {

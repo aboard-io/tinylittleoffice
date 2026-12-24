@@ -303,7 +303,7 @@ share-chrome-and-edge = Chrome e Edge
 share-nfc-sticker = um adesivo NFC
 # en: 219dd04dbbbc2c0867d0f2c748fdc25f6aba89f2
 share-some-browsers = navegadores antigos
-# en: 77437a6dfcf7562798d4a066e19fd698b357c1a8
+# en: 5cd02d08ec29e704de2fb2d5d6b349ef5c195f20
 share-n-short-links-kept-here = { $n ->
         [one] { $n } link curto guardado aqui
         [many] { $n } de links curtos guardados aqui
@@ -3309,7 +3309,7 @@ open-keep-them-on-this-device = Salvar neste dispositivo
 open-nothing-is-saved-on-this = Nada está salvo neste dispositivo. Salve-os aqui ou abra um.
 # en: 0826daee1d616f7de3a2b205eb2360fcaccc77ef
 open-first = Abrir o primeiro
-# en: 59d36bf6c42ab3ae1481fe62abbc67ffef7a8b22
+# en: 763d869ca65dede0b52332702f01690c355750bf
 open-saving-in-this-browser-n = Salvando neste navegador: { $n ->
         [one] { $n } documento guardado
         [many] { $n } de documentos guardados
@@ -3317,7 +3317,7 @@ open-saving-in-this-browser-n = Salvando neste navegador: { $n ->
     }
 # en: 4fc6621d5b53d413dd1fd42cf7e7834ee3ecba5a
 open-that-zip-holds-no-documents = Nenhum documento legível encontrado nesse zip.
-# en: ed5d2e1ab481efa92392820d83922b25c236c730
+# en: c68610ca894ce2d4988558223dd470d92a3175eb
 open-n-documents-kept = { $n ->
         [one] { $n } documento guardado
         [many] { $n } de documentos guardados

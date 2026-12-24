@@ -199,8 +199,8 @@ share-nfc-sticker = an NFC sticker
 # A row of the table, and the end of "too long for …": browsers before today's, which stopped near 2,048 characters.
 share-some-browsers = older browsers
 share-n-short-links-kept-here = { $n ->
-        [one] { $n } short link kept here
-       *[other] { $n } short links kept here
+        [one] { $n } short link saved here
+       *[other] { $n } short links saved here
     }
 share-display-link = Display Link
 share-opens = Opens
@@ -1879,13 +1879,13 @@ open-keep-them-on-this-device = Save them to this device
 open-nothing-is-saved-on-this = Nothing is saved on this device. Save them here, or open one.
 open-first = Open the first
 open-saving-in-this-browser-n = Saving in this browser: { $n ->
-        [one] { $n } document kept
-       *[other] { $n } documents kept
+        [one] { $n } document saved
+       *[other] { $n } documents saved
     }
 open-that-zip-holds-no-documents = No readable documents found in that zip.
 open-n-documents-kept = { $n ->
-        [one] { $n } document kept
-       *[other] { $n } documents kept
+        [one] { $n } document saved
+       *[other] { $n } documents saved
     }
 # The heading of the dialog when another program's file (a .docx, .odt, .pdf…) is dropped on the page; { $name } is the file's name
 open-cant-open-name = Tiny Little Office can’t open { $name }

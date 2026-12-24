@@ -270,7 +270,7 @@ share-chrome-and-edge = Chrome 및 Edge
 share-nfc-sticker = NFC 스티커
 # en: 219dd04dbbbc2c0867d0f2c748fdc25f6aba89f2
 share-some-browsers = 이전 브라우저
-# en: 77437a6dfcf7562798d4a066e19fd698b357c1a8
+# en: 5cd02d08ec29e704de2fb2d5d6b349ef5c195f20
 share-n-short-links-kept-here = 여기 보관된 짧은 링크 { $n }개
 # en: fbdda8ea6ae4f71eb78a8bd78fa2746784806ffe
 share-display-link = 보기 링크
@@ -3200,13 +3200,13 @@ open-keep-them-on-this-device = 이 기기에 저장
 open-nothing-is-saved-on-this = 이 기기에는 아무것도 저장되어 있지 않습니다. 여기에 저장하거나 하나를 여세요.
 # en: 0826daee1d616f7de3a2b205eb2360fcaccc77ef
 open-first = 첫 번째 열기
-# en: 59d36bf6c42ab3ae1481fe62abbc67ffef7a8b22
+# en: 763d869ca65dede0b52332702f01690c355750bf
 open-saving-in-this-browser-n = 이 브라우저에 저장 중: 문서 { $n ->
        *[other] { $n }
     }개 보관됨
 # en: 4fc6621d5b53d413dd1fd42cf7e7834ee3ecba5a
 open-that-zip-holds-no-documents = 이 zip 파일에서 읽을 수 있는 문서를 찾지 못했습니다.
-# en: ed5d2e1ab481efa92392820d83922b25c236c730
+# en: c68610ca894ce2d4988558223dd470d92a3175eb
 open-n-documents-kept = 문서 { $n ->
        *[other] { $n }
     }개 보관됨

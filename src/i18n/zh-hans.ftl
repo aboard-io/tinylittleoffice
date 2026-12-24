@@ -282,7 +282,7 @@ share-chrome-and-edge = Chrome 和 Edge
 share-nfc-sticker = NFC 贴纸
 # en: 219dd04dbbbc2c0867d0f2c748fdc25f6aba89f2
 share-some-browsers = 旧版浏览器
-# en: 77437a6dfcf7562798d4a066e19fd698b357c1a8
+# en: 5cd02d08ec29e704de2fb2d5d6b349ef5c195f20
 share-n-short-links-kept-here = { $n ->
        *[other] 此处保留了 { $n } 个短链接
     }
@@ -3229,13 +3229,13 @@ open-keep-them-on-this-device = 保存到此设备
 open-nothing-is-saved-on-this = 此设备上没有保存任何内容。把它们保存在这里，或打开其中一份。
 # en: 0826daee1d616f7de3a2b205eb2360fcaccc77ef
 open-first = 打开第一份
-# en: 59d36bf6c42ab3ae1481fe62abbc67ffef7a8b22
+# en: 763d869ca65dede0b52332702f01690c355750bf
 open-saving-in-this-browser-n = 正在此浏览器中保存：已保存 { $n ->
        *[other] { $n } 份文档
     }
 # en: 4fc6621d5b53d413dd1fd42cf7e7834ee3ecba5a
 open-that-zip-holds-no-documents = 这个 zip 中没有可读取的文档。
-# en: ed5d2e1ab481efa92392820d83922b25c236c730
+# en: c68610ca894ce2d4988558223dd470d92a3175eb
 open-n-documents-kept = 已保存 { $n ->
        *[other] { $n } 份文档
     }
