@@ -578,8 +578,22 @@ export function copySpan(doc: Doc, v: OutlineView, s: Span): Block[] {
   return stepped(doc, v, s, ds.length ? -Math.min(...ds) : 0);
 }
 
-/** Pasted text as blocks: TLO (and so Markdown); plain lines are a paragraph's lines, each an item once listified. */
-export const pasteText = (text: string): Block[] => parse(text.replace(/\r\n?/g, '\n')).blocks;
+/**
+ * Pasted text as blocks: TLO (and so Markdown); plain lines are a paragraph's lines, each an item once listified, and
+ * plain lines set in by tabs or spaces are items already, each under the nearest line above it that is set in less.
+ */
+export function pasteText(text: string): Block[] {
+  const { blocks } = parse(text.replace(/\r\n?/g, '\n'));
+  const lines = text.split(/[\r\n]+/).filter((l) => l.trim());
+  const inset = lines.map((l) => /^\s*/.exec(l)![0].replace(/\t/g, '    ').length);
+  if (blocks.some((b) => b.k !== 'p') || inset.every((n) => n === inset[0])) return blocks;
+  const above: number[] = [];
+  return lines.map((l, i) => {
+    while (above.length && above[above.length - 1] >= inset[i]) above.pop();
+    const [b] = parse(l.trim()).blocks;
+    return { k: 'li', depth: above.push(inset[i]) - 1, runs: b.k === 'p' ? b.runs : [{ t: l.trim() }] };
+  });
+}
 /** Whether a paste into a row is items rather than words: more than one line, or a line that is a list item. */
 export function pastesAsItems(text: string): boolean {
   const lines = text
