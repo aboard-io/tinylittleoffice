@@ -1,38 +1,16 @@
 /**
- * Tiny Little Office as a library (docs/library.md): the two entry points the npm package `tinylittleoffice`
- * (packages/doc) serves to a program or a page that holds documents of its own, built beside the command line's
- * files in packages/doc/dist (vite.cli.config.ts), from the same modules as the site.
+ * Builds the npm package's library files into packages/doc/dist, from the same modules as the site (docs/library.md).
+ * `npm run build:lib` runs every mode:
  *
- *   --mode doc       dist/doc.js: the kernel (src/kernel.ts) and everything it imports in one file, no dependencies
- *                    left outside it and no DOM, for Node 24 and anything newer that runs ES modules;
- *                    `import { parse, write, apply } from 'tinylittleoffice/doc'`
- *   --mode commands  dist/commands.js: the command registry for a program (src/commands.ts), what declares, runs
- *                    and serves commands (the tools, the documentation), with English's messages for their words; one
- *                    file as doc.js is, no dependencies and no DOM; `import { tools } from 'tinylittleoffice/commands'`
- *   --mode board-model  dist/board-model.js: the Board's model alone (src/apps/board/model.ts), pure and with no DOM,
- *                    for a server that makes and changes boards; one file as doc.js is, whose kernel it imports from
- *                    ./doc.js rather than holding a second copy; `import { boardDoc } from 'tinylittleoffice/board/model'`
- *   --mode editors   dist/editors.js: the editors for a page that is not the site (src/editors.ts), bundled as the
- *                    site bundles its app file (vite.config.ts fileOf: Lit, the kit and every app in the one file),
- *                    with its stylesheet whole beside it as dist/editors.css, and what the site fetches lazily (an
- *                    app's templates, a language other than English, the trip's map and its worker) as files of
- *                    their own under dist/editors/, fetched by the page when asked for; it is
- *                    `tinylittleoffice/kit` too (src/kit.ts, for an app built outside the suite), whose names
- *                    src/editors.ts exports, so one file serves both and a page that imports the two has one Lit,
- *                    one registry of apps and one of commands (docs/library.md, An app built outside). Beside it,
- *                    a second entry: dist/board.js, the Board (src/board.ts), an app of the library's that the site
- *                    does not list (docs/library.md, The library's own apps). Its modules are its own file, never the
- *                    editors': editors.js holds what its own entry reaches, and board.js imports from it what the
- *                    two share, so the page has one Lit and one registry. Its stylesheet is board.css, beside
- *                    editors.css rather than in it, so a page with no board loads none of it
+ *   --mode doc          doc.js, the kernel (src/kernel.ts): one file, no DOM
+ *   --mode commands     commands.js, the command registry (src/commands.ts): one file, no DOM, English only
+ *   --mode board-model  board-model.js, the Board's model, which imports the kernel from ./doc.js
+ *   --mode editors      editors.js and editors.css (src/editors.ts), which also serve `tinylittleoffice/kit`; board.js and
+ *                       board.css (src/board.ts); editors/, the files a page fetches when needed; and fonts/
  *
- * `npm run build:lib` makes all four, after `npm run build:cli` or before it: no build empties the folder, each
- * removes only its own files from the last build. The deploy makes all four before it publishes, and
- * test/package.test.ts packs the package and installs it.
- *
- * The stylesheet names the site's fonts by the site's paths (/fonts/…); the editors' build carries the faces it names
- * beside it, in dist/fonts/ with their license (the OFL asks that it travel with them), and names them there instead,
- * ./fonts/…, so a page serves the folder beside editors.css (docs/library.md, Theming). The site's build is untouched.
+ * board.js imports what it shares with editors.js from that file, so a page has one Lit and one registry.
+ * No mode empties the folder, because vite.cli.config.ts writes there too. The site's stylesheet names its fonts at
+ * /fonts/…, which becomes ./fonts/… here. Their license must be copied with them (OFL).
  */
 import { defineConfig } from 'vite';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,17 +20,16 @@ import { ftlBare } from './scripts/ftl-plugin.ts';
 import { fileOf } from './vite.config.ts';
 
 const DIST = resolve(import.meta.dirname, 'packages/doc/dist');
-/** Where the site keeps its faces (served at /fonts/…). */
+/** The site's fonts, served at /fonts/…. */
 const FONTS = resolve(import.meta.dirname, 'public/fonts');
-/** The kernel's module, which board-model.js imports from the package's own doc.js. */
+/** The kernel, which board-model.js imports from doc.js. */
 const KERNEL = resolve(import.meta.dirname, 'src/doc/index.ts');
-/** A module of an app the library serves on its own entry (src/board.ts, src/apps/board/): never in editors.js. */
+/** The Board's modules, which stay out of editors.js. */
 const OWN_ENTRY = /\/src\/(board\.ts|apps\/board\/)/;
 
 /**
- * What the editors' entry reaches, read once the build has every module and before it makes its files: the modules
- * editors.js may hold. A module only the Board reaches (its own, and Lucide's icons no suite app draws) is left to
- * board.js, so editors.js is the bytes it would be without the Board, but for what it exports to board.js.
+ * The modules src/editors.ts reaches, collected before the files are made. Only these go in editors.js. What the Board
+ * alone reaches, such as an icon no other app draws, goes in board.js.
  */
 const reached = new Set<string>();
 const reach = (): Plugin => ({
@@ -76,20 +53,19 @@ export default defineConfig(({ mode }) => ({
   logLevel: 'warn',
   plugins: [
     {
-      // A program chooses no language, and commands.js carries English alone: each other language the strings' module
-      // could fetch is one module that throws, which kit/core/i18n.ts reads as a language not fetched (English stays).
+      // Replaces the other languages in commands.js with a module that throws. kit/core/i18n.ts treats that as a
+      // language that could not be fetched, and stays in English.
       name: 'tinyoffice-lib-english-only',
       apply: 'build',
       enforce: 'pre',
       resolveId: (id: string) => (mode === 'commands' && /\/i18n\/(?!en\.)[^/]+\.ftl\?raw$/.test(id) ? '\0english-only' : undefined),
       load: (id: string) => (id === '\0english-only' ? "export default (() => {\n  throw new Error('commands.js carries English alone');\n})();" : undefined),
     },
-    // The library's own apps' words ride in the editors' languages (scripts/ftl-plugin.ts); every other build leaves them out.
+    // Only the editors' build includes the words of the library's own apps (scripts/ftl-plugin.ts).
     ftlBare({ library: mode === 'editors' }),
     ...(mode === 'editors' ? [reach()] : []),
     {
-      // The library's own files from the last build go before this one writes, and nothing else in the folder: the
-      // command line's api.js, tinyoffice.js and skill/ stay.
+      // Removes only this mode's files from the last build.
       name: 'tinyoffice-lib-clean',
       apply: 'build',
       buildStart() {
@@ -98,7 +74,7 @@ export default defineConfig(({ mode }) => ({
       },
     },
     {
-      // The faces the editors' stylesheet names at the site's /fonts/… are copied beside it, and named there (header).
+      // Copies the fonts editors.css names, and makes their addresses relative.
       name: 'tinyoffice-lib-fonts',
       apply: 'build',
       writeBundle() {
@@ -122,21 +98,20 @@ export default defineConfig(({ mode }) => ({
           minify: false,
           ssr: resolve(import.meta.dirname, { doc: 'src/kernel.ts', commands: 'src/commands.ts', 'board-model': 'src/apps/board/model.ts' }[mode] ?? 'src/kernel.ts'),
           rollupOptions: {
-            // No "//#region <path>" notes, which name where the modules were on the building machine.
+            // No "//#region <path>" notes, which name paths on the building machine.
             experimental: { attachDebugInfo: 'none' as const },
-            // The Board's model takes the kernel from the package's doc.js, which a program has already.
+            // The Board's model imports the kernel from doc.js.
             ...(mode === 'board-model' ? { external: (id: string) => id === KERNEL || id === './doc.js' } : {}),
             output: { entryFileNames: `${mode}.js`, codeSplitting: false, ...(mode === 'board-model' ? { paths: (id: string) => (id === KERNEL ? './doc.js' : id) } : {}) },
           },
         }
       : {
           target: 'es2022',
-          // The map's worker beside the lazy files, not in an assets/ folder of its own.
+          // Puts the map's worker with the lazy files.
           assetsDir: 'editors',
-          // A stylesheet an entry: editors.css beside the one file, as the site has one beside its app file, and
-          // board.css beside the Board's (no lazy file brings a sheet of its own).
+          // One stylesheet for each entry: editors.css and board.css.
           cssCodeSplit: true,
-          // No preload helper: the lazy files need nothing the editors' file does not hold.
+          // The lazy files import only from editors.js, so there is nothing to preload.
           modulePreload: false,
           chunkSizeWarningLimit: 4096,
           lib: {
@@ -146,29 +121,25 @@ export default defineConfig(({ mode }) => ({
           },
           rollupOptions: {
             experimental: { attachDebugInfo: 'none' as const },
-            // The entry may carry exports its lazy parts share with it, rather than be a facade over a third file.
+            // Lets the entry export what its lazy files share with it, instead of a third file.
             preserveEntrySignatures: 'allow-extension' as const,
             checks: { ineffectiveDynamicImport: false },
-            // The stylesheet's faces at the site's /fonts/… are left as they are, unresolved and unwarned, for the
-            // fonts plugin (tinyoffice-lib-fonts) to copy and name beside it.
+            // Left unresolved for tinyoffice-lib-fonts, above.
             external: [/^\/fonts\//],
             output: {
               minify: true,
               chunkFileNames: (chunk: { facadeModuleId: string | null; name: string }) => `editors/${chunk.facadeModuleId ? fileOf(chunk.facadeModuleId) : chunk.name}-[hash].js`,
               assetFileNames: (asset: { names: string[] }) => (asset.names.some((n) => n.endsWith('.css')) ? '[name][extname]' : 'editors/[name]-[hash][extname]'),
-              // Every module the site puts in its app file is one group, the entry's: the bundler splits off only the
-              // templates, the languages and the map (vite.config.ts says why the map is left out of every group).
-              // The Board's are its own entry's (reach, above).
+              // Every module the site puts in its app file goes in editors.js, except the Board's. Only the templates,
+              // the languages and the map are split off (vite.config.ts says why the map is in no group).
               codeSplitting: { groups: [{ name: 'editors', test: (id: string) => fileOf(id) === 'app' && (reached.has(id) || !id.startsWith('/')) }] },
             },
           },
         }),
   },
-  // A program has no page: what the registry's modules ask of one behind a typeof (the device's platform, which
-  // spells keys a Mac's way; the page's root, which takes a language) is answered "none" here, and those branches go.
-  // keysText then spells keys as on Windows wherever the program runs (Node has a navigator of its own), unless asked
-  // for a Mac's, and commands.js names no browser global (test/package.test.ts).
+  // Removes the branches of commands.js that ask about a page, so it names no browser global (test/package.test.ts).
+  // Node has a `navigator`, so without this keysText would depend on the machine.
   ...(mode === 'commands' ? { define: { navigator: 'undefined', document: 'undefined' } } : {}),
-  // The packages' production builds (Lit's, for one, warns of its development build on every run otherwise).
+  // Production builds of the packages: Lit's development build prints a warning on every run.
   ssr: { noExternal: true, target: 'node' as const, resolve: { conditions: ['node', 'production', 'import', 'module', 'default'] } },
 }));

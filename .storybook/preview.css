@@ -1,6 +1,5 @@
-/* The Storybook's page, as a page that holds the editors keeps its own (docs/library.md, Theming): the size of
-   everything on the root, the editors' ground and ink on the body, and the room a canvas or a map fills. Nothing here
-   is the editors' stylesheet's; that is src/editors.css, whole. */
+/* The Storybook's page. It does what a page that holds the editors does for itself (docs/library.md, Theming): sets the
+   root's font size, the body's ground and type, and the height of a canvas. */
 html {
   font-size: calc(100% * var(--to-doc, 1));
 }

@@ -1,11 +1,6 @@
 /**
- * The Storybook's Vite: the site's language files as the site reads them (scripts/ftl-plugin.ts) and the dev box's
- * names, and nothing else of vite.config.ts, whose build writes the site's pages, headers and worker.
- *
- * The library's own apps' words are drawn here, as the library's editors draw them (`library: true`): the Board's
- * stories (stories/apps/board.stories.ts) speak every language.
- *
- * The checkout's /version.json, for the home page's foot (scripts/version.ts).
+ * The Storybook's Vite. It reads the language files as the library's editors do, with the Board's words (`library: true`),
+ * and leaves out the rest of vite.config.ts, which writes the site's pages, headers and worker.
  */
 import { resolve } from 'node:path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
@@ -14,7 +9,7 @@ import { gitFacts, versionJson, versionOf } from '../scripts/version.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
-/** /version.json, which the home page's foot and About read (kit/core/version.ts), the checkout's commit, served and built as the site's build writes it. */
+/** Serves and builds /version.json, which the home page's foot and About read (kit/core/version.ts). */
 const version = (): Plugin => {
   const body = () => versionJson(versionOf(gitFacts(ROOT), []));
   return {
@@ -28,7 +23,7 @@ const version = (): Plugin => {
 
 export default defineConfig(({ mode }) => ({
   plugins: [ftlBare({ library: true }), version()],
-  // The site's public/ is the site's: the Storybook serves the faces alone (main.ts staticDirs).
+  // Of the site's public/, only the fonts are served (main.ts staticDirs).
   publicDir: false,
   server: {
     allowedHosts: ['pefdev.exe.xyz', ...(loadEnv(mode, process.cwd()).VITE_ALLOWED_HOSTS?.split(',').filter(Boolean) ?? [])],

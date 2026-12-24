@@ -1,18 +1,14 @@
-# Every check a deploy runs (scripts/deploy.mjs, held to it by test/repository.test.ts), on every push to main and
-# every pull request, with no secret: the types, the strings, the unit tests under node, the browser tests in
-# Chromium, the build (whose budgets are a tripwire: a file over budgets.json, or a build of another shape, fails
-# it), the smoke run on the built site in desktop Chromium and a phone-sized WebKit (offline under Save in browser
-# too), and the policy and version the build writes. Then the lints and Prettier, the dependencies' advisories, and the
-# build made twice more to show it is the same bytes. Branch protection on main requires the job `check`
-# (docs/self-host.md, "From GitHub, on a tag"). A deploy is a tag: .github/workflows/deploy.yml.
-# Every action is pinned by its commit, the version beside it (test/deploy.test.ts).
+# The checks, on every push to main and every pull request, with no secret. They include every check a deploy runs
+# (scripts/deploy.mjs, compared by test/repository.test.ts). Branch protection on main requires the job `check`
+# (docs/self-host.md, "From GitHub, on a tag"). Deploys are in deploy.yml.
+# Pin every action by its commit, with the version beside it (test/deploy.test.ts).
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-  # Started by .github/workflows/dependencies.yml on a Dependabot branch it has committed to.
+  # dependencies.yml starts this on a Dependabot branch it has committed to.
   workflow_dispatch:
 
 permissions:
@@ -29,13 +25,12 @@ jobs:
     env:
       # The smoke run's preview port (playwright.config.ts).
       PW_PORT: 4179
-      # The address the site is published at, as deploy.yml names it: without one the build writes no sitemap and
-      # check-build says so (the v1.1.3 CI run on main stopped there, 2026-10-12).
+      # The site's address, as in deploy.yml. Without it the build writes no sitemap, and check-build fails.
       VITE_SITE_URL: https://tinylittleoffice.com/
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          # build:verify checks the commit out again, by its history.
+          # build:verify checks the commit out again, which needs the history.
           fetch-depth: 0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:

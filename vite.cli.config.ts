@@ -1,20 +1,11 @@
 /**
- * The npm package `tinylittleoffice` (packages/doc): Node runs the command line's .ts as it is in a checkout, but
- * strips no types under node_modules, so the package carries two built files instead, with no dependencies.
+ * Builds the npm package's command line and API into packages/doc/dist, each one file with no dependencies. Node runs the
+ * .ts sources in a checkout but does not strip types under node_modules. `npm run build:cli` makes both:
  *
- *   --mode api   packages/doc/dist/api.js: src/api.ts and everything it imports (the kernel, the apps' definitions,
- *                the layouts the lint reads, the examples) in one file; the package's import, `import { link }
- *                from 'tinylittleoffice'`, the Node twin of the site's /api.js
- *   --mode cli   packages/doc/dist/tinyoffice.js: the command line (packages/doc/tinyoffice.ts), importing ./api.js,
- *                and beside it dist/skill/tinyoffice/, the agent skill's folder (SKILL.md and references/*.md) as
- *                `npm run skill` wrote it, which `tinyoffice skill` prints or installs (a package carries only what
- *                is in its own folder). The commands `tinyoffice mcp` serves are in it (src/doc-commands.ts) and say
- *                their own words, so it carries no language's messages: ./api.js has the site's
+ *   --mode api   api.js, from src/api.ts
+ *   --mode cli   tinyoffice.js, which imports ./api.js, and skill/tinyoffice/, the agent skill that `npm run skill` wrote
  *
- * `npm run build:cli` makes both; the deploy makes them before it publishes, and test/package.test.ts packs the
- * package and installs it. What only a browser loads (the editors, the trip's map) is in neither.
- * Neither mode empties the folder: each removes only its own files from the last build, so the library's beside them
- * (`npm run build:lib`, vite.lib.config.ts) stay.
+ * Neither empties the folder, because `npm run build:lib` (vite.lib.config.ts) writes there too.
  */
 import { defineConfig, type Plugin } from 'vite';
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -23,7 +14,7 @@ import { resolve } from 'node:path';
 const API = resolve(import.meta.dirname, 'src/api.ts');
 const SKILL = resolve(import.meta.dirname, 'skill/tinyoffice');
 const DIST = resolve(import.meta.dirname, 'packages/doc/dist');
-/** The skill's files, by their paths in its folder: SKILL.md and references/*.md, never its template. */
+/** The skill's files by their paths in its folder, without its template. */
 const skillFiles = () => [
   'SKILL.md',
   ...readdirSync(resolve(SKILL, 'references'))
@@ -32,7 +23,6 @@ const skillFiles = () => [
     .map((f) => `references/${f}`),
 ];
 
-/** The skill's folder, beside the command line. */
 const skill: Plugin = {
   name: 'skill',
   generateBundle() {
@@ -40,7 +30,7 @@ const skill: Plugin = {
   },
 };
 
-/** The languages' files, left out of the command line's own file. */
+/** Leaves the site's messages out of tinyoffice.js: api.js has them, and the command line's own words are in its source. */
 const noWords: Plugin = {
   name: 'tinyoffice-cli-no-words',
   enforce: 'pre',
@@ -48,7 +38,7 @@ const noWords: Plugin = {
   load: (id) => (id === '\0no-words' ? "export default '';" : undefined),
 };
 
-/** What only a browser loads (each app's editor, the trip's map), left out of the library: nothing in Node asks for it. */
+/** Leaves out what only a browser loads: each app's editor and the trip's map. */
 const noEditors: Plugin = {
   name: 'tinyoffice-api-no-editors',
   enforce: 'pre',
@@ -61,7 +51,7 @@ export default defineConfig(({ mode }) => ({
   logLevel: 'warn',
   plugins: [
     {
-      // This mode's files from the last build go before it writes (a reference the skill no longer has, say).
+      // Removes this mode's files from the last build, such as a reference the skill no longer has.
       name: 'tinyoffice-cli-clean',
       apply: 'build',
       buildStart() {
@@ -83,6 +73,6 @@ export default defineConfig(({ mode }) => ({
       output: { entryFileNames: mode === 'api' ? 'api.js' : 'tinyoffice.js', codeSplitting: false, paths: { [API]: './api.js' } },
     },
   },
-  // The packages' production builds (Lit's, for one, warns of its development build on every run otherwise).
+  // Production builds of the packages: Lit's development build prints a warning on every run.
   ssr: { noExternal: true, target: 'node', resolve: { conditions: ['node', 'production', 'import', 'module', 'default'] } },
 }));
