@@ -641,6 +641,7 @@
 
   @media print {
     to-write-editor to-bar,
+    table.wt :is(.wt-corner, .wt-row, .wt-add, .wt-pad, .wt-fill, .wt-go),
     .write-foot,
     .to-note-back {
       display: none !important;
