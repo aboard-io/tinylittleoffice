@@ -122,6 +122,12 @@ Rules:
 
 - Every button is a real `<button>` with a name; icon buttons are 44px to the finger; a button that acts on an editor's selection never takes the focus (`keep: true`), so the phone keyboard stays up.
 - **The bar is a toolbar**: Left and Right walk its buttons and menus (Home and End to its ends), wrapping at the ends; Tab goes on out of it. So every command in a bar is reachable by the keys, whether or not it has keys of its own.
+- **What a bar shows, and what is under More ▾.** A bar shows at most eight controls, and six at a phone's width (760px). That count includes Insert ▾, More ▾, Undo and Redo, and all of them fit without scrolling. The other commands are under More ▾, grouped under headings.
+  - A command's `more` field decides (kit/core/commands.ts): `true` puts it under More ▾ at every width, `'phone'` at a phone's width. Its keys work either way.
+  - A command that is on has a check. A menu under More ▾ opens in its place, with a row back: Right opens it and Left goes back (swapped in a right-to-left language). Escape closes it and returns the focus to More ▾.
+  - Opening More ▾ with a pointer leaves the caret in the words if any command under it acts on them.
+  - The active drawing tool is shown in the bar even if it belongs under More ▾. Pixel mode's inks are not counted.
+  - test/browser/bar-rest.test.ts checks every app.
 - **Mod+K opens the menu's search** (kit/ui/drawer.ts), which finds an app, a document, a template or a command in force, each kind under its heading and each command with its keys beside it; Enter runs the first. In words Mod+K is Link (Docs' key, and every editor's); the menu button opens the same search there, with the words' commands in it.
 - Every menu and list of choices (`<to-menu>`, Insert ▾, the templates) is a roving-focus menu (`menuKey` in menu.ts): Up and Down move, wrapping at the ends; Home and End; letters find an item; Enter or Space choose; Escape and Tab close to the opener; Shift, Alt, Ctrl and ⌘ change none of these. Opened by a key the first item has the focus; by a pointer the menu itself, and a mouse over an item takes the focus to it. A menu of rows (the Download menu: a row per format, its actions View, Share, Download and Copy link as icon buttons, each a menu item named for what it does to which file) is still one menu: Up and Down go between the rows, landing on a row's first action; Left and Right go between a row's actions, round its ends; Enter or Space does the action in hand; a screen reader hears the row's format, then the action.
 - Popovers and dialogs are native (`popover`, `<dialog>`), placed inside the column's box, the visual viewport's (kit/ui/scroll.ts `room()`: a menu under its button, its right edge at the button's where the screen ends first; over it only where there is more room above; scrolling inside where neither side holds it, at every size), closed by Escape and by a tap outside (menus) or the Close button (dialogs), returning the focus to their opener. **One modal at a time** (Paul, 2026-10-10: "the outer one hands over"): a dialog is never opened over another; a drawer row that opens a dialog closes the drawer first and the focus comes back to the hamburger when that dialog closes, and Share closes for Password… and comes back as it was, the focus on Password… (kit/ui/dialog.ts `handBack`, `handOver`).
@@ -207,18 +213,18 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 | `Mod+X` | Cut | context |
 | `Mod+C` | Copy | context |
 | `Mod+V` | Paste | context |
-| `Mod+B` | Bold | bar, context |
-| `Mod+I` | Italic | bar, context |
-| `Mod+U` | Underline | bar, context |
-| `Mod+Shift+X` | Strikethrough | bar, context |
-| `Mod+Shift+H` | Highlight | bar, context |
-| `Mod+E` | Code | bar, context |
-| `Mod+K` | Link | bar, context |
-|  | Footnote | bar, context |
+| `Mod+B` | Bold | More ▾, context |
+| `Mod+I` | Italic | More ▾, context |
+| `Mod+U` | Underline | More ▾, context |
+| `Mod+Shift+X` | Strikethrough | More ▾, context |
+| `Mod+Shift+H` | Highlight | More ▾, context |
+| `Mod+E` | Code | More ▾, context |
+| `Mod+K` | Link | More ▾, context |
+|  | Footnote | More ▾, context |
 |  | Bulleted list | bar, context |
-|  | Numbered list | bar, context |
-| `Tab` | Indent | bar |
-| `Shift+Tab` | Outdent | bar |
+|  | Numbered list | More ▾, context |
+| `Tab` | Indent | More ▾ |
+| `Shift+Tab` | Outdent | More ▾ |
 | `Alt+ArrowUp` | Move up | keys only |
 | `Alt+ArrowDown` | Move down | keys only |
 | `Mod+Enter` | Check or uncheck a task | keys only |
@@ -255,17 +261,17 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 |  | Date | insert ▾ |
 |  | Horizontal rule | insert ▾ |
 | `Mod+Shift+Enter` | Page break | insert ▾, at: words |
-|  | Title | bar |
+|  | Title | bar (More ▾ on a phone) |
 |  | Heading | bar |
-|  | Subheading | bar |
-|  | Paragraph | bar |
-|  | Icon | bar |
+|  | Subheading | More ▾ |
+|  | Paragraph | More ▾ |
 | `Mod+Shift+L` | Align left | align ▾, at: words |
 | `Mod+Shift+E` | Center | align ▾, at: words |
 | `Mod+Shift+R` | Align right | align ▾, at: words |
 | `Mod+Shift+J` | Justify | align ▾, at: words |
 |  | Letter | paper ▾ |
 |  | A4 | paper ▾ |
+|  | Icon | More ▾ |
 | `Enter` | Edit | context, at: card |
 |  | Align left | context, at: card |
 |  | Center | context, at: card |
@@ -290,17 +296,17 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 |  | Task | insert ▾ |
 |  | Due date | insert ▾ |
 |  | Statuses | insert ▾ |
-|  | Icon | bar |
 | `Tab` | Indent | bar, at: words |
 | `Shift+Tab` | Outdent | bar, at: words |
-| `Alt+ArrowUp` | Move up | bar, at: words |
-| `Alt+ArrowDown` | Move down | bar, at: words |
-|  | Numbered | bar |
-| `Mod+Shift+,` | Zoom out | bar, at: words, drawer on a phone |
-| `Mod+Shift+.` | Zoom in | bar, at: words |
-|  | Collapse all | bar, drawer on a phone |
-|  | Expand all | bar, drawer on a phone |
-|  | Connect | bar |
+| `Alt+ArrowUp` | Move up | More ▾, at: words |
+| `Alt+ArrowDown` | Move down | More ▾, at: words |
+|  | Numbered | More ▾ |
+| `Mod+Shift+,` | Zoom out | More ▾, at: words, drawer on a phone |
+| `Mod+Shift+.` | Zoom in | More ▾, at: words |
+|  | Collapse all | More ▾, drawer on a phone |
+|  | Expand all | More ▾, drawer on a phone |
+|  | Connect | More ▾ |
+|  | Icon | More ▾ |
 |  | As a page | view ▾ |
 |  | Agenda | view ▾, drawer on a phone |
 |  | By status | view ▾, drawer on a phone |
@@ -332,7 +338,6 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 |  | Picture… | insert ▾ |
 | `Mod+Alt+Enter` | Present | bar, at: slide, drawer on a phone |
 |  | Print layout | bar, drawer on a phone |
-|  | Icon | bar |
 |  | Bullets | layout ▾ |
 |  | Title | layout ▾ |
 |  | Two columns | layout ▾ |
@@ -351,10 +356,11 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 |  | Name badges | format ▾ |
 |  | One-sided | format ▾ |
 |  | Two-sided | format ▾ |
-|  | End with a QR code of this deck | bar, drawer on a phone |
-| `Alt+ArrowUp` | Move slide up | bar, at: words |
-| `Alt+ArrowDown` | Move slide down | bar, at: words |
-|  | Delete slide | bar |
+|  | End with a QR code of this deck | More ▾, drawer on a phone |
+| `Alt+ArrowUp` | Move slide up | More ▾, at: words |
+| `Alt+ArrowDown` | Move slide down | More ▾, at: words |
+|  | Delete slide | More ▾ |
+|  | Icon | More ▾ |
 | `Mod+Shift+Enter` | A new slide | keys only, at: slide |
 | `Mod+Enter` | Done | keys only, at: words |
 | `Mod+D` | Duplicate | keys only, at: slide |
@@ -379,11 +385,11 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 |  | Lines | chart ▾ |
 |  | Pie | chart ▾ |
 |  | Flows (Sankey) | chart ▾ |
-| `Mod+D` | Fill down from the top row | bar, context, at: cell |
-|  | Fill right from the first column | bar, context |
-|  | Fit the columns to the page | bar, drawer on a phone |
-|  | Show all the text | bar, drawer on a phone |
-|  | Lock these cells so readers can’t change them | bar |
+| `Mod+D` | Fill down from the top row | More ▾, context, at: cell |
+|  | Fill right from the first column | More ▾, context |
+|  | Fit the columns to the page | More ▾, drawer on a phone |
+|  | Show all the text | More ▾, drawer on a phone |
+|  | Lock these cells so readers can’t change them | More ▾ |
 | `Mod+C` | Copy | context, at: cell |
 | `Mod+X` | Cut | context, at: cell |
 | `Mod+V` | Paste | context, at: cell |
@@ -440,16 +446,6 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 
 | Keys | Command | Where |
 |---|---|---|
-| `V` | Select | bar, at: canvas |
-| `R` | Rectangle | bar, at: canvas |
-| `E` | Ellipse | bar, at: canvas |
-| `D` | Diamond | bar, at: canvas |
-| `L` | Line | bar, at: canvas |
-| `A` | Arrow | bar, at: canvas |
-| `T` | Text | bar, at: canvas |
-| `K`, `Shift+K` | Join two shapes | bar, at: canvas |
-| `P` | Pen | bar, at: canvas |
-| `F` | Freehand | bar, at: canvas |
 |  | Rectangle | insert ▾ |
 |  | Rounded box | insert ▾ |
 |  | Ellipse | insert ▾ |
@@ -465,16 +461,26 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 |  | Icon… | insert ▾ |
 |  | Pen | insert ▾ |
 |  | Freehand | insert ▾ |
+| `V` | Select | bar, at: canvas |
+| `R` | Rectangle | bar (More ▾ on a phone), at: canvas |
+| `E` | Ellipse | More ▾, at: canvas |
+| `D` | Diamond | More ▾, at: canvas |
+| `L` | Line | More ▾, at: canvas |
+| `A` | Arrow | More ▾, at: canvas |
+| `T` | Text | bar (More ▾ on a phone), at: canvas |
+| `K`, `Shift+K` | Join two shapes | More ▾, at: canvas |
+| `P` | Pen | More ▾, at: canvas |
+| `F` | Freehand | bar, at: canvas |
 |  | Shapes | mode ▾ |
 |  | Pixels 8×8 | mode ▾ |
 |  | Pixels 16×16 | mode ▾ |
 |  | Pixels 32×32 | mode ▾ |
 |  | Pixels 64×64 | mode ▾ |
 |  | Remove background | mode ▾ |
-|  | Place an icon | bar |
-|  | Add alt text: describe this drawing for people who cannot see it | bar, drawer on a phone |
-|  | Zoom out | bar, drawer on a phone |
-|  | Zoom in | bar, drawer on a phone |
+|  | Place an icon | More ▾ |
+|  | Add alt text: describe this drawing for people who cannot see it | More ▾, drawer on a phone |
+|  | Zoom out | More ▾, drawer on a phone |
+|  | Zoom in | More ▾, drawer on a phone |
 |  | Solid line | context |
 |  | Dashed line | context |
 |  | Dotted line | context |
@@ -511,8 +517,8 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 |  | Eraser | bar |
 |  | Pencil | bar |
 |  | Fill | bar |
-|  | Clear the grid | bar |
-|  | Background | bar |
+|  | Clear the grid | More ▾ |
+|  | Background | More ▾ |
 | `ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown` | Tap or drag to paint; the arrow keys move, Enter paints. | keys only, at: pixels |
 | `Enter`, `Space` | Tap or drag to paint; the arrow keys move, Enter paints. | keys only, at: pixels |
 
@@ -530,9 +536,9 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 |  | Network | kind ▾ |
 |  | Idea | insert ▾ |
 |  | Join | bar |
-|  | Print place cards | bar, drawer on a phone |
-|  | Zoom out | bar, drawer on a phone |
-|  | Zoom in | bar, drawer on a phone |
+|  | Print place cards | More ▾, drawer on a phone |
+|  | Zoom out | More ▾, drawer on a phone |
+|  | Zoom in | More ▾, drawer on a phone |
 | `Alt+ArrowUp` | Move up | context, at: thing |
 | `Alt+ArrowDown` | Move down | context, at: thing |
 |  | Add after | context |
@@ -612,7 +618,7 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 |  | Schedule | view ▾ |
 |  | Event | insert ▾ |
 |  | Task | insert ▾ |
-|  | Time zone | bar, drawer on a phone |
+|  | Time zone | More ▾, drawer on a phone |
 | `Mod+Alt+ArrowLeft` | A day earlier | context, at: rows |
 | `Mod+Alt+ArrowRight` | A day later | context, at: rows |
 | `Alt+Enter` | Edit dates… | context, at: rows |
@@ -639,9 +645,9 @@ whose rows are the document's own data (the sheet's column kinds, the formula fu
 |  | Hours of driving | units ▾ |
 |  | Miles | units ▾ |
 |  | Kilometers | units ▾ |
-|  | Connect stops in order | bar, drawer on a phone |
-|  | Show the whole route | bar, drawer on a phone |
-|  | Where I am | bar, drawer on a phone |
+|  | Connect stops in order | More ▾, drawer on a phone |
+|  | Show the whole route | More ▾, drawer on a phone |
+|  | Where I am | More ▾, drawer on a phone |
 |  | Map | bar, drawer on a phone |
 | `Mod+Alt+Enter` | Present | bar, drawer on a phone |
 |  | Show on the map | context, at: rows |

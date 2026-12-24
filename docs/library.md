@@ -670,6 +670,8 @@ builds one now, with the kit and the kernel alone, as Tally below is built.
   document (history, `docops`, `docchange` and `applyRemote` come with it), `pickOf(el)` names the item a read-only
   editor's page is told of, `undoTools()` are the bar's last two buttons. Its commands are declared with `commandsOf`
   in a scope named by its id and answered with `runKey` in its own keydown, as the suite's are (kit/core/commands.ts).
+  Its bar is `cmdBar([[COMMANDS, this]])` in a `<to-bar>`: the commands `where: ['bar']` rest in it, but one with
+  `more: true` (or `more: 'phone'`, at a phone's width) is under the bar's one More ▾, by its `heading`.
   It draws with the kit's elements and helpers: `<to-bar>`, `<to-menu>`, `<to-insert>`, `<to-dialog>`, `<to-text>`,
   `Rows`, `reveal`; its pages, for print, files and thumbnails, with the kit's drawing (`rect`, `text`, `wrapText`, the
   colors) and, for a table, the Spreadsheet's words (`cellAsShown`, a cell as its column shows it, and `tableAsCsv`);
@@ -901,7 +903,7 @@ record in hand. `tinylittleoffice/editors` exports what declares, draws and answ
 - declaring: `command`, `register`, `registered`, `inScope`, and the types `Command`, `Words` and `Where`;
 - running: `live` (in force and not disabled), `run`, and `runKey(e, commands, context)` (a key answered by a scope:
   the first command in force whose key it is runs, and the key stops there);
-- drawing: `cmdTool`, `cmdBtn` and `cmdMenu` (a bar's button, a button with words, a menu: Lit templates, for
+- drawing: `cmdBar` (a bar's commands, the ones with `more` under its More ▾), `cmdTool`, `cmdBtn` and `cmdMenu` (a bar's button, a button with words, a menu: Lit templates, for
   `<to-bar>`, which the page renders with its own Lit's `render`; each draws nothing for a command not in force, its
   `when`), `drawnIn` and `contextOf` (the same as plain objects, `Drawn`, for a page that draws with something
   else), `labelOf` (a command's words in a context) and `keysText` (its keys as this device writes them).
