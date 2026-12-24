@@ -5,7 +5,7 @@
  * written. Links are written in v2; v1's are read forever, by v1's code here, unchanged (test/links.test.ts holds
  * every link a release made to that).
  *
- * v2 (issue #23, Oskar Austegard's proposal; Paul, 2026-11-28), "#/v2/<app>/<payload>":
+ * v2 (issue #23, Oskar Austegard's proposal; Paul, 2026-11-28), "#/b2/<app>/<payload>":
  *   w<crc><base62(deflate-raw(utf8, DICTIONARY_V2))>  compressed against v2's dictionary of 16 KB
  *   v<crc><base62(deflate-raw(utf8))>                 compressed, without a dictionary
  *   e<crc><base62(salt | iv | AES-GCM(flag + packed bytes))>  sealed under a password (kit/share/crypt.ts)
@@ -300,7 +300,7 @@ export function decodeDoc(payload: string): string {
   }
 }
 
-/** How many characters of payload fit under URL_LIMIT after a given prefix (origin, path, "#/v2/app/"). */
+/** How many characters of payload fit under URL_LIMIT after a given prefix (origin, path, "#/b2/app/"). */
 export function budgetFor(prefixUrl: string): { available: number } {
   return { available: Math.max(0, URL_LIMIT - prefixUrl.length) };
 }

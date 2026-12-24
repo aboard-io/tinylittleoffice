@@ -1,6 +1,6 @@
 /**
- * The link: "#/v2/<app>/<payload>" ("#/v1/…" is read too: kit/core/codec.ts). The document lives after the "#", which a browser never sends to a
- * server. "#/v2/<app>.<view>/<payload>" opens the document as a view: a file to download on arrival
+ * The link: "#/b2/<app>/<payload>" ("#/v1/…" and "#/v2/…" are read too: kit/core/codec.ts). The document lives after the "#", which a browser never sends to a
+ * server. "#/b2/<app>.<view>/<payload>" opens the document as a view: a file to download on arrival
  * ("text.pdf"), or a way of showing it.
  * "…?d" is the Display Link: the same document shown as its pages, to read or print, with an Edit button
  * (never inside the payload, so the document is the same bytes either way); "…?d&text" opens it as its words, reflowed,
@@ -10,7 +10,7 @@
  * tinier adds "?s=…" to whatever link it held, so "?d?s=…" reads as "?d&s=…".
  * A payload that starts "E" is sealed under a password (kit/share/crypt.ts): `sealed` says so, and the shell asks
  * for the password before anything of the document is shown. "…?show" is a
- * deck's show link: it opens presenting. "#/v2/<app>.embed/<payload>" is the embed view: the pages alone, for
+ * deck's show link: it opens presenting. "#/b2/<app>.embed/<payload>" is the embed view: the pages alone, for
  * another site's frame (served at "<site>embed/", the one address the site lets be framed).
  * "…?lang=<code>" is the language the page is in, when one was chosen in the menu (Paul, 2026-10-11: "Why are we
  * writing language at all instead of encoding the parameter in the link?"): the home page carries it too ("#/?lang=ht"),
@@ -29,8 +29,11 @@ import { cleanPayload, isSealed, payloadVersion, withBreaks } from './codec.ts';
  * is read (a link a newer Tiny Little Office made says so).
  */
 export const LINK_VERSION = 2;
-/** What every document's link starts with, after the "#". */
-export const LINK = `#/v${LINK_VERSION}/`;
+/**
+ * What every document's link starts with, after the "#". "b" is the beta's: until version 2 is released its links say
+ * "#/b2/", so its format may still change without a "#/v2/" link anywhere that no longer opens. Either letter is read.
+ */
+export const LINK = `#/b${LINK_VERSION}/`;
 
 export interface Route {
   /** The app's id, or null when the link is not a document (the home page). */
@@ -53,7 +56,7 @@ export interface Route {
   text?: true;
 }
 
-const ROUTE = /^#\/v(\d+)\/([a-z][a-z0-9-]*)(?:\.([A-Za-z0-9.]+))?(?:\/([^?]*))?(?:\?(.*))?$/;
+const ROUTE = /^#\/[vb](\d+)\/([a-z][a-z0-9-]*)(?:\.([A-Za-z0-9.]+))?(?:\/([^?]*))?(?:\?(.*))?$/;
 /** A language's code as src/i18n names its files: "ht", "pt-br", "zh-hant". */
 const LANG = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/;
 /** Whether a code is a well-formed language code (the link's "lang", the API's and the command line's). */
@@ -103,7 +106,7 @@ export function parseHash(hash: string): Route {
 /**
  * The fragment for a document, optionally as a view; with `display`, the Display Link; with `arrived`, the short link it
  * came by and when that expires; with `lang`, the language it opens in. It is of the version its payload is: a payload
- * packed now is v2's, and one a v1 link brought and nobody has changed stays under "#/v1/", so the library knows the
+ * packed now is version 2's, and one a v1 link brought and nobody has changed stays under "#/v1/", so the library knows the
  * link it kept and a copy of the site from before v2 still opens it.
  */
 export function routeHash(app: string, payload = '', view = '', display = false, arrived: Route['arrived'] = null, lang: string | null = null): string {
@@ -115,7 +118,7 @@ export function routeHash(app: string, payload = '', view = '', display = false,
 
 /**
  * The site's own address, from any address of it: the page's folder, less an app's own page ("/sheet/") or the embed
- * page's ("/embed/"). The site need not be at a host's root: "https://aboard-io.github.io/tinylittleoffice/sheet/#/v2/…"
+ * page's ("/embed/"). The site need not be at a host's root: "https://aboard-io.github.io/tinylittleoffice/sheet/#/b2/…"
  * is a page of the site at "https://aboard-io.github.io/tinylittleoffice/", the mirror on GitHub Pages (docs/mirror.md).
  * `isApp` says whether a folder's name is an app's.
  */

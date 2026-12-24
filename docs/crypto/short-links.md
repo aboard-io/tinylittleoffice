@@ -3,8 +3,9 @@
 `src/kit/share/short.ts` (the browser's side), `backends/tinier/` (the service: `tinier.ts` is the whole of its logic,
 `brake.ts` the daily count, `d1.ts` its rows in Cloudflare D1, `worker.ts` puts it on Cloudflare, `migrations/` its
 tables, `page.html` the page that opens a short link; `cards.ts` and the `cards` table are the site's own Worker's
-preview cards, kept in the same database). WebCrypto alone: no crypto library. Test vectors:
-`test/vectors/short-links.json`, checked by `test/crypto-vectors.test.ts`.
+preview cards, kept in the same database). WebCrypto alone, called by `src/kit/share/box.ts` for the site and by the page's own script
+for a short link's visitor: no crypto library. Test vectors: `test/vectors/short-links.json`, checked by
+`test/crypto-vectors.test.ts`.
 
 A short link cannot be changed or recalled once made; it expires on its own (Paul, 2026-10-11: "Let's just
 make the short link immutable for now"). There is no update and no delete.
@@ -115,5 +116,8 @@ any AES-GCM:
 c = base64url(AES-256-GCM-encrypt(keyHex, ivHex, UTF-8(link), no AAD))   == c
 ```
 
-The fixed key and IV exist only in the vectors; `sealShortAt` in short.ts, which takes an IV, is marked for
-tests, and a test fails if anything in the site calls it.
+The fixed key and IV exist only in the vectors: the test gives them to `shorten` as what the browser's random source
+drew. `test/box.test.ts` runs the landing page's own script, as the service serves it, on what the site seals: it opens
+to the same link, and with any one bit of the key, the IV, the ciphertext or the tag changed it opens nothing and goes
+nowhere. `test/browser/egress.test.ts` makes a short link in a browser and opens it there: one POST leaves, of `c`, `iv`
+and `ttl`, and the key is in no request.

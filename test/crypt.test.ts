@@ -1,6 +1,7 @@
 // A password on a document (kit/share/crypt.ts): AES-256-GCM under a key from one HKDF-SHA-256 pass over the password,
 // which the app made (kit/share/passwords.ts: about 117 bits, nothing to stretch), and a sealed fixture opening.
 import { test, expect } from 'vitest';
+import { hkdfKey } from '../src/kit/share/box.ts';
 import * as crypt from '../src/kit/share/crypt.ts';
 import { newLocker, seal, unseal, unsealWith } from '../src/kit/share/crypt.ts';
 import { decodeDoc, encodeDoc, isSealed, packDoc, toBase64Url, unpackDoc, unwrap, wrap } from '../src/kit/core/codec.ts';
@@ -25,8 +26,8 @@ async function fixture(password: string, text: string): Promise<string> {
 }
 
 test('the parameters: a 16-byte salt, a 12-byte IV, "e" and a checksum first; no iterations anywhere', async () => {
-  // deriveKey(password, salt), newLocker(password), unseal(password, payload): nothing to say how slow.
-  expect([crypt.deriveKey.length, crypt.newLocker.length, crypt.unseal.length]).toEqual([2, 1, 2]);
+  // hkdfKey(secret, salt, what the key is for), newLocker(password), unseal(password, payload): nothing to say how slow.
+  expect([hkdfKey.length, crypt.newLocker.length, crypt.unseal.length]).toEqual([3, 1, 2]);
   const { flag, bytes } = packDoc('x');
   const sealed = await seal(await newLocker('pw'), flag, bytes);
   expect(sealed[0]).toBe('e');
@@ -98,7 +99,7 @@ test('tampering is caught, junk refused', async () => {
 });
 
 test('a payload that cannot be a seal is known before any password is asked; a seal that holds no document opens to nothing', async () => {
-  const { isWholeSeal, sealAt } = crypt;
+  const { isWholeSeal } = crypt;
   const { unlock } = await import('../src/kit/share/privacy.ts');
   const locker = await newLocker('k7Rwm-Xq9Pz-aaaaa-bbbbb');
   const sealed = await seal(locker, 'r', utf8('Hello.\n'));
@@ -106,12 +107,7 @@ test('a payload that cannot be a seal is known before any password is asked; a s
   // Cut short in a chat, or not base64url, or not sealed at all.
   for (const cut of [sealed.slice(0, 40), sealed.slice(0, -1) + '!', 'E', 'yAbc', '']) expect(isWholeSeal(cut), cut).toBe(false);
   // The password opens it, but what is inside is no document the codec reads (a flag of no kind): nothing, and no locker kept (a review, 2026-10-17).
-  const odd = await sealAt(
-    locker,
-    'E',
-    utf8('not a document'),
-    Uint8Array.from({ length: 12 }, (_, i) => i),
-  );
+  const odd = await seal(locker, 'E', utf8('not a document'));
   expect(await unseal('k7Rwm-Xq9Pz-aaaaa-bbbbb', odd)).not.toBeNull();
   expect(await unlock('k7Rwm-Xq9Pz-aaaaa-bbbbb', odd)).toBeNull();
   expect(await unlock('k7Rwm-Xq9Pz-aaaaa-bbbbb', sealed)).toMatchObject({ text: 'Hello.\n' });

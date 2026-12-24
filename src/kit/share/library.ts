@@ -8,6 +8,7 @@ import { keeping, store } from '../core/store.ts';
 import { language, t } from '../core/i18n.ts';
 import { dateString } from '../core/dates.ts';
 import type { AppDef } from '../core/app.ts';
+import { LINK } from '../core/route.ts';
 
 export interface Kept {
   /** What makes it the same document after a change: made at its first keep, carried in the tab's history.state. */
@@ -26,12 +27,20 @@ export const MOST = 400;
 
 const valid = (k: Kept) => !!k && typeof k.id === 'string' && typeof k.app === 'string' && typeof k.hash === 'string' && typeof k.at === 'number';
 
+/** A kept document under the prefix links are written with now ("#/b2/" or "#/v2/"), so its own link finds it across the beta's end. */
+const asWritten = (k: Kept): Kept => ({ ...k, hash: k.hash.replace(/^#\/[vb]2\//, LINK) });
+
 /** Every kept document, newest first; nothing under Private. */
 export function library(): Kept[] {
   if (!keeping()) return [];
   try {
     const all = JSON.parse(store.get(KEY) ?? '[]');
-    return Array.isArray(all) ? all.filter(valid).sort((a, b) => b.at - a.at) : [];
+    return Array.isArray(all)
+      ? all
+          .filter(valid)
+          .map(asWritten)
+          .sort((a, b) => b.at - a.at)
+      : [];
   } catch {
     return [];
   }

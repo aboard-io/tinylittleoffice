@@ -525,7 +525,7 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
 /** What a paste becomes: blocks to put in, or words. */
 export type Pasted = { blocks: Block[] } | { runs: Run[] };
 
-const TLO_LINK = /^https?:\/\/\S+#\/v\d+\/[a-z][a-z0-9-]*(?:\.[A-Za-z0-9.]+)?\/\S+$/;
+const TLO_LINK = /^https?:\/\/\S+#\/[vb]\d+\/[a-z][a-z0-9-]*(?:\.[A-Za-z0-9.]+)?\/\S+$/;
 
 /** A Tiny Little Office link as the fence that holds its document (a locked one by its link, kit/share/locked.ts), or null when the link is not one, or cannot be read. */
 export function linkToFence(url: string): Block | null {

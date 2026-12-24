@@ -2,8 +2,8 @@
 
 `src/kit/share/journal.ts` (the browser's side), `backends/journal/journal.ts` (the service: the whole of its logic;
 `backends/cloudflare/journal/` puts it on Cloudflare, a Durable Object a journal; `backends/node/server.ts` on one
-machine), [backends/README.md](../../backends/README.md) for what it is for. WebCrypto alone: no crypto library. Test
-vectors: `test/vectors/journal.json`, checked by `test/crypto-vectors.test.ts`.
+machine), [backends/README.md](../../backends/README.md) for what it is for. WebCrypto alone, called by
+`src/kit/share/box.ts`: no crypto library. Test vectors: `test/vectors/journal.json`, checked by `test/crypto-vectors.test.ts`.
 
 A journal is sealed entries in one order under an id, for a document several people edit at once and for a
 person's own store of documents. The server holds the ciphertext and the order; it has no key, and nothing it
@@ -66,6 +66,11 @@ reader's address, every word, and no way to write. With a writer's, everything. 
 storage, can withhold a journal or cut it short, never forge an entry, move one or read one: a reader that has seen
 the order longer than it is now has found that.
 
+Two limits of that. AES-GCM's key is one key for sealing and opening, so what keeps a reader from writing is the
+server's check of the token and not the seal: a reader who also held the server's storage could seal an entry that
+opens. And an entry says its place but not what came before it, so a server could show two people two orders, made of
+entries each really written for its place. `by` is a writer's own word, as above.
+
 ## Checking it yourself
 
 `test/vectors/journal.json` gives, for a fixed secret, the read key, the token, the id and the verifier, and for a
@@ -79,5 +84,6 @@ verifier = base64url(SHA-256(base64url(token)))                                 
 c        = AES-256-GCM(read, iv, pad(len(json) as u32be ‖ json), aad = "tinylittleoffice journal v1\n" ‖ id ‖ "\n" ‖ seq ‖ "\n" ‖ kind)  == c
 ```
 
-The fixed IV exists only in the vectors; `sealEntryAt` in journal.ts, which takes an IV, is marked for tests, and a
-test fails if anything in the site calls it.
+The fixed IV exists only in the vectors: the test gives it to `sealEntry` as what the browser's random source drew.
+`test/box.test.ts` holds an entry to its place: at another seq, kind or journal, or with any one bit changed or any byte
+missing, it does not open.

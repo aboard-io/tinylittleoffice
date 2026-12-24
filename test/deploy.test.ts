@@ -39,7 +39,9 @@ test('a tag v* deploys: the checks and the three Workers by npm run deploy with 
   const w = yaml(read('.github/workflows/deploy.yml')) as Workflow;
   // A tag, or a run by hand for a tag already pushed; never a push to main, never a pull request.
   expect(Object.keys(w.on).sort()).toEqual(['push', 'workflow_dispatch']);
-  expect(w.on.push).toEqual({ tags: ['v*'] });
+  // A beta's tag (v2.0.0-beta.1) never ships to the live site, pushed or by hand.
+  expect(w.on.push).toEqual({ tags: ['v*', '!v*-*'] });
+  expect(w.jobs.deploy.steps.some((s) => s.run?.includes('"$TAG" != *-*'))).toBe(true);
   expect((w.on.workflow_dispatch as { inputs: Record<string, { required: boolean }> }).inputs.tag.required).toBe(true);
   // One at a time, and a deploy under way is never cancelled by the next.
   expect(w.concurrency).toEqual({ group: 'deploy', 'cancel-in-progress': false });
@@ -262,4 +264,11 @@ test("a dry run lists the shipping: the shortener's migrations before either Wor
   const runner = deploy(PUBLISHED, { ...STUB, ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.actions.example/' }, { list });
   expect(runner.status, runner.stderr).toBe(0);
   expect(runner.stdout).toMatch(/npm publish --access public --provenance=true$/m);
+});
+
+test('a beta is refused before anything runs: it would take the live site’s place and npm’s latest', () => {
+  const r = deploy({ ...PUBLISHED, 'package.json': JSON.stringify({ version: '2.0.0-beta.1' }) }, STUB, { list: '[{"name":"BRAKE_KEY"}]' });
+  expect(r.status).toBe(1);
+  expect(r.stderr).toContain('2.0.0-beta.1 is a beta');
+  expect(r.calls).toEqual([]);
 });

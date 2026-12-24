@@ -482,6 +482,36 @@ export function domNames(source: string, names: Set<string> = DOM_NAMES): Bare[]
     .map((t) => ({ line: lineOf(t.start), words: t.text }));
 }
 
+/* ---------- Encryption and randomness in one place ---------- */
+
+/** WebCrypto's words for a key, a cipher and a random byte: met away from `crypto` itself, a handle to it has been passed on. */
+const CRYPTO_WORDS = new Set(['subtle', 'getRandomValues', 'randomUUID', 'importKey', 'deriveKey', 'deriveBits']);
+const CRYPTO_NAMES = new Set(['crypto', 'node:crypto', ...CRYPTO_WORDS]);
+
+/**
+ * Where a source reaches for encryption or a random number: `crypto` with what is asked of it (`crypto.subtle.digest`),
+ * one of its words on something else, either as a string (a module's name, `globalThis['crypto']`), `Math.random`, and
+ * `Math` handed on whole. A page is read by its scripts.
+ */
+export function cryptoUses(source: string, page = false): Bare[] {
+  // The markup made blank, its lines kept.
+  if (page) source = source.replace(/(^|<\/script>)[\s\S]*?(<script[^>]*>|$)/g, (markup) => markup.replace(/[^\n]/g, ' '));
+  const lineOf = liner(source);
+  const toks = tokensOf(source);
+  const dot = (i: number) => toks[i]?.k === K.DotToken || toks[i]?.k === K.QuestionDotToken;
+  const out: Bare[] = [];
+  for (let i = 0; i < toks.length; i++) {
+    const { k, text, value, start } = toks[i];
+    let words = '';
+    if (k === K.StringLiteral && CRYPTO_NAMES.has(value)) words = text;
+    else if (k === K.Identifier && text === 'Math' && toks[i + 2]?.text === 'random') words = 'Math.random';
+    else if (k === K.Identifier && text === 'Math' && !dot(i + 1)) words = 'Math';
+    else if (k === K.Identifier && CRYPTO_NAMES.has(text)) for (words = text; text === 'crypto' && dot(i + 1); i += 2) words += `.${toks[i + 2].text}`;
+    if (words) out.push({ line: lineOf(start), words });
+  }
+  return out;
+}
+
 /* ---------- A wait in a test is a condition ---------- */
 
 /** The longest a timed wait in a test may be: a turn of the event loop or a frame, never a guess at how long something takes. */

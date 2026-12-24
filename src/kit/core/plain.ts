@@ -118,7 +118,7 @@ export function readZip(files: Record<string, Uint8Array>, fallback: string, kno
     if (/\.txt$/i.test(name)) {
       // (The link is the last line: a line before it, "title: …", is for the person who opens the file.)
       const link = words.trim().split('\n').at(-1)!.trim();
-      const { app, payload } = /^\S*#\/v\d+\/\S+$/.test(link) ? parseHash(link.slice(link.indexOf('#'))) : { app: null, payload: '' };
+      const { app, payload } = /^\S*#\/[vb]\d+\/\S+$/.test(link) ? parseHash(link.slice(link.indexOf('#'))) : { app: null, payload: '' };
       if (app && known(app) && payload) found.push({ app, text: '', title: '', payload });
       continue;
     }

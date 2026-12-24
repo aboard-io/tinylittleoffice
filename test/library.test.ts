@@ -34,6 +34,7 @@ const ls = new Proxy(mem, {
 Object.defineProperty(globalThis, 'localStorage', { value: ls, configurable: true, writable: true });
 
 const { library, keep, forget, forgetAll, firstWords, ago, MOST } = await import('../src/kit/share/library.ts');
+const { routeHash } = await import('../src/kit/core/route.ts');
 const { setKeeping } = await import('../src/kit/core/store.ts');
 
 const entry = (id: string, at: number, hash = `#/v1/write/y${id}`) => ({ id, app: 'write', title: id, hash, at });
@@ -158,4 +159,12 @@ test('Saved turned off and on again: the documents it removed stay removed (Paul
   setKeeping(true);
   expect(library()).toEqual([]);
   expect(mem.getItem('tinyoffice.library')).toBeNull();
+});
+
+test('a document kept under the beta’s links is found by its link after the beta, and stays one entry', () => {
+  const other = routeHash('write', 'wsame').replace(/^#\/./, (was) => (was === '#/b' ? '#/v' : '#/b'));
+  ls.setItem('tinyoffice.library', JSON.stringify([entry('a', 1, other)]));
+  expect(library().map((k) => k.hash)).toEqual([routeHash('write', 'wsame')]);
+  keep(entry('b', 2, routeHash('write', 'wsame')));
+  expect(library().map((k) => k.id)).toEqual(['b']);
 });

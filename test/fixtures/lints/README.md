@@ -7,6 +7,7 @@ stops catching is seen. Nothing here is imported by the site.
 - `built/`: a build whose entry chunk is over the budget the test gives it
 - `stale.md`: a generated file that is not what its script writes
 - `timed-waits.ts`: a test that waits a time (tick, setTimeout, waitForTimeout) over 50ms, where a condition belongs
+- `crypto.ts`, `crypto.html`: WebCrypto, node's crypto and Math.random reached for outside src/kit/share/box.ts
 - `dead/`: a tree with an export another file uses, one nothing uses, one only a test uses, one a test and its own
   file use, and a number its own file alone uses (scripts/dead.ts)
 - `stale-words.md`: words for what is gone, and words that only hold one ("Designing")

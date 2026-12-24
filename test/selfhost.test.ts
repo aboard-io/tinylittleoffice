@@ -1,6 +1,7 @@
 // The self-hosted process (backends/node/): node:http as the Fetch API, the built files with the headers dist/_headers gives
-// them, and a short link, a preview card and a journal made and read through the three listeners, over a SQLite database in memory.
-import { test, expect, afterAll } from 'vitest';
+// them, and a short link, a preview card and a journal made and read through the three listeners, over a SQLite database in memory,
+// and over Postgres where there is one.
+import { test, expect, afterAll, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -11,6 +12,7 @@ import { assets, MAX_BODY, send, toRequest } from '../backends/node/http.ts';
 import { options, start } from '../backends/node/server.ts';
 import { Journal, newSecret, writerKeys } from '../src/kit/share/journal.ts';
 import { png as wholePng } from './png.ts';
+import { postgresBin, startPostgres } from './postgres.ts';
 
 /** A built site in small: the real _headers, filled as the build fills it, and a page or two. */
 const dist = mkdtempSync(join(tmpdir(), 'tlo-selfhost-'));
@@ -104,51 +106,76 @@ test('the environment: BRAKE_KEY required and said so; the site’s address, the
   expect(options({ BRAKE_KEY: 'k', SITE: 'https://office.example.org/' }).site).toBe('https://office.example.org');
 });
 
+test('DB may be a Postgres address, kept as it is written; without node-postgres the process says what to install', async () => {
+  const db = 'postgres://me:secret@db.test/office';
+  expect(options({ BRAKE_KEY: 'k', DB: db }).db).toBe(db);
+  expect(options({ BRAKE_KEY: 'k', DB: 'postgres.sqlite' }).db).toMatch(/\/postgres\.sqlite$/);
+  vi.doMock('pg', () => {
+    throw new Error('Cannot find package');
+  });
+  await expect(start(options({ BRAKE_KEY: 'k', DB: db }))).rejects.toThrow(/npm install --no-save pg/);
+  vi.doUnmock('pg');
+});
+
 /** A PNG of 1200 by 630, whole as the card's check reads it (test/cards.test.ts png), as base64. */
 const png = () => btoa(String.fromCharCode(...wholePng(1200, 630, 200)));
 
-test('one process, three listeners: a short link made and read back, its landing page, a preview card at /c/<id> on the app’s page, and a journal', async () => {
-  const SITE = 'http://office.test';
-  const running = await start({ ...options({ BRAKE_KEY: 'k', SITE }), port: 0, tinierPort: 0, journalPort: 0, host: '127.0.0.1', db: ':memory:', dist });
-  const at = (s: Server) => `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
-  try {
-    const tinier = at(running.tinier);
-    const made = await fetch(`${tinier}/api`, { method: 'POST', headers: { 'content-type': 'application/json', origin: SITE }, body: JSON.stringify({ c: 'abc~_123', iv: 'xyz', ttl: 3600 }) });
-    expect(made.status).toBe(201);
-    expect(made.headers.get('access-control-allow-origin')).toBe(SITE);
-    const { id } = (await made.json()) as { id: string };
-    expect(await (await fetch(`${tinier}/api/${id}`)).json()).toMatchObject({ c: 'abc~_123', iv: 'xyz' });
-    const landing = await fetch(`${tinier}/${id}`);
-    expect(landing.status).toBe(200);
-    expect(await landing.text()).toContain(SITE);
-    expect((await fetch(`${tinier}/api/zzzzzzz`)).status).toBe(404);
+const BIN = postgresBin();
+test.each(BIN ? ['SQLite', 'Postgres'] : ['SQLite'])(
+  'one process, three listeners, over %s: a short link made and read back, its landing page, a preview card at /c/<id> on the app’s page, and a journal',
+  async (kept) => {
+    const SITE = 'http://office.test';
+    const db = kept === 'SQLite' ? ':memory:' : 'postgres://db.test/office';
+    if (kept === 'Postgres') {
+      // node-postgres as the process uses it, over the tests' own client: a Pool made with the address, its query, its end.
+      const real = await startPostgres(BIN!);
+      const Pool = function (this: object, o: { connectionString: string }) {
+        expect(o.connectionString).toBe(db);
+        return { ...real, on: (event: string) => expect(event).toBe('error') };
+      };
+      vi.doMock('pg', () => ({ default: { Pool } }));
+    }
+    const running = await start({ ...options({ BRAKE_KEY: 'k', SITE }), port: 0, tinierPort: 0, journalPort: 0, host: '127.0.0.1', db, dist });
+    const at = (s: Server) => `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    try {
+      const tinier = at(running.tinier);
+      const made = await fetch(`${tinier}/api`, { method: 'POST', headers: { 'content-type': 'application/json', origin: SITE }, body: JSON.stringify({ c: 'abc~_123', iv: 'xyz', ttl: 3600 }) });
+      expect(made.status).toBe(201);
+      expect(made.headers.get('access-control-allow-origin')).toBe(SITE);
+      const { id } = (await made.json()) as { id: string };
+      expect(await (await fetch(`${tinier}/api/${id}`)).json()).toMatchObject({ c: 'abc~_123', iv: 'xyz' });
+      const landing = await fetch(`${tinier}/${id}`);
+      expect(landing.status).toBe(200);
+      expect(await landing.text()).toContain(SITE);
+      expect((await fetch(`${tinier}/api/zzzzzzz`)).status).toBe(404);
 
-    const site = at(running.site);
-    expect(await (await fetch(`${site}/`)).text()).toContain('<title>Home');
-    const card = await fetch(`${site}/card`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ png: png(), title: 'Our plan', text: 'Words.', app: 'write' }),
-    });
-    expect(card.status).toBe(201);
-    const { id: cid } = (await card.json()) as { id: string };
-    const shared = await fetch(`${site}/c/${cid}`);
-    expect(shared.status).toBe(200);
-    expect(shared.headers.get('content-security-policy')).toBe(policy);
-    const html = await shared.text();
-    expect(html).toContain('<title>Word Processor');
-    expect(html).toContain('<meta property="og:title" content="Our plan">');
-    expect((await fetch(`${site}/card/${cid}.png`)).headers.get('content-type')).toBe('image/png');
-    // An unknown card goes home, where the hash still opens the document.
-    expect((await fetch(`${site}/c/zzzzzzz`, { redirect: 'manual' })).status).toBe(302);
+      const site = at(running.site);
+      expect(await (await fetch(`${site}/`)).text()).toContain('<title>Home');
+      const card = await fetch(`${site}/card`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ png: png(), title: 'Our plan', text: 'Words.', app: 'write' }),
+      });
+      expect(card.status).toBe(201);
+      const { id: cid } = (await card.json()) as { id: string };
+      const shared = await fetch(`${site}/c/${cid}`);
+      expect(shared.status).toBe(200);
+      expect(shared.headers.get('content-security-policy')).toBe(policy);
+      const html = await shared.text();
+      expect(html).toContain('<title>Word Processor');
+      expect(html).toContain('<meta property="og:title" content="Our plan">');
+      expect((await fetch(`${site}/card/${cid}.png`)).headers.get('content-type')).toBe('image/png');
+      // An unknown card goes home, where the hash still opens the document.
+      expect((await fetch(`${site}/c/zzzzzzz`, { redirect: 'manual' })).status).toBe(302);
 
-    // A journal, in the same file: made with a snapshot, appended to, read from the snapshot; the shortener's brake is not it.
-    const journal = new Journal(`${at(running.journal)}/`, await writerKeys(newSecret()));
-    await journal.make({ by: 'ann', at: 1, app: 'write', text: 'Hello.\n' });
-    expect(await journal.append(2, 'ops', { by: 'ann', at: 2, client: 'c', ops: [] })).toEqual({ seq: 2 });
-    expect((await journal.read()).entries.map((e) => e.seq)).toEqual([1, 2]);
-    expect((await fetch(`${at(running.journal)}/j/${'z'.repeat(22)}`)).status).toBe(404);
-  } finally {
-    await running.close();
-  }
-});
+      // A journal, in the same file: made with a snapshot, appended to, read from the snapshot; the shortener's brake is not it.
+      const journal = new Journal(`${at(running.journal)}/`, await writerKeys(newSecret()));
+      await journal.make({ by: 'ann', at: 1, app: 'write', text: 'Hello.\n' });
+      expect(await journal.append(2, 'ops', { by: 'ann', at: 2, client: 'c', ops: [] })).toEqual({ seq: 2 });
+      expect((await journal.read()).entries.map((e) => e.seq)).toEqual([1, 2]);
+      expect((await fetch(`${at(running.journal)}/j/${'z'.repeat(22)}`)).status).toBe(404);
+    } finally {
+      await running.close();
+    }
+  },
+);
