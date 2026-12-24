@@ -446,9 +446,21 @@ export function removeItem(doc: Doc, i: number, depths = doc.blocks.map(depthOf)
   return [{ op: 'splice', at: i, n: end - i, blocks: doc.blocks.slice(i + 1, end).map((b) => deeper(b, -1)) }];
 }
 
-/** A rectangle of cells written at (r, c), the table given the rows it needs first: `rows` then `cells`. */
+/**
+ * Blank rows or columns put in or taken out at a table's end, where nothing a person sees moves: the op, then every
+ * formula it would carry along written as it was. A sum of A1:A4 over two rows is still of A1:A4 once a third is typed.
+ */
+export function atEnd(doc: Doc, op: Extract<Op, { op: 'rows' | 'cols' }>): Op[] {
+  const now = table(apply(doc, op), op.at).rows;
+  const back = table(doc, op.at).rows.flatMap((row, r) =>
+    row.flatMap((v, c): Op[] => (v.startsWith('=') && (now[r]?.[c] ?? v) !== v ? [{ op: 'cells', at: op.at, r, c, values: [[v]], force: true }] : [])),
+  );
+  return [op, ...back];
+}
+
+/** A rectangle of cells written at (r, c), the table given the rows it needs first (atEnd): `rows` then `cells`. */
 export function putCells(doc: Doc, at: number, r: number, c: number, values: string[][], force?: true): Op[] {
-  const b = table(doc, at);
-  const need = r + values.length - b.rows.length;
-  return [...(need > 0 ? [{ op: 'rows', at, r: b.rows.length, n: need, rows: Array.from({ length: need }, () => []) } as Op] : []), { op: 'cells', at, r, c, values, ...(force ? { force } : {}) }];
+  const held = table(doc, at).rows.length;
+  const need = r + values.length - held;
+  return [...(need > 0 ? atEnd(doc, { op: 'rows', at, r: held, n: need, rows: Array.from({ length: need }, () => []) }) : []), { op: 'cells', at, r, c, values, ...(force ? { force } : {}) }];
 }

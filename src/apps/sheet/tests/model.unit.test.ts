@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { createHash } from 'node:crypto';
 import { strFromU8, unzipSync } from 'fflate';
 import { pageSvg } from '../../../kit/draw/draw.ts';
-import { applyAll, parse, tableAt, write, type Doc } from '../../../doc/index.ts';
+import { applyAll, invertAll, parse, tableAt, write, type Doc } from '../../../doc/index.ts';
 import { chartData, suggestChart } from '../../../kit/draw/chart.ts';
 import { toExcelFormula } from '../../../kit/file/xlsx.ts';
 import { addColumn, deleteRows, insertRows, moveRows, putRect, reorderRefs, rowsMoved, readSheet, removable, removeColumn, rename, setCell, setChart, setLock, setType, sortBy } from '../model.ts';
@@ -53,6 +53,27 @@ test('a cell typed into a blank document makes the table: three columns named fo
   // The op is one `cells` rectangle (after any rows it needs).
   const ops = setCell(parse(SHEET), 3, 1, '=B3*2');
   expect(ops.map((o) => o.op)).toEqual(['rows', 'cells']);
+});
+
+test('a formula that names cells past the end keeps saying so: a row or a column typed at the end, or a last cell cleared, moves nothing', () => {
+  const formulas = (text: string) => tableAt(parse(text), 0)!.rows.flatMap((r) => r.filter((v) => v.startsWith('=')));
+  const four = '=SUM(A1:A4)';
+  // The sum written first, then the four numbers under it, one at a time.
+  let text = after('', (d) => setCell(d, 0, 2, four));
+  for (let r = 0; r < 5; r++) text = after(text, (d) => setCell(d, r, 0, '10'));
+  expect(formulas(text)).toEqual([four]);
+  expect(readSheet(parse(text)).values[0][2]).toBe(40);
+  // The last cell cleared and typed again is in the sum again, and what named it still does.
+  const last = 'A | B\n--- | ---\n1 | =SUM(A1:A3)\n2 | =A3*2\n3 |\n';
+  const cleared = after(last, (d) => putRect(d, clearCells({ r0: 2, r1: 2, c0: 0, c1: 0 })));
+  expect(formulas(cleared)).toEqual(['=SUM(A1:A3)', '=A3*2']);
+  expect(formulas(after(cleared, (d) => setCell(d, 2, 0, '30')))).toEqual(['=SUM(A1:A3)', '=A3*2']);
+  // A column typed past the last.
+  expect(formulas(after('A | B | C\n--- | --- | ---\n=D1 | =SUM(A1:E1) | x\n', (d) => setCell(d, 0, 3, '5')))).toEqual(['=D1', '=SUM(A1:E1)']);
+  // Undone, the document is as it was.
+  const doc = parse(last);
+  const ops = putRect(doc, clearCells({ r0: 2, r1: 2, c0: 0, c1: 0 }));
+  expect(write(applyAll(applyAll(doc, ops), invertAll(doc, ops)))).toBe(write(doc));
 });
 
 test('rows put in and taken out: formulas follow; the names over the columns are no row', () => {

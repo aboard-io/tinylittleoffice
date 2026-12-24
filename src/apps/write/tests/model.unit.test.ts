@@ -3,7 +3,7 @@
 // template round-trips byte for byte and the invoice adds up.
 import { unzipSync, strFromU8 } from 'fflate';
 import { expect, test } from 'vitest';
-import { applyAll, evaluate, firstTable, formatCell, isRule, parse, write } from '../../../doc/index.ts';
+import { applyAll, evaluate, firstTable, formatCell, isRule, parse, write, type TableBlock } from '../../../doc/index.ts';
 import write_ from '../def.ts';
 import { lint } from '../../../lint.ts';
 // The registry, so a document held in the text is drawn by its own app.
@@ -519,4 +519,16 @@ test('a host-kept picture in .rtf: the picture itself where the host gives its b
     expect(rtf).toContain('{\\pard\\qc\\sa120 {\\i A cat on a mat}\\par}');
     expect(rtf).not.toContain('\\li360 {\\i A cat');
   });
+});
+
+test('a table’s formula that names rows past its end keeps saying so as they are typed, and as the last is cleared', () => {
+  let doc = parse('A | B\n--- | ---\n1 | =SUM(A1:A3)\n');
+  const type = (r: number, raw: string) => (doc = applyAll(doc, setCellAt(doc, 0, r, 0, raw)));
+  type(1, '2');
+  type(2, '3');
+  type(2, '');
+  expect((doc.blocks[0] as TableBlock).rows).toEqual([
+    ['1', '=SUM(A1:A3)'],
+    ['2', ''],
+  ]);
 });

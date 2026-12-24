@@ -15,6 +15,7 @@ import {
   currencyOf,
   MAX_COLS,
   apply,
+  atEnd,
   evaluateTable,
   firstTable,
   formatCell,
@@ -152,7 +153,7 @@ function ensure(b: Builder, cols = 0): Builder {
       blocks: [{ k: 'table', cols: Array.from({ length: Math.max(MIN_COLS, Math.min(MAX_COLS, cols)) }, (_, c) => col(c, defaultType(c))), rows: [] }],
     });
   const have = b.table.cols.length;
-  if (cols > have) b.push({ op: 'cols', at: b.at, c: have, n: 0, cols: Array.from({ length: Math.min(MAX_COLS, cols) - have }, (_, i) => col(have + i, defaultType(have + i))) });
+  if (cols > have) b.push(...atEnd(b.doc, { op: 'cols', at: b.at, c: have, n: 0, cols: Array.from({ length: Math.min(MAX_COLS, cols) - have }, (_, i) => col(have + i, defaultType(have + i))) }));
   return b;
 }
 
@@ -162,7 +163,7 @@ function trim(b: Builder): Builder {
   const t = b.table;
   let n = t.rows.length;
   while (n > 0 && t.rows[n - 1].every((v) => v === '')) n--;
-  if (n < t.rows.length) b.push({ op: 'rows', at: b.at, r: n, n: t.rows.length - n });
+  if (n < t.rows.length) b.push(...atEnd(b.doc, { op: 'rows', at: b.at, r: n, n: t.rows.length - n }));
   return b;
 }
 
@@ -277,7 +278,8 @@ export function moveRows(doc: Doc, r0: number, r1: number, by: number): Op[] {
 export function addColumn(doc: Doc, c: number): Op[] | null {
   const b = ensure(new Builder(doc), c);
   if (b.table.cols.length >= MAX_COLS) return null;
-  b.push({ op: 'cols', at: b.at, c, n: 0, cols: [col(c)] });
+  const op = { op: 'cols' as const, at: b.at, c, n: 0, cols: [col(c)] };
+  b.push(...(c < b.table.cols.length ? [op] : atEnd(b.doc, op)));
   return reletter(b).ops;
 }
 
