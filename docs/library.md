@@ -177,10 +177,10 @@ Object.assign(editor, { marks: [{ row: 0, text: '2', title: '2 comments' }, { ro
 
 ## Shared editing from a page
 
-Several people can edit one document at once. Each change is a list of operations (`Op`,
-[kernel.md §3](kernel.md)). A server puts them in one order, and each page applies the others'
-operations with `applyRemote(ops)`. That call keeps the caret in the document, fires neither `docops` nor `docchange`,
-and carries the undo history, so an undo takes back only what was done on this page.
+Several people can edit one document at once. Each change is a list of operations (`Op`, [kernel.md §3](kernel.md)). A
+server puts them in one order, and each page applies the others' operations with `applyRemote(ops)`. That call fires
+neither `docops` nor `docchange`. It keeps the undo history, so an undo takes back only what was done on this page. The
+Word Processor also moves the caret along with its words; the other apps leave the selection where it was.
 
 You can use the journal service and write none of this ([Where a document lives](#where-a-document-lives-the-backends)).
 With your own server, keep one batch in flight and carry your unsent operations over the ones that arrive:
@@ -247,13 +247,13 @@ Send each page its messages in the order the server made them.
 `cross`, `rebase` and `transform` throw `Conflict` when a move crosses another change in a way that cannot be merged.
 Applying operations can also throw, for instance when two people together delete every column of a table. If the server
 throws, refuse the batch. A page that is refused, or that catches an error itself, starts again: load the server's
-document, set `editor.value`, empty `sent` and `waiting`, and set `sending` to false.
+document, set `editor.value`, set `seq` to that document's version, empty `sent` and `waiting`, and set `sending` to
+false. What the page had not sent is lost.
 
 Check for `Conflict` by `error.name`, not `instanceof`: `/doc` and `/editors` each hold a copy of the class.
 
 The Spreadsheet still writes a cell lock into the document's head, which the server above refuses, so people cannot lock
-cells in a shared sheet. [kernel.md §12](kernel.md) has the design
-and its limits.
+cells in a shared sheet. [kernel.md §12](kernel.md) has the design and its limits.
 
 ## Where a document lives: the backends
 
