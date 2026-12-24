@@ -74,7 +74,6 @@ export const rangeOf = (a: [number, number], b: [number, number] = a): Range => 
 /** A rectangle as "A1:B3", or "A1" for one cell. */
 export const rangeRef = (g: Range): string => (g.r0 === g.r1 && g.c0 === g.c1 ? rcToRef(g.r0, g.c0) : `${rcToRef(g.r0, g.c0)}:${rcToRef(g.r1, g.c1)}`);
 const inGrid = (r: number, c: number) => r >= 0 && r < ROWS && c >= 0 && c < MAX_COLS;
-const colOf = (letter: string) => letter.toUpperCase().charCodeAt(0) - 65;
 
 /* ---------- the lock ---------- */
 
@@ -117,21 +116,43 @@ export const movedOut =
   (i) =>
     i < a ? i : i > b ? i - (b - a + 1) : null;
 
-/** A formula as it reads after moving by (dr, dc): its references move with it. Words in quotes, and other text, are untouched. */
+/** One corner of a reference: its cell, and which of its row and column a "$" before them keeps where it is ("B$3"). */
+interface Corner {
+  r: number;
+  c: number;
+  fixR: boolean;
+  fixC: boolean;
+}
+/** Words in quotes, or a reference: a cell, or a range from one cell to another. */
+const REFS = /"[^"]*"|(?<![\w$])(\$?)([A-Za-z])(\$?)(\d{1,4})(?::(\$?)([A-Za-z])(\$?)(\d{1,4}))?(?![\w$])/g;
+
+/**
+ * A formula with each of its references written again as `to` says: a cell as one corner, a range as two (as written,
+ * in either order), with where in the formula it stands and its words; null leaves one as it is. Words in quotes and what names no cell are left alone.
+ */
+export function mapRefs(raw: string, to: (a: Corner, b: Corner | undefined, at: number, whole: string) => string | null): string {
+  if (!raw.startsWith('=')) return raw;
+  const corner = (fixC: string, col: string, fixR: string, row: string): Corner | null => {
+    const at = refToRC(col.toUpperCase() + row);
+    return at && { r: at[0], c: at[1], fixR: !!fixR, fixC: !!fixC };
+  };
+  return raw.replace(REFS, (whole: string, ...m: any[]) => {
+    const a = m[1] === undefined ? null : corner(m[0], m[1], m[2], m[3]);
+    const b = m[5] === undefined ? undefined : corner(m[4], m[5], m[6], m[7]);
+    return (a && b !== null ? to(a, b, m[8], whole) : null) ?? whole;
+  });
+}
+/** A reference as written, its "$"s kept: "B$3", "$A1:$A9"; #REF where a corner is off the sheet. */
+export const refText = (a: Corner, b?: Corner): string => {
+  const say = (k: Corner) => `${k.fixC ? '$' : ''}${COL_NAMES[k.c]}${k.fixR ? '$' : ''}${k.r + 1}`;
+  return !inGrid(a.r, a.c) || (b && !inGrid(b.r, b.c)) ? '#REF' : b ? `${say(a)}:${say(b)}` : say(a);
+};
+
+/** A formula as it reads after moving by (dr, dc), filled or copied: its references move with it, but not a row or a column held by a "$". */
 export function shiftFormula(raw: string, dr: number, dc: number): string {
-  if (!raw.startsWith('=') || (!dr && !dc)) return raw;
-  return raw
-    .split(/("[^"]*")/)
-    .map((part, i) =>
-      i % 2
-        ? part
-        : part.replace(/\b([A-Za-z])(\d{1,4})\b/g, (whole, col: string, row: string) => {
-            const at = refToRC(col.toUpperCase() + row);
-            if (!at) return whole;
-            return inGrid(at[0] + dr, at[1] + dc) ? rcToRef(at[0] + dr, at[1] + dc) : '#REF';
-          }),
-    )
-    .join('');
+  if (!dr && !dc) return raw;
+  const by = (k: Corner): Corner => ({ ...k, r: k.r + (k.fixR ? 0 : dr), c: k.c + (k.fixC ? 0 : dc) });
+  return mapRefs(raw, (a, b) => refText(by(a), b && by(b)));
 }
 
 /**
@@ -139,37 +160,19 @@ export function shiftFormula(raw: string, dr: number, dc: number): string {
  * row r is now, `cols(c)` where column c is, null if it is gone. A range
  * keeps what is left of it (taking rows out of its middle shrinks it;
  * putting rows in its middle grows it); a reference to a row or column
- * that is gone is #REF. Words in quotes are left alone.
+ * that is gone is #REF. A "$" changes none of this: the cell it names has moved.
  */
 export function remapRefs(raw: string, rows: Moved, cols: Moved, gone: { rows?: [number, number]; cols?: [number, number] } = {}): string {
-  if (!raw.startsWith('=')) return raw;
   /** One end of a range: where its row (column) went, or the nearest still there. */
   const end = (to: Moved, at: number, taken: [number, number] | undefined, first: boolean) => to(at) ?? (taken ? taken[0] - (first ? 0 : 1) : at);
-  return raw
-    .split(/("[^"]*")/)
-    .map((part, i) => {
-      if (i % 2) return part;
-      // Ranges first, set aside so their cells are not moved twice; then single cells; then the ranges back.
-      const ranges: string[] = [];
-      const out = part
-        .replace(/\b([A-Za-z])(\d{1,4}):([A-Za-z])(\d{1,4})\b/g, (_, c0: string, r0: string, c1: string, r1: string) => {
-          let [a, b] = [+r0 - 1, +r1 - 1];
-          if (a > b) [a, b] = [b, a];
-          let [x, y] = [colOf(c0), colOf(c1)];
-          if (x > y) [x, y] = [y, x];
-          const [na, nb] = [end(rows, a, gone.rows, true), end(rows, b, gone.rows, false)];
-          const [nx, ny] = [end(cols, x, gone.cols, true), end(cols, y, gone.cols, false)];
-          ranges.push(nb < na || na < 0 || nb >= ROWS || ny < nx || nx < 0 || ny >= MAX_COLS ? '#REF' : `${COL_NAMES[nx]}${na + 1}:${COL_NAMES[ny]}${nb + 1}`);
-          return `\u0001${ranges.length - 1}\u0002`;
-        })
-        .replace(/\b([A-Za-z])(\d{1,4})\b/g, (_, c: string, r: string) => {
-          const n = rows(+r - 1);
-          const m = cols(colOf(c));
-          return n === null || n >= ROWS || m === null || m >= MAX_COLS ? '#REF' : `${COL_NAMES[m]}${n + 1}`;
-        });
-      return out.replace(/\u0001(\d+)\u0002/g, (_, k: string) => ranges[+k]);
-    })
-    .join('');
+  return mapRefs(raw, (a, b) => {
+    if (!b) return refText({ ...a, r: rows(a.r) ?? -1, c: cols(a.c) ?? -1 });
+    const [top, foot] = a.r > b.r ? [b, a] : [a, b];
+    const [left, right] = a.c > b.c ? [b, a] : [a, b];
+    const p = { r: end(rows, top.r, gone.rows, true), fixR: top.fixR, c: end(cols, left.c, gone.cols, true), fixC: left.fixC };
+    const q = { r: end(rows, foot.r, gone.rows, false), fixR: foot.fixR, c: end(cols, right.c, gone.cols, false), fixC: right.fixC };
+    return q.r < p.r || q.c < p.c ? '#REF' : refText(p, q);
+  });
 }
 
 /** The lock after rows or columns move (movedIn, movedOut): each range follows them and keeps what is left of it, and goes when nothing is. */
@@ -321,23 +324,29 @@ export function compareCells(x: string, y: string): number {
 /** The order of words compareCells keeps, made once (`localeCompare` with options makes one a call: a sort of thousands of rows waited on it). */
 let words: Intl.Collator | null = null;
 
-/** A formula's references to cells of row `from`, its own, once that row is row `to`: a cell, and a range within the row. */
+/**
+ * A formula's references to cells of row `from`, its own, once that row is row `to`: a cell, a range within the row, and
+ * the end of a range that a "$" starts elsewhere ("B$1:B3" in row 3, a running total). A row held by a "$" stays.
+ */
 const ownRow = (raw: string, from: number, to: number): string =>
-  !raw.startsWith('=') || from === to
+  from === to
     ? raw
-    : raw.replace(/"[^"]*"|\b([A-Za-z])(\d{1,4})(?::([A-Za-z])(\d{1,4}))?\b/g, (whole, a?: string, r0?: string, b?: string, r1?: string) =>
-        !a || +r0! - 1 !== from || (b && r1 !== r0) ? whole : `${a}${to + 1}${b ? `:${b}${to + 1}` : ''}`,
-      );
+    : mapRefs(raw, (a, b) => {
+        const own = (k: Corner) => !k.fixR && k.r === from;
+        const by = (k: Corner): Corner => (own(k) ? { ...k, r: to } : k);
+        const ends = b ? [a, b] : [a];
+        return ends.some(own) && ends.every((k) => k.fixR || own(k)) ? refText(by(a), b && by(b)) : null;
+      });
 
 /**
  * The rows in order of column `c`, numbers before words, blanks last, as
  * the cells to write from the top. (The names above the columns are not a
  * row.) A formula goes by what it comes to, where `values` says it, and one
  * that reads cells of its own row reads them there still; what it names in
- * other rows, a sum's range above all, stays as it is.
+ * other rows, a sum's range above all, stays as it is. The rows from
+ * `used` on (a total: formula.ts footRow) are left where they are.
  */
-export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, descending = false, values?: unknown[][]): Cells {
-  const used = usedSize(t).rows;
+export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, descending = false, values?: unknown[][], used = usedSize(t).rows): Cells {
   const key = (row: string[], i: number) => (values && row[c]?.startsWith('=') ? String(values[i]?.[c] ?? '') : (row[c] ?? ''));
   const sorted =
     used < 2

@@ -4,7 +4,7 @@
  * recalculates on open; the cached value is for everything else). Typed columns get number formats: dates,
  * money, percentages. For a sheet document and for a table inside a text alike.
  */
-import { formatValue, nameKey, namedCells, rcToRef, shiftFormula, usedSize, type Evaluated, type Table } from '../../doc/index.ts';
+import { formatValue, movedIn, nameKey, namedCells, rcToRef, remapRefs, stays, usedSize, type Evaluated, type Table } from '../../doc/index.ts';
 import { xml } from '../draw/draw.ts';
 import { XML_HEAD, zip } from './zip.ts';
 
@@ -14,19 +14,44 @@ export function sheetHeadings(t: Table, cols: number): string[] | null {
   return h.some(Boolean) ? h : null;
 }
 
-/** Our formula dialect in Excel's: AVG is AVERAGE there, and a named cell (see namedCells) is its reference, `off` rows down for the names' row. */
+/** Our functions that go by another name in Excel's files. */
+const EXCEL: Record<string, string> = { AVG: 'AVERAGE', WORKDAYS: 'NETWORKDAYS', XLOOKUP: '_xlfn.XLOOKUP' };
+
+/** VLOOKUP with its default said: Excel looks for the nearest where ours looks for the same, unless told. */
+function exactly(formula: string): string {
+  let out = '';
+  /** Each bracket open: whether it is a VLOOKUP's, and how many arguments it has so far. */
+  const open: { look: boolean; args: number }[] = [];
+  for (const part of formula.match(/"[^"]*"|VLOOKUP\s*\(|[^"]/gi) ?? []) {
+    if (part.endsWith('(')) open.push({ look: part.length > 1, args: 1 });
+    else if (part === ',' && open.length) open[open.length - 1].args++;
+    else if (part === ')' && open.length) {
+      const { look, args } = open.pop()!;
+      if (look && args === 3) out += ',FALSE';
+    }
+    out += part;
+  }
+  return out;
+}
+
+/** Our formula dialect in Excel's, `off` rows down for the names' row: a named cell (see namedCells) is its reference there, words in quotes are left as they are. */
 export function toExcelFormula(raw: string, named?: Map<string, [number, number]>, off = 0): string {
   const ref = (word: string) => {
     const at = named?.get(nameKey(word));
     return at && !/^[A-Za-z]{1,2}\d+$/.test(word) ? rcToRef(at[0] + off, at[1]) : word;
   };
-  return raw
-    .slice(1)
+  return exactly(remapRefs(raw, movedIn(0, off), stays).slice(1))
     .split(/("[^"]*")/)
-    .map((part, i) => (i % 2 ? part : part.replace(/\b[A-Za-z_][A-Za-z0-9_]*\b(?!\s*\()/g, ref)))
-    .join('')
-    .toUpperCase()
-    .replace(/\bAVG\s*\(/g, 'AVERAGE(');
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part
+            .replace(/(?<!\$)\b[A-Za-z_][A-Za-z0-9_]*\b(?!\s*\(|\$)/g, ref)
+            .toUpperCase()
+            .replace(/\b[A-Z]+(?=\s*\()/g, (fn) => EXCEL[fn] ?? fn)
+            .replace(/#REF/g, '#REF!'),
+    )
+    .join('');
 }
 
 /** A currency as the sign Excel writes before an amount: a symbol as it is, a code ("GBP") as the browser writes it ("£"). */
@@ -67,7 +92,7 @@ export function tableToXlsx(t: Table, ev: Evaluated, created: number | null = nu
       const ref = rcToRef(r + off, c);
       const v = ev.values[r]?.[c] ?? null;
       if (raw.startsWith('=')) {
-        const f = `<f>${xml(toExcelFormula(shiftFormula(raw, off, 0), named, off))}</f>`;
+        const f = `<f>${xml(toExcelFormula(raw, named, off))}</f>`;
         cells += typeof v === 'number' && isFinite(v) ? `<c r="${ref}"${styleOf(c)}>${f}<v>${v}</v></c>` : `<c r="${ref}" t="str">${f}<v>${xml(formatValue(v))}</v></c>`;
       } else if (typeof v === 'number' && isFinite(v) && types[c] !== 'check') {
         cells += `<c r="${ref}"${styleOf(c)}><v>${v}</v></c>`;

@@ -18,12 +18,14 @@ import {
   atEnd,
   evaluateTable,
   firstTable,
+  footRow,
   formatCell,
   inHead,
   lockText,
+  mapRefs,
   nameKey,
   putCells,
-  rcToRef,
+  refText,
   refToRC,
   sortRows,
   tableAt,
@@ -44,6 +46,9 @@ import {
 
 /** A sheet is never narrower than three columns. */
 export const MIN_COLS = 3;
+
+/** A formula up to the caret, where it waits for a value: a reference pointed at fits there. */
+export const WANTS_REF = /[=+\-*/^(,:&<>]\s*$/;
 
 /** What the sheet draws, read from the document. */
 export interface SheetView {
@@ -197,17 +202,32 @@ export function putRect(doc: Doc, cells: Cells, force?: true): Op[] {
   return trim(b).ops;
 }
 
-/** The rows in order of column c. */
+/** The rows in order of column c, a total row and what is under it left at the foot. */
 export function sortBy(doc: Doc, c: number, descending = false): Op[] {
   const b = ensure(new Builder(doc), c + 1);
-  return b.push(...putRect(b.doc, sortRows(b.table, c, descending, evaluateTable(b.table).values), true)).ops;
+  return b.push(...putRect(b.doc, sortRows(b.table, c, descending, evaluateTable(b.table).values, footRow(b.table)), true)).ops;
 }
 
-/** `n` blank rows put in before row r. Nothing to move when r is past the rows held. */
+/**
+ * `n` blank rows put in before row r. Nothing to move when r is past the rows held. A total takes in the rows put in
+ * right above it, or before the first row it adds up.
+ */
 export function insertRows(doc: Doc, r: number, n: number): Op[] {
   const b = ensure(new Builder(doc));
   if (r >= b.table.rows.length) return b.ops;
-  return b.push({ op: 'rows', at: b.at, r, n, rows: Array.from({ length: n }, () => []) }).ops;
+  const foot = footRow(b.table);
+  b.push({ op: 'rows', at: b.at, r, n, rows: Array.from({ length: n }, () => []) });
+  if (r <= foot)
+    b.table.rows.slice(foot + n).forEach((row, i) =>
+      row.forEach((v, c) => {
+        const wider = mapRefs(v, (p, q) => {
+          if (!q || (p.r === q.r && p.c !== q.c)) return null;
+          return refText(r < foot && p.r === r + n ? { ...p, r } : p, q.r === r - 1 ? { ...q, r: q.r + n } : q);
+        });
+        if (wider !== v) b.push({ op: 'cells', at: b.at, r: foot + n + i, c, values: [[wider]], force: true });
+      }),
+    );
+  return b.ops;
 }
 
 /** Rows r0 to r1 taken out; formulas and the lock follow. */
@@ -229,25 +249,20 @@ export function rowsMoved(r0: number, r1: number, by: number): (r: number) => nu
   };
 }
 
-/** A formula's references after rows were reordered by `to`: a cell follows its row; a range follows the rows at its corners (and stays a range, its corners in order). Words in quotes are left alone. */
-export function reorderRefs(raw: string, to: (r: number) => number): string {
-  if (!raw.startsWith('=')) return raw;
-  const at = (ref: string) => refToRC(ref.toUpperCase());
-  return raw
-    .split(/("[^"]*")/)
-    .map((part, i) =>
-      i % 2
-        ? part
-        : part.replace(/\b([A-Za-z]\d{1,4})(?::([A-Za-z]\d{1,4}))?\b/g, (whole, a: string, b?: string) => {
-            const p = at(a);
-            const q = b ? at(b) : null;
-            if (!p || (b && !q)) return whole;
-            if (!q) return rcToRef(to(p[0]), p[1]);
-            const [ra, rb] = [to(p[0]), to(q[0])];
-            return `${rcToRef(Math.min(ra, rb), p[1])}:${rcToRef(Math.max(ra, rb), q[1])}`;
-          }),
-    )
-    .join('');
+/**
+ * The references of a formula in row `own` after rows were reordered by `to`: a cell follows its row, a range takes in
+ * the places its rows went to. A range that would then reach the formula's own row stops short of it (a row moved down
+ * past its total leaves the total).
+ */
+export function reorderRefs(raw: string, to: (r: number) => number, own = -1): string {
+  return mapRefs(raw, (a, b) => {
+    if (!b) return refText({ ...a, r: to(a.r) });
+    const [top, foot] = a.r > b.r ? [b, a] : [a, b];
+    let at = Array.from({ length: foot.r - top.r + 1 }, (_, i) => to(top.r + i)).sort((x, y) => x - y);
+    const me = to(own);
+    if (own >= 0 && (own < top.r || own > foot.r) && me > at[0] && me < at[at.length - 1]) at = at.filter((r) => r < me);
+    return refText({ ...top, r: at[0] }, { ...foot, r: at[at.length - 1] });
+  });
 }
 
 /** Rows r0 to r1 moved up (by < 0) or down past their neighbours, formulas and the lock following them. Nothing when they would leave the sheet. */
@@ -258,7 +273,7 @@ export function moveRows(doc: Doc, r0: number, r1: number, by: number): Op[] {
   const to = rowsMoved(r0, r1, by);
   const held = Math.max(t.rows.length, r1 + Math.max(0, by) + 1);
   const rows: string[][] = Array.from({ length: held }, () => t.cols.map(() => ''));
-  for (let r = 0; r < held; r++) rows[to(r)] = t.cols.map((_, c) => reorderRefs(t.rows[r]?.[c] ?? '', to));
+  for (let r = 0; r < held; r++) rows[to(r)] = t.cols.map((_, c) => reorderRefs(t.rows[r]?.[c] ?? '', to, r));
   // Each locked range follows its rows; one the move splits becomes a range per run of rows.
   const lock = t.lock.flatMap((g) => {
     const at = Array.from({ length: g.r1 - g.r0 + 1 }, (_, i) => to(g.r0 + i)).sort((x, y) => x - y);

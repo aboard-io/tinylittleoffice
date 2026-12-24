@@ -1,8 +1,10 @@
 /**
  * The formula engine, over a table block. A cell starting with "=" is a
- * formula: + - * / ^ %, comparisons (= <> < > <= >=, giving 1 or 0),
- * parentheses, unary minus, cell references (A1), ranges (A1:A5), "words"
- * and the functions in FUNCTIONS: enough for a small business model. A
+ * formula: + - * / ^ %, & (joins words), comparisons (= <> < > <= >=, giving
+ * 1 or 0; words in any case), parentheses, unary minus, cell references (A1),
+ * ranges (A1:A5), "words" (a quote inside them doubled) and the functions in
+ * FUNCTIONS: enough for a small business model. A "$" in a reference ($A$1,
+ * A$1:A5) changes nothing here: it says what a fill or a copy moves (table.ts). A
  * cell can have a name: a column typed `name` names, with each of its
  * cells, the cell to its right, and a formula may say `=visitors *
  * signup_rate` (a space in a name is written "_"; case does not matter).
@@ -16,7 +18,7 @@
  */
 import type { ColType, Doc } from './model.ts';
 import { writeInline } from './tlo.ts';
-import { dayToYmd, firstTable, namedCells, refToRC, tableAt, ymdString, ymdToDay, type Table } from './table.ts';
+import { dayToYmd, firstTable, mapRefs, namedCells, refToRC, shiftFormula, tableAt, usedSize, ymdString, ymdToDay, type Table } from './table.ts';
 
 /** Every function the engine knows: name, example arguments, what it does. */
 export const FUNCTIONS: [string, string, string][] = [
@@ -27,9 +29,12 @@ export const FUNCTIONS: [string, string, string][] = [
   ['COUNT', 'A1:A5', 'How many numbers'],
   ['SUMIF', 'B1:B9, "Run", C1:C9', 'Add up where the words match'],
   ['COUNTIF', 'B1:B9, "Run"', 'How many match'],
+  ['XLOOKUP', '"Run", B1:B9, C1:C9', 'Find words or a number in one range, give the cell beside it in another'],
+  ['VLOOKUP', '"Run", B1:D9, 3', 'Find words or a number in the first column, give the cell in the third'],
   ['MEDIAN', 'A1:A5', 'Middle value'],
   ['PRODUCT', 'A1:A5', 'Multiply together'],
   ['IF', 'A1>0, B1, C1', 'One thing or another'],
+  ['IFERROR', 'A1/B1, 0', 'Something else where it is an error'],
   ['AND', 'A1>0, B1>0', 'All true'],
   ['OR', 'A1>0, B1>0', 'Any true'],
   ['NOT', 'A1>0', 'Opposite'],
@@ -94,11 +99,22 @@ export interface Evaluated {
   named: Map<string, [number, number]>;
 }
 
+/** Whether a value is one of the engine's error codes, not words that happen to start with "#". */
+export const isError = (v: unknown): v is string => typeof v === 'string' && /^#(REF|N\/A|NAME|VALUE|DIV\/0|NUM|CIRC|ERR)$/.test(v);
+
 type Tok =
-  { t: 'num'; v: number } | { t: 'str'; v: string } | { t: 'name'; v: string } | { t: 'ref'; v: string } | { t: 'range'; v: [string, string] } | { t: 'fn'; v: string } | { t: 'op'; v: string };
+  | { t: 'num'; v: number }
+  | { t: 'err'; v: string }
+  | { t: 'str'; v: string }
+  | { t: 'name'; v: string }
+  | { t: 'ref'; v: string }
+  | { t: 'range'; v: [string, string] }
+  | { t: 'fn'; v: string }
+  | { t: 'op'; v: string };
 
 type Node =
   | { k: 'num'; v: number }
+  | { k: 'err'; v: string }
   | { k: 'str'; v: string }
   | { k: 'name'; v: string }
   | { k: 'ref'; v: string }
@@ -130,6 +146,19 @@ const BINARY: Record<string, (a: number, b: number) => number> = {
   '>=': (a, b) => +(a >= b),
 };
 
+/**
+ * Which of two values comes first, below 0 the left one: numbers before words, words in any case and without the
+ * spaces round them. An empty cell is no words beside words, and 0 beside a number.
+ */
+function order(x: CellValue, y: CellValue): number {
+  const key = (v: CellValue, other: CellValue) => (typeof v === 'string' ? v.trim().toLowerCase() : (v ?? (typeof other === 'string' ? '' : 0)));
+  const [a, b] = [key(x, y), key(y, x)];
+  return typeof a === typeof b ? +(a > b) - +(a < b) : typeof a === 'number' ? -1 : 1;
+}
+
+/** A cell, or a range of them, as a formula writes one: a "$" may stand before each column and row. */
+const REF = /^(\$?[a-z]{1,2}\$?\d+)(?![a-z0-9_$])(?::(\$?[a-z]{1,2}\$?\d+))?/i;
+
 function tokenize(src: string): Tok[] {
   const toks: Tok[] = [];
   let i = 0;
@@ -147,23 +176,30 @@ function tokenize(src: string): Tok[] {
       continue;
     }
     if (c === '"') {
-      const end = src.indexOf('"', i + 1);
-      if (end < 0) throw new FormulaError('#ERR');
-      toks.push({ t: 'str', v: src.slice(i + 1, end) });
-      i = end + 1;
+      const m = /^"((?:[^"]|"")*)"/.exec(src.slice(i));
+      if (!m) throw new FormulaError('#ERR');
+      toks.push({ t: 'str', v: m[1].replace(/""/g, '"') });
+      i += m[0].length;
+      continue;
+    }
+    const ref = REF.exec(src.slice(i));
+    if (ref) {
+      const [a, b] = ref.slice(1).map((x) => x?.replace(/\$/g, '').toUpperCase());
+      toks.push(b ? { t: 'range', v: [a, b] } : { t: 'ref', v: a });
+      i += ref[0].length;
+      continue;
+    }
+    // What a reference became when its cell was taken out.
+    if (src.startsWith('#REF', i)) {
+      toks.push({ t: 'err', v: '#REF' });
+      i += 4;
       continue;
     }
     if (/[a-z_]/i.test(c)) {
       const m = /^[a-z_][a-z0-9_]*/i.exec(src.slice(i))!;
       const word = m[0].toUpperCase();
       i += m[0].length;
-      if (/^[A-Z]{1,2}\d+$/.test(word)) {
-        const r = /^:([a-z]{1,2}\d+)/i.exec(src.slice(i));
-        if (r) {
-          i += r[0].length;
-          toks.push({ t: 'range', v: [word, r[1].toUpperCase()] });
-        } else toks.push({ t: 'ref', v: word });
-      } else if (/^\s*\(/.test(src.slice(i))) toks.push({ t: 'fn', v: word });
+      if (/^\s*\(/.test(src.slice(i))) toks.push({ t: 'fn', v: word });
       // A word that is no cell and calls nothing is a name: a cell named by the one to its left.
       else toks.push({ t: 'name', v: word });
       continue;
@@ -175,7 +211,7 @@ function tokenize(src: string): Tok[] {
       i += op.length;
       continue;
     }
-    if ('+-*/^%(),'.includes(c)) {
+    if ('+-*/^%(),&'.includes(c)) {
       toks.push({ t: 'op', v: c });
       i++;
       continue;
@@ -195,6 +231,7 @@ function parseFormula(toks: Tok[]): Node {
     const t = next();
     if (!t) throw new FormulaError('#ERR');
     if (t.t === 'num') return { k: 'num', v: t.v };
+    if (t.t === 'err') return { k: 'err', v: t.v };
     if (t.t === 'str') return { k: 'str', v: t.v };
     if (t.t === 'name') return { k: 'name', v: t.v };
     if (t.t === 'ref') return { k: 'ref', v: t.v };
@@ -250,7 +287,8 @@ function parseFormula(toks: Tok[]): Node {
     return a;
   }
   const term = () => leftToRight(power, ['*', '/']);
-  const expr = () => leftToRight(term, ['+', '-']);
+  const sum = () => leftToRight(term, ['+', '-']);
+  const expr = () => leftToRight(sum, ['&']);
   function compare(): Node {
     const a = expr();
     const t = peek();
@@ -329,6 +367,8 @@ export function asWords(words: string, type: string = 'text'): string {
   return words.startsWith('=') || parseLiteral(words, type) !== words ? `'${words}` : words;
 }
 
+const TRUTH: Record<string, number> = { TRUE: 1, FALSE: 0 };
+
 /** Every cell of a table worked out, as `today`'s date has it. A cell past the rows is null. */
 export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
   const cache = new Map<string, CellValue>();
@@ -360,8 +400,37 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
   function num(v: CellValue): number {
     if (v === null) return 0;
     if (typeof v === 'number') return v;
-    if (typeof v === 'string' && v.startsWith('#')) throw new FormulaError(v);
+    sound(v);
     throw new FormulaError('#VALUE');
+  }
+  /** Passed over unless it is an error, which goes on to what reads it. */
+  function sound(v: CellValue) {
+    if (isError(v)) throw new FormulaError(v);
+  }
+  /** What `&` joins: words as they are, a number as it is, a date (a cell of a date column) as written, an empty cell as nothing. */
+  function words(n: Node): string {
+    const v = evalNode(n);
+    sound(v);
+    const at = n.k === 'ref' ? refToRC(n.v) : n.k === 'name' ? named.get(n.v) : null;
+    return typeof v === 'number' && at && types[at[1]] === 'date' ? serialToIso(v) : formatValue(v);
+  }
+  /**
+   * Where `what` is among some cells: the first that is the same, or with none the nearest below (`near` -1) or above
+   * (1). -1 where there is none, and where `what` is empty.
+   */
+  function find(what: CellValue, cells: [number, number][], near = 0): number {
+    sound(what);
+    let best = -1;
+    let bestValue: CellValue = null;
+    if (what !== null)
+      for (let i = 0; i < cells.length; i++) {
+        const v = cell(...cells[i]);
+        if (v === null || isError(v)) continue;
+        const d = order(v, what);
+        if (d === 0) return i;
+        if (d * near > 0 && typeof v === typeof what && (best < 0 || order(v, bestValue) * near < 0)) [best, bestValue] = [i, v];
+      }
+    return best;
   }
 
   function flatten(args: Node[]): number[] {
@@ -371,7 +440,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
         for (const [r, c] of rangeCells(a.v[0], a.v[1])) {
           const v = cell(r, c);
           if (typeof v === 'number') out.push(v);
-          else if (typeof v === 'string' && v.startsWith('#')) throw new FormulaError(v);
+          else sound(v);
         }
       } else out.push(num(evalNode(a)));
     }
@@ -384,8 +453,11 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
         return n.v;
       case 'str':
         return n.v;
+      case 'err':
+        throw new FormulaError(n.v);
       case 'name': {
         const rc = named.get(n.v);
+        if (!rc && n.v in TRUTH) return TRUTH[n.v];
         if (!rc) throw new FormulaError('#NAME');
         return cell(rc[0], rc[1]);
       }
@@ -399,8 +471,14 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
       case 'neg':
         return -num(evalNode(n.a));
       case 'bin': {
-        const a = num(evalNode(n.a));
-        const b = num(evalNode(n.b));
+        if (n.op === '&') return words(n.a) + words(n.b);
+        const [x, y] = [evalNode(n.a), evalNode(n.b)];
+        if (/[<=>]/.test(n.op) && (typeof x === 'string' || typeof y === 'string')) {
+          sound(x);
+          sound(y);
+          return BINARY[n.op](order(x, y), 0);
+        }
+        const [a, b] = [num(x), num(y)];
         if (n.op === '/' && b === 0) throw new FormulaError('#DIV/0');
         return BINARY[n.op](a, b);
       }
@@ -445,6 +523,16 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
           case 'IF':
             // Only the chosen branch is worked out, so the other may be an error.
             return arg(0) !== 0 ? (n.args[1] ? evalNode(n.args[1]) : 1) : n.args[2] ? evalNode(n.args[2]) : 0;
+          case 'IFERROR': {
+            if (n.args.length !== 2) throw new FormulaError('#VALUE');
+            try {
+              const v = evalNode(n.args[0]);
+              if (!isError(v)) return v;
+            } catch (e) {
+              if (!(e instanceof FormulaError)) throw e;
+            }
+            return evalNode(n.args[1]);
+          }
           case 'AND':
             return xs().every((x) => x !== 0) ? 1 : 0;
           case 'OR':
@@ -527,9 +615,37 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
               if (!at) return;
               const v = cell(at[0], at[1]);
               if (typeof v === 'number') total += v;
-              else if (typeof v === 'string' && v.startsWith('#')) throw new FormulaError(v);
+              else sound(v);
             });
             return total;
+          }
+          case 'XLOOKUP': {
+            // As in Excel: what, where to look (one row or one column), what to give back, what to say when it is not there, and -1 or 1 for the nearest below or above.
+            const [, look, back, none] = n.args;
+            if (look?.k !== 'range' || back?.k !== 'range' || n.args.length > 5) throw new FormulaError('#VALUE');
+            const [from, to] = [look, back].map((x) => rangeCells(...x.v));
+            const line = (g: [number, number][]) => g[0][0] === g[g.length - 1][0] || g[0][1] === g[g.length - 1][1];
+            if (from.length !== to.length || !line(from) || !line(to)) throw new FormulaError('#VALUE');
+            const i = find(evalNode(n.args[0]), from, Math.sign(arg(4, 0)));
+            if (i >= 0) return cell(...to[i]);
+            if (none) return evalNode(none);
+            throw new FormulaError('#N/A');
+          }
+          case 'VLOOKUP': {
+            // An exact match, unless the fourth argument is TRUE: then the nearest below, for bands (grades, tax rates). Excel's default is the other way about.
+            const table = n.args[1];
+            if (table?.k !== 'range' || n.args.length > 4) throw new FormulaError('#VALUE');
+            const cells = rangeCells(...table.v);
+            const [c, wide] = [Math.trunc(arg(2)), cells[cells.length - 1][1] - cells[0][1] + 1];
+            if (c < 1) throw new FormulaError('#VALUE');
+            if (c > wide) throw new FormulaError('#REF');
+            const i = find(
+              evalNode(n.args[0]),
+              cells.filter((_, k) => k % wide === 0),
+              arg(3, 0) ? -1 : 0,
+            );
+            if (i < 0) throw new FormulaError('#N/A');
+            return cell(...cells[i * wide + c - 1]);
           }
           case 'SUM':
             return xs().reduce((s, x) => s + x, 0);
@@ -591,10 +707,46 @@ export function formulaReads(raw: string, named: Map<string, [number, number]>):
   for (const tok of toks) {
     if (tok.t === 'ref') cells.push(...(refToRC(tok.v) ? [refToRC(tok.v)!] : []));
     else if (tok.t === 'range' && refToRC(tok.v[0]) && refToRC(tok.v[1])) cells.push(...rangeCells(tok.v[0], tok.v[1]));
-    else if (tok.t === 'name') named.has(tok.v) ? cells.push(named.get(tok.v)!) : unknown.push(tok.v);
+    else if (tok.t === 'name') named.has(tok.v) ? cells.push(named.get(tok.v)!) : tok.v in TRUTH || unknown.push(tok.v);
     else if (tok.t === 'fn' && tok.v !== 'AVERAGE' && !FUNCTIONS.some(([f]) => f === tok.v)) unknown.push(tok.v);
   }
   return { cells, unknown };
+}
+
+/** The functions a total is made with. */
+const TOTALS = /\b(SUM|AVG|AVERAGE|MIN|MAX|COUNT|MEDIAN|PRODUCT|SUMIF|COUNTIF)\s*\(/i;
+
+/**
+ * The row a table's foot begins at, which a sort leaves where it is and a chart leaves out: the first row that holds
+ * no typed number and has a formula over every row above it (=SUM(B1:B6) in row 7), with the rows under it. Each of
+ * those must hold no typed number either, or read a row of the foot, or be read by one ("Pay", then "Left over").
+ * Where some row under a total is more data, that total is no foot. The number of rows where there is none.
+ */
+export function footRow(t: Table): number {
+  const n = usedSize(t).rows;
+  const raw = (r: number, c: number) => t.rows[r]?.[c] ?? '';
+  const typed = (r: number) => t.cols.some((col, c) => !raw(r, c).startsWith('=') && typeof parseLiteral(raw(r, c), col.type) === 'number');
+  /** The rows each reference of row r reaches, first to last, and its column. */
+  const reads = (r: number, only = /^/): [number, number, number][] => {
+    const out: [number, number, number][] = [];
+    t.cols.forEach((_, c) => {
+      const f = raw(r, c);
+      // A formula carried on from the row above (a running total) belongs to its row, not to the foot.
+      if (!only.test(f) || (only === TOTALS && r > 0 && shiftFormula(raw(r - 1, c), 1, 0) === f)) return;
+      mapRefs(f, (a, b = a) => (out.push([Math.min(a.r, b.r), Math.max(a.r, b.r), Math.min(a.c, b.c)]), null));
+    });
+    return out;
+  };
+  const between = (from: number, to: number, c: number, ok: (v: string) => boolean) => Array.from({ length: Math.max(0, to - from) }, (_, i) => raw(from + i, c)).every(ok);
+  const isWords = (c: number) => (v: string) => !v.startsWith('=') && typeof parseLiteral(v, t.cols[c].type) !== 'number';
+  const totals = (r: number) => !typed(r) && reads(r, TOTALS).some(([a, b, c]) => b > a && b < r && c < t.cols.length && between(0, a, c, isWords(c)) && between(b + 1, r, c, (v) => v === ''));
+  for (let f = 1; f < n; f++) {
+    if (!totals(f)) continue;
+    const foot = Array.from({ length: n - f }, (_, i) => f + i);
+    const joined = (r: number) => reads(r).some(([a, b]) => a >= f && b < r) || foot.some((k) => k > r && reads(k).some(([a, b]) => a === r && b === r));
+    if (foot.every((r) => !typed(r) || joined(r))) return f;
+  }
+  return n;
 }
 
 /** The table at block `at` (the document's first, unless said) worked out; null where there is no table. */

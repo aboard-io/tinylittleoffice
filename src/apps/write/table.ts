@@ -30,6 +30,7 @@ import {
   copyCells,
   fillCells,
   formatCell,
+  isError,
   isLocked,
   pasteCells,
   rangeOf,
@@ -45,7 +46,7 @@ import { icon, UI } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
 import type { MenuItem, ToMenu } from '../../kit/ui/menu.ts';
 import type { SheetView } from '../sheet/model.ts';
-import { currencyAt, isLetterName } from '../sheet/model.ts';
+import { currencyAt, isLetterName, WANTS_REF } from '../sheet/model.ts';
 import '../../kit/ui/menu.ts';
 
 export const TABLE_TAG = 'to-write-table';
@@ -61,8 +62,6 @@ export type TableCmd = (
   | { cmd: 'type'; c: number; type: ColType; currency?: string }
 ) & { focus?: [number, number]; end?: [number, number] | null };
 
-/** A reference fits wherever the formula is waiting for a value. */
-const WANTS_REF = /[=+\-*/^(,:]\s*$/;
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 /** A cell's field: a <textarea> that wraps its words, or an Option column's <input>. */
@@ -487,7 +486,7 @@ export class ToWriteTable extends LitElement {
                 const inFill = !!fill && r >= fill.r0 && r <= fill.r1 && c >= fill.c0 && c <= fill.c1;
                 // A Link column's address, while the cell is not being typed in: a small way to open it, as the Spreadsheet has.
                 const link = col.type === 'url' && !here ? cellLink(val) : '';
-                const cls = `${num ? 'num' : ''} ${locked ? 'locked' : ''} ${typeof val === 'string' && val.startsWith('#') ? 'err' : ''} ${link ? 'link' : ''}`;
+                const cls = `${num ? 'num' : ''} ${locked ? 'locked' : ''} ${isError(val) ? 'err' : ''} ${link ? 'link' : ''}`;
                 const shown = here ? raw : formatCell(val, col.type, currencyAt(v, c));
                 const title = locked ? t('write-locked-worked-out-for-you') : raw.startsWith('=') ? raw : nothing;
                 const focus = () => this.onFocus(r, c);

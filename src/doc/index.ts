@@ -74,6 +74,7 @@ export {
   isLocked,
   lockedRanges,
   lockText,
+  mapRefs,
   MAX_COLS,
   movedIn,
   movedOut,
@@ -83,12 +84,15 @@ export {
   rangeOf,
   rangeRef,
   rcToRef,
+  refText,
   refToRC,
   remapLock,
+  remapRefs,
   ROWS,
   seriesOf,
   shiftFormula,
   sortRows,
+  stays,
   tableAt,
   usedSize,
   withLock,
@@ -98,7 +102,7 @@ export {
 } from './table.ts';
 
 export type { CellValue, Evaluated } from './formula.ts';
-export { asWords, COLUMN_TYPES, dateToSerial, evaluate, evaluateTable, formatCell, formatMoney, formatValue, FUNCTIONS, parseLiteral, serialToIso, todaySerial } from './formula.ts';
+export { asWords, COLUMN_TYPES, dateToSerial, evaluate, evaluateTable, footRow, formatCell, formatMoney, formatValue, FUNCTIONS, isError, parseLiteral, serialToIso, todaySerial } from './formula.ts';
 
 export type { TextList, TextNode, TextRun } from './text.ts';
 export { textCounts, textMarkdown, textOf, textWords } from './text.ts';

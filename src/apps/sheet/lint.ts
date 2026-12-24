@@ -1,14 +1,14 @@
 /**
  * What the eye would see in a table's cells, said in words (src/lint.ts runs it over every table block of any
  * document, a sheet's, a text's, one fenced on a slide): a formula that works out to an error (#CIRC, #REF,
- * #DIV/0, #NAME, #VALUE, #NUM, #ERR, the engine's own, src/doc/formula.ts), at the cell the error starts in,
+ * #DIV/0, #NAME, #VALUE, #NUM, #N/A, #ERR, the engine's own, src/doc/formula.ts), at the cell the error starts in,
  * not at the cells that read it, with the fix. Nothing here draws, and nothing needs a browser.
  *
  *   formula-error  a formula whose value is an error: the table, the cell, the formula, the error, what to do
  */
 import { parse, plainText, type Doc } from '../../doc/index.ts';
-import { evaluateTable, formulaReads, type CellValue } from '../../doc/formula.ts';
-import { rcToRef, refToRC, tableAt } from '../../doc/table.ts';
+import { evaluateTable, formulaReads, isError, type CellValue } from '../../doc/formula.ts';
+import { mapRefs, rcToRef, refText, tableAt } from '../../doc/table.ts';
 import type { Found } from '../../lint.ts';
 
 /** One formula that fails: its cell, as written, and its error. */
@@ -25,7 +25,6 @@ interface Checked {
   errors: (FormulaError & { fix: string })[];
 }
 
-const isError = (v: CellValue): v is string => typeof v === 'string' && v.startsWith('#');
 const key = (r: number, c: number) => `${r},${c}`;
 
 /** The table as a person finds it: the heading over it, else the document's title, else its columns. */
@@ -42,28 +41,19 @@ function tableName(doc: Doc, at: number): string {
 /** A range of `raw` that holds cell (r, c), moved off it: a range ending on the cell's row counted one row too low (the header counted), else stopped short of the cell. */
 function rangeOff(raw: string, r: number, c: number): string | null {
   let done = false;
-  const out = raw
-    .split(/("[^"]*")/)
-    .map((part, i) =>
-      i % 2
-        ? part
-        : part.replace(/\b([A-Z]{1,2}\d+):([A-Z]{1,2}\d+)\b/gi, (whole, a: string, b: string) => {
-            const p = refToRC(a.toUpperCase());
-            const q = refToRC(b.toUpperCase());
-            if (done || !p || !q) return whole;
-            let [r0, r1, c0, c1] = [Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1])];
-            if (r < r0 || r > r1 || c < c0 || c > c1) return whole;
-            if (r1 === r && r0 >= 1) [r0, r1] = [r0 - 1, r1 - 1];
-            else if (r1 === r && r0 < r) r1 = r - 1;
-            else if (r0 === r && r1 > r) r0 = r + 1;
-            else if (c1 === c && c0 < c) c1 = c - 1;
-            else if (c0 === c && c1 > c) c0 = c + 1;
-            else return whole;
-            done = true;
-            return `${rcToRef(r0, c0)}:${rcToRef(r1, c1)}`;
-          }),
-    )
-    .join('');
+  const out = mapRefs(raw, (p, q) => {
+    if (done || !q) return null;
+    let [r0, r1, c0, c1] = [Math.min(p.r, q.r), Math.max(p.r, q.r), Math.min(p.c, q.c), Math.max(p.c, q.c)];
+    if (r < r0 || r > r1 || c < c0 || c > c1) return null;
+    if (r1 === r && r0 >= 1) [r0, r1] = [r0 - 1, r1 - 1];
+    else if (r1 === r && r0 < r) r1 = r - 1;
+    else if (r0 === r && r1 > r) r0 = r + 1;
+    else if (c1 === c && c0 < c) c1 = c - 1;
+    else if (c0 === c && c1 > c) c0 = c + 1;
+    else return null;
+    done = true;
+    return refText({ ...p, r: r0, c: c0 }, { ...q, r: r1, c: c1 });
+  });
   return done ? out : null;
 }
 
@@ -129,6 +119,8 @@ function fixFor(error: string, raw: string, r: number, c: number, through: strin
       return 'it divides by zero (or averages no numbers): divide by a cell with a number in it, or guard it, as in =IF(B1=0, 0, A1/B1)';
     case '#REF':
       return 'it names a cell past the table’s reach (columns A to Z, rows 1 to 1000): point it at a cell of the table';
+    case '#N/A':
+      return 'the lookup finds nothing: check the words and the range it looks in, or say what to show instead, as in =XLOOKUP(A1, B1:B9, C1:C9, "")';
     case '#NUM':
       return 'no number answers it (a square root of a negative, a rate of return whose flows never change sign): check the numbers it is given';
     default:

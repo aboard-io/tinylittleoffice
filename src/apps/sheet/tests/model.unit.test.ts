@@ -150,7 +150,8 @@ test('a column goes by what it holds until renamed; renamed, it keeps its name w
 
 test('sort, fill, clear and paste write rectangles; a sort moves whole rows through the lock; the chart and the lock are head fields', () => {
   const sorted = after(SHEET, (d) => sortBy(d, 1, true));
-  expect(colA(sorted)).toEqual(['Total', 'Rent', 'Food']);
+  expect(colA(sorted)).toEqual(['Rent', 'Food', 'Total']);
+  expect(colA(after(SHEET, (d) => sortBy(d, 1, false)))).toEqual(['Food', 'Rent', 'Total']);
   const m = after(MODEL, (d) => sortBy(d, 4, false));
   expect(tableAt(parse(m), 0)!.rows.map((r) => r[3])).toEqual(['Rate', 'Visitors']);
   // A fill down of the first row of a block.
@@ -300,6 +301,14 @@ test('CSV and Excel: the names over the columns, then the values; formulas in Ex
   expect(toExcelFormula('=AVG(A1:A3)')).toBe('AVERAGE(A1:A3)');
   const named = new Map([['VISITORS', [0, 4] as [number, number]]]);
   expect(toExcelFormula('=visitors*2', named, 1)).toBe('E2*2');
+  // A "$" is kept, and its row goes down with the names' row like any other.
+  expect(toExcelFormula('=b1/$B$4+sum(A$1:a3)', undefined, 1)).toBe('B2/$B$5+SUM(A$2:A4)');
+  // Words as typed; the functions Excel knows by another name; an exact lookup said out loud.
+  expect(toExcelFormula('="Due "&workdays(A1,B1)&"""b1"""')).toBe('"Due "&NETWORKDAYS(A1,B1)&"""b1"""');
+  expect(toExcelFormula('=vlookup("a,b", A1:C9, if(1,2,3))+XLOOKUP(1,A1:A2,B1:B2)+VLOOKUP(1,A1:B2,2,TRUE)')).toBe(
+    'VLOOKUP("a,b", A1:C9, IF(1,2,3),FALSE)+_xlfn.XLOOKUP(1,A1:A2,B1:B2)+VLOOKUP(1,A1:B2,2,TRUE)',
+  );
+  expect(toExcelFormula('=1+#REF')).toBe('1+#REF!');
   const xlsx = def.exports!.find((x) => x.ext === 'xlsx')!.build(MODEL, { def, title: '', link: '' }) as Uint8Array;
   expect(xlsx.length).toBeGreaterThan(500);
   expect([xlsx[0], xlsx[1]]).toEqual([0x50, 0x4b]);
@@ -363,9 +372,51 @@ test('rows moved past their neighbours: formulas follow the cells they name, a r
   expect(moveRows(parse(text), 0, 0, -1)).toEqual([]);
   expect(rowsMoved(1, 2, -1)(0)).toBe(2);
   expect(reorderRefs('="B1"&B1', rowsMoved(0, 0, 1))).toBe('="B1"&B2');
+  // A row moved within a sum's range stays in the sum, first or last; "$"s stay with their ends.
+  const three = 'Item | Cost:number\n--- | ---\nRent | 1\nFood | 2\nFun | 4\nTotal | =SUM(B$1:$B3)\n';
+  for (const [from, by] of [
+    [0, 1],
+    [0, 2],
+    [1, 1],
+    [2, -1],
+    [2, -2],
+  ]) {
+    const moved = after(three, (d) => moveRows(d, from, from, by));
+    expect(moved).toContain('Total | =SUM(B$1:$B3)');
+    expect(readSheet(parse(moved)).values[3][1]).toBe(7);
+  }
+  // A row moved down past the total leaves it.
+  expect(after(three, (d) => moveRows(d, 2, 2, 1))).toBe('Item | Cost:number\n--- | ---\nRent | 1\nFood | 2\nTotal | =SUM(B$1:$B2)\nFun | 4\n');
   // The lock goes with the rows it covers.
   expect(after(MODEL, (d) => moveRows(d, 0, 0, 1))).toContain('lock: C1:C2');
   expect(after(MODEL, (d) => moveRows(d, 1, 1, 1))).toContain('lock: C1, C3');
+});
+
+test('a row put in right above a total, or above the first row, is in the total; one put in elsewhere follows the plain rule', () => {
+  const total = (r: number, text = SHEET) =>
+    after(text, (d) => insertRows(d, r, 1))
+      .split('\n')
+      .find((l) => l.startsWith('Total'));
+  expect([0, 1, 2, 3].map((r) => total(r))).toEqual(['Total | =SUM(B1:B3)', 'Total | =SUM(B1:B3)', 'Total | =SUM(B1:B3)', 'Total | =SUM(B1:B2)']);
+  expect(
+    total(
+      2,
+      SHEET.replace('B1:B2', () => '$B$1:B$2'),
+    ),
+  ).toBe('Total | =SUM($B$1:B$3)');
+  // Every row of the foot that adds up the same rows; a sum that is no total is left as the kernel has it.
+  expect(after(SHEET + 'Average | =AVG(B1:B2)\n', (d) => insertRows(d, 2, 2))).toContain('Total | =SUM(B1:B4)\nAverage | =AVG(B1:B4)\n');
+  expect(after('A:number | B\n--- | ---\n1 | =SUM(A1:A2)\n2 |\n3 |\n', (d) => insertRows(d, 2, 1))).toContain('=SUM(A1:A2)');
+  // Undone in one step.
+  const doc = parse(SHEET);
+  const ops = insertRows(doc, 2, 1);
+  expect(applyAll(applyAll(doc, ops), invertAll(doc, ops))).toStrictEqual(doc);
+});
+
+test('a chart leaves out the total row; a sheet without one is drawn to its last row', () => {
+  const d = chartOfSheet(readSheet(parse(SHEET)));
+  expect([d.labels, d.series.map((s) => s.values)]).toEqual([['Rent', 'Food'], [[1200, 450]]]);
+  expect(chartOfSheet(readSheet(parse(SHEET.replace('=SUM(B1:B2)', '1650')))).labels).toEqual(['Rent', 'Food', 'Total']);
 });
 
 test('an option column: typed in the header as the kernel writes types, read back the same, its cells words; byte-stable', () => {

@@ -68,6 +68,7 @@ import {
   columnText,
   copyCells,
   fillCells,
+  isError,
   isLocked,
   isText,
   parse,
@@ -89,6 +90,7 @@ import {
 } from '../../doc/index.ts';
 import {
   MIN_COLS,
+  WANTS_REF,
   defaultType,
   addColumn,
   currencyAt,
@@ -133,8 +135,6 @@ export interface SheetMark {
 }
 
 const MIN_COL = 48;
-/** A reference fits wherever the formula is waiting for a value. */
-const WANTS_REF = /[=+\-*/^(,:]\s*$/;
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 /** A column put in by hand starts this wide, when widths have been set by hand. */
 const NEW_COL = 120;
@@ -1376,7 +1376,7 @@ export class ToSheetEditor extends DocElement<SheetView> {
         const tick = type === 'check' && !locked && !raw.startsWith('=');
         const option = type === 'option' && !locked;
         const cls =
-          (typeof v === 'number' && type !== 'check' ? 'num' : typeof v === 'string' && v.startsWith('#') ? 'err' : '') +
+          (typeof v === 'number' && type !== 'check' ? 'num' : isError(v) ? 'err' : '') +
           (link && !isSel ? ' link' : '') +
           (tick ? ' tick' : '') +
           (option ? ' option' : '') +
