@@ -59,6 +59,8 @@ shell-nothing-to-keep-yet = עדיין אין מה לשמור
 shell-open-it = לפתוח
 # en: ef6e207cc7cea57220ad9a73fc6040b0085bf63e
 shell-save-in-browser-is-off = שמירה בדפדפן כבויה, ולכן שום דבר לא נשמר. אפשר להפעיל אותה בתפריט.
+# en: d623bd339b8ae0d991941d94a2231761afcac817
+shell-storage-is-full = האחסון בדפדפן הזה מלא, ולכן המסמך הזה לא נשמר. אפשר להעתיק את הקישור שלו, או למחוק מסמך שמור.
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = דילוג לאפליקציות
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

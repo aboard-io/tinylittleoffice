@@ -9,6 +9,7 @@ import { language, t } from '../core/i18n.ts';
 import { dateString } from '../core/dates.ts';
 import type { AppDef } from '../core/app.ts';
 import { LINK } from '../core/route.ts';
+import { toast } from '../core/say.ts';
 
 export interface Kept {
   /** What makes it the same document after a change: made at its first keep, carried in the tab's history.state. */
@@ -22,8 +23,6 @@ export interface Kept {
 }
 
 const KEY = 'tinyoffice.library';
-/** The most kept; the oldest go first. */
-export const MOST = 400;
 
 const valid = (k: Kept) => !!k && typeof k.id === 'string' && typeof k.app === 'string' && typeof k.hash === 'string' && typeof k.at === 'number';
 
@@ -46,41 +45,42 @@ export function library(): Kept[] {
   }
 }
 
-/** Newest first, one entry per hash (the newest), at most MOST; when storage is full, halves until it fits. */
-function write(all: Kept[]) {
+/** Newest first, one entry per hash (the newest). False when the browser's storage is full: what was kept before is as it was. */
+function write(all: Kept[]): boolean {
   const seen = new Set<string>();
   const list = all.sort((a, b) => b.at - a.at).filter((k) => !seen.has(k.hash) && !!seen.add(k.hash));
-  if (!list.length) return store.remove(KEY);
-  for (let n = Math.min(list.length, MOST); n > 0; n = Math.floor(n / 2)) {
-    try {
-      return store.set(KEY, JSON.stringify(list.slice(0, n)));
-    } catch {
-      /* full: fewer */
-    }
+  try {
+    if (list.length) store.set(KEY, JSON.stringify(list));
+    else store.remove(KEY);
+    return true;
+  } catch {
+    return false;
   }
 }
 
-/** Keep a document, or the newer state of one already kept (same id). Only while Saved. */
-export function keep(entry: Kept) {
-  if (!keeping()) return;
+/** Keep a document, or the newer state of one already kept (same id). Only while Saved. False when storage is full, and it is not kept. */
+export function keep(entry: Kept): boolean {
+  if (!keeping()) return true;
   const all = library();
   const was = all.find((k) => k.id === entry.id);
-  if (was && was.hash === entry.hash && was.title === entry.title) return;
-  write([entry, ...all.filter((k) => k.id !== entry.id)]);
+  if (was && was.hash === entry.hash && was.title === entry.title) return true;
+  return write([entry, ...all.filter((k) => k.id !== entry.id)]);
 }
 
 /**
  * Several documents kept at once (a zip of them opened, kit/file/open.ts), in one write: in their order, the first the
  * newest and each a millisecond older than the one before; one already kept with the same link is left as it is.
- * How many were new. Only while Saved.
+ * How many were new; where storage fills, as many as fit. Only while Saved.
  */
 export function keepAll(entries: Omit<Kept, 'id' | 'at'>[], now = Date.now()): number {
   if (!keeping()) return 0;
   const all = library();
   const seen = new Set(all.map((k) => k.hash));
   const fresh = entries.filter((e) => !seen.has(e.hash) && !!seen.add(e.hash)).map((e, i) => ({ ...e, id: crypto.randomUUID(), at: now - i }));
-  if (fresh.length) write([...fresh, ...all]);
-  return fresh.length;
+  let n = fresh.length;
+  while (n && !write([...fresh.slice(0, n), ...all])) n--;
+  if (n < fresh.length) toast(t('shell-storage-is-full'));
+  return n;
 }
 
 export function forget(id: string) {
@@ -148,6 +148,8 @@ export function firstFree(titles: string[], name: string): number {
  */
 export class Keeper {
   id: string | null = null;
+  /** Whether storage is full and the document's last state is not kept: said once, until it is kept again. */
+  full = false;
   private pending: Kept | null = null;
   private timer = 0;
   /** The entry this tab's document is: history.state's, else the kept one at this link, else none yet. */
@@ -166,7 +168,10 @@ export class Keeper {
     clearTimeout(this.timer);
     const entry = this.pending;
     this.pending = null;
-    if (entry) keep({ ...entry, at: Date.now() });
+    if (!entry) return;
+    const was = this.full;
+    this.full = !keep({ ...entry, at: Date.now() });
+    if (this.full && !was) toast(t('shell-storage-is-full'));
   };
 }
 

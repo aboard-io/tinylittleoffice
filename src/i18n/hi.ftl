@@ -53,6 +53,8 @@ shell-nothing-to-keep-yet = सेव करने के लिए अभी �
 shell-open-it = खोलें
 # en: ef6e207cc7cea57220ad9a73fc6040b0085bf63e
 shell-save-in-browser-is-off = “ब्राउज़र में सेव करें” बंद है, इसलिए कुछ सेव नहीं होता। मेन्यू में इसे चालू करें।
+# en: d623bd339b8ae0d991941d94a2231761afcac817
+shell-storage-is-full = इस ब्राउज़र का स्टोरेज भर गया है, इसलिए यह दस्तावेज़ सेव नहीं हुआ। इसका लिंक कॉपी करें, या सेव किया हुआ कोई दस्तावेज़ मिटाएँ।
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = ऐप्स पर जाएँ
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

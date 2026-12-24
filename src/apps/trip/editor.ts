@@ -879,7 +879,7 @@ export class ToTripEditor extends DocElement<TripView> {
             ? html`<ul class="trip-found" aria-label=${t('trip-places-found')}>
               ${this.found.map((p) => html`<li><button type="button" @click=${() => this.choose(p)}><b>${p.name}</b><span>${p.detail}</span></button></li>`)}
             </ul>`
-            : html`<p class="to-hint" role="status">${t(this.found === 'failed' ? 'search-failed' : 'trip-nothing-found')}</p>`
+            : html`<p class="to-hint" role="status">${this.found === 'failed' ? t('search-failed') : t('trip-nothing-found')}</p>`
           : nothing
       }`;
   }

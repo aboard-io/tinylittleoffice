@@ -1,5 +1,5 @@
-// The library of kept documents: newest first, one per hash, trimmed when full, nothing at all under Private.
-import { test, expect, beforeEach } from 'vitest';
+// The library of kept documents: newest first, one per hash, nothing lost when full, nothing at all under Private.
+import { test, expect, beforeEach, vi } from 'vitest';
 
 /** localStorage as a Map, with a quota in characters to fill. */
 class Mem {
@@ -33,7 +33,7 @@ const ls = new Proxy(mem, {
 });
 Object.defineProperty(globalThis, 'localStorage', { value: ls, configurable: true, writable: true });
 
-const { library, keep, forget, forgetAll, firstWords, ago, MOST } = await import('../src/kit/share/library.ts');
+const { library, keep, forget, forgetAll, firstWords, ago, keepAll, Keeper } = await import('../src/kit/share/library.ts');
 const { routeHash } = await import('../src/kit/core/route.ts');
 const { setKeeping } = await import('../src/kit/core/store.ts');
 
@@ -71,15 +71,39 @@ test('forget one, forget all', () => {
   expect(mem.getItem('tinyoffice.library')).toBeNull();
 });
 
-test(`at most ${MOST}, and halved until it fits when storage is full`, () => {
-  for (let i = 0; i < MOST + 10; i++) keep(entry(`d${i}`, i));
-  expect(library()).toHaveLength(MOST);
-  expect(library()[0].id).toBe(`d${MOST + 9}`);
-  mem.quota = mem.getItem('tinyoffice.library')!.length - 1;
-  keep(entry('new', 10_000));
-  const left = library();
-  expect(left.length).toBe(MOST / 2);
-  expect(left[0].id).toBe('new');
+test('when storage is full nothing kept is lost: the new document is refused and the person told, once; there is room again after one is forgotten', () => {
+  for (let i = 0; i < 500; i++) expect(keep(entry(`d${i}`, i))).toBe(true);
+  expect(library()).toHaveLength(500);
+  mem.quota = mem.getItem('tinyoffice.library')!.length;
+  const before = mem.getItem('tinyoffice.library');
+  expect(keep(entry('new', 10_000))).toBe(false);
+  expect(mem.getItem('tinyoffice.library')).toBe(before);
+
+  const said: string[] = [];
+  const page = Object.assign(new EventTarget(), { setTimeout });
+  page.addEventListener('to-toast', (e) => said.push((e as CustomEvent<string>).detail));
+  vi.stubGlobal('window', page);
+  const k = new Keeper();
+  const type = (words: string) => (k.soon({ app: 'write', title: 'New', hash: `#/b2/write/${words}` }), k.flush());
+  type('one');
+  type('two');
+  expect(k.full).toBe(true);
+  expect(said).toHaveLength(1);
+  forget('d0');
+  forget('d1');
+  type('three');
+  expect(k.full).toBe(false);
+  expect(library()[0].hash).toContain('three');
+
+  // A zip of more documents than there is room for: as many as fit, and it is said.
+  mem.quota = mem.getItem('tinyoffice.library')!.length + 250;
+  const many = Array.from({ length: 10 }, (_, i) => ({ app: 'write', title: `z${i}`, hash: `#/b2/write/z${i}` }));
+  const n = keepAll(many);
+  expect(n).toBeGreaterThan(0);
+  expect(n).toBeLessThan(10);
+  expect(library()).toHaveLength(499 + n);
+  expect(said).toHaveLength(2);
+  vi.unstubAllGlobals();
 });
 
 test('under Private nothing is kept and nothing is written', () => {

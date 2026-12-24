@@ -516,11 +516,11 @@ export class ToShell extends LitElement {
   /* ---------- leaving a document that lives only in its link ---------- */
 
   /**
-   * Private, the document changed (or being typed) and its link not copied since: leaving it loses it. (A sealed link
+   * Private, or the browser's storage full, the document changed (or being typed) and its link not copied since: leaving it loses it. (A sealed link
    * before its password, a Display Link and an embed cannot be changed, so they never get here.)
    */
   private get onlyInLink(): boolean {
-    return !!this.def && !keeping() && (this.changed || this.staged !== null) && !this.copied;
+    return !!this.def && (!keeping() || this.kept.full) && (this.changed || this.staged !== null) && !this.copied;
   }
   /** The browser's own warning on closing the tab, registered exactly while the document lives only in its link. */
   private guard() {
@@ -562,6 +562,7 @@ export class ToShell extends LitElement {
     if (how === 'keep') {
       await setPrivate(false);
       this.keepNow(t('shell-save-in-browser-is-on'));
+      if (this.kept.full) return;
     }
     this.leaveDialog?.close();
     this.leaving = '';
@@ -600,6 +601,7 @@ export class ToShell extends LitElement {
     const payload = inLink || encodeDoc(this.doc);
     this.kept.soon({ app: def.id, title: this.locker ? '' : def.title(this.doc) || this.fresh || firstWords(this.doc), hash: routeHash(def.id, payload) });
     this.kept.flush();
+    if (this.kept.full) return void toast(t('shell-storage-is-full'));
     history.replaceState(this.state(), '', location.href);
     this.other = null;
     toast(said);
