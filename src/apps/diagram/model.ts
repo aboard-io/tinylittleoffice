@@ -1,45 +1,29 @@
 /**
- * A diagram as a view of the document, and its commands as operations. One app, eight kinds, named by the
- * head's `kind:` field; every kind is written as list items (and, for two of them, connections), as the old
- * tree's eight diagram apps wrote them:
+ * The Diagram Maker's model. One app draws eight kinds of diagram, named by `kind:` in the head. Each is a list of
+ * items, and some have connections:
  *
- *   mind, org, family   a nested list: an idea and its branches (each line to the one above, as an outline's
- *                       item says it: "{.from}" an arrow, "{label=Yes}" its words, branchOf); "Name | Role" under who they report to;
- *                       "Ada + Charles | 1815" over their children. "~ A -- B: advises" joins any two of them
- *                       across the tree: a mind map's cross-link (a dashed curve; "->", "<-", "<->" arrows),
- *                       an org chart's or a family's dotted line ("godparent", "adopted").
- *   lanes               "- Who: what they do", a step a line, in order; a step ending in "?" is a decision. A
- *                       nested list, as a mind map's: a step leads to the steps under it (its branches), a step
- *                       with none to the next on the margin. Connections join any two as well: "~ Ready? ->
- *                       Ship it: Yes", with a mind map's arrows and words; a step joins by its words, or by
- *                       "Who: what they do" where two steps have the same words.
- *   timeline            "- When: what happened"; a span ("1990–1999") is an era, a band along the line.
- *   venn                "- Set: thing, thing"; "- A & B: what they share".
- *   seating             "- Table: Ann, Bob, Cy", seated round it in that order.
- *   net                 "- Thing" on its own, and "~ A -> B: label" or "~ A -- B" between two things.
+ *   mind, org, family   A nested list. "{.from}" on an item draws an arrow from its parent and "{label=Yes}" puts
+ *                       words on that line (branchOf). "Name | Role" is a name and a second line. "Ada + Charles |
+ *                       1815" is a couple. "~ A -- B: advises" joins any two things, with "->", "<-" or "<->" for
+ *                       arrows.
+ *   lanes               "- Who: what they do", a step per line. A step that ends in "?" is drawn as a decision. A
+ *                       step leads to the steps nested under it, or else to the next step on the margin. Connections
+ *                       join any two steps, by their words, or by "Who: what they do" where two steps have the same
+ *                       words.
+ *   timeline            "- When: what happened". A span ("1990–1999") is drawn as a band.
+ *   venn                "- Set: thing, thing" and "- A & B: what they share".
+ *   seating             "- Table: Ann, Bob, Cy", in the order they sit.
+ *   net                 "- Thing", and "~ A -> B: label" or "~ A -- B".
  *
- * A line's words are rich text: an icon among them (`:rocket:`) is drawn on the thing. Where a kind draws its
- * things as boxes (a tree, swimlanes, a network) a line's class gives its shape, by Draw's names: "{.diamond}",
- * "{.cylinder}" (SHAPES). Where a line has a
- * key ("Sales: …", "Top table: …") the key is the words before the first ": ". A connection names its two
- * things by their words ("Name | Role" by the name alone), as the Outliner's joins do.
+ * An icon in the words (`:rocket:`) is drawn on the thing. A class gives a shape where things are boxes: "{.diamond}"
+ * (SHAPES). A key is the words before the first ": ". A connection names things by the first line of their words.
  *
- * The separators are the code's, never a person's: a thing's own words may hold any of them, and where one would
- * be read as structure the code writes it with a backslash in front, as the kernel writes "\|" in a table's cell:
- * "\," a comma in a guest's or a set's thing ("Smith\, Jones"), "\:" a colon ending a word in a key or in a line
- * with none ("Sales\: Q3"), "\|" a bar that is not a second line, "\&" an ampersand in a set's name ("R\&D"), and
- * "\\" a backslash before any of them. The reader takes the backslash off (`unescapeWords`), so `Part.words` and
- * every drawn label are the plain words; a separator written without one still separates, as it always has. (The
- * backslash is in the line's words, so the text writes it doubled: "- Top table: Smith\\, Jones, Ann".) A family's
- * couple, "Ada + Charles", is a person's words and nothing is read from it, so a "+" needs no escape. A
- * connection names things by their plain words, and when a name holds an arrow or ": " (`~ A -- B -> C`) it is
- * read against the things there are, a whole name first (`edgesOf`).
+ * A thing's own words may contain a separator, which is then written with a backslash: "\," in a list, "\:" after a
+ * word that is not a key, "\|", "\&" in a set's name, and "\\". `Part.words` is without the backslashes. In the
+ * document's text they are doubled, because TLO escapes them too. A connection whose names contain an arrow or ": "
+ * is matched against the things that exist (`edgesOf`).
  *
- * Every command is pure: the document and what to do in, the `Op[]` out. A line edited is `text` ops on its
- * item (from the line editor, plus the follow-ups when a name others refer to changes); a thing added is a
- * `splice` of an item (or, for one thing more in a list, a `text` op on that list's line); a thing moved is
- * `move` (a family by the kernel's `placeFamily`) or the `text` ops that take it out of one list and put it
- * in another; a connection is a `splice` of an edge block; the kind is a `head` op.
+ * Every command returns the operations that make the change.
  */
 import { plainText, write } from '../../doc/index.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -67,31 +51,27 @@ import {
 export const KINDS = ['mind', 'org', 'family', 'lanes', 'timeline', 'venn', 'seating', 'net'] as const;
 export type KindId = (typeof KINDS)[number];
 
-/** The document's kind; a document that names none is a mind map. */
+/** The document's kind. The default is a mind map. */
 export const kindOf = (doc: Doc): KindId => {
   const k = (doc.head.kind ?? '').trim().toLowerCase();
   return (KINDS as readonly string[]).includes(k) ? (k as KindId) : 'mind';
 };
-/** Kinds that are a tree: an item's place is under its parent. */
+/** Kinds where an item belongs to the one it is nested under. */
 export const isTree = (k: KindId) => k === 'mind' || k === 'org' || k === 'family';
-/** Kinds whose line holds a list of things after its key: the people at a table, the things in a set. */
+/** Kinds where a line has a list of things after its key. */
 export const isListed = (k: KindId) => k === 'venn' || k === 'seating';
-/** Kinds whose things may be joined by a connection of their own: across a tree, or a network's every line. */
+/** Kinds that draw connections. */
 export const joins = (k: KindId) => isTree(k) || k === 'net' || k === 'lanes';
 
-/**
- * The shapes a thing may be given, as its line's class says ("- Triage {.diamond}"), by the names Draw gives them;
- * a kind that draws its things as boxes (a tree, swimlanes, a network) draws one so. A line with none is drawn
- * as its kind draws it.
- */
+/** The shapes a line's class can give, by the Drawing Tool's names. Used only by kinds that draw boxes. */
 export const SHAPES = { rectangle: 'r', rounded: 'o', ellipse: 'e', diamond: 'd', hexagon: 'h', parallelogram: 'p', cylinder: 'c', note: 'n' } as const;
 export type ShapeName = keyof typeof SHAPES;
 export const shapes = (k: KindId) => isTree(k) || k === 'lanes' || k === 'net';
 
 /**
- * A line's own line to the one it is under, as the Outliner writes an item's (outline/model.ts itemBlock), so an
- * outline, a mind map and swimlanes say it alike: its arrow a class, "from" the one above to it, "to" back, "both";
- * its words `label`: "  - Prepare {.from label=Yes}". A connection hit `branch` is this line, at the line under.
+ * The arrow of an item's line to its parent, as a class: "from" the parent, "to" the parent, or "both". The words are
+ * its `label`: "  - Prepare {.from label=Yes}". The Outliner writes it the same way. A `Hit` with `branch` means this
+ * line.
  */
 const BRANCH: Record<string, Dir> = { from: '->', to: '<-', both: '<->' };
 const BRANCH_CLASS: Partial<Record<Dir, string>> = { '->': 'from', '<-': 'to', '<->': 'both' };
@@ -99,7 +79,7 @@ export function branchOf(doc: Doc, at: number): { dir: Dir; label: string } {
   const a = doc.blocks[at]?.a;
   return { dir: a?.cls?.map((c) => BRANCH[c]).find(Boolean) ?? '--', label: a?.kv?.label ?? '' };
 }
-/** Line `at` with its line to the one above given an arrow or words (an empty label taken off). */
+/** Sets the arrow or words of an item's line to its parent. An empty label is removed. */
 function withBranch(b: Block, patch: { dir?: Dir; label?: string }): Block {
   const was = { dir: b.a?.cls?.map((c) => BRANCH[c]).find(Boolean) ?? ('--' as Dir), label: b.a?.kv?.label ?? '' };
   const dir = patch.dir ?? was.dir;
@@ -120,11 +100,10 @@ export function setBranch(doc: Doc, at: number, patch: { dir?: Dir; label?: stri
   const now = withBranch(b, patch);
   return JSON.stringify(now) === JSON.stringify(b) ? [] : [{ op: 'splice', at, n: 1, blocks: [now] }];
 }
-/** The shape line `at` is given, if any. */
 export function shapeOf(doc: Doc, at: number): ShapeName | undefined {
   return doc.blocks[at]?.a?.cls?.find((c): c is ShapeName => c in SHAPES);
 }
-/** Line `at` given a shape (null: its kind's own), in place of any it had; its other classes kept. */
+/** Gives a line a shape, or with null its kind's own. Other classes stay. */
 export function setShape(doc: Doc, at: number, name: ShapeName | null): Op[] {
   const b = doc.blocks[at];
   if (b?.k !== 'li' || (shapeOf(doc, at) ?? null) === name) return [];
@@ -137,31 +116,31 @@ export function setShape(doc: Doc, at: number, name: ShapeName | null): Op[] {
 
 /* ---------- reading ---------- */
 
-/** An atomic run (an icon, a footnote) as one character, so offsets here are the line editor's. */
+/** Stands for an icon or a footnote, so that offsets here match the line editor's. */
 const OBJ = '￼';
 export const charsOf = (runs: Run[]): string => runs.map((r) => (isAtomic(r) ? OBJ : r.t)).join('');
 
-/* ---------- the separators, escaped ---------- */
+/* ---------- escaped separators ---------- */
 
-/** The characters a backslash escapes in a thing's words: the separators, and itself. */
+/** The characters a backslash escapes. */
 const ESCAPED = /\\([\\,:|&])/g;
-/** Words as they are drawn: every escape taken off. */
+/** Removes the escapes. */
 const unescapeWords = (s: string): string => s.replace(ESCAPED, '$1');
-/** Whether the character at i follows an odd run of backslashes, and so is a plain character. */
+/** Whether the character at i follows an odd number of backslashes. */
 const escapedAt = (chars: string, i: number) => {
   let n = 0;
   while (i - n - 1 >= 0 && chars[i - n - 1] === '\\') n++;
   return n % 2 === 1;
 };
 
-/** Which separators would be read as structure where a part's words go: a colon (a key), a comma (a list), an ampersand (sets). A bar always is. */
+/** The separators that need an escape in one part of a line. A bar always does. */
 export interface Seps {
   colon?: boolean;
   comma?: boolean;
   amp?: boolean;
 }
 
-/** Plain words as a part of a line writes them: whatever would be read as a separator there escaped, and a backslash before one. */
+/** Escapes plain words for a part of a line. */
 function escapeWords(s: string, seps: Seps = {}): string {
   let out = s.replace(/\\(?=[\\,:|&]|$)/g, '\\\\').replace(/\|/g, '\\|');
   if (seps.colon) out = out.replace(/:(?=\s|$)/g, '\\:');
@@ -169,14 +148,14 @@ function escapeWords(s: string, seps: Seps = {}): string {
   if (seps.amp) out = out.replace(/&/g, '\\&');
   return out;
 }
-/** Runs' words escaped (an icon as it is). */
+/** Escapes the words of runs. Icons stay as they are. */
 const escapeRuns = (runs: Run[], seps: Seps = {}): Run[] => runs.map((r) => (isAtomic(r) ? r : { ...r, t: escapeWords(r.t, seps) }));
-/** Runs' words with their escapes taken off. */
+/** Removes the escapes from the words of runs. */
 const unescapeRuns = (runs: Run[]): Run[] => runs.map((r) => (isAtomic(r) ? r : { ...r, t: unescapeWords(r.t) }));
 
 /**
- * What a part of a line escapes, by its kind: a thing of a list its commas; a key (a lane's, a date, a table's or a
- * set's name, a set's its ampersands too) and the words of a line with no key their colons; any part its bars.
+ * What to escape in a part of a line: commas in a list, colons in a key or in a line without one, ampersands in a
+ * set's name.
  */
 function sepsFor(kind: KindId, l: Line, which: Which): Seps {
   if (typeof which === 'number') return { comma: true };
@@ -185,25 +164,24 @@ function sepsFor(kind: KindId, l: Line, which: Which): Seps {
   return { colon: !l.key };
 }
 
-/** Whether a part of a line is shown with its second lines (a thing's own words, a step's), or is one line (a key, a thing of a list). */
+/** Whether a part can have a second line. */
 export const hasLines = (which: Which) => which === 'all' || which === 'words';
-/** Whether a part is a timeline's event whole: its date the first line, what happened the next. */
+/** Whether a part is a whole timeline event. Its date is the first line and what happened the next. */
 export const isDated = (kind: KindId, which: Which) => kind === 'timeline' && which === 'all';
-/** A line's " | " as the words over it show them, a line break; and back. */
+/** " | " as a line break, for the editor over the words. */
 const asLines = (runs: Run[]): Run[] => runs.map((r) => (isAtomic(r) ? r : { ...r, t: r.t.split(' | ').join('\n') }));
 const asBars = (runs: Run[]): Run[] => runs.map((r) => (isAtomic(r) ? r : { ...r, t: r.t.replace(/[ \t]*\n[ \t]*/g, ' | ') }));
 const oneLine = (runs: Run[]): Run[] => runs.map((r) => (isAtomic(r) ? r : { ...r, t: r.t.replace(/\s*\n\s*/g, ' ') }));
 const shown = (runs: Run[]): Run[] => unescapeRuns(asLines(runs));
 
-/** The words of part `which` of line l, its characters [from, to), as they are typed: plain, a second line after a line break. */
+/** The words of a part, characters [from, to), as the editor shows them: without escapes, and with line breaks. */
 export function wordsOn(kind: KindId, l: Line, which: Which, from: number, to: number): Run[] {
   if (isDated(kind, which) && l.key && l.key.from >= from) return [...shown(sliceRuns(l.runs, from, l.key.to)), { t: '\n' }, ...shown(sliceRuns(l.runs, l.words.from, to))];
   return hasLines(which) ? shown(sliceRuns(l.runs, from, to)) : unescapeRuns(sliceRuns(l.runs, from, to));
 }
 /**
- * Words typed on part `which` of line l, as the line writes them: whatever would be read as a separator there
- * escaped (`sepsFor`), then a line break as " | " (a timeline's first as ": ", its date escaped as a key is); a
- * part of one line has its breaks as spaces.
+ * The reverse of `wordsOn`: escapes the words and turns line breaks into " | ". In a timeline the first break becomes
+ * ": ". A part that has only one line gets spaces.
  */
 export function wordsInto(kind: KindId, l: Line, which: Which, runs: Run[]): Run[] {
   if (!hasLines(which)) return normalRuns(escapeRuns(oneLine(runs), sepsFor(kind, l, which)));
@@ -213,18 +191,18 @@ export function wordsInto(kind: KindId, l: Line, which: Which, runs: Run[]): Run
   return normalRuns(asBars(escapeRuns(runs, isDated(kind, which) ? { colon: true } : sepsFor(kind, l, which))));
 }
 
-/** A stretch of a line: where it is (in the line editor's characters), its words as written and as drawn, and the icon in it. */
+/** Part of a line: its place in the line editor's characters, its words, and its icon. */
 export interface Part {
   from: number;
   to: number;
-  /** The words as the line writes them, escapes and all (a Venn's key is cut into its sets from these). */
+  /** The words as written, with escapes. A Venn's key is split into its sets from these. */
   src: string;
-  /** The plain words: escapes taken off, a second line (the line's " | ") after a line break. */
+  /** The words without escapes, with a line break for " | ". */
   words: string;
   icon: string;
 }
 
-/** The part of the line between from and to, its spaces trimmed off. */
+/** The part of a line between two offsets, trimmed. */
 export function partOf(runs: Run[], chars: string, from: number, to: number): Part {
   while (from < to && /\s/.test(chars[from])) from++;
   while (to > from && /\s/.test(chars[to - 1])) to--;
@@ -234,19 +212,18 @@ export function partOf(runs: Run[], chars: string, from: number, to: number): Pa
   return { from, to, src, words, icon };
 }
 
-/** A list item of the document, read as a line of a diagram. */
+/** A list item read as a line of a diagram. */
 export interface Line {
   at: number;
   depth: number;
   runs: Run[];
   chars: string;
-  /** The whole line. */
   all: Part;
-  /** The words before the first ": ", or null for a line with none. */
+  /** The words before the first ": ", or null. */
   key: Part | null;
-  /** The words after the key (the whole line when there is no key). */
+  /** The words after the key, or the whole line without one. */
   words: Part;
-  /** The words after the key, cut at each comma: the things of a list. */
+  /** The words after the key, split at commas. */
   items: Part[];
 }
 
@@ -271,10 +248,9 @@ export function lineOf(b: Extract<Block, { k: 'li' }>, at: number): Line {
   return { at, depth: b.depth, runs, chars, all, key, words, items };
 }
 
-/** Every list item of the document, as lines. */
 export const linesOf = (doc: Doc): Line[] => doc.blocks.flatMap((b, at) => (b.k === 'li' ? [lineOf(b, at)] : []));
 
-/** A connection between two things, by their names. */
+/** A connection between two things, by name. */
 export interface Edge {
   at: number;
   from: string;
@@ -285,9 +261,9 @@ export interface Edge {
 
 const ARROW = / (<->|->|<-|--) /g;
 /**
- * A connection read against the things there are. The text cuts "~ A -- B -> C: says" at its first arrow and its
- * first ": " after it; where that leaves an end naming nothing, every other cut is tried, and the one naming the most
- * things wins (the text's own on a tie), so a thing called "A -- B", or "Q3: plan", is matched whole.
+ * Reads a connection against the things that exist. The parser splits "~ A -- B -> C: says" at the first arrow and
+ * the first ": ". When that names something unknown, every other split is tried and the one that names the most
+ * things is used, so a thing called "A -- B" or "Q3: plan" is found.
  */
 function resolveEdge(b: Extract<Block, { k: 'edge' }>, at: number, known: (name: string) => boolean): Edge {
   const score = (e: Edge) => +known(e.from) + +known(e.to);
@@ -306,37 +282,38 @@ function resolveEdge(b: Extract<Block, { k: 'edge' }>, at: number, known: (name:
   }
   return best;
 }
-/** Every connection of the document, its ends read against its things. */
+/** The document's connections. */
 export function edgesOf(doc: Doc): Edge[] {
   const lines = linesOf(doc);
   const names = new Set(kindOf(doc) === 'lanes' ? lines.flatMap((l) => [who(l.words.words), who(laneName(lines, l))]) : lines.map((l) => who(l.all.words)));
   const known = (n: string) => names.has(who(n));
   return doc.blocks.flatMap((b, at) => (b.k === 'edge' ? [resolveEdge(b, at, known)] : []));
 }
-/** A connection as its block, with what it now says. */
+/** A connection's block, with changes. */
 function edgeBlock(doc: Doc, e: Edge, patch: Partial<Edge> = {}): Block {
   const b = doc.blocks[e.at] as Extract<Block, { k: 'edge' }>;
   const n = { ...e, ...patch };
   return { k: 'edge', from: n.from, to: n.to, dir: n.dir, ...(n.label ? { label: n.label } : {}), ...(b.a ? { a: b.a } : {}) };
 }
 
-/** Plain words as a label of Draw's (whose words are inline Markdown, " | " a second line): each line escaped, a plain bar too. */
+/** Plain words as a Drawing Tool label, which is inline Markdown with " | " for a second line. */
 export const asLabel = (words: string): string =>
   words
     .split('\n')
     .map((w) => escapeInline(w).replace(/\|/g, '\\|'))
     .join(' | ');
-/** A part as a shape's label: ":rocket Launch", the icon first (as Draw's shapes take it). */
+/** A part as a Drawing Tool label, its icon first: ":rocket Launch". */
 export const labelOf = (p: Pick<Part, 'words' | 'icon'>): string => (p.icon ? `:${p.icon}${p.words ? ' ' + asLabel(p.words) : ''}` : asLabel(p.words));
 
-/** A name as it is compared: its words alone, its first line, in any case. */
+/** Whether two names mean the same thing. */
 export const same = (a: string, b: string) => who(a) === who(b);
-// (A colon ending a word is a space, as the Outliner's joins name things, "Desk: Ready?" as "Desk Ready?".)
+// A name in the form names are compared in. ": " counts as a space, as in the Outliner, where a connection to "Desk:
+// Ready?" is written "Desk Ready?".
 export const who = (s: string) => nameOf(s).replace(/:\s/g, ' ').replace(/\s+/g, ' ').toLowerCase();
-/** A thing's name: its words' first line ("Name" of "Name | Role"). */
+/** The first line of a thing's words. */
 export const nameOf = (s: string) => s.split('\n')[0].trim();
 
-/** The sets a venn key names, plain: "Fast & Cheap" is two, "R\&D" one. */
+/** The sets a Venn key names: "Fast & Cheap" is two, "R\&D" is one. */
 export const setNames = (key: string): string[] => {
   const names: string[] = [];
   let start = 0;
@@ -347,34 +324,33 @@ export const setNames = (key: string): string[] => {
   }
   return names.filter(Boolean);
 };
-/** Set names as a Venn line's key: "Fast & R\&D". */
+/** Set names as a Venn key. */
 export const setKey = (names: string[]): string => names.map((n) => escapeWords(n, { colon: true, amp: true })).join(' & ');
 
-/** Which part of a line a shape shows: all of it, its key, its words after the key, or one thing of its list. */
+/** The part of a line a shape shows. A number is an item of its list. */
 export type Which = 'all' | 'key' | 'words' | number;
-/** That part of the line, as it now is (null for a thing of the list that is no longer there). */
+/** That part of a line, or null when the list has no such item. */
 export const partFor = (l: Line, which: Which): Part | null => (which === 'all' ? l.all : which === 'key' ? (l.key ?? l.words) : which === 'words' ? l.words : (l.items[which] ?? null));
 
 /**
- * What a shape of the picture was drawn from, so a tap there edits it: a line's words (or one thing of its
- * list, or its key), a lane by its name, a thing of a network that only its connections name, a connection.
+ * What a shape was drawn from, so that a tap on it knows what to edit. `node` is a thing of a network that only its
+ * connections name.
  */
 export type Hit = { k: 'line'; at: number; part: Which } | { k: 'lane'; name: string } | { k: 'node'; name: string } | { k: 'edge'; at: number; branch?: true };
 
 /* ---------- commands ---------- */
 
 /**
- * A thing about to be added: the line the editor opens on, and where it goes. `n` 0 puts the block in at
- * `at`; `n` 1 puts it in place of the line there (one thing more in a list). The editor puts it in at once
- * (`commitDraft`, one `splice`), its words offered at the caret and chosen, and opens them over the thing.
+ * A new thing: its line and where it goes. With `n` 0 the block is inserted at `at`; with `n` 1 it replaces the line
+ * there, to add one more item to a list.
  */
 export interface Draft {
   at: number;
   n: 0 | 1;
   block: Extract<Block, { k: 'li' }>;
-  /** The caret, in the draft's characters. */
+  /** The selection in the new line. */
   sel: [number, number];
-  /** What is done first, before the block goes in: a lane named, so a step after it is in the lane it was meant for. */
+  /** Operations to apply first, when a lane must be named so that the new step lands in the right one. */
   pre?: Op[];
 }
 
@@ -384,19 +360,19 @@ const draftOf = (at: number, n: 0 | 1, block: Extract<Block, { k: 'li' }>): Draf
   return { at, n, block, sel: [end, end] };
 };
 
-/** The draft made real: its block put in. */
+/** Inserts the new thing. */
 export const commitDraft = (d: Draft, block: Block): Op[] => [...(d.pre ?? []), { op: 'splice', at: d.at, n: d.n, blocks: [block] }];
 
-/** The index just after the last list item (where a new thing of a flat kind goes): before any connections. */
+/** The index after the last list item, before any connections. */
 function afterLines(doc: Doc): number {
   for (let i = doc.blocks.length - 1; i >= 0; i--) if (doc.blocks[i].k === 'li') return i + 1;
   return doc.blocks.findIndex((b) => b.k === 'edge') >= 0 ? doc.blocks.findIndex((b) => b.k === 'edge') : doc.blocks.length;
 }
 
-/** A line's key, as runs, with its ": " after it: what a new line in the same lane starts with. */
+/** A line's key with its ": ", for a new line in the same lane. */
 const keyRuns = (l: Line): Run[] => (l.key ? [...sliceRuns(l.runs, l.key.from, l.key.to), { t: ': ' }] : []);
 
-/** One thing more in line l's list: its words with a separator on the end, the caret after it. */
+/** Adds an item to a line's list, with the caret after the separator. */
 function appendTo(doc: Doc, l: Line): Draft {
   const has = l.items.some((p) => p.words || p.icon);
   const tail = !l.key ? ': ' : has ? ', ' : /\s$/.test(l.chars) ? '' : ' ';
@@ -404,7 +380,7 @@ function appendTo(doc: Doc, l: Line): Draft {
   return draftOf(l.at, 1, { ...(doc.blocks[l.at] as Extract<Block, { k: 'li' }>), runs: normalRuns([...words, { t: tail }]) });
 }
 
-/** The venn line naming exactly these sets, in any order. */
+/** The line that names exactly these sets, in any order. */
 const naming = (lines: Line[], key: string) => {
   const sorted = (k: string) =>
     setNames(k)
@@ -415,8 +391,8 @@ const naming = (lines: Line[], key: string) => {
 };
 
 /**
- * A tap on empty space, or Insert: a new thing. In a region (a lane, the circles of a Venn) it goes there;
- * a tree's goes under its first root; a table is numbered on from the last.
+ * A new thing, from Insert or a tap on empty space. `key` is the lane or the sets it was tapped in. In a tree it goes
+ * under the first root.
  */
 export function newThing(doc: Doc, key?: string): Draft {
   const kind = kindOf(doc);
@@ -426,11 +402,11 @@ export function newThing(doc: Doc, key?: string): Draft {
     if (!root) return draftOf(afterLines(doc), 0, li(0, []));
     return draftOf(family(doc, root.at), 0, li(1, []));
   }
-  // A step goes last, whatever its lane, so no step moves to make room (Paul, 2026-10-18); a drag puts it elsewhere.
+  // A new step goes last, so that no other step moves.
   if (kind === 'lanes' && key !== undefined) {
     const at = afterLines(doc);
     if (key) return draftOf(at, 0, li(0, [...laneRuns(lines, key), { t: ': ' }]));
-    // The lane with no name, once another lane follows it: named first, from its first step, so the new one is in it.
+    // The lane with no name has to be named before another lane follows it.
     if (!lines.length || !laneOf(lines, lines[lines.length - 1].at)) return draftOf(at, 0, li(0, []));
     const name = newLaneName(lanesIn(lines), 1);
     return { ...draftOf(at, 0, li(0, [{ t: `${name}: ` }])), pre: keyed(lines[0], [{ t: name }]) };
@@ -440,7 +416,7 @@ export function newThing(doc: Doc, key?: string): Draft {
     return l ? appendTo(doc, l) : draftOf(afterLines(doc), 0, li(0, [{ t: `${key}: ` }]));
   }
   if (kind === 'seating') {
-    // A table's name is offered, chosen whole so the first letter typed replaces it.
+    // Select the suggested name, so that typing replaces it.
     const n = lines.length + 1;
     const name = n === 1 ? t('diagram-top-table') : t('diagram-table-n', { n });
     return { ...draftOf(afterLines(doc), 0, li(0, [{ t: `${name}: ` }])), sel: [0, name.length] };
@@ -448,7 +424,10 @@ export function newThing(doc: Doc, key?: string): Draft {
   return draftOf(afterLines(doc), 0, li(0, []));
 }
 
-/** Enter on a thing: the next one like it. A tree's root gains a branch, a branch a sibling; a list one thing more; a lane its next step. */
+/**
+ * The next thing after this one, for Enter: a sibling, a root's first branch, another item of a list, or a lane's
+ * next step.
+ */
 export function nextThing(doc: Doc, hit: Hit): Draft | null {
   const kind = kindOf(doc);
   if (hit.k === 'lane') return newThing(doc, hit.name);
@@ -458,16 +437,16 @@ export function nextThing(doc: Doc, hit: Hit): Draft | null {
   const l = lineOf(b, hit.at);
   if (isTree(kind)) return l.depth === 0 ? childOf(doc, l.at) : draftOf(family(doc, l.at), 0, li(l.depth, []));
   if (isListed(kind)) return appendTo(doc, l);
-  // A step's next is its sibling, after its branches, in its lane.
+  // The next step is a sibling, after this one's branches, in the same lane.
   if (kind === 'lanes') return draftOf(family(doc, l.at), 0, li(l.depth, [...laneRuns(linesOf(doc), laneOf(linesOf(doc), l.at)), { t: ': ' }]));
   return draftOf(l.at + 1, 0, li(0, []));
 }
 
-/** One thing more under a tree's item (its last child), or in a line's list. */
+/** Adds a child to a tree's item, or an item to a list. */
 export function childOf(doc: Doc, at: number): Draft {
   const b = doc.blocks[at] as Extract<Block, { k: 'li' }>;
   if (isListed(kindOf(doc))) return appendTo(doc, lineOf(b, at));
-  // A swimlane's branch starts in the lane of the step it branches from.
+  // A branch starts in the lane of its step.
   if (kindOf(doc) === 'lanes') {
     const lane = laneOf(linesOf(doc), at);
     return draftOf(family(doc, at), 0, li(b.depth + 1, lane ? [...laneRuns(linesOf(doc), lane), { t: ': ' }] : []));
@@ -475,7 +454,7 @@ export function childOf(doc: Doc, at: number): Draft {
   return draftOf(family(doc, at), 0, li(b.depth + 1, []));
 }
 
-/** Take out the thing at `item` of line l: its words and the comma beside it. */
+/** Removes an item from a list, with one comma. */
 function dropItem(l: Line, item: number): Op[] {
   const it = l.items[item];
   if (!it) return [];
@@ -485,10 +464,13 @@ function dropItem(l: Line, item: number): Op[] {
   return [{ op: 'text', at: l.at, from, to, runs: [] }];
 }
 
-/** The thing tapped, taken away: one thing of a list; a tree's item (its family comes out a level); a line; a lane and its steps; a thing of a network and its connections; a connection. */
+/**
+ * Removes a thing. A tree's children move out one level, a lane goes with its steps, and a network's thing goes with
+ * its connections.
+ */
 export function removeThing(doc: Doc, hit: Hit): Op[] {
   const kind = kindOf(doc);
-  // A branch's line is not taken away, only made plain again: no arrow, no words.
+  // The line to a parent cannot be removed, so it loses its arrow and words.
   if (hit.k === 'edge' && hit.branch) return setBranch(doc, hit.at, { dir: '--', label: '' });
   if (hit.k === 'edge') return doc.blocks[hit.at]?.k === 'edge' ? [{ op: 'splice', at: hit.at, n: 1, blocks: [] }] : [];
   if (hit.k === 'lane') {
@@ -502,25 +484,25 @@ export function removeThing(doc: Doc, hit: Hit): Op[] {
   if (typeof hit.part === 'number') return dropItem(l, hit.part);
   if (kind === 'net') return removeNamed(doc, l.all.words, l.at);
   if (isTree(kind)) {
-    // An org chart's dotted lines to the person go with them.
+    // A person's connections go too.
     const lines = edgesOf(doc).filter((e) => same(e.from, l.all.words) || same(e.to, l.all.words));
     return [...lines.reverse().map((e): Op => ({ op: 'splice', at: e.at, n: 1, blocks: [] })), ...removeItem(doc, hit.at)];
   }
   if (kind === 'lanes') {
-    // The step after it that names no lane followed it: it is given the lane's name, so it stays.
+    // The next step may have taken its lane from this one, so write the lane on it.
     const lines = linesOf(doc);
     const next = lines.find((x) => x.at > l.at);
     const keep = l.key && next && !next.key ? keyed(next, sliceRuns(l.runs, l.key.from, l.key.to)) : [];
-    // Its connections go with it, from the last back.
+    // Its connections go too, last one first.
     const joined = edgesOf(doc).filter((e) => stepNamed(lines, e.from)?.at === l.at || stepNamed(lines, e.to)?.at === l.at);
     const gone = joined.reverse().map((e): Op => ({ op: 'splice', at: e.at, n: 1, blocks: [] }));
-    // Its branches come out a level, to sit where it was, as a tree's do.
+    // Its branches move out a level, as in a tree.
     return steady(doc, [...gone, ...keep, ...removeItem(applyAll(doc, [...gone, ...keep]), hit.at)]);
   }
   return [{ op: 'splice', at: hit.at, n: 1, blocks: [] }];
 }
 
-/** A thing of a network taken out: its own line (if it has one) and every connection to it, from the last block back. */
+/** Removes a thing of a network: its line, if any, and its connections, last block first. */
 function removeNamed(doc: Doc, name: string, at: number): Op[] {
   const gone = [
     at,
@@ -533,7 +515,7 @@ function removeNamed(doc: Doc, name: string, at: number): Op[] {
   return gone.map((i): Op => ({ op: 'splice', at: i, n: 1, blocks: [] }));
 }
 
-/** Ops gathered in order, each applied to a running copy so the next sees what it did. */
+/** Collects operations and applies each one to a working copy, so the next is made against the result. */
 class Builder {
   ops: Op[] = [];
   doc: Doc;
@@ -553,17 +535,13 @@ class Builder {
   }
 }
 
-/** Line l given this key (its words before ": ", as written), in place of the one it had. */
+/** A line with a new key. */
 /**
- * A swimlane's flow, its steps (its lines with words, in order) numbered: each connection as the way it reads (a
- * "<-" from its far end); and the flow by itself, as a mind map branches (Paul, 2026-10-18): a step leads to the
- * steps indented under it, in parallel; one with none leads on to the next step on the margin after the one it is
- * under (where its branch rejoins), unless a connection of its own takes it on, to a later step (Paul, 2026-10-30:
- * "make it truly consistent"). A connection back to an earlier step is a loop, and the step still goes on. A line
- * the flow would draw where a connection draws it already is drawn once, as the connection; any other line into a
- * step stays, so any number may lead into one ("shouldn't multiple things be able to target the same nodes?"). A
- * "<->" is an exchange beside the flow: the step it goes to, joined by those alone (a record looked up), is passed
- * over by it.
+ * The flow of a swimlane diagram, with steps numbered in order. `joined` is each connection in the direction it
+ * reads. The flow itself: a step leads to the steps nested under it, or else to the next step on the margin, where
+ * branches rejoin. A connection to a later step replaces that; a connection to an earlier one is a loop, and the flow
+ * still goes on. A line that a connection already draws is left out of the flow. A step joined only by "<->" is a
+ * lookup beside the flow, and the flow skips it.
  */
 export function lanesFlow(doc: Doc) {
   const all = linesOf(doc);
@@ -576,7 +554,7 @@ export function lanesFlow(doc: Doc) {
   const flows = joined.flatMap(({ e, a, b }): [number, number][] => (e.dir === '<-' ? [[b, a]] : e.dir === '<->' ? [] : [[a, b]]));
   const both = joined.filter(({ e }) => e.dir === '<->');
   const depth = steps.map((l) => l.depth);
-  // A look-up: at the far end of an exchange, with no other connection and no branch of its own.
+  // A lookup: joined only by exchanges, with no branch of its own.
   const aside = (i: number) => !(depth[i + 1] > depth[i]) && both.some(({ b }) => b === i) && !joined.some(({ e, a, b }) => e.dir !== '<->' && (a === i || b === i));
   const under = (i: number) => {
     const kids: number[] = [];
@@ -591,7 +569,7 @@ export function lanesFlow(doc: Doc) {
     for (let j = top(i) + 1; j < steps.length; j++) if (depth[j] === 0 && !aside(j)) return j;
     return -1;
   };
-  // Whether a connection already draws the line from i to j: an arrow that way, an exchange or a plain line.
+  // Whether a connection already draws the line from i to j.
   const drawn = (i: number, j: number) => joined.some(({ e, a, b }) => (a === i && b === j && e.dir !== '<-') || (a === j && b === i && e.dir !== '->'));
   const auto: [number, number][] = steps.flatMap((_, i): [number, number][] => {
     if (aside(i)) return [];
@@ -600,37 +578,37 @@ export function lanesFlow(doc: Doc) {
     const j = onward(i);
     return j >= 0 && !drawn(i, j) && !flows.some(([a, b]) => a === i && b > i) ? [[i, j]] : [];
   });
-  /** Whether j is one of i's branches (a line under it), not where i's branch rejoins. */
+  /** Whether j is nested under i. */
   const branch = (i: number, j: number) => under(i).includes(j);
   return { steps, joined, flows, both, aside, auto, branch };
 }
 
-/** A step with its lane's name, "Who: what they do", whether its line names the lane or follows the one before. */
+/** A step with its lane, "Who: what they do". */
 const laneName = (lines: Line[], l: Line): string => ((lane) => (lane ? `${lane}: ${l.words.words}` : l.words.words))(laneOf(lines, l.at));
-/** A step's name, as a connection names it: its words, or with its lane's where another step has the same words. */
+/** The name a connection uses for a step: its words, with the lane where two steps have the same words. */
 export function stepName(lines: Line[], l: Line): string {
   return lines.some((x) => x.at !== l.at && same(x.words.words, l.words.words)) ? laneName(lines, l) : l.words.words;
 }
-/** The step a connection names: by its lane and words first ("Doctor: Treat patient"), then by its words alone. */
+/** The step a connection names. Tries the lane and words first, then the words alone. */
 export function stepNamed(lines: Line[], name: string): Line | undefined {
   const steps = lines.filter((l) => l.words.words || l.words.icon);
   return steps.find((l) => same(laneName(lines, l), name)) ?? steps.find((l) => same(l.words.words, name));
 }
 
-/** The lane a step is in: the last "Who:" at or before it, or "" (the lane with no name) before any. */
+/** A step's lane: the last "Who:" at or before it, or '' before any. */
 function laneOf(lines: Line[], at: number): string {
   return [...lines].reverse().find((x) => x.at <= at && x.key)?.key?.words ?? '';
 }
 
-/** The lanes, each once, in order of first mention. */
+/** The lanes in the order they are first named. */
 const lanesIn = (lines: Line[]): string[] => [...new Map(lines.map((l) => laneOf(lines, l.at)).map((x) => [x.toLowerCase(), x])).values()];
-/** A lane's name as a line writes it: as the first line that names it does, or escaped for a new one. */
+/** A lane's name as the first line that names it writes it, or escaped for a new lane. */
 function laneRuns(lines: Line[], name: string): Run[] {
   const l = lines.find((x) => x.key && x.key.words.toLowerCase() === name.toLowerCase());
   return l?.key ? sliceRuns(l.runs, l.key.from, l.key.to) : [{ t: escapeWords(name, { colon: true }) }];
 }
 
-/** The name a new lane is given, in the reader's language: "Lane 2" after one lane (or from `n`), the next number no lane has. */
+/** A name for a new lane: "Lane 2", or the next number not in use. */
 export function newLaneName(lanes: string[], n = lanes.length + 1): string {
   const name = (n: number) => t('diagram-lane-n', { n });
   while (lanes.some((x) => x.toLowerCase() === name(n).toLowerCase())) n++;
@@ -643,8 +621,8 @@ function keyed(l: Line, key: Run[]): Op[] {
 }
 
 /**
- * One thing of line `from`'s list moved into line `to`'s: after its thing `after`, or at the end. A line `to`
- * of -1 is a new line keyed `key` (a thing moved into an overlap no line names yet).
+ * Moves an item from one list to another, after item `after` or at the end. With `to` -1 it makes a new line with key
+ * `key`.
  */
 export function moveItem(doc: Doc, from: number, item: number, to: number, after = Infinity, key = ''): Op[] {
   const b = new Builder(doc);
@@ -667,7 +645,10 @@ export function moveItem(doc: Doc, from: number, item: number, to: number, after
   return b.push({ op: 'text', at: to, from: at, to: at, runs: [{ t: ', ' }, ...runs] }).ops;
 }
 
-/** A thing dragged onto another: under it (a tree), after it and into its lane (a step), after it (an event), beside it (a person, a thing of a set), joined to it (a network). */
+/**
+ * Drops one thing on another: under it in a tree, after it for an event, beside it in a list, or joined to it in a
+ * network.
+ */
 export function dropOn(doc: Doc, hit: Hit, onto: Hit): Op[] {
   const kind = kindOf(doc);
   if (kind === 'net') {
@@ -681,22 +662,20 @@ export function dropOn(doc: Doc, hit: Hit, onto: Hit): Op[] {
   }
   if (hit.at === onto.at) return [];
   if (isTree(kind)) return placeFamily(doc, hit.at, onto.at, 'under') ?? [];
-  // (A step of a swimlane is put where it is let go instead: placeStep.)
+  // `placeStep` handles these.
   if (kind === 'lanes') return [];
   return [{ op: 'move', at: hit.at, n: 1, to: onto.at > hit.at ? onto.at : onto.at + 1 }];
 }
 
 /**
- * A step of a swimlane put where it was let go (Paul, 2026-10-18: "let me drag them to resequence"): into lane
- * `lane`, before the step that is `slot`th of the others (as many as there are: the end). Nothing else moves; every
- * other step keeps its lane and its place. So a step that names no lane, and would now follow another lane's step,
- * is given its own lane's name, and the lane with no name is named ("Lane 1") once one of its steps would.
+ * Moves a step to lane `lane`, before the `slot`th of the other steps. The other steps keep their lanes: one that
+ * took its lane from the line before is given the name where needed, and the lane with no name is named too.
  */
 export function placeStep(doc: Doc, at: number, lane: string, slot: number, depth?: number): Op[] {
   const lines = linesOf(doc);
   const me = lines.find((l) => l.at === at);
   if (!me || kindOf(doc) !== 'lanes') return [];
-  // The step with its branches (the lines under it), which go where it goes.
+  // The step's branches move with it.
   const end = family(doc, at);
   const fam = lines.filter((l) => l.at >= at && l.at < end);
   const others = lines.filter((l) => l.at < at || l.at >= end);
@@ -704,7 +683,8 @@ export function placeStep(doc: Doc, at: number, lane: string, slot: number, dept
   const order = before ? [...others.slice(0, others.indexOf(before)), ...fam, ...others.slice(others.indexOf(before))] : [...others, ...fam];
   const want = new Map(lines.map((l) => [l.at, l.at === at ? lane : laneOf(lines, l.at)]));
   const alike = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-  // Each line in its new order, keyed where the lane it would follow into is not its own; null if the lane with no name needs one.
+  // The lines in their new order, with a lane written where it would otherwise change. Null when the lane with no
+  // name needs one.
   const keys = (): Op[] | null => {
     const ops: Op[] = [];
     let now = '';
@@ -727,7 +707,7 @@ export function placeStep(doc: Doc, at: number, lane: string, slot: number, dept
   }
   const moved = order.indexOf(me) !== lines.indexOf(me);
   if (!moved || !others.length) return steady(doc, ops, named);
-  // Put before a step, it is that step's sibling (a branch beside it, under the same one); at the end, on the margin.
+  // It becomes a sibling of the step it is put before, or goes on the margin at the end.
   const by = (depth ?? (before ? before.depth : 0)) - me.depth;
   const keyedDoc = applyAll(doc, ops);
   const deeper = by ? fam.map((l): Op => ({ op: 'splice', at: l.at, n: 1, blocks: [{ ...(keyedDoc.blocks[l.at] as Extract<Block, { k: 'li' }>), depth: l.depth + by }] })) : [];
@@ -736,11 +716,9 @@ export function placeStep(doc: Doc, at: number, lane: string, slot: number, dept
 }
 
 /**
- * The lanes kept in their order whatever the steps do (Paul, 2026-10-18: "Lane three should be created at the
- * bottom"): a lane is drawn where it is first named, so where `ops` would name one first elsewhere, the lanes are
- * named in their order, "- Lane 1:" a line, above the steps (in place of any such lines there), and a new lane
- * after them. The lane with no name is named first, or its steps would follow the last of those lines; `named`, the
- * name `ops` gave it, keeps its place.
+ * Keeps the lanes in their order. A lane is drawn where it is first named, so when `ops` would change that order,
+ * lines that only name the lanes ("- Lane 1:") are written above the steps. `named` is a name that `ops` gave the
+ * lane without one.
  */
 function steady(doc: Doc, ops: Op[], named = '', was = lanesIn(linesOf(doc)).map((x) => x || named)): Op[] {
   if (!ops.length) return ops;
@@ -750,7 +728,7 @@ function steady(doc: Doc, ops: Op[], named = '', was = lanesIn(linesOf(doc)).map
   const now = lanesIn(lines);
   const want = [...was.filter((x) => has(now, x)), ...now.filter((x) => !has(was, x))];
   if (want.every((x, i) => alike(x, now[i]))) return ops;
-  // The lines that already only name lanes, at the top, are written again.
+  // Replace any such lines already at the top.
   let head = 0;
   while (head < lines.length && lines[head].key && !lines[head].words.words && !lines[head].words.icon) head++;
   const name = has(want, '') ? newLaneName(want, 1) : '';
@@ -758,7 +736,7 @@ function steady(doc: Doc, ops: Op[], named = '', was = lanesIn(linesOf(doc)).map
   return [...ops, ...(name ? keyed(lines[0], [{ t: name }]) : []), { op: 'splice', at: lines[0].at, n: head, blocks }];
 }
 
-/** A thing dragged into a region: a step into another lane; a thing of a set into the circles round where it was let go. */
+/** Drops a thing in a region: a step in a lane, or an item in the circles under it. */
 export function dropIn(doc: Doc, hit: Hit, key: string): Op[] {
   const kind = kindOf(doc);
   if (hit.k !== 'line' || doc.blocks[hit.at]?.k !== 'li') return [];
@@ -771,7 +749,10 @@ export function dropIn(doc: Doc, hit: Hit, key: string): Op[] {
   return [];
 }
 
-/** A connection from one named thing to another: an arrow in a network, a plain line across a tree (dashed in a mind map, dotted in an org chart or a family). None to itself, none twice. */
+/**
+ * Connects two things, with an arrow in a network and a plain line elsewhere. Does nothing for a thing and itself, or
+ * a connection that exists.
+ */
 export function connect(doc: Doc, from: string, to: string): Op[] {
   const [a, b] = [from.trim(), to.trim()];
   if (!a || !b || same(a, b)) return [];
@@ -779,7 +760,7 @@ export function connect(doc: Doc, from: string, to: string): Op[] {
   return [{ op: 'splice', at: doc.blocks.length, n: 0, blocks: [{ k: 'edge', from: nameOf(a), to: nameOf(b), dir: kindOf(doc) === 'net' || kindOf(doc) === 'lanes' ? '->' : '--' }] }];
 }
 
-/** A connection's words, or its direction: the edge block replaced. */
+/** Changes a connection's words or arrow. */
 export function setEdge(doc: Doc, at: number, patch: { label?: string; dir?: Dir }): Op[] {
   const e = edgesOf(doc).find((x) => x.at === at);
   if (!e) return [];
@@ -787,7 +768,7 @@ export function setEdge(doc: Doc, at: number, patch: { label?: string; dir?: Dir
   return [{ op: 'splice', at, n: 1, blocks: [edgeBlock(doc, e, { dir: patch.dir ?? e.dir, label })] }];
 }
 
-/** Every connection naming `old` names `now` instead. */
+/** Renames a thing in every connection. */
 function renameEdges(doc: Doc, old: string, now: string): Op[] {
   const to = nameOf(now);
   if (!who(old) || !to || same(old, now)) return [];
@@ -797,8 +778,8 @@ function renameEdges(doc: Doc, old: string, now: string): Op[] {
 }
 
 /**
- * After line `at` was typed in (`before` is the document as it was): whatever names the thing follows its new
- * name. An org chart's or a network's connections; the overlaps of a Venn that name the set.
+ * After typing in line `at`, updates what refers to it by name: connections, and the overlaps of a renamed set.
+ * `before` is the document before the typing.
  */
 export function follow(before: Doc, after: Doc, at: number): Op[] {
   const kind = kindOf(after);
@@ -818,7 +799,7 @@ export function follow(before: Doc, after: Doc, at: number): Op[] {
   return [];
 }
 
-/** The set `old` renamed `now` in every overlap that names it (not line `skip`, the one typed in). */
+/** Renames a set in every overlap, except on line `skip`. */
 function renameSet(doc: Doc, old: string, now: string, skip: number): Op[] {
   return linesOf(doc).flatMap((l): Op[] => {
     if (l.at === skip || !l.key) return [];
@@ -829,8 +810,8 @@ function renameSet(doc: Doc, old: string, now: string, skip: number): Op[] {
 }
 
 /**
- * A name typed where it is not one line's words: a lane (every step in it), a thing of a network that only
- * connections name (each of them), a connection's words.
+ * Renames what is not one line's words: a lane, a network's thing that only connections name, or a connection's
+ * label.
  */
 export function rename(doc: Doc, hit: Hit, old: string, now: string): Op[] {
   if (hit.k === 'edge') return hit.branch ? setBranch(doc, hit.at, { label: now }) : setEdge(doc, hit.at, { label: now });
@@ -838,7 +819,7 @@ export function rename(doc: Doc, hit: Hit, old: string, now: string): Op[] {
   if (hit.k === 'lane') {
     const to = escapeWords(now.replace(/\s+/g, ' ').trim(), { colon: true });
     if (!to) return [];
-    // The lane with no name (the steps before any "Who:") is named on its first step, and so are they all.
+    // The lane with no name is named on its first step.
     const first = linesOf(doc)[0];
     if (!old) return first && !first.key ? [{ op: 'text', at: first.at, from: 0, to: 0, runs: [{ t: `${to}: ` }] }] : [];
     return linesOf(doc)
@@ -848,7 +829,7 @@ export function rename(doc: Doc, hit: Hit, old: string, now: string): Op[] {
   return [];
 }
 
-/** A picture on the thing: an icon at the start of its words, in place of the one there. */
+/** Puts an icon at the start of a thing's words, or replaces the one there. */
 export function withIcon(doc: Doc, hit: Hit, name: string): Op[] {
   if (hit.k !== 'line') return [];
   const b = doc.blocks[hit.at];
@@ -861,7 +842,7 @@ export function withIcon(doc: Doc, hit: Hit, name: string): Op[] {
   return name ? [{ op: 'text', at: hit.at, from: p.from, to: p.from, runs: [{ t: '', ic: name }, { t: ' ' }] }] : [];
 }
 
-/** A list left tidy once its editor closes: no empty things between commas, nothing after the last. */
+/** Removes empty items from a list when its editor closes. */
 export function tidy(doc: Doc, at: number): Op[] {
   const b = doc.blocks[at];
   if (!isListed(kindOf(doc)) || !b || b.k !== 'li') return [];
@@ -875,11 +856,13 @@ export function tidy(doc: Doc, at: number): Op[] {
   return charsOf(want) === charsOf(have) ? [] : [{ op: 'text', at, from, to: l.chars.length, runs: want }];
 }
 
-/** The kind of diagram, as the head says it: swimlanes made a tree, and a tree made swimlanes, keep every line drawn between their things. */
+/**
+ * Changes the kind. Between swimlanes and a tree it also rewrites the lines, so that every connection drawn is kept.
+ */
 export function setKind(doc: Doc, kind: KindId): Op[] {
   if (kindOf(doc) === kind && doc.head.kind === kind) return [];
   const head: Op = { op: 'head', key: 'kind', value: kind };
-  // A tree keeps the lanes' order in its head (Paul, 2026-10-30: "fix lane order"), for swimlanes again.
+  // A tree keeps the order of the lanes in its head, for a change back.
   if (kindOf(doc) === 'lanes' && isTree(kind)) {
     const lanes = lanesIn(linesOf(doc)).filter(Boolean);
     return [...lanesAsTree(doc), head, ...(lanes.length ? [{ op: 'head', key: 'lanes', value: lanes.map((x) => escapeWords(x, { comma: true })).join(', ') } as Op] : [])];
@@ -891,25 +874,25 @@ export function setKind(doc: Doc, kind: KindId): Op[] {
   return [head];
 }
 
-/** Names written one after another, ", " between them, a comma of their own escaped. */
+/** Names joined with ", ", with their own commas escaped. */
 const splitNames = (s: string): string[] =>
   s
     .split(/(?<!\\),/)
     .map((x) => unescapeWords(x).trim())
     .filter(Boolean);
 
-/** A line drawn between two things (their numbers among the things), its arrow as it reads: "<-" is turned round. */
+/** A line drawn between two things, by number. A "<-" is stored turned around. */
 interface Rel {
   a: number;
   b: number;
   dir: Exclude<Dir, '<-'>;
   label: string;
-  /** The connection that draws it, if one does. */
+  /** The connection that draws it, if any. */
   e?: Edge;
 }
 const rel = (a: number, b: number, dir: Dir, label: string): Rel => (dir === '<-' ? { a: b, b: a, dir: '->', label } : { a, b, dir, label });
 
-/** What swimlanes draw between their steps: the flow (a branch's line as its line says, `branchOf`) and every connection. */
+/** The lines a swimlane diagram draws: its flow and its connections. */
 function lanesRels(doc: Doc): { names: string[]; rels: Rel[] } {
   const all = linesOf(doc);
   const f = lanesFlow(doc);
@@ -921,16 +904,16 @@ function lanesRels(doc: Doc): { names: string[]; rels: Rel[] } {
   return { names: f.steps.map((l) => laneName(all, l)), rels };
 }
 
-/** What a tree draws between its things: each line to the one above (as `branchOf` says it), and every connection. */
+/** The lines a tree draws: from each thing to its parent, and its connections. */
 function treeRels(doc: Doc): { lines: Line[]; rels: Rel[]; parent: number[]; up: number[] } {
   const lines = linesOf(doc).filter((l) => l.all.words || l.all.icon);
   const rels: Rel[] = [];
   const parent: number[] = [];
-  // Each thing's line to the one above, as its number among `rels` (-1 for a root).
+  // The index in `rels` of each thing's line to its parent, or -1.
   const up: number[] = [];
   const path: number[] = [];
   lines.forEach((l, i) => {
-    // As the tree is drawn: a gap in the depths closes up.
+    // A gap in the depths closes, as when the tree is drawn.
     const depth = Math.min(l.depth, path.length);
     path.length = depth;
     parent.push(depth ? path[depth - 1] : -1);
@@ -945,7 +928,10 @@ function treeRels(doc: Doc): { lines: Line[]; rels: Rel[]; parent: number[]; up:
   return { lines, rels, parent, up };
 }
 
-/** Lines drawn, each as words to compare: "desk ready? -> lab ship it: yes", an unarrowed one's ends in order. */
+/**
+ * Lines as text that can be compared: "desk ready? -> lab ship it: yes". The ends of a line without arrows are
+ * sorted.
+ */
 const relKeys = (names: string[], rels: Rel[]): string[] =>
   rels
     .map((r) => {
@@ -954,10 +940,7 @@ const relKeys = (names: string[], rels: Rel[]): string[] =>
     })
     .sort();
 
-/**
- * Every line a diagram draws between its things, as words, the same for swimlanes and a tree: what a change of kind
- * between them keeps (Paul, 2026-10-30: "Don't lose arrows round trip").
- */
+/** Every line a diagram draws, as text. Changing between swimlanes and a tree must keep these. */
 export function linesDrawn(doc: Doc): string[] {
   if (kindOf(doc) === 'lanes') return ((x) => relKeys(x.names, x.rels))(lanesRels(doc));
   if (!isTree(kindOf(doc))) return [];
@@ -968,7 +951,7 @@ export function linesDrawn(doc: Doc): string[] {
   );
 }
 
-/** How far lines `got` are from lines `want`: a line lost counts far more than a line more. */
+/** How different two sets of lines are. A lost line counts far more than an extra one. */
 function apart(got: string[], want: string[]): number {
   const left = new Map<string, number>();
   for (const x of want) left.set(x, (left.get(x) ?? 0) + 1);
@@ -977,27 +960,24 @@ function apart(got: string[], want: string[]): number {
   return [...left.values()].reduce((s, x) => s + x, 0) * 1000 + more;
 }
 
-/** A connection's block for line `r`, its ends named in full ("Desk: Ready?"), as the connection it came from was written. */
+/** A connection block for a line, with its ends named in full. */
 function relEdge(doc: Doc, names: string[], r: Rel): Block {
   const kept = r.e ? (doc.blocks[r.e.at] as Extract<Block, { k: 'edge' }>).a : undefined;
   return { k: 'edge', from: names[r.a], to: names[r.b], dir: r.dir, ...(r.label ? { label: r.label } : {}), ...(kept ? { a: kept } : {}) };
 }
 
 /**
- * A swimlane made a tree (a mind map, an org chart, a family tree), which reads only its nesting (Paul, 2026-10-18:
- * "The conversion from swimlanes to mindmap loses most of the relationships"): each step under the first step before
- * it that leads into it (a look-up under the step it is looked up from). Its line to the one above is one of the
- * lines drawn between the two, an arrow ("{.from}", as the Outliner writes it) with its words ("{label=Yes}"); every
- * other line drawn, the flow's or a connection's, between the two or any others, is a connection ("~ A -> B"), named
- * by the whole line ("Desk: Ready?"). Each step keeps its lane in its words, so swimlanes again have them back; the
- * lines that only name a lane go.
+ * Turns swimlanes into a tree. Each step goes under the last earlier step that is joined to it, and one line between
+ * the two becomes the line to its parent, with its arrow and words. Every other line becomes a connection. Steps keep
+ * their lane in their words, so the change can be undone by changing the kind back. Lines that only name a lane are
+ * dropped.
  */
 function lanesAsTree(doc: Doc): Op[] {
   const { names, rels } = lanesRels(doc);
   const all = linesOf(doc);
   const steps = all.filter((l) => l.words.words || l.words.icon);
   if (!steps.length) return [];
-  // Each step under the last step before it joined to it; a look-up under the step it is looked up from, and over none.
+  // A lookup goes under the step it is joined to, and has nothing under it.
   const { aside } = lanesFlow(doc);
   const other = (r: Rel, j: number) => (r.b === j ? r.a : r.a === j ? r.b : -1);
   const parent = steps.map(
@@ -1011,7 +991,7 @@ function lanesAsTree(doc: Doc): Op[] {
     steps.forEach((_, j) => parent[j] === i && walk(j, depth + 1));
   };
   steps.forEach((_, i) => parent[i] === Infinity && walk(i, 0));
-  // The line to the one above: the flow's arrow to it first, then an exchange, a plain line, an arrow back.
+  // Which line becomes the one to the parent: an arrow from it first, then an exchange, a plain line, an arrow back.
   const used = new Set<number>();
   const rank = (r: Rel, p: number) => (r.dir === '->' ? (r.a === p ? 0 : 3) : r.dir === '<->' ? 1 : 2);
   const up = (j: number): { dir: Dir; label: string } => {
@@ -1035,18 +1015,16 @@ function lanesAsTree(doc: Doc): Op[] {
 }
 
 /**
- * A tree (a mind map, an org chart, a family tree) made swimlanes, drawing every line the tree did. Swimlanes read
- * nesting as branches that rejoin the flow at the next step on the margin, and draw no branch to a step a connection
- * already joins to the one above it; so the tree is kept as it is where that draws the same lines, any line it would
- * not draw is written as a connection, a line to the one above that points back is one too where a branch ending
- * there would otherwise rejoin, and where that is not enough the trees are taken in another order, or every step is
- * put on the margin with each line a connection. Its steps keep the lanes their words name.
+ * Turns a tree into swimlanes that draw the same lines. Swimlanes read nesting differently: a branch rejoins the next
+ * step on the margin. So this tries several forms and keeps the one that draws the most similar lines: the tree as it
+ * is, with missing lines written as connections; the roots in another order; or every step on the margin with every
+ * line a connection.
  */
 function treeAsLanes(doc: Doc): Op[] {
   const { lines, rels, parent, up: lineRel } = treeRels(doc);
   if (!lines.length) return [];
   const names = lines.map((l) => l.all.words);
-  // A tree's line with no arrow is a swimlane's branch, which is one.
+  // A plain line to a parent is drawn as an arrow by swimlanes, which is accepted.
   const branchRel = (r: Rel) => !r.e && r.dir === '--';
   const want = relKeys(
     names,
@@ -1055,29 +1033,28 @@ function treeAsLanes(doc: Doc): Op[] {
   const drawn = new Set(rels.flatMap((r) => (r.e ? [r.e.at] : [])));
   const rest = doc.blocks.filter((b) => b.k !== 'li' && b.k !== 'edge');
   const unread = doc.blocks.filter((b, at) => b.k === 'edge' && !drawn.has(at));
-  /** The things joined to others by exchanges alone ("<->"): a look-up, which swimlanes draw beside the flow. */
+  /** Things joined only by exchanges. Swimlanes draw these beside the flow. */
   const lookups = lines.flatMap((_, i) => (rels.some((r) => r.a === i || r.b === i) && rels.every((r) => (r.a !== i && r.b !== i) || r.dir === '<->') ? [i] : []));
-  /** The swimlanes for these steps at these depths, with these lines to the one above written as connections. */
+  /** The operations for a layout of steps and depths, with the `written` lines to a parent as connections. */
   const build = (layout: [number, number][], written: Set<number>): Op[] => {
     const blocks = layout.map(([i, depth]) => {
       const b = { ...(doc.blocks[lines[i].at] as Extract<Block, { k: 'li' }>), depth };
       const n = lineRel[i];
       return depth && n >= 0 && !written.has(n) ? b : withBranch(b, { dir: '--', label: '' });
     });
-    // An exchange with a look-up ends at the look-up, which is how swimlanes know one (lanesFlow `aside`); one with
-    // none, where it can, at a step that cannot be one (another connection joins it, or it has branches).
+    // An exchange with a lookup must end at the lookup for `lanesFlow` to recognize it. Any other exchange should end
+    // at a step that cannot be mistaken for one.
     const at = layout.map(([i]) => i);
     const busy = (i: number) => rels.some((r, n) => (r.e || written.has(n)) && r.dir !== '<->' && (r.a === i || r.b === i)) || (layout[at.indexOf(i) + 1]?.[1] ?? 0) > layout[at.indexOf(i)][1];
     const toLookup = (r: Rel): Rel => (r.dir === '<->' && (lookups.includes(r.a) ? !lookups.includes(r.b) : !lookups.includes(r.b) && busy(r.a) && !busy(r.b)) ? { ...r, a: r.b, b: r.a } : r);
     const edges = rels.flatMap((r, n) => (r.e || written.has(n) ? [relEdge(doc, names, toLookup(branchRel(r) ? { ...r, dir: '->' } : r))] : []));
     return [{ op: 'splice', at: 0, n: doc.blocks.length, blocks: [...blocks, ...rest, ...edges, ...unread] }];
   };
-  /** The lines the swimlanes these ops make draw. */
+  /** The lines the result would draw. */
   const missed = (ops: Op[]) => ({ got: linesDrawn(applyAll(doc, [...ops, { op: 'head', key: 'kind', value: 'lanes' }])) });
   /**
-   * The tree as it is, the roots in this order, writing as connections the lines swimlanes would not draw; with
-   * `beside`, a look-up (a step joined to others by exchanges alone, which swimlanes leave out of the flow), the trees
-   * after the first go under it, so nothing is drawn to them or from them that the tree did not draw.
+   * The tree with its roots in this order. With `beside`, a lookup, the other trees go under that lookup, because the
+   * flow does not enter or leave one.
    */
   const nested = (roots: number[], beside = -1): Op[] => {
     const layout: [number, number][] = [];
@@ -1089,13 +1066,13 @@ function treeAsLanes(doc: Doc): Op[] {
     };
     walk(first, 0);
     if (beside < 0) others.forEach((r) => walk(r, 0));
-    // A look-up's exchanges are connections: so swimlanes leave it out of the flow, as the tree did.
+    // A lookup's exchanges must be connections for the flow to skip it.
     const written = new Set<number>(rels.flatMap((r, n) => (!r.e && (lookups.includes(r.a) || lookups.includes(r.b)) ? [n] : [])));
     for (let round = 0; round <= rels.length; round++) {
       const ops = build(layout, written);
       const { got } = missed(ops);
       if (!apart(got, want)) return ops;
-      // The lines to the one above not drawn: each line drawn answers for one, after those the connections draw.
+      // Finds which lines to a parent the result does not draw.
       const drawnNow = [...got];
       for (const k of relKeys(
         names,
@@ -1113,11 +1090,11 @@ function treeAsLanes(doc: Doc): Op[] {
     }
     return build(layout, written);
   };
-  // The trees in order; each of the first few first instead; the rest under a look-up of the first.
+  // Orders of the roots to try.
   const roots = lines.flatMap((_, i) => (parent[i] < 0 ? [i] : []));
   const tries: (() => Op[])[] = [() => nested(roots), ...roots.slice(1, 8).map((r) => () => nested([r, ...roots.filter((x) => x !== r)]))];
   const rootOf = (i: number): number => (parent[i] < 0 ? i : rootOf(parent[i]));
-  // The trees in the order the lines between them go, so a tree's ends need not rejoin the next.
+  // Roots in the order the connections between them run, so that the end of one leads to the next.
   const flowing: number[] = [];
   const before = (x: number) => roots.filter((y) => y !== x && !flowing.includes(y) && rels.some((r) => r.dir === '->' && rootOf(r.a) === y && rootOf(r.b) === x));
   for (let left = roots.slice(); left.length;) {
@@ -1127,7 +1104,7 @@ function treeAsLanes(doc: Doc): Op[] {
   }
   tries.splice(1, 0, () => nested(flowing));
   if (roots.length > 1) for (const x of lookups.slice(0, 8)) tries.push(() => nested([rootOf(x), ...roots.filter((y) => y !== rootOf(x))], x));
-  // Every step on the margin, every line a connection.
+  // Every step on the margin and every line a connection.
   const flat = (order: number[]) =>
     build(
       order.map((i): [number, number] => [i, 0]),
@@ -1136,8 +1113,8 @@ function treeAsLanes(doc: Doc): Op[] {
   const outOf = (i: number) => rels.some((r) => r.dir !== '<->' && r.a === i);
   const intoIt = (i: number) => rels.some((r) => r.dir !== '<->' && r.b === i);
   const all = lines.map((_, i) => i);
-  // Those the flow starts from first, those it ends at last, so no step rejoins one nothing comes into; a step joined
-  // to nothing sits between one with a line out and one with a line in, where nothing rejoins it; a look-up anywhere.
+  // Put steps where the flow starts first and where it ends last, so that no extra line is drawn between neighbors. A
+  // step joined to nothing goes between two that need no line.
   const joined = all.filter((i) => !lookups.includes(i) && (outOf(i) || intoIt(i)));
   const base = [...joined.filter((i) => !intoIt(i)), ...joined.filter((i) => intoIt(i) && outOf(i)), ...joined.filter((i) => !outOf(i))];
   const alone = all.filter((i) => !lookups.includes(i) && !outOf(i) && !intoIt(i));
@@ -1162,12 +1139,15 @@ function treeAsLanes(doc: Doc): Op[] {
   return best!.ops;
 }
 
-/* ---------- a thing whole: copied, pasted, duplicated, moved ---------- */
+/* ---------- copying, pasting, duplicating and moving ---------- */
 
-/** The part of a line a kind draws as the line's own shape: a lane's step its words, a set or a table its key, anything else all of it. */
+/** The part of a line that its main shape shows. */
 const lineHit = (kind: KindId, at: number): Hit => ({ k: 'line', at, part: kind === 'lanes' ? 'words' : isListed(kind) ? 'key' : 'all' });
 
-/** A thing as blocks, for the clipboard: a line (a tree's with its family, brought to the margin), one thing of a list as a line of its own, a lane's steps, a thing only connections name, a connection. */
+/**
+ * A thing as blocks for the clipboard. A tree's item brings its family, moved to the margin, and an item of a list
+ * becomes a line.
+ */
 export function thingBlocks(doc: Doc, hit: Hit): Block[] {
   if (hit.k === 'edge') return !hit.branch && doc.blocks[hit.at]?.k === 'edge' ? [doc.blocks[hit.at]] : [];
   if (hit.k === 'node') return hit.name ? [li(0, [{ t: hit.name }])] : [];
@@ -1186,9 +1166,9 @@ export function thingBlocks(doc: Doc, hit: Hit): Block[] {
 }
 
 /**
- * Blocks pasted at a thing (or, with none, where a new thing goes): words alone into a list after the thing of it
- * (a seat at a table, a thing of a set); else lines after the thing (a tree's after its family, at its level, or
- * under a root unless `beside`; a step into its lane), and any connections at the end, none twice. The ops, and the first thing pasted.
+ * Pastes blocks after a thing, or where a new thing would go. Plain words go into a list after the item; other lines
+ * go after the thing, or under a root unless `beside`. Connections that exist already are skipped. Returns the first
+ * thing pasted.
  */
 export function pasteThings(doc: Doc, hit: Hit | null, blocks: Block[], beside = false): { ops: Op[]; hit: Hit | null } {
   const kind = kindOf(doc);
@@ -1200,7 +1180,7 @@ export function pasteThings(doc: Doc, hit: Hit | null, blocks: Block[], beside =
   const line = at >= 0 ? lineOf(doc.blocks[at] as Extract<Block, { k: 'li' }>, at) : null;
   const part = hit?.k === 'line' ? hit.part : null;
   if (lis.length && line && isListed(kind) && (typeof part === 'number' || part === 'key') && lis.every((b) => !lineOf(b, 0).key)) {
-    // Words into the list, after the thing in hand (or at the end, after the table's or the set's name).
+    // Into a list: after this item, or at the end.
     const words = lis.map((b) => ({ b, p: lineOf(b, 0).all })).filter(({ p }) => p.words || p.icon);
     const runs: Run[] = words.flatMap(({ b, p }, i) => [...(i ? [{ t: ', ' }] : []), ...sliceRuns(b.runs, p.from, p.to)]);
     if (!runs.length) return { ops: [], hit: null };
@@ -1213,7 +1193,7 @@ export function pasteThings(doc: Doc, hit: Hit | null, blocks: Block[], beside =
     let to: number;
     let depth = 0;
     const root = linesOf(doc).find((l) => l.depth === 0);
-    // At a tree's root, under it (as Enter there makes a branch); at anything else, beside it.
+    // Under a root, as Enter does there; beside anything else.
     if (line && isTree(kind)) [to, depth] = [family(doc, at), line.depth === 0 && !beside ? 1 : line.depth];
     else if (line) to = at + 1;
     else if (hit?.k === 'lane')
@@ -1239,19 +1219,21 @@ export function pasteThings(doc: Doc, hit: Hit | null, blocks: Block[], beside =
   return { ops: bd.ops, hit: first };
 }
 
-/** Whether a thing can be duplicated: not a connection (never twice), not a thing of a network (one name is one thing). */
+/** Whether a thing can be duplicated. A connection cannot, nor a network's thing, because its name identifies it. */
 export const canDuplicate = (doc: Doc, hit: Hit): boolean => hit.k !== 'edge' && kindOf(doc) !== 'net';
-/** A copy of the thing, right after it. */
 export const duplicateThing = (doc: Doc, hit: Hit): { ops: Op[]; hit: Hit | null } => (canDuplicate(doc, hit) ? pasteThings(doc, hit, thingBlocks(doc, hit), true) : { ops: [], hit: null });
 
-/** The thing past its neighbour (by -1 up, 1 down): a line (a tree's with its family, among its siblings); one thing of a list past the one beside it. Null when it cannot go. */
+/**
+ * Moves a thing past its neighbor: a line among its siblings with its family, or an item within its list. Null when
+ * it cannot move.
+ */
 export function moveThing(doc: Doc, hit: Hit, by: 1 | -1): { ops: Op[]; hit: Hit } | null {
   if (hit.k !== 'line' || doc.blocks[hit.at]?.k !== 'li') return null;
   if (typeof hit.part === 'number') {
     const l = lineOf(doc.blocks[hit.at] as Extract<Block, { k: 'li' }>, hit.at);
     const [a, b] = by < 0 ? [l.items[hit.part - 1], l.items[hit.part]] : [l.items[hit.part], l.items[hit.part + 1]];
     if (!a || !b) return null;
-    // The later one first, so the earlier's offsets still hold.
+    // The later one first, so that the earlier offsets stay valid.
     const ops: Op[] = [
       { op: 'text', at: hit.at, from: b.from, to: b.to, runs: sliceRuns(l.runs, a.from, a.to) },
       { op: 'text', at: hit.at, from: a.from, to: a.to, runs: sliceRuns(l.runs, b.from, b.to) },
@@ -1259,7 +1241,7 @@ export function moveThing(doc: Doc, hit: Hit, by: 1 | -1): { ops: Op[]; hit: Hit
     return { ops, hit: { ...hit, part: hit.part + by } };
   }
   if (kindOf(doc) === 'lanes') {
-    // Past the step beside it among its siblings, its branches with it (as a tree's), each step keeping its lane.
+    // Past the neighboring step, with its branches. Each step keeps its lane.
     const m = moveFamily(doc, hit.at, by)?.[0];
     if (!m || m.op !== 'move') return null;
     const lines = linesOf(doc);
@@ -1275,7 +1257,7 @@ export function moveThing(doc: Doc, hit: Hit, by: 1 | -1): { ops: Op[]; hit: Hit
   return { ops, hit: { ...hit, at: m.to } };
 }
 
-/** The thing into the lane above or below (a step), or to the table before or after (a seat): Mod+Alt+Left/Right. */
+/** Moves a step to the next or previous lane, or a guest to the next or previous table (Mod+Alt+Left/Right). */
 export function moveAcross(doc: Doc, hit: Hit, by: 1 | -1): { ops: Op[]; hit: Hit } | null {
   const kind = kindOf(doc);
   if (hit.k !== 'line' || doc.blocks[hit.at]?.k !== 'li') return null;
@@ -1286,7 +1268,7 @@ export function moveAcross(doc: Doc, hit: Hit, by: 1 | -1): { ops: Op[]; hit: Hi
     const mine = laneOf(lines, l.at).toLowerCase();
     const to = lanes[lanes.findIndex((n) => n.toLowerCase() === mine) + by];
     if (to === undefined) return null;
-    // In its own place, the steps before it as many as they were.
+    // It keeps its place in the order of steps.
     const ops = placeStep(doc, l.at, to, lines.filter((x) => x.at < l.at && (x.words.words || x.words.icon)).length);
     return ops.length ? { ops, hit } : null;
   }
@@ -1300,26 +1282,23 @@ export function moveAcross(doc: Doc, hit: Hit, by: 1 | -1): { ops: Op[]; hit: Hi
   return null;
 }
 
-/** The nearest line before item i that is shallower than it: its parent in a tree (-1 for a root). */
+/** The parent of item i: the nearest shallower one before it, or -1. */
 function parentOf(depths: number[], i: number): number {
   for (let j = i - 1; j >= 0; j--) if (depths[j] >= 0 && depths[j] < depths[i]) return j;
   return -1;
 }
 
-/** A tree's thing moved by `placeFamily`, and where it now is, so the editor keeps it in hand. */
+/** Moves a tree's item with `placeFamily`, and returns where it went. */
 function placed(doc: Doc, hit: Hit, to: number, how: 'under' | 'after'): { ops: Op[]; hit: Hit } | null {
   const ops = placeFamily(doc, hit.k === 'line' ? hit.at : -1, to, how);
   const m = ops?.[1];
   return ops && m?.op === 'move' ? { ops, hit: { ...hit, at: m.to } as Hit } : null;
 }
 
-/** A tree's line, by its hit: null for anything else. */
+/** The block of a tree's item, or -1 for anything else. */
 const treeLine = (doc: Doc, hit: Hit): number => (hit.k === 'line' && isTree(kindOf(doc)) && doc.blocks[hit.at]?.k === 'li' ? hit.at : -1);
 
-/**
- * Bring out (Shift+Tab): a tree's thing becomes a child of its grandparent, right after its parent, its whole
- * family a level shallower with it. Null for a root or a root's child: there is nowhere further out to go.
- */
+/** Shift+Tab: makes an item the next sibling of its parent, with its family. Null for a root or a root's child. */
 export function promoteThing(doc: Doc, hit: Hit): { ops: Op[]; hit: Hit } | null {
   if (kindOf(doc) === 'lanes') return shifted(doc, hit, -1);
   const i = treeLine(doc, hit);
@@ -1331,8 +1310,8 @@ export function promoteThing(doc: Doc, hit: Hit): { ops: Op[]; hit: Hit } | null
 }
 
 /**
- * A swimlane's step indented (Tab) to be a branch of the step before it, or brought out (Shift+Tab) to its parent's
- * level, its branches with it; any step may, the first of the flow too (a swimlane has no one root).
+ * Tab and Shift+Tab on a step of a swimlane, with its branches. The first step can be changed too, because swimlanes
+ * have no root.
  */
 function shifted(doc: Doc, hit: Hit, by: 1 | -1): { ops: Op[]; hit: Hit } | null {
   if (hit.k !== 'line' || doc.blocks[hit.at]?.k !== 'li') return null;
@@ -1340,7 +1319,7 @@ function shifted(doc: Doc, hit: Hit, by: 1 | -1): { ops: Op[]; hit: Hit } | null
   return ops ? { ops, hit } : null;
 }
 
-/** Indent (Tab): a tree's thing becomes the last child of the sibling before it, its family with it. Null for a first child or a root. */
+/** Tab: makes an item the last child of the sibling before it, with its family. Null for a root or a first child. */
 export function demoteThing(doc: Doc, hit: Hit): { ops: Op[]; hit: Hit } | null {
   if (kindOf(doc) === 'lanes') return shifted(doc, hit, 1);
   const i = treeLine(doc, hit);
@@ -1354,13 +1333,11 @@ export function demoteThing(doc: Doc, hit: Hit): { ops: Op[]; hit: Hit } | null 
 }
 
 /**
- * The diagram as an outline: its list as the Outliner reads it, its connections as the outline's joins. In an org
- * chart or a family tree a person's role or years, "Ada Diaz | Chief executive", goes back into brackets after the
- * name, "Ada Diaz (Chief executive)", which is how the outline writes a person (outline/model.ts personOf); the
- * kind stays behind, the title comes (Paul, 2026-10-11: a mind map had no way back to the outline).
+ * A diagram as an outline, with its connections. In an org chart or a family tree "Ada Diaz | Chief executive"
+ * becomes "Ada Diaz (Chief executive)", which is how the Outliner writes a person (outline/model.ts personOf).
  */
 export function diagramToOutline(given: Doc): string {
-  // Swimlanes go as the tree their flow draws, every other way it goes a join, as they go to a mind map.
+  // Swimlanes become a tree first, so that their flow is kept.
   const doc = kindOf(given) === 'lanes' ? applyAll(given, lanesAsTree(given)) : given;
   const kind = kindOf(doc);
   const people = kind === 'org' || kind === 'family';
@@ -1370,8 +1347,8 @@ export function diagramToOutline(given: Doc): string {
     const bar = words.indexOf(' | ');
     return people && bar >= 0 && !runs.some(isAtomic) ? [{ t: `${words.slice(0, bar).trim()} (${words.slice(bar + 3).trim()})` }] : runs;
   };
-  // A join names an item as the outline does, a colon in its words a space ("Desk: Ready?" is "Desk Ready?"), so
-  // nothing in a name ends it early (outline/model.ts edgeName).
+  // An outline's connections write "Desk: Ready?" as "Desk Ready?", because a colon would end the name
+  // (outline/model.ts edgeName).
   const join = (n: string) =>
     n
       .replace(/\s+(?:<->|->|<-|--)\s+/g, ' ')

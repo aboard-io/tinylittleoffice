@@ -1,7 +1,5 @@
-/* Diagram: the picture in a frame that scrolls when it is wider than the screen, the hint line under the bar, and the
-   words typed over the thing tapped (the things to do to it are a <to-context> under the words). */
 @layer apps {
-  /* The picture fills the column: no room below it for a caret at the middle (page.css .to-main.to-wide). */
+  /* Removes the space page.css leaves below the column for the caret, because the picture fills it. */
   .to-main:has(> to-diagram-editor) {
     padding-bottom: var(--to-gutter);
   }
@@ -12,18 +10,18 @@
   }
   .dg-wrap {
     position: relative;
-    /* The picture is the page: no frame round it, to the screen's edges on a phone. */
+    /* To the edges of the screen on a phone. */
     margin-left: var(--to-bleed-l);
     margin-right: var(--to-bleed-r);
     background: var(--to-surface);
     overflow: auto;
-    /* The column's height below the bar and the hint, whatever the zoom: a zoomed picture scrolls inside it, and two
-       fingers keep their point of it under them (kit/ui/pinch.ts). Under it is room for the things to do to a thing. */
+    /* A fixed height at any zoom, so that a zoomed picture scrolls inside it and a pinch keeps its point under the
+       fingers (kit/ui/pinch.ts). The context bar needs the space below. */
     height: calc(var(--to-col-h) - 7.25rem);
     min-height: 13.75rem;
     cursor: copy;
   }
-  /* A phone's hint is three lines, and its row of things to do is the bottom bar's. */
+  /* On a phone the hint takes three lines, and the context bar is at the bottom of the screen. */
   @media (max-width: 760px) {
     .dg-wrap {
       height: calc(var(--to-col-h) - 8.6rem);
@@ -40,8 +38,8 @@
     display: block;
     height: auto;
     margin: 0 auto;
-    /* (No background of its own: the frame paints the surface, and the picture would paint over the frame's focus ring where it meets the edge; Paul, 2026-10-15.) */
-    /* One finger pans the frame; two are the picture's zoom (kit/ui/pinch.ts); a thing takes the finger only for its drag. */
+    /* The svg has no background: it would cover the frame's focus ring at the edge. */
+    /* One finger pans, and the editor handles a pinch. A thing keeps the finger only while it is dragged. */
     touch-action: pan-x pan-y;
     user-select: none;
     -webkit-user-select: none;
@@ -62,24 +60,23 @@
   .dg-thing.over {
     filter: drop-shadow(0 0 0.1875rem var(--to-accent)) drop-shadow(0 0 1px var(--to-accent));
   }
-  /* The thing Enter offers next: faint and dashed until it is tapped, and the lines that reach it with it. */
+  /* The suggested next thing and its lines. */
   .ghost {
     opacity: 0.45;
   }
   .ghost :is(rect, ellipse, polygon, path, polyline) {
     stroke-dasharray: 4 3;
   }
-  /* A swimlane's name, held at the frame's left as the picture scrolls across (the editor's onScroll sets --dg-pin). */
+  /* A lane's name, kept at the left edge as the picture scrolls. The editor's `onScroll` sets --dg-pin. */
   .dg-pin {
     transform: translateX(var(--dg-pin, 0));
   }
-  /* The shapes to choose from wrap onto a second line where one is too narrow for them all, a phone's (Paul,
-     2026-10-19: "Make it two lines"), rather than scroll some out of sight. */
+  /* On a narrow screen the shapes wrap onto a second line, so that all of them are visible. */
   .dg-context.shaping .to-context {
     flex-wrap: wrap;
     justify-content: center;
   }
-  /* Where a swimlane's step being dragged would go. */
+  /* Where a dragged step would go. */
   .dg-slot {
     stroke: var(--to-accent);
     stroke-width: 3;
@@ -89,8 +86,7 @@
   .dg-slot[hidden] {
     display: none;
   }
-  /* A connection chosen (its words open, or the focus on it): a band of the accent along it, where its line takes
-     the pointer, and behind its words (Paul, 2026-10-18: "give it a halo of some kind so I know it's selected"). */
+  /* The chosen connection: a band along its line and behind its words. */
   .dg-thing.edge:is(.on, :focus-visible) [stroke='transparent'] {
     stroke: var(--to-accent);
     stroke-opacity: 0.3;
@@ -99,7 +95,7 @@
     fill: var(--to-accent);
     fill-opacity: 0.15;
   }
-  /* The thing whose words are open: its words are the editor's over it, its icon still drawn. */
+  /* The editor shows these words. The icon is still drawn. */
   .dg-thing.on text {
     visibility: hidden;
   }
@@ -117,8 +113,8 @@
     text-align: center;
     pointer-events: none;
   }
-  /* The words, typed where they are drawn: over the thing, its own font at the size the picture shows it (set at
-     16px or more and scaled, so iOS does not zoom); the editor places it (placeWords, by Draw's wordsOver). */
+  /* The editor over a thing's words, placed by `placeWords`. It is at least 16px and scaled down, because iOS
+     zooms into smaller fields. */
   .dg-words {
     position: absolute;
     display: block;

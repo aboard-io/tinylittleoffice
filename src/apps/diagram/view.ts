@@ -1,10 +1,9 @@
 /**
- * A diagram drawn, with no DOM: each kind's layout (org, mind, family, lanes, timeline, venn, seating and
- * net) turns the document's lines into Draw's
- * shapes and joins, and Draw's renderer draws them (src/apps/draw/view.ts), so a diagram is a picture, a
- * page, a thumbnail and, opened in Draw, shapes to move about by hand. Each shape remembers what it was drawn
- * from (`hit`), so the editor can make a tap on it an edit of those words; a lane's band and a Venn's circles
- * are regions (`region`), so a tap or a drop there means "in this lane", "in these sets".
+ * Lays out each kind of diagram as Drawing Tool shapes and joins, without a DOM. The Drawing Tool's renderer draws
+ * them, so a diagram can be a page, a thumbnail or a drawing to edit by hand.
+ *
+ * Each shape records what it was drawn from (`hit`), so that the editor knows what a tap edits. A lane's band and a
+ * Venn's circles are regions (`region`), so that a tap inside knows where a new thing goes.
  */
 import type { Page } from '../../kit/core/app.ts';
 import { MUTED, pageSvg, r, rect, text, textWidth, wrapText } from '../../kit/draw/draw.ts';
@@ -15,13 +14,15 @@ import { cropPage, shapesPage } from '../draw/view.ts';
 import { write, type Dir, type Doc } from '../../doc/index.ts';
 import { asLabel, branchOf, edgesOf, kindOf, labelOf, lanesFlow, linesOf, newLaneName, same, setKey, setNames, shapeOf, shapes, SHAPES, type Hit, type KindId, type Line } from './model.ts';
 
-/** A shape of a diagram: Draw's, with what it was drawn from, and the region it is (a lane, a set). */
+/** A Drawing Tool shape, with what it was drawn from and the region it is. */
 export type DShape = Shape & {
   hit?: Hit;
   region?: string;
-  /** A swimlane's line that its kind draws by itself, from line to line: tapped, it becomes a connection, to be given words. */
+  /**
+   * A line of a swimlane's own flow, between two blocks. Tapping it turns it into a connection that can have words.
+   */
   flow?: [number, number];
-  /** The thing Enter offers next, drawn but not in the document until it is tapped (the editor's). */
+  /** The next thing the editor suggests. It is not in the document. */
   ghost?: boolean;
 };
 
@@ -29,11 +30,10 @@ export interface Diagram {
   shapes: DShape[];
   w: number;
   h: number;
-  /** Presented a step at a time: how many shapes are drawn once step n has come (a lane with its first step, a step with the arrow that reaches it). Absent, a shape a step. */
+  /** For presenting: how many shapes are visible after each step. Absent, one shape per step. */
   steps?: number[];
 }
 
-/** A shape, briefly. */
 export const shape = (k: Kind, x: number, y: number, w: number, h: number, text = '', f: Fill = 0, c?: Color, z?: TextSize, hit?: Hit): DShape => {
   const s: DShape = { k, x, y, w, h, f, text };
   if (c) s.c = c;
@@ -41,13 +41,13 @@ export const shape = (k: Kind, x: number, y: number, w: number, h: number, text 
   if (hit) s.hit = hit;
   return s;
 };
-/** A join between shape numbers `from` and `to`: an arrow, or a plain line (dotted with f 2). */
+/** A join between two shape numbers. `f` 2 is dotted. */
 export const join = (from: number, to: number, arrow = true, text = '', c?: Color, f: Fill = 0, hit?: Hit): DShape => shape(arrow ? 'k' : 'j', from, to, 0, 0, text, f, c, undefined, hit);
 
-/** The colours a diagram gives its parts, in turn. */
+/** The colors given to a diagram's parts, in turn. */
 const COLOR_CYCLE: Color[] = ['b', 'g', 'o', 'p', 'r'];
 
-/** Each join straight after the later of the two shapes it joins: a thing, the next thing, the line between them… */
+/** Puts each join right after the later of its two shapes, for presenting. */
 function weave(shapes: DShape[]): DShape[] {
   const order: number[] = [];
   const placed = new Set<number>();
@@ -62,7 +62,7 @@ function weave(shapes: DShape[]): DShape[] {
   return order.map((old) => (isLink(shapes[old].k) ? { ...shapes[old], x: now.get(shapes[old].x)!, y: now.get(shapes[old].y)! } : shapes[old]));
 }
 
-/** The shapes moved to start at a margin, the page sized to hold them, in reading order. */
+/** Moves the shapes to start at a margin and sizes the page to hold them. */
 export function frame(drawn: DShape[], pad = 44): Diagram {
   const shapes = weave(drawn);
   const solid = shapes.filter((s) => !isLink(s.k));
@@ -83,12 +83,12 @@ interface Node {
 }
 interface Placed {
   node: Node;
-  /** Position across the leaves (0, 1, 2…), halfway for a parent. */
+  /** Position across the leaves (0, 1, 2…). A parent is at the middle of its children. */
   across: number;
   parent: number;
 }
 
-/** The lines as a forest: an item deeper than the one before is under it; a gap in the depths closes up. */
+/** Lines as trees. A gap in the depths closes. */
 function forest(lines: Line[]): Node[] {
   const roots: Node[] = [];
   const path: Node[] = [];
@@ -103,7 +103,7 @@ function forest(lines: Line[]): Node[] {
   return roots;
 }
 
-/** A forest laid out as a tree: leaves in order, each parent centred over its children. */
+/** Places the leaves in order and each parent over the middle of its children. */
 function placeTree(roots: Node[]): Placed[] {
   const out: Placed[] = [];
   let leaf = 0;
@@ -120,14 +120,14 @@ function placeTree(roots: Node[]): Placed[] {
 
 const whole = (l: Line): Hit => ({ k: 'line', at: l.at, part: 'all' });
 
-/** A tree's line from shape `parent` to shape `child` (line `at`): an arrow and words where the line says so (branchOf), tapped to give it some. */
+/** The line from a parent to a child, with its arrow and words (branchOf). */
 function branchLine(doc: Doc, parent: number, child: number, at: number, c?: Color): DShape {
   const { dir, label } = branchOf(doc, at);
   const [a, b] = dir === '<-' ? [child, parent] : [parent, child];
   return join(a, b, dir !== '--', label, c, 0, { k: 'edge', at, branch: true });
 }
 
-/** Org chart (and family tree): who reports to whom, boxes in rows; "~ A -- B: advises" a dotted line beside ("->" with an arrow). */
+/** Org chart and family tree: rows of boxes. Other connections are dotted. */
 function orgLayout(doc: Doc): Diagram {
   const BW = 156;
   const BH = 54;
@@ -155,12 +155,12 @@ function orgLayout(doc: Doc): Diagram {
   return frame([...boxes, ...placed.flatMap((p, i) => (p.parent < 0 ? [] : [branchLine(doc, p.parent, i, p.node.line.at)])), ...dotted]);
 }
 
-/** Mind map: the idea in the middle of its left edge, its branches out to the right, each branch its own colour. */
+/** Mind map: the idea at the left and its branches to the right, each in its own color. */
 function mindLayout(doc: Doc): Diagram {
   const placed = placeTree(forest(linesOf(doc)));
   let branch = -1;
   const colour = placed.map((p) => (p.node.depth === 0 ? undefined : COLOR_CYCLE[(p.node.depth === 1 ? ++branch : branch) % COLOR_CYCLE.length]));
-  // A long idea wraps inside its box, which grows down to hold it; the rows space out to the tallest box.
+  // A long idea wraps, and the rows are spaced for the tallest box.
   const sized = placed.map((p) => {
     const d = p.node.depth;
     const px = d === 0 ? 17 : 14;
@@ -172,8 +172,7 @@ function mindLayout(doc: Doc): Diagram {
     return { w, h: Math.max(d === 0 ? 44 : 34, lines * px * 1.25 + 14) };
   });
   const pitch = Math.max(50, ...sized.map((z) => z.h + 16));
-  // Each depth a column 210 apart, or further where the widest box of the depth before (a long middle idea) would reach
-  // into it: its words are never drawn over the first branches.
+  // Columns are 210 apart, or more where a wide box would reach the next column.
   const widest: number[] = [];
   placed.forEach((p, i) => (widest[p.node.depth] = Math.max(widest[p.node.depth] ?? 0, sized[i].w)));
   const colX: number[] = [0];
@@ -191,7 +190,7 @@ function mindLayout(doc: Doc): Diagram {
   return frame([...boxes, ...placed.flatMap((p, i) => (p.parent < 0 ? [] : [branchLine(doc, p.parent, i, p.node.line.at, colour[i])])), ...links]);
 }
 
-/** Where a line from a box's centre toward (tx, ty) leaves the box. */
+/** Where a line from a box's center toward (tx, ty) crosses its edge. */
 function rim(q: DShape, tx: number, ty: number): [number, number] {
   const [cx, cy] = [q.x + q.w / 2, q.y + q.h / 2];
   const [dx, dy] = [tx - cx, ty - cy];
@@ -199,7 +198,7 @@ function rim(q: DShape, tx: number, ty: number): [number, number] {
   const k = Math.min(dx ? (q.w / 2 + 3) / Math.abs(dx) : Infinity, dy ? (q.h / 2 + 3) / Math.abs(dy) : Infinity, 1);
   return [cx + dx * k, cy + dy * k];
 }
-/** Points as Draw's "any shape" keeps them: a box, and each point as hundredths of it. */
+/** Points as a free shape: a box, with each point in hundredths of it. */
 function boxed(k: 'v' | 'w', pts: [number, number][], f: Fill, c?: Color, hit?: Hit): DShape {
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
@@ -209,7 +208,7 @@ function boxed(k: 'v' | 'w', pts: [number, number][], f: Fill, c?: Color, hit?: 
   s.pts = pts.flatMap(([px, py]) => [Math.round(((px - x) / w) * 1000) / 10, Math.round(((py - y) / h) * 1000) / 10]);
   return s;
 }
-/** An arrowhead at (x, y), pointing along (dx, dy). */
+/** An arrowhead at (x, y) that points along (dx, dy). */
 function head(x: number, y: number, dx: number, dy: number, c?: Color): DShape {
   const n = Math.hypot(dx, dy) || 1;
   const [ux, uy] = [dx / n, dy / n];
@@ -226,20 +225,19 @@ function head(x: number, y: number, dx: number, dy: number, c?: Color): DShape {
   );
 }
 /**
- * A mind map's cross-link from box a to box b: a dashed quadratic curve bowing away from the idea in the middle (so it
- * runs round the tree rather than through it where it can), an arrowhead at an end it points to, and its words at its
- * middle. Drawn as Draw's own shapes (a stroke, a filled shape, a text), so the page, the SVG and Draw all have it.
+ * A mind map's cross-link: a dashed curve that bends away from the middle idea and around other boxes, with
+ * arrowheads and words. It is made of ordinary shapes, so every output can draw it.
  */
 function crossLink(a: DShape, b: DShape, boxes: DShape[], root: [number, number], dir: Dir, label: string, hit: Hit): DShape[] {
   const C: Color = 'p';
   const [ax, ay, bx, by] = [a.x + a.w / 2, a.y + a.h / 2, b.x + b.w / 2, b.y + b.h / 2];
   const [mx, my] = [(ax + bx) / 2, (ay + by) / 2];
   const len = Math.hypot(bx - ax, by - ay) || 1;
-  // The normal to a→b, turned to the side away from the middle idea.
+  // The direction to bend: at right angles to the line, away from the middle idea.
   let [nx, ny] = [-(by - ay) / len, (bx - ax) / len];
   if (nx * (mx - root[0]) + ny * (my - root[1]) < 0) [nx, ny] = [-nx, -ny];
-  // Far enough out to clear the two boxes and every box between them: how far each reaches past the line from a to b,
-  // that way, against how far out the curve is over it (a quadratic is out 2u(1-u) of the way to its control point at u).
+  // How far to bend so the curve clears both boxes and any between them. A quadratic curve is 2u(1-u) of the way to
+  // its control point at u.
   const [ux, uy] = [(bx - ax) / len, (by - ay) / len];
   const reach = (q: DShape) => (q.x + q.w / 2 - ax) * nx + (q.y + q.h / 2 - ay) * ny + Math.abs(nx) * (q.w / 2) + Math.abs(ny) * (q.h / 2) + 16;
   let bow = Math.max(48, len * 0.35, 2 * reach(a), 2 * reach(b));
@@ -264,7 +262,7 @@ function crossLink(a: DShape, b: DShape, boxes: DShape[], root: [number, number]
   if (dir === '->' || dir === '<->') out.push(head(p2[0], p2[1], p2[0] - cx, p2[1] - cy, C));
   if (dir === '<-' || dir === '<->') out.push(head(p0[0], p0[1], p0[0] - cx, p0[1] - cy, C));
   if (label) {
-    // Its words just outside the curve's middle, clear of the line.
+    // The words sit just outside the curve's middle.
     const w = Math.min(180, textWidth(label, 12) + 16);
     const [px, py] = at(0.5);
     const [lx, ly] = [px + nx * (w / 2 + 2), py + ny * 14];
@@ -275,7 +273,10 @@ function crossLink(a: DShape, b: DShape, boxes: DShape[], root: [number, number]
 
 /* ---------- swimlanes ---------- */
 
-/** The lanes in order of first mention, and the steps; "- Sales:" alone is a lane with nothing in it yet. A line with no "Who:" is in the lane before it. */
+/**
+ * The lanes in the order they are named, and the steps. "- Sales:" alone is an empty lane. A line with no "Who:" is
+ * in the lane before it.
+ */
 export function lanesOf(doc: Doc): { lanes: string[]; steps: { line: Line; lane: string }[] } {
   const lanes: string[] = [];
   const steps: { line: Line; lane: string }[] = [];
@@ -288,7 +289,7 @@ export function lanesOf(doc: Doc): { lanes: string[]; steps: { line: Line; lane:
   return { lanes: lanes.filter((x) => x || steps.some((s) => s.lane === x)), steps };
 }
 
-/** Editing (`editing`), an empty band under the last lane: a tap or a drop there is a new lane. */
+/** With `editing`, adds an empty band at the bottom where a tap makes a new lane. */
 function lanesLayout(doc: Doc, editing = false): Diagram {
   const LABEL = 120;
   const COL = 176;
@@ -298,10 +299,8 @@ function lanesLayout(doc: Doc, editing = false): Diagram {
   const { joined, flows, both, aside, auto, branch } = lanesFlow(doc);
   const into = (i: number) => auto.some(([, b]) => b === i) || flows.some(([, b]) => b === i) || both.some(({ a, b }) => a === i || b === i);
   const out = (i: number) => auto.some(([a]) => a === i) || flows.some(([a]) => a === i) || both.some(({ a, b }) => a === i || b === i);
-  // Each step's column (Paul, 2026-10-18: "Stack"): one past the furthest step before it that leads into it, so
-  // branches side by side share columns and the step they rejoin at comes after the longest; a look-up beside the
-  // flow, its partner's; a step nothing before it leads into, the next after the step before it. Two steps of one
-  // lane never share a column: the later moves on one.
+  // Each step's column is one after the last step that leads into it, so parallel branches share columns. A lookup
+  // takes its partner's column. Two steps in one lane cannot share a column, so the later one moves on.
   const col: number[] = [];
   const taken = new Set<string>();
   steps.forEach((s, i) => {
@@ -313,14 +312,14 @@ function lanesLayout(doc: Doc, editing = false): Diagram {
     col.push(c);
   });
   const width = LABEL + Math.max(1, ...col.map((c) => c + 1)) * COL + 12;
-  // The lanes lie behind everything: a band and its name each.
+  // The bands and names of the lanes, behind everything.
   const bands: DShape[] = lanes.flatMap((lane, i) => {
     const c = COLOR_CYCLE[i % COLOR_CYCLE.length];
     const band = shape('r', 0, i * ROW, width, ROW - 8, '', 1, c);
     band.region = lane;
     return [band, shape('t', 8, i * ROW + (ROW - 8) / 2 - 12, LABEL - 12, 24, lane ? asLabel(lane) : '—', 0, c, undefined, { k: 'lane', name: lane })];
   });
-  // A step that asks a question is a decision; one the flow starts or ends at, a start or an end; any other, a task.
+  // A step that asks a question is a decision, the first and last are ends, and the others are tasks.
   const boxes = steps.map((s, i) => {
     const w = s.line.words;
     const k = w.words.endsWith('?') ? 'h' : !into(i) || !out(i) ? 'o' : 'r';
@@ -330,9 +329,8 @@ function lanesLayout(doc: Doc, editing = false): Diagram {
       part: 'words',
     });
   });
-  // In the order they come when presented (Paul, 2026-10-13: "It should be lane, graphic, lane, graphic"): each step
-  // brings its lane's band and name the first time that lane is reached, then the arrow that reaches the step, then
-  // the step itself; a lane with no step is drawn first. A band is always before any box in its row, so it lies behind.
+  // The order shapes appear in when presented: a lane's band before its first step, and the arrow that reaches a step
+  // before the step. Bands also have to come before the boxes, to lie behind them.
   const shapes: DShape[] = [];
   const ends: number[] = [];
   const shown = new Set<number>();
@@ -348,7 +346,7 @@ function lanesLayout(doc: Doc, editing = false): Diagram {
   steps.forEach((s, i) => {
     band(s.lane);
     for (const [from] of auto.filter(([, to]) => to === i)) {
-      // To a branch: its line to the one above, with its words, tapped as such (an arrow, as all of a swimlane's are).
+      // The line to a branch is always an arrow.
       if (branch(from, i)) {
         const { dir, label } = branchOf(doc, s.line.at);
         shapes.push(...elbow(boxes[from], boxes[i], boxes, dir === '--' ? '->' : dir, label, { k: 'edge', at: s.line.at, branch: true }));
@@ -370,23 +368,22 @@ function lanesLayout(doc: Doc, editing = false): Diagram {
 }
 
 /**
- * A swimlane's line from step a to step b, at right angles (Paul, 2026-10-18): out of a's right side and into b's
- * left, turning in the gap before b, or after a where that row is clearer, or along the gap between two lanes where
- * both are not; back to an earlier step, out of a's foot, along the gap under its lane and into b. An arrowhead
- * where it points ("->", "<-", "<->"; "--" none), and its words beside its first long stretch.
+ * A swimlane's line from step a to step b, with right angles. It leaves a's right side and enters b's left, turning
+ * in the gap where the way is clear, or it runs between lanes. A line back to an earlier step leaves from a's bottom.
+ * The words sit beside its first long stretch.
  */
-/** Points from their coordinates in pairs: path(x1, y1, x2, y2, …). */
+/** path(x1, y1, x2, y2, …) as points. */
 const path = (...xy: number[]): [number, number][] => xy.flatMap((v, i) => (i % 2 ? [] : [[v, xy[i + 1]] as [number, number]]));
 function elbow(a: DShape, b: DShape, boxes: DShape[], dir: Dir, label = '', hit?: Hit): DShape[] {
   const GAP = 14;
   const [ay, by] = [a.y + a.h / 2, b.y + b.h / 2];
-  // Whether a stretch of row y from x1 to x2 passes through no step.
+  // Whether no step is in the way at height y from x1 to x2.
   const clear = (y: number, x1: number, x2: number) => !boxes.some((q) => q !== a && q !== b && q.y <= y && y <= q.y + q.h && q.x < x2 && q.x + q.w > x1);
-  // The gap under a's lane, or over it, toward b.
+  // The gap between a's lane and the next one toward b.
   const lane = by >= ay ? a.y + a.h + 18 : a.y - 18;
   let pts: [number, number][];
   if (b.x < a.x + a.w && a.x < b.x + b.w) {
-    // One over the other in a column: straight up or down, or beside the column where a step is in the way.
+    // In the same column: straight, or beside the column when a step is in the way.
     const [x, y1, y2] = by > ay ? [a.x + a.w / 2, a.y + a.h, b.y] : [a.x + a.w / 2, a.y, b.y + b.h];
     const blocked = boxes.some((q) => q !== a && q !== b && q.x < x && x < q.x + q.w && Math.min(y1, y2) < q.y + q.h && q.y < Math.max(y1, y2));
     const side = a.x + a.w + GAP;
@@ -410,7 +407,7 @@ function elbow(a: DShape, b: DShape, boxes: DShape[], dir: Dir, label = '', hit?
     const long = pts.findIndex((m, j) => j + 1 < pts.length && Math.hypot(pts[j + 1][0] - m[0], pts[j + 1][1] - m[1]) >= 24);
     const i = Math.max(0, long);
     const [[x1, y1], [x2, y2]] = [pts[i], pts[i + 1] ?? pts[i]];
-    // Over a stretch across, beside one down.
+    // Above a horizontal stretch, beside a vertical one.
     const [lx, ly] = y1 === y2 ? [(x1 + x2) / 2 - w / 2, y1 - 24] : [x1 + 4, (y1 + y2) / 2 - 12];
     out.push(shape('t', lx, ly, w, 24, asLabel(label), 0, undefined, 1, hit));
   }
@@ -419,7 +416,7 @@ function elbow(a: DShape, b: DShape, boxes: DShape[], dir: Dir, label = '', hit?
 
 /* ---------- timeline ---------- */
 
-/** "When" as a point in time, in years: "1969", "1969-07-20", "July 1969", "44 BC"; NaN for anything else. */
+/** A date in years: "1969", "1969-07-20", "July 1969" or "44 BC". NaN for anything else. */
 export function moment(when: string): number {
   const w = when.trim();
   const iso = /^(-?\d{1,4})-(\d{1,2})(?:-(\d{1,2}))?$/.exec(w);
@@ -432,7 +429,7 @@ export function moment(when: string): number {
   return y + (m >= 0 ? m / 12 : 0);
 }
 
-/** "When" as a span of time, "1990–1999": its two ends in years, or null. */
+/** The two ends of a span such as "1990–1999" in years, or null. */
 export function era(when: string): [number, number] | null {
   const m = /^(.+?)\s*(?:[–—]|\s-\s|(?<=^\d{1,4})-(?=\d{1,4}$))\s*(.+)$/.exec(when.trim());
   if (!m) return null;
@@ -441,10 +438,13 @@ export function era(when: string): [number, number] | null {
 }
 
 const GAP = 96;
-/** Moments that make a scale: two or more, none before the one above it, the last after the first. */
+/** Whether the dates can make a scale: at least two, in order, and not all the same. */
 const ordered = (ts: number[]) => ts.length > 1 && ts.every((v, i) => !i || v >= ts[i - 1]) && ts[ts.length - 1] > ts[0];
 
-/** Where each dot goes along the axis: as the years fall when they are known and in order, else evenly; never closer than GAP. */
+/**
+ * Where each dot goes on the axis: to scale when the dates are known and in order, else evenly spaced. At least GAP
+ * apart.
+ */
 export function places(whens: string[]): number[] {
   const tm = whens.map(moment);
   const known = tm.filter(Number.isFinite);
@@ -472,7 +472,7 @@ function timelineLayout(doc: Doc): Diagram {
   const dated = ordered(known.map(([v]) => v));
   const eras = dated ? rows.flatMap((r, i) => (spans[i] ? [{ r, span: spans[i]! }] : [])) : [];
   if (!dated) rows.forEach((r, i) => spans[i] && events.push(r));
-  // A moment's place among the known ones: between the two it falls between, or beyond the ends at the pace of the nearest pair.
+  // The place of a moment between its neighbors, or beyond the ends at the scale of the nearest pair.
   const at = (v: number) => {
     let i = known.findIndex((_, k) => k < known.length - 1 && v <= known[k + 1][0]);
     if (i < 0) i = known.length - 2;
@@ -505,11 +505,11 @@ function timelineLayout(doc: Doc): Diagram {
 interface Group {
   names: string[];
   items: { line: Line; item: number; label: string }[];
-  /** The line that names this group alone, where its name is typed. */
+  /** The line that names this group alone. */
   line: Line;
 }
 
-/** The lines as sets (at most three) and what each group of them holds; a set named twice is one set, its things together. */
+/** Reads the lines as at most three sets and what each combination of them holds. A set named twice is one set. */
 export function vennOf(doc: Doc): { groups: Group[]; sets: string[] } {
   const groups: Group[] = [];
   for (const l of linesOf(doc)) {
@@ -541,7 +541,7 @@ const centres = (n: number): [number, number][] =>
           [R + D / 2, R + D * 0.87],
         ];
 
-/** The middle of a region (the circles it is in and not the others): the point farthest from every edge, and how far that is. */
+/** The point of a region farthest from every circle's edge, and that distance. */
 function regionCentre(idx: number[], all: [number, number][]): { cx: number; cy: number; room: number } {
   const span = 2 * R + D;
   let best = -Infinity;
@@ -563,7 +563,7 @@ function vennLayout(doc: Doc): Diagram {
   const at = centres(sets.length);
   const circles: DShape[] = sets.map((name, i) => {
     const c = shape('e', at[i][0] - R, at[i][1] - R, R * 2, R * 2, '', 1, COLOR_CYCLE[i]);
-    // The region names the set as a line's key writes it, so "R&D" stays one set in "R\&D & Sales".
+    // As a key writes it, so that "R&D" stays one set in "R\&D & Sales".
     c.region = setKey([name]);
     return c;
   });
@@ -573,8 +573,7 @@ function vennLayout(doc: Doc): Diagram {
     const g = groups.find((x) => x.names.length === 1 && x.names[0].toLowerCase() === name.toLowerCase())!;
     return shape('t', at[i][0] - w / 2, below ? at[i][1] + R + 8 : at[i][1] - R - 34, w, 26, asLabel(name), 0, COLOR_CYCLE[i], 3, { k: 'line', at: g.line.at, part: 'key' });
   });
-  // The things of each region, one under another from its middle, each as wide as its words; more than fit in one column
-  // stand in two or three beside each other, the block kept inside its circles and out of the others.
+  // The things in each region, in up to three columns that stay inside their circles.
   const lists: DShape[] = groups.flatMap((g) => {
     const idx = g.names.map((n) => sets.findIndex((x) => x.toLowerCase() === n.toLowerCase()));
     if (idx.includes(-1) || !g.items.length) return [];
@@ -641,7 +640,7 @@ function seatingLayout(doc: Doc): Diagram {
     const name = l.key ?? l.words;
     shapes.push(shape('e', cx - 60, cy - 46, 120, 92, labelOf(name), 1, c, undefined, { k: 'line', at: l.at, part: 'key' }));
     const people = l.key ? l.items.map((p, item) => ({ p, item })).filter(({ p }) => p.words || p.icon) : [];
-    // Round the table, clockwise from the top.
+    // Clockwise from the top.
     people.forEach(({ p, item }, i) => {
       const a = (i / people.length) * 2 * Math.PI - Math.PI / 2;
       shapes.push(shape('o', cx + Math.cos(a) * 118 - 44, cy + Math.sin(a) * 100 - 14, 88, 28, labelOf(p), 0, c, 1, { k: 'line', at: l.at, part: item }));
@@ -650,14 +649,14 @@ function seatingLayout(doc: Doc): Diagram {
   return frame(shapes);
 }
 
-/* ---------- place cards (a seating chart's) ---------- */
+/* ---------- place cards for a seating chart ---------- */
 
-/** A letter sheet, at 96 to the inch. */
+/** A letter sheet at 96 per inch. */
 export const LETTER = { w: 816, h: 1056 };
 /** A place card, 4 by 2.5 inches. */
 export const CARD = { w: 384, h: 240 };
 
-/** Cards laid out on sheets, `cols` × `rows` to a sheet, centred, each with a dashed line round it to cut along. */
+/** Lays cards out on sheets, each with a dashed line to cut along. */
 export function tile(cards: Page[], cols: number, rows: number, sheet = LETTER): Page[] {
   if (!cards.length) return [{ ...sheet, svg: '' }];
   const { w, h } = cards[0];
@@ -683,7 +682,7 @@ export function tile(cards: Page[], cols: number, rows: number, sheet = LETTER):
   return out;
 }
 
-/** One card: the person's name large (their icon above it, if they have one), their table small beneath. */
+/** One card: the person's name with any icon, and their table in small print. */
 function placeCard(name: string, icon: string, table: string): Page {
   const { w, h } = CARD;
   let px = 40;
@@ -696,7 +695,7 @@ function placeCard(name: string, icon: string, table: string): Page {
   return { w, h, svg, alt: table ? `${name}, ${table}` : name };
 }
 
-/** A seating chart's place cards: one for each person at each table, eight to a letter sheet (two across, four down), to print and cut. */
+/** A place card for each person, eight to a letter sheet. */
 export function placeCards(doc: Doc): Page[] {
   const cards = linesOf(doc)
     .filter((l) => l.key)
@@ -724,12 +723,12 @@ function netLayout(doc: Doc): Diagram {
     return { a: at(from, { k: 'node', name: from }), b: at(to, { k: 'node', name: to }), arrow: e.dir === '->' || e.dir === '<-', label: e.label, at: e.at };
   });
   if (!names.length) return frame([]);
-  // Round a circle, starting at the top; a lone pair sits side by side.
+  // In a circle from the top. Two things sit side by side.
   const n = names.length;
   const radius = n < 3 ? 110 : Math.max(120, (n * 150) / (2 * Math.PI));
   const nodes = names.map((name, i) => {
     const a = n < 3 ? Math.PI * i : (i / n) * Math.PI * 2 - Math.PI / 2;
-    // An icon on the thing stands before its name: room for it too, so the name is not wrapped.
+    // Leave room for an icon, so that the name does not wrap.
     const w = Math.max(84, Math.min(170, textWidth(name, 14) + 30 + (labels[i].startsWith(':') ? 24 : 0)));
     return shape('o', Math.cos(a) * radius * 1.35 - w / 2, Math.sin(a) * radius - 20, w, 40, labels[i], 1, 'b', undefined, hits[i]);
   });
@@ -749,17 +748,19 @@ const LAYOUTS: Record<KindId, (doc: Doc, editing?: boolean) => Diagram> = {
   net: netLayout,
 };
 
-/** The document as its kind draws it; `editing`, with what only the editor draws (the band for a new lane). */
+/** Lays out a document. `editing` adds what only the editor draws, such as the band for a new lane. */
 export const layout = (doc: Doc, editing = false): Diagram => shaped(doc, LAYOUTS[kindOf(doc)](doc, editing));
 
-/** Each thing drawn in the shape its line's class gives it ("{.diamond}"), where its kind draws things as boxes. */
+/** Applies the shapes that lines' classes give, where the kind draws boxes. */
 function shaped(doc: Doc, d: Diagram): Diagram {
   if (!shapes(kindOf(doc))) return d;
   const named = (s: DShape) => (s.hit?.k === 'line' && s.k !== 't' && s.k !== 'w' && s.k !== 'v' ? shapeOf(doc, s.hit.at) : undefined);
   return { ...d, shapes: d.shapes.map((s) => ((n) => (n ? { ...s, k: SHAPES[n] } : s))(named(s))) };
 }
 
-/** The regions under a point of the picture: a lane by its plain name, or the sets of a Venn whose circles hold it as a key writes them ("Fast & Cheap", "R\&D & Sales"). */
+/**
+ * The region under a point: a lane's name, or the sets whose circles hold it as a key writes them ("Fast & Cheap").
+ */
 export function regionAt(d: Diagram, x: number, y: number): string | undefined {
   const inside = d.shapes.filter(
     (s) => s.region !== undefined && (s.k === 'e' ? ((x - s.x - s.w / 2) / (s.w / 2)) ** 2 + ((y - s.y - s.h / 2) / (s.h / 2)) ** 2 <= 1 : x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h),
@@ -767,7 +768,7 @@ export function regionAt(d: Diagram, x: number, y: number): string | undefined {
   return inside.length ? inside.map((s) => s.region).join(' & ') : undefined;
 }
 
-/** The swimlane under a point, or the one nearest it above or below: a tap in the margin is in the lane beside it. */
+/** The lane under a point, or the nearest one above or below. */
 export function laneAt(d: Diagram, x: number, y: number): string | undefined {
   const bands = d.shapes.filter((s) => s.region !== undefined);
   const off = (s: DShape) => Math.max(s.y - y, y - s.y - s.h, 0);
@@ -775,13 +776,12 @@ export function laneAt(d: Diagram, x: number, y: number): string | undefined {
 }
 
 /**
- * The diagram's one page, with words for anyone who cannot see it: as big as its kind lays it out. As a
- * thumbnail (`thumb`) a picture more than twice as wide as tall (a family tree of many) is its middle, twice as
- * wide as tall, so what shows can be read rather than a strip of specks.
+ * The diagram's page, with alt text. A thumbnail of a very wide diagram is cropped to its middle, so that it can be
+ * read.
  */
 export function diagramPage(doc: Doc, upTo = Infinity, thumb = false): Page {
   const d = layout(doc);
-  // Presented: the first `upTo` steps, which the layout may group (a lane with its first step); else a shape a step.
+  // `upTo` counts steps when the layout groups shapes into steps, and shapes otherwise.
   const shown = d.steps ? (upTo >= d.steps.length ? Infinity : (d.steps[Math.floor(upTo) - 1] ?? 0)) : upTo;
   const page = { ...shapesPage(d.shapes, d.w, d.h, shown), alt: doc.head.alt || describeDrawing(d.shapes) || t('diagram-empty-diagram') };
   return thumb && d.w > 2 * d.h ? cropPage(page, Math.round((d.w - 2 * d.h) / 2), 0, 2 * d.h, d.h) : page;
@@ -789,7 +789,7 @@ export function diagramPage(doc: Doc, upTo = Infinity, thumb = false): Page {
 
 export const diagramSvg = (doc: Doc): string => '<?xml version="1.0" encoding="UTF-8"?>\n' + pageSvg(diagramPage(doc)) + '\n';
 
-/** The diagram as a drawing Draw opens: scaled to fit its canvas, snapped to its grid, a row a shape. */
+/** The diagram as a Drawing Tool document, scaled to its canvas and snapped to its grid. */
 export function toDrawing(doc: Doc): string {
   const d = layout(doc);
   const k = Math.min(1, W / d.w, H / d.h);

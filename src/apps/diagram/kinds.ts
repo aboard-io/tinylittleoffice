@@ -1,7 +1,5 @@
 /**
- * The eight kinds by name, icon and the words that help: what a kind is called, what one of its things is
- * called (Insert's item), the words a new one is made with and the hint under the
- * bar. Kept apart from model.ts so the model stays free of the strings and the icons.
+ * The eight kinds' names, icons and hints. They are apart from model.ts so that the model has no strings or icons.
  */
 import { Armchair, Blend, Brain, GitCommitHorizontal, Network, Rows3, Share2, TreeDeciduous, type IconNode } from 'lucide';
 import { t } from '../../kit/core/i18n.ts';
@@ -21,7 +19,7 @@ export const kindName = (k: KindId): string =>
     net: t('diagram-network'),
   })[k];
 
-/** One of its things: Insert ▾ offers "Idea", "Person", "Step"… */
+/** What one thing is called, for Insert ▾: "Idea", "Person", "Step"… */
 export const thingName = (k: KindId): string =>
   ({
     mind: t('diagram-idea'),
@@ -34,7 +32,7 @@ export const thingName = (k: KindId): string =>
     net: t('diagram-thing'),
   })[k];
 
-/** The words a new thing is made with, chosen so the first letter typed replaces them; the placeholder of a thing whose words are all gone. `item`: one thing of a list (a guest at a table, a thing in a set). */
+/** The suggested words of a new thing, also its placeholder. `item` is for an item of a list, such as a guest. */
 export const newWords = (k: KindId, item = false): string =>
   item
     ? k === 'seating'
@@ -51,7 +49,7 @@ export const newWords = (k: KindId, item = false): string =>
         net: t('diagram-thing'),
       }[k];
 
-/** What the picture does, said once under the bar. */
+/** The hint under the bar. */
 export const kindHint = (k: KindId): string =>
   ({
     mind: t('diagram-tap-empty-space-for-branch'),
