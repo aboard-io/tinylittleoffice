@@ -19,7 +19,7 @@ test('a web page opens in the Word Processor as its words: headings, lists, tabl
     <table><tr><th>Day</th><th>Where</th></tr><tr><td>Fri</td><td>Albany</td></tr></table></body></html>`;
   await mount('#/v1/sheet/');
   dropFile(new File([page], 'trip notes.html', { type: 'text/html' }));
-  await until(() => location.hash.startsWith('#/v1/write/'));
+  await until(() => location.hash.startsWith('#/b2/write/'));
   const doc = decodeDoc(parseHash(location.hash).payload);
   expect(doc).toContain('# Trip notes');
   expect(doc).toContain('**Friday**');

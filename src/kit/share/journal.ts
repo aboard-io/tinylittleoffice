@@ -11,6 +11,7 @@
  * journal, the seq and the kind: an entry moved to another place or another journal does not open.
  * docs/crypto/journal.md gives the layout; test/crypto-vectors.test.ts holds it.
  */
+import * as box from './box.ts';
 import { fromBase64Url, toBase64Url } from '../core/codec.ts';
 
 export type Kind = 'ops' | 'snapshot';
@@ -28,40 +29,33 @@ export interface Keys {
 }
 
 const NAME = 'tinylittleoffice journal';
-const enc = (s: string) => new TextEncoder().encode(s);
-const subtle = () => globalThis.crypto.subtle;
 /** An entry's padding: its plaintext is a multiple of this many bytes. */
 export const PAD = 256;
 const SECRET = /^[A-Za-z0-9_~-]{43}$/;
 
-const hkdf = async (secret: Uint8Array, info: string): Promise<Uint8Array> => {
-  const base = await subtle().importKey('raw', secret as BufferSource, 'HKDF', false, ['deriveBits']);
-  return new Uint8Array(await subtle().deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: enc(`${NAME} ${info} v1`) }, base, 256));
-};
-const sha = async (bytes: Uint8Array): Promise<Uint8Array> => new Uint8Array(await subtle().digest('SHA-256', bytes as BufferSource));
-const aes = (raw: Uint8Array) => subtle().importKey('raw', raw as BufferSource, 'AES-GCM', false, ['encrypt', 'decrypt']);
+const derive = (secret: Uint8Array, use: 'read' | 'write') => box.hkdfBytes(secret, new Uint8Array(0), `${NAME} ${use} v1`);
 
 /** A new journal's secret: 32 random bytes, as base64url. */
-export const newSecret = (): string => toBase64Url(globalThis.crypto.getRandomValues(new Uint8Array(32)));
+export const newSecret = (): string => toBase64Url(box.random(32));
 
 /** The id a read key names: base64url(SHA-256(the format's name ‖ the key)), 22 characters. */
-const idOf = async (read: Uint8Array): Promise<string> => toBase64Url(await sha(new Uint8Array([...enc(`${NAME} id v1`), ...read]))).slice(0, 22);
+const idOf = async (read: Uint8Array): Promise<string> => toBase64Url(await box.sha256(new Uint8Array([...box.utf8(`${NAME} id v1`), ...read]))).slice(0, 22);
 
 /** The keys a writer's secret gives: the id, the read key (and its text, for a reader's address) and the token. */
 export async function writerKeys(secret: string): Promise<Keys & { token: string; read: string }> {
   if (!SECRET.test(secret)) throw new Error('not a journal secret');
   const bytes = fromBase64Url(secret);
-  const read = await hkdf(bytes, 'read');
-  return { id: await idOf(read), key: await aes(read), token: toBase64Url(await hkdf(bytes, 'write')), read: toBase64Url(read) };
+  const read = await derive(bytes, 'read');
+  return { id: await idOf(read), key: await box.keyOf(read), token: toBase64Url(await derive(bytes, 'write')), read: toBase64Url(read) };
 }
 /** The keys a reader's key gives: the id and the read key, and no token. */
 export async function readerKeys(read: string): Promise<Keys> {
   if (!SECRET.test(read)) throw new Error('not a journal key');
   const bytes = fromBase64Url(read);
-  return { id: await idOf(bytes), key: await aes(bytes) };
+  return { id: await idOf(bytes), key: await box.keyOf(bytes) };
 }
 /** What the server keeps of a token: base64url(SHA-256(the token's text)), compared whole with what a writer sends. */
-export const verifierOf = async (token: string): Promise<string> => toBase64Url(await sha(enc(token)));
+export const verifierOf = async (token: string): Promise<string> => toBase64Url(await box.sha256(box.utf8(token)));
 
 /** A journal's address: the service, its id, and after "#" the secret (`w`, a writer's) or the read key (`r`, a reader's). */
 export const journalAddress = (service: string, id: string, part: { secret: string } | { read: string }): string => `${service}j/${id}#${'secret' in part ? `w${part.secret}` : `r${part.read}`}`;
@@ -84,33 +78,22 @@ export async function readerAddressOf(address: string): Promise<string | null> {
   return keys.id === m[2] ? journalAddress(m[1], keys.id, { read: keys.read }) : null;
 }
 
-const aad = (id: string, seq: number, kind: Kind) => enc(`${NAME} v1\n${id}\n${seq}\n${kind}`);
+const aad = (id: string, seq: number, kind: Kind) => box.utf8(`${NAME} v1\n${id}\n${seq}\n${kind}`);
 
 /** An entry's content sealed for its place: the JSON's bytes after their length, padded to PAD, under a fresh IV. */
-export function sealEntry(keys: Keys, seq: number, kind: Kind, content: unknown): Promise<Entry> {
-  return sealEntryAt(keys, seq, kind, content, globalThis.crypto.getRandomValues(new Uint8Array(12)));
-}
-/**
- * For the test vectors alone (test/crypto-vectors.test.ts, docs/crypto/journal.md): sealEntry() with the IV given
- * rather than drawn. An IV used twice under one key gives the key away; nothing in the site calls this, and a test
- * holds it to that.
- * @internal
- */
-export async function sealEntryAt(keys: Keys, seq: number, kind: Kind, content: unknown, iv: Uint8Array): Promise<Entry> {
-  if (iv.length !== 12) throw new Error('an IV is 12 bytes');
-  const json = enc(JSON.stringify(content));
+export async function sealEntry(keys: Keys, seq: number, kind: Kind, content: unknown): Promise<Entry> {
+  const json = box.utf8(JSON.stringify(content));
   const plain = new Uint8Array(Math.ceil((json.length + 4) / PAD) * PAD);
   new DataView(plain.buffer).setUint32(0, json.length);
   plain.set(json, 4);
-  const c = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv: iv as BufferSource, additionalData: aad(keys.id, seq, kind) }, keys.key, plain));
+  const { iv, c } = await box.seal(keys.key, plain, aad(keys.id, seq, kind));
   return { seq, kind, iv: toBase64Url(iv), c: toBase64Url(c) };
 }
 /** An entry opened at its place, or null for one that is not this journal's, not at this place, or not whole. */
 export async function openEntry<T = unknown>(keys: Keys, entry: Entry): Promise<T | null> {
   try {
-    const plain = new Uint8Array(
-      await subtle().decrypt({ name: 'AES-GCM', iv: fromBase64Url(entry.iv) as BufferSource, additionalData: aad(keys.id, entry.seq, entry.kind) }, keys.key, fromBase64Url(entry.c) as BufferSource),
-    );
+    const plain = await box.open(keys.key, { iv: fromBase64Url(entry.iv), c: fromBase64Url(entry.c) }, aad(keys.id, entry.seq, entry.kind));
+    if (!plain) return null;
     const n = new DataView(plain.buffer).getUint32(0);
     return JSON.parse(new TextDecoder().decode(plain.subarray(4, 4 + n))) as T;
   } catch {

@@ -348,6 +348,8 @@ async function act(s: Step, r: Real): Promise<string> {
         ? describeEl(hit)
         : `nothing at ${Math.round(x)},${Math.round(y)} (the column ${Math.round(box.left)},${Math.round(box.top)}–${Math.round(box.right)},${Math.round(box.bottom)}; the window ${innerWidth}×${innerHeight}, the visible ${r.vv?.height ?? innerHeight})`;
       await tapAt(x, y);
+      // The trip's map adds a stop once a second tap can no longer come (trip/editor.ts DOUBLE): quicker than a person opens anything over it.
+      if (hit?.closest('.trip-map')) await new Promise((r) => setTimeout(r, 350));
       return `on ${on}`;
     }
     case 'scroll': {

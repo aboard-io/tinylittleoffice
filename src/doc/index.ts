@@ -37,7 +37,9 @@ export { keptDoc, MAX_DEPTH } from './json.ts';
 export {
   apply,
   applyAll,
+  atEnd,
   checkOp,
+  cutsPair,
   depthOf,
   family,
   invert,

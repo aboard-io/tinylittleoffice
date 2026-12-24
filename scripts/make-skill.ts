@@ -22,6 +22,7 @@
  *   {{exports:<app>}}       the app's own files, beyond the ones every app makes
  *   {{functions}}           the sheet's functions
  *   {{commands}}            the keys each app answers, from the command registry (scripts/commands.ts)
+ *   {{tools}}               the tools `tinyoffice mcp` serves, by name, from their declarations (src/doc-commands.ts)
  *   {{embed}}               a document inside a document: two slides cut from the deck's lesson, the second an animation, as a plain link
  */
 import { readFileSync } from 'node:fs';
@@ -29,6 +30,8 @@ import { fileURLToPath } from 'node:url';
 import type { Template } from '../src/kit/core/app.ts';
 import { apps, appOf } from '../src/kit/core/apps.ts';
 import { FUNCTIONS, hasClass, parse, write, type Doc } from '../src/doc/index.ts';
+import { labelOf } from '../src/kit/core/commands.ts';
+import { DOC_COMMANDS } from '../src/doc-commands.ts';
 import { plainLink, readPlain } from '../src/kit/core/plain.ts';
 import { skillCommands } from './commands.ts';
 import { cut, examplesOf, type Example } from './shapes.ts';
@@ -82,6 +85,7 @@ function fill(text: string, all: Templates): string {
     .replace('{{apps}}', table)
     .replace('{{functions}}', FUNCTIONS.map(([name]) => `\`${name}\``).join(', '))
     .replace('{{commands}}', () => skillCommands())
+    .replace('{{tools}}', () => DOC_COMMANDS.map((c) => `\`${c.id.replaceAll('.', '_')}\` (${labelOf(c).toLowerCase()})`).join(', '))
     .replace('{{embed}}', () => embedLink(all))
     .replace(/\{\{tpl:([a-z]+):([a-z0-9-]+)\}\}/g, (_, id: string, tpl: string) => example(all, id, tpl))
     .replace(
@@ -226,7 +230,7 @@ export async function makeShort(skill: string, examples?: Map<string, Example[]>
     '',
     intro,
     '',
-    'The document is TLO (Markdown with a few additions), percent-encoded after `#doc=`; the site and the API’s `link` write it packed, `#/v2/<app>/<payload>`; both open:',
+    'The document is TLO (Markdown with a few additions), percent-encoded after `#doc=`; the site and the API’s `link` write it packed, `#/b2/<app>/<payload>`; both open:',
     '',
     '```',
     `${SITE}<app>/#doc=<percent-encoded TLO>`,
@@ -238,7 +242,7 @@ export async function makeShort(skill: string, examples?: Map<string, Example[]>
         ', ',
       )}. \`&title=\` names it, \`&by=\` says who made it, and \`&lang=\` (\`es\`, \`zh-hant\`…) picks the page's language. Write in the reader's language, right to left too. Emoji go in as characters; \`:name:\` is a Lucide icon, and first in a slide's headline the slide's icon; \`code\` is monospace. Keep a link under 2,000 characters and to the shapes shown: a hand-written link is checked by nothing.`,
     '',
-    `With a runtime: \`${API_LINE}\` in a browser, Deno or Bun; \`npx tinylittleoffice\` in Node, where \`skill --into ~/.claude/skills\` installs this guide for Claude Code. To learn a shape by example:`,
+    `With a runtime: \`${API_LINE}\` in a browser, Deno or Bun; \`npx tinylittleoffice\` in Node, where \`skill --into ~/.claude/skills\` installs this guide for Claude Code. \`npx -y tinylittleoffice mcp\` is an MCP server. To learn a shape by example:`,
     '',
     '- `npx tinylittleoffice shapes <app>`: what the app reads, a line a shape',
     '- `npx tinylittleoffice example <app> [shape]`: the smallest document that shows it, its JSON, lint and measures',

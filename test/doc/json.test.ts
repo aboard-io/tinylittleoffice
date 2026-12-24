@@ -58,6 +58,11 @@ test('a document that does not fit the schema throws, naming where', () => {
   expect(bad({ head: {}, blocks: [{ k: 'h', level: 7, runs: [] }] })).toThrow(/blocks\[0\]\.level/);
   expect(bad({ head: {}, blocks: [{ k: 'shape', runs: [] }] })).toThrow(/blocks\[0\]\.k/);
   expect(bad({ head: { title: 3 }, blocks: [] })).toThrow(/head\.title/);
+  expect(bad({ head: {}, blocks: [{}] })).toThrow(/blocks\[0\]\.k is missing, not one of "h", "p"/);
+  // A name every object has from its prototype is a field like any other: kept where any is, refused where none is.
+  expect(fromJson('{"head":{"constructor":"x"},"blocks":[]}')).toBe('---\nconstructor: x\n---\n');
+  expect(bad({ head: {}, blocks: [], constructor: 1 })).toThrow(/constructor is not a field of a document/);
+  expect(() => fromJson('{"head":{"__proto__":"x"},"blocks":[]}')).toThrow(/__proto__ is not a field/);
   expect(bad({ head: {}, blocks: [{ k: 'hr', colour: 'red' }] })).toThrow(/blocks\[0\]\.colour/);
   expect(bad({ head: {}, blocks: [{ k: 'table', cols: [{ name: 'A', type: 'colour' }], rows: [] }] })).toThrow(/blocks\[0\]\.cols\[0\]\.type/);
   expect(() => fromJson('{ not json')).toThrow(/JSON/);

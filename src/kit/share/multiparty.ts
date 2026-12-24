@@ -14,6 +14,7 @@
  * `by`, the writer's own word; the journal is the document's history, each entry a version (`versions`, `textAt`).
  */
 import { applyAll, cross, keptDoc, parse, write, type Doc, type Op } from '../../doc/index.ts';
+import { random } from './box.ts';
 import { Journal, journalAddress, newSecret, openEntry, parseAddress, writerKeys, type Entry, type Kind } from './journal.ts';
 
 /** An ops entry's content: who, when, which client (a writer knows its own entries as they come back) and the kernel's ops. */
@@ -52,7 +53,7 @@ export interface Shared {
   close(): void;
 }
 
-const clientId = () => Array.from(globalThis.crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
+const clientId = () => Array.from(random(6), (b) => b.toString(16).padStart(2, '0')).join('');
 /** The document with `ops` applied, as every replica takes an entry: null where they do not apply, or leave what the text would not keep. */
 const applied = (doc: Doc, ops: Op[]): Doc | null => {
   try {

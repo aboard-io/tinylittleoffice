@@ -30,7 +30,7 @@
  */
 import fc from 'fast-check';
 import { balanceNote, normalRuns, write, writeInline, type Attrs, type Block, type Column, type ColType, type Dir, type Doc, type Run } from '../../src/doc/index.ts';
-import { apply as applyOp, runLength, type Op } from '../../src/doc/ops.ts';
+import { apply as applyOp, cutsPair, runLength, type Op } from '../../src/doc/ops.ts';
 
 /* ---------- the grammar ---------- */
 
@@ -450,6 +450,8 @@ export function arbitraryOp(doc: Doc): fc.Arbitrary<Op> {
   const n = doc.blocks.length;
   const texts = doc.blocks.flatMap((b, i) => ('runs' in b ? [i] : []));
   const tables = doc.blocks.flatMap((b, i) => (b.k === 'table' ? [i] : []));
+  /** The position, or the one before it when it cuts an emoji in two. */
+  const whole = (at: number, i: number) => (cutsPair((doc.blocks[at] as Extract<Block, { runs: Run[] }>).runs, i) ? i - 1 : i);
   const ops: fc.Arbitrary<Op>[] = [
     fc.record({ key: pick(['title', 'lock', 'chart', 'new']), value: fc.option(pick(['x', 'A1:B2', 'bar']), { nil: undefined }) }).map(({ key, value }): Op => ({ op: 'head', key, value })),
     fc
@@ -467,7 +469,9 @@ export function arbitraryOp(doc: Doc): fc.Arbitrary<Op> {
         return fc
           .integer({ min: 0, max: len })
           .chain((from) =>
-            fc.record({ to: fc.integer({ min: from, max: len }), runs: fc.array(arbitraryRun(), { maxLength: 2 }) }).map(({ to, runs }): Op => ({ op: 'text', at, from, to, runs: normalRuns(runs) })),
+            fc
+              .record({ to: fc.integer({ min: from, max: len }), runs: fc.array(arbitraryRun(), { maxLength: 2 }) })
+              .map(({ to, runs }): Op => ({ op: 'text', at, from: whole(at, from), to: whole(at, to), runs: normalRuns(runs) })),
           );
       }),
     );

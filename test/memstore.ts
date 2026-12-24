@@ -1,5 +1,5 @@
 // The shortener's rows and the journal's in Maps: what D1 and SQLite do, for the tests.
-import { dayOf } from '../backends/tinier/brake.ts';
+import { DAILY, dayOf } from '../backends/tinier/brake.ts';
 import type { Card } from '../backends/cards/cards.ts';
 import type { Entry, Journal, Store as JournalStore } from '../backends/journal/journal.ts';
 import type { Link, Store } from '../backends/tinier/tinier.ts';
@@ -21,8 +21,9 @@ export class MemStore implements Store {
     this.rows.delete(id);
   }
   async count(h: string, day: number) {
-    const n = (this.brakes.get(h)?.n ?? 0) + 1;
-    this.brakes.set(h, { n, day });
+    const had = this.brakes.get(h);
+    const n = Math.min((had?.n ?? 0) + 1, DAILY + 1);
+    this.brakes.set(h, { n, day: had?.day ?? day });
     return n;
   }
   async card(id: string) {
@@ -46,17 +47,17 @@ export class MemStore implements Store {
   }
 }
 
-/** The journal's rows in Maps (backends/journal/journal.ts Store): what SQLite does, for the tests. */
-export class JournalMemStore implements JournalStore {
+/** The journal's rows in Maps (backends/journal/journal.ts Store), beside the shortener's: what SQLite does, for the tests. */
+export class JournalMemStore extends MemStore implements JournalStore {
   journals = new Map<string, Journal>();
   entries = new Map<string, Entry[]>();
-  brakes = new Map<string, { n: number; day: number }>();
   async journal(id: string) {
-    return this.journals.get(id) ?? null;
+    const j = this.journals.get(id);
+    return j ? { ...j } : null;
   }
   async make(j: Journal, first: Entry) {
     if (this.journals.has(j.id)) return false;
-    this.journals.set(j.id, { ...j });
+    this.journals.set(j.id, { ...j, last: 1, snapshot: 1, bytes: first.c.length });
     this.entries.set(j.id, [first]);
     return true;
   }
@@ -74,14 +75,8 @@ export class JournalMemStore implements JournalStore {
     const j = this.journals.get(id);
     if (j) j.exp = exp;
   }
-  async count(h: string, day: number) {
-    const n = (this.brakes.get(h)?.n ?? 0) + 1;
-    this.brakes.set(h, { n, day });
-    return n;
-  }
   async sweep(now: number) {
-    const today = dayOf(now);
+    await super.sweep(now);
     for (const [id, j] of this.journals) if (j.exp < now) (this.journals.delete(id), this.entries.delete(id));
-    for (const [h, b] of this.brakes) if (b.day !== today && b.day !== today - 1) this.brakes.delete(h);
   }
 }

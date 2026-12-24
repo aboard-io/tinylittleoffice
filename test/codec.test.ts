@@ -35,8 +35,8 @@ test('garbage decodes to empty', () => {
 });
 
 test('budget', () => {
-  const b = budgetFor('https://example.com/#/v2/text/');
-  expect(b.available).toBe(URL_LIMIT - 'https://example.com/#/v2/text/'.length);
+  const b = budgetFor('https://example.com/#/b2/text/');
+  expect(b.available).toBe(URL_LIMIT - 'https://example.com/#/b2/text/'.length);
 });
 
 test("the dictionary shortens everyday documents; plain deflate still reads, and so do v1's", () => {

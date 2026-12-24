@@ -25,7 +25,7 @@ afterEach(() => page.viewport(414, 896));
 
 type Editor = DocElement<unknown>;
 async function opened(id: string, doc = ''): Promise<{ editor: Editor; bar: HTMLElement }> {
-  const shell = await mount(`#/v2/${id}${doc && `/${encodeDoc(doc)}`}`);
+  const shell = await mount(`#/b2/${id}${doc && `/${encodeDoc(doc)}`}`);
   // The Animator's bar in Draw mode belongs to the drawing editor inside it.
   await until(() => !!shell.querySelector('.to-editor to-bar .cmd-kit-redo'), `${id} never drew its bar`);
   const bar = shell.querySelector<HTMLElement>('.to-editor to-bar')!;

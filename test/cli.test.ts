@@ -13,7 +13,7 @@ test('a link from a file, and the file back from the link', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tlo-'));
   writeFileSync(join(dir, 'chores.tlo'), '---\ntitle: Chores\napp: outline\n---\n- [ ] Sweep\n- [x] Shop\n');
   const url = run(['link', join(dir, 'chores.tlo')]).trim();
-  expect(url).toMatch(/^https:\/\/tinylittleoffice\.com\/outline\/#\/v2\/outline\/[wv]/);
+  expect(url).toMatch(/^https:\/\/tinylittleoffice\.com\/outline\/#\/b2\/outline\/[wv]/);
   expect(run(['read', url])).toBe('---\ntitle: Chores\n---\n- [ ] Sweep\n- [x] Shop\n');
   const out = join(dir, 'back.tlo');
   expect(run(['file', url, '--out', out]).trim()).toBe(out);
@@ -130,7 +130,7 @@ test('link --seal prints the link and, on a second line, the password the app ma
   const { parseHash } = await import('../src/kit/core/route.ts');
   const [url, password, ...more] = run(['link', 'write', '--seal', '--title', 'Pay'], 'Salaries are up.\n').trimEnd().split('\n');
   expect(more).toEqual([]);
-  expect(url).toMatch(/^https:\/\/tinylittleoffice\.com\/write\/#\/v2\/write\/e/);
+  expect(url).toMatch(/^https:\/\/tinylittleoffice\.com\/write\/#\/b2\/write\/e/);
   expect(password).toMatch(/^[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}$/);
   const opened = await unseal(password, parseHash(new URL(url).hash).payload);
   expect(unpackDoc(opened!.flag, opened!.bytes)).toBe('---\ntitle: Pay\n---\nSalaries are up.\n');
@@ -223,4 +223,12 @@ test('skill prints SKILL.md; --into writes the folder, refuses a second time, an
   for (const cmd of ['shapes', 'example', 'try', 'skill']) expect(help).toContain(`tinyoffice ${cmd} `);
   expect(help.indexOf('tinyoffice skill ')).toBeGreaterThan(help.indexOf('tinyoffice try '));
   expect(help).toContain('npx tinylittleoffice skill --into ~/.claude/skills');
+});
+
+test('edit applies a list of operations and prints the new link; one that cannot be done says which and why, and prints none', () => {
+  const url = run(['link', 'sheet', '--title', 'Costs'], 'Item | Cost\n--- | ---\nRent | 1200\n').trim();
+  const next = run(['edit', url], '[{"op":"cells","at":0,"r":0,"c":1,"values":[["1300"]]}]').trim();
+  expect(run(['read', next])).toBe('---\ntitle: Costs\n---\nItem | Cost\n--- | ---\nRent | 1300\n');
+  const bad = spawnSync(process.execPath, [CLI, 'edit', url], { input: '[{"op":"cells","at":4,"r":0,"c":1,"values":[["1300"]]}]', encoding: 'utf8' });
+  expect([bad.status, bad.stdout, bad.stderr]).toStrictEqual([2, '', 'tinyoffice: input.ops[0], cells: no table at 4. None of the ops was done\n']);
 });

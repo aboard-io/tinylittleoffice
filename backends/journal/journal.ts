@@ -21,8 +21,8 @@
  *
  * This file is the whole of it apart from what every service shares (tinier/brake.ts) and where the rows live (a
  * Store): SqlStore keeps them in SQLite by the statements of SCHEMA, on Cloudflare in a Durable Object's own database
- * and on one machine in the process's file (cloudflare/journal/worker.ts, node/server.ts); the tests give it Maps and
- * node's SQLite. docs/crypto/journal.md says what an entry is, byte by byte.
+ * and on one machine in the process's file (cloudflare/journal/worker.ts, node/server.ts), postgres/ in Postgres; the
+ * tests give it Maps. docs/crypto/journal.md says what an entry is, byte by byte.
  */
 import { bodyText, braked, json, SITE, sitesOf, type Counter } from '../tinier/brake.ts';
 import type { SQL } from '../tinier/d1.ts';
@@ -48,7 +48,7 @@ export interface Store extends Counter {
   journal(id: string): Promise<Journal | null>;
   /** A new journal with its first entry; false when the id is taken. */
   make(journal: Journal, first: Entry): Promise<boolean>;
-  /** `entry` appended if its seq is the next, the row brought up to it and kept until `exp`; false when it is not the next. */
+  /** `entry` appended if its seq is the next, the row brought up to it and kept until `exp`, both or neither; false when it is not the next. */
   append(id: string, entry: Entry, exp: number): Promise<boolean>;
   /** The entries from `from` on, in order. */
   read(id: string, from: number): Promise<Entry[]>;
@@ -69,7 +69,7 @@ export function waiters(): Wake {
     wait: (id, ms) =>
       new Promise((done) => {
         const set = held.get(id) ?? held.set(id, new Set()).get(id)!;
-        const timer = setTimeout(() => (set.delete(go), done()), ms);
+        const timer = setTimeout(() => (set.delete(go), set.size || held.delete(id), done()), ms);
         const go = () => (clearTimeout(timer), done());
         set.add(go);
       }),
@@ -208,7 +208,11 @@ async function answer(req: Request, url: URL, store: Store, key: string, now: nu
       const n = Number(after);
       if (!whole(n)) return said('Bad request', site, 400);
       start = n + 1;
-      if (url.searchParams.get('wait') === '1' && journal.last <= n) await wake.wait(id, WAIT_MS);
+      if (url.searchParams.get('wait') === '1' && journal.last <= n) {
+        // Waiting first, then looking again: an entry that landed as the journal was being read is seen here, a later one wakes this.
+        const woken = wake.wait(id, WAIT_MS);
+        if (((await store.journal(id))?.last ?? 0) <= n) await woken;
+      }
     } else if (from !== null) {
       const n = Number(from);
       if (!whole(n) || n < 1) return said('Bad request', site, 400);
@@ -223,7 +227,7 @@ async function answer(req: Request, url: URL, store: Store, key: string, now: nu
   return gone(site);
 }
 
-/** The rows in SQL by SCHEMA's statements (D1's few calls, which node's SQLite and a Durable Object's run too); the brake's counts are the `counter`'s (D1's brakes table on Cloudflare). */
+/** The rows in SQLite by SCHEMA's statements (D1's few calls, which `sqliteAs` gives node's and a Durable Object's); the brake's counts are the `counter`'s (D1's brakes table on Cloudflare). */
 export class SqlStore implements Store {
   private db: SQL;
   private counter: Counter;
@@ -237,21 +241,23 @@ export class SqlStore implements Store {
   async journal(id: string) {
     return (await this.db.prepare('SELECT id, verifier, exp, last, snapshot, bytes FROM journals WHERE id = ?').bind(id).first<Journal>()) ?? null;
   }
+  // A journal's row and its entry are written in one transaction, each on the same condition (the id free, the seq the
+  // next), so both are or neither is; the entry first, while the row still says so.
   async make(j: Journal, first: Entry) {
-    const r = await this.db.prepare('INSERT OR IGNORE INTO journals (id, verifier, exp, last, snapshot, bytes) VALUES (?, ?, ?, 1, 1, ?)').bind(j.id, j.verifier, j.exp, first.c.length).run();
-    if (r.meta.changes !== 1) return false;
-    await this.db.prepare('INSERT INTO entries (id, seq, kind, iv, c) VALUES (?, 1, ?, ?, ?)').bind(j.id, first.kind, first.iv, first.c).run();
-    return true;
+    const [, row] = await this.db.batch([
+      this.db.prepare('INSERT INTO entries (id, seq, kind, iv, c) SELECT ?, 1, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM journals WHERE id = ?)').bind(j.id, first.kind, first.iv, first.c, j.id),
+      this.db.prepare('INSERT OR IGNORE INTO journals (id, verifier, exp, last, snapshot, bytes) VALUES (?, ?, ?, 1, 1, ?)').bind(j.id, j.verifier, j.exp, first.c.length),
+    ]);
+    return row.meta.changes === 1;
   }
   async append(id: string, e: Entry, exp: number) {
-    // The row is moved to the seq first, and only from the one before it: the one statement that decides the order.
-    const r = await this.db
-      .prepare('UPDATE journals SET last = ?, snapshot = CASE WHEN ? = ? THEN ? ELSE snapshot END, bytes = bytes + ?, exp = ? WHERE id = ? AND last = ?')
-      .bind(e.seq, e.kind, 'snapshot', e.seq, e.c.length, exp, id, e.seq - 1)
-      .run();
-    if (r.meta.changes !== 1) return false;
-    await this.db.prepare('INSERT INTO entries (id, seq, kind, iv, c) VALUES (?, ?, ?, ?, ?)').bind(id, e.seq, e.kind, e.iv, e.c).run();
-    return true;
+    const [, row] = await this.db.batch([
+      this.db.prepare('INSERT INTO entries (id, seq, kind, iv, c) SELECT id, ?, ?, ?, ? FROM journals WHERE id = ? AND last = ?').bind(e.seq, e.kind, e.iv, e.c, id, e.seq - 1),
+      this.db
+        .prepare("UPDATE journals SET last = ?, snapshot = CASE WHEN ? = 'snapshot' THEN ? ELSE snapshot END, bytes = bytes + ?, exp = ? WHERE id = ? AND last = ?")
+        .bind(e.seq, e.kind, e.seq, e.c.length, exp, id, e.seq - 1),
+    ]);
+    return row.meta.changes === 1;
   }
   async read(id: string, from: number) {
     return (await this.db.prepare('SELECT seq, kind, iv, c FROM entries WHERE id = ? AND seq >= ? ORDER BY seq').bind(id, from).all<Entry>()).results;
@@ -260,7 +266,6 @@ export class SqlStore implements Store {
     await this.db.prepare('UPDATE journals SET exp = ? WHERE id = ?').bind(exp, id).run();
   }
   async sweep(now: number) {
-    await this.db.prepare('DELETE FROM entries WHERE id IN (SELECT id FROM journals WHERE exp < ?)').bind(now).run();
-    await this.db.prepare('DELETE FROM journals WHERE exp < ?').bind(now).run();
+    await this.db.batch([this.db.prepare('DELETE FROM entries WHERE id IN (SELECT id FROM journals WHERE exp < ?)').bind(now), this.db.prepare('DELETE FROM journals WHERE exp < ?').bind(now)]);
   }
 }

@@ -196,3 +196,15 @@ test('in the Outliner and the Presentation Builder Select All is still the box f
     await until(() => host.rows.range !== null);
   }
 });
+
+test('Backspace after an emoji takes all of it', async () => {
+  for (const emoji of ['🚀', '👍🏽', '👩‍👩‍👧', '🇫🇷']) {
+    const { el } = await write(`Go${emoji}\n`);
+    el.text.tx.focus();
+    el.text.sel = caret(0, 2 + emoji.length);
+    await el.text.updateComplete;
+    await frame();
+    await userEvent.keyboard('{Backspace}');
+    await until(() => el.value === 'Go\n', emoji);
+  }
+});

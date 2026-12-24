@@ -479,6 +479,42 @@ test('a place by name: the search asks only when tapped, a result is a stop with
   expect(last()).toContain('\nÓbidos | 39.3606 | -9.1571 |\n');
 });
 
+test('a search for a place that never reached the service says it did not work, not that there is no such place', async () => {
+  window.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
+  const { el } = await editor();
+  await pick(el, el.querySelector<HTMLButtonElement>('to-insert > button')!, 'A place by name');
+  const dialog = el.querySelector<HTMLDialogElement>('to-dialog.trip-find dialog')!;
+  const said = () => dialog.querySelector('[role=status]')?.textContent;
+  const search = async () => {
+    const q = dialog.querySelector<HTMLInputElement>('input[type=search]')!;
+    q.value = 'Obidos';
+    q.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle(el);
+    dialog.querySelector<HTMLFormElement>('form')!.requestSubmit();
+  };
+  await search();
+  await until(() => said() === 'The search didn’t work. Try again.');
+  window.fetch = (async () => new Response('[]', { headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
+  await search();
+  await until(() => said() === 'Nothing found.');
+});
+
+test('Present shows the map and the stop alone: the row of things to do to a chosen stop is put away', async () => {
+  const { el } = await editor();
+  await mapReady(el);
+  el.querySelector<HTMLButtonElement>('.trip-n')!.click();
+  await settle(el);
+  const row = () => [...el.querySelectorAll<HTMLElement>('button[aria-label="Move up"]')].some((b) => b.checkVisibility());
+  await until(row);
+  bar(el, 'Present').click();
+  await until(() => !!el.querySelector('.trip-present'));
+  await settle(el);
+  expect(row()).toBe(false);
+  el.querySelector<HTMLButtonElement>('.trip-present button[aria-label="Stop presenting"]')!.click();
+  await settle(el);
+  expect(el.querySelector('.trip-present')).toBeNull();
+});
+
 test('words that say where are made the table as they arrive; one undo takes them back', async () => {
   const { el, last } = await editor('38.7223, -9.1393, Lisbon | Pastel de nata first\n\n- Porto (41.1579, -8.6291)\n');
   expect(last()).toBe('Place | Lat:number | Lon:number | Note\n--- | --- | --- | ---\nLisbon | 38.7223 | -9.1393 | Pastel de nata first\nPorto | 41.1579 | -8.6291 |\n');

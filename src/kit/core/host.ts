@@ -56,7 +56,7 @@ export const siteHost = (site: () => string): Host => ({
   link: (lang, body, opts = {}) => (opts.display && lang !== LOCKED_LANG ? site() + routeHash(lang, encodeDoc(body), '', true, null, opts.lang ?? null) : placedLink(lang, body, encodeDoc, site())),
   read(words) {
     const s = words.trim();
-    if (!/^https?:\/\/\S+#\/v\d+\//.test(s)) return null;
+    if (!/^https?:\/\/\S+#\/[vb]\d+\//.test(s)) return null;
     const { app, payload } = parseHash(s.slice(s.indexOf('#')));
     if (!app || !lookup.appOf(app)) return null;
     // A link locked with a password goes in as itself (kit/share/locked.ts).

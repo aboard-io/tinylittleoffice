@@ -107,8 +107,8 @@ test('opened by a short link: its lifetime shown; an edit leaves the address the
     text.tx.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: ch, bubbles: true, cancelable: true }));
     await text.updateComplete;
   }
-  await until(() => /^#\/v2\/write\/[A-Za-z0-9+]+$/.test(link()), 'the link never followed the edit');
+  await until(() => /^#\/b2\/write\/[A-Za-z0-9+]+$/.test(link()), 'the link never followed the edit');
   await shell.updateComplete;
-  expect(location.hash).toMatch(/^#\/v2\/write\/[A-Za-z0-9+]+$/);
+  expect(location.hash).toMatch(/^#\/b2\/write\/[A-Za-z0-9+]+$/);
   expect(location.hash).not.toMatch(/[?&][kos]=/);
 });

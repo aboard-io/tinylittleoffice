@@ -11,6 +11,7 @@
 import {
   apply,
   applyAll,
+  cutsPair,
   hasClass,
   isAtomic,
   isText as holdsRuns,
@@ -75,7 +76,9 @@ export const blockLength = (b: Block | undefined): number => (b && isText(b) ? r
 /** A position held within the blocks: the block exists and the offset is within its words. */
 export function clampPos(blocks: Block[], p: Pos): Pos {
   const block = Math.max(0, Math.min(p.block, blocks.length - 1));
-  return { block, offset: Math.max(0, Math.min(p.offset, blockLength(blocks[block]))) };
+  const b = blocks[block];
+  const offset = Math.max(0, Math.min(p.offset, blockLength(b)));
+  return { block, offset: isText(b) && cutsPair(b.runs, offset) ? offset - 1 : offset };
 }
 /** A selection held within the blocks, and never resting on a card (another document, a table, a rule). */
 export const clampSel = (blocks: Block[], s: Sel): Sel => ({ anchor: skipCard(blocks, s.anchor), focus: skipCard(blocks, s.focus) });
@@ -269,14 +272,14 @@ export function insertBlocks(blocks: Block[], sel: Sel, put: Block[]): Edit {
   return { ops: [{ op: 'splice', at: a.block, n: b.block - a.block + 1, blocks: out }], sel: caret(at, runLength(tail.runs) - runLength(right)) };
 }
 
-/** A block of another kind in place of a list item that has no words: a level out, or a paragraph. */
-const unlist = (b: Extract<Block, { k: 'li' }>): Block => (b.depth > 0 ? { ...b, depth: b.depth - 1 } : { k: 'p', runs: b.runs, ...(b.a ? { a: b.a } : {}) });
+/** A block of another kind in place of a list item or a quote that has no words: a level out, or a paragraph. */
+const unlist = (b: Extract<Block, { k: 'li' | 'quote' }>): Block => (b.k === 'li' && b.depth > 0 ? { ...b, depth: b.depth - 1 } : { k: 'p', runs: b.runs, ...(b.a ? { a: b.a } : {}) });
 
-/** Enter: the block split at the caret (a selection goes first). An empty list item comes out of its list instead; at the start of a block's words a paragraph opens above it. */
+/** Enter: the block split at the caret (a selection goes first). An empty list item comes out of its list, and an empty quote out of the quote, instead; at the start of a block's words a paragraph opens above it. */
 export function splitAt(blocks: Block[], sel: Sel): Edit {
   const [a, b] = ordered(sel);
   const cur = collapsed(sel) ? text(blocks[a.block]) : baseOf(blocks, a, b);
-  if (collapsed(sel) && cur.k === 'li' && !cur.runs.length) return { ops: [{ op: 'splice', at: a.block, n: 1, blocks: [unlist(cur)] }], sel };
+  if (collapsed(sel) && (cur.k === 'li' || cur.k === 'quote') && !cur.runs.length) return { ops: [{ op: 'splice', at: a.block, n: 1, blocks: [unlist(cur)] }], sel };
   // At the start of words that are not an item, an empty paragraph goes in above and the block stays as it is: a heading pushed down stays a heading, and nothing empty is left styled as one.
   if (collapsed(sel) && a.offset === 0 && cur.k !== 'li' && cur.runs.length) return { ops: [{ op: 'splice', at: a.block, n: 0, blocks: [{ k: 'p', runs: [] }] }], sel: caret(a.block + 1, 0) };
   const end = blocks[b.block];
@@ -290,6 +293,27 @@ export function splitAt(blocks: Block[], sel: Sel): Edit {
   return { ops: [{ op: 'splice', at: a.block, n: b.block - a.block + 1, blocks: two }], sel: caret(a.block + 1, 0) };
 }
 
+/** Text with "�" for each half of a character, which no link can hold. */
+export const wellFormed = (s: string): string => s.replace(/\p{Cs}/gu, '�');
+
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/** A block's characters, an atomic run as one. */
+const charsIn = (runs: Run[]) => runs.map((r) => (isAtomic(r) ? '\ufffc' : r.t)).join('');
+
+/** Where the character before an offset starts. An emoji goes whole; elsewhere an accent goes before its letter, as browsers have it. */
+function charStart(runs: Run[], offset: number): number {
+  const chars = charsIn(runs).slice(0, offset);
+  const word = chars.slice(Math.max(chars.lastIndexOf(' '), chars.lastIndexOf('\n')) + 1);
+  const last = [...GRAPHEMES.segment(word)].at(-1)?.segment ?? '';
+  if (/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(last)) return offset - last.length;
+  return offset - ([...chars.slice(-2)].at(-1)?.length ?? 0);
+}
+/** Where the character after an offset ends, accents and all. */
+function charEnd(runs: Run[], offset: number): number {
+  const [next] = GRAPHEMES.segment(charsIn(runs).slice(offset, offset + 64));
+  return offset + (next?.segment.length ?? 0);
+}
+
 /**
  * Backspace with the caret together: one character or one atomic run; at a
  * block's start a list item comes out of its list, a card before it is
@@ -300,7 +324,10 @@ export function backspace(blocks: Block[], sel: Sel, shape: Shape): Edit | 'exit
   if (!collapsed(sel)) return deleteSel(blocks, sel);
   const { block, offset } = sel.anchor;
   const cur = text(blocks[block]);
-  if (offset > 0) return { ops: [{ op: 'text', at: block, from: offset - 1, to: offset, runs: [] }], sel: caret(block, offset - 1) };
+  if (offset > 0) {
+    const from = charStart(cur.runs, offset);
+    return { ops: [{ op: 'text', at: block, from, to: offset, runs: [] }], sel: caret(block, from) };
+  }
   // A line-shaped editor owns one block: at its start the host decides (an outline takes an empty item away), whatever the block's kind.
   if (shape === 'line') return 'exit';
   // An empty item with children goes, and they come out a level to sit where it was; the caret ends the block before.
@@ -324,7 +351,7 @@ export function forwardDelete(blocks: Block[], sel: Sel): Edit | null {
   if (!collapsed(sel)) return deleteSel(blocks, sel);
   const { block, offset } = sel.anchor;
   const cur = text(blocks[block]);
-  if (offset < runLength(cur.runs)) return { ops: [{ op: 'text', at: block, from: offset, to: offset + 1, runs: [] }], sel };
+  if (offset < runLength(cur.runs)) return { ops: [{ op: 'text', at: block, from: offset, to: charEnd(cur.runs, offset), runs: [] }], sel };
   const next = blocks[block + 1];
   if (!next) return null;
   if (!isText(next)) return { ops: [{ op: 'splice', at: block + 1, n: 1, blocks: [] }], sel };
@@ -593,8 +620,11 @@ export function runsDiff(at: number, from: Run[], to: Run[]): Op | null {
   };
   let head = 0;
   while (head < la && head < lb && same(head, head)) head++;
+  // Two emoji may share a half: the op takes and puts whole characters.
+  if (cutsPair(a, head) || cutsPair(b, head)) head--;
   let tail = 0;
   while (tail < la - head && tail < lb - head && same(la - 1 - tail, lb - 1 - tail)) tail++;
+  if (cutsPair(a, la - tail) || cutsPair(b, lb - tail)) tail--;
   if (head === la && la === lb) return null;
   return { op: 'text', at, from: head, to: la - tail, runs: sliceRuns(b, head, lb - tail) };
 }

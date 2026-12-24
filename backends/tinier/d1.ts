@@ -1,17 +1,33 @@
-/** The shortener's rows in Cloudflare D1 (backends/tinier/migrations/): the Store tinier.ts asks for, and the cards the site's Worker keeps there too. */
+/** The shortener's rows in SQLite, Cloudflare's D1 or any other (backends/tinier/migrations/): the Store tinier.ts asks for, and the cards the site's Worker keeps there too. */
 import { DAILY, dayOf } from './brake.ts';
 import type { Card } from '../cards/cards.ts';
 import type { Link, Store } from './tinier.ts';
 
 type Value = string | number | Uint8Array;
-/** The few calls of D1's the store makes (a D1Database has them all; the tests give it node's SQLite). */
+interface Bound {
+  first<T>(): Promise<T | null>;
+  run(): Promise<{ meta: { changes: number } }>;
+  all<T>(): Promise<{ results: T[] }>;
+}
+/** The few calls of D1's the stores make: a D1Database has them all, and `sqliteAs` gives them to any other SQLite. */
 export interface SQL {
-  prepare(query: string): {
-    bind(...values: Value[]): {
-      first<T>(): Promise<T | null>;
-      run(): Promise<{ meta: { changes: number } }>;
-      all<T>(): Promise<{ results: T[] }>;
-    };
+  prepare(query: string): { bind(...values: Value[]): Bound };
+  /** The statements in order as one transaction: all of them, or none and the error thrown. */
+  batch(statements: Bound[]): Promise<{ meta: { changes: number } }[]>;
+}
+
+/** A SQLite that answers at once (node's, a Durable Object's) as those calls: `exec` runs a statement and gives its rows, `atomically` runs what it is given as one transaction. */
+export function sqliteAs(exec: (query: string, values: Value[]) => unknown[], atomically: <T>(run: () => T) => T): SQL {
+  type Now = Bound & { now(): { meta: { changes: number } } };
+  return {
+    prepare: (query) => ({
+      bind: (...values): Now => {
+        // changes() is the rows themselves; a Durable Object's own count (rowsWritten) has each index's rows in it too.
+        const now = () => (exec(query, values), { meta: { changes: (exec('SELECT changes() AS n', [])[0] as { n: number }).n } });
+        return { now, run: async () => now(), first: async <T>() => (exec(query, values)[0] as T | undefined) ?? null, all: async <T>() => ({ results: exec(query, values) as T[] }) };
+      },
+    }),
+    batch: async (statements) => atomically(() => (statements as Now[]).map((s) => s.now())),
   };
 }
 

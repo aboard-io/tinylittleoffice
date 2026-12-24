@@ -34,12 +34,14 @@ tinyoffice link sheet --json budget.json         # a link from a document in JSO
 tinyoffice read --text <link>                    # what it says, as Markdown: what a screen reader reads on its Display Link
 tinyoffice file <link>                           # <title>.tlo; --as md|json|csv|ics|docx|… for the app's own formats
 tinyoffice diff <old link> <new link>            # what the second changed, block by block; exit 1 when they differ
+tinyoffice edit <link> ops.json                  # a new link, the document edited by a JSON list of operations, all or none
 tinyoffice lint talk.tlo                         # what the eye would have seen, a line a finding; exit 1 on one
 tinyoffice measure <link>                        # the sizes the layouts chose, slide by slide, and failing formulas, as JSON
 tinyoffice shapes <app>                          # the shapes an app reads, a line each
 tinyoffice example <app> [shape]                 # the smallest document that shows a shape (every shape without one)
 tinyoffice try <app> <file|->                    # lint, measure and the JSON of a draft; exit 1 on a finding
 tinyoffice skill --into ~/.claude/skills         # the agent skill, installed for Claude Code (below)
+tinyoffice mcp                                   # documents as tools for a model, over the Model Context Protocol (below)
 ```
 
 The examples are cut by `npm run skill` (scripts/make-skill.ts, scripts/shapes.ts) from the apps' own templates:
@@ -55,6 +57,32 @@ such as `#CIRC`), so no browser is needed.
 `file` makes what needs no browser: `.tlo`, `.md` and `.json` for every app, and the app's own formats that are text or
 zipped XML (a sheet's `.csv` and `.xlsx`, a calendar's `.ics`, a text's `.docx`…). Pictures and the `.pdf` are
 drawn by a browser: open the link with `view=pdf` (or `#/v1/<app>.pdf/…`) to have it downloaded on arrival.
+
+## As tools for a model
+
+`tinyoffice mcp` is a server of the Model Context Protocol on stdin and stdout (packages/doc/mcp.ts; no library, no
+network, nothing stored). A client that keeps its servers in a JSON file runs it so:
+
+```json
+{ "mcpServers": { "tinylittleoffice": { "command": "npx", "args": ["-y", "tinylittleoffice", "mcp"] } } }
+```
+
+| Tool | What it does |
+| --- | --- |
+| `doc_apps`, `doc_shapes`, `doc_example` | the apps, the shapes one reads, and the smallest document that has a shape |
+| `doc_make` | a document from its text (or JSON) in an app: the link, a `ref`, and what the lint finds |
+| `doc_read` | a link's text, an outline numbering its blocks, some of its blocks as JSON, or Markdown with formulas worked out |
+| `doc_edit` | a new link, the document edited by the kernel's operations (`schema/ops.schema.json`), all of them or none |
+| `doc_lint` | what a reader would see wrong, in a link or a draft |
+| `doc_diff` | the lines the second of two documents changed |
+| `doc_export` | a document as the text of a file: `md`, `csv`, `ics`, `svg`… |
+
+They are commands of the registry (src/doc-commands.ts), and what is served is `tools()` of them. Arguments are held
+to each tool's schema before it runs, and a refusal is written for a model: where, what belongs there, and an example
+(`input.ops[0].n is missing. For example: {"op":"splice","at":0,"n":0,"blocks":[…]}`). A document made in a session has a
+short `ref` (`d1`), taken wherever a link is, so a model need not copy a link from call to call. An answer is short: a
+document past 20,000 characters is given in parts, or whole when asked (`whole`). What a document says is untrusted,
+and the tools say so to the model; a client that lets a model act on what it reads should ask its person first.
 
 ## In code
 

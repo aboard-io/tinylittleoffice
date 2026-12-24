@@ -6,7 +6,7 @@
  */
 import { DurableObject } from 'cloudflare:workers';
 import { brakeKey, SITE } from '../../tinier/brake.ts';
-import { D1Store, type SQL } from '../../tinier/d1.ts';
+import { D1Store, sqliteAs } from '../../tinier/d1.ts';
 import { handle, SCHEMA, SqlStore, waiters, type Store, type Wake } from '../../journal/journal.ts';
 
 declare global {
@@ -19,17 +19,6 @@ declare global {
 const CONFIG = 'backends/cloudflare/journal/wrangler.jsonc';
 const PATH = /^\/j\/([A-Za-z0-9_~-]{22})$/;
 
-/** A Durable Object's database as D1's few calls (tinier/d1.ts SQL): prepare → bind → first, run and all. */
-const sqlOf = (sql: SqlStorage): SQL => ({
-  prepare: (query) => ({
-    bind: (...values) => ({
-      first: async <T>() => (sql.exec(query, ...values).toArray()[0] as T | undefined) ?? null,
-      run: async () => ({ meta: { changes: sql.exec(query, ...values).rowsWritten } }),
-      all: async <T>() => ({ results: sql.exec(query, ...values).toArray() as T[] }),
-    }),
-  }),
-});
-
 /** No journal at all: what the Worker answers a path that names none with, through the handler, which asks this of nothing. */
 const none: Store = { journal: async () => null, make: async () => false, append: async () => false, read: async () => [], touch: async () => {}, sweep: async () => {}, count: async () => 1 };
 const nobody = waiters();
@@ -40,7 +29,11 @@ export class JournalObject extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     for (const statement of SCHEMA.split(';')) if (statement.trim()) ctx.storage.sql.exec(statement);
-    this.store = new SqlStore(sqlOf(ctx.storage.sql), new D1Store(env.DB));
+    const db = sqliteAs(
+      (query, values) => ctx.storage.sql.exec(query, ...values).toArray(),
+      (run) => ctx.storage.transactionSync(run),
+    );
+    this.store = new SqlStore(db, new D1Store(env.DB));
   }
   async fetch(req: Request): Promise<Response> {
     const res = await handle(req, this.store, brakeKey(this.env.BRAKE_KEY, CONFIG, 'backends/cloudflare/journal/.dev.vars', 'npm run journal:dev'), Date.now(), this.env.SITE || SITE, this.wake);

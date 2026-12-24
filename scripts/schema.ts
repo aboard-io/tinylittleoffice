@@ -1,16 +1,17 @@
 /**
  * packages/doc/schema/tlo.schema.json, the JSON Schema (2020-12) of the kernel's document, written from its types in
  * src/doc/model.ts, so the schema cannot say a field the kernel does not have (Paul, 2026-10-11: "The JSON export is a
- * good idea"). TypeScript 7 is a native compiler with no JavaScript API to ask for the types, and a library that turns
+ * good idea"), and ops.schema.json beside it, an edit's (Op, in src/doc/ops.ts), the same way, for a program that
+ * edits a document by its operations (src/doc-commands.ts). TypeScript 7 is a native compiler with no JavaScript API to ask for the types, and a library that turns
  * types into a schema would be a dependency for one small file, so this reads model.ts itself: the few shapes the
  * model is written in, a type alias or an interface of string fields, string, number and boolean, a literal or a union
  * of them (an enum), an array, Record<string, T>, an object literal, a union of object literals (oneOf), and a name of
- * another of them ($defs). A shape it does not know stops it, by name. What reaches the document from Doc is
- * written; the helpers' types (TextBlock, TableBlock) are not. Each `/** … *\/` above a type or a field is its
- * description.
+ * another of them ($defs). A shape it does not know stops it, by name. What is reached from Doc, or from Op, is
+ * written; the helpers' types (TextBlock, TableBlock) are not. Each `/** … *\/` above a type, a member of a union or a
+ * field is its description.
  *
- *   node scripts/schema.ts           write the schema
- *   node scripts/schema.ts --check   write nothing; fail if the schema is not what model.ts says (test/lints.test.ts)
+ *   node scripts/schema.ts           write the schemas
+ *   node scripts/schema.ts --check   write nothing; fail if either is not what the types say (test/lints.test.ts)
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -19,7 +20,7 @@ import { generate } from './generated.ts';
 
 type Schema = Record<string, unknown>;
 
-/** model.ts as tokens: words, literals, punctuation, and each doc comment (kept, to describe what follows it). */
+/** A source as tokens: words, literals, punctuation, and each doc comment (kept, to describe what follows it). */
 function tokens(src: string): string[] {
   const out: string[] = [];
   const re = /\/\*\*([\s\S]*?)\*\/|\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\]|\\.)*'|-?\d+(?:\.\d+)?|[A-Za-z_$][\w$]*|=>|[{}()[\]<>|;:?,=&]|\S/g;
@@ -60,13 +61,29 @@ function declarations(src: string): Map<string, { doc: string; body: string[]; i
   return decls;
 }
 
-/** The JSON Schema of the kernel's document, as the file holds it. */
-export function schemaOf(model: string): string {
-  const decls = declarations(model);
+/** What a schema says of itself, by the type it is of. */
+const ROOTS = {
+  Doc: {
+    file: 'tlo.schema.json',
+    title: 'A Tiny Little Office document',
+    description:
+      'The kernel’s document (src/doc/model.ts) as JSON: what toJson gives and fromJson takes (src/api.ts; `tinyoffice json`). Written from the types by scripts/schema.ts (so a change is made there).',
+  },
+  Op: {
+    file: 'ops.schema.json',
+    title: 'An edit to a Tiny Little Office document',
+    description:
+      'One operation of the kernel (src/doc/ops.ts) as JSON: what the command doc.edit takes a list of (src/doc-commands.ts). Written from the types by scripts/schema.ts (so a change is made there).',
+  },
+};
+
+/** The JSON Schema of a type of the kernel's, the document's by default, as its file holds it: `source` is the files that declare it and what it names, one after another. */
+export function schemaOf(source: string, root: keyof typeof ROOTS = 'Doc'): string {
+  const decls = declarations(source);
   const defs: Record<string, Schema> = {};
   const wanted: string[] = [];
   const ref = (name: string): Schema => {
-    if (!decls.has(name)) throw new Error(`scripts/schema.ts: model.ts has no type "${name}"`);
+    if (!decls.has(name)) throw new Error(`scripts/schema.ts: the kernel has no type "${name}"`);
     if (!wanted.includes(name)) wanted.push(name);
     return { $ref: `#/$defs/${name}` };
   };
@@ -75,14 +92,15 @@ export function schemaOf(model: string): string {
   function type(tk: string[], at: number): [Schema, number] {
     const parts: Schema[] = [];
     let i = at;
-    if (tk[i] === '|') i++;
     for (;;) {
+      // A member of a union may be described above its "|".
+      const doc = tk[i]?.startsWith('/**') && tk[i + 1] === '|' ? tk[i++].slice(3) : '';
+      if (tk[i] === '|') i++;
       let s: Schema;
       [s, i] = atom(tk, i);
       while (tk[i] === '[' && tk[i + 1] === ']') ((s = { type: 'array', items: s }), (i += 2));
-      parts.push(s);
-      if (tk[i] !== '|') break;
-      i++;
+      parts.push(doc ? { description: doc, ...s } : s);
+      if (tk[i] !== '|' && !(tk[i]?.startsWith('/**') && tk[i + 1] === '|')) break;
     }
     if (parts.length === 1) return [parts[0], i];
     const consts = parts.map((p) => p.const);
@@ -132,20 +150,20 @@ export function schemaOf(model: string): string {
     return [{ type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false }, i + 1];
   }
 
-  ref('Doc');
+  ref(root);
   for (let n = 0; n < wanted.length; n++) {
     const name = wanted[n];
     const { doc, body, iface } = decls.get(name)!;
     const [s] = iface ? object(body, 0) : type(body, 0);
     defs[name] = doc ? { description: doc, ...s } : s;
   }
+  const { file, title, description } = ROOTS[root];
   const schema = {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    $id: 'https://raw.githubusercontent.com/aboard-io/tinylittleoffice/main/packages/doc/schema/tlo.schema.json',
-    title: 'A Tiny Little Office document',
-    description:
-      'The kernel’s document (src/doc/model.ts) as JSON: what toJson gives and fromJson takes (src/api.ts; `tinyoffice json`). Written from the types by scripts/schema.ts (so a change is made there).',
-    $ref: '#/$defs/Doc',
+    $id: `https://raw.githubusercontent.com/aboard-io/tinylittleoffice/main/packages/doc/schema/${file}`,
+    title,
+    description,
+    $ref: `#/$defs/${root}`,
     $defs: Object.fromEntries(
       Object.keys(defs)
         .sort()
@@ -155,6 +173,8 @@ export function schemaOf(model: string): string {
   return JSON.stringify(schema, null, 2) + '\n';
 }
 
-const ROOT = resolve(import.meta.dirname, '..');
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
-  generate({ 'packages/doc/schema/tlo.schema.json': schemaOf(readFileSync(resolve(ROOT, 'src/doc/model.ts'), 'utf8')) }, 'npm run schema');
+const SRC = resolve(import.meta.dirname, '../src/doc');
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [model, ops] = ['model.ts', 'ops.ts'].map((f) => readFileSync(resolve(SRC, f), 'utf8'));
+  generate({ 'packages/doc/schema/tlo.schema.json': schemaOf(model), 'packages/doc/schema/ops.schema.json': schemaOf(model + ops, 'Op') }, 'npm run schema');
+}

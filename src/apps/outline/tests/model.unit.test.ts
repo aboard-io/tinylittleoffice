@@ -307,6 +307,13 @@ test('copy: the span as blocks with the shallowest at the margin; paste: items r
   // Nowhere: the end, at the margin; joins go after everything.
   const j = parse('- A\n\n~ A -> B\n');
   expect(write(applyAll(j, pasteBlocks(j, readOutline(j), pasteText('- B\n- C\n\n~ B -> C\n'), null)!.ops))).toBe('- A\n- B\n- C\n\n~ A -> B\n~ B -> C\n');
+  // Plain lines set in under one another are items under one another, by tabs or by spaces, however many; a blank line is nothing.
+  for (const text of [
+    'Plan\n  Book **it**\n  Send\n    Card\nAfter\n  Thanks',
+    'Plan\n\tBook **it**\n\tSend\n\t\tCard\n\nAfter\n\tThanks\n',
+    '  Plan\r\n     Book **it**\r\n     Send\r\n       Card\r\n  After\r\n   Thanks',
+  ])
+    expect(write({ head: {}, blocks: pasteText(text) })).toBe('- Plan\n  - Book **it**\n  - Send\n    - Card\n- After\n  - Thanks\n');
   // Headings and paragraphs are made items first.
   expect(
     write(applyAll(d, pasteBlocks(d, v, pasteText('# Plan\n\nFirst\n'), 3)!.ops))

@@ -48,6 +48,9 @@ for (const k of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'NPM_TOKEN']) 
   delete process.env[k];
   if (v) secret[k] = v;
 }
+// A beta is served beside the site, never in its place, and never becomes npm's `latest`: this script does both.
+const version = existsSync('package.json') ? (JSON.parse(readFileSync('package.json', 'utf8')).version ?? '') : '';
+if (version.includes('-beta')) stop(`Not deployed: ${version} is a beta, and this script replaces the live site and npm's latest.`);
 /** The command line's package: published when it is not private. */
 const cli = existsSync('packages/doc/package.json') ? JSON.parse(readFileSync('packages/doc/package.json', 'utf8')) : { private: true };
 const missing = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', ...(cli.private ? [] : ['NPM_TOKEN'])].filter((k) => !secret[k]);

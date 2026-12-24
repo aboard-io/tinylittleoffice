@@ -17,19 +17,38 @@ import { attr, isAtomic, isText, normalRuns, type Attrs, type Block, type Column
 import { inHead, isLocked, lockText, MAX_COLS, movedIn, movedOut, remapLock, remapRefs, stays, tableAt, type Moved } from './table.ts';
 import { checkBlock, fitColumn, fitRuns, keptHead, MAX_ROWS } from './json.ts';
 
-/** The eight primitive edits. */
+/** One of the eight edits, told apart by `op`. Every index counts from 0: `at` a block, `r` a table's row (the first under its header is 0), `c` a column, `from` and `to` characters. */
 export type Op =
-  | { op: 'head'; key: string; value?: string } // set or (undefined) remove a header key
-  | { op: 'splice'; at: number; n: number; blocks: Block[] } // insert (n = 0), remove (blocks = []), replace
-  | { op: 'move'; at: number; n: number; to: number } // a span of blocks moved before index `to` (in the doc without the span)
-  | { op: 'text'; at: number; from: number; to: number; runs: Run[] } // in text block `at`: replace characters [from, to) with runs (atomic runs count 1)
-  | { op: 'cells'; at: number; r: number; c: number; values: string[][]; force?: true } // a rectangle of a table's cells written, top-left (r, c); force writes locked cells too
-  | { op: 'rows'; at: number; r: number; n: number; rows?: string[][] } // rows put in before r (rows given) or taken out
-  | { op: 'cols'; at: number; c: number; n: number; cols?: Column[] } // columns put in before c (cols given, or blank ones) or taken out
-  | { op: 'col'; at: number; c: number; col: Column }; // a column renamed or retyped
+  /** Set a head key (title, by, an app's setting), or take it out (no value). */
+  | { op: 'head'; key: string; value?: string }
+  /** Blocks put in (n is 0), taken out (blocks is empty) or replaced, from `at`. */
+  | { op: 'splice'; at: number; n: number; blocks: Block[] }
+  /** `n` blocks from `at` moved before index `to`, counted in the document without them. */
+  | { op: 'move'; at: number; n: number; to: number }
+  /** In the text block `at`, the characters from `from` to before `to` replaced with runs; an icon or a footnote counts 1, an emoji 2 or more (UTF-16). */
+  | { op: 'text'; at: number; from: number; to: number; runs: Run[] }
+  /** Cells of the table at `at` written as a rectangle of rows from (r, c). What falls past the table's edge is left out, so put rows in first; a locked cell is left as it is unless `force`. */
+  | { op: 'cells'; at: number; r: number; c: number; values: string[][]; force?: true }
+  /** Rows put in before `r` (`rows`, their cells; `n` how many), or, with no `rows`, `n` rows taken out from `r`. Formulas follow. */
+  | { op: 'rows'; at: number; r: number; n: number; rows?: string[][] }
+  /** Columns put in before `c` (`cols`; `n` how many), or, with no `cols`, `n` columns taken out from `c`. Formulas follow. */
+  | { op: 'cols'; at: number; c: number; n: number; cols?: Column[] }
+  /** Column `c` renamed or given another type. */
+  | { op: 'col'; at: number; c: number; col: Column };
 
 /** How many characters some runs hold: an icon or a footnote mark counts one. */
 export const runLength = (runs: Run[]): number => runs.reduce((n, r) => n + (r.ic || r.fn !== undefined ? 1 : r.t.length), 0);
+
+/** Whether a character position falls between the two halves of a surrogate pair. */
+export function cutsPair(runs: Run[], at: number): boolean {
+  let start = 0;
+  for (const r of runs) {
+    const n = isAtomic(r) ? 1 : r.t.length;
+    if (at > start && at < start + n) return /^[\ud800-\udbff][\udc00-\udfff]$/.test(r.t.slice(at - start - 1, at - start + 1));
+    start += n;
+  }
+  return false;
+}
 
 /** The runs between two character positions, cut where they fall inside a run. */
 export function sliceRuns(runs: Run[], from: number, to: number): Run[] {
@@ -149,7 +168,8 @@ export function checkOp(doc: Doc, op: Op): void {
       if (!b || !isText(b)) throw new RangeError(`no text at ${at}`);
       const len = runLength(b.runs);
       if (from > to || to > len) throw new RangeError(`[${from}, ${to}) is outside the block's ${len} characters`);
-      fitRuns(op.runs, 'runs');
+      if (cutsPair(b.runs, from) || cutsPair(b.runs, to)) throw new RangeError(`[${from}, ${to}) cuts a character in two: an emoji counts 2 or more, as in JavaScript`);
+      if (fitRuns(op.runs, 'runs').some((r) => /\p{Cs}/u.test(r.t))) throw new RangeError('runs holds half a character');
       return;
     }
     case 'cells': {
@@ -446,9 +466,21 @@ export function removeItem(doc: Doc, i: number, depths = doc.blocks.map(depthOf)
   return [{ op: 'splice', at: i, n: end - i, blocks: doc.blocks.slice(i + 1, end).map((b) => deeper(b, -1)) }];
 }
 
-/** A rectangle of cells written at (r, c), the table given the rows it needs first: `rows` then `cells`. */
+/**
+ * Blank rows or columns put in or taken out at a table's end, where nothing a person sees moves: the op, then every
+ * formula it would carry along written as it was. A sum of A1:A4 over two rows is still of A1:A4 once a third is typed.
+ */
+export function atEnd(doc: Doc, op: Extract<Op, { op: 'rows' | 'cols' }>): Op[] {
+  const now = table(apply(doc, op), op.at).rows;
+  const back = table(doc, op.at).rows.flatMap((row, r) =>
+    row.flatMap((v, c): Op[] => (v.startsWith('=') && (now[r]?.[c] ?? v) !== v ? [{ op: 'cells', at: op.at, r, c, values: [[v]], force: true }] : [])),
+  );
+  return [op, ...back];
+}
+
+/** A rectangle of cells written at (r, c), the table given the rows it needs first (atEnd): `rows` then `cells`. */
 export function putCells(doc: Doc, at: number, r: number, c: number, values: string[][], force?: true): Op[] {
-  const b = table(doc, at);
-  const need = r + values.length - b.rows.length;
-  return [...(need > 0 ? [{ op: 'rows', at, r: b.rows.length, n: need, rows: Array.from({ length: need }, () => []) } as Op] : []), { op: 'cells', at, r, c, values, ...(force ? { force } : {}) }];
+  const held = table(doc, at).rows.length;
+  const need = r + values.length - held;
+  return [...(need > 0 ? atEnd(doc, { op: 'rows', at, r: held, n: need, rows: Array.from({ length: need }, () => []) }) : []), { op: 'cells', at, r, c, values, ...(force ? { force } : {}) }];
 }

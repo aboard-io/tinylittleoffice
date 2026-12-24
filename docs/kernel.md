@@ -19,7 +19,7 @@ named here by their ids (write, sheet, deck, …); docs/tlo.md is each one's doc
 | `src/doc/table.ts` | `Table`, `tableAt`, `withTable`, A1 addressing, locks, formula reference remaps, `copyCells`/`pasteCells`/`fillCells`/`seriesOf`/`sortRows`/`clearCells` |
 | `src/doc/formula.ts` | the evaluator: `evaluate(doc, at)`, `evaluateTable`, `FUNCTIONS`, `parseLiteral`, `formatCell`, `formatValue` |
 | `src/doc/text.ts` | the text layer (§10): `textOf`, `textMarkdown`, `textCounts`, `textWords` |
-| `src/doc/json.ts` | the document as JSON (docs/tlo.md): `docJson`, `jsonDoc`, checked against the schema |
+| `src/doc/json.ts` | the document as JSON (docs/tlo.md): `docJson`, `jsonDoc`, checked against the schema; `checked`, a program's arguments against theirs |
 | `src/doc/sync.ts` | shared editing (§12): `transform`, `rebase`, `applyEdits`, `Conflict`, and the envelope `Edit`, `Ordered` |
 | `src/doc/index.ts` | the kernel's public surface: an app imports from here and nowhere deeper |
 
@@ -509,7 +509,7 @@ folders, and nothing sits beside them. Every file begins by saying what it does;
 - [text/](../src/kit/text/): the editor's model and its commands: `<to-text>`, its operations, the clipboard, history, rows and columns, the diff, who did what in a document several people write (tracked changes, and their drawing over the words), and a document's text layer.
 - [draw/](../src/kit/draw/): drawing pages and what is drawn on them: the page, charts, the icons and emoji, QR codes, the mark, a preview card's picture, motion and steps.
 - [file/](../src/kit/file/): a document as a file, in and out: every export, PDF, GIF, WebM, zip, XLSX, CSV, ICS, and opening a file dropped on the page.
-- [share/](../src/kit/share/): sharing, sealing and keeping: short links, preview cards, passwords and sealing, privacy, the library of kept documents and its search, and the site kept for offline (the service worker under Save in browser).
+- [share/](../src/kit/share/): sharing, sealing and keeping: the one file that encrypts (box.ts), short links, preview cards, passwords and sealing, privacy, the library of kept documents and its search, and the site kept for offline (the service worker under Save in browser).
 
 A new file goes in the folder whose line fits it. A file that fits none is a sign the design wants a word first, not a
 seventh folder or a file at the root.

@@ -299,11 +299,16 @@ test('Make another makes a new password; Copy puts the one shown on the clipboar
   expect(await unlock(shown, payload())).not.toBeNull();
 });
 
-test('a sealed link cut short in a chat, with the right password, is not called a wrong password', async () => {
+test('a sealed link cut short in a chat is said to be cut: a new one before any password, an old one, which cannot tell, when the password fails', async () => {
   const link = await sealedLink('---\ntitle: Salaries\n---\nWords.\n', 'pw');
-  const shell = await mount(link.slice(0, -10));
+  const cut = await mount(link.slice(0, -10));
+  await until(() => cut.textContent!.includes('It may have been cut off when it was copied'));
+  expect(cut.querySelector('to-unlock-dialog dialog[open]')).toBeNull();
+  // One version 1 made (test/links/corpus.json): it has no checksum.
+  const old = '#/v1/write/EvDeFdEd_Z2rsuttyXWEQQwXadNxOs1bwnlnvqzq7R0ieAA5HXb35ls0XjN9sz718kPzE';
+  const shell = await mount(old.slice(0, -4));
   await until(() => dialog(shell, 'to-unlock-dialog').dialog.open);
-  fill(shell.querySelector<HTMLInputElement>('.to-unlock-field')!, 'pw');
+  fill(shell.querySelector<HTMLInputElement>('.to-unlock-field')!, 'corpus-294fb06b');
   shell.querySelector<HTMLButtonElement>('.to-unlock-go')!.click();
   await until(() => shell.querySelector('.to-unlock-wrong')!.textContent === NOT_OPENED);
 });

@@ -1,9 +1,9 @@
 // Where a link fits: the costs the services charge, and the one line the Share dialog says it in.
-import { test, expect } from 'vitest';
+import { test, expect, vi } from 'vitest';
 import { blueskyCost, CHROME_URL_MAX, FIREFOX_URL_MAX, fitLine, fitWords, limitWords, roomFor, shown, TARGETS } from '../src/kit/share/limits.ts';
 import { URL_LIMIT } from '../src/kit/core/codec.ts';
 import { QR_MAX_BYTES } from '../src/kit/draw/qr.ts';
-import { SHORT_LINK_MAX, SHORT_MAX, sealShortAt } from '../src/kit/share/short.ts';
+import { SHORT_LINK_MAX, SHORT_MAX, shorten } from '../src/kit/share/short.ts';
 
 /** What a link costs at the shortener: its ciphertext, in base64url characters (AES-GCM adds a 16-byte tag). */
 const shortCost = (link: string): number => Math.ceil(((new TextEncoder().encode(link).length + 16) * 4) / 3);
@@ -36,10 +36,12 @@ test('the short link is one of the rooms: the longest link whose ciphertext the 
   const at = (n: number) => 'https://tinylittleoffice.com/#/v1/text/'.padEnd(n, 'y');
   expect(shortCost(at(SHORT_LINK_MAX))).toBeLessThanOrEqual(SHORT_MAX);
   expect(shortCost(at(SHORT_LINK_MAX + 1))).toBeGreaterThan(SHORT_MAX);
-  const key = new Uint8Array(32) as Uint8Array<ArrayBuffer>;
-  const iv = new Uint8Array(12) as Uint8Array<ArrayBuffer>;
-  expect((await sealShortAt(at(SHORT_LINK_MAX), key, iv)).c.length).toBeLessThanOrEqual(SHORT_MAX);
-  await expect(sealShortAt(at(SHORT_LINK_MAX + 1), key, iv)).rejects.toThrow('too long for a short link');
+  const service = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ id: 'abcdefg', exp: 1 }, { status: 201 }));
+  await shorten(at(SHORT_LINK_MAX), 3600);
+  expect(JSON.parse(String(service.mock.calls[0][1]?.body)).c.length).toBeLessThanOrEqual(SHORT_MAX);
+  await expect(shorten(at(SHORT_LINK_MAX + 1), 3600)).rejects.toThrow('too long for a short link');
+  expect(service).toHaveBeenCalledTimes(1);
+  service.mockRestore();
 });
 
 test('one line: fits in a text message, or too long for the first place, from the roomiest down, it does not fit', () => {

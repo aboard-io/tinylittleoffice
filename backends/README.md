@@ -10,11 +10,12 @@ Node process; a service never names its platform.
 
 | folder | what |
 |---|---|
-| [tinier/](tinier/) | the short-link service: the long link encrypted in the browser under a key kept in the short link's fragment, stored as ciphertext until it expires (docs/crypto/short-links.md); the daily brake every service keeps (brake.ts); the rows in SQL (d1.ts: D1's few calls, which node's SQLite runs too); the database's tables (migrations/); the landing page that decrypts (page.html) |
+| [tinier/](tinier/) | the short-link service: the long link encrypted in the browser under a key kept in the short link's fragment, stored as ciphertext until it expires (docs/crypto/short-links.md); the daily brake every service keeps (brake.ts); the rows in SQLite (d1.ts: D1's few calls, which `sqliteAs` gives any other SQLite); the database's tables (migrations/); the landing page that decrypts (page.html) |
 | [cards/](cards/) | the preview cards a person sends with a link to a network: the model and the store (cards.ts), and the site's own paths, `/card` and `/c/<id>` (site.ts) |
 | [journal/](journal/) | the journal service (below): sealed entries in one order under an id, for a document several people edit at once and for a person's own store of documents, kept in sync across their devices |
 | [cloudflare/](cloudflare/) | the services on Cloudflare: a Worker each (`tinier/`, `site/`, `journal/`), with its `wrangler.jsonc`, its types and its secret beside it; the rows in D1, and a journal in a Durable Object of its own, in the object's SQLite (docs/self-host.md) |
-| [node/](node/) | the services on one machine: one Node process over one SQLite file, `node:http` and `node:sqlite` and nothing else (docs/self-host.md, "Without Cloudflare"; the Dockerfile) |
+| [node/](node/) | the services on one machine: one Node process over one SQLite file, `node:http` and `node:sqlite` and nothing else, or over Postgres (docs/self-host.md, "Without Cloudflare"; the Dockerfile) |
+| [postgres/](postgres/) | every service's rows in Postgres, over whatever client the host has (below, "Stores") |
 
 The threat model (docs/threat-model.md) says what each service can see; docs/network.md says every request the site
 makes to them; test/tinier.test.ts holds that no file here logs anything.
@@ -121,18 +122,56 @@ nothing polls; when many hold at once the object's WebSocket hibernation is the 
 not change for it. SQLite-backed objects are on every plan. `npm run journal:dev` runs it on this machine.
 
 **Node.** The same service over the same SQL interface the shortener uses (tinier/d1.ts), on node's SQLite, in the
-one process (`node/server.ts`): the journals' row moved to the next seq in one statement is the compare-and-append,
-and the waiters are a map in memory. A third port, beside the site's and the short links'.
+one process (`node/server.ts`), and the waiters are a map in memory. A third port, beside the site's and the short
+links'. Its rows may be in Postgres instead (`DB`, docs/self-host.md).
 
 **SQLite** is in both, then: Cloudflare's objects and Node run the statements of one file, `journal/journal.ts`
-(`SCHEMA`), and test/journal.test.ts runs them on node's SQLite, as test/tinier.test.ts does the shortener's.
+(`SCHEMA`). An entry and its journal's row are written in one transaction, each on the same condition (the seq is
+the next one), which is the compare-and-append: D1's `batch`, an object's `transactionSync`, node's BEGIN and COMMIT.
+
+## Stores
+
+A service asks its rows of an interface and never of a database: `Store` in tinier/tinier.ts (the links, with the
+cards' `CardStore` and the daily `Counter`) and `Store` in journal/journal.ts. Two are here:
+
+| rows in | what | a host gives it |
+|---|---|---|
+| SQLite | `D1Store` (tinier/d1.ts) and `SqlStore` (journal/journal.ts) | the `SQL` of tinier/d1.ts: a D1 database as it is, or `sqliteAs(exec, atomically)` over a SQLite that answers at once |
+| Postgres | `postgres(client)` (postgres/postgres.ts), one store for both, its tables made | anything with `query(text, params)` answering `{rows}`: node-postgres's `Pool` or `Client` as they are |
+
+```js
+import pg from 'pg'; // the host's own
+import { postgres } from './backends/postgres/postgres.ts';
+const rows = await postgres(new pg.Pool({ connectionString: process.env.DB }));
+await handle(request, rows, key, page); // tinier.ts; journal.ts and cards/site.ts take the same `rows`
+```
+
+In Postgres every method is one statement, so no transaction is asked of the client: a pool, pgbouncer in any mode
+and a driver over HTTP all serve.
+
+A store of another kind is a class with those methods, held to test/stores.test.ts by a line in its `STORES`. What
+the services count on, and the test asks:
+
+- `put`, `putCard` and `make` keep the first under an id and answer `false` to every other, however many come at once.
+- `count` adds one in one step: of many at once, each of the first hundred gets a number of its own, and every one past
+  it a number over `DAILY`.
+- `append` is a compare-and-set: at one seq exactly one writer is told `true`. The entry, `last`, `snapshot`, `bytes`
+  and `exp` change together or not at all, and a call that throws has changed nothing.
+- `read` gives the entries in order with none missing up to `last`; one may be 350,000 characters.
+- `sweep` takes a journal and its entries together. `exp` may be read as past before a sweep comes: the services look.
+- Text is any Unicode but U+0000; a picture comes back byte for byte.
+
+A held `GET` is woken by the process that took the entry (`Wake`, journal.ts `waiters`). Behind several processes over
+one database a reader held by another hears of it when its wait is up, 25 seconds at most, unless the host gives
+`handle` a `Wake` that reaches them all (Postgres's LISTEN and NOTIFY, say).
 
 ## What is where
 
 1. **A folder a service, a folder a platform.** This folder, and the site's `wrangler.jsonc` with it.
 2. **The kernel refuses what it cannot keep.** `checkOp` (src/doc/ops.ts, json.ts), which `apply` and `invert` ask
    first, so an op from a journal does what it says or nothing; `keptDoc`; `cross` served by `tinylittleoffice/doc`.
-3. **The journal service.** journal/journal.ts, its store over SQL; test/journal.test.ts on Maps and on SQLite.
+3. **The journal service.** journal/journal.ts, its store over SQL; test/journal.test.ts on Maps, on SQLite, and
+   the Worker and its Durable Object as wrangler runs them; test/stores.test.ts, one contract for every store.
 4. **The journal on both platforms.** cloudflare/journal/ (the Durable Object and its Worker); the third port in
    node/server.ts; scripts/deploy.mjs ships it with the others, after checking its `BRAKE_KEY`.
 5. **The five backends behind one shape.** src/kit/share/backends.ts: link, sealed and short over the kit's own

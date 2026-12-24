@@ -138,6 +138,7 @@ import {
   toggleMark,
   typeRuns,
   runsDiff,
+  wellFormed,
   wholeSel,
   type Command,
   type Fmt,
@@ -816,6 +817,7 @@ export class ToText extends LitElement {
 
   /** Letters typed: a space may finish a Markdown shortcut, a straight quote curls, the rest go in with the marks in force. */
   private typed(data: string, sel: Sel, marks = true) {
+    data = wellFormed(data);
     const model = this.model;
     // ":name:" typed in full, the name known: the ":" as typed, then the icon (or emoji) in place of the words, as a shortcut is (two steps).
     const tr = data === ':' ? this.trigger(sel) : null;
@@ -1242,6 +1244,9 @@ export class ToText extends LitElement {
       r.setEnd(ep[0], ep[1]);
       const rect = r.getBoundingClientRect();
       if (rect.height || rect.width) return rect;
+      // An empty line has no words to be round: the line itself.
+      const line = sp[0] instanceof Element ? sp[0] : sp[0].parentElement;
+      if (line) return line.getBoundingClientRect();
     }
     return this.tx.getBoundingClientRect();
   }

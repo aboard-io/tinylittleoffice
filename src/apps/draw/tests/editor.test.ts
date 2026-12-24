@@ -1105,3 +1105,23 @@ test("a paste into a shape's label brings the words and their marks alone: no it
   await wordsKey(el, 'Enter');
   expect(rows(last())[0]).toBe('o | 4 | 6 | 16 | 8 | 1b | **Front** end site');
 });
+
+test('the Icon dialog closed with nothing picked gives the focus back where it was', async () => {
+  const { el } = await editor(DRAWING);
+  const more = el.querySelector<HTMLButtonElement>('.to-more > button')!;
+  more.focus();
+  const picking = el.pickIcon();
+  await until(() => !!document.querySelector('to-dialog.to-icons dialog[open]'));
+  document.querySelector<HTMLDialogElement>('to-dialog.to-icons dialog')!.close();
+  await picking;
+  await tick();
+  expect(document.activeElement).toBe(more);
+});
+
+test('the focus is a ring on the paper, seen over it, not round the room below it on a tall screen', async () => {
+  const { el } = await editor(DRAWING);
+  const wrap = el.querySelector<HTMLElement>('.draw-wrap')!;
+  wrap.focus({ focusVisible: true } as FocusOptions);
+  expect(getComputedStyle(canvas(el)).outlineStyle).toBe('solid');
+  expect(getComputedStyle(wrap).outlineStyle).toBe('none');
+});

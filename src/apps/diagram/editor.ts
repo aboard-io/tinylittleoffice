@@ -732,9 +732,11 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     const open = !!this.target;
     const s = this.wordsEl?.sel;
     const sel: [number, number] | undefined = open && s ? [s.anchor.offset, s.focus.offset] : undefined;
+    // A new thing is a new one still: Enter offers the next.
+    const isNew = open && this.fresh === this.session;
     this.shut();
     this.change(r.ops, hit, r.hit);
-    void this.reopenOn(r.hit, open, true, sel);
+    void this.reopenOn(r.hit, open, true, sel).then(() => isNew && (this.fresh = this.session));
   }
   /** Into the next lane or to the next table (Mod+Alt+Left/Right). */
   across(hit: Hit, by: 1 | -1) {

@@ -28,7 +28,7 @@
  * hourly sweep forgets it with the links.
  *
  * This file is the whole of it apart from the brake, the cards and where the rows live (a Store): d1.ts keeps them
- * in D1, worker.ts runs it on Cloudflare; the tests give it Maps, and d1.ts node's SQLite.
+ * in D1 or another SQLite, backends/postgres/ in Postgres, worker.ts runs it on Cloudflare; the tests give it Maps.
  */
 import { bodyText, braked, HSTS, json, SITE, sitesOf, type Counter } from './brake.ts';
 import { newId, type CardStore } from '../cards/cards.ts';

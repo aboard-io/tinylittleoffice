@@ -8,10 +8,11 @@
  *   --mode cli   packages/doc/dist/tinyoffice.js: the command line (packages/doc/tinyoffice.ts), importing ./api.js,
  *                and beside it dist/skill/tinyoffice/, the agent skill's folder (SKILL.md and references/*.md) as
  *                `npm run skill` wrote it, which `tinyoffice skill` prints or installs (a package carries only what
- *                is in its own folder)
+ *                is in its own folder). The commands `tinyoffice mcp` serves are in it (src/doc-commands.ts) and say
+ *                their own words, so it carries no language's messages: ./api.js has the site's
  *
  * `npm run build:cli` makes both; the deploy makes them before it publishes, and test/package.test.ts packs the
- * package and installs it. What only a browser loads (the editors and their styles) is in api.js too, never run.
+ * package and installs it. What only a browser loads (the editors, the trip's map) is in neither.
  * Neither mode empties the folder: each removes only its own files from the last build, so the library's beside them
  * (`npm run build:lib`, vite.lib.config.ts) stay.
  */
@@ -39,6 +40,22 @@ const skill: Plugin = {
   },
 };
 
+/** The languages' files, left out of the command line's own file. */
+const noWords: Plugin = {
+  name: 'tinyoffice-cli-no-words',
+  enforce: 'pre',
+  resolveId: (id) => (/\.ftl\?raw$/.test(id) ? '\0no-words' : undefined),
+  load: (id) => (id === '\0no-words' ? "export default '';" : undefined),
+};
+
+/** What only a browser loads (each app's editor, the trip's map), left out of the library: nothing in Node asks for it. */
+const noEditors: Plugin = {
+  name: 'tinyoffice-api-no-editors',
+  enforce: 'pre',
+  resolveId: (id) => (id === './editor.ts' || id.startsWith('maplibre-gl') ? '\0browser-only' : undefined),
+  load: (id) => (id === '\0browser-only' ? "throw new Error('This part of Tiny Little Office runs in a browser');" : undefined),
+};
+
 export default defineConfig(({ mode }) => ({
   publicDir: false,
   logLevel: 'warn',
@@ -51,7 +68,7 @@ export default defineConfig(({ mode }) => ({
         for (const f of mode === 'api' ? ['api.js'] : ['tinyoffice.js', 'skill']) rmSync(resolve(DIST, f), { recursive: true, force: true });
       },
     },
-    ...(mode === 'api' ? [] : [skill]),
+    ...(mode === 'api' ? [noEditors] : [skill, noWords]),
   ],
   build: {
     target: 'node24',
