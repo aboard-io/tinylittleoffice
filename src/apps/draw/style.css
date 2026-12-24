@@ -31,9 +31,18 @@
   .draw-wrap[data-spatial] {
     height: calc(var(--to-col-h) - 5.875rem);
   }
+  /* The ring is on the paper: round the frame it would be under the paper, and would take in the room below it on a
+     screen taller than the paper. Zoomed, the paper's edges are out of sight, and the ring is the frame's. */
   .draw-wrap:focus-visible {
     outline: 0.125rem solid var(--to-accent);
     outline-offset: -0.125rem;
+    &:has(> .draw-stage > .fit) {
+      outline: none;
+    }
+    > .draw-stage > .fit {
+      outline: 0.125rem solid var(--to-accent);
+      outline-offset: -0.125rem;
+    }
   }
   /* The canvas and the words over it share one box, as wide as the zoom says. */
   .draw-stage {
