@@ -91,8 +91,19 @@ describe('what each does', () => {
     const call = open();
     const url = link('deck', '# One\n', { site: 'https://docs.example.org/office/', lang: 'pt-br', show: true });
     const { gave } = await call('doc_edit', { link: url, ops: [{ op: 'head', key: 'title', value: 'Named' }] });
-    expect(gave.link).toMatch(/^https:\/\/docs\.example\.org\/office\/deck\/#\/v2\/deck\/\w.*\?lang=pt-br&show$/);
+    expect(gave.link).toMatch(/^https:\/\/docs\.example\.org\/office\/deck\/#\/b2\/deck\/\w.*\?lang=pt-br&show$/);
     expect(read(gave.link)).toMatchObject({ title: 'Named', lang: 'pt-br' });
+  });
+
+  test('blocks written as TLO are put in, or in place of others: a slide, without its JSON', async () => {
+    const call = open();
+    await call('doc_make', { app: 'deck', text: '# One\n\n---\n\n# Two\n' });
+    const text = '# Between\n\n```diagram\nA -> B\n```\n\n---\n';
+    const { gave } = await call('doc_edit', { link: 'd1', ops: [{ op: 'put', at: 2, text }] });
+    expect(read(gave.link).text).toBe(`# One\n\n---\n\n${text}\n# Two\n`);
+    const swapped = await call('doc_edit', { link: 'd1', ops: [{ op: 'put', at: 2, n: 1, text: '# Three\n' }] });
+    expect(read(swapped.gave.link).text).toBe('# One\n\n---\n\n# Three\n');
+    expect((await call('doc_edit', { link: 'd1', ops: [{ op: 'put', at: 9, text }] })).refused).toMatch(/^input\.ops\[0\], put: /);
   });
 
   test('a refusal names the op or the field, says what belongs there and gives an example, and nothing is done', async () => {
@@ -106,7 +117,7 @@ describe('what each does', () => {
     expect(await edit([{ ...good, values: Array(90_000).fill(['x']) }])).toMatch(/past the table's edge/);
     expect(await edit([])).toBeUndefined();
     expect(await edit([{ op: 'splice', at: 0, blocks: [] }])).toMatch(/^input\.ops\[0\]\.n is missing\. For example: \{"op":"splice","at":0,"n":0,"blocks":\[\{"k":"h"/);
-    expect(await edit(JSON.stringify([good]))).toMatch(/^input\.ops is "\[.*", not a list\. For example: \[\{"op":"head"/);
+    expect(await edit(JSON.stringify([good]))).toMatch(/^input\.ops is "\[.*", not a list\. For example: \[\{"op":"put","at":0,"text":/);
     expect(await edit([{ op: 'splice', at: 0, n: 0, blocks: [{ k: 'li', depth: 4, runs: [{ t: 'deep' }] }] }])).toMatch(/^input\.ops\[0\], splice: the document does not read back as it is written/);
     const rocket = (await call('doc_make', { app: 'write', text: 'Go 🚀 now\n' })).gave.ref;
     expect(await refused('doc_edit', { link: rocket, ops: [{ op: 'text', at: 0, from: 0, to: 4, runs: [] }] })).toMatch(/^input\.ops\[0\], text: it cuts a character in two/);
@@ -124,7 +135,7 @@ describe('what each does', () => {
 describe('fuzzed from its own schema', () => {
   /** Links a call may be handed: this session's, good ones of every app, and what is none. */
   const links = fc.oneof(
-    fc.constantFrom('d1', 'd2', 'd3', 'd0', 'd99', '', '#', 'https://example.com/', 'https://tinylittleoffice.com/write/#/v2/write/wAAAA', 'https://tinylittleoffice.com/write/#/v9/write/wAAAA'),
+    fc.constantFrom('d1', 'd2', 'd3', 'd0', 'd99', '', '#', 'https://example.com/', 'https://tinylittleoffice.com/write/#/b2/write/wAAAA', 'https://tinylittleoffice.com/write/#/v9/write/wAAAA'),
     fc.tuple(fc.constantFrom(...apps().map((a) => a.id)), arbitraryText(4)).map(([app, text]) => link(app, text)),
     fc.string(),
   );

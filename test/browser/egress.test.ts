@@ -142,7 +142,7 @@ async function keyBytes(password: string, sealed: string): Promise<Uint8Array> {
 }
 
 test('a short link, made in Share and opened at the shortener’s own page: one POST of ciphertext, its IV and a lifetime, and the key goes nowhere', async () => {
-  const shell = await mount(`#/v2/write/${encodeDoc(DOC)}`);
+  const shell = await mount(`#/b2/write/${encodeDoc(DOC)}`);
   await drawn(shell);
   await openShare(shell);
   await press(shell, '.to-share-short .to-make');
@@ -166,7 +166,7 @@ test('a short link, made in Share and opened at the shortener’s own page: one 
 test('a password set, the document edited, the sealed link opened again, with Save in browser on: nothing is sent, and the device keeps ciphertext', async () => {
   setKeeping(true);
   const plainLink = encodeDoc(DOC);
-  const shell = await mount(`#/v2/write/${plainLink}`);
+  const shell = await mount(`#/b2/write/${plainLink}`);
   await drawn(shell);
   // Kept while it was plain, so that its sealing must take the plain one off the device.
   shell.keepNow();
@@ -188,7 +188,7 @@ test('a password set, the document edited, the sealed link opened again, with Sa
   // Opened in a visit that has forgotten the key.
   await setPrivate(true);
   setKeeping(true);
-  const again = await mount(`#/v2/write/${second}`);
+  const again = await mount(`#/b2/write/${second}`);
   await unlock(again, password);
   await drawn(again);
   expect(again.textContent).toContain('Also: ');
@@ -204,7 +204,7 @@ test('a locked document placed in another, opened there: its words stay in memor
   const password = generatePassword();
   const sealed = await pack(DOC, await lockWith(password));
   const outer = write({ head: {}, blocks: [{ k: 'p', runs: [{ t: 'Before' }] }, lockedFence('write', sealed)] });
-  const shell = await mount(`#/v2/write/${encodeDoc(outer)}`);
+  const shell = await mount(`#/b2/write/${encodeDoc(outer)}`);
   await press(shell, 'to-locked-doc .to-locked-open');
   await unlock(document, password);
   await until(() => !!shell.querySelector('to-locked-doc svg')?.textContent?.includes('zebra'), 'it never opened');

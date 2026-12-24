@@ -1,47 +1,8 @@
 #!/usr/bin/env node
 /**
- * tinyoffice: Tiny Little Office from the command line, for people and agents. Links from files, files from
- * links; over src/api.ts (the same module the site serves at /api.js), run by Node 24 as it is (no build).
- *
- *   tinyoffice apps                                   every app: id, name, what for
- *   tinyoffice templates <app>                        an app's templates: id and name
- *   tinyoffice template <app> <id>                    a template's document (TLO)
- *   tinyoffice link <app> [file]                      a link for a document (a file, or stdin)
- *   tinyoffice link <file.tlo>                        a link for a .tlo file (its app is in its head)
- *   tinyoffice link [app] --json <file.json>          a link for a document in JSON (its app, or the one in its head)
- *        --title T  --by B  --view pdf|show|embed|…  --display  --lang ht  --plain  --site URL
- *        --seal                                       under a password the app makes: the link, then
- *                                                     the password on a second line (send it another way)
- *   tinyoffice read <link>                            the document's TLO text (--json: app, view, title, by too,
- *                                                     and the document as JSON)
- *   tinyoffice json <link|file.tlo>                   the document as JSON: the kernel's own, to the schema in
- *                                                     schema/tlo.schema.json (also <app> <file>, or <app> and stdin)
- *   tinyoffice read --text <link|file.tlo>            what it says, as Markdown: what a screen reader reads
- *   tinyoffice file <link> [--as tlo|md|json|csv|…] [--out path|-]
- *                                                     the document as a file, named after its title (.tlo by default)
- *                                                     (--as webm: made in the browser; open the link, Download)
- *   tinyoffice diff <link> <link>                     what the second changed, block by block (exit 1 when they differ)
- *   tinyoffice edit <link> [ops.json]                 a new link, the document edited by a list of operations, all or
- *                                                     none (a file, or stdin; schema/ops.schema.json), then findings
- *   tinyoffice edit <link> [ops.json|-]               a new link, the document edited by a JSON list of operations,
-                                                    all of them or none (schema/ops.schema.json in the package);
-                                                    what the lint finds goes to stderr
-  tinyoffice lint <link|file.tlo> [--json]          what the eye would have seen, a line a finding:
- *                                                     app · slide or block · the finding · what to do (exit 1 on one)
- *   tinyoffice measure <link|file.tlo>                the sizes the layouts chose, page by page, and each table's
- *                                                     failing formulas, and whether the link fits in a short
- *                                                     link (short: {fits, over}), as JSON
- *        (read --text, lint and measure also take <app> <file>, or <app> and stdin)
- *   tinyoffice skill [--into <dir>] [--force]         the agent skill's SKILL.md on stdout; --into writes the skill's
- *                                                     folder, <dir>/tinyoffice/ (SKILL.md and references/), as Claude
- *                                                     Code reads a skills folder
- *   tinyoffice mcp                                    a server of the Model Context Protocol on stdin and stdout: the
- *                                                     commands of src/doc-commands.ts as tools (mcp.ts)
- * The skill is the folder skill/tinyoffice/ (SKILL.md and references/*.md), written by `npm run skill` from its
- * template; the package carries it as dist/skill/tinyoffice/ (vite.cli.config.ts copies it there), and this reads
- * whichever sits beside it.
- * In the published package (npm: tinylittleoffice) it is dist/tinyoffice.js, this file bundled with all it
- * imports (vite.cli.config.ts), since Node strips no types under node_modules. What it says to `help` is USAGE.
+ * tinyoffice: Tiny Little Office from the command line, over src/api.ts (the module the site serves at /api.js). USAGE
+ * below lists what it does. Node 24 runs this file as it is; the npm package carries it bundled (vite.cli.config.ts),
+ * with the skill's folder beside it, since Node strips no types under node_modules.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

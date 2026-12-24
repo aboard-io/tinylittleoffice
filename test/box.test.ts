@@ -159,7 +159,7 @@ describe('a journal’s entry', () => {
 });
 
 describe('a short link', () => {
-  const SITE = 'https://tinylittleoffice.com/write/#/v2/write/';
+  const SITE = 'https://tinylittleoffice.com/write/#/b2/write/';
   const NO = { went: '', said: 'The key does not fit this link.' };
   test('what the kit seals the landing page’s own script opens, as the kit does, to the same link', async () => {
     const { store, service, short } = shortener();

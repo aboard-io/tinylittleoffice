@@ -62,6 +62,25 @@ const MADE = {
   ...FOUND,
 };
 
+/** An edit a program may ask for: the kernel's, or `put`, a splice whose blocks are written as TLO. */
+type Asking = Op | { op: 'put'; at: number; n?: number; text: string };
+const PUT = {
+  ...object(
+    {
+      op: { const: 'put' },
+      at: whole('The block to put them before; the total puts them at the end'),
+      n: whole('How many blocks from there they replace; none when left out'),
+      text: string('The new blocks as TLO, as doc.example shows it, with no head', '## A heading\n\nWords.\n'),
+    },
+    ['op', 'at', 'text'],
+  ),
+  description: 'Blocks written as TLO put in, or put in place of others: the easiest way to add a paragraph, a table or a slide.',
+};
+const { Op: KERNEL, ...KINDS } = OPS.$defs as unknown as Record<string, Schema & { oneOf: Schema[] }>;
+const EDITS = { ...KINDS, Op: { ...KERNEL, oneOf: [PUT, ...KERNEL.oneOf] } };
+/** The kernel's op for what was asked. */
+const kernels = (op: Asking): Op => (op.op === 'put' ? { op: 'splice', at: op.at, n: op.n ?? 0, blocks: parse(op.text).blocks } : op);
+
 /* ---------- what several share ---------- */
 
 /** The link asked for, by itself or by its ref, read. */
@@ -109,13 +128,13 @@ function within(doc: Doc, op: Op): void {
 }
 
 /** Every op applied in order, or a throw naming the one that cannot be, with the kernel's words for why. */
-function edited(before: Doc, ops: Op[]): Doc {
+function edited(before: Doc, ops: Asking[]): Doc {
   const states = [before];
   const refuse = (i: number, e: unknown) => new Error(`input.ops[${i}], ${ops[i]?.op}: ${(e as Error).message}. None of the ops was done`);
   ops.forEach((op, i) => {
     try {
-      states.push(apply(states[i], op));
-      within(states[i], op);
+      states.push(apply(states[i], kernels(op)));
+      if (op.op !== 'put') within(states[i], op);
     } catch (e) {
       throw refuse(i, e);
     }
@@ -251,11 +270,11 @@ export const DOC_COMMANDS: readonly Command<Asked<any>>[] = [
     },
   ),
 
-  tool<{ link: string; ops: Op[] }>(
+  tool<{ link: string; ops: Asking[] }>(
     'edit',
     'Edit a document',
-    'Edit a document by operations, done in order, each on what the one before it left, all of them or none, and get a new link; the link you gave still opens the document as it was. First number its blocks: doc.read as outline, or as json to see them as the operations take them. To put in a shape (a chart on a slide, a diagram), take its blocks from doc.example with json.',
-    object({ link: LINK, ops: list({ $ref: '#/$defs/Op' }, 'The operations') }, ['link', 'ops'], OPS.$defs),
+    'Edit a document by operations, done in order, each on what the one before it left, all of them or none, and get a new link; the link you gave still opens the document as it was. First number its blocks: doc.read as outline, or as json to see them as the operations take them. To add blocks, use the operation put, with text as doc.example shows it.',
+    object({ link: LINK, ops: list({ $ref: '#/$defs/Op' }, 'The operations') }, ['link', 'ops'], EDITS),
     object(
       {
         ...MADE,

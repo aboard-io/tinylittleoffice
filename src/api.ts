@@ -139,7 +139,7 @@ export function read(url: string): Read {
   const hash = at < 0 ? '#' + url : url.slice(at);
   const route = parseHash(hash);
   // A newer Tiny Little Office's link holds another format, which this codec could read as some other document.
-  if (route.app && route.version > LINK_VERSION) throw new Error(`The link was made by a newer Tiny Little Office (#/v${route.version}/); open it on the site`);
+  if (route.app && route.version > LINK_VERSION) throw new Error(`The link was made by a newer Tiny Little Office (version ${route.version}); open it on the site`);
   if (route.sealed) throw new Error('The document is sealed under a password: open the link on the site, which asks for it');
   let app = route.app ?? '';
   let text = '';
