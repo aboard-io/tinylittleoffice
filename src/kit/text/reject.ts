@@ -1,42 +1,33 @@
 /**
- * The edit that rejects a change, for a host whose documents several people write (docs/library.md, Tracked changes
- * and comments for a host): given what kit/text/changes.ts tracked (`track`, `trackOn`), the editor's blocks as they
- * are now and the changes to reject (a lozenge's `edit:` ids, or a Change's `id`), the kernel's operations that take
- * back exactly those: the words they put in taken out, the words they took out put back where they were with their
- * marks, and a word's marks, a block's kind or look, or a field of the head as they were. The host applies them as an
- * edit of its own, like any other, and the tracking sees a rejection. The Contract Editor made it (its review.ts); a
- * host had made its own meanwhile, with a longest common subsequence of its own to pair the blocks, which is the
- * kit's `diffLines` (kit/text/diff.ts, served beside this).
+ * Makes the operations that reject tracked changes (docs/library.md, Tracked changes and comments for a host). Its
+ * input is what kit/text/changes.ts tracked, the editor's blocks now, and the ids of the changes. The host applies
+ * the result as an ordinary edit, and the tracking then shows a rejection. No DOM and no state.
  *
- * - The tracked blocks still standing are paired with the editor's where their words read the same, as the ghosts
- *   pair them (kit/text/redline.ts).
- * - A block taken out is put back before the next block standing; one put in is taken out; a card (a table, a rule,
- *   another document) changed is put back whole as it was before the changes open on it, all of them; a block
- *   restyled is given its kind and look back, its words as they are.
- * - In a block of words: words put in are taken out, unless a restoring put them back and the taking out it undid is
- *   rejected too; words taken out go back together where they were taken from, with their marks as they were; words
- *   restyled get their marks back, where every restyling above the one rejected is rejected too.
- * - The edits are made from the end backwards, so each one's place is as it was found.
+ * - Added words and blocks are removed. Deleted ones return to their place with their marks. Restyled words and
+ *   blocks get their old marks, kind and look. A card (a table, a rule, an embedded document) returns whole to what
+ *   it was before its open changes.
+ * - Rejecting a restoration deletes the words again, unless the deletion it undid is also rejected.
+ * - A restyling with a later one over it can be rejected only together with that one.
+ * - The operations run from the end of the document to the start, so earlier positions stay valid.
  *
- * Null when the change cannot be put back from what is tracked (its words have moved, or a restyling over it
- * stands), or when it is a change no part of the tracking could place (OTHER), which only an edit by hand undoes.
- * Pure: no DOM, nothing kept between calls.
+ * The result is null when the tracked words are no longer in the editor, when a later restyling is still there, or
+ * for a change that the tracking could not place (OTHER).
  */
 import type { Block, Op, Run } from '../../doc/index.ts';
 import { blockFrom, isHead, kindTo, lookTo, OTHER, restylings, runOf, textOf, type Tok, type Tracked, type Under } from './changes.ts';
 import { diffLines } from './diff.ts';
 
-/** Blocks of words: kinds whose tokens are the editor's words. */
+/** The kinds of block whose tokens are text in the editor. */
 const TEXT = /^(p|h[1-6]|li\d+o?|quote)$/;
 
-/** A tracked block's words still standing. */
+/** The text of a tracked block without its deleted words. */
 const standing = (b: Tracked) =>
   b.toks
     .filter((x) => !x.del)
     .map((x) => x.t)
     .join('');
 
-/** The tracked blocks still standing, by their index among `tracked`, paired with the editor's blocks where their words read the same. */
+/** Pairs the tracked blocks that still stand, by index, with the editor's blocks that have the same text. */
 function align(tracked: readonly Tracked[], blocks: readonly Block[]): Map<number, number> {
   const up = tracked.flatMap((b, i) => (!b.del && !isHead(b) ? [i] : []));
   const out = new Map<number, number>();
@@ -54,9 +45,8 @@ function align(tracked: readonly Tracked[], blocks: readonly Block[]): Map<numbe
 }
 
 /**
- * Of a stack of restylings (the latest first), what rejecting the changes `of` names puts back: the latest ones
- * rejected, down to the first that is not, give back what the last of them was; none on top rejected, nothing; and
- * `false` where one beneath is, since a restyling beneath another cannot be rejected while that one stands.
+ * What a stack of restylings (latest first) returns to when the changes in `of` are rejected. Null when the top one
+ * is not rejected. False when one below it is, because it cannot be rejected alone.
  */
 function restyledBack(levels: readonly Under[], of: (id?: string) => boolean): Under | null | false {
   let back: Under | null = null;
@@ -65,7 +55,7 @@ function restyledBack(levels: readonly Under[], of: (id?: string) => boolean): U
   return back;
 }
 
-/** Words with their marks as they were where their restylings are rejected too; null where one cannot be. */
+/** Words with the marks they had before the rejected restylings. Null when one cannot be rejected. */
 function asWas(toks: readonly Tok[], of: (id?: string) => boolean): Tok[] | null {
   const out: Tok[] = [];
   for (const x of toks) {
@@ -76,7 +66,7 @@ function asWas(toks: readonly Tok[], of: (id?: string) => boolean): Tok[] | null
   return out;
 }
 
-/** Runs from words, each with its marks, neighbors with the same marks joined. */
+/** Words as runs, joining neighbors with the same marks. */
 function runsOf(toks: readonly Tok[]): Run[] {
   const out: Run[] = [];
   const plain = (x: Run) => !x.ic && x.fn === undefined;
@@ -89,9 +79,9 @@ function runsOf(toks: readonly Tok[]): Run[] {
   return out;
 }
 
-/** A block taken out, as it was: its kind, look and words with their marks, the changes in it rejected too undone. */
+/** A deleted block as it was: its kind, look and words, without the rejected changes inside it. */
 function blockBack(b: Tracked, of: (id?: string) => boolean): Block | null {
-  // A card is put back as it was written, or, its own changes rejected too, as it was before them.
+  // A card returns as written, or as it was before its own changes if those are rejected too.
   if (b.src !== undefined) {
     const own = restylings(b).some((u) => of(u.fmtId)) || b.toks.some((x) => of(x.insId) || of(x.delId) || restylings(x).some((u) => of(u.fmtId)));
     return blockFrom(own && b.wasSrc !== undefined ? b.wasSrc : b.src) ?? null;
@@ -113,14 +103,13 @@ function blockBack(b: Tracked, of: (id?: string) => boolean): Block | null {
   return lookTo(block, look);
 }
 
-/** One edit of the rejection, with where it acts, to order them from the end backwards. */
+/** One operation and where it acts, for sorting. */
 type Placed = { block: number; from: number; ti: number; op: Op };
 
 /**
- * The operations that reject the changes `ids` of `tracked` (track's blocks), made against `blocks`, the editor's
- * blocks as they are now (the document the host's versions end in, or the words being typed): null where they cannot
- * be made (the header). Rejecting every change of a version gives back the version before it; rejecting some leaves
- * the others' words as they are, but on a card, which is put back whole.
+ * The operations on `blocks` (the editor's blocks now) that reject the changes `ids` of `tracked`. Null when they
+ * cannot be made (see the header). Rejecting every change of a version gives the version before it. Rejecting some
+ * leaves the other changes, except in a card, which returns whole.
  */
 export function rejectOps(tracked: readonly Tracked[], blocks: readonly Block[], ids: readonly string[]): Op[] | null {
   const of = (x?: string) => !!x && ids.includes(x);
@@ -135,7 +124,7 @@ export function rejectOps(tracked: readonly Tracked[], blocks: readonly Block[],
       if (back) ops.push({ ti, block: Infinity, from: 0, op: { op: 'head', key: b.kind.slice(5), value: back.wasLook || undefined } });
       continue;
     }
-    // A whole block taken out: put back before the next block standing, unless it was itself a putting in rejected too.
+    // A deleted block: insert it before the next standing block, unless its addition is rejected too.
     if (b.del && of(b.delId)) {
       if (of(b.insId)) continue;
       const back = blockBack(b, of);
@@ -151,29 +140,29 @@ export function rejectOps(tracked: readonly Tracked[], blocks: readonly Block[],
       if (of(b.insId) || of(b.fmtId) || b.toks.some((x) => of(x.insId) || of(x.delId) || of(x.fmtId))) return null;
       continue;
     }
-    // A block put back whole: taken out again, unless the taking out it undid is rejected too.
+    // A restored block: delete it again, unless the deletion it undid is rejected too.
     if (b.restored && of(b.insId) && !of(b.from?.delId)) {
       ops.push({ ti, block: ei, from: Infinity, op: { op: 'splice', at: ei, n: 1, blocks: [] } });
       continue;
     }
-    // A whole block put in: taken out (one put back whole, unless the taking out it undid is rejected too).
+    // An added block: delete it. For a restored one, not if the deletion it undid is rejected too.
     if (of(b.insId) && !(b.restored && of(b.from?.delId)) && b.toks.every((x) => of(x.insId) || x.del)) {
       ops.push({ ti, block: ei, from: Infinity, op: { op: 'splice', at: ei, n: 1, blocks: [] } });
       continue;
     }
-    // A card changed: put back whole, as it was before the changes open on it.
+    // A changed card: put it back as it was before its open changes.
     if (!TEXT.test(b.kind) && (restylings(b).some((u) => of(u.fmtId)) || b.toks.some((x) => of(x.insId) || of(x.delId) || restylings(x).some((u) => of(u.fmtId))))) {
       const was = b.wasSrc !== undefined ? blockFrom(b.wasSrc) : undefined;
       if (!was) return null;
       ops.push({ ti, block: ei, from: Infinity, op: { op: 'splice', at: ei, n: 1, blocks: [was] } });
       continue;
     }
-    // A block restyled: its kind and look as they were, its words as they are.
+    // A restyled block: its old kind and look, with its words as they are.
     const restyled = restyledBack(restylings(b), of);
     if (restyled === false) return null;
     if (restyled) ops.push({ ti, block: ei, from: Infinity, op: { op: 'splice', at: ei, n: 1, blocks: [lookTo(kindTo(blocks[ei], restyled.wasKind ?? b.kind), restyled.wasLook ?? '')] } });
     let off = 0;
-    // Words taken out together go back together, in their order, where they were taken from, with their marks.
+    // Words deleted together are inserted together, with their marks.
     let back: { from: number; toks: Tok[] } | null = null;
     let stuck = false;
     const putBack = () => {
@@ -185,15 +174,15 @@ export function rejectOps(tracked: readonly Tracked[], blocks: readonly Block[],
     for (const tok of b.toks) {
       const n = tok.t.length;
       if (tok.del) {
-        // Put back, unless the words were only ever someone's change, rejected too.
+        // Insert it, unless its addition is rejected too.
         if (of(tok.delId) && !of(tok.insId)) back = back ? { from: back.from, toks: [...back.toks, tok] } : { from: off, toks: [tok] };
         continue;
       }
       putBack();
-      // Words put back by a restoring: rejecting it takes them out again, unless the taking out it undid is rejected too.
+      // Restored words: delete them again, unless the deletion they undid is rejected too.
       if (of(tok.insId) && !(tok.restored && tok.from && (of(tok.from.delId) || !tok.from.delId))) ops.push({ ti, block: ei, from: off, op: { op: 'text', at: ei, from: off, to: off + n, runs: [] } });
       else if (of(tok.insId)) {
-        // Restored, its taking out rejected too: it stands, with the marks it had before it was taken out.
+        // Restored, and the deletion rejected too: the words stay, with the marks they had before it.
         if ((tok.from?.m ?? '') !== (tok.m ?? '')) ops.push({ ti, block: ei, from: off, op: { op: 'text', at: ei, from: off, to: off + n, runs: [runOf(tok.t, tok.from?.m ?? '')] } });
       } else {
         const was = restyledBack(restylings(tok), of);
@@ -205,8 +194,8 @@ export function rejectOps(tracked: readonly Tracked[], blocks: readonly Block[],
     putBack();
     if (stuck) return null;
   }
-  // From the end backwards; at one place, what was put in comes out before what was taken out goes back; blocks put
-  // back at one place go in from the last, so they stand in their order.
+  // From the end to the start. At one position, deletions come before insertions. Blocks inserted at one position go
+  // in last first, which keeps their order.
   const goesBack = (x: Placed) => Number(x.op.op === 'text' && x.op.from === x.op.to);
   return ops.sort((a, b) => b.block - a.block || b.from - a.from || b.ti - a.ti || goesBack(a) - goesBack(b)).map((x) => x.op);
 }

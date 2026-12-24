@@ -1,23 +1,17 @@
 /**
- * The editor's clipboard. Copy and cut write the selected blocks as the words
- * a person reads (text/plain: no mark in them, an item with its marker, a
- * table's cells by tabs) and as HTML with a generator marker (text/html) that
- * carries the exact TLO in a meta, so a paste into another Tiny Little Office
- * document comes back whole, a paste into a rich editor arrives with its marks,
- * and a paste into a text field, a chat or a search box gets the words alone
- * (Paul, 2026-10-13: an address marked as code came over with its backticks,
- * and a linked item as "- [`words`](address)"). Paste reads, in order: our own HTML
- * (the marker) → the TLO it carries, or for words from within one block their exact
- * runs; a Tiny Little Office link alone → a fence holding that document;
- * any other web address is words, as typed; HTML from elsewhere → blocks (tags and styles to marks, lists to items from
- * Google Docs, Word, Apple Notes, Notion and Slack, Docs'
- * bold-that-is-not); plain text → read as TLO, a bullet glyph as an item,
- * one line too (pasted Markdown becomes headings, lists and marks); words
- * with no syntax → those words. What comes back is fitted to the editor's
- * shape and what it can show: lines keeps items and paragraphs only; a
- * line takes the words alone; a table, a connection or a fence
- * of no app's is words where it cannot be shown. Words that look like
- * syntax stay words: the TLO writer escapes them.
+ * The editor's clipboard.
+ *
+ * Copy writes two forms. text/plain has the words with no Markdown marks, for a text field or a chat. text/html has
+ * the marks, and the exact TLO in a <meta>, so a paste into another Tiny Little Office document loses nothing.
+ *
+ * Paste tries, in order:
+ * 1. Our own HTML: the TLO it carries, or the exact runs when the copy was within one block.
+ * 2. A Tiny Little Office link alone: a fence that holds the document. Any other address is pasted as text.
+ * 3. HTML from elsewhere (Google Docs, Word, Apple Notes, Notion, Slack): blocks with marks and lists.
+ * 4. Plain text, read as TLO, so pasted Markdown becomes headings, lists and marks.
+ *
+ * The result is then fitted to the editor's shape. What it cannot show (a table, a connection, an unknown fence)
+ * becomes text.
  */
 import { column, isAtomic, isText, linkable, linkTarget, normalRuns, parse, plainText, refFence, runLength, sliceRuns, write, type Block, type Column, type Run } from '../../doc/index.ts';
 import { lineEnd } from '../../doc/ops.ts';
@@ -27,10 +21,10 @@ import { LINK_VERSION, parseHash, routeHash } from '../core/route.ts';
 import { LOCKED_LANG, lockedFence, lockedOf } from '../share/locked.ts';
 import { MARKS, sayableBlock, sliceBlocks, wellFormed, type Sel, type Shape } from './textops.ts';
 
-/** The mark our own HTML carries. */
+/** Marks our own HTML, in a generator <meta>. */
 export const GENERATOR = 'TinyLittleOffice';
 const MARKER = `<meta name="generator" content="${GENERATOR}">`;
-/** The meta our HTML carries the exact TLO of what was copied in, for our own paste: text/plain holds the words alone. */
+/** The name of the <meta> that holds the exact TLO of a copy. */
 const TLO = 'tlo';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -41,18 +35,15 @@ const unesc = (s: string) =>
     .replace(/&lt;/g, '<')
     .replace(/&amp;/g, '&');
 
-/** A run's words as a person reads them: the marks dropped, a footnote's note in parentheses, an icon left out. */
+/** A run as plain text: no marks, a footnote in parentheses, no icon. */
 const plainRun = (r: Run): string => (r.ic ? '' : r.fn !== undefined ? ` (${r.fn})` : r.t);
-/** Runs as the words alone. */
 const plainRuns = (runs: Run[]): string => runs.map(plainRun).join('');
 const ARROW: Record<string, string> = { '->': '→', '<-': '←', '<->': '↔', '--': '–' };
 
 /**
- * Blocks as text/plain holds them: what a person pasting into a text field, a chat or a search box expects. A
- * heading's, a paragraph's and a note's words alone; an item with its depth, its marker (numbered as it is) and its
- * box; a table's cells by tabs, a line a row; a fence's body; a connection as words with an arrow; a rule as "---".
- * Items follow one another a line each; anything else has a blank line before it; the last line ends, as lines
- * do. The exact document rides in our HTML (docToHtml), so none of this is read back by our own paste.
+ * Blocks as text/plain. An item has its indent, its marker or number, and its checkbox. A table has a tab between
+ * cells. A fence is its body, and a connection is text with an arrow. There is a blank line between blocks, except
+ * between items. Our own paste does not read this: it uses the TLO in the HTML.
  */
 export function plainOf(blocks: Block[]): string {
   const out: string[] = [];
@@ -92,16 +83,16 @@ export function plainOf(blocks: Block[]): string {
   return out.length ? out.join('') + '\n' : '';
 }
 
-/** The exact TLO our HTML carries, or null for HTML that is not ours or is from before it carried one. */
+/** The TLO our HTML carries. Null for other HTML, or from an older version that carried none. */
 function ownTlo(html: string): string | null {
   const m = html.includes(MARKER) ? html.match(new RegExp(`<meta name="${TLO}" content="([^"]*)">`)) : null;
   return m ? unesc(m[1]) : null;
 }
 
-/** What a paste reads as TLO: our own copy exactly as it was, else the text as it came. */
+/** The text a paste reads as TLO: our own copy's exact TLO, or the plain text. */
 export const clipText = (data: { text: string; html: string }): string => ownTlo(data.html) ?? data.text;
 
-/** Runs as HTML: marks nested, an icon and a footnote as their own elements, a line break as <br>. */
+/** Runs as HTML, with an icon and a footnote as their own elements and a line break as <br>. */
 export function runsToHtml(runs: Run[]): string {
   return runs
     .map((r) => {
@@ -120,7 +111,7 @@ export function runsToHtml(runs: Run[]): string {
     .join('');
 }
 
-/** Blocks as HTML, our marker first and the exact TLO in a meta after it: what the clipboard's text/html holds. */
+/** Blocks as text/html, with the generator <meta> and the exact TLO. */
 export function docToHtml(blocks: Block[]): string {
   const out: string[] = [MARKER, `<meta name="${TLO}" content="${esc(write({ head: {}, blocks }))}">`];
   let list: { ord: boolean; depth: number }[] = [];
@@ -140,7 +131,7 @@ export function docToHtml(blocks: Block[]): string {
         out.push(`<blockquote>${runsToHtml(b.runs)}</blockquote>`);
         break;
       case 'li': {
-        // (A list of the other kind at this depth ends here: an ordered item after a bulleted one starts its own list.)
+        // An ordered item after a bulleted one at the same depth starts a new list, and the reverse.
         closeLists(list[b.depth] && list[b.depth].ord !== !!b.ord ? b.depth : b.depth + 1);
         while (list.length < b.depth + 1) {
           list.push({ ord: !!b.ord, depth: list.length });
@@ -168,9 +159,8 @@ export function docToHtml(blocks: Block[]): string {
 }
 
 /**
- * What copy puts on the clipboard for a selection: the words alone (plainOf; words from within one block exactly,
- * the spaces at their ends and all, with no line break after), and our HTML, which carries the exact TLO. Words
- * from within one block carry their runs exactly as well, in a meta of our HTML, marks and all.
+ * What copy writes for a selection: the plain text and our HTML. A copy within one block keeps the spaces at its
+ * ends, adds no newline, and also carries its exact runs in a <meta>.
  */
 export function copyData(blocks: Block[], sel: Sel): { text: string; html: string } {
   const picked = sliceBlocks(blocks, sel);
@@ -179,16 +169,13 @@ export function copyData(blocks: Block[], sel: Sel): { text: string; html: strin
   return { text: one ? plainRuns(one.runs) : plainOf(picked), html: one ? html.replace(MARKER, `${MARKER}\n<meta name="${RUNS}" content="${esc(JSON.stringify(one.runs))}">`) : html };
 }
 
-/** What the clipboard holds or is to hold: the words (our TLO), and the HTML (ours carries the marker). */
+/** The clipboard's contents: the text and the HTML. */
 export interface Clip {
   text: string;
   html: string;
 }
 
-/**
- * A copy put on the system clipboard as a page may put it, from a button rather than the keys (a phone's Copy, a
- * card's): the TLO and our HTML together, the words alone where the browser takes no HTML. False where it refuses.
- */
+/** Writes to the clipboard from a button. Writes only the text if the browser takes no HTML. False if the browser refuses. */
 export async function writeClip(c: Clip): Promise<boolean> {
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([c.text], { type: 'text/plain' }), 'text/html': new Blob([c.html], { type: 'text/html' }) })]);
@@ -203,9 +190,9 @@ export async function writeClip(c: Clip): Promise<boolean> {
   }
 }
 /**
- * What a paste carries, read the one way every paste reads it: the words and the HTML, and the link where the
- * clipboard holds a link as a link (text/uri-list, RFC 2483) and the words are not it. iOS's share-sheet Copy, and
- * our own Share… → Copy, put the address only there, the words left empty or the page's title (issue #74).
+ * A paste's text and HTML. If the clipboard also holds a link (text/uri-list, RFC 2483) that the text does not have,
+ * the link is the text. iOS's Copy in the share sheet puts the address only there, with the text empty or the page's
+ * title.
  */
 export function clipOf(text: string, html: string, uris = ''): Clip {
   const url =
@@ -216,10 +203,10 @@ export function clipOf(text: string, html: string, uris = ''): Clip {
   return { text: wellFormed((url && !html && !text.includes(url) ? url : text).replace(/\r\n?/g, '\n')), html: wellFormed(html) };
 }
 
-/** A paste or drop event's data as `clipOf` reads it. */
+/** Reads a paste or drop event. */
 export const pasted = (dt: DataTransfer | null | undefined): Clip => clipOf(dt?.getData('text/plain') ?? '', dt?.getData('text/html') ?? '', dt?.getData('text/uri-list') ?? '');
 
-/** The system clipboard's items (navigator.clipboard.read) as `clipOf` reads them. */
+/** Reads the items of navigator.clipboard.read. */
 export async function clipOfItems(items: ClipboardItems): Promise<Clip> {
   const read = async (type: string) => {
     for (const item of items) if (item.types.includes(type)) return (await item.getType(type)).text();
@@ -228,7 +215,7 @@ export async function clipOfItems(items: ClipboardItems): Promise<Clip> {
   return clipOf(await read('text/plain'), await read('text/html'), await read('text/uri-list'));
 }
 
-/** The system clipboard read as a page may read it, for a Paste button: its words and its HTML; null where the browser refuses (then only the keyboard's paste reaches it). */
+/** Reads the clipboard for a Paste button. Null when the browser refuses; the keyboard's paste still works. */
 export async function readClip(): Promise<Clip | null> {
   try {
     return await clipOfItems(await navigator.clipboard.read());
@@ -241,10 +228,10 @@ export async function readClip(): Promise<Clip | null> {
   }
 }
 
-/** The meta our HTML carries the exact runs of a fragment in. */
+/** The name of the <meta> that holds the exact runs of a copy within one block. */
 const RUNS = 'tlo-runs';
 
-/** The exact runs our HTML carries for words from within one block, or null: only words and marks are taken from it. */
+/** The exact runs our HTML carries, or null. Only known marks are read from it. */
 function carriedRuns(html: string): Run[] | null {
   if (!html.includes(`name="${RUNS}"`)) return null;
   const meta = new DOMParser().parseFromString(html, 'text/html').querySelector(`meta[name="${RUNS}"]`);
@@ -256,7 +243,7 @@ function carriedRuns(html: string): Run[] | null {
       if (!r || typeof r.t !== 'string') return null;
       const run: Run = { t: r.t };
       for (const k of MARKS) if (r[k] === true) run[k] = true;
-      // A link only to what a link may go to (notes.ts linkable): the marker is ours, the clipboard anyone's.
+      // Check the address (notes.ts linkable). Any page can write our marker to the clipboard.
       if (typeof r.href === 'string' && r.href && linkable(r.href)) run.href = linkTarget(r.href);
       if (typeof r.ic === 'string' && r.ic) run.ic = r.ic;
       if (typeof r.fn === 'string') run.fn = r.fn;
@@ -305,24 +292,25 @@ const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'META', 'LINK', 'TITLE
 
 type Marks = Partial<Pick<Run, 'b' | 'i' | 'u' | 's' | 'h' | 'c' | 'href'>>;
 
-/** The glyphs a list item is drawn with where it is written as words (Word, Mail, TextEdit, a bullet typed by hand). */
+/** The bullet characters that Word, Mail and TextEdit write as text. */
 const BULLET = /^[ \t]*[•◦▪▫‣⁃●○■□·–—][ \t ]+/;
-/** What the clipboard carries that is no one's words: a zero-width space, a byte-order mark, a word joiner. */
+/** A zero-width space, a byte-order mark and a word joiner, which some programs add to a copy. */
 const INVISIBLE = /[​﻿⁠]/g;
-/** Backgrounds that are no highlight: none, or white. */
+/** Backgrounds that do not count as a highlight: none, or white. */
 const NO_BACKGROUND = /^(?:|transparent|initial|inherit|unset|none|white|#fff(?:fff)?|rgb\(255, 255, 255\)|rgba\(\d+, \d+, \d+, 0\))$/;
 
 /**
- * HTML from anywhere as blocks: tags and styles to marks, lists to items
- * with their depth, headings by level (by tag, or role="heading"), tables
- * as such, a picture as words that link to it (its description, else its address: nothing is fetched). Spaces collapse as a browser shows them; a <br> is a
- * line break. What other editors put around a list item is read as one:
- * Google Docs' <p> inside each <li> (paragraphs inside an item are its
- * lines), Word's list paragraphs (`mso-list: … level2`, the glyph in a
- * `mso-list:Ignore` span dropped), Slack's flat lists that say their depth
- * (`data-stringify-indent`), and a paragraph that opens with a bullet glyph
- * (Mail, TextEdit). Links are kept for http(s), mailto and tel only.
- * Words come as the format keeps them, with `kept` false as they were marked.
+ * HTML from any program as blocks. Tags and styles become marks, and lists become items with a depth. A picture
+ * becomes a link to it with its description, and is not fetched. Only http(s), mailto and tel links are kept. Spaces
+ * collapse as in a browser.
+ *
+ * List items are recognized in these forms:
+ * - Google Docs: a <p> inside each <li>.
+ * - Word: paragraphs with `mso-list: … level2`. The bullet in the `mso-list:Ignore` span is dropped.
+ * - Slack: flat lists with the depth in `data-stringify-indent`.
+ * - Mail and TextEdit: a paragraph that begins with a bullet character.
+ *
+ * With `kept` false, marks on the spaces at a block's ends are kept (fitBlocks).
  */
 export function htmlToBlocks(html: string, kept = true): Block[] {
   const root = new DOMParser().parseFromString(html, 'text/html').body;
@@ -331,7 +319,7 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
   let cur: Cur | null = null;
   const lists: { ord: boolean }[] = [];
   let pre = false;
-  /** Inside an item's element: words and the blocks within it are that item's (until a list inside it ends it). */
+  /** Whether we are inside an <li>. Its paragraphs belong to the item, until a nested list. */
   let inItem = false;
 
   const open = (k: Cur['k'], extra: Partial<Cur> = {}) => {
@@ -346,7 +334,7 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
     if (!cur) return;
     const c: Cur = cur;
     cur = null;
-    // Spaces at either end of a block, and beside a line break, are the markup's, not the words'.
+    // Spaces at the ends of a block and beside a line break come from the markup.
     let runs = normalRuns(c.runs.map((r) => (isAtomic(r) || pre ? r : { ...r, t: r.t.replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n') })));
     if (runs.length) {
       runs[0] = { ...runs[0], t: runs[0].t.replace(/^[ \n]+/, '') };
@@ -354,7 +342,7 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
       runs[last] = { ...runs[last], t: runs[last].t.replace(/[ \n]+$/, '') };
     }
     runs = normalRuns(runs);
-    // A paragraph that opens with a bullet glyph is an item (Mail, TextEdit, Word saved as plain HTML).
+    // A paragraph that begins with a bullet character is an item.
     if (c.k === 'p' && runs[0] && !isAtomic(runs[0]) && BULLET.test(runs[0].t)) {
       runs = normalRuns([{ ...runs[0], t: runs[0].t.replace(BULLET, '') }, ...runs.slice(1)]);
       c.k = 'li';
@@ -362,7 +350,7 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
     }
     if (!runs.length) return;
     if (c.k === 'h') {
-      // A heading is one line (docs/kernel.md §2): the lines after a <br> in one are a paragraph after it.
+      // A heading is one line in TLO. The lines after a <br> go in a paragraph after it.
       const nl = lineEnd(runs);
       blocks.push({ k: 'h', level: (c.level ?? 2) as 1 | 2 | 3 | 4 | 5 | 6, runs: nl < 0 ? runs : sliceRuns(runs, 0, nl) });
       if (nl >= 0) blocks.push({ k: 'p', runs: sliceRuns(runs, nl + 1, runLength(runs)) });
@@ -374,11 +362,11 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
     if (!t) return;
     const c = ensure();
     const run: Run = { t, ...m };
-    // A heading is bold through and through, so bold inside one says nothing.
+    // A heading is already bold.
     if (c.k === 'h') delete run.b;
     c.runs.push(run);
   };
-  /** Word's list paragraph: its level, and whether its glyph is a number. */
+  /** Word's list paragraph: its level, and whether it is numbered. */
   const wordItem = (el: HTMLElement): { depth: number; ord: boolean } | null => {
     const m = /mso-list:\s*l\d+\s+level(\d)/i.exec(el.getAttribute('style') ?? '');
     if (!m && !/MsoListParagraph/.test(el.className)) return null;
@@ -392,7 +380,7 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
     const el = node as HTMLElement;
     const tag = el.tagName;
     if (SKIP_TAGS.has(tag)) return;
-    // Word's list glyph and the spaces after it: drawn, not written.
+    // Word's bullet and the spaces after it.
     if (/mso-list:\s*Ignore/i.test(el.getAttribute('style') ?? '')) return;
     if (el.dataset.icon) {
       ensure().runs.push({ t: '', ic: el.dataset.icon });
@@ -427,7 +415,7 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
     }
     if (tag === 'UL' || tag === 'OL') {
       close();
-      // Slack writes each depth as a list of its own, beside the others: its data-indent says how deep.
+      // Slack writes each depth as a separate list, with the depth in data-indent.
       const flat = Number(el.dataset.indent ?? 0) || 0;
       const outer = lists.length;
       for (let i = 0; i <= flat; i++) lists.push({ ord: tag === 'OL' });
@@ -450,20 +438,20 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
     const next: Marks = { ...m };
     const st = el.style;
     const inline = !BLOCK_TAGS.has(tag);
-    // A tag can say bold while its style says otherwise: Google Docs wraps all it copies in <b style="font-weight:normal">.
+    // The style overrides the tag: Google Docs wraps everything it copies in <b style="font-weight:normal">.
     const weight = st.fontWeight === 'bold' ? 700 : st.fontWeight === 'normal' ? 400 : parseInt(st.fontWeight);
     if (((tag === 'B' || tag === 'STRONG') && !(weight < 600)) || weight >= 600) next.b = true;
     else if (weight < 600) delete next.b;
     if (tag === 'I' || tag === 'EM' || st.fontStyle === 'italic') next.i = true;
-    // A link is drawn underlined already: the underline its words carry (Google Docs') is the link's.
+    // Google Docs underlines links, which are drawn underlined anyway.
     if (tag === 'U' || (st.textDecoration.includes('underline') && !m.href)) next.u = true;
     if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL' || st.textDecoration.includes('line-through')) next.s = true;
-    // A background on words is a highlight; on a block it is the page's.
+    // A background is a highlight on inline text only. On a block it is the page's color.
     if (tag === 'MARK' || (inline && !NO_BACKGROUND.test(st.backgroundColor))) next.h = true;
-    // Code in the words; a block of it (<pre>) is not a mark (there are no code blocks).
+    // Code in a <pre> gets no mark. TLO has no code blocks.
     if (tag === 'CODE' && !el.closest('pre')) next.c = true;
     if (tag === 'A') {
-      // Words linked somewhere are a link; an address showing itself is only the address.
+      // An address shown as its own text needs no link mark.
       const href = (el.getAttribute('href') ?? '').trim();
       const words = (el.textContent ?? '').trim();
       if (/^(?:https?:|mailto:|tel:)/i.test(href) && linkable(href) && words !== href && words !== href.replace(/^mailto:/, '')) next.href = linkTarget(href);
@@ -479,7 +467,7 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
       return;
     }
     if (BLOCK_TAGS.has(tag) || role) {
-      // A paragraph inside an item is a line of that item, not a block of its own.
+      // A paragraph inside an item becomes another line of the item.
       if (inItem && cur && (cur as Cur).k === 'li' && tag !== 'LI') {
         const c = cur as Cur;
         if (c.runs.some((r) => isAtomic(r) || r.t.trim())) c.runs.push({ t: '\n' });
@@ -506,10 +494,9 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
   };
   for (const c of root.childNodes) walk(c, {});
   close();
-  // An item is at most one deeper than the item before it, and an item after words begins at the margin: the depth
-  // the text can say (a list copied from the middle of another starts deep).
-  // A mark on the spaces at a block's ends, "<b>a </b>b", is let go of there, as the format writes it (sayableRuns),
-  // unless the blocks go where an editor keeps its words so (`kept` false: words put into a block take its marks' edges).
+  // TLO allows an item to be at most one level deeper than the item before it, and the first item to be at the
+  // margin. A list copied from the middle of another can start deeper. TLO also has no marks on the spaces at a
+  // block's ends (sayableRuns), so they are removed unless `kept` is false.
   let depth = -1;
   return blocks.map((b) => {
     if (kept) b = sayableBlock(b);
@@ -522,32 +509,35 @@ export function htmlToBlocks(html: string, kept = true): Block[] {
 
 /* ---------- the paste pipeline ---------- */
 
-/** What a paste becomes: blocks to put in, or words. */
+/** What a paste becomes: blocks, or runs of text. */
 export type Pasted = { blocks: Block[] } | { runs: Run[] };
 
 const TLO_LINK = /^https?:\/\/\S+#\/[vb]\d+\/[a-z][a-z0-9-]*(?:\.[A-Za-z0-9.]+)?\/\S+$/;
 
-/** A Tiny Little Office link as the fence that holds its document (a locked one by its link, kit/share/locked.ts), or null when the link is not one, or cannot be read. */
+/**
+ * A Tiny Little Office link as the fence that holds its document. A document with a password stays as its link
+ * (kit/share/locked.ts). Null when it is not such a link or cannot be read.
+ */
 export function linkToFence(url: string): Block | null {
   if (!TLO_LINK.test(url)) return null;
   const { app, payload, sealed, version } = parseHash(url.slice(url.indexOf('#')));
-  // A newer Tiny Little Office's link stays a link: its payload is a format this one does not read.
+  // A link from a newer version has a payload this version cannot read, so it stays a link.
   if (!app || !payload || version > LINK_VERSION) return null;
   if (sealed) return lockedOf(routeHash(app, payload)) ? lockedFence(app, payload) : null;
   const text = decodeDoc(payload);
   return text ? refFence(`${app}\n${text}`) : null;
 }
 
-/** Lines of plain text with a bullet glyph at their start ("• one", "◦ two" under it) as Markdown's items, their indent kept. */
+/** Turns lines that begin with a bullet character into Markdown items, keeping their indent. */
 const bulletsToItems = (text: string): string => text.replace(/^([ \t]*)[•◦▪▫‣⁃●○■□·–—][ \t ]+/gm, '$1- ');
 
-/** A fence of an app this editor can show (or a locked document): anything else in a fence is words. */
+/** Whether a block is a fence of a known app or a locked document. Any other fence is pasted as text. */
 const appFence = (b: Block) => b.k === 'fence' && (b.lang === LOCKED_LANG || !!lookup.appOf(b.lang));
 
 /**
- * What is not words, as the words it holds, where the host cannot show it: a table as its rows (tab between the
- * cells), a connection as its ends, a code fence as its lines; a page break, and
- * another document, are nothing there. `doc` hosts show all of them but a connection and a fence of no app's.
+ * A block that the host cannot show, as text: a table's rows with tabs, a connection's ends, a fence's lines. A page
+ * break and an embedded document give nothing. A `doc` editor can show everything except a connection and an unknown
+ * fence.
  */
 function asWords(b: Block, shape: Shape): Block[] {
   const p = (t: string): Block[] => (t.trim() ? [{ k: 'p', runs: [{ t }] }] : []);
@@ -566,12 +556,13 @@ function asWords(b: Block, shape: Shape): Block[] {
 }
 
 /**
- * Blocks fitted to an editor's shape: lines keeps items and paragraphs; a line takes the words alone, lines joined
- * by spaces. What the host cannot show becomes words first (asWords); in a document, only for a paste from
- * elsewhere (`foreign`): our own copy pastes back as it was. A block comes as the format keeps it (sayableBlock: no mark
- * on a space at its edge), whole blocks being what a host may put in as they are; words alone go where the editor
- * keeps them so, and so do blocks with `kept` false: the editor's paste, whose first and last blocks' words join the
- * words where they go, settled there with them (an underlined "a " pasted before an underlined word is one underline).
+ * Fits blocks to an editor's shape. `lines` allows only items and paragraphs. `line` joins everything into one line.
+ * What the host cannot show becomes text (asWords); in a `doc` this applies only to a paste from elsewhere
+ * (`foreign`).
+ *
+ * `kept` true removes marks from the spaces at a block's ends, as TLO does (sayableBlock). The editor's own paste
+ * passes false, because the first and last blocks join the text around them: an underlined "a " before an underlined
+ * word must stay one underline.
  */
 export function fitBlocks(blocks: Block[], shape: Shape, foreign = false, kept = true): Pasted {
   const said = kept ? sayableBlock : <B extends Block>(b: B): B => b;
@@ -586,10 +577,7 @@ export function fitBlocks(blocks: Block[], shape: Shape, foreign = false, kept =
   return { runs: normalRuns(runs) };
 }
 
-/**
- * Pasted plain text as blocks: Markdown, but a ":name:" inside other words ("a:b:c", "x:y:") is those words; only
- * one standing apart, as a person types an icon or an emoji's short name, is an icon.
- */
+/** Reads pasted plain text as TLO, except that a ":name:" becomes an icon only when it stands alone. "a:b:c" stays as it is. */
 function readPlain(md: string): Block[] {
   const apart = (runs: Run[], i: number) => {
     const before = runs[i - 1];
@@ -600,16 +588,13 @@ function readPlain(md: string): Block[] {
   return parse(md).blocks.map((b) => ('runs' in b && b.runs.some((r) => r.ic) ? { ...b, runs: words(b.runs) } : b));
 }
 
-/**
- * What a paste's data becomes, by the rules at the top of this file. Null when there is nothing to paste. With `kept`
- * false (the editor's own paste, which settles what it makes) the words keep the marks on their edge spaces (fitBlocks).
- */
+/** What the clipboard's data becomes, by the rules at the top of this file. Null when there is nothing to paste. `kept` is as in fitBlocks. */
 export function pasteFrom(data: { text: string; html: string }, shape: Shape, kept = true): Pasted | null {
   const text = data.text.replace(/\r\n?/g, '\n');
   const html = data.html;
   if (html.includes(MARKER)) {
     const blocks = parse(clipText({ text, html })).blocks;
-    // Words from within one block: their own runs, spaces at the ends and all.
+    // A copy within one block: use its exact runs.
     const runs = blocks.length <= 1 ? carriedRuns(html) : null;
     if (runs) return fitBlocks([{ ...(blocks[0] && isText(blocks[0]) ? blocks[0] : { k: 'p' as const }), runs }], shape, false, kept);
     return fitBlocks(blocks, shape, false, kept);
@@ -627,8 +612,8 @@ export function pasteFrom(data: { text: string; html: string }, shape: Shape, ke
   if (!plain) return null;
   const md = bulletsToItems(plain);
   if (plain.includes('\n')) return fitBlocks(readPlain(md), shape, true, kept);
-  // One line is read as Markdown too: "• one" is an item, "# Title" a heading, "**bold**" bold. Words that hold no
-  // syntax stay exactly as they were, spaces and all (and "2026. A year" is a year, not an item numbered 2026).
+  // One line is also read as TLO: "• one" is an item, and "# Title" a heading. A line without syntax keeps its
+  // spaces, and "2026. A year" is not a numbered item.
   const [b, ...more] = readPlain(md);
   if (!b || more.length) return { runs: [{ t: plain }] };
   if ((b.k === 'li' || b.k === 'h') && b.runs.length && !(b.k === 'li' && b.ord && !/^\s*\d{1,3}[.)]/.test(md))) return fitBlocks([b], shape, true, kept);
@@ -638,26 +623,22 @@ export function pasteFrom(data: { text: string; html: string }, shape: Shape, ke
 
 const plainly = new WeakSet<Document>();
 /**
- * A copy our editors did not take (the reader's pages, a slide's words, anything drawn rather than edited) is the
- * browser's own, and the browser writes what it sees: the words with the colours they were drawn in, so a copy from a
- * midnight slide pasted into Google Docs is white on white (Paul, 2026-10-11: "you're giving me white text"). Taken
- * here instead, after every editor's handler has had its say: the words as text, and as paragraphs with no colour,
- * no style and no font, one per line of what was selected.
+ * Handles a copy that no editor handled, such as one from a slide or a page being read. The browser would include the
+ * colors on screen, and white text from a dark slide would be white on white in Google Docs. This writes the text,
+ * and one plain paragraph per line.
  */
 export function installPlainCopy(root: Document = document) {
   if (plainly.has(root)) return;
   plainly.add(root);
-  // For the instant of a copy or a cut the page is light: iOS Safari puts its own rendering of the selection on the
-  // pasteboard beside the HTML a page gives it, with the colours as drawn, and an app that prefers that rendering
-  // (Google Docs) pastes a dark theme's words white on white (Paul, 2026-10-11: "It's when we're in dark mode").
-  // kit.css: `:root[data-copying]` makes the page light, and page.css draws the site's words black on white under it;
-  // the mark goes before anything is painted.
+  // Makes the page light during a copy. iOS Safari puts its own rendering of the selection on the pasteboard, with
+  // the colors on screen, and Google Docs prefers it to the page's HTML, so text from a dark theme would paste as
+  // white. `:root[data-copying]` (kit.css, page.css) sets black on white, and is removed before the page is painted.
   for (const type of ['copy', 'cut'])
     root.addEventListener(
       type,
       () => {
         root.documentElement.setAttribute('data-copying', '');
-        // WebKit serialises the selection with the styles it last computed: a read forces them computed now, under the mark.
+        // WebKit uses the styles it computed last, so this read makes it compute them again.
         void getComputedStyle(root.documentElement).color;
         void root.body?.offsetHeight;
         setTimeout(() => root.documentElement.removeAttribute('data-copying'), 0);
@@ -669,7 +650,7 @@ export function installPlainCopy(root: Document = document) {
     const sel = root.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
     const at = sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement;
-    // A box the person types in copies as the browser does: its own handler, or the browser's plain text.
+    // A copy from a field or an editable box is left to it.
     if (at?.closest('input, textarea, [contenteditable="true"], [contenteditable=""]')) return;
     const text = sel.toString();
     if (!text.trim()) return;

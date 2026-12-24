@@ -1,17 +1,12 @@
 /**
- * A comment's quote (docs/library.md, Tracked changes and comments for a host): the words selected in the editor, as a
- * comment keeps them, with where they begin, which kit/text/redline.ts pinComments finds them by again. Pure, with no
- * DOM: the bubble's Comment (kit/text/text-commands.ts) says it in its "text-comment".
+ * A comment's quote: the selected words and where they begin, which pinComments (kit/text/redline.ts) uses to find
+ * them again. Comment in the bubble (kit/text/text-commands.ts) sends it in "text-comment". No DOM.
  */
 import { textOf } from './changes.ts';
 import type { Block } from '../../doc/index.ts';
 import type { Sel } from './textops.ts';
 
-/**
- * The words selected in the editor, as a comment keeps them (Quote): the words, and where they begin, its block and
- * its place there as the editor counts (a selection over several blocks, their words a line each). Null with no
- * selection, or one with no words in it. What pinComments finds a comment by.
- */
+/** The words selected in the editor, one line per block, and the block and offset where they begin. Null without a selection, or for one with no words. */
 export interface Quote {
   quote: string;
   block: number;

@@ -1,19 +1,16 @@
 /**
- * The text layer (src/doc/text.ts, kit/text/text-layer.ts) drawn as plain HTML: h1 to h4, paragraphs with their marks,
- * lists (a task's state said before its words, its box drawn and kept from the reader), tables with their column
- * heads (a cell that is an address, a web page's, an email's or a phone's, a link), fences as written, a document held in this one as a section of
- * its own, the footnotes, and a rule between pages. Nothing styled but by the kit's tokens: the person's size, the
- * theme's colors, reflowed (kit.css .to-display-text).
+ * Draws the text layer (src/doc/text.ts, kit/text/text-layer.ts) as plain HTML: headings, paragraphs, lists, tables,
+ * embedded documents as sections, footnotes, and a rule between pages. kit.css styles it (.to-display-text).
  *
- * The Display Link (kit/core/shell.ts) puts it first, for a screen reader, the pages after it hidden from one; its Text
- * button shows it instead of the pages. A web page made of a document (kit/file/exports.ts htmlOf) carries it the same
- * way. A link is a plain <a>, asked about by the link guard (kit/ui/link-guard.ts) like every other.
+ * A Present link (kit/core/shell.ts) puts it before the pages for screen readers, which skip the pages. Its Text
+ * button shows it instead of the pages. An exported web page includes it too (kit/file/exports.ts htmlOf). Its links
+ * are plain <a>s, so the link guard asks about them (kit/ui/link-guard.ts).
  */
 import { cellLink, linkable, type TextList, type TextNode, type TextRun } from '../../doc/index.ts';
 import { xml } from '../draw/draw.ts';
 import { t } from '../core/i18n.ts';
 
-/** Words with their marks (code a <code>), a line break a <br>, a footnote's mark its number raised. */
+/** Text with its marks. A line break is a <br>, and a footnote's mark is its number, raised. */
 function runs(rs: TextRun[]): string {
   return rs
     .map((r) => {
@@ -65,5 +62,5 @@ function node(n: TextNode): string {
   }
 }
 
-/** The text layer as HTML: what goes inside its box (the Display Link's .to-display-text, a web page's article). */
+/** The text layer as HTML, without a container. */
 export const textHtml = (nodes: TextNode[]): string => nodes.map(node).join('\n');

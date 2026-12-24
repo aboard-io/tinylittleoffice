@@ -1,18 +1,11 @@
 /**
- * The words' commands (the registry's 'text' scope, kit/core/commands.ts), in force wherever words are typed: a
- * <to-text> is their context. Its keydown answers their keys (kit/text/text.ts), its selection bubble is drawn from the
- * ones with `where: 'context'`, and an app's bar draws the ones it shows (the Word Processor's marks, the Presentation
- * Builder's, the Outliner's) with its <to-text> as the context: declared once, the same words, icon and keys
- * everywhere.
+ * The text commands (the registry's 'text' scope, kit/core/commands.ts). Their context is a <to-text>, which handles
+ * their keys (kit/text/text.ts). Its bubble shows those with `where: 'context'`, and an app's bar shows the ones it
+ * chooses.
  *
- * On a phone the bubble is a row of the bottom bar (kit/ui/context.ts) and begins with Cut, Copy and Paste: iOS draws
- * its own callout over the words, and our row is where ours are. They go through the editor's own clipboard path
- * (kit/text/clipboard.ts: our TLO and our HTML); their keys stay the browser's (`native`), which raise the same events.
- *
- * A host that takes comments on its words (docs/library.md, Tracked changes and comments for a host) marks an element
- * around them `data-comments`, and the bubble begins with Comment, which tells it "text-comment"; nowhere else is there
- * a Comment, so the site's bubbles are as they were. A reader of a read-only editor there may comment too: the bubble
- * comes up over the words they select with Comment alone (kit/text/text.ts): nothing else of it is for a reader.
+ * On a phone the bubble starts with Cut, Copy and Paste, because it takes the place of the app's bar
+ * (kit/ui/context.ts). They use the editor's own clipboard code (kit/text/clipboard.ts). Their keys are left to the
+ * browser (`native`), which fires the same events.
  */
 import { ClipboardPaste, Copy, MessageSquarePlus, Scissors } from 'lucide';
 import { coarse, register, type Command, commandsOf } from '../core/commands.ts';
@@ -22,12 +15,12 @@ import { quoteAt, type Quote } from './quote.ts';
 import type { ToText } from './text.ts';
 const cmd = commandsOf<ToText>('text');
 
-/** Some words are selected (a range, not a caret). */
+/** Whether a range is selected, not only a caret. */
 const ranged = (x: ToText) => !!x.sel && (x.sel.anchor.block !== x.sel.focus.block || x.sel.anchor.offset !== x.sel.focus.offset);
 const rich = (x: ToText) => !x.marksOnly;
 const lists = (x: ToText) => !x.marksOnly && x.shape !== 'line';
 
-/** A mark on the selected words. The selection bubble shows it too, so in the bar it is under More ▾. */
+/** A mark on the selected text. The bubble shows it too, so in the bar it is under More. */
 const mark = (m: Mark, name: string, label: string, icon: IconNode, keys: string): Command<ToText> =>
   cmd(name, label, { icon, keys, where: ['bar', 'context'], more: true, heading: 'common-format', group: 'marks', pressed: (x) => !!x.sel && !!x.marks[m], does: (x) => x.exec(m) });
 
@@ -98,11 +91,7 @@ const NUMBERS = cmd('numbers', 'bar-numbered-list', {
   pressed: (x) => x.kind === 'ol',
   does: (x) => x.exec('ol'),
 });
-/**
- * Indent and Outdent: an item that can move moves; in a document a plain paragraph is indented as a quote and a
- * quote brought out to one, as "> " makes it (Paul, 2026-10-19: indenting a plain paragraph was greyed out). Tab moves
- * only an item: anywhere else it goes on to move the focus (never trapped).
- */
+/** Indent and Outdent move an item. In a `doc` they also turn a paragraph into a quote and back. Tab moves only an item. Elsewhere it moves the focus. */
 const listed = (x: { kind: string | null }) => x.kind === 'ul' || x.kind === 'ol';
 export const OUTDENT = cmd('outdent', 'common-bring-out', {
   icon: UI.outdent,
@@ -126,10 +115,9 @@ export const INDENT = cmd('indent', 'common-indent', {
 });
 
 /**
- * Comment on the words selected, first in the bubble, where a host takes comments: an element around the words marked
- * `data-comments`, which hears "text-comment" (bubbling from the <to-text>, its detail the words selected as a comment
- * keeps them, kit/text/quote.ts Quote, or null) and opens its own box; not inside the words of that box
- * (`data-comment-box`), where a comment is being written.
+ * Comment, first in the bubble, only inside an element marked `data-comments` by a host that takes comments. It fires
+ * "text-comment" (bubbling) with the selected words (kit/text/quote.ts Quote, or null), and the host opens its own
+ * box. It is not offered inside that box (`data-comment-box`).
  */
 export const COMMENT = cmd('comment', 'common-comment', {
   icon: MessageSquarePlus,
@@ -139,10 +127,9 @@ export const COMMENT = cmd('comment', 'common-comment', {
   does: (x) => x.dispatchEvent(new CustomEvent<Quote | null>('text-comment', { detail: quoteAt(x), bubbles: true })),
 });
 
-/** The marks, link and footnote. */
 export const FORMAT = [BOLD, ITALIC, UNDERLINE, STRIKE, HIGHLIGHT, CODE, LINK, FOOTNOTE];
 
-/** Every command of the words, in the order the bubble and the shortcuts dialog list them. */
+/** The text commands, in the order of the bubble and the shortcuts dialog. */
 export const TEXT_COMMANDS = register([
   COMMENT,
   CUT,
@@ -160,10 +147,9 @@ export const TEXT_COMMANDS = register([
 ]) as Command<ToText>[];
 
 /**
- * The change at the caret (Alt+Enter, a thing's details, as the Calendar's task opens its dates with it), where a host
- * shows who did what (`showGhosts`): the edit's lozenge named to the host, "text-ghost", to open (ToText openChange).
- * Registered beside the words' commands, so docs/editing.md lists it, and not among TEXT_COMMANDS: the site shows no
- * ghosts, and its shortcuts dialog lists no key it never answers; nor, being a host's (`host`), does the skill.
+ * Opens the tracked change at the caret (Alt+Enter), where a host shows them (`showGhosts`), with "text-ghost"
+ * (ToText openChange). It is registered so that docs/editing.md lists it. It is not in TEXT_COMMANDS because the site
+ * shows no tracked changes, so its shortcuts dialog must not list the key. `host` leaves it out of the skill too.
  */
 const CHANGE = cmd('change', 'common-open-this-change', { keys: 'Alt+Enter', where: ['keys-only'], host: true, when: (x) => !!x.ghosts, does: (x) => x.openChange() });
 export const CHANGE_KEYS = register([CHANGE]) as Command<ToText>[];

@@ -1,29 +1,26 @@
-/**
- * Replace: every place some words are in a document put as others, as operations (the find box's Replace and Replace all,
- * kit/ui/find.ts). Words are matched as Find matches them, case and accents aside. No DOM.
- */
+/** Replace, as operations on a document (for kit/ui/find.ts). Words are matched as Find matches them, ignoring case and accents. No DOM. */
 import { applyAll, isAtomic, isText, noteRuns, sliceRuns, tableAt, writeInline, type Doc, type Op, type Run, type TextBlock } from '../../doc/index.ts';
 import { isLocked } from '../../doc/table.ts';
 import { fold } from '../share/search.ts';
 import { settle } from './textops.ts';
 
-/** Where `words` starts in a text, each place after the end of the one before. */
+/** Where `words` occurs in a text, without overlaps. */
 function placesOf(text: string, words: string): number[] {
   const [f, w] = [fold(text), fold(words)];
   const out: number[] = [];
   for (let i = w ? f.indexOf(w) : -1; i >= 0; i = f.indexOf(w, i + w.length)) out.push(i);
   return out;
 }
-/** Every `words` in a plain text put as `to`. */
+/** A plain text with every `words` replaced by `to`. */
 export const putWords = (text: string, words: string, to: string): string => placesOf(text, words).reduceRight((s, i) => s.slice(0, i) + to + s.slice(i + words.length), text);
 
-/** Where words being replaced are: in a block at an offset (a footnote's are at its mark), or in a cell of a table. */
+/** Where a match is: an offset in a block (for a footnote's text, the offset of its mark), or a table's cell. */
 export type Spot = { at: number; offset: number } | { at: number; r: number; c: number };
 
 /**
- * Every `words` in a document's blocks, footnotes and tables put as `to`, with the marks of the words they replace: the
- * ops, and how many places. A locked cell, a formula and a document placed in this one are left as they are. `only`
- * says which spots to change.
+ * Replaces `words` in the blocks, footnotes and tables of a document, keeping the marks of the replaced words.
+ * Returns the ops and the number of matches. Locked cells, formulas and embedded documents are not changed. `only`
+ * limits it to some matches.
  */
 export function replaceWords(doc: Doc, words: string, to: string, only: (s: Spot) => boolean = () => true): { ops: Op[]; n: number } {
   const text: Op[] = [];
@@ -31,7 +28,7 @@ export function replaceWords(doc: Doc, words: string, to: string, only: (s: Spot
   let n = 0;
   const inRuns = (at: number, runs: Run[]) => {
     const found: [number, number, Run[]][] = [];
-    // An icon or a footnote's mark is one character, as an offset counts it.
+    // An icon or a footnote mark counts as one character, as in an offset.
     for (const i of placesOf(runs.map((r) => (isAtomic(r) ? '\ufffc' : r.t)).join(''), words))
       if (only({ at, offset: i })) found.push([i, i + words.length, to ? [{ ...sliceRuns(runs, i, i + 1)[0], t: to }] : []]);
     n += found.length;
@@ -45,7 +42,7 @@ export function replaceWords(doc: Doc, words: string, to: string, only: (s: Spot
       }
       offset += isAtomic(r) ? 1 : r.t.length;
     }
-    // The last first, so each leaves the places of those before it.
+    // From the last to the first, so the earlier offsets stay valid.
     for (const [from, end, put] of found.sort((a, b) => b[0] - a[0])) text.push({ op: 'text', at, from, to: end, runs: put });
   };
   doc.blocks.forEach((b, at) => {

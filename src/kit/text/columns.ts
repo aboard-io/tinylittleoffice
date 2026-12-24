@@ -1,10 +1,6 @@
 /**
- * What a table's column holds, chosen from its menu: the one list of the types in the person's language (the
- * Spreadsheet's column menu and the Word Processor's table both offer it), the words an Option column offers
- * (a <datalist> of those its cells already hold), and the currency a money column names, asked for when Money
- * is picked (and picked again): one field, Currency, offering the common symbols and codes, and OK at its right.
- * Empty is none: the column's money is in the document's currency (its head's `currency:`), else "$". A person
- * types a symbol or a code, never the column head's syntax; the code writes `money(£)` or `money(GBP)`.
+ * A table column's type, chosen from its menu in the Spreadsheet and the Word Processor. It has the list of types in
+ * the reader's language, the values an Option column offers, and the dialog that asks for a money column's currency.
  */
 import { html } from 'lit';
 import { currencyOf, type ColType, type Column } from '../../doc/index.ts';
@@ -13,7 +9,7 @@ import { t } from '../core/i18n.ts';
 import type { MenuItem } from '../ui/menu.ts';
 import '../ui/dialog.ts';
 
-/** What a column may hold, in the person's language. */
+/** The types of a column, in the reader's language. */
 export const COLUMN_KINDS: { id: ColType; name: () => string; hint: () => string }[] = [
   { id: 'text', name: () => t('common-text'), hint: () => t('sheet-shown-as-typed') },
   { id: 'number', name: () => t('sheet-number'), hint: () => '1,234.5' },
@@ -28,9 +24,9 @@ export const COLUMN_KINDS: { id: ColType; name: () => string; hint: () => string
 ];
 
 /**
- * A column menu's types, under `group`, the one it holds checked. `set` is given the type picked; Money asks its
- * currency first (what the column names already in the field) and is given it ('' for the document's); closed
- * without OK, money in the currency it had.
+ * The types as menu items under `group`, with the current one checked. `set` gets the type chosen. Money asks for its
+ * currency first, and '' means the document's own (its head's `currency:`, or "$"). If that dialog is closed, the
+ * currency stays as it was.
  */
 export function kindItems(col: Column | undefined, group: string, set: (type: ColType, currency?: string) => void): MenuItem[] {
   return COLUMN_KINDS.map((k) => ({
@@ -46,15 +42,15 @@ export function kindItems(col: Column | undefined, group: string, set: (type: Co
   }));
 }
 
-/** The words an Option column offers: those its cells already hold, each once, in the order they first come (a formula's are its own). */
+/** The values an Option column offers: those already in its cells, in order. A formula's options are its own. */
 export const choicesOf = (rows: string[][], c: number): string[] => [...new Set(rows.map((row) => (row[c] ?? '').trim()).filter((x) => x && !x.startsWith('=')))];
 
-/** The currencies offered as the field is typed in. */
+/** The currencies suggested in the field. */
 const CURRENCIES = ['$', '£', '€', '¥', '₹', 'USD', 'EUR', 'GBP', 'JPY', 'INR', 'CNY', 'BRL', 'CAD', 'AUD', 'CHF'];
 
 let n = 0;
 
-/** The currency a money column names: resolves it ('' for none), or null when closed without OK. */
+/** Asks for a money column's currency. Resolves to '' for the document's own, or null when closed without OK. */
 function askCurrency(now = ''): Promise<string | null> {
   return new Promise((done) => {
     const dialog = document.createElement('to-dialog') as ToDialog;

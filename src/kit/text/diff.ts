@@ -1,20 +1,18 @@
 /**
- * What the second of two documents changed, block by block: the longest common subsequence of their
- * blocks (each written as TLO, so a block is the same block when it reads the same), then a walk back
- * through it. The head's fields count as blocks of their own ("title: Budget"). Pure, for the compare view,
- * the API and the command line.
+ * Compares two documents block by block, for the compare view, the API and the command line. Blocks are equal when
+ * their TLO is. Each head field ("title: Budget") counts as a block. No DOM.
  */
 import { parse, writeBlock } from '../../doc/index.ts';
 
 export type Change = { kind: ' ' | '-' | '+'; line: string };
 
-/** The most cells the subsequence's table may hold (16 MB): past it the two lists are taken as replaced whole, rather than a version from anyone costing the memory of its length squared. */
+/**
+ * The most cells of the table for the longest common subsequence (16 MB). Its size is the product of the two lengths,
+ * so anything larger is treated as fully replaced.
+ */
 const MOST = 4_000_000;
 
-/**
- * Two lists of strings, compared: each kept (' '), taken out ('-') or put in ('+'), in the order they read. What the
- * two share at their start and end is kept first, so what one edit leaves to compare is small however long the lists.
- */
+/** Compares two lists of strings. Each is kept (' '), removed ('-') or added ('+'). The common start and end are matched first, which keeps the rest small. */
 export function diffLines(x: string[], y: string[]): Change[] {
   let head = 0;
   while (head < x.length && head < y.length && x[head] === y[head]) head++;
@@ -24,7 +22,7 @@ export function diffLines(x: string[], y: string[]): Change[] {
   return [...kept(x.slice(0, head)), ...between(x.slice(head, x.length - tail), y.slice(head, y.length - tail)), ...kept(x.slice(x.length - tail))];
 }
 
-/** The longest common subsequence of two lists that share nothing at either end, as the changes between them. */
+/** The changes between two lists that share no start or end, by their longest common subsequence. */
 function between(x: string[], y: string[]): Change[] {
   const n = x.length;
   const m = y.length;
@@ -42,14 +40,14 @@ function between(x: string[], y: string[]): Change[] {
   return out;
 }
 
-/** A document's text as the units compared: a line per head field, then each block as written. */
+/** A document's text as the units compared: one per head field, then one per block. */
 export function blocksOf(text: string): string[] {
   const doc = parse(text);
   return [...Object.entries(doc.head).map(([k, v]) => `${k}: ${v}`), ...doc.blocks.map((b) => writeBlock(b))];
 }
 
-/** Two documents' texts, compared block by block. */
+/** Compares two documents' texts block by block. */
 export const diff = (a: string, b: string): Change[] => diffLines(blocksOf(a), blocksOf(b));
 
-/** How many blocks the second took out and put in. */
+/** How many blocks were removed and added. */
 export const tally = (changes: Change[]) => ({ removed: changes.filter((c) => c.kind === '-').length, added: changes.filter((c) => c.kind === '+').length });

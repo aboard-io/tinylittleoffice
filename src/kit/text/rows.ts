@@ -1,33 +1,26 @@
 /**
- * Rows: the one implementation of things chosen whole in a list (docs/editing.md §3 and §6). An app with rows (Outline's
- * items, Trip's stops, the schedule's tasks) draws its rows and hands this controller the
- * rows on screen; the controller keeps which of them are chosen and answers everything a person does to them.
+ * Selects, moves and copies whole rows in a list (docs/editing.md, sections 3 and 6): the Outliner's items, the Trip
+ * Planner's stops, the Presentation Builder's slides. The app draws the rows, and this controller keeps the selected
+ * range and handles the pointer, the keys and the clipboard.
  *
  *   const rows = new Rows<number>(this, {
- *     rows: () => [...{ id, el, span: { from, to } }],    // the rows on screen in order; a span is the row's blocks with its family
- *     box: () => this.querySelector('.list'),             // what holds the focus while rows are chosen (tabindex=-1)
- *     handle: '.my-handle',                               // a row's handle: a tap chooses, a drag moves
- *     nests: true,                                        // Indent/Bring out and a drop "under" (right half of a row)
- *     edit: (id, offset) => …,                            // the caret into a row's words ('end' or an offset)
- *     remove, move, canMove, shift, canShift, duplicate,  // the operations on a span; move/shift/duplicate return the
- *     copy: (span) => ({ text, html }), paste,            //   range to keep chosen afterwards (or null to let go)
- *     drop: (id, to, how) => …,  extra: (span) => […],    // a dragged row put under/after another; the app's own context items
+ *     rows: () => [...{ id, el, span: { from, to } }],   // the rows on screen in order; a span is a row's blocks with its children
+ *     box: () => this.querySelector('.list'),            // takes the focus while rows are selected (tabindex=-1)
+ *     handle: '.my-handle',                              // a tap selects, a drag moves
+ *     nests: true,                                       // allows Indent, Bring out and a drop under a row
+ *     edit: (id, offset) => …,                           // puts the caret in a row's words ('end' or an offset)
+ *     remove, move, canMove, shift, canShift, duplicate, // operations on a span; move, shift and duplicate
+ *     copy: (span) => ({ text, html }), paste,           //   return the range to select afterwards, or null
+ *     drop: (id, to, how) => …, extra: (span) => […],    // a dragged row under or after another; extra bar items
  *   });
  *
- * The host draws `rows.has(id)` (a chosen row: `.ranged`, and aria-pressed on its handle, a list item having no aria-selected) and puts `rows.renderContext()` in its template;
- * it calls `rows.choose(id, extend?)`, `rows.selectAll()`, `rows.release(id?)` from its own paths (Shift+Up/Down in words,
- * a second Select All). The controller owns: the range {anchor, focus}; a tap on a handle (choose; Shift+tap and, on a
- * touch screen, a handle pressed and held extend); Shift+Up/Down (from the words too, unless `fromWords` is false),
- * flipping past the anchor; Escape (in words, `text-escape` once <to-text> has closed its boxes and collapsed its words: the
- * row chosen, the step out of edit; on a range: the caret back), plain arrows
- * and Enter letting go to a caret; Mod+A; Delete/Backspace; Tab/Shift+Tab; Alt+Up/Down; Mod+D; Mod+C/X/V through
- * capturing document listeners that act only while the host holds the focus (or nothing does), with a module-level
- * clipboard (`lastCopied()`) for when the system's is refused; the <to-context> under the range (above it under a finger, so
- * the rows below stay free for the tap that extends) in the standard's order
- * (Edit, Move up, Move down, [the app's], Indent, Bring out, Duplicate | Copy, Cut, Paste | Delete); a tap outside the host
- * letting the range go; and a drag by the handle with pointer events (setPointerCapture, a 6px threshold, a hit test by
- * elementFromPoint, a drawn insertion line, auto-scroll near the scroller's edges). Styles: `.to-rows-handle` (put it on
- * the handle: `touch-action: none` there only, a 44px hit area under a coarse pointer) and `.to-rows-target` (src/styles/kit.css).
+ * The host marks a selected row with `rows.has(id)` (class `ranged`, and aria-pressed on its handle, because a list
+ * item cannot have aria-selected). It puts `rows.renderContext()` in its template and calls `rows.choose`,
+ * `rows.selectAll` and `rows.release`. The handle needs the class `.to-rows-handle` (kit.css), which sets
+ * `touch-action: none`.
+ *
+ * The clipboard listeners are on the document and act only while the host has the focus, or nothing has.
+ * `lastCopied()` is a copy kept in this page, for when the browser refuses the system clipboard.
  */
 import { remScale } from '../ui/zoom.ts';
 import { scrollerOf } from '../ui/scroll.ts';
@@ -39,7 +32,7 @@ import { t } from '../core/i18n.ts';
 import { pasted, type Clip } from './clipboard.ts';
 import '../ui/context.ts';
 
-/** Blocks [from, to): a row with its family, or a run of rows. */
+/** The blocks [from, to) of a row with its children, or of several rows. */
 export interface RowSpan {
   from: number;
   to: number;
@@ -53,7 +46,7 @@ export interface RowRange<Id> {
   anchor: Id;
   focus: Id;
 }
-/** A copy's words and HTML: the clipboard's one Clip, so the kit names one type for both. */
+/** The clipboard's type, exported again for users of rows. */
 export type { Clip } from './clipboard.ts';
 export type DropHow = 'under' | 'after';
 export interface RowDrag<Id> {
@@ -65,19 +58,19 @@ export interface RowDrag<Id> {
 export interface RowsOptions<Id> {
   /** The rows on screen, in order. */
   rows(): RowItem<Id>[];
-  /** What takes the focus while rows are chosen, so the keys come here and not to words. */
+  /** The element that takes the focus while rows are selected, so that keys go to it. */
   box(): HTMLElement | null;
-  /** A row's handle, as a selector inside the row's element. */
+  /** A selector for the handle inside a row's element. */
   handle: string;
-  /** Rows nest: Indent and Bring out are offered, and a drop on a row's right half goes under it. */
+  /** Rows can nest. Indent and Bring out are offered, and a drop on the right half of a row goes under it. */
   nests?: boolean;
-  /** Shift+Up/Down and Escape in a row's words choose the row (one-line words; true unless said). */
+  /** Whether Shift+Up, Shift+Down and Escape in a row's words select the row. True by default. */
   fromWords?: boolean;
-  /** The row the caret is in, where a Shift+tap extends from. */
+  /** The row the caret is in, from which Shift+tap extends. */
   current?(): Id | null;
-  /** The span some chosen rows cover (default: from the first row's block to the furthest end). */
+  /** The span of some rows. The default runs from the first row's block to the furthest end. */
   span?(rows: RowItem<Id>[]): RowSpan | null;
-  /** The caret into a row's words. */
+  /** Puts the caret in a row's words. */
   edit(id: Id, offset: number | 'end'): void;
   remove(span: RowSpan, ids: Id[]): void;
   move(span: RowSpan, by: 1 | -1): RowRange<Id> | null | void;
@@ -86,38 +79,38 @@ export interface RowsOptions<Id> {
   canShift?(span: RowSpan, by: 1 | -1): boolean;
   duplicate(span: RowSpan): RowRange<Id> | null | void;
   copy(span: RowSpan): Clip;
-  /** Rows pasted in place of the span (null: where the host likes). */
+  /** Pastes rows in place of the span. With null, the host decides where. */
   paste(data: Clip, span: RowSpan | null): void;
-  /** A dragged row (with its family) put under or after another. */
+  /** Moves a dragged row, with its children, under or after another. */
   drop?(id: Id, to: Id, how: DropHow): void;
-  /** The app's own context items (Numbered): after Move down. */
+  /** The app's own items in the context bar, after Move down. */
   extra?(span: RowSpan): ContextEntry[];
-  /** What scrolls during a drag near its edges (default: the nearest scrolling ancestor of the box, or the page). */
+  /** What scrolls when a drag is near its edge. The default is the box's nearest scrolling ancestor. */
   scroller?(): HTMLElement | null;
   /** The context bar's name and class. */
   label?: string;
   contextClass?: string;
 }
 
-/** The last rows copied in this page: a paste here knows them, and works when the system clipboard is refused. */
+/** The rows last copied in this page, for when the browser refuses the system clipboard. */
 let copied: Clip | null = null;
 export const lastCopied = (): Clip | null => copied;
 
 const EDGE = 48;
 const SLOP = 6;
-/** How long a finger holds a handle still before the hold extends the range to its row (Shift's work on a touch screen). */
+/** How long a finger must hold a handle to extend the range to its row, in ms. */
 const HOLD = 500;
 
 type Host = ReactiveControllerHost & HTMLElement;
 type Press<Id> = { id: Id; pointer: number; x: number; y: number; moved: boolean; shift: boolean; el: HTMLElement; hold: number; held: boolean };
 
 export class Rows<Id = number> implements ReactiveController {
-  /** The rows chosen whole; null when the caret is in words (or nowhere). */
+  /** The selected rows, or null. */
   range: RowRange<Id> | null = null;
-  /** A drag by a handle under way. */
+  /** The drag in progress. */
   drag: RowDrag<Id> | null = null;
   private press: Press<Id> | null = null;
-  /** A pointer tap was taken as a choose: the click after it is not another. */
+  /** A pointer tap has selected the row, so the click that follows is ignored. */
   private tapped = false;
   private point = { x: 0, y: 0 };
   private scrolling = 0;
@@ -160,14 +153,14 @@ export class Rows<Id = number> implements ReactiveController {
     this.endDrag();
   }
   hostUpdated() {
-    // A range whose rows have gone (an edit, a fold) is let go.
+    // The range's rows are gone, after an edit or a fold.
     if (this.range && !this.chosen().length) {
       this.range = null;
       this.host.requestUpdate();
     }
     const bar = this.bar();
     if (!bar) return;
-    // Under a finger it sits above the range, so the rows below stay free for a second tap that extends it.
+    // On touch the bar is above the range, which leaves the rows below free for a tap that extends it.
     if (this.range) bar.show(() => this.rect(), matchMedia('(pointer: coarse)').matches ? 'above' : 'below');
     else if (bar.isOpen) bar.hide();
   }
@@ -178,7 +171,7 @@ export class Rows<Id = number> implements ReactiveController {
     this.range = r;
     this.host.requestUpdate();
   }
-  /** The chosen rows, in order. */
+  /** The selected rows, in order. */
   chosen(): RowItem<Id>[] {
     const r = this.range;
     if (!r) return [];
@@ -187,21 +180,21 @@ export class Rows<Id = number> implements ReactiveController {
     const f = vis.findIndex((x) => x.id === r.focus);
     return a < 0 || f < 0 ? [] : vis.slice(Math.min(a, f), Math.max(a, f) + 1);
   }
-  /** The blocks the chosen rows cover, families and all. */
+  /** The blocks of the selected rows, with their children. */
   span(): RowSpan | null {
     const rows = this.chosen();
     if (!rows.length) return null;
     if (this.o.span) return this.o.span(rows);
     return { from: Math.min(...rows.map((r) => r.span.from)), to: Math.max(...rows.map((r) => r.span.to)) };
   }
-  /** Whether the row is chosen: inside the range's span (a chosen row's family is chosen with it). */
+  /** Whether a row is in the range, which includes a selected row's children. */
   has(id: Id): boolean {
     const s = this.range && this.span();
     if (!s) return false;
     const row = this.o.rows().find((x) => x.id === id);
     return !!row && row.span.from >= s.from && row.span.from < s.to;
   }
-  /** The row at `id` chosen whole, or (extending) the range from where it began to it; the words' caret goes. */
+  /** Selects a row, or extends the range to it. */
   choose(id: Id, extend = false) {
     const vis = this.o.rows();
     if (!vis.some((x) => x.id === id)) return;
@@ -211,7 +204,7 @@ export class Rows<Id = number> implements ReactiveController {
     document.getSelection()?.removeAllRanges();
     this.o.box()?.focus({ preventScroll: true });
   }
-  /** Shift+Down: the focus to the next row after its family; Shift+Up: to the row before. Past the anchor the range turns. */
+  /** Extends the range to the next row after its children (Shift+Down), or to the row before (Shift+Up). */
   extend(by: 1 | -1) {
     const r = this.range;
     if (!r) return;
@@ -224,25 +217,25 @@ export class Rows<Id = number> implements ReactiveController {
     else to = vis.find((x) => x.span.from >= vis[f].span.to);
     if (to) this.set({ ...r, focus: to.id });
   }
-  /** Every row on screen chosen. */
+  /** Selects every row on screen. */
   selectAll() {
     const vis = this.o.rows();
     if (!vis.length) return;
     this.choose(vis[0].id);
     this.set({ anchor: vis[0].id, focus: vis[vis.length - 1].id });
   }
-  /** A range put back as it was (an undo): chosen, the focus on the box. */
+  /** Restores a range, after an undo. */
   select(r: RowRange<Id>) {
     this.set(r);
     document.getSelection()?.removeAllRanges();
     this.o.box()?.focus({ preventScroll: true });
   }
-  /** The range let go; given a row, the caret into it. */
+  /** Clears the range. With an id, puts the caret in that row. */
   release(id?: Id, offset: number | 'end' = 'end') {
     this.set(null);
     if (id !== undefined) this.o.edit(id, offset);
   }
-  /** Where the chosen rows are on screen, from the first to the last. */
+  /** The selected rows' box on the screen. */
   rect(): DOMRect | null {
     const s = this.span();
     const els = s
@@ -260,7 +253,7 @@ export class Rows<Id = number> implements ReactiveController {
 
   /* ---------- the operations ---------- */
 
-  /** After an operation: the range it says to keep, else none. */
+  /** Selects the range that an operation returned, or clears it. */
   private after(r: RowRange<Id> | null | void) {
     this.set(r ?? null);
     if (r) this.o.box()?.focus({ preventScroll: true });
@@ -284,11 +277,11 @@ export class Rows<Id = number> implements ReactiveController {
     const s = this.span();
     if (s) this.after(this.o.duplicate(s));
   }
-  /** The chosen rows as the clipboard holds them; kept here too. */
+  /** The selected rows for the clipboard, also kept in this page. */
   private clip(s: RowSpan): Clip {
     return (copied = this.o.copy(s));
   }
-  /** The bar's Copy and Cut: the system clipboard as the page may write it, and this page's own memory of it. */
+  /** Copy and Cut from the bar. */
   copyOut(cut: boolean) {
     const s = this.span();
     if (!s) return;
@@ -301,14 +294,14 @@ export class Rows<Id = number> implements ReactiveController {
     }
     if (cut) this.remove();
   }
-  /** The bar's Paste: the system clipboard's words if the page may read them, else what was last copied here. */
+  /** Paste from the bar: the system clipboard, or the rows last copied here if the browser refuses. */
   async pasteIn() {
     const s = this.span();
     let text = '';
     try {
       text = (await navigator.clipboard.readText()).replace(/\r\n?/g, '\n');
     } catch {
-      // Refused: this page's own copy.
+      // Refused: use this page's own copy.
     }
     const data = text ? { text, html: copied?.text === text ? copied.html : '' } : copied;
     if (!data) return;
@@ -321,7 +314,7 @@ export class Rows<Id = number> implements ReactiveController {
   private bar(): ToContext | null {
     return this.host.querySelector<ToContext>(`to-context.to-rows-context`);
   }
-  /** What the bar under the range offers, in the standard's order (kit/text/rows-commands.ts), the app's own after Move down. */
+  /** The context bar's items (kit/text/rows-commands.ts), with the app's own after Move down. */
   contextItems(): ContextEntry[] {
     const s = this.range ? this.span() : null;
     if (!s) return [];
@@ -330,7 +323,7 @@ export class Rows<Id = number> implements ReactiveController {
     items.splice(down + 1, 0, ...(this.o.extra?.(s) ?? []));
     return items;
   }
-  /** The bar, for the host's template. */
+  /** The context bar, for the host's template. */
   renderContext(): TemplateResult {
     return html`<to-context class="to-rows-context ${this.o.contextClass ?? ''}" .label=${this.o.label ?? t('common-chosen-items')} .items=${this.contextItems()}></to-context>`;
   }
@@ -352,7 +345,7 @@ export class Rows<Id = number> implements ReactiveController {
     if (!this.range) return;
     this.onRangeKey(e);
   };
-  /** In a row's words: Shift+Up/Down step out to the row chosen whole. */
+  /** Shift+Up and Shift+Down in a row's words select the row. */
   private onWordsKey(e: KeyboardEvent, el: HTMLElement) {
     if (this.o.fromWords === false || !el.closest('to-text')) return;
     const row = this.rowOf(el);
@@ -363,7 +356,7 @@ export class Rows<Id = number> implements ReactiveController {
       this.choose(row.id);
     }
   }
-  /** Escape in a row's words, once <to-text> has closed its boxes and collapsed its words: the row chosen whole, the step out of edit. */
+  /** Escape in a row's words selects the row, once <to-text> has closed its boxes and collapsed its selection. */
   private onTextEscape = (e: Event) => {
     if (this.o.fromWords === false || e.defaultPrevented) return;
     const row = this.rowOf(e.target as Element);
@@ -371,11 +364,11 @@ export class Rows<Id = number> implements ReactiveController {
     e.preventDefault();
     this.choose(row.id);
   };
-  /** The keys a range answers to (kit/text/rows-commands.ts); true when the key was the range's. */
+  /** Handles a key while rows are selected (kit/text/rows-commands.ts). True when it was used. */
   private onRangeKey(e: KeyboardEvent): boolean {
     return runKey(e, ROWS_COMMANDS, this as Rows<unknown>);
   }
-  /** A plain arrow on a range: the caret back in the rows' words, before them (Up, Left) or after them (Down, Right). */
+  /** A plain arrow key returns the caret to the words before the range (Up, Left) or after it (Down, Right). */
   leave(key: string) {
     const rows = this.chosen();
     if (!rows.length) return;
@@ -387,11 +380,11 @@ export class Rows<Id = number> implements ReactiveController {
     const to = up ? (vis[first - 1] ?? rows[0]) : (vis.find((x) => s && x.span.from >= s.to) ?? rows[rows.length - 1]);
     this.release(to.id, up ? 'end' : 0);
   }
-  /** The focus going into words (a tap, a Tab) lets the range go. */
+  /** Focus in a row's words clears the range. */
   private onFocusIn = (e: FocusEvent) => {
     if (this.range && this.inWords(e.target as HTMLElement)) this.set(null);
   };
-  /** A tap outside the host, and outside its bar, lets the range go. */
+  /** A tap outside the host and its bar clears the range. */
   private onOutside = (e: PointerEvent) => {
     if (!this.range) return;
     const el = e.target as Node | null;
@@ -401,7 +394,7 @@ export class Rows<Id = number> implements ReactiveController {
 
   /* ---------- the clipboard ---------- */
 
-  /** Whether a clipboard event is the range's: in the host while rows are chosen, or on the page's body. */
+  /** Whether a clipboard event is for the range: in the host, or on the page's body, while rows are selected. */
   private mine(target: EventTarget | null): boolean {
     if (!this.range) return false;
     const el = target as HTMLElement | null;
@@ -433,7 +426,7 @@ export class Rows<Id = number> implements ReactiveController {
     const el = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(this.o.handle);
     return el && this.host.contains(el) ? el : null;
   }
-  /** A tap on a handle: choose the row; Shift extends. */
+  /** A tap on a handle selects its row, and with Shift extends the range. */
   private tap(id: Id, shift: boolean) {
     this.choose(id, shift);
   }
@@ -452,8 +445,7 @@ export class Rows<Id = number> implements ReactiveController {
     this.tapped = false;
     const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
     const press: Press<Id> = { id: row.id, pointer: e.pointerId, x: e.clientX, y: e.clientY, moved: false, shift: e.shiftKey, el: h, hold: 0, held: false };
-    // A finger that holds the handle still extends the range to its row (a second tap chooses afresh, as a mouse's does:
-    // Paul, 2026-10-13, on the slide rail: a slide tapped stayed chosen when the next was tapped). The hold shows at once.
+    // On touch, holding a handle extends the range to its row. A second tap starts a new range, as with a mouse.
     if (touch)
       press.hold = window.setTimeout(() => {
         if (this.press !== press || press.moved) return;
@@ -466,7 +458,7 @@ export class Rows<Id = number> implements ReactiveController {
     try {
       h.setPointerCapture(e.pointerId);
     } catch {
-      // A pointer that is not really down (a test's) cannot be captured; the handle hears it while it is over it.
+      // A simulated pointer (in a test) cannot be captured. The handle still gets its events while it is over it.
     }
   };
   private onMove = (e: PointerEvent) => {
@@ -494,7 +486,7 @@ export class Rows<Id = number> implements ReactiveController {
     clearTimeout(p.hold);
     const d = this.drag;
     this.endDrag();
-    // A tap that did not move is the choose (a held one chose already); the click that follows is swallowed.
+    // A tap that did not move selects the row, unless a hold already did. The click that follows is ignored.
     this.tapped = true;
     setTimeout(() => (this.tapped = false), 400);
     if (p.held) return;
@@ -516,7 +508,7 @@ export class Rows<Id = number> implements ReactiveController {
       this.host.requestUpdate();
     }
   }
-  /** Where the carried row would land: the row under the pointer; its right half is "under" it where rows nest. */
+  /** Works out where the dragged row would go: after the row under the pointer, or under it on its right half when rows nest. */
   private aim() {
     const d = this.drag;
     if (!d) return;
@@ -526,7 +518,7 @@ export class Rows<Id = number> implements ReactiveController {
     const hit = document.elementFromPoint(x, y);
     let row = hit ? vis.find((r) => r.el.contains(hit)) : undefined;
     if (!row && vis.length) {
-      // Between rows or past the ends: the nearest row by height.
+      // Between rows or past the ends, use the nearest row.
       const last = vis[vis.length - 1];
       const box = last.el.getBoundingClientRect();
       if (y > box.bottom) row = last;
@@ -536,13 +528,13 @@ export class Rows<Id = number> implements ReactiveController {
           return y >= b.top && y <= b.bottom;
         });
     }
-    // Never inside its own family.
+    // A row cannot go inside its own children.
     if (!row || !from || (row.span.from >= from.span.from && row.span.from < from.span.to)) return this.draw(null, 'after');
     const r = row.el.getBoundingClientRect();
     const how: DropHow = this.o.nests && x - r.left > r.width * 0.5 ? 'under' : 'after';
     this.draw(row, how);
   }
-  /** The insertion line: under the row, stepped in when the drop is under it. */
+  /** Draws the insertion line below the row, indented when the drop is under it. */
   private draw(row: RowItem<Id> | null, how: DropHow) {
     const d = this.drag!;
     const over = row ? row.id : null;
@@ -560,7 +552,7 @@ export class Rows<Id = number> implements ReactiveController {
       this.target.setAttribute('aria-hidden', 'true');
       document.body.append(this.target);
     }
-    // Measured on the screen, as the line is placed; stepped in by a step of the document's (1.5rem) for "under".
+    // Measured on the screen. The indent is 1.5rem at the current size.
     const r = row.el.getBoundingClientRect();
     const pad = parseFloat(getComputedStyle(row.el).paddingLeft) || 0;
     const step = how === 'under' ? 24 * remScale() : 0;
@@ -569,7 +561,7 @@ export class Rows<Id = number> implements ReactiveController {
     this.target.dataset.how = how;
     this.target.hidden = false;
   }
-  /** Near the top or bottom of what scrolls (the column, or a list's own box: kit/ui/scroll.ts), it scrolls to bring more rows under the finger. */
+  /** Scrolls while the pointer is near the top or bottom of what scrolls (kit/ui/scroll.ts). */
   private edges() {
     if (this.scrolling) return;
     const sc = this.o.scroller?.() ?? scrollerOf(this.o.box() ?? null);

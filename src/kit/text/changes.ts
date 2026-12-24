@@ -1,47 +1,45 @@
 /**
- * Tracked changes, for any host whose document is written by several people (docs/library.md, Tracked changes and
- * comments for a host): the host gives its versions in order, each with its author, and gets back who put in and who
- * took out each word, and who changed its formatting. Each version is compared with the one before it, block by block
- * (each block by its kind and its words) and, inside a block that changed, word by word. A word put in carries its
- * author and the change that put it in; a word taken out stays, carrying who took it out, so it can be drawn struck
- * through; a word someone put in and then took out again themself, before anyone reviewed it, is simply gone. A
- * change rejected stays in sight as a change of its own (its words struck through as rejected, or words taken out put
- * back as restored), for its author and everyone else to accept: the host says which changes were rejected, and which
- * reviewed, before each version.
- * Formatting is tracked as words are (Paul, 2026-10-16: "When I bold and change formatting you should track that as a
- * change"): a word whose marks change (bold, italic, underline, struck, highlighted, code, a link) and a block whose
- * kind or alignment changes, its words the same, carry who changed them and what they were, to be drawn, accepted or
- * put back; so does a field of the head (the title, the paper). The words are a block's text as the editor counts it
- * (an icon or a footnote mark one character, U+FFFC), so a token's place is a place in the editor (kit/text/text.ts
- * domPoint), where kit/text/redline.ts draws them. Pure: no DOM, nothing kept between calls.
+ * Tracks who added, deleted and restyled each word of a document that several people write (docs/library.md, Tracked
+ * changes and comments for a host). The host gives its versions in order, each with its author. Each version is
+ * compared with the one before, by block and then by word. No DOM and no state.
+ *
+ * - A deleted word stays in the result, marked with who deleted it. A word that its own author deletes before anyone
+ *   has reviewed it is dropped.
+ * - A rejected change is itself a change: the added words are deleted as rejected, or the deleted words restored. The
+ *   host says which changes were rejected and reviewed before each version.
+ * - Formatting is tracked too: a word's marks, a block's kind and look, and the fields of the head. Each has its
+ *   author and its old value.
+ *
+ * A block's text is counted as the editor counts it, with an icon or a footnote mark as one character (U+FFFC), so a
+ * token's position is a position in the editor (kit/text/text.ts domPoint).
  */
 import { parse, write, writeBlock, type Block, type Run } from '../../doc/index.ts';
 import { diffLines } from './diff.ts';
 
 export interface Tok {
   t: string;
-  /** Who put it in: the version's author, as the host names people (an email). */
+  /** Who added it: the version's author, as the host names people (an email). */
   ins?: string;
-  /** Who took it out. */
+  /** Who deleted it. */
   del?: string;
-  /** The change that put it in, and the change that took it out (Change.id). */
+  /** The ids of the changes that added and deleted it (Change.id). */
   insId?: string;
   delId?: string;
-  /** Taken out as a change was rejected (words someone else put in), or put back as one was (words someone else took out). */
+  /** Whether the deletion rejected an addition, or the restoration rejected a deletion. */
   rejected?: true;
   restored?: true;
-  /** Its marks, as one string (marksOf); and, its marks changed, who changed them, as which change, from what. */
+  /** Its marks as a string (marksOf). If they changed: who changed them, in which change, and the old marks. */
   m?: string;
   fmt?: string;
   fmtId?: string;
   was?: string;
-  /** A restyling beneath this one, made by someone else and still open: kept, so that each is seen and can be rejected. */
+  /** An open restyling by someone else below this one, kept so that each can be shown and rejected. */
   under?: Under;
-  /** Put back (`restored`): whose taking out it undid, and as which change, so that rejecting one or both is exact. */
+  /** For a restored word: who deleted it, in which change, and its marks then. */
   from?: { del: string; delId?: string; m?: string };
 }
 
-/** A restyling with another made over it (a word's marks, a block's kind or look, a setting): who, which change, from what. */
+/** A restyling with a later one over it: who made it, in which change, and the old value. */
 export interface Under {
   fmt: string;
   fmtId: string;
@@ -51,45 +49,45 @@ export interface Under {
   rejected?: true;
   under?: Under;
 }
-/** A token's, a block's or a setting's restylings, the latest first, each with what it was and what it made. */
+/** The restylings of a token, a block or a field, latest first, each with its old and new value. */
 export function restylings(x: { fmt?: string; fmtId?: string; was?: string; wasKind?: string; wasLook?: string; rejected?: true; under?: Under }): Under[] {
   const out: Under[] = [];
   let at: Under | undefined = x.fmtId && x.fmt ? { fmt: x.fmt, fmtId: x.fmtId, was: x.was, wasKind: x.wasKind, wasLook: x.wasLook, rejected: x.rejected, under: x.under } : undefined;
   while (at) (out.push(at), (at = at.under));
   return out;
 }
-/** The restyling now on top taken off, the one beneath (if any) on top again. */
+/** Removes the latest restyling, so the one below it is the latest. */
 function popped<T extends { fmt?: string; fmtId?: string; was?: string; wasKind?: string; wasLook?: string; rejected?: true; under?: Under }>(x: T): T {
   const { fmt: _f, fmtId: _i, was: _w, wasKind: _k, wasLook: _l, rejected: _r, under, ...rest } = x;
   return (under ? { ...rest, fmt: under.fmt, fmtId: under.fmtId, was: under.was, wasKind: under.wasKind, wasLook: under.wasLook, rejected: under.rejected, under: under.under } : rest) as T;
 }
-/** What lies beneath a new restyling: the one there now, if any. */
+/** The current restyling, which a new one will be put over. */
 const beneath = (x: { fmt?: string; fmtId?: string; was?: string; wasKind?: string; wasLook?: string; rejected?: true; under?: Under }): Under | undefined => restylings(x)[0];
 export interface Tracked {
-  /** The block's kind ("p", "h2", "li0", "fence:sheet"): blocks of different kinds are different blocks. */
+  /** The block's kind ("p", "h2", "li0", "fence:sheet"). */
   kind: string;
   toks: Tok[];
-  /** The whole block was put in, or taken out, by this person, as this change. */
+  /** Who added or deleted the whole block, and in which change. */
   ins?: string;
   del?: string;
   insId?: string;
   delId?: string;
-  /** Taken out as a change was rejected (a block someone else put in). */
+  /** Whether the deletion rejected the block's addition. */
   rejected?: true;
   /**
-   * Put back whole where it was taken out (`ins` is who put it back, `insId` the change): whose taking out it undid, and
-   * as which change. Its words keep their own changes.
+   * Whether the block was deleted and restored. `ins` and `insId` are the restoration, and `from` is the deletion it
+   * undid. Its words keep their own changes.
    */
   restored?: true;
   from?: { del: string; delId?: string };
-  /** A restyling beneath this block's, by someone else, still open (Under). */
+  /** An open restyling of the block by someone else, below this one. */
   under?: Under;
-  /** A card (a table, another document, a rule): its source as written, and as it was before the changes open on it. */
+  /** A card's source (a table, an embedded document, a rule), and its source before its open changes. */
   src?: string;
   wasSrc?: string;
-  /** Everything about it but its kind and its words (lookOf): its look, beside its kind. */
+  /** The block's look: everything about it except its kind and its text (lookOf). */
   look?: string;
-  /** Its kind or look changed, its words the same: by whom, as which change, from what. */
+  /** Who changed the block's kind or look, in which change, and the old values. */
   fmt?: string;
   fmtId?: string;
   wasKind?: string;
@@ -97,8 +95,8 @@ export interface Tracked {
 }
 
 /**
- * The marks a run carries, as one string: the letters of its marks in order, and its link after a ">" ("bi>https://…");
- * an icon or a footnote, what it is ("!ic:star", "!fn:the note's words"), so a note rewritten is a change too.
+ * A run's marks as a string: a letter per mark in a fixed order, then ">" and the link ("bi>https://…"). An icon or a
+ * footnote is what it holds ("!ic:star", "!fn:the note"), so a rewritten footnote is a change.
  */
 export function marksOf(r: Run): string {
   if (r.ic) return `!ic:${r.ic}`;
@@ -106,7 +104,7 @@ export function marksOf(r: Run): string {
   const letters = (['b', 'i', 'u', 's', 'h', 'c'] as const).filter((k) => r[k]).join('');
   return r.href ? `${letters}>${r.href}` : letters;
 }
-/** Words with the marks a string of marksOf's names (an icon or a footnote, itself). */
+/** A run of text with the marks in a marksOf string, or the icon or footnote it names. */
 export function runOf(t: string, sig = ''): Run {
   if (sig.startsWith('!ic:')) return { t: '', ic: sig.slice(4) };
   if (sig.startsWith('!fn:')) return { t: '', fn: sig.slice(4) };
@@ -116,7 +114,7 @@ export function runOf(t: string, sig = ''): Run {
   if (href) r.href = href;
   return r;
 }
-/** What changed between two strings of marks: "+b" for bold put on, "-i" for italic taken off, "+a" and "-a" for a link. */
+/** The difference between two marksOf strings: "+b" for bold added, "-i" for italic removed, "+a" and "-a" for a link. */
 function styleDiff(was = '', now = ''): string[] {
   if (was.startsWith('!fn:') || now.startsWith('!fn:')) return ['note'];
   if (was.startsWith('!ic:') || now.startsWith('!ic:')) return ['icon'];
@@ -131,16 +129,12 @@ function styleDiff(was = '', now = ''): string[] {
   return out;
 }
 
-/**
- * Everything about a block but its kind and its words, as one string, so that any of it changed is a change: its id,
- * classes (alignment, the title, a rule) and attributes, a task's tick, a table's columns, a connection's direction and
- * label. Read back by lookTo, to put a block back as it was.
- */
+/** A block's id, classes, attributes, tick, table columns, and a connection's direction and label, as one string. lookTo reads it. */
 export function lookOf(b: Block): string {
   const a = b.a ?? {};
   const parts: string[] = [];
   if (a.id) parts.push(`#${a.id}`);
-  // In the order written, so a block put back is written as it was.
+  // In the order written, so a restored block is written as it was.
   for (const c of a.cls ?? []) parts.push(`.${c}`);
   for (const k of Object.keys(a.kv ?? {})) parts.push(`${k}=${JSON.stringify(a.kv![k])}`);
   if (b.k === 'li' && b.done !== undefined) parts.push(b.done ? '+done' : '+todo');
@@ -148,7 +142,7 @@ export function lookOf(b: Block): string {
   if (b.k === 'edge') parts.push(`+dir=${b.dir}`, ...(b.label ? [`+label=${JSON.stringify(b.label)}`] : []));
   return parts.join(' ');
 }
-/** A block with another look (lookOf's string) put on it: its id, classes and attributes, tick, columns, direction. */
+/** The block with the look in a lookOf string. */
 export function lookTo(b: Block, look: string): Block {
   const a: { id?: string; cls?: string[]; kv?: Record<string, string> } = {};
   const out = { ...b } as Block & { done?: boolean; label?: string };
@@ -167,9 +161,9 @@ export function lookTo(b: Block, look: string): Block {
   else delete out.a;
   return out;
 }
-/** A block from its source as written (a card's, kept by the tracking): read after a line of words, so a rule ("---") is not taken for a head's opening. */
+/** Parses a block's source. It is put after a line of text so that a rule ("---") is not read as the start of a head. */
 export const blockFrom = (src: string): Block | undefined => parse(`x\n\n${src}\n`).blocks[1];
-/** A block's kind, from kindOf's name, holding these runs. */
+/** The block as another kind, with the same runs. `kind` is a name from kindOf. */
 export function kindTo(b: Block, kind: string): Block {
   const runs = 'runs' in b ? b.runs : [];
   if (/^h[1-6]$/.test(kind)) return { k: 'h', level: Number(kind[1]) as 1, runs, ...(b.a ? { a: b.a } : {}) };
@@ -179,15 +173,15 @@ export function kindTo(b: Block, kind: string): Block {
   return b;
 }
 
-/** A document as written, its head's fields in one order: a field's place among them is no part of what it says. */
+/** A document as written, with its head's fields sorted, for comparing. The order of the fields has no meaning. */
 export const same = (d: { head: Record<string, string>; blocks: Block[] }) =>
   write({
     head: Object.fromEntries(Object.entries(d.head).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
     blocks: d.blocks,
   });
-/** A head field (the document's title, paper, look…) tracked as an entry of its own: kind "head:<key>", its value its look. */
+/** Whether an entry is a head field, tracked with the kind "head:<key>" and its value as its look. */
 export const isHead = (b: Tracked) => b.kind.startsWith('head:');
-/** The entry that stands for changes no part of the tracking could say where they are: never empty-handed. */
+/** The kind of the entry for a difference between versions that the tracking could not place. */
 export const OTHER = 'head:~';
 
 const ATOM = '￼';
@@ -198,7 +192,7 @@ function kindOf(b: Block): string {
   if (b.k === 'fence') return `fence:${b.lang}`;
   return b.k;
 }
-/** A block's words as the editor counts them. */
+/** A block's text as the editor counts it. */
 export function textOf(b: Block): string {
   if (b.k === 'h' || b.k === 'p' || b.k === 'li' || b.k === 'quote') return b.runs.map((r) => (r.ic || r.fn !== undefined ? ATOM : r.t)).join('');
   if (b.k === 'fence') return b.body;
@@ -207,20 +201,20 @@ export function textOf(b: Block): string {
   return '';
 }
 
-/** Words, the spaces between them and each mark of punctuation, each a token: "days." is "days" and ".". */
+/** Splits text into words, runs of spaces and single punctuation marks: "days." is "days" and ".". */
 const tokens = (s: string): string[] => s.match(/\s+|[\p{L}\p{N}]+|[^\s\p{L}\p{N}]/gu) ?? [];
 
-/** A block's tokens, each with its marks: a run at a time, so a word bolded is a word with new marks. */
+/** A block's tokens with their marks. */
 function toksOf(b: Block): Tok[] {
   if (b.k === 'h' || b.k === 'p' || b.k === 'li' || b.k === 'quote')
     return b.runs.flatMap((r) => (r.ic || r.fn !== undefined ? [{ t: ATOM, m: marksOf(r) }] : tokens(r.t).map((t) => ({ t, m: marksOf(r) }))));
   return tokens(textOf(b)).map((t) => ({ t, m: '' }));
 }
-/** A block as the tracking reads it: its kind, its look, its tokens with their marks, its words. */
+/** The kinds of block that hold text. */
 const TEXT = /^(p|h[1-6]|li\d+o?|quote)$/;
 const readBlock = (b: Block) => ({ kind: kindOf(b), look: lookOf(b), toks: toksOf(b), text: textOf(b), ...(TEXT.test(kindOf(b)) ? {} : { src: writeBlock(b) }) });
 type Read = ReturnType<typeof readBlock>;
-/** What a block is, to tell it changed: its kind, its look and its words with their marks. */
+/** A block as a string for comparing: its kind, its look, and its words with their marks. */
 const keyOf = (kind: string, look: string, toks: readonly Tok[]) => `${kind}\0${look}\0${toks.map((x) => `${x.t}\u0001${x.m ?? ''}`).join('\u0002')}`;
 
 const live = (b: Tracked) => !b.del;
@@ -231,11 +225,9 @@ const liveText = (b: Tracked) =>
     .join('');
 
 /**
- * Two blocks' tokens compared, word by word, and made to read as a person reads an edit: where only spaces stand
- * between changes, or words restyled beside them (an italic hint written over, which shares its spaces and perhaps a
- * word with what replaces it), those are part of the change, taken out and put in again; and in each stretch of
- * changes the words taken out come first, together, then the words put in. So a hint replaced is one replacement,
- * not a word taken out and a word put in by turns.
+ * Compares two blocks' tokens by word, and arranges the result as a person would describe the edit. Spaces and
+ * restyled words between changes count as changed too. In each stretch of changes the deleted words come first, then
+ * the added ones, so a replaced phrase is one replacement.
  */
 function tidy(was: readonly Tok[], now: readonly Tok[]): { kind: ' ' | '-' | '+' }[] {
   type E = { kind: ' ' | '-' | '+'; a?: number; b?: number };
@@ -271,7 +263,7 @@ function tidy(was: readonly Tok[], now: readonly Tok[]): { kind: ' ' | '-' | '+'
       i = j;
     }
   }
-  // Each stretch of changes: what it took out, then what it put in.
+  // In each stretch of changes, put the deletions first.
   const out: E[] = [];
   for (let i = 0; i < list.length;) {
     if (list[i].kind === ' ') {
@@ -287,20 +279,19 @@ function tidy(was: readonly Tok[], now: readonly Tok[]): { kind: ' ' | '-' | '+'
   return out;
 }
 
-/** A block's tokens brought to `next`'s words and marks, `by` putting in, taking out and restyling; `touch` hears of each. */
+/** Brings a block's tokens to `next`'s words and marks, as edits by `by`. `touch` is called for each change. */
 function retoken(b: Tracked, next: Read, by: string, mint: () => string, rejected: (id?: string) => boolean, open: (id?: string) => boolean, touch: () => void): Tracked {
   const was = b.toks;
   const alive = was.filter((x) => !x.del);
   const now = next.toks;
-  let j = 0; // into `now`
+  let j = 0; // Index into `now`.
   const out: Tok[] = [];
-  let k = 0; // into `was`, so the words already taken out keep their places
+  let k = 0; // Index into `was`. Words already deleted keep their places.
   const flushDead = () => {
     while (k < was.length && was[k].del) out.push(was[k++]);
   };
-  // A run of words taken out and put in with nothing kept between them is one change ("30" for "45"); and one that
-  // touches the same person's change nobody has reviewed yet goes on with it: a stretch of someone's typing, saved at
-  // every pause, is one edit.
+  // Deletions and additions with nothing kept between them are one change. If they touch an unreviewed change by the
+  // same person, they join it, so typing that was saved at every pause is one edit.
   let run = '';
   const goesOn = (): string => {
     const prev = out.at(-1);
@@ -317,8 +308,8 @@ function retoken(b: Tracked, next: Read, by: string, mint: () => string, rejecte
       touch();
       run ||= goesOn() || mint();
       const nt = now[j++];
-      // Words put back where they were taken out: by whoever took them out, nobody having reviewed it, the taking out
-      // undone; by anyone else, or after a review, a change of its own (a deletion rejected), shown as words restored.
+      // Deleted words are back. If the person who deleted them did it, and nobody has reviewed the deletion, the
+      // deletion is dropped. Otherwise it is a change of its own, a restoration.
       if (k < was.length && was[k].del && was[k].t === nt.t) {
         const { del: who, delId, ...back } = was[k++];
         out.push(who === by && open(delId) ? { ...back, m: nt.m } : { ...back, m: nt.m, ins: by, insId: run, restored: true, from: { del: who!, delId, m: back.m } });
@@ -334,8 +325,9 @@ function retoken(b: Tracked, next: Read, by: string, mint: () => string, rejecte
         out.push(tok);
         continue;
       }
-      // The same words with other marks: words this person put in and nobody has reviewed are simply restyled; their own
-      // restyling goes on (and is gone when the marks are back as they were); anyone else's is a change of its own.
+      // The same words with other marks. Words this person added that nobody has reviewed just get the marks. Their
+      // own open restyling is extended, or dropped when the marks are back as they were. Anything else is a new
+      // change.
       touch();
       if (tok.ins === by && open(tok.insId)) out.push({ ...tok, m: nt.m });
       else if (tok.fmt === by && open(tok.fmtId)) out.push(nt.m === tok.was ? { ...popped(tok), m: nt.m } : { ...tok, m: nt.m });
@@ -346,8 +338,8 @@ function retoken(b: Tracked, next: Read, by: string, mint: () => string, rejecte
       }
       continue;
     }
-    // Taken out: gone if its own author takes it out again before anyone has reviewed it, else struck through as theirs
-    // who took it out (a rejection, where they rejected the change that put it in). Words accepted are anyone's words.
+    // Deleted. Dropped if its own author deletes it before a review. Otherwise marked with who deleted it, as a
+    // rejection if they had rejected its addition.
     touch();
     run ||= goesOn() || mint();
     if (tok.ins !== by || !open(tok.insId)) out.push({ ...tok, del: by, delId: run, ...(rejected(tok.insId) ? { rejected: true as const } : {}) });
@@ -356,14 +348,14 @@ function retoken(b: Tracked, next: Read, by: string, mint: () => string, rejecte
   return { ...b, toks: out };
 }
 
-/** A block paired with its next self, its words brought along (retoken) and a change of kind or look, the words the same, tracked. */
+/** Updates a block from its next version: its words (retoken), and any change of kind or look. */
 function restyle(b: Tracked, next: Read, by: string, mint: () => string, rejected: (id?: string) => boolean, open: (id?: string) => boolean, touch: () => void): Tracked {
   const r = retoken(b, next, by, mint, rejected, open, touch);
   const look = next.look;
   if (b.kind === next.kind && (b.look ?? '') === look) return r;
   touch();
   const moved = { ...r, kind: next.kind, look };
-  // Their own block, or their own restyling of it, nobody having reviewed it: restyled, or back as it was.
+  // Their own block, or their own restyling of it, not yet reviewed: update it, or drop it when it is back as it was.
   if (b.ins === by && open(b.insId)) return moved;
   if (b.fmt === by && open(b.fmtId)) return next.kind === b.wasKind && look === (b.wasLook ?? '') ? popped(moved) : moved;
   const { rejected: _r, ...rest } = moved;
@@ -371,11 +363,9 @@ function restyle(b: Tracked, next: Read, by: string, mint: () => string, rejecte
 }
 
 /**
- * Every version's blocks, tracked from the first given to the last: the head's fields first, each an entry of its
- * own, then the blocks. `rejectedBy(id, seq)`: whether a change had been rejected before the version numbered `seq` in
- * the host's log (Step's `seq`, its place in the list otherwise); `reviewedBy(id, seq)`: whether anyone had accepted or
- * rejected it by then (a change reviewed is closed: an edit beside it is a change of its own). Neither given, nothing
- * was.
+ * The blocks after all versions, with their changes. The head's fields come first, each as an entry. `rejectedBy(id,
+ * seq)` says whether a change was rejected before version `seq`, and `reviewedBy(id, seq)` whether it was accepted or
+ * rejected by then. A reviewed change is closed, so an edit beside it is a new one. By default nothing was.
  */
 export function track(versions: readonly Step[], rejectedBy: (id: string, seq: number) => boolean = () => false, reviewedBy: (id: string, seq: number) => boolean = () => false): Tracked[] {
   if (!versions.length) return [];
@@ -392,9 +382,8 @@ export function track(versions: readonly Step[], rejectedBy: (id: string, seq: n
 }
 
 /**
- * A version as the tracking reads it: who wrote it, its TLO text, its hash (which names its changes: "<hash>:0" is the
- * first change it made; its place in the list without one) and its place in the host's log, which `rejectedBy` and
- * `reviewedBy` are asked about.
+ * A version: its author, its TLO text, its hash and its number in the host's log (`seq`). The hash names its changes:
+ * "<hash>:0" is the first. The position in the list stands in for a missing hash or `seq`.
  */
 export interface Step {
   author: string;
@@ -403,25 +392,25 @@ export interface Step {
   seq?: number;
 }
 
-/** The tracked blocks taken one version further: the `vi`th, `v`. (The words being typed and not yet saved are a version too.) */
+/** Takes tracked blocks one version further. `v` is version number `vi`. Text being typed and not yet saved can be a version too. */
 export function trackOn(
   doc: readonly Tracked[],
   v: Step,
   vi: number,
   rejectedBy: (id: string, seq: number) => boolean = () => false,
   reviewedBy: (id: string, seq: number) => boolean = () => false,
-  /** The version before, as written: to tell any difference the tracking did not otherwise find. */
+  /** The text of the version before, to detect a difference that the tracking missed. */
   prev?: string,
 ): Tracked[] {
   const by = v.author;
-  // Whether anything this version did was tracked: if not, and the version differs, a change of its own says so.
+  // Whether anything in this version was tracked. If not, and the text differs, an OTHER entry is added.
   let touched = false;
   const touch = () => void (touched = true);
   const heads = doc.filter(isHead);
   doc = doc.filter((b) => !isHead(b));
-  // A change still open to going on: nobody had accepted or rejected it before this version.
+  // Whether a change can still be extended: nobody had reviewed it before this version.
   const open = (id?: string) => !!id && !reviewedBy(id, v.seq ?? vi);
-  // Each change's id: the version that made it, and its place among that version's changes.
+  // Numbers this version's changes, for their ids.
   let n = 0;
   const mint = () => `${v.hash ?? vi}:${n++}`;
   const rejected = (id?: string) => !!id && rejectedBy(id, v.seq ?? vi);
@@ -429,11 +418,11 @@ export function trackOn(
   const next = parsed.blocks.map(readBlock);
   const alive = doc.filter(live);
   const out: Tracked[] = [];
-  let k = 0; // into `doc`
+  let k = 0; // Index into `doc`.
   const flushDead = () => {
     while (k < doc.length && doc[k].del) out.push(doc[k++]);
   };
-  // The block diff, with each run of blocks taken out and put in paired off: a pair is one block changed.
+  // The block diff. Deleted and added blocks in one run are paired, and a pair is one changed block.
   const changes = diffLines(
     alive.map((b) =>
       keyOf(
@@ -444,7 +433,7 @@ export function trackOn(
     ),
     next.map((b) => keyOf(b.kind, b.look, b.toks)),
   );
-  let j = 0; // into `next`
+  let j = 0; // Index into `next`.
   for (let c = 0; c < changes.length;) {
     if (changes[c].kind === ' ') {
       flushDead();
@@ -453,11 +442,11 @@ export function trackOn(
       c++;
       continue;
     }
-    // The blocks taken out here, in order, with the blocks taken out before among them as they stand: emitted in that
-    // order, each struck or paired as it comes, so nothing taken out moves past anything else taken out.
+    // The blocks deleted here and those deleted earlier among them, in document order. They are written out in that
+    // order, so deleted blocks keep their places.
     const seq: { b: Tracked; dead: boolean }[] = [];
     const come: Read[] = [];
-    // The blocks taken out before, here: one may be put back.
+    // Blocks deleted earlier. One may be restored.
     while (k < doc.length && doc[k].del) seq.push({ b: doc[k++], dead: true });
     for (; c < changes.length && changes[c].kind !== ' '; c++) {
       if (changes[c].kind === '-') {
@@ -467,7 +456,7 @@ export function trackOn(
     }
     const gone = seq.filter((x) => !x.dead).map((x) => x.b);
     let si = 0;
-    /** Everything in `seq` up to `g` emitted: the dead as they stand, the others struck; `g` itself left to the caller. */
+    /** Writes out `seq` up to `g`: earlier deletions as they are, the others as deleted now. The caller handles `g`. */
     const reach = (g?: Tracked) => {
       while (si < seq.length) {
         const e = seq[si++];
@@ -476,25 +465,25 @@ export function trackOn(
         else strike(e.b);
       }
     };
-    // Paired by kind, in order: a heading's change is the heading's, not the paragraph after it. A block taken out is
-    // struck through where it was, unless its own author takes out what they alone put in and nobody has reviewed.
+    // Marks a block as deleted, or drops it if its own author deletes it before a review.
     const strike = (g: Tracked) => {
       touch();
       if (g.ins !== by || !open(g.insId)) out.push({ ...g, del: by, delId: mint(), ...(rejected(g.insId) ? { rejected: true as const } : {}) });
     };
     const left = [...gone];
     for (const n of come) {
-      // Paired by kind; failing that, by words, the kind changed (a paragraph made a heading).
+      // Pair with a block of the same kind, or else with one of the same text whose kind changed (a paragraph made a
+      // heading).
       let at = left.findIndex((g) => g.kind === n.kind);
-      // (between kinds of text alone: a paragraph made a rule is a paragraph taken out and a rule put in).
+      // Only between kinds that hold text. A paragraph made a rule is a deletion and an addition.
       if (at < 0 && TEXT.test(n.kind)) at = left.findIndex((g) => TEXT.test(g.kind) && liveText(g) === n.text);
       if (at < 0) {
-        // A block taken out before, put back whole where it was: undone by whoever took it out, nobody having reviewed
-        // it; by anyone else, or after a review, restored, as words put back are.
+        // The block was deleted earlier and is back. If the person who deleted it did it before a review, the
+        // deletion is dropped. Otherwise it is a restoration.
         const was = seq.slice(si).find((e) => e.dead && e.b.kind === n.kind && liveText(e.b) === n.text);
         if (was) {
           reach(was.b);
-          // What reaching it struck is no longer there to pair.
+          // Blocks already written out cannot be paired.
           const passed = new Set(seq.slice(0, si).map((e) => e.b));
           for (let i = left.length - 1; i >= 0; i--) if (passed.has(left[i])) left.splice(i, 1);
           touch();
@@ -506,12 +495,13 @@ export function trackOn(
           const id = mint();
           const r = restyle(undead, n, by, mint, rejected, open, touch);
           const from = { del: who!, ...(delId ? { delId } : {}) };
-          // Put back whole, the block itself marked: its words keep who put each in and took each out, so that each
-          // of those changes is still its author's to accept or reject; a card keeps its source as it is now.
+          // The block is marked as restored. Its words keep their own changes, so each can still be reviewed. A card
+          // keeps its current source.
           out.push({ ...r, ins: by, insId: id, restored: true, from, ...(n.src !== undefined ? { src: n.src, wasSrc: n.src } : {}) });
           continue;
         }
-        // A block put in right after one this person put in, still unreviewed (Enter, and on typing), is the same edit.
+        // A block added right after one that this person added, not yet reviewed (they pressed Enter and typed on),
+        // is the same change.
         touch();
         const prev = out.at(-1);
         const id = prev && !prev.del && prev.ins === by && open(prev.insId) ? prev.insId! : mint();
@@ -521,7 +511,7 @@ export function trackOn(
       const match = left.splice(0, at + 1).pop()!;
       reach(match);
       const next = restyle(match, n, by, mint, rejected, open, touch);
-      // A card changed: what it was before the changes open on it is kept, so that rejecting them puts it back whole.
+      // A changed card keeps its source from before its open changes, for a rejection.
       if (n.src !== undefined) {
         next.src = n.src;
         const pending = [match.fmtId, ...match.toks.flatMap((x) => [x.insId, x.delId, x.fmtId])].some((id) => id && open(id));
@@ -532,8 +522,7 @@ export function trackOn(
     reach();
   }
   flushDead();
-  // The head's fields, each an entry: a field changed is a change of its value, by whom and from what, as a block's
-  // look is (their own, unreviewed, goes on, and is gone when the field is back as it was).
+  // The head's fields. A changed field is tracked like a block's look.
   const fields = new Set([...heads.map((h) => h.kind.slice(5)).filter((k) => k !== '~'), ...Object.keys(parsed.head)]);
   const headsOut: Tracked[] = heads.filter((h) => h.kind === OTHER);
   for (const key of fields) {
@@ -553,37 +542,36 @@ export function trackOn(
       } else headsOut.push({ ...old, look: now });
     } else headsOut.push({ kind, look: now, toks: [], fmt: by, fmtId: mint(), wasLook: was, under: old ? beneath(old) : undefined, ...(rejected(old?.fmtId) ? { rejected: true as const } : {}) });
   }
-  // Nothing found, yet the version is not the one before: a change no part of the tracking can place, said all the same.
+  // Nothing was tracked, but the text differs from the version before.
   if (!touched && prev !== undefined && same(parse(prev)) !== same(parsed)) headsOut.push({ kind: OTHER, look: '', toks: [], fmt: by, fmtId: mint(), wasLook: '' });
   return [...headsOut, ...out];
 }
 
-/** One person's change: words they put in, words they took out, or both at one place. */
+/** One person's change: words added, words deleted, or both at one place. */
 export interface Change {
   id: string;
   author: string;
-  /** The words put in, and taken out, as they read. */
+  /** The words added, and the words deleted. */
   put: string;
   took: string;
-  /** The words restyled, and how (styleDiff's "+b", "-i"; a block's "kind:p>h2", "look:>center"). */
+  /** The words restyled, and how (styleDiff's "+b", "-i"; for a block "kind:p>h2", "look:>center"). */
   styled: string;
   styles: string[];
-  /** An edit, a rejection of someone's words put in, words someone took out put back, or a restyling alone. */
+  /** An edit, a rejection of added words, a restoration of deleted words, or only a restyling. */
   kind: 'edit' | 'rejection' | 'restore' | 'format';
 }
 
-/** Every change the tracked blocks hold, in the order they read. */
+/** The changes in tracked blocks, in document order. */
 export function changesOf(doc: readonly Tracked[]): Change[] {
   const out = new Map<string, Change>();
   const how = new Map<string, Set<Change['kind']>>();
-  // Where each change's words of each kind were last said: its block, and its token there.
+  // Where each change's last words of each kind were: the block and the token.
   const last = new Map<string, { bi: number; ti: number }>();
   let bi = 0;
   let ti = -1;
   /**
-   * What lies between a change's last words of a kind and these, as they read: nothing where they touch; a line
-   * between blocks; a space where only spaces stand between (and the change's own other words: a replacement's put in
-   * between the words it took out); an ellipsis for words of no part of it.
+   * What to put between a change's last words of a kind and the next: nothing if they touch, a newline between
+   * blocks, a space if only spaces or the change's other words lie between, and an ellipsis otherwise.
    */
   const between = (id: string, kind: 'put' | 'took' | 'styled'): string => {
     const was = last.get(`${id}\0${kind}`);
@@ -616,10 +604,10 @@ export function changesOf(doc: readonly Tracked[]): Change[] {
       }
       continue;
     }
-    // A block put in or taken out is a change even with no words in it (a rule, an empty line).
-    // (A block put in stays its author's change though someone else has since taken it out.)
+    // An added or deleted block is a change even without words (a rule, an empty line). An added block stays its
+    // author's change after someone else deletes it.
     if (b.insId && b.ins) add(b.insId, b.ins, 'put', b.restored ? liveText(b) : '', b.restored ? 'restore' : 'edit', [`+block:${b.kind}`]);
-    // Put back whole: the taking out it undid stays its author's change.
+    // The deletion that a restoration undid stays its author's change.
     if (b.from?.delId) add(b.from.delId, b.from.del, 'took', liveText(b), 'edit', [`-block:${b.kind}`]);
     if (b.delId && b.del) add(b.delId, b.del, 'took', '', b.rejected ? 'rejection' : 'edit', [`-block:${b.kind}`]);
     if (b.fmtId) {
@@ -641,15 +629,15 @@ export function changesOf(doc: readonly Tracked[]): Change[] {
           now = u.was ?? '';
         }
       }
-      // Words put in stay their author's change even when someone else has since taken them out.
+      // Added words stay their author's change after someone else deletes them.
       add(tok.insId, tok.ins, 'put', tok.t, tok.restored ? 'restore' : 'edit');
-      // The taking out a restoring undid stays its author's change.
+      // The deletion that a restoration undid stays its author's change.
       if (tok.from?.delId) add(tok.from.delId, tok.from.del, 'took', tok.t);
       if (tok.delId) add(tok.delId, tok.del, 'took', tok.t, tok.rejected ? 'rejection' : 'edit');
       else if (b.delId) add(b.delId, b.del, 'took', tok.t);
     }
   }
-  // What each change is, all told: a rejection, a restoring, a restyling and nothing else, or an edit.
+  // Work out each change's `kind`.
   for (const c of out.values()) {
     const h = how.get(c.id)!;
     const blocks = c.styles.some((x) => x.startsWith('+block:') || x.startsWith('-block:'));

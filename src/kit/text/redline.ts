@@ -1,30 +1,28 @@
 /**
- * Tracked changes drawn over the text editor's words without touching them (docs/library.md, Tracked changes and
- * comments for a host), from what kit/text/changes.ts says of who did what. The words each person put in are
- * highlighted in that person's color, and the words they restyled underlined with dots in it, by the CSS Custom
- * Highlight API: a range over the editor's own text (kit/text/text.ts domPoint), so typing and the caret are as they
- * were. Among the words, as the editor's ghosts (kit/text/text.ts Ghost: drawn, never written, passed over by the
- * caret), each edit is bracketed in its author's color with a lozenge of their initials after the opening bracket, and
- * the words it took out stand in place, struck through; a paragraph taken out is a struck line of its own. A comment
- * is found by its words (its quote) wherever they are now, highlighted, and its place measured for a note beside them.
+ * Draws tracked changes and comments over the text editor (docs/library.md, Tracked changes and comments for a host),
+ * from what kit/text/changes.ts tracked. The document and the editor's text are not changed.
  *
- * The highlights are the page's, not the editor's (CSS.highlights is one registry for the document), so they are named
- * with a prefix a host may give (PREFIX, "tlo-by-": "tlo-by-0" for the first person's words, "tlo-by-fmt-0" for their
- * restyling, "tlo-by-comment" for the comments' words); the editors' stylesheet colors those of the default prefix
- * (src/styles/changes.css), and a host that gives its own colors them itself. Where the browser has no highlights,
- * nothing is painted and the ghosts are drawn all the same.
+ * - The words each person added are highlighted in their color, and the words they restyled have a dotted underline.
+ *   These are CSS Custom Highlights over the editor's text.
+ * - Brackets, the author's initials and deleted words are the editor's ghosts (kit/text/text.ts Ghost).
+ * - A comment's words are found by its quote and highlighted, and their position is measured for a note beside them.
+ *
+ * Highlights are registered for the whole page, so their names have a prefix (PREFIX): "tlo-by-0" for the first
+ * person's words, "tlo-by-fmt-0" for their restyling, "tlo-by-comment" for comments. Only the default prefix is
+ * styled (src/styles/changes.css); a host with its own prefix styles it. A browser without highlights still shows the
+ * ghosts.
  */
 import type { Block } from '../../doc/index.ts';
 import type { Ghost, ToText } from './text.ts';
 import { diffLines } from './diff.ts';
 import { isHead, textOf, type Tok, type Tracked } from './changes.ts';
 
-/** The colors, by a person's place among the host's people (`order`): Okabe–Ito's, as the kit's charts take them. */
+/** The first six people's colors, by their place in `order`: the Okabe–Ito palette, as in the charts. */
 export const COLORS = ['#0072b2', '#d55e00', '#009e73', '#a05ca8', '#56b4e9', '#b3261e'];
-/** The highlights' names begin with this unless a host gives its own (the header). */
+/** The default prefix of the highlights' names. */
 export const PREFIX = 'tlo-by-';
 
-/** A color of OKLCH's (lightness 0–1, chroma, hue in degrees) as sRGB's hex, its chroma lowered until sRGB holds it. */
+/** An OKLCH color (lightness 0 to 1, chroma, hue in degrees) as sRGB hex. The chroma is lowered until sRGB can show it. */
 function oklchHex(l: number, c: number, h: number): string {
   for (let chroma = c; ; chroma -= 0.005) {
     const [a, b] = [chroma * Math.cos((h * Math.PI) / 180), chroma * Math.sin((h * Math.PI) / 180)];
@@ -35,7 +33,7 @@ function oklchHex(l: number, c: number, h: number): string {
     return `#${rgb.map((x) => gamma(x).toString(16).padStart(2, '0')).join('')}`;
   }
 }
-/** A color's relative luminance (WCAG's), from its hex. */
+/** A color's relative luminance (WCAG). */
 function luminance(hex: string): number {
   const lin = (i: number) => {
     const x = parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255;
@@ -43,12 +41,12 @@ function luminance(hex: string): number {
   };
   return 0.2126 * lin(0) + 0.7152 * lin(1) + 0.0722 * lin(2);
 }
-/** The contrast of two colors, from their luminances (WCAG's, 1 to 21). */
+/** The contrast ratio of two luminances (WCAG, 1 to 21). */
 const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-/** The paper the words are on, light and dark (src/styles/tokens.css --to-paper): white, and hsl(240 5.3% 12.5%). */
+/** The luminance of the paper in the light and dark themes: white, and hsl(240 5.3% 12.5%) (--to-paper in src/styles/tokens.css). */
 const PAPERS = [1, luminance('#1e1e22')];
 
-/** A color mixed toward black (`to` 0) or white (`to` 255) by `t`, 0 to 1. */
+/** A color mixed toward black (`to` 0) or white (`to` 255) by `t`, from 0 to 1. */
 const toward = (hex: string, to: number, t: number) =>
   `#${[0, 1, 2]
     .map((i) =>
@@ -57,7 +55,7 @@ const toward = (hex: string, to: number, t: number) =>
         .padStart(2, '0'),
     )
     .join('')}`;
-/** A color as near as it can be to `hex` with words in it reading at 4.5:1 on the paper `paper` (a luminance): mixed toward black on a light one, white on a dark. */
+/** The color nearest `hex` whose text has a contrast of 4.5:1 on the paper: mixed toward black on light paper, toward white on dark. */
 function readable(hex: string, paper: number): string {
   for (let t = 0; t < 1; t += 0.02) {
     const c = toward(hex, paper > 0.5 ? 0 : 255, t);
@@ -67,12 +65,9 @@ function readable(hex: string, paper: number): string {
 }
 const memo = new Map<number, string>();
 /**
- * The color of the place `i` among a host's people, light and dark: the first six COLORS', then as many more as there
- * are people, each a hue a golden angle on from the one before and at one of three depths in turn (so no two are near
- * in hue and depth both); each as near
- * its hue as words in it read on the paper at 4.5:1, darker in the light theme and lighter in the dark. Said with CSS's
- * `light-dark()`, which the page's `color-scheme` (the theme's) chooses between: a host draws with it where it would
- * draw with a color (`Drawing`'s `color`, a style's `--c`, a `color-mix()`).
+ * The color of place `i` among a host's people, as a CSS `light-dark()` that follows the page's `color-scheme`. The
+ * first six are COLORS. Later ones turn the hue by the golden angle and use one of three depths, so neighbors differ.
+ * Text in the color has a contrast of 4.5:1 in both themes.
  */
 export function colorAt(i: number): string {
   const known = memo.get(i);
@@ -82,7 +77,7 @@ export function colorAt(i: number): string {
   else {
     const n = i - COLORS.length;
     const hue = (25 + n * 137.508) % 360;
-    // Three depths in turn as well, so that two hues near each other differ in depth.
+    // The depth rotates too, so that two similar hues differ in it.
     let light = [0.56, 0.44, 0.34][n % 3];
     while (contrast(luminance(oklchHex(light, 0.15, hue)), PAPERS[0]) < 4.5) light -= 0.01;
     let dark = [0.72, 0.84, 0.64][n % 3];
@@ -94,26 +89,23 @@ export function colorAt(i: number): string {
   return out;
 }
 
-/** A string's hash, the same wherever it is worked out (FNV-1a). */
+/** A stable hash of a string (FNV-1a). */
 function hashOf(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return h >>> 0;
 }
-/**
- * A person's place among the colors: their place in the host's `order`; someone it does not name, a place past
- * everyone's that their name alone picks, so they are drawn in one color wherever they are drawn.
- */
+/** A person's place in the host's `order`. Someone not in it gets a later place from a hash of their name, so their color is always the same. */
 export const slotOf = (who: string, order: readonly string[] = []): number => {
   const at = order.indexOf(who);
   return at >= 0 ? at : Math.max(order.length, COLORS.length) + (hashOf(who) % 64);
 };
-/** A person's color: the color of their place (slotOf, colorAt). */
+/** A person's color, by their place (slotOf, colorAt). */
 export const colorOf = (who: string, order: readonly string[] = []): string => colorAt(slotOf(who, order));
 
-/** The highlights painted under each prefix, by name, to take away. */
+/** The names of the highlights painted under each prefix, for removing them. */
 const painted = new Map<string, Set<string>>();
-/** The places whose highlights (the default prefix's) the page has been given a rule for, in their colors (colorAt). */
+/** The places for which the page already has a CSS rule, under the default prefix. */
 const ruled = new Set<number>();
 function ruleFor(slot: number) {
   if (ruled.has(slot) || typeof document === 'undefined') return;
@@ -128,17 +120,14 @@ function ruleFor(slot: number) {
   sheet.textContent += `@layer kit { ::highlight(${PREFIX}${slot}) { background-color: color-mix(in srgb, ${c} 20%, transparent); text-decoration: underline ${c}; } ::highlight(${PREFIX}fmt-${slot}) { text-decoration: underline dotted ${c}; } }\n`;
 }
 
-/**
- * What the drawing reads of the text editor: its blocks as drawn, a place in them as a point in its DOM, and each
- * block's element. A <to-text> is one (a mounted Word Processor's is wordsOf(editor)).
- */
+/** What the drawing needs from a <to-text>: its blocks, a position as a DOM point, and each block's element. */
 export type Painted = Pick<ToText, 'model' | 'domPoint' | 'blockEls'>;
-/** A mounted editor's words: the <to-text> that holds its whole document (the Word Processor's), or null. */
+/** The <to-text> that holds a mounted Word Processor's document, or null. */
 export const wordsOf = (editor: Element): ToText | null => editor.querySelector<ToText>('to-text[shape="doc"]');
 
 /**
- * Each person's initials, by the string their versions name them with (Step's `author`, an email): the first letters
- * of their name's first and last words, more of the first where two would match; their email's, with no name.
+ * Each person's initials, by their id in the versions (Step's `author`, an email): the first letters of their first
+ * and last names, with more letters where two would match. Without a name, those of the email.
  */
 export function initialsOf(people: { email: string; name: string }[]): Map<string, string> {
   const base = (name: string, n: number) => {
@@ -159,7 +148,7 @@ export function initialsOf(people: { email: string; name: string }[]): Map<strin
 
 const supported = () => typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight !== 'undefined';
 
-/** The words' highlights taken away (paint's, under the same prefix). */
+/** Removes the highlights that paint made under this prefix. */
 export function unpaint(prefix = PREFIX) {
   if (supported()) for (const h of painted.get(prefix) ?? []) CSS.highlights.delete(h);
   painted.delete(prefix);
@@ -172,9 +161,9 @@ const liveText = (b: Tracked) =>
     .join('');
 
 /**
- * The tracked blocks still standing, each with the blocks taken out before it, paired with the editor's blocks where
- * their words are the same; the blocks taken out after the last one standing go after the last one paired (`after`),
- * or, with none paired, before the editor's first block, so that nothing taken out goes undrawn.
+ * Pairs the tracked blocks that still stand with the editor's blocks that have the same text. Each has the deleted
+ * blocks before it. Deleted blocks at the end are in `after`, which follows the last pair, or comes before the first
+ * block when nothing is paired.
  */
 function pairsOf(tracked: Tracked[], blocks: readonly Block[], settled: (id: string) => boolean) {
   const standing: { b: Tracked; gone: Tracked[] }[] = [];
@@ -203,24 +192,24 @@ function pairsOf(tracked: Tracked[], blocks: readonly Block[], settled: (id: str
   return pairs;
 }
 
-/** One person's edit in a block: a run of their changes with nothing but spaces between, from the token `first` to `last`. */
+/** One person's edit in a block: changes with only spaces between them, from token `first` to `last`. */
 interface Edit {
   ids: string[];
   who: string;
   first: number;
   last: number;
-  /** A rejection of someone's change, or words put back, said on its lozenge. */
+  /** Whether the edit rejects someone's change or restores deleted words. The label says so. */
   how?: 'rejection' | 'restore';
 }
-/** Which open change a token is part of, and whose: words put in, taken out, or restyled. */
+/** The open change a token is part of, and its author. */
 function changeAt(tok: Tok, settled: (id: string) => boolean): { id: string; who: string; also?: string } | null {
-  // Words someone put in and someone else took out: the taking out, the putting in with it.
+  // Added by one person and deleted by another: the deletion, with the addition in `also`.
   if (tok.del) return tok.delId && !settled(tok.delId) ? { id: tok.delId, who: tok.del, ...(tok.insId && !settled(tok.insId) ? { also: tok.insId } : {}) } : null;
   if (tok.insId && tok.ins && !settled(tok.insId)) return { id: tok.insId, who: tok.ins };
   if (tok.fmtId && tok.fmt && !settled(tok.fmtId)) return { id: tok.fmtId, who: tok.fmt };
   return null;
 }
-/** A block's edits: its changes in order, one person's joined when only spaces lie between; a block restyled is one edit over all of it. */
+/** A block's edits in order. One person's changes with only spaces between them are joined. A restyled block is one edit over all of it. */
 function editsIn(b: Tracked, settled: (id: string) => boolean): Edit[] {
   const edits: Edit[] = [];
   let open: Edit | null = null;
@@ -240,7 +229,7 @@ function editsIn(b: Tracked, settled: (id: string) => boolean): Edit[] {
     else if (tok.restored && !open.how) open.how = 'restore';
     gap = '';
   });
-  // A block put back whole: one edit over all of it, said as words put back, around the edits inside it.
+  // A restored block is one edit over all of it, around the edits inside.
   if (b.restored && b.insId && b.ins && !settled(b.insId) && b.toks.length) edits.unshift({ ids: [b.insId], who: b.ins, first: 0, last: b.toks.length - 1, how: 'restore' });
   if (b.fmtId && b.fmt && !settled(b.fmtId) && b.toks.length) {
     const whole = edits.length === 1 && edits[0].who === b.fmt && edits[0].first === 0 && edits[0].last === b.toks.length - 1;
@@ -251,19 +240,19 @@ function editsIn(b: Tracked, settled: (id: string) => boolean): Edit[] {
 }
 
 /**
- * How the ghosts name and draw a person (by their versions' `author`): their color, initials and name, and whether
- * this reader has accepted an edit (a lozenge still waiting for them is filled); and the host's words, in its language.
+ * How the ghosts show a person, by their id: color, initials and name. Also whether an edit waits for this reader,
+ * whose label is then filled, and the host's words in its language.
  */
 export interface Drawing {
   color(who: string): string;
   initials(who: string): string;
   name(who: string): string;
   accepted(ids: string[]): boolean;
-  /** What a deleted word's ghost says on hover, given a name. */
+  /** The tooltip of a deleted word, for a name. */
   takenOutBy(name: string): string;
-  /** What a card (a table, another document, a rule) changed says beside its lozenge. */
+  /** What is said beside the label of a changed card (a table, an embedded document, a rule). */
   cardChanged: string;
-  /** What a lozenge says after the initials for a rejection and for words put back ("rejected", "restored"). */
+  /** What a label says after the initials for a rejection and for restored words. */
   rejected: string;
   restored: string;
 }
@@ -271,11 +260,10 @@ export interface Drawing {
 const TEXT = /^(p|h[1-6]|li\d+o?|quote)$/;
 
 /**
- * Every edit drawn in the editor's words without being written there (kit/text/text.ts Ghost): an opening bracket in
- * its author's color, their lozenge right after it at the size of the words, the edit, and a closing bracket; the words
- * it took out in place, struck through in red; a paragraph taken out, a struck line of its own with its lozenge. A
- * lozenge's ghost is named "edit:" and its changes' ids, for the host to open, and says the words its edit covers
- * (`covers`), so the text editor finds it from the caret (Alt+Enter, "text-ghost"). A settled change is not drawn.
+ * The ghosts of each block: brackets in the author's color around an edit, a label with their initials after the
+ * opening one, and the deleted words struck through. A deleted paragraph is a line of its own. A label's ghost is
+ * named "edit:" and the ids of its changes, and `covers` is the edit's range, for Alt+Enter ("text-ghost"). Settled
+ * changes are not drawn.
  */
 export function ghostsOf(tracked: Tracked[], blocks: readonly Block[], settled: (id: string) => boolean, d: Drawing): Map<number, Ghost[]> {
   const out = new Map<number, Ghost[]>();
@@ -290,7 +278,7 @@ export function ghostsOf(tracked: Tracked[], blocks: readonly Block[], settled: 
     const list: Ghost[] = [];
     let order = 0;
     const put = (g: Omit<Ghost, 'order'>) => list.push({ ...g, order: order++ });
-    // A paragraph taken out: a line of its own, bracketed, its lozenge first; one after the last block, after its words.
+    // A deleted paragraph: a line of its own with brackets and a label, before a block or after the last one.
     const goneLine = (g: Tracked, offset: number, last = false) =>
       put({
         offset,
@@ -301,7 +289,7 @@ export function ghostsOf(tracked: Tracked[], blocks: readonly Block[], settled: 
         style: `--c: ${d.color(g.del!)}`,
         parts: [
           { text: '[', cls: 'tx-br' },
-          // Before the block's words: the edit Alt+Enter finds from its start, where nothing nearer is.
+          // It covers the start of the block, so Alt+Enter there finds it if nothing is nearer.
           { ...lozenge([g.delId ?? ''], g.del!, g.rejected ? 'rejection' : undefined), covers: [offset, offset] },
           { text: liveText(g), cls: 'tx-out', title: d.takenOutBy(d.name(g.del!)) },
           { text: ']', cls: 'tx-br' },
@@ -310,7 +298,7 @@ export function ghostsOf(tracked: Tracked[], blocks: readonly Block[], settled: 
     const end = liveText(b).length;
     for (const g of gone) goneLine(g, 0);
     for (const g of after) goneLine(g, end, true);
-    // A card's insides are not words in the editor: its changes are one bracket each person, at its head.
+    // A card has no text in the editor, so its changes are one bracket per person at its head.
     if (!TEXT.test(b.kind)) {
       const who = new Map<string, string[]>();
       const add = (id?: string, person?: string) => id && person && !settled(id) && (who.get(person) ?? who.set(person, []).get(person)!).push(id);
@@ -337,7 +325,7 @@ export function ghostsOf(tracked: Tracked[], blocks: readonly Block[], settled: 
       continue;
     }
     const edits = editsIn(b, settled);
-    // An empty line put in: its bracket and lozenge alone.
+    // An empty line that was added has only its brackets and label.
     if (!b.toks.length && b.insId && b.ins && !settled(b.insId)) edits.push({ ids: [b.insId], who: b.ins, first: -1, last: -1, ...(b.restored ? { how: 'restore' as const } : {}) });
     if (edits.some((e) => e.first < 0)) {
       const e = edits.find((x) => x.first < 0)!;
@@ -345,8 +333,7 @@ export function ghostsOf(tracked: Tracked[], blocks: readonly Block[], settled: 
       put({ offset: 0, tag: 'span', ...lozenge(e.ids, e.who, e.how), covers: [0, 0] });
       put({ offset: 0, text: ']', tag: 'span', cls: 'tx-br', style: `--c: ${d.color(e.who)}` });
     }
-    // Edits may share a first or a last word (a block restyled by one person, words in it by another): the wider opens
-    // first and closes last, so the brackets nest.
+    // Edits can share a first or last word. The wider one opens first and closes last, so the brackets nest.
     const span = (e: Edit) => e.last - e.first;
     const group = (list: Edit[], key: (e: Edit) => number) => {
       const m = new Map<number, Edit[]>();
@@ -361,7 +348,7 @@ export function ghostsOf(tracked: Tracked[], blocks: readonly Block[], settled: 
       [...edits].sort((a, b) => span(a) - span(b)),
       (e) => e.last,
     );
-    // Where each token begins among the words (those taken out are none of them), so a lozenge says the words its edit covers.
+    // Where each token begins in the text, without the deleted ones, for `covers`.
     const starts: number[] = [];
     b.toks.reduce((at, tok, i) => ((starts[i] = at), tok.del ? at : at + tok.t.length), 0);
     const covers = (e: Edit): [number, number] => [starts[e.first], starts[e.last] + (b.toks[e.last].del ? 0 : b.toks[e.last].t.length)];
@@ -386,13 +373,11 @@ export function ghostsOf(tracked: Tracked[], blocks: readonly Block[], settled: 
 }
 
 /**
- * The words each person put in highlighted in their color, and the words they restyled underlined with dots in it:
- * over the editor's own text (CSS Custom Highlights), its ghosts already drawn (ghostsOf, given to showGhosts and
- * awaited), since a ghost drawn moves the text the ranges are in. `order` is the people, a person's color their place
- * in it (slotOf, colorAt), or the place itself for each person (a host that draws two people in one color says so);
- * a change `settled` is not painted. Each place's highlights are `<prefix><place>` and `<prefix>fmt-<place>`, and the
- * kit gives the page a rule for each it paints under the default prefix, in the place's color (a host that names its
- * own colors them itself).
+ * Highlights the words each person added, and underlines those they restyled. Draw the ghosts first and await them
+ * (showGhosts), because drawing them moves the text that the ranges are in. `order` is the list of people, whose
+ * places give the colors, or a function that returns a person's place. A `settled` change is not painted. The
+ * highlights are named `<prefix><place>` and `<prefix>fmt-<place>`. Under the default prefix the page gets a CSS rule
+ * for each.
  */
 export function paint(text: Painted, tracked: Tracked[], order: readonly string[] | ((who: string) => number), settled: (id: string) => boolean = () => false, prefix = PREFIX) {
   if (!supported()) return;
@@ -411,15 +396,15 @@ export function paint(text: Painted, tracked: Tracked[], order: readonly string[
       const r = document.createRange();
       r.setStart(s[0], s[1]);
       r.setEnd(e[0], e[1]);
-      // A word's first place reads as the end of what comes before it, ghosts and all (a bracket, a lozenge): the range
-      // begins inside the word instead, a character in and one back.
+      // A word's first position reads as the end of what comes before it, a ghost included. So the range is set one
+      // character in and then moved back by one.
       if (to > from) {
         const inside = text.domPoint({ block, offset: from + 1 });
         if (inside && inside[0].nodeType === Node.TEXT_NODE && inside[1] >= 1) r.setStart(inside[0], inside[1] - 1);
       }
       return r;
     } catch {
-      return null; // the words moved under us: drawn again with the next change
+      return null; // The text changed since. The next draw corrects it.
     }
   };
   for (const { b, at } of pairsOf(tracked, text.model, settled)) {
@@ -429,7 +414,7 @@ export function paint(text: Painted, tracked: Tracked[], order: readonly string[
     for (const tok of b.toks) {
       if (tok.del) continue;
       const end = off + tok.t.length;
-      // Every word and every space between them, so a run of typing is one unbroken highlight.
+      // Spaces are included, so a run of typing is one unbroken highlight.
       if ((tok.ins && tok.insId && !settled(tok.insId)) || back) {
         const r = range(at, off, end);
         if (r) into(put, tok.ins && tok.insId && !settled(tok.insId) ? tok.ins : back, r);
@@ -454,13 +439,13 @@ export function paint(text: Painted, tracked: Tracked[], order: readonly string[
   painted.set(prefix, names);
 }
 
-/** Where a comment sits: the paragraph its words are in, measured from `frame`'s top. */
+/** Where a comment's words are: their paragraph, measured from the top of `frame`. */
 export interface Pinned {
   id: string;
   top: number;
 }
 
-/** Where a comment's words read now: where they were taken from if they still read there, else the place nearest it, else the first. */
+/** Where a quote is now: at the place it was taken from if the words are still there, or the occurrence nearest to it, or the first. */
 function placeOf(blocks: string[], q: string, near?: { block?: number; offset?: number }): [number, number] | null {
   if (near?.block !== undefined && blocks[near.block]?.startsWith(q, near.offset ?? 0)) return [near.block, near.offset ?? 0];
   let best: [number, number] | null = null;
@@ -479,12 +464,9 @@ function placeOf(blocks: string[], q: string, near?: { block?: number; offset?: 
 }
 
 /**
- * The comments' words found in the editor and highlighted, and where each comment's note goes (a post-it in the
- * margin beside them). A comment is kept as its words, its quote, and found by them as the words are now (the first
- * line of the quote, where it first reads; or, where the comment says where it was taken from, `block` and `offset`
- * as quoteAt gives them, there if they still read there, else where they read nearest it), so nothing about it moves
- * with an edit elsewhere. A comment whose words are no longer there is not pinned: the host lists it where it lists
- * the rest.
+ * Finds and highlights the comments' words, and measures where each note goes. A comment is found by the first line
+ * of its quote, near `block` and `offset` if it has them (quoteAt), so an edit elsewhere does not affect it. A
+ * comment whose words are gone is left out of the result.
  */
 export function pinComments(text: Painted, frame: HTMLElement, comments: { id: string; quote?: string; block?: number; offset?: number }[], prefix = PREFIX): Pinned[] {
   const blocks = text.model.map((b) => textOf(b));
@@ -510,7 +492,7 @@ export function pinComments(text: Painted, frame: HTMLElement, comments: { id: s
         out.push({ id, top: r.getBoundingClientRect().top - top0 });
         continue;
       } catch {
-        /* drawn again with the next change */
+        /* The next draw corrects it. */
       }
     out.push({ id, top: els[at].getBoundingClientRect().top - top0 });
   }
@@ -520,28 +502,27 @@ export function pinComments(text: Painted, frame: HTMLElement, comments: { id: s
   }
   return out;
 }
-/** The comments' highlight taken away. */
+/** Removes the comments' highlight. */
 export const unpin = (prefix = PREFIX) => void (supported() && CSS.highlights.delete(`${prefix}comment`));
 
-/** How a host draws who did what (drawChanges): what it settles, how it names and colors people, its highlights' prefix. */
+/** Options of drawChanges. */
 export interface Redraw {
-  /** A change drawn as plain words (accepted): Reviewed's `settled`. None, none is. */
+  /** Whether a change is accepted and drawn as plain text (Reviewed's `settled`). By default none is. */
   settled?: (id: string) => boolean;
   drawing: Drawing;
-  /** The people in order, a person's color their place (paint's `order`), or each person's place. */
+  /** The people in order, or a function that returns a person's place (paint's `order`). */
   order: readonly string[] | ((who: string) => number);
   prefix?: string;
 }
 
-/** What is asked to be drawn over each editor's words next, and the draws under way. */
+/** The next draw asked for over each editor, and the one in progress. */
 const queues = new WeakMap<ToText, { want: (() => Promise<void>) | null; loop: Promise<void> | null }>();
 
 /**
- * Who did what drawn over a mounted Word Processor's words, whole, as a host would otherwise write it: the words
- * drawn as they are now (their update awaited), the ghosts given and awaited, then the paint, which reads the text as
- * the ghosts left it; and then "text-redline" from the words, bubbling, so what is placed by the words (the margin's
- * notes: kit/ui/comments.ts) is placed again. One draw at a time over one editor: asked again while one is under way,
- * it draws once more after it, with what it was asked last. Resolves when what it was asked has been drawn.
+ * Draws tracked changes over a mounted Word Processor: waits for its update, draws the ghosts, waits for them, paints
+ * the highlights, and fires "text-redline" from the <to-text> (bubbling) so that the margin's notes are placed again
+ * (kit/ui/comments.ts). Calls during a draw are merged into one more draw with the latest arguments. Resolves when
+ * that draw is done.
  */
 export function drawChanges(words: ToText, tracked: Tracked[], o: Redraw): Promise<void> {
   let q = queues.get(words);

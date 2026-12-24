@@ -1,11 +1,7 @@
 /**
- * Undo as an op log (docs/kernel.md §6, decision 2). Every change is a list
- * of operations; recorded with the document it was made on, its inverse is
- * worked out by the kernel's `invertAll` and kept beside it, with the
- * selection before and after, so an undo puts the caret back where the
- * change was. Typing is recorded a letter at a time: entries with the same
- * key within 700 ms are folded into one, and a composition lands as one op
- * anyway. The head's fields (the title) are `head` ops like any other.
+ * Undo and redo as a log of operations. Each entry has a change's ops, their inverse from the kernel's `invertAll`,
+ * and the selection before and after, which restores the caret. Entries with the same key within 700 ms are merged,
+ * so typing is undone in bursts.
  */
 import { invertAll, type Doc, type Op } from '../../doc/index.ts';
 import type { Sel } from './textops.ts';
@@ -15,7 +11,7 @@ export interface Entry {
   inverse: Op[];
   before: Sel | null;
   after: Sel | null;
-  /** Entries with the same key, close in time, fold into one: 'type' for letters typed. */
+  /** Entries with the same key, close in time, are merged: 'type' for typing. */
   key?: string;
   time: number;
 }
@@ -28,7 +24,7 @@ export interface Step {
 export class History {
   private past: Entry[] = [];
   private future: Entry[] = [];
-  /** The clock, and how long a burst of typing stays one entry. */
+  /** The clock, and the longest gap in ms between entries that are merged. */
   constructor(
     private now: () => number = Date.now,
     public within = 700,
@@ -40,7 +36,7 @@ export class History {
   get canRedo(): boolean {
     return this.future.length > 0;
   }
-  /** How many entries there are to undo. */
+  /** The number of entries to undo. */
   get length(): number {
     return this.past.length;
   }
@@ -49,7 +45,7 @@ export class History {
     this.future = [];
   }
 
-  /** A change made on `doc` (the document before it). Anything redoable is gone. */
+  /** Records a change made on `doc` (the document before it) and clears the redo entries. */
   record(doc: Doc, ops: Op[], before: Sel | null, after: Sel | null, key?: string) {
     if (!ops.length) return;
     this.future = [];
@@ -65,7 +61,7 @@ export class History {
     }
     this.past.push({ ops, inverse, before, after, key, time });
   }
-  /** The next undo: its inverse ops, and the selection from before the change. Null with nothing to undo. */
+  /** The next undo: its inverse ops, and the selection before the change. Null when there is nothing to undo. */
   undo(): Step | null {
     const e = this.past.pop();
     if (!e) return null;
@@ -73,7 +69,7 @@ export class History {
     delete e.key;
     return { ops: e.inverse, sel: e.before };
   }
-  /** The next redo: the change's own ops, and the selection from after it. */
+  /** The next redo: the change's ops, and the selection after it. Null when there is nothing to redo. */
   redo(): Step | null {
     const e = this.future.pop();
     if (!e) return null;

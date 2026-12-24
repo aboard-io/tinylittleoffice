@@ -1,54 +1,49 @@
 /**
- * Who reviewed what, and who said what about it, as a host keeps them (docs/library.md, Tracked changes and comments
- * for a host): the verdicts on changes (Review) and the comments in threads (Comment), in the shapes and the names a
- * host's server gives them (its `reviews` and `comments` rows), so its rows are
- * handed in as they come, and what the tracking and the drawing ask of them read back: whether a change had been
- * rejected or reviewed by a version (`track`'s `rejectedBy` and `reviewedBy`), whether it is settled (drawn plain), and
- * where it stands for a reader (Standing), for the review panel (kit/ui/review-panel.ts); and the comments as threads,
- * for the margin (kit/ui/comments.ts). Pure: no DOM, nothing kept between calls.
+ * Reviews of changes and comments, in the shapes that a host's server stores them (docs/library.md, Tracked changes
+ * and comments for a host). reviewsOf answers what `track`, the drawing and the review panel ask about the reviews.
+ * threadsOf groups comments into threads for the margin (kit/ui/comments.ts). No DOM and no state.
  *
- * A change is named as the tracking names it, `<hash>:<n>`; a review may name a version's changes whole, `<hash>:*`
- * (`covers`). A review taken back (`undone_at`) still closed what it reviewed, as the server's runs are closed by it,
- * and no longer settles or rejects anything. Settled is accepted by anyone: whoever may review a document reviews it for
- * everyone, so everyone sees one redline (the kit's choice; a host that wants another gives its own `settled`).
+ * A review names a change as the tracking does, `<hash>:<n>`, or all the changes of a version, `<hash>:*`. A review
+ * that was undone (`undone_at`) no longer accepts or rejects the change. It still closes it, so later edits are new
+ * changes. One person's acceptance settles a change for every reader. A host that wants another rule passes its own
+ * `settled`.
  */
 
-/** A verdict on a change, as a host keeps it. Times as the host gives them (an ISO string, or a Date). */
+/** A review of a change. Times are ISO strings or Dates. */
 export interface Review {
   id?: string;
-  /** The change it is on (`<hash>:<n>`, a Change's id), or a version's changes whole (`<hash>:*`). */
+  /** The change's id (`<hash>:<n>`), or all the changes of a version (`<hash>:*`). */
   change_id: string;
-  /** Who gave it, as the versions name people (Step's `author`). */
+  /** The reviewer's id, as in Step's `author`. */
   by: string;
   verdict: 'accepted' | 'rejected';
-  /** The host's version when it was given (Step's `seq`): it closes the changes it names from the next one on. */
+  /** The version at the time of the review (Step's `seq`). Edits after it are new changes. */
   at_seq: number;
   why?: string | null;
-  /** Taken back, and when. */
+  /** When the review was undone. */
   undone_at?: string | Date | null;
 }
 
-/** Where a change stands for a reader: accepted (drawn plain), rejected, theirs, reviewed by them, or waiting for them. */
+/** Where a change stands for a reader: accepted, rejected, their own, reviewed by them, or waiting for them. */
 export type Standing = 'settled' | 'rejected' | 'yours' | 'reviewed' | 'waiting';
 
-/** Whether a review naming `reviewed` is of the change `id`: the same change, or its version's changes whole. */
+/** Whether a review of `reviewed` covers the change `id`. */
 export const covers = (reviewed: string, id: string): boolean => reviewed === id || (reviewed.endsWith(':*') && id.startsWith(reviewed.slice(0, -1)));
 
-/** What the tracking, the drawing and the panel ask of a host's reviews, answered from them. */
+/** What the tracking, the drawing and the panel ask about a host's reviews. */
 export interface Reviewed {
-  /** For `track`: whether a live rejection of the change was given before version `seq`. */
+  /** For `track`: whether the change was rejected before version `seq`, by a review not undone. */
   rejectedBy(id: string, seq: number): boolean;
-  /** For `track`: whether any review of it was given before version `seq` (one taken back too: it still closed it). */
+  /** For `track`: whether the change was reviewed before version `seq`, even if that was undone. */
   reviewedBy(id: string, seq: number): boolean;
-  /** For the drawing: whether it is accepted, by anyone, and so drawn as plain words. */
+  /** Whether anyone accepted the change. It is then drawn as plain text. */
   settled(id: string): boolean;
-  /** Where the change stands for `me`, whose it is being `author`. */
+  /** Where the change by `author` stands for `me`. */
   standing(id: string, author: string, me: string): Standing;
-  /** The live reviews of the change (or of its version's changes whole), in the order given. */
+  /** The reviews of the change that were not undone, in the order given. */
   of(id: string): Review[];
 }
 
-/** A host's reviews read for the tracking, the drawing and the panel (Reviewed). */
 export function reviewsOf(reviews: readonly Review[]): Reviewed {
   const live = (r: Review) => !r.undone_at;
   const of = (id: string) => reviews.filter((r) => live(r) && covers(r.change_id, id));
@@ -69,11 +64,10 @@ export function reviewsOf(reviews: readonly Review[]): Reviewed {
 }
 
 /**
- * A comment, as a host keeps it: on the words it quotes as they read when it was made (none: on the whole document),
- * in a thread (the first comment's id; a reply's `parent_id` the comment it answers), by someone, saying something.
- * Times as the host gives them. `to_assistant` is a comment that asks the host's assistant (the margin's Ask), whose reply
- * may carry the changes it made in answer (`change_ids`, which the margin offers to accept or reject). `block` and
- * `offset` say where the quote was taken from (quoteAt), so pinComments finds that one where the words read twice.
+ * A comment. `quote` is the words it is on, as they were when it was made; without one it is on the whole document.
+ * `block` and `offset` say where the quote was (quoteAt), for when the words occur twice. `thread_id` is the first
+ * comment's id, and `parent_id` the comment a reply answers. `to_assistant` marks a comment that asks the host's
+ * assistant. `change_ids` are the changes that a reply made.
  */
 export interface Comment {
   id: string;
@@ -91,7 +85,7 @@ export interface Comment {
   deleted_at?: string | Date | null;
 }
 
-/** A thread: its first comment (gone when it was deleted), every comment in it in the order written, its quote, whether resolved. */
+/** A thread: its first comment (missing if deleted), all its comments in order, its quote, and whether it is resolved. */
 export interface Thread {
   id: string;
   first: Comment | undefined;
@@ -103,8 +97,8 @@ export interface Thread {
 const time = (c: Comment) => (c.created_at === undefined ? '' : new Date(c.created_at).toISOString());
 
 /**
- * The comments as threads, in the order they began, each thread's in the order written; a deleted comment left out,
- * its replies kept in its thread. A comment's thread is its `thread_id`, or the first comment up its `parent_id`s.
+ * Groups comments into threads, in the order they began. A deleted comment is left out and its replies stay. A
+ * comment without a `thread_id` is in the thread of its `parent_id`.
  */
 export function threadsOf(comments: Iterable<Comment>): Thread[] {
   const all = [...comments];

@@ -1,10 +1,7 @@
 /**
- * The commands of rows chosen whole (the registry's 'rows' scope, kit/core/commands.ts; kit/text/rows.ts is the controller and
- * their context): the bar under a range in the standard's order (Edit, Move up, Move down, [the app's own], Indent,
- * Bring out, Duplicate | Copy, Cut, Paste | Delete) and the keys a range answers (docs/editing.md §3 and §6): Enter or
- * Escape back to a caret, Alt+Up/Down move, Shift+Up/Down extend, a plain arrow lets go, Tab and Shift+Tab where rows
- * nest, Mod+A every row, Mod+D, Delete or Backspace. Copy, Cut and Paste keep the browser's keys (`native`), whose
- * events the controller answers.
+ * The commands on whole rows (the registry's 'rows' scope, kit/core/commands.ts): the context bar under a range and
+ * the keys a range answers. Their context is the controller in kit/text/rows.ts. Copy, Cut and Paste keep the
+ * browser's keys (`native`), and the controller handles the events.
  */
 import { ArrowDown, ArrowUp, ClipboardPaste, Copy, CopyPlus, Scissors, SquarePen } from 'lucide';
 import { register, type Command, commandsOf } from '../core/commands.ts';
