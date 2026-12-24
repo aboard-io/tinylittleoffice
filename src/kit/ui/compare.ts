@@ -28,7 +28,7 @@ export interface CompareChange {
   hash: string;
 }
 
-const LINKED = /#\/v\d+\/([a-z][a-z0-9-]*)(?:\.[A-Za-z0-9.]+)?\/([A-Za-z0-9_~+-]+)/;
+const LINKED = /#\/[vb]\d+\/([a-z][a-z0-9-]*)(?:\.[A-Za-z0-9.]+)?\/([A-Za-z0-9_~+-]+)/;
 
 /** The app and payload in a link (or a fragment), or null when it is not a document of ours. */
 export function sideOf(link: string): Side | null {

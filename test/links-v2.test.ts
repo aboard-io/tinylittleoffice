@@ -6,10 +6,15 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync, strToU8 } from 'fflate';
+import { link as linkOf, read } from '../src/api.ts';
+import { lint } from '../src/lint.ts';
 import { apps } from '../src/kit/core/apps.ts';
 import { crc16, decodeDoc, DICTIONARY, DICTIONARY_V2, encodeDoc, fromBase62, isSealed, payloadVersion, toBase62, toBase64Url, wrap } from '../src/kit/core/codec.ts';
+import { siteHost } from '../src/kit/core/host.ts';
 import { parseHash, routeHash } from '../src/kit/core/route.ts';
 import { isWholeSeal, newLocker, pack } from '../src/kit/share/crypt.ts';
+import { linkToFence } from '../src/kit/text/clipboard.ts';
+import { sideOf } from '../src/kit/ui/compare.ts';
 
 test('the dictionary is the one v2 ships with: 16 KB, v1’s dictionary last', () => {
   expect(createHash('sha256').update(DICTIONARY_V2).digest('hex')).toBe('cd639fe7a6514bfbc130ce2693dc8bfe69371d3b0c43413a1a905d10510ac77f');
@@ -72,7 +77,7 @@ const TRAVEL: [string, (link: string) => string][] = [
   [
     'with a zero-width space in its payload',
     (l) => {
-      const at = l.indexOf('/', l.indexOf('#/v2/') + 5) + 10;
+      const at = l.indexOf('/', l.indexOf('#/b2/') + 5) + 10;
       return `${l.slice(0, at)}​${l.slice(at)}`;
     },
   ],
@@ -112,7 +117,7 @@ test('a sealed link cut short is told apart before any password is asked for', a
 test('each version’s payload reads under the other’s hash, by its own letters', () => {
   const text = '# Both\n\nRead the way it was written.\n';
   const v1 = 'y' + toBase64Url(deflateSync(strToU8(text), { level: 9, mem: 12, dictionary: DICTIONARY }));
-  expect(decodeDoc(parseHash(`#/v2/write/${v1}`).payload)).toBe(text);
+  expect(decodeDoc(parseHash(`#/b2/write/${v1}`).payload)).toBe(text);
   expect(decodeDoc(parseHash(`#/v1/write/${encodeDoc(text)}`).payload)).toBe(text);
   // A v1 payload keeps its "~", "-" and "_", which v2's never holds.
   const tilde = parseHash('#/v1/write/yA~b_C-d').payload;
@@ -134,4 +139,19 @@ test('links are shorter than v1’s: the samples, which the dictionary was not m
   // And base62 with its checksum costs what it was measured to: v2's text over v1's, the same bytes.
   const bytes = deflateSync(strToU8(samples[0]), { level: 9 });
   expect(wrap('v', bytes).length / (1 + toBase64Url(bytes).length)).toBeLessThan(1.05);
+});
+
+test('a link of the beta ("#/b2/") and of the release ("#/v2/") open the same document by every door a link comes in at', () => {
+  const text = 'A | B\n--- | ---\n1 | 2\n';
+  for (const letter of ['b', 'v']) {
+    const link = `https://tinylittleoffice.com/sheet/#/${letter}2/sheet/${encodeDoc(text)}`;
+    expect(read(link), link).toMatchObject({ app: 'sheet', text });
+    expect(linkToFence(link), link).toMatchObject({ k: 'fence', lang: 'sheet' });
+    expect(sideOf(link), link).toEqual({ app: 'sheet', payload: encodeDoc(text) });
+    expect(siteHost(() => 'https://tinylittleoffice.com/').read(link), link).toMatchObject({ lang: 'sheet' });
+    expect(lint('write', `See ${link}\n`).length, link).toBeGreaterThan(0);
+    // And one of a later format is still refused, never guessed at.
+    expect(() => read(link.replace('2/', '3/'))).toThrow(/newer Tiny Little Office/);
+  }
+  expect(linkOf('sheet', text)).toContain('#/b2/sheet/');
 });

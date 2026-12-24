@@ -150,6 +150,9 @@ git tag -s v1.0.0 -m "v1.0.0" && git push origin v1.0.0
 
 ### How tinylittleoffice.com is deployed
 
+A beta's tag (`v2.0.0-beta.1`) starts no deploy, and `npm run deploy` refuses a beta's version: either would put it in
+the live site's place and make it npm's `latest`.
+
 Every deploy of tinylittleoffice.com is a tag `v*` on https://github.com/aboard-io/tinylittleoffice, and its whole
 log is public: the repository's **Actions** tab, the workflow **Deploy**, one run per tag. A run:
 

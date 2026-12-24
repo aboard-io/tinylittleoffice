@@ -1,4 +1,4 @@
-# A deploy is a tag v* (docs/self-host.md, "How tinylittleoffice.com is deployed"): on its push, or by hand for a tag
+# A deploy is a tag v* that is not a beta (v2.0.0-beta.1 never reaches the live site) (docs/self-host.md, "How tinylittleoffice.com is deployed"): on its push, or by hand for a tag
 # already pushed, the runner checks the tag out and runs scripts/deploy.mjs, the same script a maintainer's machine
 # runs: every check CI runs, then the shortener's migrations, the two Workers and the command line on npm (signed
 # with provenance from here). Then the live site is fetched file by file and compared with the build
@@ -14,7 +14,7 @@ name: Deploy
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', '!v*-*']
   workflow_dispatch:
     inputs:
       tag:
@@ -55,7 +55,7 @@ jobs:
           fetch-depth: 0
       - name: The ref is a tag v*
         run: |
-          [[ "$TAG" == v* ]] && git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || { echo "$TAG is not a tag v* of this repository." >&2; exit 1; }
+          [[ "$TAG" == v* && "$TAG" != *-* ]] && git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || { echo "$TAG is not a release: a tag v* of this repository, and no beta." >&2; exit 1; }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24

@@ -1010,14 +1010,18 @@ test('read-only, a page’s marks are drawn at the end of a row’s first cell o
   expect(drawn()).toBe(before);
 });
 
-test('words kept words by an apostrophe are shown as the words, and the cell in hand shows the apostrophe, as a spreadsheet’s formula bar does', async () => {
+test('words kept words by an apostrophe are shown as the words, and the strip and the cell being edited show the apostrophe, as a spreadsheet’s formula bar does', async () => {
   const { el, changes } = await editor("Item | Code\n--- | ---\n'=SUM(1) | '007\n");
   expect([cell(el, 'A1').value, cell(el, 'B1').value]).toStrictEqual(['=SUM(1)', '007']);
   // Words, not a number: on the left, as words are.
   expect(cell(el, 'B1').classList.contains('num')).toBe(false);
   cell(el, 'A1').focus();
   await el.updateComplete;
-  expect(cell(el, 'A1').value).toBe("'=SUM(1)");
+  // Reached, a cell shows its value still, and the strip what it holds; edited in place (F2), it shows that too.
+  expect(cell(el, 'A1').value).toBe('=SUM(1)');
   expect(el.querySelector<HTMLInputElement>('.sheet-fx .fx')!.value).toBe("'=SUM(1)");
+  await userEvent.keyboard('{F2}');
+  await el.updateComplete;
+  expect(cell(el, 'A1').value).toBe("'=SUM(1)");
   expect(changes).toStrictEqual([]);
 });

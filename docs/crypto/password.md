@@ -69,7 +69,7 @@ The bytes of a sealed payload, in order:
 salt (16) | iv (12) | AES-256-GCM(key, iv, flag | bytes) with the 16-byte tag last
 ```
 
-and its text form, which is what the link carries as `#/v2/<app>/<payload>`:
+and its text form, which is what the link carries as `#/b2/<app>/<payload>`:
 
 ```
 "e" + check + base62(those bytes)
