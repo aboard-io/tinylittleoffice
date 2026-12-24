@@ -1,7 +1,6 @@
 /**
- * A drawing drawn, with no DOM: each shape as SVG, the page of
- * them over its background tile, the pixel grid as a picture. What `def.ts` builds its pages and files on;
- * the editor draws its shapes with the same shapeSvg, in the page's own colours.
+ * Draws a drawing without a DOM: shapes as SVG, and the pixel grid as a picture. The editor draws its shapes with the
+ * same `shapeSvg`.
  */
 import type { Page } from '../../kit/core/app.ts';
 import { INK, MONO, PAPER, SHADE, clip, pageSvg, r, rect, textWidth, wrapText, xml } from '../../kit/draw/draw.ts';
@@ -15,15 +14,18 @@ export interface Theme {
   ink: string;
   paper: string;
   shade: string;
-  /** Words on a color's tint (a light fill of it), from the color: the color itself unless a theme says (the Diagram Maker's, in the dark). */
+  /**
+   * The color of words on a tint of `color`, for a theme where the color itself is too dark. By default the color
+   * itself.
+   */
   onTint?: (color: string) => string;
 }
 const PRINT: Theme = { ink: INK, paper: PAPER, shade: SHADE };
 
-/** The highlighter's colour under marked words (a stroke behind the letters, so it shows in the dark too). */
+/** The highlighter's color, drawn behind the letters. */
 const MARKER = '#facc15';
 
-/** Runs as tspans: bold, italic, underline, struck, marked words and code drawn as such; a run with no marks is plain words. */
+/** Runs as tspans with their marks. */
 function runsSvg(runs: Run[], px: number): string {
   return runs
     .map((run) => {
@@ -34,13 +36,12 @@ function runsSvg(runs: Run[], px: number): string {
     .join('');
 }
 
-/** A shape's turn about its centre, as a transform ('' for none: a line is never turned). */
+/** A shape's rotation as a transform, or ''. */
 export const turnOf = (s: Shape): string => (s.rot && canTurn(s.k) ? `rotate(${s.rot} ${r(s.x + s.w / 2)} ${r(s.y + s.h / 2)})` : '');
 
 /**
- * One shape as SVG. `all` is the drawing it belongs to (joins need to find their shapes). The editor draws
- * with the same function, passing the page's colours and asking for a fat invisible line to make thin ones
- * easy to hit. A turned shape is drawn in a group turned about its centre, its words with it.
+ * One shape as SVG. `all` is the whole drawing, which a join needs to find its shapes. `hit` adds an invisible wide
+ * line, so that thin lines are easy to press.
  */
 export function shapeSvg(s: Shape, all: Shape[] = [], th: Theme = PRINT, hit = false): string {
   const body = flatSvg(s, all, th, hit);
@@ -53,7 +54,7 @@ function flatSvg(s: Shape, all: Shape[], th: Theme, hit: boolean): string {
   if (th.onTint && s.f === 1 && s.c) p.text = th.onTint(p.text);
   const look = `fill="${p.fill}"${p.fillOpacity < 1 ? ` fill-opacity="${p.fillOpacity}"` : ''} stroke="${p.stroke}" stroke-width="2" stroke-linejoin="round"`;
   const { x: X, y: Y, w, h } = s;
-  // Something to catch the pointer where a shape has no paint of its own.
+  // Catches the pointer where a shape paints nothing.
   const hitBox = hit ? `<rect x="${X}" y="${Y}" width="${w}" height="${h}" fill="transparent"/>` : '';
   let body = '';
   let [tx, ty] = [X + w / 2, Y + h / 2];
@@ -78,7 +79,7 @@ function flatSvg(s: Shape, all: Shape[], th: Theme, hit: boolean): string {
     const i = Math.min(w * 0.2, 20);
     body = `<polygon points="${r(X + i)},${Y} ${X + w},${Y} ${r(X + w - i)},${Y + h} ${X},${Y + h}" ${look}/>`;
   } else if (s.k === 'v' || s.k === 'w') {
-    // Any shape at all: its corners, as hundredths of its box; a stroke is the same corners as an open line.
+    // Corners in hundredths of the box. A stroke uses the same corners as an open line.
     const pts = s.pts && s.pts.length >= 4 ? s.pts : [0, 0, 100, 0, 100, 100, 0, 100];
     const points = pairs(pts)
       .map(([px, py]) => `${r(X + (px / 100) * w)},${r(Y + (py / 100) * h)}`)
@@ -90,17 +91,15 @@ function flatSvg(s: Shape, all: Shape[], th: Theme, hit: boolean): string {
         : (hit ? `<polyline points="${points}" fill="none" stroke="transparent" stroke-width="14"/>` : '') +
           `<polyline points="${points}" fill="none" stroke="${p.stroke}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${dash}/>`;
   } else if (s.k === 'c') {
-    // A cylinder: the classic database.
     const e = Math.min(h * 0.16, 12);
     body = `<path d="M${X} ${r(Y + e)}v${r(h - 2 * e)}a${w / 2} ${r(e)} 0 0 0 ${w} 0v${r(-(h - 2 * e))}" ${look}/><ellipse cx="${X + w / 2}" cy="${r(Y + e)}" rx="${w / 2}" ry="${r(e)}" ${look}/>`;
     ty += e / 2;
   } else if (s.k === 'n') {
-    // A note, with its corner folded.
+    // A note, with a folded corner.
     const f = Math.min(14, w / 3, h / 3);
     body = `<path d="M${X} ${Y}h${r(w - f)}l${r(f)} ${r(f)}v${r(h - f)}h${-w}z" ${look}/><path d="M${r(X + w - f)} ${Y}v${r(f)}h${r(f)}" fill="none" stroke="${p.stroke}" stroke-width="2" stroke-linejoin="round"/>`;
   } else if (s.k === 't') body = hitBox;
   if (s.k === 'i') {
-    // An icon on its own: as large as its box allows.
     const size = Math.max(8, Math.min(Math.abs(w), Math.abs(h)));
     return hitBox + glyphNamed(s.text, X + (w - size) / 2, Y + (h - size) / 2, size, p.stroke);
   }
@@ -111,7 +110,7 @@ function flatSvg(s: Shape, all: Shape[], th: Theme, hit: boolean): string {
   const lh = fs * 1.25;
   const mark = big ? fs * big : 0;
   const wide = Math.max(...laid.lines.map((l) => textWidth(l.t, l.small ? fs * 0.8 : fs, l.strong)));
-  // Icon and words sit together, centred as one; a text's from the left edge, or centred, or against the right edge, as it is aligned.
+  // The icon and the words are aligned together.
   const al = s.k === 't' ? (s.al ?? 'l') : 'c';
   const both = wide + (mark ? mark + (words ? 6 : 0) : 0);
   const start = al === 'l' ? X + 4 : al === 'r' ? X + w - 4 - both : tx - both / 2;
@@ -127,28 +126,28 @@ function flatSvg(s: Shape, all: Shape[], th: Theme, hit: boolean): string {
   return body + (mark ? glyphNamed(icon, start, ty - mark / 2, mark, p.text) : '') + out;
 }
 
-/** A shape's words as they are set in it: wrapped to the room inside, made smaller (to 0.6 of their size) while they do not fit, and past that cut short with "…". */
+/** How a shape's words fit inside it: wrapped, then made smaller to 0.6 of their size, then cut with "…". */
 export interface LabelFit {
   icon: string;
   words: string;
-  /** The icon's size beside the words, in the size of the type (0 for none). */
+  /** The icon's size, or 0. */
   big: number;
   laid: { px: number; room: number; lines: { runs: Run[]; t: string; small: boolean; strong: boolean }[] };
-  /** How much smaller than the shape's own size the words had to be set (1: not at all). */
+  /** The scale the words are set at; 1 is their own size. */
   scale: number;
-  /** Whether the words were cut short, the last line ending in "…". */
+  /** Whether the last line was cut and ends in "…". */
   cut: boolean;
 }
 
-/** How a shape's words fit it (`base` its type's size): what shapeSvg draws, and what the lint reads (src/lint.ts). */
+/** Fits a shape's words. shapeSvg draws the result and src/lint.ts checks it. `base` is the type's size. */
 export function fitLabel(s: Shape, base: number = paint(s, INK, PAPER, SHADE).px): LabelFit {
   const { w, h } = s;
-  // ":rocket Launch" is an icon and then the words; "Name | Role" is two lines (a note's and a text's lines are all alike). The words are runs with marks.
+  // ":rocket Launch" is an icon and words. "Name | Role" is two lines; in a note or a text they look the same.
   const [icon, words] = iconOf(s.text);
   const parts = labelLines(words);
   const even = s.k === 'n' || s.k === 't';
   const plain = (runs: Run[]) => runs.map((x) => x.t).join('');
-  // The words wrap to the room inside the shape (less in a round or pointed one), and get smaller if they still do not fit; past that, the last line ends in "…".
+  // The width for words, less in a round or pointed shape.
   const inside = isLine(s.k) || s.k === 'w' ? Infinity : s.k === 'd' ? 0.55 : s.k === 'e' ? 0.72 : s.k === 'h' ? 0.8 : 1;
   const big = icon && iconNamed(icon) ? 1.35 : 0;
   type Line = { runs: Run[]; t: string; small: boolean; strong: boolean };
@@ -189,7 +188,7 @@ export function fitLabel(s: Shape, base: number = paint(s, INK, PAPER, SHADE).px
   return { icon, words, big, laid, scale: laid.px / base, cut: cutShort };
 }
 
-/** The arrowheads a drawing may use, one per colour. */
+/** One arrowhead per color. */
 export const arrowDefs = (ink: string = INK) =>
   [['arrow', ink], ...Object.entries(COLORS).map(([c, hex]) => [`arrow-${c}`, hex])]
     .map(
@@ -197,17 +196,20 @@ export const arrowDefs = (ink: string = INK) =>
     )
     .join('');
 
-/** The side of one repeat of a background tile on a page, in px. */
+/** The side of one repeat of a background tile, in px. */
 export const TILE_SIDE = 64;
 
-/** Shapes as a page of any size, over a tile if there is one; `upTo` of them while it builds. Every diagram draws through here. */
+/**
+ * The first `upTo` shapes as a page of any size, over a tile if there is one. The Diagram Maker and the Animator draw
+ * through it too.
+ */
 export function shapesPage(shapes: Shape[], w = W, h = H, upTo = Infinity, tile: Tile | null = null): Page {
   const defs = `<defs>${arrowDefs()}${tile ? tilePattern(tile, 'tile', TILE_SIDE) : ''}</defs>`;
   const back = tile ? `<rect width="${w}" height="${h}" fill="url(#tile)"/>` : '';
   return { w, h, svg: `${defs}${back}<g>${shapes.map((s, i) => (i < upTo ? shapeSvg(s, shapes) : '')).join('')}</g>` };
 }
 
-/** The pixel grid as a picture, 480 px square; a square a hair wide so no seams show. */
+/** The pixel grid as a 480 px picture. Each square is slightly wider than its cell, to hide the seams. */
 function pixelPage(v: DrawView): Page {
   const n = v.pixels.n;
   const c = 480 / n;
@@ -219,11 +221,11 @@ function pixelPage(v: DrawView): Page {
   return { w: 480, h: 480, svg, alt: v.alt || t('draw-pixel-art-n-by-n-filled-squares-filled', { n, filled }) };
 }
 
-/** A page cut to the box at (x, y), w by h: what lies outside it is out of the picture. */
+/** A page cropped to a box. */
 export const cropPage = (p: Page, x: number, y: number, w: number, h: number): Page =>
   x || y || w !== p.w || h !== p.h ? { ...p, w, h, svg: `<g transform="translate(${r(-x)} ${r(-y)})">${p.svg}</g>` } : p;
 
-/** The box round the shapes as they show, `pad` on every side, inside the canvas; the whole canvas when there are none. */
+/** The box around the shapes with `pad` on each side, inside the canvas. The whole canvas when there are none. */
 function shapesBox(shapes: Shape[], pad = 24): [number, number, number, number] {
   if (!shapes.length) return [0, 0, W, H];
   const boxes = shapes.map((s) => turnedBounds(s, shapes));
@@ -233,9 +235,8 @@ function shapesBox(shapes: Shape[], pad = 24): [number, number, number, number] 
 }
 
 /**
- * The drawing's one page: in pixel mode the grid; else the shapes over their tile, with the alt text its author
- * wrote, or a description from the shapes. As a thumbnail (`thumb`) the page is the picture's own box (landscape
- * when it is wider than tall), so a small drawing in a corner is not a speck; a tiled page stays whole.
+ * The drawing's page. A thumbnail is cropped to the shapes, so that a small drawing can be seen; one with a tile is
+ * not cropped.
  */
 export function drawingPage(doc: Doc, upTo = Infinity, thumb = false): Page {
   const v = readDrawing(doc);
