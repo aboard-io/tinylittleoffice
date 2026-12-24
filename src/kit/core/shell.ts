@@ -62,7 +62,7 @@ import { keeping, onPrivacy, reopen, setPrivate } from '../share/privacy.ts';
 import { copyText } from '../share/share.ts';
 import { trustButton, type ToPrivacy } from '../ui/privacy-dialog.ts';
 import { openCopy, siteDir, type ToShare } from '../ui/share-dialog.ts';
-import { firstWords, Keeper, library, newName, type Kept } from '../share/library.ts';
+import { firstWords, keep, Keeper, library, newName, type Kept } from '../share/library.ts';
 import { pageSvg } from '../draw/draw.ts';
 import { opensDropped, unplain } from '../file/open.ts';
 import { parseCompare, type Side } from '../ui/compare.ts';
@@ -170,6 +170,7 @@ export class ToShell extends LitElement {
   declare wording: boolean; // the language the link asks for is on its way: nothing is drawn until it is, so no English flashes first
   declare copies: boolean; // the Display Link of someone else's document, told it is a copy (once a document), its line not closed
   private envelope: Head = {}; // the envelope's keys (an empty value: taken out), put into every change
+  private leftAt = 0; // how many times the page has gone to another document
   private sealRun = 0; // the newest seal and check under way: an older one finishing late is dropped
   private presentSoon = false; // a deck's show link: presenting starts once the editor is up
   private focusSoon = false; // just opened for editing: once drawn, the focus goes where a person starts
@@ -312,6 +313,7 @@ export class ToShell extends LitElement {
     // words (a link followed, the menu opened, a key with Alt or Mod), so nothing is left to put in the old one.
     clearTimeout(this.projectTimer);
     this.staged = null;
+    this.leftAt++;
     this.kept.flush();
     // Something of the page had the focus (the way home, a link, a field): what replaces it is given the focus once drawn.
     this.refocus = !!document.activeElement && document.activeElement !== document.body && this.contains(document.activeElement);
@@ -475,7 +477,14 @@ export class ToShell extends LitElement {
     this.setTitle();
     const run = ++this.sealRun;
     if (!this.locker) return this.writeLink(app, encodeDoc(this.doc));
-    void pack(this.doc, this.locker).then((payload) => run === this.sealRun && app === this.app && this.writeLink(app, payload));
+    const id = this.kept.id;
+    const left = this.leftAt;
+    void pack(this.doc, this.locker).then((payload) => {
+      if (left !== this.leftAt) {
+        // The page has gone to another document meanwhile: this one's own entry has its last words, and the address is the other's.
+        if (id && run === this.sealRun) keep({ id, app, title: '', hash: routeHash(app, payload), at: Date.now() });
+      } else if (run === this.sealRun) this.writeLink(app, payload);
+    });
   }
   private writeLink(app: string, payload: string) {
     madeHere.add(routeHash(app, payload));

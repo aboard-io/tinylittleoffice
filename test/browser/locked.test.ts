@@ -6,12 +6,13 @@ import { test, expect, afterEach } from 'vitest';
 import { mount, until } from './helpers.ts';
 import { decodeDoc, encodeDoc } from '../../src/kit/core/codec.ts';
 import { lockWith } from '../../src/kit/share/privacy.ts';
-import { pack } from '../../src/kit/share/crypt.ts';
+import { pack, unlock } from '../../src/kit/share/crypt.ts';
 import { forgetOpened, lockedFence } from '../../src/kit/share/locked.ts';
 import { parseHash } from '../../src/kit/core/route.ts';
 import { write } from '../../src/doc/index.ts';
 import type { ToShell } from '../../src/kit/core/shell.ts';
 import { setKeeping, store } from '../../src/kit/core/store.ts';
+import { library } from '../../src/kit/share/library.ts';
 
 afterEach(() => {
   forgetOpened();
@@ -127,6 +128,34 @@ test('a sealed document, unlocked: the tab title and the library carry no title;
     const library = JSON.parse(store.get('tinyoffice.library') ?? '[]');
     expect(library[0].title).toBe('');
     expect(JSON.stringify(localStorage)).not.toContain('Salaries');
+  } finally {
+    store.remove('tinyoffice.library');
+    setKeeping(false);
+  }
+});
+
+test('a locked document left while its last words are being sealed: they stay its own, and the document gone to keeps its link and its entry', async () => {
+  setKeeping(true);
+  store.remove('tinyoffice.library');
+  try {
+    const shell: ToShell = await mount(`#/b2/write/${await sealed()}`);
+    await tryPassword(shell, 'pw');
+    await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
+    shell.keepNow();
+    await until(() => library().length === 1);
+    const id = library()[0].id;
+    const was = library()[0].hash;
+    shell.querySelector('to-write-editor')!.dispatchEvent(new CustomEvent('docchange', { detail: inner.replace('words', 'and last words'), bubbles: true }));
+    shell.flushLink();
+    // At once, as the back button does it: the seal is still being made.
+    const other = `#/b2/write/${encodeDoc('Another document\n')}`;
+    history.replaceState(null, '', other);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await until(() => library().find((k) => k.id === id)?.hash !== was);
+    const { hash } = library().find((k) => k.id === id)!;
+    expect((await unlock('pw', parseHash(hash).payload))?.text).toContain('The secret and last words');
+    expect(location.hash).toBe(other);
+    expect(shell.link).toContain(other);
   } finally {
     store.remove('tinyoffice.library');
     setKeeping(false);
