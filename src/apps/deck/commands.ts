@@ -201,6 +201,7 @@ const DECK: Command<D>[] = [
   cmd('show.back', 'deck-presenting-back', { at: 'show', keys: 'ArrowLeft / PageUp / Backspace', where: ['keys-only'], when: showing, does: (d) => d.back() }),
   cmd('show.whole', 'deck-presenting-whole-slide', { at: 'show', keys: 'End', where: ['keys-only'], when: showing, does: (d) => (d.shown = d.steps()) }),
   cmd('show.notes', 'common-notes', { at: 'show', keys: 'N / Shift+N', where: ['keys-only'], when: showing, does: (d) => (d.noting = !d.noting) }),
+  cmd('show.presenter', 'deck-presenter-window', { at: 'show', keys: 'P', where: ['keys-only'], when: showing, does: (d) => d.togglePresenter() }),
   cmd('show.stop', 'common-stop-presenting', { at: 'show', icon: UI.close, keys: 'Escape', where: ['keys-only'], when: showing, does: (d) => d.show(-1) }),
 ];
 

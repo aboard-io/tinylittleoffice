@@ -542,6 +542,54 @@
       padding: 0.5rem;
     }
   }
+  /* The presenter's window (presenter.ts): the timer and the buttons, the slide now and the next, the notes. */
+  .deck-presenter {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 1rem;
+    height: 100dvh;
+    padding: 1rem;
+    color: #fafafa;
+    background: #18181b;
+  }
+  .deck-presenter header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .deck-presenter time {
+    font-size: 2rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .deck-presenter .ctl {
+    margin-inline-start: auto;
+  }
+  .deck-presenter .to-btn {
+    color: inherit;
+    background: transparent;
+  }
+  .deck-presenter main {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 1rem;
+  }
+  .deck-presenter figure {
+    margin: 0;
+  }
+  .deck-presenter figcaption,
+  .deck-presenter .none {
+    color: #a1a1aa;
+  }
+  .deck-presenter svg[role='img'] {
+    display: block;
+    width: 100%;
+    background: #fff;
+  }
+  .deck-presenter .notes {
+    overflow: auto;
+    font-size: 1.25rem;
+    line-height: 1.5;
+  }
   .deck-show .notes small {
     color: #a1a1aa;
   }
