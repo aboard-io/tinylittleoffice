@@ -9,14 +9,22 @@
  * context bar under them, 44px, inside the screen, its
  * Duplicate, Copy and Paste, and Bring out; no selection bubble; a tap elsewhere closes the words.
  */
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { link } from './link.ts';
+
+/** Enter after a new thing: the next is offered as a ghost, which has the focus; typing makes it real, its words focused (docs/editing.md §8). */
+async function enterNext(page: Page, words: string) {
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.dg-pic g.dg-thing.ghost')).toBeFocused();
+  await page.keyboard.type(words);
+  await expect(page.locator('to-text.dg-words .tx')).toBeFocused();
+}
 
 test('diagram: the first idea and a branch typed on the picture', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('/#/v1/diagram');
+  await page.goto('/#/b2/diagram');
   const wrap = page.locator('to-diagram-editor .dg-wrap');
   await expect(wrap).toBeVisible();
   const measure = () =>
@@ -32,8 +40,7 @@ test('diagram: the first idea and a branch typed on the picture', async ({ page 
   await line.pressSequentially('Launch');
   await expect.poll(() => link(page)).toMatch(/#\/b2\/diagram\/[wv]/);
   await expect(page.locator('.dg-pic g.dg-thing')).toHaveCount(1);
-  await line.press('Enter');
-  await line.pressSequentially('Pricing');
+  await enterNext(page, 'Pricing');
   await expect(page.locator('.dg-pic g.dg-thing[aria-label="Pricing"]')).toHaveCount(1);
   await line.press('Escape');
   await expect(page.locator('to-text.dg-words')).toBeHidden();
@@ -46,12 +53,11 @@ test('diagram: on a phone, a tap on a thing opens its words with the context bar
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('/#/v1/diagram');
+  await page.goto('/#/b2/diagram');
   await page.locator('to-diagram-editor .dg-wrap').tap({ position: { x: 40, y: 40 } });
   const line = page.locator('to-text.dg-words .tx');
   await line.pressSequentially('Launch');
-  await line.press('Enter');
-  await line.pressSequentially('Pricing');
+  await enterNext(page, 'Pricing');
   // A tap elsewhere keeps the words and closes them.
   await page.locator('.dg-hint').tap();
   await expect(page.locator('to-text.dg-words')).toBeHidden();
@@ -92,7 +98,7 @@ test("diagram: on a phone, the thing's own Join joins the thing open to the next
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('/#/v1/diagram');
+  await page.goto('/#/b2/diagram');
   // On a phone the bar comes with the focus (kit/ui/chrome.ts indoc), and the kind needs nothing in hand: it is a row of the
   // drawer's This document while reading (kit/ui/drawer.ts).
   await page.getByRole('button', { name: 'Menu' }).tap();
@@ -102,9 +108,7 @@ test("diagram: on a phone, the thing's own Join joins the thing open to the next
   const line = page.locator('to-text.dg-words .tx');
   await expect(line).toBeFocused();
   await line.pressSequentially('Web');
-  await line.press('Enter');
-  await expect(line).toBeFocused();
-  await line.pressSequentially('API');
+  await enterNext(page, 'API');
   await page.locator('.dg-hint').tap();
   await expect(page.locator('to-text.dg-words')).toBeHidden();
   await page.locator('.dg-pic g.dg-thing[aria-label="Web"]').tap();
@@ -127,14 +131,13 @@ test('diagram: on a phone, a mind map joins two ideas across the tree, and a fin
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto('/#/v1/diagram');
+  await page.goto('/#/b2/diagram');
   await page.locator('to-diagram-editor .dg-wrap').tap({ position: { x: 40, y: 40 } });
   const line = page.locator('to-text.dg-words .tx');
   await expect(line).toBeFocused();
-  for (const [i, w] of ['Root', 'Left', 'Right'].entries()) {
-    if (i) await line.press('Enter');
-    await line.pressSequentially(w);
-  }
+  await line.pressSequentially('Root');
+  await enterNext(page, 'Left');
+  await enterNext(page, 'Right');
   await page.locator('.dg-hint').tap();
   await expect(page.locator('to-text.dg-words')).toBeHidden();
   await page.locator('.dg-pic g.dg-thing[aria-label="Left"]').tap();
