@@ -1242,6 +1242,9 @@ export class ToText extends LitElement {
       r.setEnd(ep[0], ep[1]);
       const rect = r.getBoundingClientRect();
       if (rect.height || rect.width) return rect;
+      // An empty line has no words to be round: the line itself.
+      const line = sp[0] instanceof Element ? sp[0] : sp[0].parentElement;
+      if (line) return line.getBoundingClientRect();
     }
     return this.tx.getBoundingClientRect();
   }
