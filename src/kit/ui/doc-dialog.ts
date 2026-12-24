@@ -14,6 +14,7 @@
  */
 import { LitElement, html, nothing } from 'lit';
 import { COL_NAMES, IMAGE_LANG, MAX_COLS, ROWS, parse, write, type Block, type TableBlock } from '../../doc/index.ts';
+import { coarse } from '../core/commands.ts';
 import { lookup, type AppDef, type Editor } from '../core/app.ts';
 import { icon, UI } from '../draw/icons.ts';
 import { LOCKED_LANG, setOpened } from '../share/locked.ts';
@@ -83,8 +84,10 @@ export class ToDocDialog extends LitElement {
     ed.addEventListener('docchange', this.onChange);
     this.querySelector('.to-doc-dialog-body')!.replaceChildren(ed);
     this.dialog.showModal();
-    // The focus on the document, not on the first field the dialog finds (Rows, or a box that would bring up a phone's keyboard).
+    // The focus on the document, not on the first field the dialog finds (Rows): where a person starts in it, or, where
+    // that would bring up a phone's keyboard, on the whole of it.
     this.querySelector<HTMLElement>('.to-doc-dialog-body')!.focus({ preventScroll: true });
+    if (!coarse()) void (ed as Editor & { updateComplete?: Promise<unknown> }).updateComplete?.then(() => ed.isConnected && ed.focusFirst?.());
     return new Promise((done) => (this.done = done));
   }
   /** Done: the document as it now is (a table at least the size asked for: the sheet keeps no blank rows at its end). */

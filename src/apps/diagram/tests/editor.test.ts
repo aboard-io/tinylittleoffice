@@ -978,6 +978,27 @@ test('a letter typed on the ghost makes it real, and its words take the letter (
   expect(last()).toContain('    - Flo\n    - Gus\n');
 });
 
+test('a new thing put in under the one before it with Tab is still a new thing: Enter offers the next beside it', async () => {
+  const { el, last } = await editor(ORG);
+  tapNow(thing(el, 'Eve Marsh'));
+  await settle(el);
+  action(el, 'Add below').click();
+  await settle(el);
+  await type(el, 'Flo');
+  input(line(el), 'insertParagraph');
+  await settle(el);
+  await userEvent.keyboard('Gus');
+  await settle(el);
+  await userEvent.keyboard('{Tab}');
+  await settle(el);
+  await userEvent.keyboard('{Enter}');
+  await settle(el);
+  expect(document.activeElement).toBe(el.querySelector('.dg-pic g.dg-thing.ghost'));
+  await userEvent.keyboard('Hal');
+  await settle(el);
+  expect(last()).toContain('    - Flo\n      - Gus\n      - Hal\n');
+});
+
 test('Enter and the Add items open the next thing focused, its words offered and chosen; a table is offered by name, chosen whole so typing replaces it', async () => {
   const { el, last } = await editor(ORG);
   // After a new thing, Enter offers the next as a ghost with the focus; Enter on it makes it real, focused, its words chosen.

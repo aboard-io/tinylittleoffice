@@ -1155,10 +1155,13 @@ export class ToSheetEditor extends DocElement<SheetView> {
     this.setCell(h.r, h.c, this.val(h.r, h.c) ? '' : 'x');
     return true;
   }
-  /** Escape in a cell: what was there put back. A rich cell's editor steps out first and says `text-escape` when it is done. */
+  /**
+   * Escape in a cell: what was there put back; with nothing to put back the key goes on (to a dialog the sheet is in,
+   * which closes). A rich cell's editor steps out first and says `text-escape` when it is done.
+   */
   cancelHere(): boolean {
     const h = this.here;
-    if (!h || h.at?.rich) return false;
+    if (!h || h.at?.rich || (!this.typingIn(h.r, h.c) && (!this.entered || this.entered.raw === this.raw(h.r, h.c)))) return false;
     this.cancelEdit(h.r, h.c);
     return true;
   }

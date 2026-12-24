@@ -272,14 +272,14 @@ export function insertBlocks(blocks: Block[], sel: Sel, put: Block[]): Edit {
   return { ops: [{ op: 'splice', at: a.block, n: b.block - a.block + 1, blocks: out }], sel: caret(at, runLength(tail.runs) - runLength(right)) };
 }
 
-/** A block of another kind in place of a list item that has no words: a level out, or a paragraph. */
-const unlist = (b: Extract<Block, { k: 'li' }>): Block => (b.depth > 0 ? { ...b, depth: b.depth - 1 } : { k: 'p', runs: b.runs, ...(b.a ? { a: b.a } : {}) });
+/** A block of another kind in place of a list item or a quote that has no words: a level out, or a paragraph. */
+const unlist = (b: Extract<Block, { k: 'li' | 'quote' }>): Block => (b.k === 'li' && b.depth > 0 ? { ...b, depth: b.depth - 1 } : { k: 'p', runs: b.runs, ...(b.a ? { a: b.a } : {}) });
 
-/** Enter: the block split at the caret (a selection goes first). An empty list item comes out of its list instead; at the start of a block's words a paragraph opens above it. */
+/** Enter: the block split at the caret (a selection goes first). An empty list item comes out of its list, and an empty quote out of the quote, instead; at the start of a block's words a paragraph opens above it. */
 export function splitAt(blocks: Block[], sel: Sel): Edit {
   const [a, b] = ordered(sel);
   const cur = collapsed(sel) ? text(blocks[a.block]) : baseOf(blocks, a, b);
-  if (collapsed(sel) && cur.k === 'li' && !cur.runs.length) return { ops: [{ op: 'splice', at: a.block, n: 1, blocks: [unlist(cur)] }], sel };
+  if (collapsed(sel) && (cur.k === 'li' || cur.k === 'quote') && !cur.runs.length) return { ops: [{ op: 'splice', at: a.block, n: 1, blocks: [unlist(cur)] }], sel };
   // At the start of words that are not an item, an empty paragraph goes in above and the block stays as it is: a heading pushed down stays a heading, and nothing empty is left styled as one.
   if (collapsed(sel) && a.offset === 0 && cur.k !== 'li' && cur.runs.length) return { ops: [{ op: 'splice', at: a.block, n: 0, blocks: [{ k: 'p', runs: [] }] }], sel: caret(a.block + 1, 0) };
   const end = blocks[b.block];

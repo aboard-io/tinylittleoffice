@@ -321,14 +321,24 @@ export function compareCells(x: string, y: string): number {
 /** The order of words compareCells keeps, made once (`localeCompare` with options makes one a call: a sort of thousands of rows waited on it). */
 let words: Intl.Collator | null = null;
 
+/** A formula's references to cells of row `from`, its own, once that row is row `to`: a cell, and a range within the row. */
+const ownRow = (raw: string, from: number, to: number): string =>
+  !raw.startsWith('=') || from === to
+    ? raw
+    : raw.replace(/"[^"]*"|\b([A-Za-z])(\d{1,4})(?::([A-Za-z])(\d{1,4}))?\b/g, (whole, a?: string, r0?: string, b?: string, r1?: string) =>
+        !a || +r0! - 1 !== from || (b && r1 !== r0) ? whole : `${a}${to + 1}${b ? `:${b}${to + 1}` : ''}`,
+      );
+
 /**
  * The rows in order of column `c`, numbers before words, blanks last, as
  * the cells to write from the top. (The names above the columns are not a
- * row.) Formulas move with their rows as they are.
+ * row.) A formula goes by what it comes to, where `values` says it, and one
+ * that reads cells of its own row reads them there still; what it names in
+ * other rows, a sum's range above all, stays as it is.
  */
-export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, descending = false): Cells {
+export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, descending = false, values?: unknown[][]): Cells {
   const used = usedSize(t).rows;
-  const key = (row: string[]) => row[c] ?? '';
+  const key = (row: string[], i: number) => (values && row[c]?.startsWith('=') ? String(values[i]?.[c] ?? '') : (row[c] ?? ''));
   const sorted =
     used < 2
       ? t.rows.slice(0, used)
@@ -336,13 +346,13 @@ export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, des
           .slice(0, used)
           .map((row, i) => ({ row, i }))
           .sort((a, b) => {
-            const x = key(a.row),
-              y = key(b.row);
+            const x = key(a.row, a.i),
+              y = key(b.row, b.i);
             if (x === '' || y === '') return x === '' ? (y === '' ? a.i - b.i : 1) : -1;
             const d = compareCells(x, y);
             return (descending && x !== '' && y !== '' ? -d : d) || a.i - b.i;
           })
-          .map(({ row }) => row);
+          .map(({ row, i }, to) => row.map((v) => ownRow(v, i, to)));
   return { r: 0, c: 0, values: sorted };
 }
 

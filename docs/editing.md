@@ -51,7 +51,7 @@ Rules:
 
 ## 2. Words (`<to-text>`, everywhere words are typed)
 
-- Enter splits the block (a new paragraph/item); Shift+Enter is a line break inside a paragraph, an item or a quote (in `doc` and `lines` alike; a heading splits); in a one-line box (`shape=line`) Enter is "done" (the host decides: an outline makes the next item) and Shift+Enter says so in the event's detail.
+- Enter splits the block (a new paragraph/item); on an empty item or an empty quote it comes out of the list or the quote instead; Shift+Enter is a line break inside a paragraph, an item or a quote (in `doc` and `lines` alike; a heading splits); in a one-line box (`shape=line`) Enter is "done" (the host decides: an outline makes the next item) and Shift+Enter says so in the event's detail.
 - Enter at the very start of a block's words opens an empty paragraph above it and leaves the block as it was (a heading pushed down stays a heading).
 - Backspace at the start of a block joins it to the one before (the block before keeps its kind; when either of the two is empty, the empty one simply goes, so words pulled up into an empty line keep their heading, as in Docs); on an item in a document (the Word Processor, the Presentation Builder) it first makes the item a paragraph (unlists), then joins, as Docs does; an empty item with children is removed and its children come out a level; at the very start of a one-line box the host decides (an outliner joins: §3).
 - Delete at the end joins the next block in, by the same rule; in a one-line box the host decides.

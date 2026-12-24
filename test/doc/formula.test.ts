@@ -186,6 +186,17 @@ test('named cells: a name column names the cell to its right, and a formula may 
   expect([...evaluateTable(t).named.entries()][0]).toStrictEqual(['VISITORS', [0, 4]]);
 });
 
+test('SUMIF with no range to add up adds up the cells it tests', () => {
+  const v = values(
+    grid([
+      ['5', '=SUMIF(A1:A3, ">6")'],
+      ['7', '=SUMIF(A1:A3, 5, 9)'],
+      ['10', ''],
+    ]),
+  );
+  expect([v[0][1], v[1][1]]).toStrictEqual([17, '#VALUE']);
+});
+
 test('SUMIF and COUNTIF: by words, by a cell, by a comparison; only the cells that match are worked out', () => {
   const v = values(
     grid([

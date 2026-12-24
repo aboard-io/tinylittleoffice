@@ -8,6 +8,7 @@
 import {
   apply,
   applyAll,
+  atEnd,
   evaluateTable,
   hasClass,
   isText,
@@ -104,10 +105,11 @@ export function setCellAt(doc: Doc, at: number, r: number, c: number, raw: strin
   if ((t.rows[r]?.[c] ?? '') === raw) return [];
   if (raw === '' && r >= t.rows.length) return [];
   const ops = putCells(doc, at, r, c, [[raw]]);
-  const after = tableAt(applyAll(doc, ops), at)!;
-  let n = after.rows.length;
-  while (n > 0 && after.rows[n - 1].every((v) => v === '')) n--;
-  if (n < after.rows.length) ops.push({ op: 'rows', at, r: n, n: after.rows.length - n });
+  const after = applyAll(doc, ops);
+  const { rows } = tableAt(after, at)!;
+  let n = rows.length;
+  while (n > 0 && rows[n - 1].every((v) => v === '')) n--;
+  if (n < rows.length) ops.push(...atEnd(after, { op: 'rows', at, r: n, n: rows.length - n }));
   return ops;
 }
 

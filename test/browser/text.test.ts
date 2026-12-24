@@ -859,6 +859,17 @@ test("Mod+A in lines: the first press is the browser's, with the box already who
   expect(all).toBe(1);
 });
 
+test('the link box asked for on an empty line comes at that line, not under the whole document', async () => {
+  const h = await mount('one\n\ntwo\n\nthree\n\nfour\n\nfive\n\nsix\n\nseven\n', 'doc', caret(0, 3));
+  await key(h, 'Enter');
+  const p = h.el.tx.children[1];
+  expect(p.textContent).toBe('');
+  h.el.exec('link');
+  await until(() => !!document.querySelector('.to-link-pop:popover-open'));
+  const box = document.querySelector('.to-link-pop:popover-open')!.getBoundingClientRect();
+  expect(Math.abs(box.top - p.getBoundingClientRect().bottom)).toBeLessThan(30);
+});
+
 test('Escape steps out one step per press: the link box closes (and the key stops), then a range collapses to its focus, then the host hears text-escape', async () => {
   const h = await mount('see [this](https://x.y) words\n', 'doc', caret(0, 0));
   // The caret put in the link by the DOM (a tap): the link bubble comes.

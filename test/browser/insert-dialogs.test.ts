@@ -184,3 +184,11 @@ test('resizeTable keeps what fits and cuts what does not', () => {
     ['', '', ''],
   ]);
 });
+
+test('<to-doc-dialog>: with a mouse, what is typed goes into the document at once: a table’s first cell', async () => {
+  const got = editTable(newTable());
+  await until(() => document.activeElement?.getAttribute('aria-label') === 'A1');
+  // Nothing typed, there is nothing for the cell to put back: Escape closes the dialog.
+  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  expect(await got).toBeNull();
+});
