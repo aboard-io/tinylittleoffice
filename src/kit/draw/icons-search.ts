@@ -1,9 +1,8 @@
 /**
- * Search and suggestion over the icon library, with no DOM and no Lucide (it runs under node). Each
- * starter icon (kit/draw/icons.ts LIBRARY) carries a few keywords; a slide's own words are matched against them
- * to suggest icons, and the picker's search box does the same with what is typed. The rest of Lucide joins
- * through addIconNames once the picker (icons-picker.ts, imported lazily) has it: searched by name and tag, grouped by
- * Lucide's categories.
+ * Searches the icon library and suggests icons. Each starter icon (kit/draw/icons.ts LIBRARY) has a few keywords,
+ * which are matched against a slide's words to suggest icons, or against what is typed in the picker. The rest of
+ * Lucide is added by addIconNames when the picker (icons-picker.ts) has loaded it, and is searched by name and tag
+ * and grouped by Lucide's categories. No DOM and no Lucide import, so it runs under node.
  */
 export const KEYWORDS: Record<string, string> = {
   rocket: 'launch ship startup space fast growth release liftoff kickoff',
@@ -100,14 +99,14 @@ export const KEYWORDS: Record<string, string> = {
 
 const words = (text: string): string[] => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
 
-/** Crude stemmer: enough to make "launching", "launched" and "launches" meet "launch". */
+/** A simple stemmer: "launching", "launched" and "launches" all give "launch". */
 export function stem(word: string): string {
   let w = word;
   if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
   for (const suffix of ['ing', 'ed']) {
     if (w.length > suffix.length + 2 && w.endsWith(suffix)) {
       w = w.slice(0, -suffix.length);
-      // "shipping" -> "shipp" -> "ship", but leave "sell", "miss" alone.
+      // "shipping" -> "shipp" -> "ship", but "sell" and "miss" are unchanged.
       if (/([^aeiouls])\1$/.test(w)) w = w.slice(0, -1);
       return w;
     }
@@ -121,25 +120,25 @@ interface Entry {
   name: string;
   nameWords: string[];
   keywords: string[];
-  /** Lucide's categories for it: how the library is grouped. */
+  /** Lucide's categories for the icon, by which the picker groups them. */
   cats: string[];
 }
 
 const ENTRIES: Entry[] = Object.entries(KEYWORDS).map(([name, kw]) => ({ name, nameWords: words(name), keywords: words(kw), cats: [] }));
 const CURATED = ENTRIES.length;
 
-/** The categories the library is sorted into: id → name. */
+/** The categories' names, by id. */
 let CATS: Record<string, string> = {};
 
-/** The rest of the library, once it has loaded: every icon by name, with its tags (searched like keywords) and categories (how the picker groups them). */
+/** Adds the rest of the library once it has loaded: each icon's name, its tags (searched like keywords) and its categories. */
 export function addIconNames(names: string[], meta?: Record<string, [string[], string[]]>, cats?: Record<string, string>) {
   if (cats) CATS = cats;
   for (const name of names) ENTRIES.push({ name, nameWords: words(name), keywords: words((meta?.[name]?.[0] ?? []).join(' ')), cats: meta?.[name]?.[1] ?? [] });
-  // The starter set learns its categories too.
+  // Give the starter icons their categories too.
   if (meta) for (const e of ENTRIES.slice(0, CURATED)) e.cats = meta[e.name]?.[1] ?? e.cats;
 }
 
-/** The library's categories, with how many icons each holds; only those with any, by name. */
+/** The categories that have icons, by name, with how many each has. */
 export function iconCategories(): { id: string; name: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const e of ENTRIES) for (const c of e.cats) counts.set(c, (counts.get(c) ?? 0) + 1);
@@ -152,10 +151,10 @@ export function iconCategories(): { id: string; name: string; count: number }[] 
 /** The icons in one category, the starter set's first. */
 export const iconsIn = (category: string): string[] => ENTRIES.filter((e) => e.cats.includes(category)).map((e) => e.name);
 
-/** How many icons can be searched right now. */
+/** How many icons can be searched now. */
 export const iconCount = () => ENTRIES.length;
 
-/** stem -> [icon name, weight] for every starter icon that answers to it. */
+/** stem -> [icon name, weight], for the starter icons. */
 const INDEX = new Map<string, [string, number][]>();
 for (const e of ENTRIES.slice(0, CURATED)) {
   const add = (w: string, weight: number) => {
@@ -167,7 +166,7 @@ for (const e of ENTRIES.slice(0, CURATED)) {
   for (const w of e.keywords) add(w, 1);
 }
 
-/** Icons that suit some words, best first: the headline's count three times as much as the rest's. [] when nothing rings a bell. */
+/** Icons that suit some words, best first. The title's words count three times as much as the others. [] when nothing matches. */
 export function suggestIcons(title: string, bullets: string[] = [], limit = 5): string[] {
   const score = new Map<string, number>();
   const feed = (text: string, weight: number) => {
@@ -182,7 +181,7 @@ export function suggestIcons(title: string, bullets: string[] = [], limit = 5): 
     .map(([name]) => name);
 }
 
-/** Icons matching what was typed, best first: every word must begin a word of the icon's name or one of its keywords. Nothing typed gives the starter set. */
+/** Icons that match a query, best first. Each word typed must begin a word of the icon's name or one of its keywords. An empty query gives the starter set. */
 export function searchIcons(query: string, limit = 180): string[] {
   const q = words(query);
   if (!q.length) return ENTRIES.slice(0, CURATED).map((e) => e.name);
@@ -203,12 +202,17 @@ export function searchIcons(query: string, limit = 180): string[] {
 }
 
 /**
- * Best first, for a completion (":ca" typed in words, kit/ui/complete.ts): a name that is what was typed, then a name
- * with a word that is, then a name that starts with it, then a name with a word that does, then a tag that does;
- * ties by the shorter name, then by name. Typed hyphens part words ("thumbs-up"). With `alias`, a keyword that is
- * what was typed counts as a word of the name: an emoji's CLDR name is a description ("automobile") and its
- * keywords are what people call it (":car:"), where an icon's name is already short and its tags are loose.
- * The matches come back as their indexes.
+ * Ranks matches for a completion (":ca" typed in words, kit/ui/complete.ts) and returns their indexes, best first:
+ *
+ * 1. a name equal to the query
+ * 2. a name with a word equal to it
+ * 3. a name that starts with it
+ * 4. a name with a word that starts with it
+ * 5. a tag that starts with it
+ *
+ * Ties go to the shorter name, then alphabetically. Hyphens in the query separate words ("thumbs-up"). With `alias`,
+ * a keyword equal to the query counts as a word of the name. Emoji need this, because a CLDR name is a description
+ * ("automobile") and the keywords are what people type (":car:").
  */
 export function rankMatches(query: string, entries: readonly { nameWords: string[]; keywords: string[] }[], limit: number, alias = false): number[] {
   const q = query
@@ -241,5 +245,5 @@ export function rankMatches(query: string, entries: readonly { nameWords: string
     .map(([i]) => i);
 }
 
-/** Icons for a completion, best first (rankMatches): the starter set until the rest of Lucide has joined. */
+/** Icons for a completion, best first (rankMatches). Only the starter set until the rest of Lucide has loaded. */
 export const completeIcons = (query: string, limit = 8): string[] => rankMatches(query, ENTRIES, limit).map((i) => ENTRIES[i].name);

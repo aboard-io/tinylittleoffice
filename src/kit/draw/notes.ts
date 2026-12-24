@@ -1,16 +1,15 @@
 /**
- * <to-notes>: a document's footnotes drawn where they are listed (the end of a page, a slide's foot, under an
- * outline), each note's words typed where they are drawn (docs/editing.md §2): a <to-text shape=line> over the
- * note's runs, rich as a note is (its marks and links: no blocks, no note inside a note). The host gives the
- * notes' words in the order of their marks (`notes`, as the document holds them) and answers what it hears:
+ * <to-notes>: the list of a document's footnotes (at the end of a page, at the foot of a slide, under an outline),
+ * each edited in place. A note is a <to-text shape=line> over its runs, with marks and links but no blocks and no
+ * nested notes. The host sets `notes`, the notes' words in the order of their marks, and handles these events:
  *
- *   note-change  {nth, fn}    the note's words now (inline Markdown): the host writes them on its mark, one `text` op.
- *   note-back    {nth}        Enter or Escape in the note, or its ↩ (`backs`): back to the words, after the mark.
- *   note-remove  {nth, back}  a note emptied and left, or Backspace at the start of an empty one: its mark goes;
- *                             `back`, the caret goes where the mark was.
+ *   note-change  {nth, fn}    the note's words now (inline Markdown), for the host to write with one `text` op
+ *   note-back    {nth}        Enter or Escape in the note, or its ↩ (`backs`): return to the text after the mark
+ *   note-remove  {nth, back}  an empty note was left, or Backspace pressed at its start: remove its mark.
+ *                             With `back`, put the caret where the mark was.
  *
- * focusNote(nth) puts the caret at the end of a note's words and brings it into view (a mark tapped, a new
- * footnote). noteMarks() and noteIndex() are how a host finds a note's mark among its blocks.
+ * focusNote(nth) puts the caret at the end of a note and scrolls to it. A host finds a note's mark among its blocks
+ * with noteMarks() and noteIndex().
  */
 import { LitElement, html, nothing } from 'lit';
 import { applyAll, isAtomic, noteRuns, writeInline, type Block, type Run } from '../../doc/index.ts';
@@ -20,14 +19,14 @@ import type { TextOps, ToText } from '../text/text.ts';
 import '../text/text.ts';
 import { reveal } from '../ui/scroll.ts';
 
-/** A footnote's mark among blocks: its block, its offset there (one character), and its words. */
+/** A footnote's mark: its block, its offset there (it is one character), and the note's words. */
 export interface NoteMark {
   block: number;
   offset: number;
   fn: string;
 }
 
-/** Every footnote mark in the blocks, in order. */
+/** The footnote marks in the blocks, in order. */
 export function noteMarks(blocks: readonly Block[]): NoteMark[] {
   const out: NoteMark[] = [];
   blocks.forEach((b, block) => {
@@ -40,23 +39,23 @@ export function noteMarks(blocks: readonly Block[]): NoteMark[] {
   });
   return out;
 }
-/** Which note mark `nth` of block `block` is, among all the marks of the blocks. */
+/** The index, among all the marks, of mark `nth` of block `block`. */
 export const noteIndex = (marks: readonly NoteMark[], block: number, nth: number): number => marks.filter((m) => m.block < block).length + nth;
 
 /** A note's words as the one paragraph its editor holds. */
 const noteBlock = (fn: string): Block => ({ k: 'p', runs: noteRuns(fn) });
-/** A note's paragraph as the document holds it: inline Markdown on one line. */
+/** A note's paragraph as the document stores it: inline Markdown on one line. */
 const fnOf = (b: Block): string => ('runs' in b ? writeInline(b.runs).replace(/\n/g, ' ') : '');
 
 export class ToNotes extends LitElement {
   static properties = { notes: { attribute: false }, backs: { type: Boolean } };
   /** Each note's words, in the order of their marks. */
   declare notes: string[];
-  /** A ↩ beside each note, back to its mark (the Word Processor's endnotes). */
+  /** Shows a ↩ beside each note that returns to its mark (the Word Processor's endnotes). */
   declare backs: boolean;
-  /** Each note's paragraph and the words it was last written as: kept while the document says the same, so the editor keeps its element and its caret. */
+  /** Each note's paragraph and the words it was last written as. It is reused while the words are the same, so that the editor keeps its element and caret. */
   private held: { fn: string; blocks: Block[] }[] = [];
-  /** The note whose leaving is already answered (Escape, Enter, Backspace): its focusout says nothing more. */
+  /** The note that Escape, Enter or Backspace has just left, so that its focusout does nothing more. */
   private settled = -1;
 
   constructor() {
@@ -71,7 +70,7 @@ export class ToNotes extends LitElement {
   field(nth: number): ToText | null {
     return this.querySelectorAll<ToText>('to-text.to-note-words')[nth] ?? null;
   }
-  /** The caret at the end of note `nth`'s words, the note in view. */
+  /** Puts the caret at the end of note `nth` and scrolls to it. */
   async focusNote(nth: number) {
     await this.updateComplete;
     const f = this.field(nth);
@@ -98,7 +97,7 @@ export class ToNotes extends LitElement {
     this.requestUpdate();
     this.say('note-change', { nth, fn });
   }
-  /** The note left with nothing in it: its mark goes too. */
+  /** An empty note was left: its mark is removed too. */
   private leave(nth: number, back: boolean): boolean {
     if (this.held[nth]?.fn.trim()) return false;
     this.settled = nth;

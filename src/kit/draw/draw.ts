@@ -1,6 +1,6 @@
 /**
- * Drawing a document's pages, with no DOM: what a definition's view() builds on, what the build and the
- * tests read under node. The colours and the font are the ones every page is drawn with; a page is SVG.
+ * Helpers for drawing a document's pages as SVG, used by each app's view(): the shared colors and fonts, text
+ * measuring and wrapping, and chart patterns. No DOM, because the build and the tests run it under node.
  */
 import type { Page } from '../core/app.ts';
 
@@ -15,12 +15,15 @@ export const xml = (s: string) =>
 export const PAPER = '#ffffff';
 export const INK = '#18181b';
 export const MUTED = '#52525b';
-/** The pages' type: IBM Plex Sans, the site's own (src/styles/fonts.css), with the system's behind it where a page is read without the site (an exported SVG or web page). */
+/**
+ * The pages' font: IBM Plex Sans, the site's own (src/styles/fonts.css). The system's fonts follow it for a page read
+ * outside the site (an exported SVG or web page).
+ */
 export const FONT = "'IBM Plex Sans', 'IBM Plex Sans Arabic', 'IBM Plex Sans Hebrew', 'IBM Plex Sans Devanagari', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-/** Code's type: IBM Plex Mono, the site's (tokens.css --to-font-mono), the system's monospace behind it. */
+/** The font for code: IBM Plex Mono (tokens.css --to-font-mono), then the system's monospace font. */
 export const MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace";
 
-/** A page as a complete SVG document: a picture named by its alt, unless `attrs` gives it a role and name of its own. */
+/** A page as a complete SVG document. It is an image named by its alt, unless `attrs` gives it another role and name. */
 export function pageSvg(p: Page, attrs = ''): string {
   const alt = p.alt ? xml(p.alt) : '';
   const a = alt && !/(^|\s)role=/.test(attrs) ? `${attrs ? attrs + ' ' : ''}role="img" aria-label="${alt}"` : attrs;
@@ -28,14 +31,13 @@ export function pageSvg(p: Page, attrs = ''): string {
 }
 
 /**
- * Every preview is the one box, 4:3, whatever the page's shape (Paul, 2026-10-10: "All previews of docs and templates
- * should be the same size. Cropping is fine. The grid is all over the place."): the page is scaled to cover the box
- * and cropped, kept to the top and the middle, so a portrait page shows its head and a wide slide loses its edges.
- * The box's size is the stylesheet's (.to-thumb, to-preview); these attributes make the drawing fill it.
+ * SVG attributes for a preview. Previews are all the same 4:3 box, whatever the page's shape, so that they line up in
+ * a grid. The page is scaled to cover the box and cropped from the top center, so a portrait page shows its head and
+ * a wide slide loses its sides. The stylesheet sets the box's size (.to-thumb, to-preview).
  */
 export const CROPPED = 'preserveAspectRatio="xMidYMin slice"';
 
-/** Several pages as one tall one. */
+/** Several pages as one tall page. */
 export function stack(pages: Page[], gap = 16): Page {
   if (pages.length === 1) return pages[0];
   const w = Math.max(...pages.map((p) => p.w));
@@ -49,8 +51,8 @@ export function stack(pages: Page[], gap = 16): Page {
 }
 
 /**
- * Words as a file name safe on every filesystem: letters and digits of any script, lowercased, joined by
- * hyphens; Latin letters lose their accents; nothing else, and never long.
+ * Words as a file name that is safe on any filesystem: lowercase letters and digits of any script joined by hyphens,
+ * with accents removed from Latin letters, and cut to a short length.
  */
 export function slug(s: string): string {
   return s
@@ -69,7 +71,7 @@ export const utf8 = (s: string) => new TextEncoder().encode(s);
 
 /* ---------- lines, shades and words on a page ---------- */
 
-/** The lightest grey for words: 4.9:1 on white, which is enough to read. */
+/** The lightest gray for words: 4.9:1 on white. */
 export const FAINT = '#6b7280';
 export const LINE = '#d4d4d8';
 export const SHADE = '#f4f4f5';
@@ -80,15 +82,13 @@ export const rect = (x: number, y: number, w: number, h: number, fill: string, e
   `<rect x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" fill="${fill}"${extra ? ' ' + extra : ''}/>`;
 
 /**
- * A character's width as a share of the type's size, by script, plain (400) and bold (600): measured in IBM Plex, the
- * site's type, for Latin, Cyrillic, Arabic and Devanagari, and in the Noto of each script the device draws (Bengali, Korean,
- * Chinese, Japanese) (test/browser/metrics.test.ts holds the sums within a tenth). A vowel sign, a virama or a harakah sits on its letter
- * and adds nothing; anything else, emoji included, is counted as before, by its UTF-16 length at the Latin width.
- * Urdu is measured with Arabic's widths, in Nastaliq as in Naskh: Nastaliq is taller, not wider. Its letters stack on
- * the diagonal, so a word comes out a little narrower than in Noto Sans Arabic (0.95 plain, 0.9 bold over every string
- * of src/i18n/ur.ftl on the box), not the 1.15 times wider once supposed; metrics.test.ts holds ur.ftl's words within a
- * tenth in Nastaliq. Hebrew and Yiddish need no row: Plex Sans Hebrew sets their letters at the Latin width, within the
- * same tenth (metrics.test.ts), and their points are marks.
+ * The width of a character as a share of the font size, plain (400) and bold (600), by script. Measured in IBM Plex
+ * for Latin, Cyrillic, Arabic and Devanagari, and in Noto for Bengali, Korean, Chinese and Japanese.
+ * test/browser/metrics.test.ts checks that estimates are within a tenth. Vowel signs, viramas and harakat add no
+ * width. Any other character, emoji included, counts its UTF-16 length at the Latin width.
+ *
+ * Urdu uses Arabic's widths, in Nastaliq too: Nastaliq is taller, not wider. Hebrew and Yiddish need no row, because
+ * Plex Sans Hebrew's letters have the Latin width and their points are marks.
  */
 const SCRIPTS: [RegExp, number, number][] = [
   [/[\p{M}\p{Cf}]/u, 0, 0],
@@ -100,7 +100,7 @@ const SCRIPTS: [RegExp, number, number][] = [
   [/\p{Script=Bengali}/u, 0.72, 0.75],
 ];
 
-/** Width of text in px, estimated: a page is drawn the same under node and in a browser. */
+/** The estimated width of text in px. It is estimated so that a page is drawn the same under node and in a browser. */
 export const textWidth = (text: string, px: number, bold = false) => {
   const latin = bold ? 0.48 : 0.47;
   if (!/[\u0400-\uffff]/.test(text)) return text.length * px * latin;
@@ -112,12 +112,12 @@ export const textWidth = (text: string, px: number, bold = false) => {
   return em * px;
 };
 
-/** Width of code in px: every character of a monospace face is as wide, 0.6em in Plex Mono. */
+/** The width of code in px: each character is 0.6em wide in Plex Mono. */
 export const monoWidth = (text: string, px: number) => [...text].length * px * 0.6;
 
-/** How many characters from the start of a text fit a width: at least one, and never half of an emoji. */
+/** How many characters from the start of a text fit a width: at least one, without splitting an emoji. */
 function fitting(text: string, max: number, px: number, bold: boolean): number {
-  // No character is under a tenth of its size wide, so a long text is not measured past what could fit.
+  // Few characters are narrower than a tenth of the font size, so only this much of a long text is measured.
   let [lo, hi] = [1, Math.min(text.length, Math.max(1, Math.ceil(max / (px * 0.1))))];
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
@@ -127,16 +127,15 @@ function fitting(text: string, max: number, px: number, bold: boolean): number {
   return /[\ud800-\udbff]/.test(text[lo - 1]) && /[\udc00-\udfff]/.test(text[lo] ?? '') ? (lo > 1 ? lo - 1 : 2) : lo;
 }
 
-/** Cut text to fit a width, with an ellipsis. */
+/** Cuts text to fit a width, with an ellipsis. */
 export function clip(text: string, max: number, px: number, bold = false): string {
   if (textWidth(text, px, bold) <= max) return text;
   return text.slice(0, fitting(text, max - textWidth('…', px, bold), px, bold)).trimEnd() + '…';
 }
 
 /**
- * Words wrapped to a width: the lines, broken between words; a word too long for a line (a web address,
- * say) is broken after a "/", ".", "-", "?", "&", "=" or "_" near the end of a piece, else where the line
- * runs out.
+ * Wraps text to a width, breaking between words. A word too long for a line, such as a web address, is broken after a
+ * "/", ".", "-", "?", "&", "=" or "_" near the end of the line, or else where the line ends.
  */
 export function wrapText(content: string, max: number, px: number, bold = false): string[] {
   const out: string[] = [];
@@ -157,7 +156,7 @@ function breakWord(word: string, max: number, px: number, bold: boolean): string
   let rest = word;
   while (rest) {
     const n = fitting(rest, max, px, bold);
-    // (All of it, or all but the space that ends a word.)
+    // All of it fits, or all but the space that ends a word.
     if (n >= rest.trimEnd().length) break;
     const soft = Math.max(...['/', '.', '-', '?', '&', '=', '_'].map((c) => rest.lastIndexOf(c, n - 1)));
     const at = soft >= Math.ceil(n * 0.66) ? soft + 1 : n;
@@ -184,14 +183,14 @@ export function text(x: number, y: number, content: string, style: TextStyle = {
 /* ---------- the palette ---------- */
 
 /**
- * Colours in the order a series takes them: each a clear step from the last, whatever your eyes. Blue,
- * orange, green, purple and red are the Okabe–Ito colours, with lightness as well as hue between them.
+ * Colors in the order that series take them. Each is distinct from the one before, also with color blindness: blue,
+ * orange, green, purple and red are the Okabe–Ito colors, which differ in lightness as well as hue.
  */
 export const SERIES = ['#0072b2', '#d55e00', '#009e73', '#a05ca8', '#56b4e9', '#e8b400', '#b3261e', '#18181b'];
 
 /**
- * Something besides colour, for charts: a pattern to lay over each series after the first, so bars and
- * slices can be told apart in black and white. The patterns, as SVG defs, and the fill that uses one.
+ * SVG defs of the patterns laid over each series after the first, so that bars and slices can be told apart in black
+ * and white. patternFill names the one to use.
  */
 export function patternDefs(id = 'p'): string {
   const marks = ['', 'M0 0L6 6M-1 5L1 7M5 -1L7 1', 'M3 0V6', 'M0 3H6', 'M0 6L6 0M-1 1L1 -1M5 7L7 5', 'M3 3m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0', 'M0 0L6 6M0 6L6 0', 'M0 3H6M3 0V6'];

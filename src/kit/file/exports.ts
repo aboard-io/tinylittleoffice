@@ -1,16 +1,11 @@
 /**
- * Every document as a file, by one mechanism: a format is one object (app.ts Export) that says what it is (its
- * extension, type and words), whether the browser shows it, whether it is drawn still, and how it builds its bytes
- * from the document alone. formatsOf(def) is the one list: the kit's six (KIT_FORMATS: the pages as a PDF, a picture
- * and a web page through pdfOf, picture and htmlOf, the web page its text layer first; Markdown; the text; the
- * kernel's document as JSON) less any the app makes its own way, then the app's own. The Download table, the
- * ".<ext>" route, exportAs and the share sheet read that list and nothing else, so nothing here asks which extension
- * it holds. (It replaced special cases in exportAs beside placeholder builders that
- * returned empty bytes, with a second place deciding what the browser shows and a third what gets a link.)
+ * Exports a document as a file. A format is one object (app.ts Export): its extension, type and label, whether the
+ * browser can show it, and how it builds its bytes from the document. formatsOf(def) is the one list of formats: the
+ * kit's own (KIT_FORMATS), without those the app makes itself, then the app's. The Download table, the ".<ext>"
+ * route, exportAs and the share sheet all use that list, and no code here tests for a particular extension.
  *
- * Print is not a format: the browser's dialog, through a hidden srcdoc frame with @page at the page's size, which
- * saves a PDF too. A file is handed over by showSaveFilePicker where there is one, the share sheet on a phone, and
- * <a download> everywhere else.
+ * Print is not a format. It uses the browser's dialog, which can also save a PDF, through a hidden srcdoc frame with
+ * @page at the page's size.
  */
 import type { AppDef, Doc, Export, ExportContext, Page } from '../core/app.ts';
 import { INK, MUTED, FONT, pageSvg, stack, fileName, slug, xml } from '../draw/draw.ts';
@@ -40,9 +35,9 @@ const phone = () => /iPhone|iPad|Android/i.test(navigator.userAgent);
 type Picker = (o: { suggestedName: string; types: { accept: Record<string, string[]> }[] }) => Promise<{ createWritable(): Promise<{ write(d: Blob): Promise<void>; close(): Promise<void> }> }>;
 
 /**
- * Hand a file to the person: the browser's own "save as" where it has one (the File System Access API),
- * the share sheet on a phone (which has Save to Files) unless `share` is false (the Download menu has a Share of
- * its own beside it), and a download everywhere else or when refused.
+ * Gives a file to the person: with the browser's "save as" where it has one (the File System Access API), with the
+ * share sheet on a phone (it has Save to Files), and as a download otherwise or when those are refused. `share` false
+ * skips the share sheet, because the Download menu has its own Share.
  */
 export async function saveFile(name: string, mime: string, data: Uint8Array | string, share = true) {
   const file = new File([typeof data === 'string' ? data : (data as BlobPart)], name, { type: mime });
@@ -78,7 +73,7 @@ export async function saveFile(name: string, mime: string, data: Uint8Array | st
 
 /* ---------- the kit's own formats ---------- */
 
-/** Sharp, but never an image so large a phone cannot hold it. */
+/** Sharp, but within the size that a phone can hold in memory. */
 const sharp = (p: Page) => Math.max(1, Math.min(2, 4096 / Math.max(p.w, p.h)));
 
 /** The whole document as one picture. */
@@ -87,7 +82,7 @@ export function picture(pages: Page[]): Promise<Uint8Array | null> {
   return raster(pageSvg(page), page.w, page.h, sharp(page));
 }
 
-/** The pages as a .pdf file: each drawn as a JPEG, as sharp as the page size allows (kit/file/pdf.ts says why raster). */
+/** The pages as a .pdf file of JPEGs, as sharp as the page size allows (kit/file/pdf.ts says why raster). */
 async function pdfOf(pages: Page[], title: string): Promise<Uint8Array | null> {
   const drawn = [];
   for (const p of pages) {
@@ -98,13 +93,14 @@ async function pdfOf(pages: Page[], title: string): Promise<Uint8Array | null> {
   return drawn.length ? pdf(drawn, title) : null;
 }
 
-/** The page's language and direction, for a file made of it ('en' and left to right where there is no page). */
+/** The page's language, for a file made from it ('en' where there is no page). */
 const langOf = () => (typeof document === 'undefined' ? 'en' : document.documentElement.lang || 'en');
 const dirOf = () => (typeof document === 'undefined' ? '' : document.documentElement.dir);
 
 /**
- * A document as a standalone web page, with the tags link previews read: its text layer first (kit/text/text-view.ts
- * textHtml, `text`), for a screen reader, then its pages as pictures, hidden from one, as the Display Link has them.
+ * A document as a standalone web page, with the tags that link previews read. Its text layer (kit/text/text-view.ts
+ * textHtml, `text`) comes first, for screen readers. Its pages follow as pictures, hidden from them, as in a Present
+ * link.
  */
 export function htmlOf(pages: Page[], title: string, link = '', text = ''): string {
   const dir = dirOf();
@@ -131,10 +127,7 @@ ${pages.map((p) => `<figure>${pageSvg(p.alt ? p : { ...p, alt: title })}</figure
 `;
 }
 
-/**
- * A document as a page for the browser to print, which is also how it becomes a PDF: a page per picture,
- * each at its own size with no margin (@page), the text in the SVG still text.
- */
+/** A document as a page for the browser to print: one picture per printed page, each at its own size with no margin (@page). The text in the SVG stays text. */
 export function printHtml(pages: Page[], title: string): string {
   const paper = `${r(pages[0].w / 96)}in ${r(pages[0].h / 96)}in`;
   return `<!doctype html>
@@ -151,7 +144,7 @@ ${pages.map((p) => `<figure>${pageSvg(p.alt ? p : { ...p, alt: title })}</figure
 `;
 }
 
-/** Print the pages: a hidden frame holds them, and the browser's dialog does the rest (it saves a PDF too). */
+/** Prints the pages from a hidden frame, with the browser's dialog. */
 export async function printPages(pages: Page[], title: string): Promise<void> {
   document.querySelector('.to-print')?.remove();
   const frame = document.createElement('iframe');
@@ -165,7 +158,7 @@ export async function printPages(pages: Page[], title: string): Promise<void> {
     document.body.append(frame);
   });
   const win = frame.contentWindow;
-  // The frame takes the focus to print; when it goes, the focus comes back where it was, not to nothing.
+  // The frame takes the focus to print. When it is removed, the focus returns to where it was.
   const was = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   const done = () => {
     const had = frame.isConnected && (document.activeElement === frame || document.activeElement === document.body);
@@ -180,26 +173,25 @@ export async function printPages(pages: Page[], title: string): Promise<void> {
 
 /* ---------- the formats ---------- */
 
-/** The document in hand: what every format builds from. */
+/** The current document, from which a format builds. */
 export interface Current {
   doc: Doc;
   ctx: ExportContext;
 }
 
-/** Paper, a PDF and a PNG cannot move: an animation in them is drawn still (ViewOpts.still). A web page moves, so the HTML is drawn as the browser shows it. */
+/** Paper, a PDF and a PNG cannot move, so an animation in them is drawn still (ViewOpts.still). In a web page it moves. */
 const STILL = { still: true } as const;
 
-/** The document's name, or what one of the app's documents is called when untitled: a file's title. */
+/** The title in a file: the document's name, or what an untitled document of the app is called. */
 const titleOf = (doc: Doc, { def, title }: ExportContext) => title || def.title(doc) || t('common-untitled-noun', { noun: def.noun });
 
-/** The pages, drawn still where the format says so. */
+/** The pages, drawn still if the format needs it. */
 const pagesOf = (doc: Doc, ctx: ExportContext, still?: boolean) => ctx.def.view(doc, still ? STILL : undefined);
 
 /**
- * The formats every app has: the .pdf file, a picture, a web page, Markdown, the text, the JSON. Each builds its own bytes
- * through the pages (pdfOf, picture, htmlOf). Markdown is the document's own text (TLO is Markdown), its footnotes in
- * the reference form other readers know; a .tlo carries its app (kit/core/plain.ts), and so does a .json, the kernel's
- * document as JSON (src/doc/json.ts; its schema is packages/doc/schema/tlo.schema.json).
+ * The formats that every app has: PDF, picture, web page, Markdown, text and JSON. The Markdown is the document's own
+ * text with its footnotes in the reference form that other programs read. A .tlo names its app (kit/core/plain.ts),
+ * and so does a .json (src/doc/json.ts, with its schema in packages/doc/schema/tlo.schema.json).
  */
 export const KIT_FORMATS: readonly Export[] = [
   { ext: 'pdf', label: () => t('export-pdf-file'), mime: 'application/pdf', shows: 'own', still: true, build: async (doc, ctx) => drawn(await pdfOf(pagesOf(doc, ctx, true), titleOf(doc, ctx))) },
@@ -223,9 +215,8 @@ export const KIT_FORMATS: readonly Export[] = [
 ];
 
 /**
- * The one list of what a document of this app can become: the kit's formats less the ones the app makes its own way
- * (write's HTML is the words, not pictures of its pages), then the app's own. The Download table, the ".<ext>" route,
- * exportAs and the share sheet all read it; nothing anywhere asks which extension it is holding.
+ * The formats a document of this app can be exported to: the kit's, except those the app makes in its own way (the
+ * Word Processor's HTML has text, not pictures of pages), then the app's own.
  */
 export function formatsOf(def: AppDef): Export[] {
   const own = (def.exports ?? []).filter((f) => !f.available || can.get(f) === true);
@@ -233,13 +224,13 @@ export function formatsOf(def: AppDef): Export[] {
   return [...KIT_FORMATS.filter((f) => !theirs.has(f.ext)), ...own];
 }
 
-/** What each format with an `available` check said, once a session; until it has said, the format is not listed. */
+/** The answer of each format that has an `available` check, asked once per session. A format is not listed until it answers. */
 const can = new Map<Export, boolean>();
 const asking = new Map<Export, Promise<void>>();
 
 /**
- * The app's formats that ask whether this browser can make them (a WebM wants its encoder), asked: once a session
- * each, so formatsOf lists those that can. The shell asks as an app opens and draws the Download table again after.
+ * Asks the app's formats that depend on the browser (WebM needs an encoder) whether they can be made. The shell calls
+ * it when an app opens, and draws the Download table again afterwards.
  */
 export function formatsReady(def: AppDef): Promise<void> {
   const ask = (f: Export) => {
@@ -259,24 +250,24 @@ export function formatsReady(def: AppDef): Promise<void> {
 /** The app's format with this extension, if it has one. */
 export const formatOf = (def: AppDef, ext: string): Export | undefined => new Map(formatsOf(def).map((f) => [f.ext, f])).get(ext);
 
-/** A document made into a file: its name, its type and its bytes. */
+/** A file made from a document: its name, type and bytes. */
 export interface Made {
   name: string;
   mime: string;
   data: Uint8Array | string;
 }
 
-/** The document built as a file of this format: every icon it names drawn first, and every host-kept picture's bytes in hand. */
+/** Builds the document as a file of this format. */
 export async function fileOf(format: Export, { doc, ctx }: Current): Promise<Made> {
   const { def } = ctx;
-  // Every icon the document names is drawn: one outside the starter set waits for the rest of Lucide. A picture the
-  // host keeps is fetched now, since a page drawn still cannot fetch (kit/draw/image-picture.ts readyImages).
+  // Load any icons outside the starter set, and the bytes of the host's pictures, because a page drawn still cannot
+  // fetch (kit/draw/image-picture.ts readyImages).
   await Promise.all([ensureIcons(iconNames(doc)), readyImages(doc)]);
   const data = await format.build(doc, ctx);
   return { name: fileName(ctx.title || def.title(doc), slug(def.noun) || def.id, format.ext), mime: format.mime, data };
 }
 
-/** Save the document as one of its app's formats: find it, build it, hand it over. The file's name, or null when the app has no such format. */
+/** Builds and saves the document in one of its app's formats. Returns the file's name, or null when the app has no such format. */
 export async function exportAs(ext: string, current: Current, share = true): Promise<string | null> {
   const format = formatOf(current.ctx.def, ext);
   if (!format) return null;
@@ -286,8 +277,8 @@ export async function exportAs(ext: string, current: Current, share = true): Pro
 }
 
 /**
- * A ".<ext>" link's view, once the document is up: the file in one of its app's formats (formatsOf) downloads; ".print"
- * prints. Any other extension does nothing (the document opens plainly).
+ * Handles a link's ".<ext>" once the document is up. A format's extension downloads the file, and ".print" prints.
+ * Any other does nothing, so the document just opens.
  */
 export async function viewAs(view: string, current: () => Current): Promise<void> {
   await formatsReady(current().ctx.def);
@@ -302,7 +293,7 @@ export async function viewAs(view: string, current: () => Current): Promise<void
   }
 }
 
-/** Print the document (not a format: the browser's dialog, which saves a PDF too), drawn still. */
+/** Prints the document, drawn still. */
 export async function printDoc({ doc, ctx }: Current): Promise<void> {
   await Promise.all([ensureIcons(iconNames(doc)), readyImages(doc)]);
   await printPages(pagesOf(doc, ctx, true), titleOf(doc, ctx));
@@ -310,10 +301,10 @@ export async function printDoc({ doc, ctx }: Current): Promise<void> {
 
 /* ---------- a file shown, or shared ---------- */
 
-/** The type a file of this format is shown in the browser as: its own, plain text, or null where the browser shows nothing. */
+/** The type with which the browser shows a file of this format: its own, or plain text. Null when it cannot be shown. */
 const shownAs = (format: Export): string | null => (format.shows === 'own' ? format.mime.split(';')[0] : format.shows === 'text' ? 'text/plain;charset=utf-8' : null);
 
-/** Whether this device's share sheet takes a file of this format (asked of an empty one, before any is made). */
+/** Whether this device's share sheet takes a file of this format. It is asked about an empty one, before the real one is made. */
 function sharesFile(format: Export): boolean {
   try {
     return typeof navigator.share === 'function' && !!navigator.canShare?.({ files: [new File([''], `file.${format.ext}`, { type: format.mime.split(';')[0] })] });
@@ -323,9 +314,9 @@ function sharesFile(format: Export): boolean {
 }
 
 /**
- * The file opened in a new tab, from a blob URL. The tab is opened now, while the click that asked is still the
- * browser's reason to allow it, and sent to the file once the file is made. (A blob's page is this site's, under
- * this site's Content-Security-Policy: no script the site did not write runs in it.)
+ * Opens the file in a new tab, from a blob URL. The tab is opened during the click, because browsers block it later,
+ * and is given the file's address once it is made. A blob's page has this site's Content-Security-Policy, so only the
+ * site's own scripts run in it.
  */
 async function viewFile(format: Export, current: Current) {
   const tab = window.open('', '_blank');
@@ -344,7 +335,7 @@ async function viewFile(format: Export, current: Current) {
   }
 }
 
-/** The file to the device's share sheet. */
+/** Gives the file to the device's share sheet. */
 async function shareFile(format: Export, current: Current) {
   try {
     const made = await fileOf(format, current);
@@ -358,11 +349,10 @@ async function shareFile(format: Export, current: Current) {
 /* ---------- the Download menu ---------- */
 
 /**
- * The Download menu's items: Print first; then a row per format in formatsOf, its words the format's label, each with
- * View (where the format `shows`), Share (where the device's share sheet takes it),
- * Download, and Copy link (the link that downloads it as it opens, "#/v1/<app>.<ext>/<payload>"); then the
- * hand-offs to apps that exist. `def` is the app's, so drawing the menu reads nothing; `current` (which brings the
- * link up to the document, kit/core/shell.ts flushLink) is read only when an item is chosen.
+ * The Download menu's items. Print comes first, then a row per format with View (if the format `shows`), Share (if
+ * the device's share sheet takes it), Download, and Copy link (a link that downloads the file when it opens,
+ * "#/v1/<app>.<ext>/<payload>"). The links to other programs come last. `current` brings the link up to date
+ * (kit/core/shell.ts flushLink) and is called only when an item is chosen.
  */
 export function exportItems(def: AppDef, current: () => Current): MenuItem[] {
   const run = async (does: () => Promise<string | null | void>) => {

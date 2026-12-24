@@ -1,16 +1,15 @@
 /**
- * The picture a link previews with, 1200 by 630: a page on a neutral ground, at the largest size that fits its box,
- * with a hairline and a soft shadow. One shape for both: the Share dialog draws a document's first page across the
- * whole card (kit/share/card.ts, when a person shares with a network with the preview on), and scripts/make-cards.ts
- * draws an app's generic card with the page, greeked, in the box at the right and the app's name beside it. No DOM:
- * the script reads it under node.
+ * The 1200 by 630 image of a link preview: a page on a neutral ground, as large as fits its box, with a hairline and
+ * a soft shadow. The Share dialog draws a document's first page over the whole card (kit/share/card.ts).
+ * scripts/make-cards.ts draws an app's generic card, with the page (its words as gray bars) at the right and the
+ * app's name beside it. No DOM, because that script runs under node.
  */
 import type { Page } from '../core/app.ts';
 import { FONT, LINE, PAPER, SHADE, r } from './draw.ts';
 
 export const CARD_W = 1200;
 export const CARD_H = 630;
-/** The ground the page sits on. */
+/** The color behind the page. */
 export const GROUND = SHADE;
 
 export interface Box {
@@ -19,12 +18,12 @@ export interface Box {
   w: number;
   h: number;
 }
-/** A document's card: the page alone, across the card. */
+/** The box for a document's card: the page alone, over the whole card. */
 export const WHOLE: Box = { x: 48, y: 36, w: 1104, h: 558 };
-/** An app's card: the page at the right, the words at the left (scripts/make-cards.ts). */
+/** The box for an app's card: the page at the right, with the words at the left (scripts/make-cards.ts). */
 export const RIGHT: Box = { x: 696, y: 64, w: 440, h: 502 };
 
-/** The page's place in the box: as large as fits, its shape kept, in the middle. */
+/** The page's place in the box: centered, as large as fits. */
 export function fit(p: Page, box: Box): Box {
   const k = Math.min(box.w / p.w, box.h / p.h);
   const w = p.w * k;
@@ -32,7 +31,7 @@ export function fit(p: Page, box: Box): Box {
   return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
 }
 
-/** The card as SVG markup: the ground, and the page in `box`. */
+/** The card as SVG markup, with the page in `box`. */
 export function cardSvg(p: Page, box: Box = WHOLE): string {
   const at = fit(p, box);
   const frame = `x="${r(at.x)}" y="${r(at.y)}" width="${r(at.w)}" height="${r(at.h)}"`;

@@ -1,17 +1,16 @@
 /**
- * A map in a picture: a box a drawing leaves for one (apps/trip/view.ts, an SVG `<image data-map="z/x/y/w/h">` with no
- * picture of its own yet: the ground under it shows), filled with a picture of that ground by whatever draws maps, which
- * the app that draws them names (drawsMaps: the Trip Planner's, apps/trip/picture.ts, MapLibre on OpenFreeMap). On the
- * screen each box is filled as it is put on the page (installMaps, from the shell); in a file, before the file is made
- * (raster.ts). Each box is drawn once a visit and kept for the visit; one that cannot be drawn (no network, no WebGL, a
- * page whose policy asks no one) stays the ground. Nothing here touches the DOM until it is called, so a definition read
- * under node may import it.
+ * Maps in a drawing. A drawing leaves a box for a map: an SVG `<image data-map="z/x/y/w/h">` without a picture
+ * (apps/trip/view.ts). The app that draws maps registers a drawer (drawsMaps; the Trip Planner's is
+ * apps/trip/picture.ts, MapLibre on OpenFreeMap), and this fills the boxes: on the screen as they are added to the
+ * page (installMaps, from the shell), and in a file before it is made (raster.ts). Each box is drawn once per visit.
+ * One that cannot be drawn (no network, no WebGL, a policy that blocks the request) shows the plain ground under it.
+ * The DOM is not touched until a function is called, so node can import this.
  *
- * A box is "z/x/y/w/h": the zoom (as Leaflet's 256-pixel tiles count it), the box's top left in pixels of that zoom,
- * and its width and height in pixels.
+ * A box is "z/x/y/w/h": the zoom (as Leaflet counts it, for 256-pixel tiles), the box's top left in pixels at that
+ * zoom, and its width and height in pixels.
  */
 
-/** Draws the ground of a box as a picture (a data: URL), or null where it cannot. */
+/** Draws the map of a box as a picture (a data: URL), or null if it cannot. */
 export type MapDrawer = (box: string) => Promise<string | null>;
 
 const BOX = /^\d{1,2}\/-?\d+(\.\d+)?\/-?\d+(\.\d+)?\/\d+\/\d+$/;
@@ -19,14 +18,14 @@ const MAP = 'image[data-map]';
 let drawer: MapDrawer | null = null;
 const drawn = new Map<string, Promise<string | null>>();
 
-/** The app that draws maps names its drawer, which draws every box afresh; boxes already on the page are filled now. */
+/** Registers the drawer of maps, clears the pictures drawn so far, and fills the boxes already on the page. */
 export function drawsMaps(draw: MapDrawer) {
   drawer = draw;
   drawn.clear();
   if (installed) fill(document);
 }
 
-/** The picture of a box, drawn once a visit; null where there is no drawer or it cannot be drawn. */
+/** The picture of a box, drawn once per visit. Null without a drawer or when it cannot be drawn. */
 function mapPicture(box: string): Promise<string | null> {
   if (!drawer || !BOX.test(box)) return Promise.resolve(null);
   let p = drawn.get(box);
@@ -34,7 +33,7 @@ function mapPicture(box: string): Promise<string | null> {
   return p;
 }
 
-/** The boxes in an SVG's markup filled with their pictures, as a file needs them (raster.ts); one that cannot be drawn is left the ground. */
+/** An SVG's markup with its map boxes filled, for a file (raster.ts). A box that cannot be drawn stays empty. */
 export async function withMaps(svg: string): Promise<string> {
   const boxes = [...new Set(Array.from(svg.matchAll(/<image data-map="([^"]+)"/g), (m) => m[1]))];
   if (!boxes.length) return svg;
@@ -45,7 +44,7 @@ export async function withMaps(svg: string): Promise<string> {
   });
 }
 
-/** Each box in `root` filled with its picture once it is drawn. */
+/** Fills each box in `root` when its picture is drawn. */
 function fill(root: ParentNode) {
   for (const image of root.querySelectorAll<SVGImageElement>(MAP)) {
     if (image.hasAttribute('href')) continue;
@@ -55,7 +54,7 @@ function fill(root: ParentNode) {
 }
 
 let installed = false;
-/** From now on, every map box put on this page, now and later. */
+/** Fills the map boxes on this page, now and as they are added. */
 export function installMaps() {
   if (installed || typeof MutationObserver === 'undefined') return;
   installed = true;

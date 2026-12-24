@@ -1,7 +1,7 @@
 /**
- * The whole of Lucide (some 1,800 icons) joined to kit/draw/icons.ts LIBRARY under Lucide's own kebab-case
- * names: a lazy import, made once by loadIcons() (a document naming an icon the starter set lacks) or with
- * the picker (icons-picker.ts). In the built site it is part of the app file, so the import is at once.
+ * Adds the rest of Lucide (about 1,800 icons) to LIBRARY (kit/draw/icons.ts), under Lucide's own kebab-case names. It
+ * is imported lazily, by loadIcons() when a document names an icon outside the starter set, or with the picker
+ * (icons-picker.ts). In the built site it is part of the app file.
  */
 import { icons } from 'lucide';
 import { addIcons, fullJoined } from './icons.ts';
@@ -14,6 +14,6 @@ export const kebab = (name: string) =>
     .replace(/([0-9])([A-Z])/g, '$1-$2')
     .toLowerCase();
 
-/** The names that joined (the starter set's short names keep their own icons). */
+/** The names added. A starter icon's short name keeps its own icon. */
 export const allIcons: string[] = addIcons(Object.fromEntries(Object.entries(icons).map(([name, node]) => [kebab(name), node])));
 fullJoined();

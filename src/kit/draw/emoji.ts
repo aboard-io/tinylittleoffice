@@ -1,7 +1,6 @@
 /**
- * The Emoji set of the icon picker: the native characters, by name and keyword, in Unicode's groups
- * (emoji-data.ts, written by scripts/emoji.ts from Unicode's and CLDR's data). No DOM and no fonts: an
- * emoji is drawn by the system, as words are. Loaded with the picker, never before.
+ * The icon picker's emoji: native characters by name and keyword, in Unicode's groups (emoji-data.ts, written by
+ * scripts/emoji.ts). No DOM and no fonts, because the system draws them. Loaded with the picker.
  */
 import { EMOJI, EMOJI_GROUPS } from './emoji-data.ts';
 import { rankMatches } from './icons-search.ts';
@@ -15,10 +14,13 @@ const BY_CHAR = new Map(ENTRIES.map((e) => [e.char, e]));
 /** The emoji in one group (an index into EMOJI_GROUPS), in Unicode's order. */
 export const emojiIn = (group: number): string[] => ENTRIES.filter((e) => e.group === group).map((e) => e.char);
 
-/** An emoji's name ("automobile"), '' for a character that is not one. */
+/** An emoji's name ("automobile"), or '' for any other character. */
 export const emojiName = (char: string): string => BY_CHAR.get(char)?.name ?? '';
 
-/** Emoji matching what was typed, best first (a word of the name before a keyword): every word typed must begin a word of either. Nothing typed gives nothing. */
+/**
+ * Emoji that match a query, best first. Each word typed must begin a word of the name or a keyword, and a name's word
+ * ranks first. An empty query matches nothing.
+ */
 export function searchEmoji(query: string, limit = 180): string[] {
   const q = words(query);
   if (!q.length) return [];
@@ -38,8 +40,8 @@ export function searchEmoji(query: string, limit = 180): string[] {
     .map(([c]) => c);
 }
 
-/** Emoji for a completion, best first (icons-search.ts rankMatches over the name and the keywords, a keyword typed whole counting as a name). */
+/** Emoji for a completion, best first (icons-search.ts rankMatches). A keyword typed in full counts as a name. */
 export const completeEmoji = (query: string, limit = 8): string[] => rankMatches(query, ENTRIES, limit, true).map((i) => ENTRIES[i].char);
 
-/** The emoji whose name is this, written with hyphens ("red-heart" is ❤️), or '' for none. */
+/** The emoji with this name, written with hyphens ("red-heart" is ❤️), or ''. */
 export const emojiNamed = (name: string): string => ENTRIES.find((e) => e.nameWords.join('-') === name.toLowerCase())?.char ?? '';

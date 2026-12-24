@@ -1,26 +1,24 @@
 /**
- * Pages that move. An animation drawn into a page (the Animator's view, placed on a slide or in a text)
- * plays by SMIL: the SVG animates itself, no script needed. What a script adds is when: a slide that comes
- * on starts its animations from the beginning, one that goes off is paused (a deck
- * of ten animations runs no ten clocks), and with "reduce motion" asked of the system every animation
- * stands at its resting moment, where a once-through ends. All by the <svg> element's own clock
- * (setCurrentTime, pauseAnimations, unpauseAnimations): an outermost <svg> holds the clock of everything
- * inside it, a placed page's nested <svg> included. Chromium never moves an animation that was under
- * `display: none` when the page loaded (a slide not on), whatever its clock says,
- * until the <svg> is put in the page again: so one that comes on is put back where it is, first.
+ * Starts and stops the animations in a page (the Animator's view, also when it is embedded in a slide or a text). The
+ * animations are SMIL, so they play without a script. This restarts them when a slide is shown, pauses them when it
+ * is hidden, and with "reduce motion" on holds each at its resting moment, where a play-once animation ends.
  *
- * motion() is for the kit and the editors; MOTION_JS is the same function as a fixed text, for the pages
- * the apps make (a deck's slideshow), whose scripts are registered with kit/draw/page.ts by their text.
+ * It uses the clock of the outermost <svg> (setCurrentTime, pauseAnimations, unpauseAnimations), which also runs the
+ * nested ones. Chromium does not play an animation that was under `display: none` when the page loaded until its
+ * <svg> is inserted again, so a shown page's <svg> is first put back in its place.
+ *
+ * motion() is for the kit and the editors. MOTION_JS is the same function as a fixed text, for the pages that apps
+ * make (a deck's slideshow), whose scripts are registered by their text (kit/draw/page.ts).
  */
 
-/** Every outermost <svg> under a node: each holds one clock. */
+/** The outermost <svg>s, which have the clocks. */
 const OUTER = 'svg:not(svg svg)';
 const ANIMATIONS = 'animate,animateTransform,animateMotion,set';
 
-/** Whether the system asks for less motion. */
+/** Whether the system asks for reduced motion. */
 export const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** The resting moment of an <svg>'s animations, in seconds: where its longest once-through ends (a round of one that repeats for ever). */
+/** The resting moment of an <svg>'s animations, in seconds: where the longest one that ends does so. For one that repeats forever, the end of one round. */
 export function restOf(svg: SVGSVGElement): number {
   let end = 0;
   for (const a of svg.querySelectorAll<SVGAnimationElement>(ANIMATIONS)) {
@@ -28,16 +26,16 @@ export function restOf(svg: SVGSVGElement): number {
     try {
       d = a.getSimpleDuration();
     } catch {
-      // An indefinite duration has no end to rest at.
+      // An indefinite duration throws. It has no end to rest at.
     }
     const n = parseFloat(a.getAttribute('repeatCount') ?? '') || 1;
     if (Number.isFinite(d)) end = Math.max(end, d * n);
   }
-  // A hair before the end, so a round that repeats shows its last moment rather than its first again.
+  // Slightly before the end, so that a repeating animation shows its last moment and not its first.
   return Math.max(0, end - 0.001);
 }
 
-/** The pages under `root` come on (`on`: their animations start from the beginning, or rest where they end with reduced motion) or go off (paused). */
+/** Starts the animations under `root` from the beginning (`on`), or rests them at their end with reduced motion. With `on` false, pauses them. */
 export function motion(root: ParentNode, on: boolean): void {
   const still = on && reducedMotion();
   for (const svg of root.querySelectorAll<SVGSVGElement>(OUTER)) {
@@ -52,7 +50,7 @@ export function motion(root: ParentNode, on: boolean): void {
   }
 }
 
-/** motion() for a page's own script: a fixed text (ES5, as every page script is), defining `motion(root, on)`. */
+/** motion() as a fixed text for a page's own script. It is ES5 and defines `motion(root, on)`. */
 export const MOTION_JS = `function motion(root,on){
 var still=on&&window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 [].forEach.call(root.querySelectorAll('${OUTER}'),function(s){if(!s.pauseAnimations||!s.querySelector('${ANIMATIONS}'))return;

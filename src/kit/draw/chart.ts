@@ -1,8 +1,8 @@
 /**
- * Charts from a table, with no setup: the first column is the labels, every other column of numbers is a
- * series, named by its column's name. A table of From | To | Amount is also a set of flows, drawn as a
- * Sankey. Drawn as SVG so a chart works wherever a picture does, under node as in a browser. d3-sankey is
- * pinned exactly and is the one dependency: the Sugiyama-style layering it does has no native counterpart.
+ * Charts from a table, with no setup. The first column has the labels, and each other column of numbers is a series
+ * named by its column. A table of From | To | Amount is also a set of flows, drawn as a Sankey. The chart is SVG, so
+ * it can be drawn under node and anywhere a picture can. d3-sankey is the one dependency, pinned to an exact version:
+ * it lays out the Sankey's columns.
  */
 import { sankey, sankeyLinkHorizontal } from 'd3-sankey';
 import type { Page } from '../core/app.ts';
@@ -25,13 +25,13 @@ export interface Flow {
 export interface ChartData {
   labels: string[];
   series: { name: string; values: number[] }[];
-  /** The rows that read as From | To | Amount: what a Sankey draws. */
+  /** The rows that read as From | To | Amount, for a Sankey. */
   flows?: Flow[];
 }
 
 type Cell = number | string | null;
 
-/** The From, To and Amount columns: those named so (From or Source; To or Target; Amount, Value or How much), else the first three. */
+/** The From, To and Amount columns: those with such names (From or Source; To or Target; Amount, Value or How much), or else the first three. */
 function flowColumns(names: string[]): [number, number, number] {
   const find = (re: RegExp, or: number) => {
     const i = names.findIndex((n) => re.test(n.trim()));
@@ -40,7 +40,7 @@ function flowColumns(names: string[]): [number, number, number] {
   return [find(/^(from|source)$/i, 0), find(/^(to|target|into)$/i, 1), find(/^(amount|value|how much|flow)$/i, 2)];
 }
 
-/** The rows whose From and To are words and whose Amount is a number: each a flow from one thing to another. */
+/** The rows whose From and To are words and whose Amount is a number. */
 function flowsOf(rows: Cell[][], names: string[] = []): Flow[] {
   const [f, to, a] = flowColumns(names);
   const word = (c: Cell): c is string => typeof c === 'string' && c.trim() !== '' && !c.startsWith('#');
@@ -53,7 +53,7 @@ export function chartData(rows: Cell[][], names: string[] = []): ChartData {
   const cols = Math.max(0, ...used.map((row) => row.length));
   const isNum = (c: Cell) => typeof c === 'number' && isFinite(c);
   const holdsNumbers = (c: number) => used.filter((row) => isNum(row[c])).length >= Math.max(1, used.filter((row) => row[c] !== null && row[c] !== '').length / 2);
-  // The first column names each row, unless it is the only column of numbers there is.
+  // The first column has the labels, unless it is the only column of numbers.
   let numeric = Array.from({ length: cols }, (_, c) => c).filter((c) => c > 0 && holdsNumbers(c));
   const labelled = cols > 1 && numeric.length > 0;
   const flows = flowsOf(used, names);
@@ -69,13 +69,13 @@ export function chartData(rows: Cell[][], names: string[] = []): ChartData {
 
 /** The chart that suits the data, or '' if there is nothing to chart. */
 export function suggestChart(d: ChartData): ChartKind | '' {
-  // Things that flow on, from one to another to a third: a Sankey. (A table of Item | Kind | Cost is not that.)
+  // Flows that continue from one thing to another to a third: a Sankey. A table of Item | Kind | Cost has none.
   if (d.flows && d.flows.length >= 2 && d.flows.some((f) => d.flows!.some((g) => g.from === f.to))) return 'sankey';
   if (!d.series.length || !d.labels.length) return '';
   const first = d.series[0].values;
-  // Parts of a whole: one series, a handful of positive numbers.
+  // Parts of a whole: one series of two to six positive numbers.
   if (d.series.length === 1 && first.length >= 2 && first.length <= 6 && first.every((v) => v > 0)) return 'pie';
-  // Things in order (years, quarters, months, days) read best as lines.
+  // Labels in time order (years, quarters, months, days): lines.
   if (first.length >= 4 && d.labels.every((l) => /^(\d{4}|q[1-4]|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun|week|day|month|year|y\d|m\d)/i.test(l.trim())))
     return 'line';
   return 'bar';
@@ -87,7 +87,7 @@ const short = (n: number) => {
   return a >= 1e9 ? f(n / 1e9, 'B') : a >= 1e6 ? f(n / 1e6, 'M') : a >= 1e4 ? f(n / 1e3, 'k') : String(Math.round(n * 100) / 100);
 };
 
-/** A round-numbered scale that covers the data and always includes zero. */
+/** A scale with round numbers that covers the data and includes zero. */
 function scale(values: number[]): { min: number; max: number; ticks: number[] } {
   const lo = Math.min(0, ...values);
   const hi = Math.max(0, ...values);
@@ -102,13 +102,13 @@ function scale(values: number[]): { min: number; max: number; ticks: number[] } 
   return { min, max, ticks };
 }
 
-/** A shape in its series' colour, then again in its pattern (every series after the first has one), which `draw` is told it is drawing. */
+/** Draws a shape in its series' color, then again in its pattern, which every series after the first has. `draw` is told whether it is drawing the pattern. */
 function painted(i: number, draw: (fill: string, pattern: boolean) => string): string {
   const pattern = patternFill(i);
   return draw(SERIES[i % SERIES.length], false) + (pattern ? draw(pattern, true) : '');
 }
 
-/** A number as a Sankey labels it. */
+/** A number as a Sankey's label shows it. */
 const fmt = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString('en-US') : String(Math.round(n * 100) / 100));
 
 interface SNode {
@@ -118,11 +118,11 @@ interface SLink {
   source: string;
   target: string;
   value: number;
-  /** Where the flow stands in the table: what a slide reveals one of at a time. */
+  /** The flow's place in the table, for a slide that shows the flows one at a time. */
   i: number;
 }
 
-/** A bar's name in lines of `max` wide, broken after a space or a hyphen ("Direct-to-|consumer"), never inside a word. */
+/** A name in lines of `max` wide, broken after a space or a hyphen ("Direct-to-|consumer"), never inside a word. */
 function nameLines(name: string, max: number): string[] {
   const out: string[] = [];
   let cur = '';
@@ -138,17 +138,16 @@ function nameLines(name: string, max: number): string[] {
 }
 
 /**
- * Flows as a Sankey: a bar for each thing, as tall as what passes through it, in columns from where the
- * flows start to where they end; a band for each flow, as thick as its amount. d3-sankey orders the bars
- * and places the bands; this draws them. The first `upTo` flows are drawn, the layout the same however
- * many are, so a slide builds it without a jump. A flow that would turn back on itself (A to A, or closing
- * a loop) has no place in a flow diagram and is left out.
+ * Flows as a Sankey: a bar for each thing, as tall as its total flow, in columns from start to end, and a band for
+ * each flow, as thick as its amount. d3-sankey places the bars and bands. The first `upTo` flows are drawn in the
+ * layout of the whole, so nothing moves as a slide builds it. A flow that would close a loop (A to A included) is
+ * left out, because d3-sankey cannot lay it out.
  */
 function sankeyPage(flows: Flow[], title = '', w = 720, h = 440, upTo = Infinity): Page {
   let svg = title ? text(w / 2, 34, clip(title, w - 80, 20, true), { px: 20, bold: true, anchor: 'middle' }) : '';
   const top = title ? 56 : 12;
   if (!flows.length) return { w, h, svg: svg + text(w / 2, h / 2, t('chart-nothing-to-chart-yet-rows'), { px: 16, fill: FAINT, anchor: 'middle' }), alt: t('chart-empty-chart') };
-  // The things, in the order they are first named; the flows that keep moving forward.
+  // The things, in the order they are first named, and the flows that close no loop.
   const names: string[] = [];
   const name = (n: string) => (names.includes(n) || names.push(n), n);
   const reaches = (from: string, to: string, links: SLink[]): boolean => from === to || links.some((l) => l.source === from && reaches(l.target, to, links));
@@ -159,7 +158,7 @@ function sankeyPage(flows: Flow[], title = '', w = 720, h = 440, upTo = Infinity
     if (!reaches(f.to, f.from, links)) links.push({ source: f.from, target: f.to, value: f.value, i });
   });
   const nw = 14;
-  /** A label's lines: 12 px type on 14 px of line. */
+  /** A label's lines: 12px text on 14px lines. */
   const LINE_H = 14;
   const graph = sankey<SNode, SLink>()
     .nodeId((n) => n.name)
@@ -175,17 +174,15 @@ function sankeyPage(flows: Flow[], title = '', w = 720, h = 440, upTo = Infinity
     if (l.i >= upTo) continue;
     svg += `<path d="${path(l)!.replace(/-?\d+\.\d+/g, (v) => String(r(+v)))}" fill="none" stroke="${color(l.source as SNode)}" stroke-opacity="0.35" stroke-width="${r(Math.max(1, l.width ?? 1))}"/>`;
   }
-  // A label is its name, on two lines at most, over its amount, beside its bar's top (its middle, where the bar is
-  // thin). It has the room between its bar and the next column's, not more: past it a name ran over the next bars and
-  // their labels (apparel's "Garment manufacturing" across "Branded apparel", 2026-10-26), so a long name wraps, and
-  // a white edge keeps it read over the bands it still crosses. Thin bars stand closer than a label is tall, so in
-  // each column the labels are spread apart in the bars' order, down from the top and, where the column is full, back
-  // up from the foot: no label over another, each by its own bar.
+  // A label is the name, on two lines at most, over the amount, beside the top of its bar (the middle of a thin one).
+  // It has the room up to the next column. A longer name wraps, so it does not cover the next bars and their labels,
+  // and a white edge keeps it readable over the bands. Thin bars can be closer than a label is tall, so each column's
+  // labels are spread down from the top and, where the column is full, back up from the foot.
   type Laid = (typeof graph.nodes)[number];
   const columns = new Map<number, Laid[]>();
   for (const n of graph.nodes) columns.set(n.x0!, [...(columns.get(n.x0!) ?? []), n]);
   const xs = [...columns.keys()].sort((a, b) => a - b);
-  // The width is an estimate (draw.ts `textWidth`), and a browser's bold runs wider: a tenth is kept in hand.
+  // The width is an estimate (draw.ts `textWidth`), and a browser's bold is wider, so a tenth is left free.
   const roomOf = (x0: number) => Math.max(40, 0.9 * ((xs.find((x) => x > x0) ?? w) - (x0 + nw + 6) - 8));
   const linesOf = new Map<Laid, string[]>();
   for (const n of graph.nodes) {
@@ -193,7 +190,7 @@ function sankeyPage(flows: Flow[], title = '', w = 720, h = 440, upTo = Infinity
     const all = nameLines(n.name, room);
     linesOf.set(n, all.length <= 2 ? all : [all[0], clip(all.slice(1).join(' '), room, 12, true)]);
   }
-  /** How far a label reaches below its first baseline, and so how far the next must stand. */
+  /** How far a label reaches below its first baseline, which is how far away the next must be. */
   const tall = (n: Laid) => linesOf.get(n)!.length * LINE_H + 16;
   const labelY = new Map<Laid, number>();
   for (const column of columns.values()) {
@@ -218,7 +215,7 @@ function sankeyPage(flows: Flow[], title = '', w = 720, h = 440, upTo = Infinity
   return { w, h, svg, alt: t('chart-flows-list', { list: shown.map((f) => `${f.from} → ${f.to} ${fmt(f.value)}`).join('; ') }) };
 }
 
-/** A chart of the data, `w` by `h`. `upTo`: how many labels' worth (bars, points or slices) to draw, for building it up. */
+/** A chart of the data, `w` by `h`. `upTo` is how many labels' worth (bars, points or slices) to draw, for building it up. */
 export function chartPage(d: ChartData, kind: ChartKind, title = '', w = 720, h = 440, upTo = Infinity): Page {
   if (kind === 'sankey') return sankeyPage(d.flows ?? [], title, w, h, upTo);
   let svg = title ? text(w / 2, 34, clip(title, w - 80, 20, true), { px: 20, bold: true, anchor: 'middle' }) : '';
@@ -227,7 +224,7 @@ export function chartPage(d: ChartData, kind: ChartKind, title = '', w = 720, h 
   const bottom = h - (legend ? 64 : 40);
   if (!d.series.length) return { w, h, svg: svg + text(w / 2, h / 2, t('chart-nothing-to-chart-yet'), { px: 16, fill: FAINT, anchor: 'middle' }), alt: t('chart-empty-chart') };
 
-  // Besides its colour, each series after the first wears a pattern, so they can be told apart in black and white.
+  // Each series after the first also has a pattern, so that they can be told apart in black and white.
   svg += `<defs>${patternDefs()}</defs>`;
   if (kind === 'pie') {
     const values = d.series[0].values.map((v) => Math.max(0, v));
@@ -278,7 +275,7 @@ export function chartPage(d: ChartData, kind: ChartKind, title = '', w = 720, h 
     });
   }
   if (legend) {
-    // A pie's key is its slices, as many as are drawn; other charts' is their series.
+    // A pie's key lists the slices drawn so far. Other charts' lists their series.
     const keys = kind === 'pie' ? d.series[0].values.slice(0, upTo).map((_, i) => [d.labels[i], i] as const) : d.series.map((s, k) => [s.name, k] as const);
     const shown = keys.filter(([name]) => name).slice(0, 8);
     const each = Math.min(170, (w - 48) / Math.max(1, shown.length));

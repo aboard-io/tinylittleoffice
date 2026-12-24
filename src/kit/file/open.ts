@@ -1,21 +1,18 @@
 /**
- * Opening a file: a .tlo (the text a Download → Text (TLO) gives, its app in its head) opens as its own app
- * and title; a .md or .txt opens in the app open now, else the Word Processor, called by its file name when
- * it names nothing itself. Reached by a file dropped anywhere on the page (the shell); the menu's Open a file… is
- * gone (Paul, 2026-10-12). A .json (Download → Data (JSON): the kernel's document, src/doc/json.ts)
- * opens as its .tlo would, when it fits the schema; one that does not is said so. The document goes into a link and the link is followed: no
- * file is kept, nothing is sent.
+ * Opens a file dropped on the page. The document is put in a link and the link is followed, so no file is kept and
+ * nothing is sent.
  *
- * A zip goes in too (Paul, 2026-10-11: "Let me download all my docs as a single zip file and upload them too"):
- * its .tlo and .md files are documents (kit/core/plain.ts readZip), the rest of it (a README, a picture) left alone. Under Saved they are kept (kit/share/library.ts keepAll),
- * a document already kept with the same text left as it is; under Private a dialog lists them by app and name and
- * offers to keep them (Saved turned on) or open one. A zip of one document opens it, as that file would.
- *
- * A web page (.html) opens in the Word Processor as its words would paste (kit/text/clipboard.ts htmlToBlocks): its
- * headings, lists, tables and links, not its tags. Another program's file (.docx, .rtf, .odt, .pdf, .epub, .xlsx…) is
- * not read here (Paul, 2026-11-28: "We don't have to do everything"): a dialog says to copy what is in it and paste
- * it, which keeps a Word or Google document's headings, lists and tables, or to turn it into Markdown with pandoc's
- * converter, which runs in the browser that opens it, and open that.
+ * - A .tlo (from Download → Text) opens in its own app, which its head names. A .json (Download → Data) does too if
+ *   it fits the schema (src/doc/json.ts).
+ * - A .md or .txt opens in the current app, or else the Word Processor, titled by its file name if it has no title.
+ * - A web page (.html) opens in the Word Processor with the text, lists, tables and links that pasting it would give
+ *   (kit/text/clipboard.ts htmlToBlocks).
+ * - A zip's .tlo and .md files are documents (kit/core/plain.ts readZip). Under Saved they are added to the saved
+ *   ones (kit/share/library.ts keepAll), except one already there with the same text. Under Private a dialog lists
+ *   them, and offers to save them or open one. A zip of one document opens it.
+ * - Another program's file (.docx, .pdf, .xlsx…) is not read. A dialog suggests copying and pasting its contents,
+ *   which keeps headings, lists and tables, or converting it to Markdown with pandoc's converter, which runs in the
+ *   browser.
  */
 import { html } from 'lit';
 import { appOf } from '../core/apps.ts';
@@ -35,19 +32,19 @@ import '../ui/dialog.ts';
 
 const known = (id: string) => !!appOf(id);
 
-/** What a file's document calls itself, by its head or a heading; '' where only its first words would name it, so the file's name does. */
+/** The title in a file's document, from its head or a heading. '' if only its first words would name it, because the file's name is better then. */
 const namedIn = (app: string, text: string): string => {
   const { head, blocks } = parse(text);
   return head.title || blocks.some((b) => b.k === 'h') ? appOf(app)!.title(text) : '';
 };
-/** A document read from a file as a link's hash, called by the file's name when it names nothing itself. */
+/** A document read from a file as a link's hash, titled by the file's name if it has no title. */
 function linkOf(plain: Pick<Plain, 'app' | 'text' | 'title'>): string {
   const def = appOf(plain.app)!;
   const doc = plain.title && !namedIn(plain.app, plain.text) ? def.retitle(plain.text, plain.title) : plain.text;
   return routeHash(def.id, encodeDoc(doc));
 }
 
-/** A file's words as a link's hash; '' when it is not words. */
+/** A file's text as a link's hash, or '' when it is not text. */
 function hashFor(name: string, text: string, fallback: string): string {
   const plain = readFile(name, text, fallback, known);
   return plain ? linkOf(plain) : '';
@@ -55,7 +52,7 @@ function hashFor(name: string, text: string, fallback: string): string {
 
 const isJson = (file: File) => /\.json$/i.test(file.name) || /^application\/json/.test(file.type);
 
-/** A .json's document as a link's hash, as its .tlo would be ('' when it is not a document: not JSON, or not the schema's). */
+/** A .json's document as a link's hash, or '' when it is not JSON or does not fit the schema. */
 async function jsonHash(name: string, json: string, fallback: string): Promise<string> {
   const { jsonDoc } = await import('../../doc/json.ts');
   try {
@@ -67,24 +64,24 @@ async function jsonHash(name: string, json: string, fallback: string): Promise<s
 
 const isHtml = (file: File) => /\.x?html?$/i.test(file.name) || /^text\/html/.test(file.type);
 
-/** A web page's words as a link's hash: a Word Processor document of what pasting them would give ('' when it holds none). */
+/** A web page's text as the hash of a Word Processor document, or '' when it has none. */
 async function htmlHash(name: string, markup: string): Promise<string> {
   const { htmlToBlocks } = await import('../text/clipboard.ts');
   const blocks = htmlToBlocks(markup);
   return blocks.length ? hashFor(name, write({ head: {}, blocks }), 'write') : '';
 }
 
-/** Another program's file, its words held in a form of its own: never opened as text, never guessed at. */
+/** Another program's files, which are not opened as text. */
 const FOREIGN = /\.(?:docx?|docm|dotx?|rtf|odt|ott|fodt|pages|wpd|wps|epub|mobi|azw3?|pdf|pptx?|potx|key|odp|xlsx?|xlsm|ods|numbers)$/i;
 
-/** pandoc's converter, which runs in the browser that opens it: the file never leaves the device. */
+/** pandoc's converter. It runs in the browser, so the file stays on the device. */
 const PANDOC = `${origin('pandoc')}/app/`;
 
 const isImage = (file: File) => file.type.startsWith('image/');
 
 const isZip = (file: File) => /\.zip$/i.test(file.name) || /^application\/(?:x-)?zip/.test(file.type);
 
-/** Open a file: its document, in its app, as a new entry in the tab's history (Back returns); a zip's documents, kept or offered. */
+/** Opens a file's document as a new entry in the tab's history, so Back returns. A zip's documents are saved or offered. */
 export async function openFile(file: File, fallback: string): Promise<boolean> {
   if (isZip(file)) return openZip(file, fallback);
   if (isImage(file) && !imagesKept()) {
@@ -109,7 +106,10 @@ export async function openFile(file: File, fallback: string): Promise<boolean> {
   return true;
 }
 
-/** A file dropped anywhere on the page opens (the shell's), and a picture pasted in a document says why it does not go in: `before` makes the link current first, `app` is the app open now. Returns the undo. */
+/**
+ * Opens a file dropped anywhere on the page. A picture pasted where no host keeps pictures gets a message. `before`
+ * brings the link up to date first, and `app` is the current app. Returns the function that removes the listeners.
+ */
 export function opensDropped(before: () => void, app: () => string): () => void {
   const over = (e: DragEvent) => {
     if (!e.dataTransfer?.types.includes('Files')) return;
@@ -123,7 +123,8 @@ export function opensDropped(before: () => void, app: () => string): () => void 
     before();
     void openFile(file, app());
   };
-  // Capturing: an editor's own paste may stop there. Cells copied as words and a picture of them are words.
+  // On capture, because an editor may stop its own paste. Copied cells come as both text and a picture, and count as
+  // text.
   const paste = (e: ClipboardEvent) => {
     const dt = e.clipboardData;
     if (dt && !imagesKept() && !dt.getData('text/plain') && [...dt.files].some(isImage) && app()) toast(t('open-no-pictures'));
@@ -134,7 +135,10 @@ export function opensDropped(before: () => void, app: () => string): () => void 
   return () => (window.removeEventListener('paste', paste, true), window.removeEventListener('dragover', over), window.removeEventListener('drop', drop));
 }
 
-/** A plain-parameter link ("#title=…&doc=…", kit/core/plain.ts) made the packed link it stands for, the address replaced (Back does not return to it). */
+/**
+ * Replaces a plain-parameter link ("#title=…&doc=…", kit/core/plain.ts) with the packed link for the same document.
+ * It replaces the address, so Back does not return to it.
+ */
 export function unplain(pageApp: string) {
   const plain = readPlain(location.hash, pageApp, (id) => !!appOf(id));
   if (!plain) return;
@@ -144,23 +148,23 @@ export function unplain(pageApp: string) {
   history.replaceState(null, '', routeHash(def.id, encodeDoc(doc), view) + (plain.view === 'show' ? '?show' : ''));
 }
 
-/** A zip's document as it opens: a locked one is its link; one with words is called by its file's name if it names nothing. */
+/** The link to a zip's document. A locked one has its own. One with text is titled by its file's name if it has no title. */
 const opens = (d: InZip) => (d.payload ? routeHash(d.app, d.payload) : linkOf(d));
-/** As it is kept: its text as it was written, and the name the zip gives it. */
+/** A zip's document as it is saved: its text as written, and its title. */
 const kept = (d: InZip) => ({ app: d.app, title: d.payload ? '' : namedIn(d.app, d.text) || d.title || appOf(d.app)!.title(d.text), hash: routeHash(d.app, d.payload || encodeDoc(d.text)) });
 
-/** A zip opened: its documents kept (Saved) or offered (Private); one alone opens. */
+/** Opens a zip: its documents are saved (Saved) or offered (Private). A single one opens. */
 async function openZip(file: File, fallback: string): Promise<boolean> {
   let docs: InZip[] = [];
   try {
-    // A document is small (a file over 2 MB is not one, as above): only those are inflated.
+    // A document is at most 2 MB, as in openFile, so anything larger is not inflated.
     docs = readZip(
       unzip(new Uint8Array(await file.arrayBuffer()), (name, size) => /\.(?:tlo|md|markdown|txt)$/i.test(name) && size <= 2_000_000),
       fallback,
       known,
     );
   } catch {
-    // Not a zip after all: the same as one with nothing in it.
+    // Not a zip. Treated as an empty one.
   }
   if (!docs.length) {
     toast(t('open-that-zip-holds-no-documents'));
@@ -181,7 +185,7 @@ async function openZip(file: File, fallback: string): Promise<boolean> {
 
 let dialog: ToDialog | null = null;
 
-/** Under Private, a zip's documents listed by app and name: keep them here (Saved turned on), open the first, or a tap on one opens it. */
+/** Under Private, lists a zip's documents by app and title, with buttons to save them here (which turns on Saved) or open the first. A tap on one opens it. */
 async function offer(docs: InZip[]) {
   if (!dialog?.isConnected) {
     dialog = document.createElement('to-dialog') as ToDialog;
@@ -221,7 +225,7 @@ async function offer(docs: InZip[]) {
 
 let unread: ToDialog | null = null;
 
-/** Another program's file: what to do instead, copy and paste, or pandoc's converter and the Markdown it gives. */
+/** Says that another program's file cannot be opened, and what to do instead. */
 async function cannotOpen(name: string) {
   if (!unread?.isConnected) {
     unread = document.createElement('to-dialog') as ToDialog;

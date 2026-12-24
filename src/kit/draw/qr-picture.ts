@@ -1,10 +1,8 @@
 /**
- * The QR code as a picture a document can hold: a fence "```qr```". Empty, it is the code of this
- * document's own link (the one the shell holds now, `setSelfLink`), drawn afresh each time so it always
- * opens the document as it is; holding an address, it is that address's code. Write and Deck put
- * it in from Insert ▾ ("QR code of this document"), and draw it as they draw another document held in
- * them: the kit's registry lookup knows it by "qr" (kit/core/apps.ts), though it is not an app of its own (no
- * home row, no editor; editing it does nothing).
+ * The QR code as a picture in a document: a "```qr```" fence. An empty fence is the code of this document's own link
+ * (`setSelfLink`), drawn again at each change. A fence with an address is that address's code. Write and Deck insert
+ * it from Insert ▾ ("QR code of this document") and draw it as they draw an embedded document. The registry's lookup
+ * knows it as "qr" (kit/core/apps.ts), but it is not an app: it has no place on the home page and no editor.
  */
 import { QrCode } from 'lucide';
 import type { AppDef, Page } from '../core/app.ts';
@@ -16,14 +14,14 @@ import type { Block } from '../../doc/index.ts';
 export const QR_LANG = 'qr';
 
 let self = '';
-/** The link of the document on the page now: the shell's, after every change. */
+/** The current document's link. The shell sets it after every change. */
 export const setSelfLink = (link: string) => void (self = link);
 const selfLink = () => self;
 
-/** A QR fence: this document's own code. */
+/** A QR fence for this document's own code. */
 export const qrBlock = (): Block => ({ k: 'fence', lang: QR_LANG, body: '' });
 
-/** The code of `link` as a page: the code on white, a line under it. Too long for a code, or no link yet: a sentence instead. */
+/** The code of `link` as a page: the code on white with a line under it. A sentence instead when there is no link yet or it is too long for a code. */
 export function qrPage(link: string, caption = t('common-qr-code-of-this-document')): Page {
   const W = 360;
   const bytes = new TextEncoder().encode(link);
@@ -41,7 +39,7 @@ export function qrPage(link: string, caption = t('common-qr-code-of-this-documen
   return { w: W, h: W + 24, svg, alt: caption };
 }
 
-/** How the lookup knows a QR fence: enough of a definition for the hosts to draw it. */
+/** What the registry's lookup returns for a QR fence: enough of a definition for a host app to draw it. */
 export const qrPicture: AppDef = {
   id: QR_LANG,
   get name() {
@@ -61,6 +59,6 @@ export const qrPicture: AppDef = {
   title: () => '',
   retitle: (doc) => doc,
   view: (body) => [body.trim() ? qrPage(body.trim(), body.trim()) : qrPage(selfLink())],
-  // What it is, and the address it holds (this document's own when it names none).
+  // What it is, and its address (this document's own if it has none).
   text: (body) => [{ k: 'p', runs: [{ t: `${t('common-qr-code')}: ` }, ...(body.trim() || selfLink() ? [{ t: body.trim() || selfLink(), href: body.trim() || selfLink() }] : [])] }],
 };

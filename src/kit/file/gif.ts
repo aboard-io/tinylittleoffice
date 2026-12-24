@@ -1,9 +1,7 @@
 /**
- * An animated GIF from RGBA frames: GIF89a, one local colour table per frame (median cut to 256 colours),
- * transparency for see-through pixels, and the Netscape loop so it plays forever. Hand-rolled on purpose:
- * the browser has no GIF encoder of its own (WebCodecs and ImageEncoder stop at stills and video), and the
- * whole of it is shorter than a dependency's README. The Deck's film of itself and Motion's export both
- * come through here. No DOM.
+ * Writes an animated GIF from RGBA frames: GIF89a, a local color table per frame (median cut to 256 colors),
+ * transparency, and the Netscape extension that makes it loop. Browsers have no encoder for animated GIFs. The Deck's
+ * film and the Animator's export use it. No DOM.
  */
 export interface GifFrame {
   /** RGBA, width*height*4 bytes. */
@@ -12,12 +10,11 @@ export interface GifFrame {
 }
 
 /**
- * Quantize RGBA to at most 256 colours by median cut. Returns the
- * palette as RGB triples and one index per pixel. Pixels with alpha below
- * 128 are left out of the palette and get the index one past its end.
+ * Reduces RGBA to at most 256 colors by median cut. Returns the palette as RGB triples and one index per pixel.
+ * Pixels with alpha below 128 are left out of the palette and get the index one past its end.
  */
 export function quantize(data: Uint8ClampedArray | Uint8Array): { palette: Uint8Array; indices: Uint8Array } {
-  // Count the distinct opaque colours; note whether anything is see-through.
+  // Count the distinct opaque colors, and note whether anything is transparent.
   const counts = new Map<number, number>();
   let clear = false;
   for (let i = 0; i < data.length; i += 4) {
@@ -29,8 +26,8 @@ export function quantize(data: Uint8ClampedArray | Uint8Array): { palette: Uint8
   }
   const limit = clear ? 255 : 256;
   const colors = [...counts.keys()];
-  // Split the box with the widest channel at its weighted median, until
-  // we have enough boxes or nothing is left to split.
+  // Split the box with the widest channel at its weighted median, until there are enough boxes or nothing is left to
+  // split.
   const boxes: number[][] = [colors];
   const chan = (c: number, k: number) => (c >> (16 - 8 * k)) & 255;
   while (boxes.length < limit) {
@@ -57,7 +54,7 @@ export function quantize(data: Uint8ClampedArray | Uint8Array): { palette: Uint8
     for (let n = 0; cut < box.length - 2 && n + counts.get(box[cut])! < total / 2; cut++) n += counts.get(box[cut])!;
     boxes.splice(best, 1, box.slice(0, cut + 1), box.slice(cut + 1));
   }
-  // Each box becomes its weighted average colour.
+  // Each box becomes its weighted average color.
   const palette = new Uint8Array(boxes.length * 3);
   boxes.forEach((box, i) => {
     let r = 0,
@@ -98,7 +95,7 @@ function nearest(palette: Uint8Array, r: number, g: number, b: number): number {
   return best;
 }
 
-/** LZW as GIF wants it: variable code size, clear codes, 12 bits at most. */
+/** GIF's LZW: a variable code size up to 12 bits, with clear codes. */
 function lzw(indices: Uint8Array, minCodeSize: number): number[] {
   const out: number[] = [];
   let acc = 0,
@@ -140,14 +137,17 @@ function lzw(indices: Uint8Array, minCodeSize: number): number[] {
   return out;
 }
 
-/** Encode RGBA frames of one size as an animated GIF: looping for ever by default; `loop` repeats it that many times after the first play, and false leaves the loop block out (it plays once). */
+/**
+ * Encodes RGBA frames of one size as an animated GIF. It loops forever by default. A number in `loop` is how many
+ * times it repeats after the first play, and false plays it once.
+ */
 export function encodeGif(width: number, height: number, frames: GifFrame[], opts: { loop?: number | false } = {}): Uint8Array {
   const out: number[] = [];
   const u16 = (n: number) => out.push(n & 255, (n >> 8) & 255);
   out.push(...[...'GIF89a'].map((c) => c.charCodeAt(0)));
   u16(width);
   u16(height);
-  out.push(0x70, 0, 0); // no global colour table; 8-bit colour
+  out.push(0x70, 0, 0); // no global color table; 8-bit color
   if (opts.loop !== false) {
     out.push(0x21, 0xff, 0x0b, ...[...'NETSCAPE2.0'].map((c) => c.charCodeAt(0)), 3, 1);
     u16(opts.loop ?? 0);
@@ -161,11 +161,11 @@ export function encodeGif(width: number, height: number, frames: GifFrame[], opt
     let bits = 1;
     while (1 << bits < colors + (transparent ? 1 : 0)) bits++;
 
-    // Graphics control: disposal 2 (back to background), the delay, transparency.
+    // Graphics control: disposal 2 (clear to the background), the delay, transparency.
     out.push(0x21, 0xf9, 4, (2 << 2) | (transparent ? 1 : 0));
     u16(Math.max(2, Math.round(frame.delayMs / 10)));
     out.push(transparent ? colors : 0, 0);
-    // Image descriptor with a local colour table, padded to a power of two.
+    // The image descriptor, with a local color table padded to a power of two.
     out.push(0x2c);
     u16(0);
     u16(0);
@@ -175,7 +175,7 @@ export function encodeGif(width: number, height: number, frames: GifFrame[], opt
     const table = new Uint8Array(3 << bits);
     table.set(palette);
     out.push(...table);
-    // The pixels, LZW'd and cut into 255-byte sub-blocks.
+    // The pixels, compressed and cut into 255-byte sub-blocks.
     const minCodeSize = Math.max(2, bits);
     out.push(minCodeSize);
     const packed = lzw(indices, minCodeSize);

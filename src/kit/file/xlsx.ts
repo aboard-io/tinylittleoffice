@@ -1,26 +1,26 @@
 /**
- * A table block as an Excel workbook (.xlsx): one sheet, the names over the columns in its first row, each
- * cell a number, a string, or a formula in Excel's dialect with its worked-out value cached (Excel
- * recalculates on open; the cached value is for everything else). Typed columns get number formats: dates,
- * money, percentages. For a sheet document and for a table inside a text alike.
+ * Writes a table block as an Excel workbook (.xlsx), for a sheet document or a table in a text. There is one sheet,
+ * with the column names in its first row. A cell is a number, a string, or a formula in Excel's syntax with its
+ * cached value, for programs that do not recalculate on opening as Excel does. Dates, money and percentages get
+ * number formats.
  */
 import { formatValue, movedIn, nameKey, namedCells, rcToRef, remapRefs, stays, usedSize, type Evaluated, type Table } from '../../doc/index.ts';
 import { xml } from '../draw/draw.ts';
 import { XML_HEAD, zip } from './zip.ts';
 
-/** The names over the used columns, as a reader sees them: '' over a column that goes by its letter alone ("ColA"); null when every column does. */
+/** The names of the used columns, with '' for a column that has only its letter ("ColA"). Null when no column has a name. */
 export function sheetHeadings(t: Table, cols: number): string[] | null {
   const h = Array.from({ length: cols }, (_, c) => (/^Col[A-Z]$/.test(t.cols[c]?.name ?? '') ? '' : (t.cols[c]?.name ?? '')));
   return h.some(Boolean) ? h : null;
 }
 
-/** Our functions that go by another name in Excel's files. */
+/** Functions with another name in Excel's files. */
 const EXCEL: Record<string, string> = { AVG: 'AVERAGE', WORKDAYS: 'NETWORKDAYS', XLOOKUP: '_xlfn.XLOOKUP' };
 
-/** VLOOKUP with its default said: Excel looks for the nearest where ours looks for the same, unless told. */
+/** Adds the last argument to a VLOOKUP that omits it, because Excel's default is the nearest match and ours is an exact one. */
 function exactly(formula: string): string {
   let out = '';
-  /** Each bracket open: whether it is a VLOOKUP's, and how many arguments it has so far. */
+  /** The open brackets: whether each is a VLOOKUP's, and how many arguments it has so far. */
   const open: { look: boolean; args: number }[] = [];
   for (const part of formula.match(/"[^"]*"|VLOOKUP\s*\(|[^"]/gi) ?? []) {
     if (part.endsWith('(')) open.push({ look: part.length > 1, args: 1 });
@@ -34,7 +34,7 @@ function exactly(formula: string): string {
   return out;
 }
 
-/** Our formula dialect in Excel's, `off` rows down for the names' row: a named cell (see namedCells) is its reference there, words in quotes are left as they are. */
+/** A formula in Excel's syntax, moved `off` rows down for the row of names. A named cell (namedCells) becomes its reference. Quoted text is not changed. */
 export function toExcelFormula(raw: string, named?: Map<string, [number, number]>, off = 0): string {
   const ref = (word: string) => {
     const at = named?.get(nameKey(word));
@@ -54,32 +54,33 @@ export function toExcelFormula(raw: string, named?: Map<string, [number, number]
     .join('');
 }
 
-/** A currency as the sign Excel writes before an amount: a symbol as it is, a code ("GBP") as the browser writes it ("£"). */
+/** A currency as the sign Excel writes before an amount: a symbol as it is, and a code ("GBP") as the browser writes it ("£"). */
 function moneySign(currency: string): string {
   if (/^[A-Z]{3}$/.test(currency))
     try {
       return new Intl.NumberFormat(undefined, { style: 'currency', currency }).formatToParts(1).find((p) => p.type === 'currency')?.value ?? currency;
     } catch {
-      // Not one the browser knows: the code itself.
+      // Unknown to the browser: use the code.
     }
   return currency.replace(/"/g, '');
 }
 
-/** The workbook; `currency` is the document's, for money columns that name none ("$" where it names none either). */
+/** The workbook. `currency` is the document's, for money columns that name none. */
 export function tableToXlsx(t: Table, ev: Evaluated, created: number | null = null, currency = '$'): Uint8Array {
   const { rows, cols } = usedSize(t);
   const types = t.cols.map((c) => c.type);
-  // Each money column in its own currency: one number format a sign, the first of them style 2, the rest after 3.
+  // Each money column has its own currency, with one number format per sign. The first is style 2, and the rest come
+  // after 3.
   const signOf = (c: number) => moneySign(t.cols[c]?.currency || currency);
   const signs = [...new Set(t.cols.flatMap((col, c) => (col.type === 'money' ? [signOf(c)] : [])))];
   if (!signs.length) signs.push('$');
-  // Number formats for typed columns: 1 date, 2 money, 3 percent (see styles.xml below), 4 on more money.
+  // Number formats: 1 date, 2 money, 3 percent (styles.xml below), 4 and up more money.
   const styles: Partial<Record<string, string>> = { date: ' s="1"', percent: ' s="3"' };
   const styleOf = (c: number) => (types[c] === 'money' ? ((i) => ` s="${i ? 3 + i : 2}"`)(signs.indexOf(signOf(c))) : (styles[types[c]] ?? ''));
   const moneyFmt = (i: number) => `<numFmt numFmtId="${165 + i}" formatCode="${xml(`"${signs[i]}"#,##0.00`)}"/>`;
   const moneyXf = (i: number) => `<xf numFmtId="${165 + i}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`;
   const str = (ref: string, s: string) => `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xml(s)}</t></is></c>`;
-  // The names go in Excel's first row, so every row of ours is one further down, and so is every reference.
+  // The names take Excel's first row, so rows and references move down by one.
   const h = sheetHeadings(t, cols);
   const off = h ? 1 : 0;
   const named = namedCells(t);
@@ -97,7 +98,7 @@ export function tableToXlsx(t: Table, ev: Evaluated, created: number | null = nu
       } else if (typeof v === 'number' && isFinite(v) && types[c] !== 'check') {
         cells += `<c r="${ref}"${styleOf(c)}><v>${v}</v></c>`;
       } else {
-        // Words as they read: an apostrophe that keeps them from a formula or a number is not among them (asWords).
+        // The text as it reads, without the apostrophe that marks it as text (asWords).
         cells += str(ref, typeof v === 'string' ? v : raw);
       }
     }

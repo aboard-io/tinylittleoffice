@@ -1,8 +1,8 @@
 /**
- * A document presented a step at a time (AppDef.steps; a slide that holds it builds on each click): the
- * page the whole document makes, drawn with only the part shown so far, so nothing moves as it builds. An
- * app whose drawing places things from the top (a list) draws the part of its document and takes the
- * whole's size here; one that fits its drawing to everything (a map) draws `upTo` itself.
+ * Presents a document one step at a time (AppDef.steps; a slide that embeds it builds on each click). It draws the
+ * part shown so far at the size of the whole, so that nothing moves as it builds. An app that lays things out from
+ * the top (a list) draws the part of its document and takes the whole's size from here. One that fits its drawing to
+ * everything (a map) handles `upTo` itself.
  */
 import type { Page } from '../core/app.ts';
 

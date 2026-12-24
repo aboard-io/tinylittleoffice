@@ -1,22 +1,20 @@
 /**
- * A PDF of words rather than of pictures: a title, sections, and bullets
- * under them, set in Helvetica, code in Courier (two of the fonts every PDF reader has, so
- * nothing is embedded), wrapped to the page, broken across Letter pages,
- * the words selectable, linked words clickable, each section a bookmark in
- * the reader's outline, the pages numbered. Helvetica's own widths are below, so lines break
- * where the reader will draw them. It writes Windows-1252: a character
- * outside it (beyond Western European letters) shows as "?".
+ * Writes a PDF of real text: a title, sections and bullets, wrapped and broken across Letter pages with page numbers.
+ * The text can be selected, links can be clicked, and each section is a bookmark. The fonts are Helvetica, and
+ * Courier for code, which every PDF reader has, so nothing is embedded. Helvetica's widths are below, so lines break
+ * where the reader draws them. The text is Windows-1252: a character outside it (beyond Western European letters)
+ * becomes "?".
  */
 import type { Run } from '../../doc/index.ts';
 
 export interface TextBlock {
-  /** 'title' at the top; 'h' a section, a bookmark; 'li' a bullet, `depth` levels in (0 the first); 'p' plain words. */
+  /** 'title' at the top, 'h' a section with a bookmark, 'li' a bullet `depth` levels in (from 0), 'p' plain text. */
   kind: 'title' | 'h' | 'li' | 'p';
   runs: (Run & { sup?: boolean })[];
   depth?: number;
 }
 
-// Helvetica and Helvetica-Bold advance widths for " " to "~", in thousandths of the type size (Adobe's metrics).
+// The widths of " " to "~" in Helvetica and Helvetica-Bold, in thousandths of the font size (Adobe's metrics).
 const REG = [
   278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611,
   778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833,
@@ -58,7 +56,7 @@ const SPECIAL: Record<string, number> = {
 };
 const WIDE: Record<number, number> = { 0x95: 350, 0x96: 556, 0x97: 1000, 0x85: 1000, 0x91: 222, 0x92: 222, 0x93: 333, 0x94: 333, 0x99: 1000, 0x80: 556 };
 
-/** A character as the byte Windows-1252 has for it; "?" where it has none. */
+/** A character's byte in Windows-1252, or "?". */
 function byte(ch: string): number {
   const c = ch.codePointAt(0)!;
   if (c >= 32 && c < 127) return c;
@@ -66,7 +64,7 @@ function byte(ch: string): number {
   return SPECIAL[ch] ?? 63;
 }
 const encode = (s: string) => [...s].map(byte);
-/** Width in points of text at a size, bold or not; code (`mono`) in Courier, 600 thousandths a character. */
+/** The width of text in points at a size. Courier (`mono`) is 600 thousandths per character. */
 export function measure(s: string, size: number, bold = false, mono = false): number {
   if (mono) return (encode(s).length * 600 * size) / 1000;
   const t = bold ? BOLD : REG;
@@ -106,7 +104,7 @@ interface Line {
   mark?: string;
 }
 
-/** The words of runs as pieces, a word (with its space) each, so lines break between them. */
+/** Splits runs into words, each with its space, so that lines break between them. */
 function piecesOf(runs: (Run & { sup?: boolean })[], bold: boolean): Piece[] {
   return runs.flatMap<Piece>((r) =>
     r.ic || r.fn !== undefined
@@ -121,7 +119,7 @@ function piecesOf(runs: (Run & { sup?: boolean })[], bold: boolean): Piece[] {
 }
 
 export function textPdf(blocks: TextBlock[], title = ''): Uint8Array {
-  // Lay out: every block as lines, each knowing its type and where it starts.
+  // Lay out the blocks as lines, each with its font size and where it starts.
   const lines: Line[] = [];
   const BULLETS = ['•', '–', '·'];
   for (const blk of blocks) {
@@ -147,7 +145,7 @@ export function textPdf(blocks: TextBlock[], title = ''): Uint8Array {
       const sz = p.sup ? size * 0.65 : size;
       while (rest) {
         const w = measure(rest.trimEnd(), sz, p.b, p.c);
-        // (A note's mark stays with the word before it.)
+        // A footnote's number stays with the word before it.
         if (at + w <= room || (at === 0 && w <= room) || p.sup) {
           cur.pieces.push({ p: { ...p, t: rest }, x: at, w: measure(rest, sz, p.b, p.c) });
           at += measure(rest, sz, p.b, p.c);
@@ -170,7 +168,7 @@ export function textPdf(blocks: TextBlock[], title = ''): Uint8Array {
     lines.push(cur);
   }
 
-  // Pages: lines down each, a heading never left alone at the foot of one.
+  // Break the lines into pages. A heading is not left alone at the foot of one.
   const pages: { line: Line; y: number }[][] = [[]];
   let y = H - M;
   lines.forEach((l, i) => {
@@ -184,7 +182,7 @@ export function textPdf(blocks: TextBlock[], title = ''): Uint8Array {
     if (l.rule) y -= 10;
   });
 
-  // Draw: each page a stream of text and lines, its links as annotations.
+  // Draw each page: a stream of text and lines, with its links as annotations.
   const font = (p: Piece) => (p.c ? '/F5' : p.b ? (p.i ? '/F4' : '/F2') : p.i ? '/F3' : '/F1');
   const drawn = pages.map((page, pi) => {
     let s = '';
@@ -196,7 +194,7 @@ export function textPdf(blocks: TextBlock[], title = ''): Uint8Array {
         const px = line.x + x;
         s += `BT ${font(p)} ${p.sup ? (line.size * 0.65).toFixed(2) : line.size} Tf ${p.href ? LINK + ' rg' : '0 g'} 1 0 0 1 ${px.toFixed(2)} ${(p.sup ? base + line.size * 0.35 : base).toFixed(2)} Tm ${str(p.t)} Tj ET\n`;
         if (!p.href) return;
-        // A link of several words is one underline and one place to click, as far as the line goes.
+        // A link of several words is one underline and one area to click on each line.
         const goesOn = line.pieces[k + 1]?.p.href === p.href;
         const tw = goesOn ? w : measure(p.t.trimEnd(), line.size, p.b, p.c);
         s += `${LINK} RG 0.6 w ${px.toFixed(2)} ${(base - 1.5).toFixed(2)} m ${(px + tw).toFixed(2)} ${(base - 1.5).toFixed(2)} l S\n`;
@@ -206,7 +204,7 @@ export function textPdf(blocks: TextBlock[], title = ''): Uint8Array {
       });
       if (line.rule) s += `0.31 0.27 0.9 RG 2 w ${M} ${(base - 10).toFixed(2)} m ${W - M} ${(base - 10).toFixed(2)} l S\n`;
     }
-    // Page numbers, when there is more than one page, small and grey at the foot.
+    // Page numbers, small and gray at the foot, when there is more than one page.
     if (pages.length > 1) {
       const num = `${pi + 1} / ${pages.length}`;
       s += `BT /F1 9 Tf 0.45 g ${(W / 2 - measure(num, 9) / 2).toFixed(2)} ${(M / 2).toFixed(2)} Td ${str(num)} Tj ET\n`;
@@ -214,7 +212,8 @@ export function textPdf(blocks: TextBlock[], title = ''): Uint8Array {
     return { s, links };
   });
 
-  // The file. Objects: 1 catalog, 2 pages, 3 info, 4-7 fonts, 8 outlines, 9 code's font, then a page, its contents and its links for each page, then a bookmark for each section.
+  // Objects: 1 catalog, 2 pages, 3 info, 4-7 fonts, 8 outlines, 9 the code font, then a page, its contents and its
+  // links for each page, then a bookmark for each section.
   const objs: string[] = [];
   const set = (n: number, body: string) => (objs[n] = body);
   const fonts = ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'];
@@ -237,7 +236,7 @@ export function textPdf(blocks: TextBlock[], title = ''): Uint8Array {
     set(content, `<< /Length ${d.s.length} >>\nstream\n${d.s}endstream`);
     pageIds.push(page);
   });
-  // Bookmarks: a section each, opening its page where it starts.
+  // A bookmark for each section, at the place where it starts.
   const marks = pages.flatMap((page, pi) => page.filter(({ line }) => line.mark).map(({ line, y }) => ({ title: line.mark!, page: pageIds[pi], y: y + line.lead + line.before })));
   const markIds = marks.map(() => n++);
   marks.forEach((m, i) =>
@@ -251,7 +250,8 @@ export function textPdf(blocks: TextBlock[], title = ''): Uint8Array {
   set(2, `<< /Type /Pages /Kids [${pageIds.map((p) => `${p} 0 R`).join(' ')}] /Count ${pageIds.length} >>`);
   set(3, `<< /Title ${hexText(title)} /Producer (Tiny Little Office) >>`);
 
-  // Written out byte for byte (the streams hold Windows-1252, not UTF-8), with the table of where each object starts.
+  // Written byte by byte, because the streams are Windows-1252 and not UTF-8, with a table of where each object
+  // starts.
   let out = '%PDF-1.4\n%âãÏÓ\n';
   const offsets: number[] = [];
   for (let i = 1; i < objs.length; i++) {
@@ -267,7 +267,7 @@ export function textPdf(blocks: TextBlock[], title = ''): Uint8Array {
   return Uint8Array.from(out, (c) => c.charCodeAt(0) & 0xff);
 }
 
-/** Text for the reader's own lists (bookmarks, the title): UTF-16, so any character shows. */
+/** Text for the reader's own lists (bookmarks, the title). It is UTF-16, so any character shows. */
 const hexText = (s: string) =>
   '<FEFF' +
   [...s]

@@ -1,7 +1,7 @@
 /**
- * A QR code from bytes: the standard construction (byte mode, error correction level L, the smallest
- * version that fits, the best mask), after Project Nayuki's reference. Returns the modules, row by row.
- * There is no native API for this.
+ * A QR code from bytes, after Project Nayuki's reference: byte mode, error correction level L, the smallest version
+ * that fits, and the mask with the lowest penalty. Returns the modules, row by row. Browsers have no API that makes
+ * one.
  */
 export const QR_MAX_BYTES = 2953;
 
@@ -28,7 +28,7 @@ function alignmentPositions(v: number): number[] {
   return out;
 }
 
-/* Reed-Solomon over GF(2^8) */
+/* Reed-Solomon over GF(2^8). */
 const mul = (x: number, y: number) => {
   let z = 0;
   for (let i = 7; i >= 0; i--) {
@@ -62,7 +62,7 @@ function rsRemainder(data: number[], divisor: number[]): number[] {
 
 export function qrCode(bytes: Uint8Array): boolean[][] {
   if (bytes.length > QR_MAX_BYTES) throw new Error('too long for a QR code');
-  // The smallest version with room: mode (4 bits), count (8 or 16), the bytes.
+  // The smallest version with room for the mode (4 bits), the count (8 or 16) and the bytes.
   let v = 1;
   while (4 + (v < 10 ? 8 : 16) + bytes.length * 8 > dataCodewords(v) * 8) v++;
   const bits: number[] = [];
@@ -97,7 +97,7 @@ export function qrCode(bytes: Uint8Array): boolean[][] {
   const all: number[] = [];
   for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => (i !== shortLen - ecc || j >= shortBlocks) && all.push(b[i]));
 
-  // The grid: function patterns, then data in the zigzag, then the best mask.
+  // The grid: function patterns, then the data in a zigzag, then the best mask.
   const size = v * 4 + 17;
   const m = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
   const fn = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
@@ -128,7 +128,7 @@ export function qrCode(bytes: Uint8Array): boolean[][] {
     }),
   );
   const formatArea = (mask: number) => {
-    // Level L is 01; BCH(15,5) on the five bits.
+    // Level L is 01, with BCH(15,5) on the five bits.
     let r = (1 << 3) | mask;
     for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
     const f = ((((1 << 3) | mask) << 10) | r) ^ 0x5412;
@@ -154,7 +154,7 @@ export function qrCode(bytes: Uint8Array): boolean[][] {
       set(b, a, on);
     }
   }
-  // Data, two columns at a time, up and down.
+  // The data, two columns at a time, up and down.
   let i = 0;
   for (let right = size - 1; right >= 1; right -= 2) {
     if (right === 6) right = 5;
@@ -244,7 +244,7 @@ export function qrCode(bytes: Uint8Array): boolean[][] {
   return m;
 }
 
-/** The code as SVG, with the quiet zone the standard asks for. */
+/** The code as SVG, with the quiet zone that the standard requires. */
 export function qrSvg(bytes: Uint8Array, px = 4): string {
   const m = qrCode(bytes);
   const n = m.length + 8;

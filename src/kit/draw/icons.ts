@@ -1,15 +1,11 @@
 /**
- * Icons: Lucide's, as inline SVG. UI is the set the kit and the bars reach for; an app's own icon is a
- * Lucide node too (see AppDef.icon). (A dependency, where native has nothing: there is no icon API.)
+ * Icons from Lucide, as inline SVG. UI is the set the interface uses, and an app's own icon is a Lucide node too
+ * (AppDef.icon).
  *
- * A document may name any Lucide icon; the starter set draws at once, the rest after one lazy load.
- * LIBRARY is the starter set (":rocket Launch" in a drawing, ":rocket:" in words), by short name, drawn
- * under node as well as in a browser; the rest of Lucide joins it from one lazy import (icons-full.ts, which
- * the picker brings too; in the built site, part of the app file) under Lucide's own kebab-case names. loadIcons()
- * imports it once;
- * onIcons() tells whoever drew a name it did not know yet (<to-text> draws again); ensureIcons(names) is
- * what a caller awaits before drawing a view or an export that names an icon the starter set lacks
- * (iconNames(doc) lists what a document names). A view itself stays synchronous.
+ * A document can name any Lucide icon (":rocket Launch" in a drawing, ":rocket:" in words). LIBRARY starts with a set
+ * under short names, which is drawn at once and under node. The rest is one lazy import (icons-full.ts) under
+ * Lucide's own names. Drawing is synchronous, so onIcons() tells whoever drew an unknown name to draw again after the
+ * import, and a caller that needs the icons first, such as an export, awaits ensureIcons(iconNames(doc)).
  */
 import { svg, type TemplateResult } from 'lit/html.js';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
@@ -75,7 +71,7 @@ import {
   Code,
   Play,
   Send,
-  // the starter library
+  // The starter library.
   Rocket,
   Lightbulb,
   Target,
@@ -231,8 +227,8 @@ export const UI = {
 } as const;
 
 /**
- * The icons a document may name, by short name: the starter set, with keywords in icons-search.ts so they
- * can be suggested; every other Lucide icon joins under its own name once the full library has loaded.
+ * The icons a document can name. It has the starter set, whose keywords for suggestions are in icons-search.ts, and
+ * the other Lucide icons after the full library has loaded.
  */
 export const LIBRARY: Record<string, IconNode> = {
   rocket: Rocket,
@@ -327,7 +323,7 @@ export const LIBRARY: Record<string, IconNode> = {
   flower: Flower2,
 };
 
-/** More icons by name (the full library, once loaded); a name already taken keeps its icon. */
+/** Adds icons by name (the full library). A name already taken keeps its icon. Returns the names added. */
 export function addIcons(more: Record<string, IconNode>): string[] {
   const added: string[] = [];
   for (const [name, node] of Object.entries(more)) {
@@ -344,15 +340,15 @@ let full: Promise<void> | null = null;
 let joined = false;
 const listeners = new Set<() => void>();
 
-/** Called by icons-full.ts once the whole of Lucide has joined LIBRARY: everyone waiting draws again. */
+/** Called by icons-full.ts when the rest of Lucide has been added. Those waiting then draw again. */
 export function fullJoined() {
   if (joined) return;
   joined = true;
   for (const f of [...listeners]) f();
 }
-/** Whether the whole of Lucide has joined (a name unknown now is unknown for good). */
+/** Whether all of Lucide has loaded, so that a name still unknown is not an icon. */
 export const iconsComplete = () => joined;
-/** The whole of Lucide, imported once (lazily); resolves when it has joined, never rejects (where it cannot come, the names stay names). */
+/** Loads the rest of Lucide, once. It does not reject: if the import fails, the names stay unknown. */
 export function loadIcons(): Promise<void> {
   if (joined) return Promise.resolve();
   return (full ??= import('./icons-full.ts').then(
@@ -360,21 +356,20 @@ export function loadIcons(): Promise<void> {
     () => void (full = null),
   ));
 }
-/** Told once the whole of Lucide has joined; returns the way to stop listening. */
+/** Calls `f` when the rest of Lucide has loaded. Returns the function that stops it. */
 export function onIcons(f: () => void): () => void {
   listeners.add(f);
   return () => void listeners.delete(f);
 }
-/** Every name known, loading the rest of Lucide first when one is not: resolves at once when they all are. */
+/** Resolves when these names can be drawn. Loads the rest of Lucide only if one is unknown. */
 export function ensureIcons(names: Iterable<string>): Promise<void> {
   if (joined) return Promise.resolve();
   for (const n of names) if (!Object.hasOwn(LIBRARY, n)) return loadIcons();
   return Promise.resolve();
 }
 /**
- * The icon names a document's text holds, each once: ":name:" in words, ":name" at the start of a label (a
- * drawing's shape). A colon after a letter or digit ("10:30", "a:b") is not one. Generous on purpose: a word
- * read as a name only costs a lazy load.
+ * The icon names in a document's text, each once: ":name:" in words, and ":name" at the start of a drawing's label. A
+ * colon after a letter or digit ("10:30", "a:b") does not count. A word mistaken for a name only costs a lazy load.
  */
 export function iconNames(doc: string): string[] {
   const out = new Set<string>();
@@ -382,11 +377,11 @@ export function iconNames(doc: string): string[] {
   return [...out];
 }
 
-/** Whether what the picker gave is an icon's name ("car-front") rather than an emoji's character. */
+/** Whether the picker returned an icon's name ("car-front") and not an emoji. */
 export const isIconName = (s: string): boolean => /^[a-z][a-z0-9-]*$/.test(s);
 
-/** The icon a document names, or undefined while nothing goes by that name. */
-/** (Its own names alone: a document naming ":constructor:" names no icon, rather than an Object's.) */
+/** The icon with a name, or undefined if there is none. */
+/** Own properties only, so that ":constructor:" is not an icon. */
 export const iconNamed = (name: string): IconNode | undefined => (Object.hasOwn(LIBRARY, name) ? LIBRARY[name] : undefined);
 
 function attrs(a: Record<string, string | number | undefined>): string {
@@ -396,7 +391,7 @@ function attrs(a: Record<string, string | number | undefined>): string {
     .join(' ');
 }
 
-/** Inner markup (paths etc.) of an icon, for any <svg>: written once per icon. */
+/** The inner markup of an icon, cached per icon. */
 const inners = new WeakMap<IconNode, string>();
 export const iconInner = (node: IconNode): string => {
   let inner = inners.get(node);
@@ -405,9 +400,9 @@ export const iconInner = (node: IconNode): string => {
 };
 
 /**
- * A complete inline <svg> for an icon, decorative (its button or line carries the words): made once per icon, size and
- * class, as a bar is drawn again and again. `size` is in the stylesheet's sixteenths of the scale the icon is under (--i,
- * kit.css's .to-icon): the nav's inside the nav, the document's in the document.
+ * An icon as an inline <svg>, hidden from screen readers because its button or line has the words. Cached per icon,
+ * size and class. `size` is in sixteenths of the scale around it (--i, kit.css .to-icon), which differs between the
+ * nav and the document.
  */
 const drawn = new WeakMap<IconNode, Map<string, TemplateResult>>();
 export function icon(node: IconNode, size = 20, cls = ''): TemplateResult {
@@ -422,11 +417,11 @@ export function icon(node: IconNode, size = 20, cls = ''): TemplateResult {
   return made;
 }
 
-/** An icon drawn into a picture (an SVG page), at x, y, `size` wide. A large one is drawn with a finer line. */
+/** An icon in an SVG page, at x, y, `size` wide. A large one has a thinner line. */
 export const iconGlyph = (node: IconNode, x: number, y: number, size: number, color: string): string =>
   `<g transform="translate(${Math.round(x * 100) / 100} ${Math.round(y * 100) / 100}) scale(${Math.round((size / 24) * 1000) / 1000})" fill="none" stroke="${color}" stroke-width="${size > 40 ? 1.6 : 2}" stroke-linecap="round" stroke-linejoin="round">${iconInner(node)}</g>`;
 
-/** An icon by name, drawn into a picture; '' for a name nothing goes by. */
+/** An icon by name in an SVG page, or '' for an unknown name. */
 export const glyphNamed = (name: string, x: number, y: number, size: number, color: string): string => {
   const node = iconNamed(name);
   return node ? iconGlyph(node, x, y, size, color) : '';
