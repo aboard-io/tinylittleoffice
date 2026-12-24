@@ -1,17 +1,14 @@
 /**
- * The Board's templates: Blank is the app's own (To do, Doing and Done, no cards); these are the rest, each a table
- * with a status column, a title column and two or three typed fields, its lanes fixed in the head so an empty lane
- * shows and the lanes keep their order. Written by the kernel (the model's `boardDoc`, as a host builds a board from
- * its own records), so each is canonical and round-trips byte for byte (tests/view.test.ts holds every one).
- * templates.md beside this file says what each is for. Their names and blurbs are the reader's language; their cards
- * are English, as the suite's templates are.
+ * The Board's templates other than Blank. Each sets its lanes in the head, so that empty lanes show. Names and blurbs
+ * are translated; the cards are in English. tests/view.test.ts checks that each round-trips. templates.md says what
+ * each is for.
  */
 import { column, write } from '../../doc/index.ts';
 import { t } from '../../kit/core/i18n.ts';
 import type { Template } from '../../kit/core/app.ts';
 import { boardDoc } from './model.ts';
 
-/** A template's text: its lanes, its columns by their headings (`Status:option`), its rows. */
+/** A template's text from its lanes, column headings (`Status:option`) and rows. */
 const board = (lanes: string[], head: string[], ...rows: string[][]) => write(boardDoc(lanes, head.map(column), rows));
 
 const PROJECT = board(
