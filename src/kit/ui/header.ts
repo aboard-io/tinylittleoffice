@@ -1,26 +1,22 @@
 /**
- * <to-header>: a page's header in the site's look, for a page that is not the site and has no <to-shell>
- * (docs/library.md, A page's header): the way back up (breadcrumbs), the page's title, and room for the page's own
- * search and actions. On a narrow page the search takes a row of its own under the rest.
+ * <to-header>: a page header for a host's page (docs/library.md, A page's header), with breadcrumbs, a title, and
+ * slots for search and actions. On a narrow page the search has a row of its own.
  *
- * - `heading`: the title. `editable`: the title is a field (Enter or leaving it keeps a new one, told in
- *   `titlechange`, `{ title }`; Escape puts the old one back). A `heading` the page gives while the field has the focus
- *   (a route changed under it) is the field's words from then on, and leaving it tells nothing of the words before.
- *   `level`: the heading's level (1).
- * - A long title wraps to two lines before it is cut short; a title that is a field, one line, is drawn smaller (to
- *   three quarters of its size) before it is. Beside the search, the search gives way first, down to its least.
- * - `crumbs`: the way back up, `{ label, href? }` each (Crumb), from the top. One with an address is a link; one without
- *   is a button. Either is told in `crumbpick`, cancelable, `{ index, crumb }`: a page that routes itself prevents the
- *   link and goes there its own way.
- * - Slots (kit/ui/slots.ts): `start` before the title (an icon, a back button), `search` (a <to-search>, say) and
- *   `actions` at the end (buttons, a menu).
+ * - `heading` is the title and `level` its heading level (1). With `editable` it is a field: Enter or leaving it
+ *   fires `titlechange`, `{ title }`, and Escape restores the old title. If the page sets `heading` while the field
+ *   has the focus, the field takes the new title and does not report the old text.
+ * - A long title wraps to two lines. An editable one has a single line and shrinks to three quarters of its size
+ *   instead.
+ * - `crumbs` are `{ label, href? }`, from the top. Each is a link, or a button without `href`. Either fires
+ *   `crumbpick` (cancelable), `{ index, crumb }`.
+ * - Slots (kit/ui/slots.ts): `start` before the title, `search`, and `actions` at the end.
  */
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { t } from '../core/i18n.ts';
 import { Slots } from './slots.ts';
 
-/** One step of the way back up: its words and, where it opens as a link, its address. */
+/** One breadcrumb: its words, and its address when it is a link. */
 export interface Crumb {
   label: string;
   href?: string;
@@ -38,9 +34,9 @@ export class ToHeader extends LitElement {
   declare level: number;
   declare crumbs: Crumb[];
   private slots = new Slots(this);
-  /** The title as it was when the field took the focus: what Escape puts back. */
+  /** The title when the field took the focus, which Escape restores. */
   private was = '';
-  /** The title the field last took (as it took the focus, or kept, or was given while it had it): a heading other than it was given by the page. */
+  /** The title the field last held or saved. If `heading` differs from it, the page has set a new one. */
   private took = '';
   private sized: ResizeObserver | null = null;
 
@@ -66,7 +62,7 @@ export class ToHeader extends LitElement {
     this.sized = null;
   }
   protected updated(changed: PropertyValues<this>) {
-    // A title the page gave while the field has the focus: the field's words now, and the one leaving it would compare with.
+    // The page set a title while the field had the focus, so the field takes it.
     const field = this.field;
     if (changed.has('heading') && field && document.activeElement === field && this.heading !== this.took) {
       field.value = this.heading;
@@ -74,7 +70,7 @@ export class ToHeader extends LitElement {
     }
     this.fit();
   }
-  /** A title that is a field drawn smaller where its words would be cut short, down to three quarters of its size. */
+  /** Shrinks an editable title that does not fit, down to three quarters of its size. */
   private fit() {
     const field = this.field;
     const title = this.querySelector<HTMLElement>('.to-ph-title');
@@ -88,10 +84,9 @@ export class ToHeader extends LitElement {
   get field(): HTMLInputElement | null {
     return this.querySelector<HTMLInputElement>('.to-ph-title input');
   }
-  /** The title typed kept: told when it changed (and is not empty), else the field shows the title again. */
+  /** Fires `titlechange` when the title changed and is not empty. Otherwise the field shows the old title again. */
   private keep(field: HTMLInputElement) {
-    // The page gave a title since the field took its words (a route changed before the update drew it): that is the
-    // title, and the words in the field, the old one's, are not a new title.
+    // The page set a new title before the update drew it, so the text in the field belongs to the old one.
     if (this.heading !== this.took) {
       field.value = this.took = this.was = this.heading;
       return;

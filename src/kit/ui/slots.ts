@@ -1,9 +1,7 @@
 /**
- * Slots for an element drawn in the light DOM, as the kit's are (its stylesheet reaches them, a page's own rules do
- * too): a child the page gives with `slot="<name>"` is taken out as the element first draws, and put where the
- * element's template names that slot (`${this.slots.get('actions')}`), moved there, never copied, so its listeners
- * and its state go with it. A child given later with a `slot` joins its slot at once. A child with no `slot` is left
- * where the page put it. <to-table>'s toolbar and <to-header>'s actions and search are slots so.
+ * Slots for an element that draws in the light DOM, as the kit's do. A child with `slot="<name>"` is moved to where
+ * the element's template draws `this.slots.get('<name>')`. It is moved, not copied, so it keeps its listeners and
+ * state. A child added later joins its slot at once. A child without `slot` stays where the page put it.
  *
  *   class ToThing extends LitElement {
  *     private slots = new Slots(this);
@@ -19,8 +17,8 @@ export class Slots {
   constructor(private host: HTMLElement & ReactiveControllerHost) {}
 
   /**
-   * The host's children with a `slot`, taken out before the first draw (from createRenderRoot, so Lit's own place in the
-   * host is not beside a child that is about to move), and those added later, as they come.
+   * Takes the host's slotted children out before the first draw, and watches for more. Call it from createRenderRoot,
+   * so that Lit does not mark its place beside a child that is about to move.
    */
   take(): void {
     this.gather();
@@ -28,7 +26,7 @@ export class Slots {
     this.watch.observe(this.host, { childList: true });
   }
 
-  /** The children given for a slot, in their order: what a template draws where the slot is. */
+  /** The children given for a slot, in order. */
   get(name: string): Element[] {
     return this.held.get(name) ?? [];
   }
@@ -38,7 +36,7 @@ export class Slots {
     return this.get(name).length > 0;
   }
 
-  /** The host's own children with a `slot` taken into their slots; true when there were any. */
+  /** Moves the host's slotted children into their slots. True when there were any. */
   private gather(): boolean {
     const come = [...this.host.children].filter((el) => el.hasAttribute('slot'));
     for (const el of come) {

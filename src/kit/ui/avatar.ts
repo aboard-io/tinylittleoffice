@@ -1,12 +1,10 @@
 /**
- * <to-avatar>: a person drawn small on a host's page (docs/library.md, The kit's small pieces): their initials
- * (kit/ui/initials.ts `initial`) in a disc of a hue of their own (`hueOf`), the same for the same name on a Board's
- * card, in a typed table's person cell and here, with their name for a screen reader and as the disc's title. A page
- * draws one beside a lead's owner, a document's people, a task's assignee.
+ * <to-avatar>: a person's initials in a colored disc (docs/library.md, The kit's small pieces). The same name always
+ * has the same hue (kit/ui/initials.ts), here, in a typed table and on a Board card.
  *
- * - `name`: the person's. `href`: where the disc opens (a link); without it, a plain disc. `size`: `s` (1.5rem, a
- *   table's), `m` (1.75rem, the default) or `l` (2.5rem, a page's header); a page may set `--to-av-size` instead.
- * - A few in a row (a document's people) go in a `.to-avatars`, each overlapping the one before it a little.
+ * - `name` is also the disc's title and its name for a screen reader. With `href` the disc is a link.
+ * - `size` is `s` (1.5rem), `m` (1.75rem, the default) or `l` (2.5rem). `--to-av-size` sets another.
+ * - Discs in a `.to-avatars` element overlap a little.
  */
 import { LitElement, html, nothing } from 'lit';
 import { hueOf, initial } from './initials.ts';

@@ -1,23 +1,16 @@
 /**
- * <to-template-picker> and `pickTemplate(app?)`: a document to start from, chosen from the apps' templates and handed
- * back to the page, never opened (docs/library.md, A template picker). The home page's templates dialog (kit/ui/home.ts)
- * opens the document it is chosen in; this one gives it to the page that asked, as `{ app, id, title, text }`
- * (PickedTemplate: the app's id, the template's, its name, and its TLO text), for a host that keeps its documents
- * itself (a CRM built on the library writes an exploration from one).
+ * <to-template-picker> and `pickTemplate(app?)`: a dialog to choose a document to start from (docs/library.md, A
+ * template picker). It returns the choice to the page as PickedTemplate and opens nothing. The home page's own
+ * templates dialog (kit/ui/home.ts) opens the document instead.
  *
- * The templates are the registry's (`appOf(id).templates()`, an app built outside the suite's too), each drawn small
- * from its own document (<to-preview>), under its app's name, Blank first where the app's templates carry no blank of
- * their own (its `blank()`, named as a new document of the app is). `app` names one app; `apps`, a few (a host that
- * keeps documents of a few apps: a text, a deck, a sheet), offered first as a menu of the apps, each its icon, name and
- * line, the one chosen's templates then, with a way back to the apps; without either, every app of the suite. It is a listbox in a dialog, its keys a menu's (kit/ui/menu.ts): the arrows, Home and End, letters, Enter;
- * Escape or a click outside lets it go.
+ *   const picked = await pickTemplate('write'); // null if closed
+ *   const one = await pickTemplate(['write', 'deck', 'sheet']); // choose the app first, then the template
  *
- *   const picked = await pickTemplate('write');   // null when let go
- *   const one = await pickTemplate(['write', 'deck', 'sheet', 'outline', 'board']);   // the apps first, then one's templates
- *   if (picked) save(picked.title, picked.text);
+ * The templates come from the registry (`appOf(id).templates()`), so an app built outside the suite has its own.
+ * Blank is first, unless the app's templates include blanks. Its keys are a menu's (kit/ui/menu.ts).
  *
- * The element is for a page that places it itself: `show()` opens it and resolves as `pickTemplate` does, and a
- * template chosen is told in `templatepick` too.
+ * A page that places the element itself calls `show()`, which resolves as `pickTemplate` does. A choice also fires
+ * `templatepick`.
  */
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import type { AppDef, Template } from '../core/app.ts';
@@ -31,7 +24,7 @@ import { hoverFocus, menuKey } from './menu.ts';
 import { focusBack } from './dialog.ts';
 import './preview.ts';
 
-/** A document to start from: its app, the template's id ("blank" for Blank), its name, and its text. */
+/** A document to start from: its app, the template's id ("blank" for Blank), its name and its TLO text. */
 export interface PickedTemplate {
   app: string;
   id: string;
@@ -43,13 +36,13 @@ let n = 0;
 
 export class ToTemplatePicker extends LitElement {
   static properties = { app: {}, apps: { attribute: false }, chosen: { state: true }, lists: { state: true } };
-  /** The one app whose templates are offered; '' for every app of the suite. */
+  /** The one app whose templates are offered, or '' for every app. */
   declare app: string;
-  /** The apps offered, by id, when they are a few: more than one, a menu of them first. */
+  /** The ids of the apps offered. With more than one, a menu of apps comes first. */
   declare apps: string[];
-  /** The app chosen from the menu of `apps`; '' while the menu is shown. */
+  /** The app chosen from that menu, or '' while the menu is shown. */
   declare chosen: string;
-  /** Each app's templates as they arrive. */
+  /** Each app's templates, once loaded. */
   declare lists: Map<string, Template[]>;
   readonly uid = `to-template-picker-${++n}`;
   private answer: ((p: PickedTemplate | null) => void) | null = null;
@@ -74,22 +67,22 @@ export class ToTemplatePicker extends LitElement {
   private options(): HTMLElement[] {
     return [...this.querySelectorAll<HTMLElement>('[role=option]')];
   }
-  /** The apps of the menu, where `apps` names more than one (each one the registry knows). */
+  /** The apps in the menu: those in `apps` that the registry knows, if there is more than one. */
   private offered(): AppDef[] {
     return this.apps.length > 1 ? this.apps.flatMap((id) => appOf(id) ?? []) : [];
   }
-  /** The menu of apps is what is shown: several offered and none chosen yet. */
+  /** Whether the menu of apps is shown. */
   private get choosing(): boolean {
     return this.offered().length > 1 && !this.chosen;
   }
-  /** The apps whose templates are offered: the one chosen from the menu, the one named, the one of `apps`, or the suite's. */
+  /** The apps whose templates are listed. */
   private defs(): AppDef[] {
     const one = this.chosen || this.app || (this.apps.length === 1 ? this.apps[0] : '');
     if (!one) return this.offered().length > 1 ? [] : apps();
     const def = appOf(one);
     return def ? [def] : [];
   }
-  /** An app's templates asked for, once. */
+  /** Loads each app's templates once. */
   private load(defs: AppDef[]) {
     for (const def of defs)
       if (!this.lists.has(def.id))
@@ -98,14 +91,14 @@ export class ToTemplatePicker extends LitElement {
           () => undefined,
         );
   }
-  /** An app chosen from the menu: its templates, the first one in hand. */
+  /** Shows a chosen app's templates, with the first one current. */
   private async pickApp(id: string) {
     this.chosen = id;
     this.load(this.defs());
     await this.updateComplete;
     (this.options()[0] ?? this.listbox).focus({ preventScroll: true });
   }
-  /** Back to the menu of apps, the one that was chosen in hand. */
+  /** Goes back to the menu of apps, with the last choice current. */
   private async back() {
     const was = this.chosen;
     this.chosen = '';
@@ -113,7 +106,7 @@ export class ToTemplatePicker extends LitElement {
     (this.querySelector<HTMLElement>(`[data-picks="${CSS.escape(was)}"]`) ?? this.options()[0])?.focus({ preventScroll: true });
   }
 
-  /** The picker opened: resolves with the template chosen, or null when it is let go. */
+  /** Opens the picker. Resolves with the template chosen, or null when it is closed. */
   show(): Promise<PickedTemplate | null> {
     this.answer?.(null);
     const at = document.activeElement;
@@ -127,7 +120,7 @@ export class ToTemplatePicker extends LitElement {
     });
     return chosen;
   }
-  /** Let go: resolves null. */
+  /** Closes the picker, which resolves null. */
   close() {
     if (this.dialog?.open) this.dialog.close();
   }
@@ -153,7 +146,6 @@ export class ToTemplatePicker extends LitElement {
       <span class="to-option-words"><span>${name}</span>${tpl?.blurb ? html`<small>${tpl.blurb}</small>` : nothing}</span>
     </div>`;
   }
-  /** One of the menu's apps: its icon, its name and its line. */
   private appOption(def: AppDef): TemplateResult {
     return html`<div role="option" class="to-option to-tp-app" data-picks=${def.id} tabindex="-1" aria-selected="false" @pointermove=${hoverFocus} @click=${() => void this.pickApp(def.id)}>
       <span class="to-tp-icon" aria-hidden="true">${icon(def.icon, 24)}</span>
@@ -192,11 +184,7 @@ export class ToTemplatePicker extends LitElement {
 }
 customElements.define('to-template-picker', ToTemplatePicker);
 
-/**
- * A template chosen, handed back: `app`'s templates (every app's in the suite, without it; given a list of apps, a
- * menu of them first, and then the one chosen's) in a dialog over the page,
- * resolving with the one chosen (PickedTemplate) or null when the dialog is let go. Nothing is opened or navigated to.
- */
+/** Opens the picker over the page: for one app, for a list of apps, or for every app. Resolves with the template chosen, or null. */
 export async function pickTemplate(app?: string | string[]): Promise<PickedTemplate | null> {
   const picker = document.createElement('to-template-picker') as ToTemplatePicker;
   if (Array.isArray(app)) picker.apps = app;

@@ -1,26 +1,25 @@
 /**
- * A record picked from the host's own search, for a typed table's record cell (kit/ui/table.ts) and a record field
- * (kit/ui/field.ts) alike: a field (`role=combobox`) whose records are the column's or the field's `search(q, signal)`
- * (table-model.ts RecordSearch), asked for '' as the picker opens and then a moment after the last key, the question
- * before let go (its `signal` aborted); the records found in a popover under the field (menu.ts `place`), Down and Up
- * through them; and it says Searching…, that the search failed, or that nothing was found, as the search box does.
- * The host keeps the keys that mean something of its own (Enter, Tab, Escape, leaving) and what a choice does.
+ * Picks a record from the host's own search, for a table's record cell (kit/ui/table.ts) and a record field
+ * (kit/ui/field.ts). The host draws the text field (`role=combobox`). This controller calls `search(q, signal)` and
+ * draws the results in a popover under the field.
  *
  *   private pick = new RecordPicking(this);
- *   this.pick.begin(col.search);                   // opened: asked for ''
- *   this.pick.type(field.value);                   // typed: asked a moment after the last key
- *   this.pick.move(1);                             // Down (and -1, Up)
- *   const chosen = this.pick.held;                 // Enter: the record in hand, once the search has answered
- *   this.pick.end();                               // let go
+ *   this.pick.begin(col.search);      // on opening: searches for ''
+ *   this.pick.type(field.value);      // on input: searches a moment after the last key
+ *   this.pick.move(1);                // Down (-1 for Up)
+ *   const chosen = this.pick.held;    // on Enter: the current record
+ *   this.pick.end();                  // on closing
  *   render: html`<input role="combobox" aria-activedescendant=${this.pick.active(uid)} …/>${this.pick.list(uid, label, choose)}`
- *   updated(): this.pick.place(field);             // the popover under the field, inside the screen
+ *   updated(): this.pick.place(field);
+ *
+ * The host handles Enter, Tab, Escape and leaving the field, and what a choice does.
  */
 import { html, nothing, type ReactiveController, type ReactiveControllerHost, type TemplateResult } from 'lit';
 import { t } from '../core/i18n.ts';
 import { hoverFocus, place } from './menu.ts';
 import type { RecordOption, RecordSearch } from './table-model.ts';
 
-/** A picker while it is open: the words typed, what the search answered, and the record in hand (-1, none). */
+/** An open picker: the words typed, the search's answer, and the current record's index (-1 for none). */
 export interface Picking {
   q: string;
   options: RecordOption[];
@@ -28,11 +27,11 @@ export interface Picking {
   at: number;
 }
 
-/** How long after the last key a record's search is asked, in ms (the search box's). */
+/** How long after the last key to search, in ms. */
 const ASK_MS = 150;
 
 export class RecordPicking implements ReactiveController {
-  /** The picker's state while it is open; null, closed. */
+  /** The state while the picker is open, or null. */
   state: Picking | null = null;
   private search: RecordSearch | undefined;
   private asking: AbortController | null = null;
@@ -45,43 +44,43 @@ export class RecordPicking implements ReactiveController {
     this.end();
   }
 
-  /** The record in hand: the option Down and Up reached, once the search has answered; null for none. */
+  /** The current record, once the search has answered, or null. */
   get held(): RecordOption | null {
     const p = this.state;
     return p && p.status === 'done' ? (p.options[p.at] ?? null) : null;
   }
-  /** The option's id for the field's `aria-activedescendant`, or nothing. */
+  /** The current option's id for the field's `aria-activedescendant`, or nothing. */
   active(uid: string): string | typeof nothing {
     const p = this.state;
     return p && p.at >= 0 ? `${uid}-o${p.at}` : nothing;
   }
 
-  /** Opened for a search (or none: nothing to offer), and asked for '' at once. */
+  /** Opens the picker and searches for ''. */
   begin(search: RecordSearch | undefined) {
     this.search = search;
     this.set({ q: '', options: [], status: 'loading', at: -1 });
     this.ask('', 0);
   }
-  /** The words typed: asked a moment after the last key, the question before let go. */
+  /** Searches for the words typed, a moment after the last key. */
   type(q: string) {
     if (!this.state) return;
     this.set({ ...this.state, q, status: 'loading', at: -1 });
     this.ask(q.trim(), ASK_MS);
   }
-  /** The record in hand moved `by` (1 down, -1 up), round the ends; from none, Down takes the first and Up the last. */
+  /** Moves to the next (1) or previous (-1) record, wrapping around the ends. */
   move(by: number) {
     const p = this.state;
     if (!p || !p.options.length) return;
     const k = p.options.length;
     this.set({ ...p, at: p.at < 0 ? (by > 0 ? 0 : k - 1) : (p.at + by + k) % k });
   }
-  /** Closed: nothing more asked, the popover gone. */
+  /** Closes the picker and drops any search in progress. */
   end() {
     this.stop();
     if (this.state) this.set(null);
     this.pop?.hidePopover?.();
   }
-  /** The popover shown under `anchor` (the field), as wide as it at least, inside the screen: from the host's `updated()`. */
+  /** Shows the popover under `anchor`, at least as wide as it. Call this from the host's `updated()`. */
   place(anchor: HTMLElement | null) {
     const pop = this.pop;
     if (!pop || !this.state || !anchor) return;
@@ -125,7 +124,7 @@ export class RecordPicking implements ReactiveController {
     this.asking = null;
   }
 
-  /** The popover: the records found as options (`${uid}-o${i}`, the list `${uid}-pick`), and what the search says; `choose` is told the one clicked. */
+  /** The popover: the records as options, and the search's status. `choose` is called with the one clicked. */
   list(uid: string, label: string, choose: (option: RecordOption) => void): TemplateResult {
     const p = this.state ?? { q: '', options: [], status: 'loading' as const, at: -1 };
     const said =

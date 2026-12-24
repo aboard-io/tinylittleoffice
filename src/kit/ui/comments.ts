@@ -1,40 +1,26 @@
 /**
- * <to-comments>: the margin, the comments of a document several people write beside its words (docs/library.md,
- * Tracked changes and comments for a host). Each open thread whose words are found is a note beside them, at their
- * height (kit/text/redline.ts `pinComments`), a note that would meet the one above it moved down under it, placed again
- * whenever the words move: an edit here or another's ("docchange", "docremote"), who did what drawn again
- * ("text-redline", kit/text/redline.ts `drawChanges`), a scroll, a width. Where there is no room beside the words (the
- * frame the margin and the words share under 760px wide, or a page's `--to-comments-beside: 0`), the margin is a sheet
- * over the page's foot (`data-sheet`), opened by a button that says how many threads are open, the notes in the order
- * their words read; the button sits at the foot's end, or its start (`anchor`), or where `--to-comments-toggle-x` and
- * `--to-comments-toggle-y` put it.
+ * <to-comments>: the comments of a document, beside its words (docs/library.md, Tracked changes and comments for a
+ * host). Each open thread is a note at the height of its words (kit/text/redline.ts `pinComments`), moved down if it
+ * would overlap the one above. The notes are placed again after an edit ("docchange", "docremote"), a redraw of the
+ * changes ("text-redline"), a scroll or a change of width.
  *
- * - A note opens its thread: the words it is about, every comment (by whom, in their color, and when), the box to
- *   reply (kit/ui/comment-box.ts, with "@" for the host's people), Resolve, and Close (or Escape). A reply of the
- *   host's assistant that made changes in answer (a Comment's `change_ids`) lists them, each in words, where it stands,
- *   and Accept and Reject for whoever reviews (kit/ui/review-panel.ts `changeRow`).
- * - The words' bubble has Comment while the margin is given the editor's words (`words`) and the reader may comment
- *   (`canComment`: the margin marks the editor `data-comments`), and a box opens beside the words selected for a new
- *   thread on them (kit/text/quote.ts Quote); New comment, at the top, one on the whole document.
- * - Threads whose words are no longer there are listed under "On words since changed", threads on the whole document
- *   under their own heading, resolved threads folded under Resolved.
- * - `ask`, the host's assistant, is offered first by "@", and each box has Ask beside Comment: a comment that
- *   asks says so (`to_assistant`), and until a comment of the assistant's answers it the thread says it is answering.
- * - `plain`: a thread on what has no words to pin to (a record's: a lead's, a row's of a model), in a box of the same
- *   kind. No words and no quotes, never a sheet: the threads in a column, each a note that opens, and the box to
- *   write a new one at the foot where the reader may comment, with no New comment button and no heading for the
- *   whole document.
+ * - When there is no room beside the words, the comments are a sheet over the foot of the page, opened by a button.
+ *   `anchor`, `--to-comments-toggle-x` and `--to-comments-toggle-y` place the button.
+ * - With `words` (the editor's <to-text>) and `canComment`, the bubble over a selection has Comment, which starts a
+ *   thread on those words. New comment starts one on the whole document.
+ * - Threads whose words are gone, threads on the whole document and resolved threads each have a list.
+ * - `ask` is the host's assistant. A comment can be sent to it (`to_assistant`), and the thread says so until it
+ *   answers. If its reply made changes (`change_ids`), they are listed with Accept and Reject (kit/ui/review-panel.ts
+ *   `changeRow`).
+ * - `plain` is for a thread on a record, which has no words to pin to: a column of threads, with the box for a new
+ *   one at the foot.
  *
- * Storage is the host's: the margin is given the comments as its server keeps them (kit/text/review.ts Comment, made
- * into threads by `threadsOf`), its people (Person), who reads (`me`), and for a reply's changes the tracked changes and
- * the reviews; and it tells what is asked, bubbling, changing nothing itself:
- *
- * - "comment-send" (CommentSend): words for a new thread on `quote` (null: on the whole document) or a reply to
- *   `parent_id`, whether they ask the assistant, whom they name, and `done(ok)`, which the host calls once it has kept
- *   them (the box is emptied) or refused them (the words stay);
- * - "comment-resolve" `{ thread_id, resolved }`, "comment-delete" `{ id }` (a reader's own comment, or any the page's
- *   `canDelete(comment)` allows);
- * - "review-accept" and "review-reject" `{ ids }`, as the review panel tells them, for a reply's changes.
+ * The host stores the comments (kit/text/review.ts Comment). The element fires these events, which bubble, and
+ * changes nothing itself:
+ * - "comment-send" (CommentSend). The host calls `done(true)` once it has kept the comment, which empties the box, or
+ *   `done(false)`, which leaves the text.
+ * - "comment-resolve" `{ thread_id, resolved }` and "comment-delete" `{ id }`.
+ * - "review-accept" and "review-reject" `{ ids }`, for the changes of a reply.
  */
 import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { language, t } from '../core/i18n.ts';
@@ -47,7 +33,7 @@ import './comment-box.ts';
 import type { BoxSend, ToCommentBox } from './comment-box.ts';
 import { changeRow, colorsOf, reviewersOf, type Person, type ReviewAsk } from './review-panel.ts';
 
-/** What "comment-send" carries (the header). */
+/** The detail of "comment-send": a new thread on `quote` (null for the whole document), or a reply to `parent_id`. */
 export interface CommentSend {
   text: string;
   ask: boolean;
@@ -57,10 +43,10 @@ export interface CommentSend {
   done(ok?: boolean): void;
 }
 
-/** A new thread being written: on the words of `quote`, or, null, on the whole document. */
+/** A new thread being written, on `quote` or, when null, on the whole document. */
 type Draft = { quote: Quote | null };
 const DRAFT = '\u0000draft';
-/** The width of the frame the margin and the words share at which the notes go beside the words; narrower, a sheet. */
+/** The least width, in px, of the frame that holds the words and the comments for the notes to go beside the words. */
 const BESIDE_PX = 760;
 
 export class ToComments extends LitElement {
@@ -86,30 +72,30 @@ export class ToComments extends LitElement {
   };
   declare comments: Comment[];
   declare people: Person[];
-  /** The host's assistant, whom a comment may ask; null for none. */
+  /** The host's assistant, or null. */
   declare ask: Person | null;
-  /** The editor's words the notes are placed by (a mounted Word Processor's: `wordsOf`); null with none. */
+  /** The editor's <to-text>, by which the notes are placed (`wordsOf` a mounted Word Processor), or null. */
   declare words: ToText | null;
-  /** The tracked changes and the host's reviews (or its own `standing`), for the changes a reply made in answer. */
+  /** The tracked changes, with the host's reviews or its own `standing`, for a reply that made changes. */
   declare changes: Change[];
   declare reviews: Review[];
   declare standing: ((c: Change) => Standing) | null;
   declare me: string;
   declare canComment: boolean;
   declare canReview: boolean;
-  /** Whether the reader may delete a comment (Delete drawn on it); null: their own alone. An asker may delete the assistant's reply to them, say. */
+  /** Whether the reader may delete a comment. Null allows only their own. */
   declare canDelete: ((comment: Comment) => boolean) | null;
-  /** A record's thread: no words, no quotes, never a sheet, the box at the foot. */
+  /** A thread on a record: no words, no sheet, and the box at the foot. */
   declare plain: boolean;
-  /** Where the phone's sheet button sits along the page's foot: at its `end` (the default) or its `start`, clear of a host's own button. */
+  /** Which end of the foot the sheet's button is at, to keep clear of a host's own button. */
   declare anchor: 'start' | 'end';
-  /** The highlights' prefix for the comments' words (redline.ts PREFIX unless a page holding two documents names one apart). */
+  /** The prefix of the highlights on the comments' words. Set it when a page holds two documents (redline.ts PREFIX). */
   declare prefix: string;
-  /** The thread open, or ''. */
+  /** The id of the open thread, or ''. */
   declare open: string;
   declare draft: Draft | null;
   declare pins: Pinned[];
-  /** On a phone: the sheet is open. */
+  /** Whether the sheet is open. */
   declare sheet: boolean;
 
   private frame = 0;
@@ -161,12 +147,12 @@ export class ToComments extends LitElement {
     unpin(this.prefix);
   }
 
-  /** The threads, as the host's comments make them. */
+  /** The host's comments as threads. */
   get threads(): Thread[] {
     return threadsOf(this.comments);
   }
 
-  /** Thread `id` opened, as a click on its note does: the focus in its box to reply, or on Close where there is none. */
+  /** Opens thread `id` and focuses its reply box, or Close when there is none. */
   async show(id: string) {
     this.open = id;
     if (!this.beside) this.sheet = true;
@@ -177,7 +163,7 @@ export class ToComments extends LitElement {
     else thread?.querySelector<HTMLElement>('.to-thread-close')?.focus();
   }
 
-  /** A new thread begun on `quote` (null: on the whole document), its box open beside the words. */
+  /** Starts a new thread on `quote`, or on the whole document when null. */
   async write(quote: Quote | null) {
     if (!this.canComment) return;
     this.draft = { quote };
@@ -190,9 +176,9 @@ export class ToComments extends LitElement {
   }
 
   /**
-   * Whether there is room for the notes beside the words: where the page says (`--to-comments-beside`, 1 or 0, on the
-   * margin or round it), that; else whether the frame the margin and the words share (their nearest common ancestor;
-   * the margin's parent, with no words) is at least 760px wide. The margin's own container decides, not the viewport.
+   * Whether the notes go beside the words. `--to-comments-beside` (1 or 0) decides if set. Otherwise the frame that
+   * holds the words and the comments must be at least 760px wide. The viewport is not used, because a host may place
+   * the editor in a narrow column.
    */
   get beside(): boolean {
     if (this.plain) return true;
@@ -201,7 +187,7 @@ export class ToComments extends LitElement {
     const frame = this.frameOf();
     return !frame || frame.getBoundingClientRect().width >= BESIDE_PX;
   }
-  /** The element the margin and the words are laid out in: their nearest common ancestor, or the margin's parent. */
+  /** The nearest common ancestor of the comments and the words, or the comments' parent without words. */
   private frameOf(): Element | null {
     const words = this.words;
     let at = this.parentElement;
@@ -243,7 +229,7 @@ export class ToComments extends LitElement {
     };
   }
 
-  /** Placed again a frame from now, once however often it is asked meanwhile: the words drawn first. */
+  /** Places the notes again in the next frame, after the words are drawn, at most once a frame. */
   private schedule = () => {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
@@ -252,7 +238,7 @@ export class ToComments extends LitElement {
     });
   };
 
-  /** Each open thread's words found again, and the draft's, and where each note goes from the top of the notes. */
+  /** Finds the words of each open thread and of the draft again, and works out where each note goes. */
   private repin() {
     const box = this.querySelector<HTMLElement>('.to-comments-notes');
     if (!this.words || !box || !this.isConnected) return;
@@ -270,7 +256,7 @@ export class ToComments extends LitElement {
     this.layout();
   }
 
-  /** The notes at their pins, each below the one above it, beside the words; in their order where there is no room. */
+  /** Places the notes at their words, each below the one above. Without room beside the words, they are in order. */
   private layout() {
     const beside = this.beside;
     this.toggleAttribute('data-sheet', !beside);
@@ -385,7 +371,7 @@ export class ToComments extends LitElement {
     ></to-comment-box>`;
   }
 
-  /** A thread: a note to open, or, open, everything in it; at `top` when pinned. */
+  /** A thread as a note, or with everything in it when open. `top` is its place when pinned. */
   private thread(th: Thread, top?: number) {
     const first = th.first ?? th.comments[0];
     const color = colorsOf(this.people);
@@ -428,7 +414,7 @@ export class ToComments extends LitElement {
     </li>`;
   }
 
-  /** The changes a reply made in answer, each with where it stands and its Accept and Reject. */
+  /** The changes a reply made, each with where it stands and its Accept and Reject. */
   private made(ids: string[]) {
     const reviewed = reviewsOf(this.reviews);
     const ask = (verdict: 'accept' | 'reject', named: string[]) => this.tell(`review-${verdict}`, { ids: named } satisfies ReviewAsk);

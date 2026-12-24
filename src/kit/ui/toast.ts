@@ -1,23 +1,19 @@
 /**
- * <to-toast>: the one voice. Anything on the page says something with toast('Link copied') (kit/core/say.ts); it is shown long enough to
- * read (`toastTime`: four seconds, more for more words) and held while a pointer is on it. What is shown and what is said
- * are two elements: the toast seen (aria-hidden) and a status region heard. While a modal dialog is open the page outside
- * it is inert, and a region there is never heard, so the words are said by an sr-only region inside the topmost modal
- * (made once per dialog), else by the page's own, chosen on the frame they are said (a dialog closed meanwhile is not
- * where the person is). A region is emptied, then given the words on the next frame, so the same words twice are said
- * twice.
+ * <to-toast>: shows the messages sent with toast('Link copied') (kit/core/say.ts), long enough to read. A message
+ * stays while a pointer or the focus is on it. It can have one button (its action), and Escape in it closes the
+ * toast.
  *
- * A toast with an action (say.ts) draws it as a button after the words, named by its label, and stays while the button
- * has the focus as while a pointer is on it; the button runs the action and the toast goes, as Escape inside it lets
- * it go. The words are still said by the region, and only the button is heard in the toast itself.
+ * The visible toast is aria-hidden, and a separate status region is read aloud. A modal dialog makes the page outside
+ * it inert, and a region there is not read, so each dialog gets a region of its own. The region is emptied and filled
+ * on the next frame, so the same words are read again when they are repeated.
  */
 import { LitElement, html, nothing } from 'lit';
 import { TOAST, type Action } from '../core/say.ts';
 
-/** How long a message is shown, in ms: four seconds at least, and a second and a half more than 60ms a character. */
+/** How long a message is shown, in ms: 1.5 seconds plus 60ms per character, and at least four seconds. */
 const toastTime = (message: string): number => Math.max(4000, 1500 + 60 * message.length);
 
-/** The region a dialog's words are said in: made the first time it is wanted, kept with the dialog. */
+/** The status region of a dialog, added the first time it is needed. */
 function regionIn(d: HTMLDialogElement): HTMLElement {
   let r = d.querySelector<HTMLElement>(':scope > .to-said');
   if (!r) {
@@ -32,10 +28,10 @@ function regionIn(d: HTMLDialogElement): HTMLElement {
 export class ToToast extends LitElement {
   static properties = { message: { state: true }, action: { state: true } };
   declare message: string;
-  /** What the toast offers beside its words, or null. */
+  /** The action offered beside the words, or null. */
   declare action: Action | null;
   private timer = 0;
-  /** What is left of the time shown while a pointer holds it (null: it is counting down). */
+  /** The time left while a pointer or the focus holds the toast. Null while it counts down. */
   private left: number | null = null;
   private ends = 0;
   private frame = 0;
@@ -55,19 +51,19 @@ export class ToToast extends LitElement {
     super.disconnectedCallback();
     window.removeEventListener(TOAST, this.onToast);
   }
-  /** Every region that may hold words: the page's and each dialog's. */
+  /** The page's region and each dialog's. */
   private regions(): HTMLElement[] {
     return [...document.querySelectorAll<HTMLElement>('dialog > .to-said'), ...this.querySelectorAll<HTMLElement>('.to-said')];
   }
   private onToast = (e: Event) => this.say((e as CustomEvent<string>).detail, (e as CustomEvent<string> & { action?: Action }).action ?? null);
-  /** Shows and says `words`, with an action beside them or none: what a toast() heard does. */
+  /** Shows a message and has it read aloud, with an optional action. */
   say(words: string, action: Action | null = null) {
     this.message = words;
     this.action = action;
     this.left = null;
     for (const r of this.regions()) r.textContent = '';
     cancelAnimationFrame(this.frame);
-    // Where the person is on that frame: a dialog that said it and closed at once (the leave dialog's Turn on Saved) is gone by then.
+    // The region is chosen on that frame, because a dialog may have closed right after sending the message.
     this.frame = requestAnimationFrame(() => {
       const modals = [...document.querySelectorAll<HTMLDialogElement>('dialog')].filter((d) => d.matches(':modal'));
       const top = modals[modals.length - 1];
@@ -92,7 +88,7 @@ export class ToToast extends LitElement {
     clearTimeout(this.timer);
     this.left = Math.max(0, this.ends - Date.now());
   };
-  /** Let go when neither a pointer nor the focus is on it: what leaves, and where the focus goes (a focusout's next). */
+  /** Starts the countdown again when neither a pointer nor the focus is on the toast. */
   private go = (e: Event) => {
     const box = e.currentTarget as HTMLElement;
     const held = e instanceof FocusEvent ? box.contains(e.relatedTarget as Node | null) || box.matches(':hover') : box.contains(document.activeElement);
@@ -123,11 +119,7 @@ export class ToToast extends LitElement {
 customElements.define('to-toast', ToToast);
 
 let heard = false;
-/**
- * A page with no <to-toast> of its own still says what is said (kit/core/mount.ts `setup` listens): the first toast
- * said while there is none on the page puts one at the end of its body, and it says the words; from then on that one
- * hears them, as a page's own would. A page that draws its own is never given a second.
- */
+/** Adds a <to-toast> to the page at the first message if it has none. `setup` calls this (kit/core/mount.ts) for a page that is not the site. */
 export function toastAnywhere() {
   if (heard || typeof window === 'undefined') return;
   heard = true;
@@ -135,7 +127,7 @@ export function toastAnywhere() {
     if (document.querySelector('to-toast') || !document.body) return;
     const el = document.createElement('to-toast');
     document.body.append(el);
-    // It began to listen as this event was being heard, so it is told this one by hand.
+    // The new element missed the event that caused it, so it is given the message directly.
     el.say((e as CustomEvent<string>).detail, (e as CustomEvent<string> & { action?: Action }).action ?? null);
   });
 }

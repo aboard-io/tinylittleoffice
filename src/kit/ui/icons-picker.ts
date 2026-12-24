@@ -1,9 +1,7 @@
 /**
- * chooseIcon(): the icon library in a dialog, searchable, for any app that wants an icon (Draw, Write, Deck,
- * Diagram). Imported lazily (in the built site, part of the app file): importing it brings the rest of Lucide (some 1,800 icons) and their tags and
- * categories (icons-meta.ts) with it, which join kit/draw/icons.ts LIBRARY under Lucide's own names, so a
- * document may name any of them, and the Emoji set (emoji.ts). Resolves with the icon's name, or an
- * emoji's character; '' for "No icon" when that is offered; null if nothing was picked. Suggestions (from the words on a slide, say) sit above the library.
+ * chooseIcon(): a searchable dialog of Lucide's icons and the emoji. Import it lazily: it loads the rest of Lucide
+ * (about 1,800 icons) with their tags (icons-meta.ts) and adds them to LIBRARY in kit/draw/icons.ts, so a document
+ * may name any of them.
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import { icon, iconNamed, UI } from '../draw/icons.ts';
@@ -15,24 +13,21 @@ import { t } from '../core/i18n.ts';
 import type { ToDialog } from './dialog.ts';
 import './dialog.ts';
 
-/** The whole of Lucide's tags and categories, joined to the search once, as this module loads. */
+/** Adds all of Lucide's tags and categories to the search, once. */
 addIconNames(allIcons, META, CATEGORIES);
 
 export interface IconChoice {
-  /** Icons to offer first, by name. */
+  /** The names of icons to offer first, above the library. */
   suggested?: string[];
-  /** The icon there now, marked as pressed. */
+  /** The current icon, marked as pressed. */
   current?: string;
-  /** Offer "No icon", which resolves ''. */
+  /** Offers "No icon", which resolves to ''. */
   none?: boolean;
-  /**
-   * Offer the Emoji set beside the icons (the default): for a caller that puts the result into words, where an
-   * emoji is a character like any other. false where an icon's name is needed (a shape's icon, a slide's glyph).
-   */
+  /** Offers emoji beside the icons. This is the default, for a caller that inserts the result as text. Set false where an icon's name is needed. */
   emoji?: boolean;
 }
 
-/** Unicode's groups, named for the reader (EMOJI_GROUPS holds them in English, in this order). */
+/** Unicode's groups in the reader's language, in the order of EMOJI_GROUPS. */
 const groupNames = () => [
   t('icons-smileys-emotion'),
   t('icons-people-body'),
@@ -46,11 +41,9 @@ const groupNames = () => [
 ];
 
 /**
- * The library in a dialog. Resolves with an icon's name, or with an emoji's character itself when the Emoji
- * set is offered and one is picked (an emoji is words: the caller puts the character in as text; isIconName
- * tells the two apart). With emoji, a two-way switch (Icons · Emoji) chooses which set is browsed: one
- * scroll of both would put the emoji under some forty sections of icons, a long way down on a phone. The
- * search spans both sets at once, the set being browsed first.
+ * Opens the library in a dialog. Resolves to an icon's name, an emoji character (isIconName tells them apart), '' for
+ * No icon, or null when closed. A switch chooses which set is browsed, because one scroll would put the emoji below
+ * some forty sections of icons. The search covers both sets, the one being browsed first.
  */
 export function chooseIcon(opts: IconChoice = {}): Promise<string | null> {
   const withEmoji = opts.emoji !== false;
@@ -80,7 +73,6 @@ export function chooseIcon(opts: IconChoice = {}): Promise<string | null> {
     const body = (): TemplateResult => {
       const typed = query.trim();
       const suggested = opts.suggested?.filter((n) => iconNamed(n)) ?? [];
-      // Searched: the matches in both sets, the one browsed first. Otherwise the set browsed, in its sections, each named, to scroll through.
       const icons = typed ? searchIcons(query) : [];
       const emoji = typed && withEmoji ? searchEmoji(query) : [];
       const sections: { name: string; items: string[]; emoji: boolean }[] = typed

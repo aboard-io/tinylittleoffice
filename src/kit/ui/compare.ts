@@ -1,12 +1,10 @@
 /**
- * <to-compare>: two documents side by side, block by block, with what the second changed marked: a block
- * taken out struck through on the left, a block put in marked on the right, a block changed shown as both on
- * one row. For a person reviewing what an agent (or a colleague) did to a document. Reached at "#/compare" by
- * its link alone (not the menu: Paul, 2026-10-12), each side a link pasted in; the address
- * holds both, "#/compare/<app>/<payload>/<app>/<payload>", so a comparison is a link too. Nothing leaves
- * the page. On a phone the rows stack: the old block, then the new one under it. kit/text/diff.ts compares the
- * blocks as TLO writes them. A page that is not the site gives the sides as `a` and `b`, takes "compare-change"
- * to keep its address its own, and says where each side opens with its host's `link`.
+ * <to-compare>: two documents side by side, block by block, with the second's changes marked. Text taken out is
+ * struck through on the left, text put in is marked on the right, and a changed block shows both in one row. On a
+ * phone the old block is above the new one. kit/text/diff.ts compares the blocks.
+ *
+ * The site opens it at "#/compare/<app>/<payload>/<app>/<payload>", so a comparison is a link. No menu leads there.
+ * Another page sets `a` and `b`, and prevents "compare-change" to keep its own address.
  */
 import { LitElement, html, nothing } from 'lit';
 import { appOf } from '../core/apps.ts';
@@ -21,7 +19,7 @@ export interface Side {
   payload: string;
 }
 
-/** What "compare-change" carries: the two sides now, and the fragment that names them. */
+/** The detail of "compare-change": the two sides, and the fragment that names them. */
 export interface CompareChange {
   a: Side | null;
   b: Side | null;
@@ -30,7 +28,7 @@ export interface CompareChange {
 
 const LINKED = /#\/[vb]\d+\/([a-z][a-z0-9-]*)(?:\.[A-Za-z0-9.]+)?\/([A-Za-z0-9_~+-]+)/;
 
-/** The app and payload in a link (or a fragment), or null when it is not a document of ours. */
+/** The app and payload in a link or a fragment. Null when it is not a document. */
 export function sideOf(link: string): Side | null {
   const m = LINKED.exec(link.trim());
   return m && appOf(m[1]) && decodeDoc(m[2]) ? { app: m[1], payload: withoutBreaks(m[2]) } : null;
@@ -39,14 +37,14 @@ export function sideOf(link: string): Side | null {
 /** "#/compare/<app>/<payload>[/<app>/<payload>]". */
 const compareHash = (a: Side | null, b: Side | null = null): string => `#/compare${[a, b].map((s) => (s ? `/${s.app}/${withBreaks(s.payload)}` : '')).join('')}`;
 
-/** The two sides a compare fragment names; null when the fragment is not one. */
+/** The two sides that a compare fragment names. Null when it is not one. */
 export function parseCompare(hash: string): [Side | null, Side | null] | null {
   const m = /^#\/compare(?:\/([a-z][a-z0-9-]*)\/([A-Za-z0-9_~+-]+)(?:\/([a-z][a-z0-9-]*)\/([A-Za-z0-9_~+-]+))?)?\/?(?:\?.*)?$/.exec(hash);
   if (!m) return null;
   return [m[1] ? { app: m[1], payload: withoutBreaks(m[2]) } : null, m[3] ? { app: m[3], payload: withoutBreaks(m[4]) } : null];
 }
 
-/** Changes as rows of two cells: kept on both sides; a run taken out paired with the run put in after it; the rest alone. */
+/** Changes as rows of two cells. A run taken out is paired with the run put in after it. */
 function rowsOf(changes: Change[]): [Change | null, Change | null][] {
   const rows: [Change | null, Change | null][] = [];
   for (let i = 0; i < changes.length;) {
@@ -86,11 +84,7 @@ export class ToCompare extends LitElement {
     this.choose(which === 'a' ? side : this.a, which === 'a' ? this.b : side);
   }
   private swap = () => this.choose(this.b, this.a);
-  /**
-   * Two sides chosen (a link pasted, Swap): drawn at once, and said in "compare-change" (bubbling, cancelable, its
-   * detail the sides and their fragment). Unless the page takes it (preventDefault: a page whose address is its own),
-   * the fragment goes in the address, as the site's comparison is its link.
-   */
+  /** Shows two new sides and fires "compare-change" (bubbling, cancelable). Unless the page prevents it, the fragment goes in the address. */
   private choose(a: Side | null, b: Side | null) {
     this.a = a;
     this.b = b;
@@ -102,7 +96,7 @@ export class ToCompare extends LitElement {
     const def = s ? appOf(s.app) : undefined;
     const text = s ? decodeDoc(s.payload) : '';
     const label = which === 'a' ? t('compare-first-link') : t('compare-second-link');
-    // Where the document opens is the host's to say (kit/core/host.ts): on the site, its own link there.
+    // The host decides where the document opens (kit/core/host.ts).
     const href = s ? host.link(s.app, text) : '';
     return html`<div class="cmp-side">
       <label class="to-field cmp-field"><span>${label}</span>

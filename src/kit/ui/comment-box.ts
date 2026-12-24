@@ -1,31 +1,28 @@
 /**
- * <to-comment-box>: where a comment is written, a new one or a reply in a thread (kit/ui/comments.ts, the margin): a
- * plain field, marked `data-comment-box` so the words' bubble offers no Comment inside it, with Comment (or Reply), Ask
- * (when the host has an assistant to ask: `ask`, "Ask Assistant"), and Cancel when there is something to cancel.
+ * <to-comment-box>: a text field for a new comment or a reply, with Comment (or Reply), Ask when the host has an
+ * assistant (`ask`), and Cancel. The margin uses it (kit/ui/comments.ts).
  *
- * - "@" with letters after it (at the start or after a space) offers the host's people under the field (`people`, the
- *   assistant first), as "@" offers them in the words (kit/text/text.ts `mentions`): Up and Down move, Enter or Tab puts
- *   in the one chosen ("@Dana Diaz "), Escape closes the list and keeps the words, a click picks. A person is kept as
- *   words in the comment; who was named is said with it (`mentions`, their ids), and "@" and the assistant's name asks it.
- * - A plain textarea rather than the kit's <to-text>: a comment is plain words, and the browser's own field is native to
- *   spelling, a phone's keyboard and a screen reader.
- * - Sending tells "comment-box-send" ({ text, ask, mentions }), bubbling; the margin hands it to the host and empties the
- *   box (`clear`) once the host says it has it, so words refused stay. Mod+Enter sends; Escape, with the list closed,
- *   tells "comment-box-cancel".
+ * - "@" at the start or after a space offers `people` under the field, the assistant first. Up and Down move, Enter
+ *   or Tab inserts the name, and Escape closes the list. The name is kept as text, and the ids of those named are
+ *   sent as `mentions`.
+ * - It is a plain textarea, not <to-text>, because a comment is plain text. `data-comment-box` stops the editor's
+ *   bubble from offering Comment inside it.
+ * - Sending fires "comment-box-send" (bubbling), `{ text, ask, mentions }`. The margin calls `clear` once the host
+ *   has accepted it, so refused text stays. Mod+Enter sends. Escape fires "comment-box-cancel".
  */
 import { LitElement, html, nothing } from 'lit';
 import { t } from '../core/i18n.ts';
 import { keysText } from '../core/commands.ts';
 import type { Person } from './review-panel.ts';
 
-/** What a box sends: its words, whether they ask the assistant, and the ids of the people named in them. */
+/** What a box sends: the text, whether it asks the assistant, and the ids of the people named. */
 export interface BoxSend {
   text: string;
   ask: boolean;
   mentions: string[];
 }
 
-/** The "@word" before the caret in `before`, if it is one: where its "@" is, and the letters after it. */
+/** The "@word" just before the caret: where its "@" is, and the letters after it. Null if there is none. */
 function trigger(before: string): { at: number; q: string } | null {
   const m = /(?:^|[\s(“"'])@([\p{L}\p{N}.'’-]*)$/u.exec(before);
   return m ? { at: before.length - m[1].length - 1, q: m[1] } : null;
@@ -46,14 +43,14 @@ export class ToCommentBox extends LitElement {
   };
   /** The people "@" offers. */
   declare people: Person[];
-  /** The assistant a comment may ask (its name, "Assistant"), offered first by "@"; null for none. */
+  /** The assistant that a comment may ask, or null. */
   declare ask: Person | null;
-  /** The field's name: "Comment", "Reply". */
+  /** The field's name: "Comment" or "Reply". */
   declare label: string;
   /** The send button's words. */
   declare send: string;
   declare cancelable: boolean;
-  /** Sending: the buttons wait. */
+  /** A comment is being sent, so the buttons are disabled. */
   declare busy: boolean;
   declare offered: Person[];
   declare chosen: number;
@@ -81,26 +78,24 @@ export class ToCommentBox extends LitElement {
   get field(): HTMLTextAreaElement | null {
     return this.querySelector('textarea');
   }
-  /** The words written. */
   get value(): string {
     return this.field?.value ?? '';
   }
-  /** Empties the box, once what it said is the host's. */
+  /** Empties the box once the host has the comment. */
   clear() {
     if (this.field) this.field.value = '';
     this.offered = [];
   }
-  /** The focus in the field. */
   async focusField() {
     await this.updateComplete;
     this.field?.focus();
   }
 
-  /** Everyone "@" may name: the assistant first. */
+  /** Everyone "@" may name, the assistant first. */
   private get named(): Person[] {
     return [...(this.ask ? [this.ask] : []), ...this.people.filter((p) => p.id !== this.ask?.id)];
   }
-  /** Whoever has a word of their name or id beginning with the letters `q`. */
+  /** The people with a word of their name or id that begins with `q`. */
   private offer(q: string): Person[] {
     const starts = (p: Person) => [p.name, p.id].some((s) => s.split(/[\s@.]+/).some((w) => w.toLowerCase().startsWith(q.toLowerCase())));
     return this.named.filter((p) => !q || starts(p)).slice(0, 8);
@@ -111,7 +106,7 @@ export class ToCommentBox extends LitElement {
     this.offered = found ? this.offer(found.q) : [];
     this.chosen = 0;
   };
-  /** The one chosen put in place of the "@word" before the caret. */
+  /** Replaces the "@word" before the caret with the person's name. */
   private pick(p: Person) {
     const field = this.field!;
     const caret = field.selectionStart;
@@ -151,7 +146,7 @@ export class ToCommentBox extends LitElement {
       this.dispatchEvent(new CustomEvent('comment-box-cancel', { bubbles: true }));
     }
   };
-  /** The people the words name ("@" and their name), by id. */
+  /** The ids of the people named in the text with "@". */
   private mentionsIn(text: string): string[] {
     const low = text.toLowerCase();
     return this.named.filter((p) => low.includes(`@${p.name.toLowerCase()}`)).map((p) => p.id);

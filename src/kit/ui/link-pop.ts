@@ -1,12 +1,10 @@
 /**
- * <to-link-pop>: the bubble under a link when the caret is in it: the
- * address, Open, Edit, Remove. `ask()` opens it with a box for the address
- * (making a link, or changing one). A manual popover (nothing dismisses it
- * but the editor), placed from the visual viewport so it sits above a
- * phone's keyboard. A tap outside it and outside its editor (the element
- * it sits in) hides it. Events: link-set (detail: the address, '' to
- * remove), link-remove, link-cancel (Escape in the address box: the editor
- * takes the focus back).
+ * <to-link-pop>: the bubble under a link when the caret is in it, with the address, Open, Edit and Remove. `ask()`
+ * opens it with an address field instead. It is a manual popover, placed from the visual viewport so it stays above a
+ * phone's keyboard. A tap outside it and outside the editor that holds it hides it.
+ *
+ * Events: link-set (the address, or '' to remove the link), link-remove, and link-cancel (Escape in the field, so the
+ * editor takes the focus back).
  */
 import { LitElement, html, nothing } from 'lit';
 import { linkable, linkTarget } from '../../doc/index.ts';
@@ -41,14 +39,14 @@ export class ToLinkPop extends LitElement {
     return this.querySelector('input');
   }
 
-  /** The bubble for a link the caret is in. */
+  /** Shows the bubble for the link the caret is in. */
   show(rect: DOMRect, href: string) {
     this.rect = rect;
     this.href = href;
     this.editing = false;
     void this.reveal();
   }
-  /** The bubble with a box for the address, for a link to make or change. */
+  /** Shows the address field, to make or change a link. */
   ask(rect: DOMRect, href: string) {
     this.rect = rect;
     this.href = href;
@@ -68,7 +66,7 @@ export class ToLinkPop extends LitElement {
     window.visualViewport?.addEventListener('resize', this.place);
     document.addEventListener('pointerdown', this.onOutside, true);
   }
-  /** A tap on neither the box nor its editor: the box goes (the selection may well not move, a margin is not selectable). */
+  /** Hides the bubble on a tap elsewhere. A tap on a margin does not change the selection, so selection events are not enough. */
   private onOutside = (e: PointerEvent) => {
     const at = e.target as Node | null;
     const editor = this.parentElement;
@@ -90,7 +88,7 @@ export class ToLinkPop extends LitElement {
     if (!p || !r || !this.shown) return;
     const box = room();
     const [top0, left0, w, h] = [box.top, box.left, box.right - box.left, box.bottom - box.top];
-    // On the screen, as the rest are.
+    // Keep the bubble inside the visual viewport.
     const { width: pw, height: ph } = p.getBoundingClientRect();
     let top = r.bottom + 6;
     if (top + ph > top0 + h && r.top - ph - 6 >= top0) top = r.top - ph - 6;
@@ -105,7 +103,7 @@ export class ToLinkPop extends LitElement {
     this.dispatchEvent(new CustomEvent<string>('link-set', { detail: href ? linkTarget(href) : '', bubbles: true }));
   }
   private open() {
-    // Asked first, as every link that leaves the site is (kit/ui/link-guard.ts).
+    // Asks first, like every link that leaves the site (kit/ui/link-guard.ts).
     openLink(this.href);
   }
   private onKey = (e: KeyboardEvent) => {

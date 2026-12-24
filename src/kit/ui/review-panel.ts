@@ -1,21 +1,16 @@
 /**
- * <to-review-panel>: who did what in a document several people write, as a list beside its words (docs/library.md,
- * Tracked changes and comments for a host): every change the tracking found (kit/text/changes.ts `changesOf`), by
- * author, each author in their color with how many of theirs wait for this reader, each change in words ("Put in “45”
- * for “30”.") with where it stands for the reader, and Accept and Reject: one change, or all of one person's at once.
- * The panel draws and asks; the host decides. Accepting and rejecting are the host's (a rejection is an edit of its own:
- * kit/text/reject.ts `rejectOps`), so the panel says what was asked in an event and changes nothing:
+ * <to-review-panel>: a document's tracked changes as a list, by author, with Accept and Reject for one change or for
+ * all of a person's (docs/library.md, Tracked changes and comments for a host). The changes come from
+ * kit/text/changes.ts `changesOf`.
  *
- * - "review-accept" and "review-reject", bubbling, `{ ids }` (ReviewAsk): the changes to accept or reject;
- * - "review-show", bubbling, `{ id }`: a change chosen in the list, for the host to bring its words into view.
+ * The panel changes nothing itself. The host acts on its events, which bubble:
+ * - "review-accept" and "review-reject", `{ ids }` (ReviewAsk). A rejection is an edit (kit/text/reject.ts
+ *   `rejectOps`).
+ * - "review-show", `{ id }`: a change was chosen in the list, for the host to scroll its words into view.
  *
- * What it is given, in the shapes a host's server gives them (kit/text/review.ts): `changes`, `people` (Person: each
- * one's id as the versions name them, their name, and a color of their own if the host keeps one; otherwise their
- * place among `people`, kit/text/redline.ts colorAt), and where each change stands for `me`: from the host's `reviews`
- * (Review, as its server keeps them), or the host's own `standing`; a change accepted or rejected says by whom where the
- * reviews say ("Accepted by Lee": their `by`, named as `people` name them). `canReview` draws Accept and Reject: Accept on a
- * change of someone else's waiting for this reader, Reject on any change still open. `current` marks the change a
- * lozenge named ("text-ghost": `show(id)` brings it into view and gives it the focus).
+ * `changes`, `people` and `reviews` have the shapes in kit/text/review.ts. `me` is the reader's id. With `canReview`,
+ * Accept is on the changes waiting for `me`, and Reject is on every open change. `show(id)` marks a change, scrolls
+ * to it and focuses it.
  */
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { language, t } from '../core/i18n.ts';
@@ -24,25 +19,28 @@ import { colorOf } from '../text/redline.ts';
 import { reviewsOf, type Review, type Standing } from '../text/review.ts';
 import { reveal } from './scroll.ts';
 
-/** Someone who writes, comments or reviews, as a host names them: their id (Step's `author`, a comment's `by`), name, color. */
+/**
+ * A person as the host names them: their id (a Step's `author`, a comment's `by`), their name and their color.
+ * Without a color they get one by their place in `people` (kit/text/redline.ts colorAt).
+ */
 export interface Person {
   id: string;
   name: string;
   color?: string;
 }
 
-/** What "review-accept" and "review-reject" carry: the changes. */
+/** The detail of "review-accept" and "review-reject": the changes' ids. */
 export interface ReviewAsk {
   ids: string[];
 }
 
-/** Words cut to `n` characters at most, at a word, with an ellipsis; on one line. */
+/** Words on one line, cut at a word to `n` characters at most, with an ellipsis. */
 function cut(words: string, n = 120): string {
   const one = words.replace(/\s+/g, ' ').trim();
   return one.length <= n ? one : `${one.slice(0, n - 1).replace(/\s+\S*$/, '')}…`;
 }
 
-/** A change in words, as the panel says it: what it put in, took out or restyled ("Put in “45” for “30”."). */
+/** A change in words: "Put in “45” for “30”." */
 export function changeWords(c: Change): string {
   const put = cut(c.put);
   const took = cut(c.took);
@@ -57,7 +55,7 @@ export function changeWords(c: Change): string {
   return t('review-changed');
 }
 
-/** Where a change stands, in words, for the reader; accepted or rejected, by whom where the host's reviews say (`by`, names). */
+/** Where a change stands for the reader, in words. `by` is the names of who accepted or rejected it. */
 const standingWords = (s: Standing, by: string[] = []): string => {
   const names = by.length ? new Intl.ListFormat(language(), { type: 'conjunction' }).format(by) : '';
   if (s === 'settled') return names ? t('review-accepted-by', { names }) : t('review-accepted');
@@ -66,9 +64,8 @@ const standingWords = (s: Standing, by: string[] = []): string => {
 };
 
 /**
- * Who gave a change the verdict it stands at, by name: the live reviews of it (or of its version whole) that accepted
- * it where it is settled, that rejected it where it is rejected, each reviewer once, named as `people` (or the
- * assistant, `also`) name them; none for a change still open, or where the host gave no reviews.
+ * The names of those who accepted a settled change, or rejected a rejected one, from the live reviews of it or of its
+ * whole version. Empty for an open change or without reviews. `also` is the assistant.
  */
 export function reviewersOf(reviews: readonly Review[], id: string, standing: Standing, people: readonly Person[], also?: Person | null): string[] {
   const verdict = standing === 'settled' ? 'accepted' : standing === 'rejected' ? 'rejected' : null;
@@ -84,19 +81,16 @@ export function reviewersOf(reviews: readonly Review[], id: string, standing: St
   return who.map((w) => (also?.id === w ? also.name : (people.find((p) => p.id === w)?.name ?? w)));
 }
 
-/** Whether a change is still open to a verdict from this reader: Reject; and Accept, when it waits for them. */
+/** Whether the reader may still reject the change. */
 const open = (s: Standing) => s === 'waiting' || s === 'reviewed' || s === 'yours';
 
-/** The colors of `people` by id: each one's own, or their place's. */
+/** Each person's color by id: their own, or one by their place in the list. */
 export const colorsOf = (people: readonly Person[]) => {
   const order = people.map((p) => p.id);
   return (who: string) => people.find((p) => p.id === who)?.color ?? colorOf(who, order);
 };
 
-/**
- * One change as a list draws it (the panel's, and a reply's changes in the margin, kit/ui/comments.ts): its words,
- * where it stands, and Accept and Reject where the reader may give them, each telling `ask`.
- */
+/** One change as a row: its words, where it stands, and the reader's Accept and Reject. Also used in the margin (kit/ui/comments.ts). */
 export function changeRow(
   c: Change,
   standing: Standing,
@@ -132,14 +126,14 @@ export class ToReviewPanel extends LitElement {
   };
   declare changes: Change[];
   declare people: Person[];
-  /** The host's reviews, as its server keeps them: where each change stands is read from them, unless `standing` is given. */
+  /** The host's reviews, from which each change's standing is worked out. */
   declare reviews: Review[];
-  /** Where a change stands for the reader, the host's own answer; null to read it from `reviews`. */
+  /** The host's own answer to where a change stands. It replaces the one worked out from `reviews`. */
   declare standing: ((c: Change) => Standing) | null;
-  /** Who reads, as the versions name people. */
+  /** The reader's id. */
   declare me: string;
   declare canReview: boolean;
-  /** The change a lozenge named, marked in the list. */
+  /** The id of the change marked in the list. */
   declare current: string;
 
   constructor() {
@@ -156,7 +150,7 @@ export class ToReviewPanel extends LitElement {
     return this;
   }
 
-  /** The change `id` marked, brought into view and given the focus (a lozenge opened: "text-ghost"). */
+  /** Marks a change, scrolls to it and focuses it, for a "text-ghost" event. */
   async show(id: string) {
     this.current = id;
     await this.updateComplete;

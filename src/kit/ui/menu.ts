@@ -1,24 +1,17 @@
 /**
- * <to-menu>: a button that opens a menu of items, on the Popover API: light-dismissed, on top of
- * everything, Escape closes it and focus comes back to the button. Placed by hand below (or above) its
- * button, inside the visual viewport, so it sits above a phone's keyboard.
+ * <to-menu>: a button that opens a menu in a popover. It is placed by hand inside the visual viewport, so it stays
+ * above a phone's keyboard. `menuKey` has the keys, which every menu and listbox shares. The focused item is the
+ * highlighted one, and a mouse over an item focuses it. Opened with a key, the first item has the focus. Opened with
+ * a pointer, the menu has it.
  *
- * Its keys are `menuKey`'s, the one set every menu and listbox here keeps (the templates' too): the focus
- * roves over the items, so there is one item in hand and one highlight, the focused item's (a mouse over an
- * item takes the focus to it). Opened by a key, the first item has the focus; opened by a pointer, the menu
- * itself does, and the first arrow goes in.
- * `keep`: a menu that acts on an editor's selection (Align) never takes the focus from it by a pointer, so a
- * phone's keyboard stays up; opened from the keyboard, its items still take the focus to be walked.
- * A row (an item with `actions`) is one stop for Up and Down, its first action the focus when it is reached; Left and
- * Right go between its actions, and Enter or Space does the one in hand. A screen reader hears the row's words (its
- * group's name) and then the action.
- * An item with `items` opens a submenu in the menu's place, by a tap, Enter or Right. Its first row goes back, as Left
- * does. Right and Left swap in a right-to-left language.
- * `filter` (Insert ▾ has it): letters typed narrow the list to the items with a word that starts with them
- * (case and accents aside), said at the menu's top; Backspace takes a letter back, Escape the letters, then
- * the menu. The arrows walk what is left.
- * `buttonless`: no button of its own, for a menu a page opens with `openAt` beside what was picked (a table's row, an
- * outline's item, a column's head); placed beside that, the focus given back to it.
+ * - `keep`: for a menu that acts on an editor's selection. A pointer does not move the focus, so a phone's keyboard
+ *   stays up. Opened with a key, its items do take the focus.
+ * - An item with `actions` is a row: one stop for Up and Down, with Left and Right between its actions.
+ * - An item with `items` opens a submenu in the menu's place. Its first row goes back. Right and Left swap in a
+ *   right-to-left language.
+ * - `filter`: letters typed narrow the list to items with a word that starts with them, ignoring case and accents.
+ *   Backspace removes a letter, and Escape clears them and then closes the menu.
+ * - `buttonless`: the page opens it with `openAt` beside a row, an item or a heading, which gets the focus back.
  */
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { ChevronLeft, ChevronRight } from 'lucide';
@@ -29,26 +22,26 @@ import { cmdClass, keysAria, keysKbd } from './bar.ts';
 import { room } from './scroll.ts';
 
 export interface MenuItem {
-  /** A command's id, which gives the item its class (bar.ts cmdClass). */
+  /** A command's id. It gives the item its class (bar.ts cmdClass). */
   id?: string;
   label: string;
   icon?: IconNode;
-  /** A colour shown as a dot in the icon's place (a colour menu, a theme's). */
+  /** A color, shown as a dot instead of the icon. */
   swatch?: string;
-  /** A second line, smaller. */
+  /** A second, smaller line. */
   hint?: string;
-  /** A heading the item sits under. */
+  /** The heading the item goes under. */
   group?: string;
   disabled?: boolean;
-  /** It destroys something (Delete): drawn in the danger color. */
+  /** It destroys something, so it is drawn in the danger color. */
   danger?: boolean;
-  /** The keys that do the same, written at the item's end as the device writes them: "Mod+Shift+L". */
+  /** The keys that do the same ("Mod+Shift+L"), shown at the item's end. */
   keys?: string;
-  /** Given, the item is a checkbox (role=menuitemcheckbox). */
+  /** If set, the item is a checkbox (role=menuitemcheckbox). */
   checked?: boolean;
   /**
-   * Given, the item is a row: its words at the left, these as icon buttons at the right, each a menu item of its own
-   * (the Download menu's formats: view, share, download, copy link). The row's own `does` is not called.
+   * If set, the item is a row with these icon buttons at its end, each a menu item, as for the Download menu's
+   * formats. The item's own `does` is not called.
    */
   actions?: MenuAction[];
   /** A submenu's items. The item's `does` is not called. */
@@ -56,7 +49,7 @@ export interface MenuItem {
   does(): void;
 }
 
-/** One of a row's actions: an icon, the words a screen reader says and a hover shows, and what it does. */
+/** One of a row's actions. The label is its accessible name and tooltip. */
 export interface MenuAction {
   icon: IconNode;
   label: string;
@@ -64,11 +57,9 @@ export interface MenuAction {
 }
 
 /**
- * Put a popover beside what opened it, inside the visual viewport (above the keyboard on a phone): under it, or
- * over it where only that side has the room; where neither has, on the side with more, as tall as that side
- * allows, scrolling inside. Its left edge at the opener's; where that would run off the screen, its right edge
- * at the opener's (a menu from a button at the right comes down under that button, not against the screen's
- * other side).
+ * Places a popover beside what opened it, inside the visual viewport: below, or above if only that side has room, or
+ * on the larger side with a height that fits. Its left edge is at the opener's left. If that would run off the
+ * screen, its right edge is at the opener's right.
  */
 export function place(pop: HTMLElement, anchor: HTMLElement, gap = 4) {
   const box = room();
@@ -94,52 +85,51 @@ export function place(pop: HTMLElement, anchor: HTMLElement, gap = 4) {
 
 let n = 0;
 
-/** Whether the last thing reached for was reached by a pointer (rather than a key): a menu opened so focuses itself, not its first item. */
+/** Whether the last input was a pointer rather than a key. A menu opened with a pointer focuses itself, not its first item. */
 let byPointer = false;
-/** Where a pointer last pressed (its pointerdown, then its click) and when, by performance.now(). */
+/** Where and when a pointer last pressed, by performance.now(). */
 let pressed: Spot | null = null;
 const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock', 'Fn']);
 if (typeof document !== 'undefined') {
   const press = (e: MouseEvent) => (pressed = { x: e.clientX, y: e.clientY, at: performance.now() });
   document.addEventListener('pointerdown', (e) => ((byPointer = true), press(e)), true);
-  // A click a key made (Enter on a button) has no place: detail 0.
+  // A click made by a key (Enter on a button) has detail 0 and no position.
   document.addEventListener('click', (e) => e.detail > 0 && press(e), true);
   document.addEventListener('keydown', (e) => !MODIFIERS.has(e.key) && (byPointer = false), true);
 }
-/** Whether a pointer, not a key, opened what is opening now. */
+/** Whether a pointer opened what is opening now. */
 export const openedByPointer = () => byPointer;
 
-/** A place on the screen and a moment. */
+/** A place on the screen and a time. */
 interface Spot {
   x: number;
   y: number;
   at: number;
 }
-/** A finger's width: a press this near the one that opened a list is the same press again. */
+/** A finger's width. A press this close to the opening one counts as the same press. */
 const SPOT_PX = 24;
-/** How long after a list opens a press at its opening spot is not a choice. */
+/** How long after a list opens such a press is ignored, in ms. */
 const SPOT_MS = 500;
 
 /**
- * A list that opens under the press that opened it (the templates' dialog, over the whole screen: its first rows land
- * where the button was) takes no press at that spot for the first moment (Paul, 2026-10-12: "Sometimes when I click a
- * template the link to an app underneath opens up"). `open()` as the list opens remembers where the press that opened
- * it was, if a pointer's and now; `down` and `stops`, on the list's pointerdown and click in the capture phase, swallow a press
- * within SPOT_PX of that spot and within SPOT_MS of the open, or of the last press it swallowed (a double tap, a slow
- * tap the browser delivers after the list opened, a finger that presses again because the list seemed slow): nothing
- * is chosen and nothing closes. A press decided at its pointerdown is decided for its click; a click whose press began
- * before the list opened (on the button) is decided by where it lands. A key's click (detail 0) always goes through.
+ * Ignores a press that would choose a row by accident because the list opened under the finger (the templates' dialog
+ * covers the whole screen). A second press within SPOT_PX of the opening one and SPOT_MS after it is ignored, as from
+ * a double tap or a slow tap. Each ignored press restarts the time.
+ *
+ * Call `open()` when the list opens, and use `down` and `stops` on the list's pointerdown and click in the capture
+ * phase. The decision is made at pointerdown and holds for the click. A click with no pointerdown in the list is
+ * judged by where it lands. A key's click (detail 0) is allowed.
  */
 export class OpeningPress {
   private spot: Spot | null = null;
-  /** The press under way in the list, decided at its pointerdown: swallowed or not; null, none began in the list. */
+  /** Whether the current press is ignored. Null when no press began in the list. */
   private held: boolean | null = null;
   open() {
     const now = performance.now();
     this.spot = byPointer && pressed && now - pressed.at < SPOT_MS ? { ...pressed, at: now } : null;
     this.held = null;
   }
-  /** Whether a press here and now is the opening one again; if it is, the moment starts over. */
+  /** Whether this press repeats the opening one. If so, the time starts again. */
   private again(e: MouseEvent): boolean {
     const s = this.spot;
     const now = performance.now();
@@ -147,9 +137,9 @@ export class OpeningPress {
     s.at = now;
     return true;
   }
-  /** On the list's pointerdown, in the capture phase: the press is decided as it begins. */
+  /** The list's pointerdown handler, in the capture phase. */
   readonly down = { capture: true, handleEvent: (e: PointerEvent) => (this.held = this.again(e)) };
-  /** On a click in the list, in the capture phase: true when it is the opening press again, stopped here. */
+  /** For the list's click, in the capture phase. Stops the click and returns true when it repeats the opening press. */
   stops(e: MouseEvent): boolean {
     if (e.detail === 0) return false;
     const held = this.held ?? this.again(e);
@@ -162,26 +152,24 @@ export class OpeningPress {
   }
 }
 
-/** The letters typed into each menu lately, for type-ahead. */
+/** The letters recently typed in each menu, for type-ahead. */
 const typed = new WeakMap<HTMLElement, { s: string; at: number }>();
-/** An item's name, as type-ahead reads it: its words, not its hint. */
+/** An item's name for type-ahead, without its hint. */
 const nameOf = (el: HTMLElement) =>
   (el.closest('.to-menu-row')?.getAttribute('aria-label') ?? el.querySelector(':scope > [class$=-words] > span')?.textContent ?? el.textContent ?? '').trim().toLowerCase();
-/** The row an action is in, or null for an item of its own. */
+/** The row that an action is in, or null for a plain item. */
 const rowOf = (el: Element | null) => el?.closest<HTMLElement>('.to-menu-row') ?? null;
 
-/** Focuses an item and scrolls the menu, not the page, to show it. */
+/** Focuses an item and scrolls only the menu to show it. */
 function land(box: HTMLElement, el: HTMLElement) {
   el.focus({ preventScroll: true });
   const [b, r] = [box.getBoundingClientRect(), el.getBoundingClientRect()];
   box.scrollTop += Math.max(0, r.bottom - b.bottom) + Math.min(0, r.top - b.top);
 }
 /**
- * A key pressed in a menu (or a listbox) whose items are `items`, the same in every one: ArrowDown and
- * ArrowUp to the next and the previous item, round the ends (from the menu itself, the first and the last);
- * Home and End (PageUp and PageDown) to the first and the last; letters to the next item whose name starts
- * with them; Enter or Space chooses (a click on the item); Escape and Tab close (`close` puts the focus back
- * on the opener). Shift, Alt, Ctrl and ⌘ change none of these. True, the key stopped here, when it was the menu's.
+ * Handles a key in a menu or listbox. Up and Down move and wrap around. Home, End, Page Up and Page Down go to the
+ * ends. A letter goes to the next item that starts with it. Enter or Space clicks the item. Escape and Tab call
+ * `close`, which returns the focus. Returns true, and stops the key, when it used it.
  */
 export function menuKey(e: KeyboardEvent, box: HTMLElement, items: HTMLElement[], close: () => void, focused = document.activeElement as HTMLElement | null): boolean {
   if (e.isComposing) return false;
@@ -224,7 +212,8 @@ export function menuKey(e: KeyboardEvent, box: HTMLElement, items: HTMLElement[]
         }
         return null;
       };
-      // One letter again and again goes round the items starting with it; letters in a row find a longer name from this item on; letters that find nothing start again from the last.
+      // The same letter repeated goes through the items that start with it. Different letters find a longer name,
+      // from this item on. If nothing matches, the search starts again with the last letter.
       const same = [...s].every((ch) => ch === key);
       let hit = same ? find(key, at + 1) : find(s, Math.max(0, at));
       if (!hit && !same) hit = find((s = key), at + 1);
@@ -237,7 +226,7 @@ export function menuKey(e: KeyboardEvent, box: HTMLElement, items: HTMLElement[]
   return true;
 }
 
-/** A mouse over an item takes the focus to it, so the item under the mouse is the one the arrows go on from. */
+/** Focuses the item under a mouse, so the arrow keys continue from it. */
 export function hoverFocus(e: PointerEvent) {
   const el = e.currentTarget as HTMLElement;
   if (e.pointerType === 'mouse' && document.activeElement !== el && !el.matches(':disabled, [aria-disabled=true]')) el.focus({ preventScroll: true });
@@ -247,7 +236,7 @@ export class ToMenu extends LitElement {
   static properties = {
     label: {},
     icon: { attribute: false },
-    /** A colour as a dot on the button, in place of an icon (a menu of colours shows the one chosen). */
+    /** A color, shown as a dot on the button instead of an icon. */
     swatch: {},
     items: { attribute: false },
     caret: { type: Boolean },
@@ -260,32 +249,32 @@ export class ToMenu extends LitElement {
     within: { state: true },
   };
   declare label: string;
-  /** Another button the menu was opened from (openAt): placed beside it, focus goes back to it. */
+  /** The element given to openAt: the menu is placed beside it and returns the focus to it. */
   private anchor: HTMLElement | null = null;
   declare icon: IconNode | null;
   declare swatch: string;
   declare items: MenuItem[];
-  /** A small arrow after the words. */
+  /** Draws a small arrow after the words. */
   declare caret: boolean;
-  /** The icon alone; the label is the button's name. */
+  /** Shows only the icon. The label is the button's accessible name. */
   declare iconOnly: boolean;
-  /** The key that opens it, written at the button's end (the drawer's Download row). */
+  /** The keys that open it, shown at the button's end. */
   declare keys: string;
-  /** Never takes the focus by a pointer (it acts on an editor's selection). */
+  /** A pointer does not move the focus, because the menu acts on an editor's selection. */
   declare keep: boolean;
-  /** Letters typed narrow the items (Insert ▾). */
+  /** Letters typed narrow the items. */
   declare filter: boolean;
-  /** No button of its own: the page opens it with `openAt`, beside what it opens for. */
+  /** Draws no button. The page opens the menu with `openAt`. */
   declare buttonless: boolean;
-  /** The letters typed so far, while `filter`. */
+  /** The letters typed so far, with `filter`. */
   declare query: string;
   /** The item whose submenu is open, or null. */
   declare private within: MenuItem | null;
-  /** This opening came from a pointer on a `keep` menu: the focus stays where it was. */
+  /** A pointer opened a `keep` menu, so the focus stays where it was. */
   private kept = false;
-  /** The menu is closing by a key (see closeByKey). */
+  /** Whether a key is closing the menu (see closeByKey). */
   private byKey = false;
-  /** Opened by a pointer: what had the focus then (the words a row's bullet acts on), where a key's close gives it back. */
+  /** What had the focus when a pointer opened the menu. It gets it back when a key closes the menu. */
   private cameFrom: HTMLElement | null = null;
   readonly uid = `to-menu-${++n}`;
 
@@ -307,15 +296,15 @@ export class ToMenu extends LitElement {
   createRenderRoot() {
     return this;
   }
-  /** The words on the button; a subclass may give a default. */
+  /** The words on the button. A subclass may give a default. */
   protected labelText(): string {
     return this.label;
   }
-  /** The menu's own button (none where it is `buttonless`). */
+  /** The menu's own button. There is none with `buttonless`. */
   get button(): HTMLButtonElement {
     return this.querySelector<HTMLButtonElement>(':scope > button')!;
   }
-  /** What the menu is placed beside and gives the focus back to: the opener `openAt` was given, else its own button, else itself. */
+  /** What the menu is placed beside: the element given to `openAt`, its own button, or itself. */
   private get from(): HTMLElement {
     return this.anchor ?? this.querySelector<HTMLButtonElement>(':scope > button') ?? this;
   }
@@ -326,10 +315,9 @@ export class ToMenu extends LitElement {
     return this.menu?.matches(':popover-open') ?? false;
   }
   open() {
-    // Nothing that edits opens inside a read-only editor (kit/core/element.ts).
     if (!this.closest('[readonly]')) this.menu.showPopover();
   }
-  /** Open beside `anchor` instead of this menu's own button: one menu for many openers (a sheet's column heads). */
+  /** Opens the menu beside `anchor` instead of its own button, so many openers can share one menu. */
   openAt(anchor: HTMLElement) {
     this.anchor = anchor;
     this.open();
@@ -337,7 +325,7 @@ export class ToMenu extends LitElement {
   close() {
     if (this.isOpen) this.menu.hidePopover();
   }
-  /** The stops Up and Down go between: every item, and of a row its first action. */
+  /** The stops of Up and Down: every item, and the first action of a row. */
   private menuItems(): HTMLElement[] {
     return [...this.querySelectorAll<HTMLElement>('[role^=menuitem]:not([disabled])')].filter((el) => (rowOf(el)?.querySelector('[role=menuitem]') ?? el) === el);
   }
@@ -347,7 +335,8 @@ export class ToMenu extends LitElement {
     from.setAttribute('aria-expanded', String(open));
     if (open) {
       place(this.menu, from);
-      // Opened by a key, the first item has the focus; by a pointer, the menu itself (a `keep` menu leaves it where it is, and its arrows still come here).
+      // Opened with a key, the first item takes the focus. Opened with a pointer, the menu does, except a `keep`
+      // menu, which still gets the arrow keys.
       this.cameFrom = byPointer && !this.kept ? (document.activeElement as HTMLElement | null) : null;
       if (this.kept) document.addEventListener('keydown', this.onKeptKey, true);
       else if (byPointer) this.menu.focus({ preventScroll: true });
@@ -358,10 +347,9 @@ export class ToMenu extends LitElement {
       document.removeEventListener('keydown', this.onKeptKey, true);
       this.query = '';
       this.within = null;
-      // The focused item is gone with the menu: back to the button, unless the dismissing click put focus somewhere. Closed
-      // by a key (Escape, Tab), always: the browser gives the focus back to what had it before the menu opened, which in
-      // the drawer is its search box, not the button that the key opened the menu from; but a menu a pointer opened
-      // gives it back to what had it then (a row's words, whose bullet opened it and never takes the focus).
+      // Return the focus to the button, unless the click that closed the menu moved it. After a key, always return
+      // it, because the browser would give it to what had it before the menu opened, such as the drawer's search. A
+      // menu that a pointer opened returns it to what had it then.
       const back = this.cameFrom?.isConnected && this.cameFrom !== document.body && !this.menu.contains(this.cameFrom) ? this.cameFrom : from;
       if (this.byKey) back.focus();
       else if (document.activeElement === document.body || this.menu.contains(document.activeElement)) from.focus();
@@ -389,10 +377,10 @@ export class ToMenu extends LitElement {
         return;
       }
     }
-    // In a row, the row's first action stands for the focus: Up and Down go on from the row.
+    // Up and Down in a row continue from its first action, which is the row's stop.
     menuKey(e, this.menu, this.menuItems(), this.closeByKey, row ? row.querySelector<HTMLElement>('[role=menuitem]') : now);
   };
-  /** A letter typed into a menu that filters: the list narrowed (or widened by Backspace, or whole again by Escape). True when the key was this. */
+  /** Handles a key that changes the letters typed in a `filter` menu. Returns true if it did. */
   private narrow(e: KeyboardEvent): boolean {
     if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return false;
     let q = this.query;
@@ -409,7 +397,7 @@ export class ToMenu extends LitElement {
     });
     return true;
   }
-  /** Whether an item stays while letters are typed: a word of its name starts with them. */
+  /** Whether an item matches the letters typed: a word of its name starts with them. */
   private stays(item: MenuItem): boolean {
     const q = fold(this.query.trim());
     return (
@@ -420,14 +408,14 @@ export class ToMenu extends LitElement {
       fold(item.label).startsWith(q)
     );
   }
-  /** A `keep` menu open while the focus stays in the editor: Up and Down take the focus into the menu, which is then an ordinary one. */
+  /** While a `keep` menu is open and the editor has the focus, Up and Down move the focus into the menu. */
   private onKeptKey = (e: KeyboardEvent) => {
     if (!this.isOpen || this.menu.contains(document.activeElement) || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
     this.kept = false;
     document.removeEventListener('keydown', this.onKeptKey, true);
     menuKey(e, this.menu, this.menuItems(), this.closeByKey);
   };
-  /** Closed by a key (Escape, Tab): the focus goes back to the button whatever the browser restores. */
+  /** Closes the menu after Escape or Tab, and returns the focus. */
   private closeByKey = () => {
     this.byKey = true;
     this.close();
@@ -463,7 +451,7 @@ export class ToMenu extends LitElement {
     if (!kept) from.focus();
     item.does();
   }
-  /** A pointer on a `keep` menu's button or items: no focus moves. */
+  /** A press on a `keep` menu's button or items does not move the focus. */
   private hold = (e: Event) => {
     if (!this.keep) return;
     e.preventDefault();
@@ -483,7 +471,7 @@ export class ToMenu extends LitElement {
   }
   render() {
     const label = this.labelText();
-    // Items under a heading sit in a group; the heading is said once.
+    // Items under one heading are a group, so the heading is read once.
     const parts: TemplateResult[] = [];
     let group: string | undefined;
     let run: MenuItem[] = [];
@@ -497,7 +485,7 @@ export class ToMenu extends LitElement {
       run = [];
     };
     const within = this.within;
-    // A submenu starts with a row back. Its items without a heading get the opened item's label as one.
+    // A submenu starts with a row that goes back. Its items without a heading use the opened item's label as theirs.
     if (within)
       parts.push(
         html`<div role="none"><button type="button" class="to-menu-item to-menu-back" role="menuitem" tabindex="-1" @mousedown=${(e: Event) => this.keep && e.preventDefault()} @click=${() => void this.go(null)}>${icon(ChevronLeft, 18, 'to-menu-into')}<span class="to-menu-words"><span>${label}</span></span></button></div>`,

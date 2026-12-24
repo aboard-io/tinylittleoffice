@@ -1,39 +1,31 @@
 /**
- * Two fingers on a touch screen, read once for every use: `onPinch(el, { start, move, end })` reports a gesture's
- * scale (from 1 when the second finger came down) and its midpoint, for the kit's size of everything and for the
- * spatial canvases' own zoom alike. The fingers are pointer events (two active `touch` pointers); where the browser
- * cancels them to pan, the reading goes on from the same spread: WebKit's gesturechange, else the touch events, which
- * go on arriving while the page pans. WebKit's gesturestart/gesturechange/gestureend also stand in where two pointers
- * never arrive. A mouse, a pen and one finger are never a pinch.
+ * Two-finger pinches on a touch screen. `onPinch` reads them, and both uses below share it.
  *
- * The kit's own use (`pinchSizes`, started by the shell): the browser's pinch is off (`touch-action: pan-x pan-y` on
- * the root, page.css), and unless the gesture began inside a `[data-spatial]` element, which takes its own, the size of
- * everything (zoom.ts) follows the fingers live: size × scale, drawn each frame without being kept, the point under
- * the fingers kept under them (the element there and how far down it they were: the words reflow, so an element, not
- * a pixel), a pill top centre saying the size. Lifted, the size is kept to the nearest 5% and the pill goes half a
- * second later.
+ * It follows two active `touch` pointers. When the browser cancels them to pan, it continues from the same spread
+ * with WebKit's gesturechange, or else with touch events, which still arrive during a pan. WebKit's gesture events
+ * also stand in where two pointers never arrive.
  *
- * A spatial canvas's use (`pinchZoom`: the Drawing Tool's canvas, the Diagram Maker's picture, the Animator's stage): its
- * frame is marked `data-spatial`, and the same reading zooms the picture in it instead, live and unrounded, about the
- * fingers: the point of the picture under them when the second finger came down is kept under their midpoint, by
- * scrolling the frame, so two fingers moving together pan it. Lifted, the canvas rounds the zoom to its step. The
- * browser is told not to pan under two fingers there (a touchmove with two touches is prevented), so the frame moves
- * by the fingers once, not twice. One reading for every canvas.
+ * - `pinchSizes` (called by the shell) changes the size of everything (zoom.ts). The browser's own pinch is off
+ *   (`touch-action: pan-x pan-y`, page.css). The element under the fingers is kept under them. It is an element
+ *   because the words reflow. When the fingers lift, the size is stored to the nearest 5%.
+ * - `pinchZoom` zooms the picture in a `[data-spatial]` frame (Drawing Tool, Diagram Maker, Animator). It scrolls the
+ *   frame to keep the same point of the picture under the fingers, so moving two fingers pans. A touchmove with two
+ *   touches is prevented there. Otherwise the browser would pan as well.
  */
 import { keepSize, pinchSize, size } from './zoom.ts';
 import { scrollerOf } from './scroll.ts';
 
 export interface Pinch {
-  /** The spread now over the spread when the second finger came down. */
+  /** The spread now, divided by the spread when the second finger came down. */
   scale: number;
-  /** The midpoint between the fingers, in the viewport's coordinates. */
+  /** The midpoint between the fingers, in viewport coordinates. */
   x: number;
   y: number;
   /** Where the fingers came down. */
   targets: Element[];
 }
 export interface PinchHandlers {
-  /** False declines the gesture: no move or end follows. */
+  /** Return false to decline the gesture. No move or end follows. */
   start?(p: Pinch): void | boolean;
   move(p: Pinch): void;
   end?(p: Pinch): void;
@@ -41,11 +33,11 @@ export interface PinchHandlers {
 
 type Gesture = Event & { scale: number; clientX?: number; clientY?: number };
 
-/** Reads pinches begun on `el` (the document for all of them). Returns what stops it. */
+/** Reads pinches that begin on `el`. Returns a function that stops it. */
 function onPinch(el: Document | HTMLElement, h: PinchHandlers): () => void {
   const fingers = new Map<number, { x: number; y: number; at: Element }>();
   let now: (Pinch & { from: 'pointer' | 'gesture' | 'touch'; d0: number; base: number }) | null = null;
-  /** WebKit's gesture in progress, and its scale. */
+  /** Whether a WebKit gesture is in progress, and its scale. */
   let gesturing = false;
   let gScale = 1;
 
@@ -67,7 +59,7 @@ function onPinch(el: Document | HTMLElement, h: PinchHandlers): () => void {
   const down = (e: Event) => {
     const p = e as PointerEvent;
     if (p.pointerType !== 'touch') return;
-    // A first finger down with a pinch still in hand: whatever was to end it never came.
+    // A first finger came down while a pinch was still open, so the event that should have ended it never came.
     if (!fingers.size && now && now.from !== 'gesture') finish();
     fingers.set(p.pointerId, { x: p.clientX, y: p.clientY, at: p.target as Element });
     if (fingers.size !== 2 || now) return;
@@ -90,8 +82,8 @@ function onPinch(el: Document | HTMLElement, h: PinchHandlers): () => void {
   const up = (e: Event) => {
     const p = e as PointerEvent;
     if (!fingers.delete(p.pointerId) || !now || now.from !== 'pointer' || fingers.size >= 2) return;
-    // The browser took the fingers to pan: WebKit's gesture goes on reading them from the scale reached, or the
-    // touches from the same spread.
+    // The browser took the pointers to pan. WebKit's gesture events or the touch events carry on from the same
+    // spread.
     if (e.type === 'pointercancel' && (gesturing || typeof TouchEvent !== 'undefined')) {
       now.from = gesturing ? 'gesture' : 'touch';
       now.base = now.scale / (gScale || 1);
@@ -158,23 +150,23 @@ function onPinch(el: Document | HTMLElement, h: PinchHandlers): () => void {
 }
 
 export interface ZoomHandlers {
-  /** The frame that scrolls the picture (the `data-spatial` element); null when there is none to pinch. */
+  /** The frame that scrolls the picture (the `data-spatial` element), or null when there is none. */
   frame(): HTMLElement | null;
-  /** The picture the zoom scales: measured to keep the point under the fingers. */
+  /** The element that the zoom scales. It is measured to keep the point under the fingers. */
   picture(): Element | null;
-  /** The zoom as shown now. */
+  /** The zoom shown now. */
   zoom(): number;
-  /** One finger holds a thing of the picture: the browser does not pan under it. (Chromium passes over `touch-action` on what is inside an <svg>.) */
+  /** Whether one finger holds something in the picture, so the browser must not pan. (Chromium ignores `touch-action` on elements inside an <svg>.) */
   held?(): boolean;
-  /** The second finger is down: whatever the first began is let go. */
+  /** The second finger came down: drop what the first began. */
   start?(): void;
-  /** The zoom drawn while the fingers are down, unrounded (the canvas holds it to its range); resolves once drawn. */
+  /** Draws a zoom while the fingers are down, unrounded. The canvas keeps it in range. Resolves once drawn. */
   set(z: number): unknown;
-  /** The fingers lifted: the zoom rounded to the canvas's step and kept; resolves once drawn. */
+  /** The fingers lifted: round the zoom to the canvas's step and store it. Resolves once drawn. */
   end(z: number): unknown;
 }
 
-/** A spatial canvas's pinch: on `host`, for gestures begun in its frame. Returns what stops it. */
+/** Handles pinches that begin in the frame of `host`. Returns a function that stops it. */
 export function pinchZoom(host: HTMLElement, h: ZoomHandlers): () => void {
   let z0 = 1;
   let scale = 1;
@@ -184,8 +176,10 @@ export function pinchZoom(host: HTMLElement, h: ZoomHandlers): () => void {
   let frame = 0;
   let wrap: HTMLElement | null = null;
 
-  /** The frame scrolled so the noted point of the picture is under the fingers again; what the frame cannot take
-   * (a frame that grows with its picture until its limit), the column round it does. */
+  /**
+   * Scrolls the frame so the noted point is under the fingers again. The column scrolls by whatever the frame cannot
+   * (a frame grows with its picture up to a limit).
+   */
   const keep = (p: [number, number] | null) => {
     const pic = h.picture();
     if (!p || !pic || !wrap) return;
@@ -233,7 +227,7 @@ export function pinchZoom(host: HTMLElement, h: ZoomHandlers): () => void {
       keep(was);
     },
   });
-  // Two fingers in the frame are the canvas's, and so is one that holds a thing: the browser neither pans nor zooms under them.
+  // Stops the browser from panning or zooming under two fingers in the frame, or under one that holds something.
   const hold = (e: TouchEvent) => {
     const w = h.frame();
     if ((e.touches.length > 1 || h.held?.()) && e.cancelable && w?.contains(e.target as Node)) e.preventDefault();
@@ -245,11 +239,11 @@ export function pinchZoom(host: HTMLElement, h: ZoomHandlers): () => void {
   };
 }
 
-/** What is nav, not document: the point kept under the fingers is the document's. */
+/** The parts of the page that are not the document. */
 const NAV = 'to-bar, .to-header, dialog, [popover], to-find, to-toast';
 
 let started = false;
-/** The kit's pinch: the size of everything, outside the spatial canvases. Once per page. */
+/** Starts the pinch that changes the size of everything. It runs once per page. */
 export function pinchSizes() {
   if (started || typeof document === 'undefined') return;
   started = true;
@@ -282,14 +276,14 @@ export function pinchSizes() {
       if (pill?.popover && pill.matches(':popover-open')) pill.hidePopover();
     }, 500);
   };
-  /** The document's element under the fingers, and how far down it they are. */
+  /** Notes the document's element under the fingers, and how far down it they are. */
   const note = () => {
     const el = document.elementsFromPoint(at.x, at.y).find((e) => e !== document.documentElement && e !== document.body && !e.closest(NAV));
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { el, frac: r.height ? (at.y - r.top) / r.height : 0 };
   };
-  /** Scrolled so the noted point is back under the fingers. */
+  /** Scrolls so the noted point is back under the fingers. */
   const keep = () => {
     if (!anchor?.el.isConnected) return;
     const r = anchor.el.getBoundingClientRect();

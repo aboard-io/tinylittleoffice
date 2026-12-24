@@ -1,9 +1,9 @@
 /**
- * Light or dark: the choice in the menu, or the device's. Said as data-theme on <html>, so the tokens in
- * src/styles/tokens.css follow; the theme script in the page (index.html) sets it before the first paint, this keeps
- * it afterwards. Kept on the device under Private and Saved alike, as the language and the size are
- * (kit/core/store.ts), and read once, when first asked, so a page keeps its theme whatever another tab does. A page
- * that is not the site may keep it under a key of its own, or not at all (`keepThemeAt`).
+ * Light, dark or the device's choice, written as data-theme on <html> for src/styles/tokens.css. The script in
+ * index.html sets it before the first paint; this module changes it afterwards.
+ *
+ * The choice is stored even when Save in browser is off, like the language and the size (kit/core/store.ts). It is
+ * read once per page, so a change in another tab does not alter this one.
  */
 import { prefAt, store } from '../core/store.ts';
 import { t } from '../core/i18n.ts';
@@ -14,13 +14,10 @@ const KEY = 'to-theme';
 const dark = () => matchMedia('(prefers-color-scheme: dark)');
 
 let chosen: Theme | null = null;
-/** Where the choice is kept: the site's key through the store, or where a page said. */
+/** Where the choice is stored: the site's key, or the one keepThemeAt was given. */
 let kept: { get(): string | null; set(v: string): void; remove(): void } = { get: () => store.get(KEY), set: (v) => store.set(KEY, v), remove: () => store.remove(KEY) };
 
-/**
- * Where a page keeps the theme chosen: on the device under its own `key`, or, null, nowhere (memory, for the visit).
- * Called before anything asks for the theme (before `setup`); the site's own key, "to-theme", is the default.
- */
+/** Stores the theme under the page's own `key` instead of "to-theme". Null keeps it for this visit only. Call it before `setup`. */
 export function keepThemeAt(key: string | null) {
   kept = prefAt(key);
   chosen = null;
@@ -36,7 +33,7 @@ export function theme(): Theme {
 
 export const themeName = (th: Theme): string => (th === 'auto' ? t('drawer-match-device') : th === 'light' ? t('drawer-light') : t('drawer-dark'));
 
-/** The theme as it stands, on the page. */
+/** Puts the current theme on the page. */
 export function applyTheme() {
   const th = theme();
   document.documentElement.dataset.theme = th === 'auto' ? (dark().matches ? 'dark' : 'light') : th;
@@ -49,17 +46,17 @@ export function setTheme(th: Theme) {
   applyTheme();
 }
 
-/** Whether the page is drawn dark now (data-theme, as applyTheme sets it). */
+/** Whether the page is drawn dark now. */
 export const drawnDark = (): boolean => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark';
 
-/** `fn` each time the page's theme changes, by a choice or by the device's; returns its undoing. */
+/** Calls `fn` each time the page's theme changes, by a choice or by the device. Returns a function that stops it. */
 export function onTheme(fn: () => void): () => void {
   const watch = new MutationObserver(fn);
   watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   return () => watch.disconnect();
 }
 
-/** At load: the choice as it was left, and the device's changes followed while it is "auto". */
+/** Applies the stored choice, and follows the device's changes while the choice is "auto". */
 export function initTheme() {
   applyTheme();
   dark().addEventListener('change', applyTheme);

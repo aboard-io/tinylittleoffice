@@ -1,32 +1,16 @@
 /**
- * <to-drawer>: the menu behind the hamburger, a native <dialog> that slides in from the side the menu button is on
- * (the inline end), flush with that edge, one hairline against the backdrop. In Paul's order (his notes of 2026-10-11):
+ * <to-drawer>: the main menu, a <dialog> that slides in from the side of the menu button. From the top it has the
+ * language, the manual (manual.ts), Save in browser, the size stepper (zoom.ts), search, This document (when one is
+ * open), the theme, Add to home screen (kit/core/install.ts) and About.
  *
- * 1. The head: the language (its first option "Default: Français", the device's language named in itself, the word
- *    Default the page's) and Close.
- * 2. What is this?: the manual, a deck kept in the tree (manual.ts, manual.tlo) and compiled into its link, above
- *    Save in browser (Paul, 2026-10-14).
- * 3. Save in browser: the switch (off by default), and under it what turning it over does.
- * 4. The size of everything (zoom.ts, the page's commands of kit/core/keys.ts): the eye and the stepper, no words.
- * 5. One search for anything (Mod+K opens the drawer with it focused): apps, documents kept here, templates and the
- *    commands in force where the person was (the words', the app's, the page's, each with its keys at the row's end),
- *    each kind under its heading, by one matching (search.ts startsAWord). A command chosen closes the drawer, gives
- *    the focus back where it was, and runs. No rows of apps with nothing typed (Paul, 2026-10-12: "If people want apps
- *    they can search or go to home page"): a template is found by search, or on the home page.
- * 6. This document, with a document open: New {noun}, Share…, Download (the table of formats, `downloads`, its
- *    menu), the page's other commands drawn in the drawer (Find in this document) and, under a finger, the app's
- *    commands that need nothing in hand (the bar being away while reading); each with its keys at the right where
- *    there is a keyboard (kit/ui/bar.ts keysKbd: never under a finger until a key with Ctrl, ⌘ or Alt is typed, and never
- *    part of the row's name).
- * 7. Theme, Add to home screen where the browser offers it (install.ts; on an iPhone, the line that says how), About
- *    (Paul's three sentences of 2026-10-13, Aboard, "email us" and the repository's issues as links, then the commit it
- *    runs, from /version.json, kit/core/version.ts, read when About opens).
- *
- * On a touch screen the dialog itself holds the focus (the search would raise the keyboard) and draws no ring for it.
- * Anything that opens a document closes the drawer (it follows the hash). The drawer is a menu: a row that opens a
- * dialog closes the drawer first and opens it, one modal at a time, and when that dialog closes the focus is on the
- * hamburger (handOver; Paul, 2026-10-10: "the outer one hands over"). The dialogs it opens are drawn beside its own
- * <dialog>, not in it.
+ * - Search (Mod+K) covers apps, kept documents, templates and the commands in force where the person was. A chosen
+ *   command closes the drawer, returns the focus and runs. The apps are not listed until something is typed.
+ * - On touch, This document also lists the app's commands that need no selection, because the bar is hidden while
+ *   reading.
+ * - Keys are shown only where there is a keyboard (kit/ui/bar.ts keysKbd).
+ * - Only one modal is open at a time. A row that opens a dialog closes the drawer first, and the focus returns to the
+ *   menu button (handOver). Those dialogs are drawn beside the drawer's <dialog>. Inside it, they would be hidden
+ *   with it.
  */
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import type { AppDef } from '../core/app.ts';
@@ -57,16 +41,16 @@ import { DOWNLOAD, KIT_COMMANDS, LARGER, NORMAL_SIZE, SHARE, SMALLER, type Page 
 import { fold, startsAWord } from '../share/search.ts';
 import './dialog.ts';
 
-/** A command and the context it is run in: what the search offers, and This document's rows under a finger. */
+/** A command and the context it runs in. */
 export interface Offer {
   cmd: Command;
   c: unknown;
 }
 
-/** The size of everything's commands, drawn as the stepper rather than as rows of This document. */
+/** The size commands, drawn as a stepper instead of rows. */
 const STEPPER: readonly Command<never>[] = [SMALLER, NORMAL_SIZE, LARGER];
 
-/** A translated sentence with links in it: each {name} the template given for it, the words around it as the language puts them (t() leaves a placeholder it is given no value for). */
+/** Puts links in a translated sentence at its {name} placeholders, which t() leaves when it has no value for them. */
 const linked = (sentence: string, links: Record<string, TemplateResult>) => sentence.split(/\{(\w+)\}/).map((part, i) => (i % 2 ? (links[part] ?? `{${part}}`) : part));
 
 export class ToDrawer extends LitElement {
@@ -80,23 +64,23 @@ export class ToDrawer extends LitElement {
     commands: { attribute: false },
     offers: { attribute: false },
   };
-  /** The open document's formats, for its Download; null on the home page (and no This document then). */
+  /** The open document's formats, for Download. Null on the home page, which hides This document. */
   declare downloads: MenuItem[] | null;
-  /** What Share and Download act on: the shell. */
+  /** The page that Share and Download act on: the shell. */
   declare page: Page | null;
-  /** The app's commands that need nothing in hand (the registry's `document`), asked for as the drawer draws: under a finger they are This document's rows too, the bar being away while reading. */
+  /** The app's commands that need no selection (the registry's `document`). They are rows of This document on touch. */
   declare commands: (() => Offer[]) | null;
-  /** Every command in force where the person is (the shell's offers), asked for as the drawer opens, before it takes the focus. */
+  /** Every command in force where the person is. Called before the drawer takes the focus. */
   declare offers: (() => Offer[]) | null;
-  /** What the search finds among the commands: the offers as the drawer opened. */
+  /** The commands that search covers, as they were when the drawer opened. */
   private offered: Offer[] = [];
-  /** What had the focus as the drawer opened: it has it again before a command found runs. */
+  /** What had the focus when the drawer opened. It gets it back before a chosen command runs. */
   private from: HTMLElement | null = null;
   /** The open document's app, for its New row. */
   declare def: AppDef | null;
   declare find: string;
   declare open: boolean;
-  /** The build this is, once About has asked (null: there is no /version.json, as on the dev server). */
+  /** The build, once About has loaded it. Null when there is no /version.json, as on the dev server. */
   declare version: Version | null;
   private offs: (() => void)[] = [];
 
@@ -119,7 +103,7 @@ export class ToDrawer extends LitElement {
     const redraw = () => this.requestUpdate();
     const away = () => this.close();
     window.addEventListener('hashchange', away);
-    // The size row says the size as a pinch changes it (kit/ui/pinch.ts), the drawer open or not.
+    // The size row changes during a pinch (kit/ui/pinch.ts).
     window.addEventListener('to-size', redraw);
     this.offs = [onLanguage(redraw), onPrivacy(redraw), onInstall(redraw), () => window.removeEventListener('hashchange', away), () => window.removeEventListener('to-size', redraw)];
   }
@@ -130,41 +114,40 @@ export class ToDrawer extends LitElement {
   get dialog(): HTMLDialogElement {
     return this.querySelector('dialog')!;
   }
-  /** Open, the search empty; `find` (Mod+K): with the search focused, wherever the keys came from. */
+  /** Opens the drawer with an empty search. `find` (Mod+K) puts the focus in the search field. */
   async show(find = false) {
     if (!this.dialog?.open) {
       const at = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      // Opened by the tap that closed a menu: the focus is still in the menu, gone; it was the menu's button's.
+      // The tap that opened the drawer also closed a menu, and the focus is still inside it. Use the menu's button
+      // instead.
       const closed = at?.closest<HTMLElement>('[popover]:not(:popover-open)');
       this.from = closed ? (closed.closest('to-menu')?.querySelector<HTMLElement>(':scope > button') ?? null) : at;
       this.offered = this.offers?.() ?? [];
-      // A search begins afresh each time the menu opens: what was typed before was looked for among what was in force then.
       this.find = '';
     }
     this.open = true;
-    // Drawn afresh: what it shows may have changed while it was closed (the keys written once a keyboard is seen).
+    // What it shows may have changed while it was closed.
     this.requestUpdate();
     await this.updateComplete;
     if (!this.dialog.open) this.dialog.showModal();
-    // The search takes the focus only where a keyboard is already there: on a touch screen the focus would bring the
-    // keyboard up over the menu (Paul, 2026-10-10), so the dialog itself holds it and a tap on the field asks for one.
-    // (Not a touch screen, as the rest of the kit asks it: a device with no pointer at all has its keys.)
+    // On a touch screen, focusing the search would raise the keyboard over the drawer, so the dialog keeps the focus.
+    // A device with no pointer at all is treated as having a keyboard.
     if (find || !matchMedia('(pointer: coarse)').matches) this.querySelector<HTMLInputElement>('.to-find')?.focus();
     else this.dialog.focus({ preventScroll: true });
   }
   close() {
     if (this.dialog?.open) this.dialog.close();
   }
-  /** Closed: where the browser's own restoring found nothing (a menu it was opened over has gone), the focus goes back by focusBack. */
+  /** Returns the focus with focusBack if the browser could not, as when the drawer was opened from a menu that has closed. */
   private onClose = () => {
-    // The close event comes a task later: opened again meanwhile, it is open.
+    // The close event fires a task later, and the drawer may be open again by then.
     if (this.dialog?.open) return;
     this.open = false;
     const at = document.activeElement;
     if (!at || at === document.body || this.contains(at) || at.closest('[popover]:not(:popover-open)')) focusBack(this.from);
   };
 
-  /** A row that opens a dialog: the drawer closes, the focus goes to the hamburger, and the dialog opens; its way back is the hamburger. */
+  /** Closes the drawer, focuses the menu button and opens a dialog, which returns the focus there when it closes. */
   private handOver(open: () => unknown) {
     return handBack(() => this.close(), document.querySelector<HTMLElement>('.to-burger'), open);
   }
@@ -172,7 +155,7 @@ export class ToDrawer extends LitElement {
   private async togglePrivate(e: Event) {
     const box = e.target as HTMLInputElement;
     if (keeping() && !confirm(t('drawer-remove-all-files-and-settings'))) {
-      // The browser flipped the switch before the question was asked: Cancel puts it back.
+      // The browser has already changed the checkbox. Put it back in case the person cancels.
       box.checked = true;
       this.requestUpdate();
       return;
@@ -182,10 +165,9 @@ export class ToDrawer extends LitElement {
   }
 
   /**
-   * Download's table opens under its row (Paul's order puts This document low in the drawer, and below it there may be
-   * too little left to scroll it up: Open a file… and Compare… were that room until they went, 2026-10-12): as the
-   * table opens, the drawer gains a screen of room at its foot and the row goes to its top; closed, the room goes.
-   * Heard in the capture, before the menu places itself beside the row.
+   * Download's menu opens under its row, which can be low in the drawer. While it is open the drawer has a screen of
+   * extra space at its foot, and the row is scrolled to the top. This runs in the capture phase, before the menu is
+   * placed.
    */
   private onToggle = (e: Event) => {
     const pop = e.target as HTMLElement;
@@ -197,26 +179,25 @@ export class ToDrawer extends LitElement {
     if (open) inner.scrollTop += row.getBoundingClientRect().top - inner.getBoundingClientRect().top;
   };
 
-  /** A command found: the drawer closes, the focus goes back where it was, then it runs (a command on the words finds them selected as they were). */
+  /** Runs a command found by search: closes the drawer, returns the focus, then runs it. */
   private choose({ cmd, c }: Offer) {
     this.close();
-    // A command on the words: the words have the focus again, as they had it before the menu button was pressed.
+    // A command on words needs the focus back in its <to-text>.
     const back = c instanceof HTMLElement && c.localName === 'to-text' ? c : this.from;
     back?.focus({ preventScroll: true });
     void run(cmd, c);
   }
 
   /**
-   * What the search finds, by the start of a word (search.ts startsAWord), under four headings in this order, each only
-   * with rows: Apps (by name and blurb), Documents kept here (as Home's search finds them: home.ts findKept), Templates (by name, blurb and app) and Commands (the
-   * offers as the drawer opened, by their words, each with its keys).
+   * The search results by the start of a word (search.ts startsAWord), in four groups: apps, kept documents,
+   * templates and commands. A group with no results is not drawn.
    */
   private renderFound(want: string, kept: ReturnType<typeof library>): TemplateResult {
     const q = fold(want);
     const has = (...words: string[]) => startsAWord(q, ...words);
     const all = apps();
     const found = all.filter((a) => has(a.name, a.blurb));
-    // The templates that have arrived; asked for here (a file an app), the list grows as the rest come.
+    // Each app's templates are a separate file. They are loaded here, and the list grows as they arrive.
     for (const a of all) if (!arrivedTemplates(a)) void preloadTemplates(a).then(() => this.requestUpdate());
     const templates = all.flatMap((a) => (arrivedTemplates(a) ?? []).filter((tpl) => has(tpl.name, tpl.blurb, a.name)).map((tpl) => ({ a, tpl })));
     const docs = findKept(kept, want);
@@ -330,13 +311,13 @@ export class ToDrawer extends LitElement {
       }`}></to-dialog>`;
   }
 
-  /** A button of the size stepper: the page's command (kit/core/keys.ts), its words its name. */
+  /** A button of the size stepper, named by its command (kit/core/keys.ts). */
   private sizeButton(cmd: Command, cls: string, face: unknown): TemplateResult {
     const tool = cmd === NORMAL_SIZE ? '' : ' to-tool';
     return html`<button type="button" class="to-btn${tool} ${cls}" aria-label=${labelOf(cmd)} title=${labelOf(cmd)} ?disabled=${!!cmd.disabled?.(this.page)} @click=${() => (run(cmd, this.page), this.requestUpdate())}>${face}</button>`;
   }
 
-  /** Under a finger, the app's own commands that need nothing in hand (Present, Look, Play, the views), under its name: a row each, a menu as a menu. */
+  /** On touch, the app's commands that need no selection (Present, Look, Play), as rows under its name. */
   private renderCommands(): TemplateResult | typeof nothing {
     const offers = this.commands?.() ?? [];
     if (!offers.length) return nothing;
@@ -349,7 +330,7 @@ export class ToDrawer extends LitElement {
       )}`;
   }
 
-  /** The page's other rows of This document (the registry's 'drawer' beside Share and Download, the size's stepper apart): Find in this document, a phone's way to it (the review of 2026-10-11). */
+  /** The page's other commands for This document, such as Find, except the size commands. On a phone this is how to reach Find. */
   private renderPage(): TemplateResult[] | typeof nothing {
     const page = this.page;
     if (!page) return nothing;
@@ -359,7 +340,7 @@ export class ToDrawer extends LitElement {
     );
   }
 
-  /** About, and the build it runs, asked for the first time it opens. */
+  /** Opens About, and loads the build's version the first time. */
   private about() {
     void this.querySelector<ToDialog>('to-dialog.to-about-dialog')?.show();
     void running(siteRoot()).then((v) => (this.version = v));

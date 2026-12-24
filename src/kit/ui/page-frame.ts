@@ -1,46 +1,42 @@
 /**
- * A page's frame: what holds a column the visible window's height, for the site's chrome (<to-chrome>, kit/ui/chrome.ts)
- * and for a host's page alike (docs/library.md, A host's page), so the two keep one copy of it. The element it is
- * given (`.to-page`, page-frame.css) is the visual viewport's height, set as it resizes, and the window is put back at
- * its top whenever the browser slides it (iOS does, for a box it focused and a caret it finds under the keyboard); its
- * column's `main` scrolls by itself, and its height is `--to-col-h` on the frame, for what fills it (a canvas, a map).
+ * Keeps a page exactly as tall as the visible window, for the site (kit/ui/chrome.ts) and for a host's page
+ * (docs/library.md, A host's page). It sets the height of the `.to-page` element (page-frame.css) as the visual
+ * viewport resizes, and puts the window back at its top when iOS scrolls it for a focused box or a caret under the
+ * keyboard. The column's `main` scrolls. Its height is `--to-col-h`, for what fills it (a canvas, a map).
  *
- * Under a finger a change of height is the keyboard: the frame is `gliding` while the column moves to it (the bar
- * fades, page-frame.css) and settles a fifth of a second later, or at once under reduced motion; the caret, where a box
- * being edited has it, is kept in sight once it has settled, never in flight. And while a box of the frame's (words, a
- * field) has the focus from the person's own tap or key, not the focus a page opens with (which raises no keyboard), the
- * frame is `editing`: under a finger the header steps aside but for the menu button, translucent in the corner. A hop
- * to the bar, a menu or a dialog and back is neither; a tap on the frame's header or menu button acts on the box in
- * hand without being a tap into it.
+ * On touch, a change of height is the keyboard. The frame is `gliding` while the column moves, and the caret is
+ * scrolled into view when it stops. The frame is `editing` while a box in it has the focus from a tap or a key, and
+ * the header then hides except for the menu button. The focus a page opens with does not count, because it raises no
+ * keyboard. Moving to the bar, a menu or a dialog and back does not change `editing`.
  *
- * A Lit element holds one by making it (`new PageFrame(this)`), as a controller; an element of another kind calls its
- * `hostConnected`, `hostUpdated` (once its column is drawn) and `hostDisconnected` itself.
+ * A Lit element uses it as a controller (`new PageFrame(this)`). Any other element calls `hostConnected`,
+ * `hostUpdated` (once its column is drawn) and `hostDisconnected` itself.
  */
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { pinWindow, redrawCaret, revealCaret } from './scroll.ts';
 
-/** What a person types in: while one of these has the focus, the header steps aside on a phone. */
+/** What a person types in. While one has the focus, the header hides on a phone. */
 const BOX = 'to-text, input, textarea, select, [contenteditable="true"], iframe';
-/** What a box hands the focus to and back from without the person having left it: the bar, a menu, a popover, a dialog. */
+/** Where the focus may go from a box without ending the edit. */
 export const ASIDE = 'to-bar, to-context, [popover], dialog, to-dialog, to-link-pop, to-complete';
-/** The frame's own header and menu button: a tap on them acts on the box in hand, and is no tap into the page. */
+/** The frame's header and menu button. A tap on them is not a tap into the page. */
 const CHROME = '.to-page-head, .to-page-menu';
-/** The column's glide, a little longer than its transition (page-frame.css): the fallback should transitionend never come. */
+/** A little longer than the column's transition (page-frame.css), in case transitionend does not fire. */
 const GLIDE_MS = 260;
 const COARSE = '(pointer: coarse)';
 
 export interface FrameOpts {
-  /** What scrolls: the column's `main`, `.to-column > main` inside the frame unless said. */
+  /** Returns the element that scrolls. The default is `.to-column > main` inside the frame. */
   main?: () => HTMLElement | null;
   /**
-   * Told in the same frame as `editing` is worked out, before it: the element with the focus, whether it was typed in,
-   * and whether the person touched or pressed a key within the second (the site's chrome works out `indoc` from them).
+   * Called just before `editing` is worked out, with the focused element, whether it was typed in, and whether there
+   * was a tap or a key in the last second. The site's chrome works out `indoc` from them.
    */
   focused?: (at: Element | null, typed: boolean, recent: boolean) => void;
 }
 
 export class PageFrame implements ReactiveController {
-  /** When the person last touched, clicked or pressed a key: a box focused by the page itself (a document opening) is not editing. */
+  /** When the person last tapped, clicked or pressed a key. A box that the page focused itself is not being edited. */
   touched = -Infinity;
   private settleTimer = 0;
   private sized: ResizeObserver | null = null;
@@ -53,11 +49,11 @@ export class PageFrame implements ReactiveController {
     el.addController?.(this);
   }
 
-  /** The column: what scrolls. */
+  /** The element that scrolls. */
   get main(): HTMLElement | null {
     return this.opts.main ? this.opts.main() : this.el.querySelector<HTMLElement>('.to-column > main');
   }
-  /** A box of the frame's has the focus from the person (page-frame.css: the header steps aside under a finger). */
+  /** Whether a box in the frame has the focus from the person's own tap or key. */
   get editing(): boolean {
     return this.el.hasAttribute('editing');
   }
@@ -86,54 +82,53 @@ export class PageFrame implements ReactiveController {
     this.sized?.disconnect();
     this.sized = null;
   }
-  /** The column's height, for what fills it (a canvas, a map): `--to-col-h`, watched from the first time the column is there. */
+  /** Sets `--to-col-h`, and watches the column once it exists. */
   hostUpdated() {
     const col = this.main;
     if (!col || this.sized) return;
-    // Set a frame later: what it sizes is in the column, and a change it makes is never this observer's to hear again at once.
+    // Set a frame later. Set at once, it could resize the column and loop the observer.
     const set = () => this.el.style.getPropertyValue('--to-col-h') !== `${col.clientHeight}px` && this.el.style.setProperty('--to-col-h', `${col.clientHeight}px`);
     this.sized = new ResizeObserver(() => requestAnimationFrame(set));
     this.sized.observe(col);
   }
 
-  /** The frame the visible window's height (the layout viewport's while a desktop's pinch has zoomed in), the window at its top. */
+  /** Makes the frame as tall as the visual viewport and puts the window at its top. While a desktop is pinch-zoomed it uses the layout viewport. */
   private fit = () => {
     const vv = window.visualViewport;
     const h = `${vv && vv.scale <= 1.01 ? vv.height : window.innerHeight}px`;
-    // Under a finger a change of height is the keyboard: the bar fades while the column glides (page-frame.css), back when it settles.
+    // On touch, a change of height is the keyboard. The bar fades until the column settles (page-frame.css).
     if (this.el.style.height && this.el.style.height !== h && matchMedia(COARSE).matches) this.glide();
     this.el.style.height = h;
     this.pin();
   };
   /**
-   * The frame and its column hold still: only `main` scrolls. The browser scrolls any box to bring a focused element
-   * into view, a hidden one too (a bar's button, focused while the bar is away under the column's foot, scrolled the
-   * chrome up by the header's height: the walks found it); so as the window is pinned (scroll.ts pinWindow), these are.
+   * Only `main` scrolls. A browser also scrolls hidden overflow to show a focused element, such as a button of a bar
+   * that is off the screen, so the frame and its column are put back too.
    */
   private pinSelf = (e: Event) => {
     const box = e.target as HTMLElement;
     if ((box === this.el || box.classList?.contains('to-column')) && (box.scrollTop || box.scrollLeft)) {
       box.scrollTo(0, 0);
-      // Put back under a caret iOS has drawn where the box had slid: drawn again where the words are.
+      // iOS drew the caret where the box had been, so it is drawn again.
       const at = document.activeElement;
       if (this.editing && at && this.el.contains(at)) redrawCaret(at);
     }
   };
-  /** The column moving (a keyboard's height, the bar arriving or leaving): `gliding` until it settles. */
+  /** Marks the frame `gliding` until the column settles. */
   glide() {
     this.el.toggleAttribute('gliding', true);
     clearTimeout(this.settleTimer);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.settleTimer = window.setTimeout(this.settle, reduced ? 140 : GLIDE_MS);
   }
-  /** The column settled: the bar back, and the caret (where a box has it) kept in sight of what is left above the keyboard. */
+  /** The column has settled: shows the bar again and scrolls the caret into view. */
   private settle = () => {
     clearTimeout(this.settleTimer);
     if (!this.el.hasAttribute('gliding')) return;
     this.el.removeAttribute('gliding');
     this.keepCaret();
   };
-  /** The caret, where a box being edited has it, inside what can be seen of the column (scroll.ts revealCaret, the one rule), and drawn afresh there (redrawCaret: iOS leaves its own where it first drew it). */
+  /** Scrolls the caret of the box being edited into view, and draws it again there, because iOS leaves it where it first drew it. */
   private keepCaret() {
     const at = document.activeElement;
     if (!(this.editing && at && this.el.contains(at))) return;
@@ -141,10 +136,8 @@ export class PageFrame implements ReactiveController {
     redrawCaret(at);
   }
   /**
-   * The window slid (iOS slides it to bring a box it focused, or a caret it finds under the keyboard, into sight: a
-   * scroll of the window, which the visual viewport's own `scroll` does not always tell) is put back at its top, and the
-   * caret is brought into sight the column's way instead (Paul, 2026-10-11: "I keep losing my cursor in Outline
-   * because it's below the keyboard"). While the column glides, it is kept once it settles.
+   * Puts the window back when iOS scrolls it, which the visual viewport's `scroll` event does not always report, and
+   * scrolls the column to the caret instead. While the column glides, this waits until it settles.
    */
   private pin = () => {
     if (pinWindow() && !this.el.hasAttribute('gliding')) this.keepCaret();
@@ -152,15 +145,14 @@ export class PageFrame implements ReactiveController {
   private onGlided = (e: TransitionEvent) => e.target === this.el && e.propertyName === 'height' && this.settle();
 
   private onPerson = (e: Event) => {
-    // A tap on the bar, in a menu or on the header acts on the box in hand (or elsewhere) without being a tap into it.
+    // A tap in the bar, a menu or the header is not a tap into the page.
     if ((e.target as Element | null)?.closest?.(`${ASIDE}, ${CHROME}`)) return;
     this.touched = performance.now();
     this.onFocus(e);
   };
   /**
-   * A box took the focus or left it. Taken in a person's own gesture (a tap, a key), or typed in, it is editing; the
-   * focus a page is opened with is not (iOS raises no keyboard for it), so the header stays until the first tap.
-   * A hop to the bar, a menu or a dialog and back is neither.
+   * Works out `editing` when a box takes or loses the focus. It counts only after the person's tap or key, or once
+   * they type. iOS raises no keyboard for the focus a page opens with, so the header stays until the first tap.
    */
   private onFocus = (e: Event) => {
     const typed = e.type === 'beforeinput';
@@ -173,7 +165,8 @@ export class PageFrame implements ReactiveController {
       const editing = box && (this.editing || typed || recent);
       if (editing === this.editing) return;
       this.el.toggleAttribute('editing', editing);
-      // The header stepping aside moves the words under a caret iOS has already drawn: drawn again once the page is laid out (while the column glides, settle() does it; nothing is kept in flight).
+      // Hiding the header moves the text under a caret that iOS has already drawn, so it is drawn again after layout.
+      // While the column glides, settle() does this.
       if (editing)
         requestAnimationFrame(() => {
           const now = document.activeElement;

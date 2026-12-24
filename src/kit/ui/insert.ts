@@ -1,8 +1,4 @@
-/**
- * <to-insert>: the Insert ▾ menu every bar has, a <to-menu> with that name and a plus. The app gives it
- * the things that can be put in (a heading, a table, another document…), each an item. Typing
- * narrows the list (menu.ts `filter`).
- */
+/** <to-insert>: the Insert menu of every bar, a <to-menu> with that name and a plus icon. The app sets its items. */
 import { ToMenu } from './menu.ts';
 import { UI } from '../draw/icons.ts';
 import { t } from '../core/i18n.ts';
@@ -12,7 +8,7 @@ export class ToInsert extends ToMenu {
     super();
     this.icon = UI.plus;
     this.caret = true;
-    // Letters typed narrow the list: "ta" to Table, "qr" to the QR code.
+    // Typing narrows the list: "ta" finds Table, "qr" the QR code.
     this.filter = true;
   }
   protected labelText(): string {

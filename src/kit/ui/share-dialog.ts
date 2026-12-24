@@ -1,17 +1,15 @@
 /**
- * <to-share>: the Share dialog (Paul, 2026-10-09: "The short link function modal needs to be redesigned"). When the
- * document was first written and by whom; the head line, where the link fits, red past the link's limit, with Copy,
- * opening a table of the rooms it fits in (kit/share/limits.ts) on a hover or a tap; the sentence that says a link is a copy
- * (whoever opens it gets their own; their changes stay in their link); Edit link and Present link (each copies its link; Paul, 2026-10-12), and
- * the device's share sheet; Password (drawn by <to-privacy>, renderProtect, handed in as `protect`);
- * a short link that expires (the lifetimes as one row, Make, then the link with Copy; it cannot be changed or recalled
- * once made, so there is nothing more to do with it); posting the link to a service's compose box (through the link guard), under the
- * switch that sends a preview of the first page with it (kit/share/card.ts: the link then carries "/c/<id>"), a deck's show link; the QR code;
- * the embed code; the short links kept here.
+ * <to-share>: the Share dialog. It has the places the link fits (kit/share/limits.ts), Edit link and Present link,
+ * the device's share sheet, the password row (drawn by <to-privacy>, given as `protect`), a short link that expires,
+ * buttons that post the link to a network or email it, the QR code, the embed code, and the short links made on this
+ * device.
  *
- * It gets the document through properties (`app`, `doc`, `heading`, `locked`, `payloadLength`, and
- * `linkTo`, the link the shell projects, made current first) and says back `to-link-copied` when the link (or the Display Link) is on the clipboard, so the document lives somewhere now. It is
- * drawn only while open.
+ * A link is a copy of the document. Whoever opens it gets their own, and the dialog says so. A short link cannot be
+ * changed or recalled once made. A post goes through the link guard. With the preview switch on, a network's link
+ * carries "/c/<id>", a picture of the first page (kit/share/card.ts).
+ *
+ * The shell sets the properties, and `linkTo` returns the current link. The element fires `to-link-copied` once a
+ * link is on the clipboard, so the shell stops warning about leaving. It is drawn only while open.
  */
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
@@ -39,20 +37,20 @@ import { toast } from '../core/say.ts';
 import type { ToDialog } from './dialog.ts';
 import './dialog.ts';
 
-/** The Mastodon server a link is posted to, asked once and remembered (under Saved; for the visit under Private). */
+/** Where the Mastodon server a person posts to is stored. */
 const MASTODON_KEY = 'tinyoffice.mastodon';
 
-/** Where the lifetime chosen for short links is remembered (under Saved; for the visit under Private). */
+/** Where the lifetime chosen for short links is stored. */
 const TTL_KEY = 'tinyoffice.shortTtl';
 const savedTtl = () => {
   const n = Number(store.get(TTL_KEY));
   return EXPIRIES.some((x) => x.seconds === n) ? n : DEFAULT_TTL;
 };
 
-/** Where the site is served from: the page's folder, less an app's own page ("/sheet/") or the embed page's. */
+/** The path the site is served from: the page's folder, without an app's page ("/sheet/") or the embed page. */
 export const siteDir = (): string => new URL(siteRoot()).pathname;
 
-/** A document as a fresh plain link in a new tab: "Copy of …", not yet written; sealed with the same password if it has one. */
+/** Opens a copy of a document in a new tab, titled "Copy of …" and sealed with the same password if it has one. */
 export function openCopy(def: AppDef, doc: string, title: string, locker: Locker | null) {
   const copy = withHead(def.retitle(doc, t('share-copy-of-title', { title })), { by: '', created: '' });
   const open = (payload: string) => {
@@ -61,7 +59,7 @@ export function openCopy(def: AppDef, doc: string, title: string, locker: Locker
     window.open(u.href, '_blank', 'noopener');
     toast(t('share-copy-opened-in-new-tab'));
   };
-  // A plain one opens at once, inside the tap.
+  // Opened synchronously, because a popup blocker allows a new tab only during the tap.
   if (locker) void pack(copy, locker).then(open);
   else open(encodeDoc(copy));
 }
@@ -87,34 +85,34 @@ export class ToShare extends LitElement {
   };
   declare app: string;
   declare doc: string;
-  /** What the document is called. */
+  /** The document's title. */
   declare heading: string;
-  /** It has a password: nothing of it goes out but its ciphertext link, no picture, no title. */
+  /** Whether the document has a password. Its title and first page are then not sent anywhere. */
   declare locked: boolean;
   declare payloadLength: number;
-  /** Max Link Sizes open: its table is drawn only then (the link it reads is asked of the shell, which writes the address when asked). */
+  /** Whether Max Link Sizes is open. Its table is drawn only then, because `linkTo` makes the shell write the address. */
   declare sizing: boolean;
-  /** The Password part, drawn by <to-privacy>. */
+  /** The password row, drawn by <to-privacy>. */
   declare protect: TemplateResult | typeof nothing;
   declare short: Shortened | null;
   declare shortTtl: number;
-  /** A short link is being made. */
+  /** Whether a short link is being made. */
   declare busy: boolean;
   /**
-   * The network whose preview card is being drawn and posted: its button says so, and every post button waits for it.
-   * Apart from `busy`: each is one button's work, and Make and the networks never wait for each other.
+   * The network whose preview card is being made and sent. Its button says so, and the post buttons do nothing. It is
+   * separate from `busy`, so Make still works.
    */
   declare posting: Service | null;
-  /** Which link the QR code holds, and which a short link opens: the Display Link, or the editing one. */
+  /** Whether the QR code and a short link hold the Present link instead of the Edit link. */
   declare qrDisplay: boolean;
   declare shortDisplay: boolean;
-  /** Open: what it shows (the QR code above all) is drawn only then. */
+  /** Whether the dialog is open. Its contents are drawn only then. */
   declare sharing: boolean;
-  /** Mastodon asked for with no server known: the field for one shows. */
+  /** Shows the field for a Mastodon server, when none is known. */
   declare askMastodon: boolean;
-  /** A network gets a preview of the first page with the link (the switch; on unless the person turned it off). */
+  /** Whether a network's link carries a preview of the first page. On by default. */
   declare preview: boolean;
-  /** The link, made current first: the editing one, or the Display Link. */
+  /** The current Edit link, or the Present link. */
   linkTo: (display: boolean) => string = () => location.href;
 
   constructor() {
@@ -145,35 +143,34 @@ export class ToShare extends LitElement {
   get link(): string {
     return this.linkTo(false);
   }
-  /** What the document is called where the link goes (a post, the embed's frame): "Locked document" for a locked one. */
+  /** The title used in a post and for the embed's frame: "Locked document" for one with a password. */
   private get named(): string {
     return this.locked ? t('common-locked-document') : this.heading;
   }
-  /** The link (or the Display Link) copied: said to the shell, which then no longer warns before the tab closes. */
+  /** Copies a link and tells the shell. */
   private copyLink = async (link: string) => void ((await copyText(link)) && this.say('to-link-copied', null));
   get displayLink(): string {
     return this.linkTo(true);
   }
-  /** What a short link opens. */
+  /** The link that a short link opens. */
   private get shortTarget() {
     return this.shortDisplay ? this.displayLink : this.link;
   }
 
-  /** Open. */
   async show() {
     this.querySelector<ToDialog>('to-dialog.to-rooms-dialog')?.close();
     this.sharing = true;
     await this.updateComplete;
     await this.querySelector<ToDialog>('to-dialog.to-share-dialog')?.show();
   }
-  /** Max Link Sizes, alone: Share, if open, is closed first, one dialog at a time (the header's meter). */
+  /** Opens Max Link Sizes from the header's meter. Share closes first if it is open. */
   async showRooms() {
     this.close();
     this.sizing = true;
     await this.updateComplete;
     await this.querySelector<ToDialog>('to-dialog.to-rooms-dialog')?.show();
   }
-  /** Max Link Sizes from Share's head line: Share steps aside for it and is back, as it was, when it closes (the kit's one modal at a time). */
+  /** Opens Max Link Sizes from Share, which reopens as it was when that closes. */
   private async handOverRooms(back: HTMLElement) {
     const share = this.querySelector<ToDialog>('to-dialog.to-share-dialog');
     const rooms = this.querySelector<ToDialog>('to-dialog.to-rooms-dialog');
@@ -185,12 +182,11 @@ export class ToShare extends LitElement {
     this.querySelector<ToDialog>('to-dialog.to-share-dialog')?.close();
   }
 
-  /** The lifetime chosen, remembered. */
   private setTtl(seconds: number) {
     this.shortTtl = seconds;
     store.set(TTL_KEY, String(seconds));
   }
-  /** A short link made: one request, errors said. */
+  /** Runs one request to the shortener and shows its errors. */
   private async shortDo(work: () => Promise<void>) {
     this.busy = true;
     try {
@@ -201,7 +197,7 @@ export class ToShare extends LitElement {
       this.busy = false;
     }
   }
-  /** A new short link, kept in the list of those made here (for the visit under Private). */
+  /** Makes a short link and adds it to the list of those made here. */
   private makeShort = () =>
     this.shortDo(async () => {
       this.short = await shorten(this.shortTarget, this.shortTtl);
@@ -225,7 +221,6 @@ export class ToShare extends LitElement {
     return [when, by].filter(Boolean).join(' · ');
   }
 
-  /** The one Share dialog: where the link fits, the two copies, the short link, the QR code, the short links kept here. */
   private renderShare() {
     const def = appOf(this.app)!;
     const share = async () => {
@@ -235,8 +230,7 @@ export class ToShare extends LitElement {
       return shareNative(this.heading, link, await picture(def.view(this.doc, { still: true })));
     };
     const made = this.madeLine();
-    // A link is a copy, never a shared document (Paul, 2026-10-11: "docs are not collaborative like Google Docs: that's
-    // fine. Communicate it in all the languages"): said under the link, before the ways of sending it.
+    // Says that a link is a copy, because people expect a shared document.
     return html`${made ? html`<p class="to-share-made">${made}</p>` : nothing}${this.renderFit()}
       <p class="to-hint to-share-copies">${t('common-whoever-opens-this-link-gets')}</p>
       <div class="to-share-links">
@@ -255,7 +249,7 @@ export class ToShare extends LitElement {
       ${this.renderKept()}`;
   }
 
-  /** A deck's show link: the same deck, opening already presenting. */
+  /** A deck's link that opens already presenting. */
   get showLink(): string {
     const u = new URL(this.link);
     u.hash += u.hash.includes('?') ? '&show' : '?show';
@@ -263,9 +257,9 @@ export class ToShare extends LitElement {
   }
 
   /**
-   * The link a network gets: with the switch on, the link carrying its preview card's id (drawn and posted once per
-   * link: kit/share/card.ts); with it off, or for a document with a password, the link alone. A card that could not be
-   * made is said in a toast, and the link goes without it.
+   * The link a network gets. With the preview switch on, it carries the id of the preview card, which is made and
+   * sent once per link. Without the switch, for a document with a password, or when the card fails (a toast says so),
+   * it is the plain link.
    */
   private async networkLink(): Promise<string> {
     const link = this.link;
@@ -284,9 +278,8 @@ export class ToShare extends LitElement {
     setPreview(on);
   }
   /**
-   * The link to a service's compose box: Bluesky, Mastodon (its server asked once), X, LinkedIn, Email; each opened through the link guard. Email never carries a preview.
-   * While a network's card is drawn and posted its button says 'Making the preview…' (Paul, 2026-10-12: "Make it look like the
-   * button is working"), and a press on any post button does nothing.
+   * Opens a network's compose box, or an email, through the link guard. Mastodon asks for the server once. An email
+   * has no preview. While a preview is being made, the post buttons do nothing.
    */
   private async post(service: Service) {
     if (this.posting) return;
@@ -343,7 +336,7 @@ export class ToShare extends LitElement {
       ${this.app === 'deck' ? html`<button type="button" class="to-btn to-copy-show" @click=${() => void copyText(this.showLink)}>${icon(UI.play, 16)}<span>${t('share-copy-show-link')}</span></button><p class="to-hint">${t('share-opens-deck-already-presenting')}</p>` : nothing}
     </section>`;
   }
-  /** The embed code: the document's pages in another site's page, in a frame. */
+  /** The embed code: a frame that shows the document's pages on another site. */
   get embedLink(): string {
     const u = new URL(this.link);
     u.pathname = `${siteDir()}embed/`;
@@ -360,10 +353,7 @@ export class ToShare extends LitElement {
     </section>`;
   }
 
-  /**
-   * The head line: where the link fits, red once it is past the link's limit, with Copy; a tap on the words opens
-   * Max Link Sizes (renderRooms) in Share's place.
-   */
+  /** The line that says where the link fits, in red past the limit, with Copy. A tap on its words opens Max Link Sizes. */
   private renderFit() {
     const { available } = budgetFor(`${location.origin}${location.pathname}${routeHash(this.app)}/`);
     const over = this.payloadLength - available;
@@ -373,30 +363,27 @@ export class ToShare extends LitElement {
     </div>`;
   }
 
-  /** Link or Display Link: a pair of buttons, the one chosen pressed. */
+  /** Two buttons that choose the Edit link or the Present link. */
   private renderWhich(display: boolean, choose: (display: boolean) => void) {
     return html`<div class="to-seg to-which" role="group" aria-label=${t('share-opens')}>
       <button type="button" class="to-btn" aria-pressed=${String(!display)} @click=${() => choose(false)}>${icon(UI.link, 16)}<span>${t('common-link')}</span></button>
       <button type="button" class="to-btn" aria-pressed=${String(display)} @click=${() => choose(true)}>${icon(UI.view, 16)}<span>${t('share-display-link')}</span></button>
     </div>`;
   }
-  /** The lifetimes, one row of segments (a radio group) writing shortTtl. */
+  /** The lifetimes of a short link, as a radio group. */
   private renderTtl() {
     return html`<fieldset class="to-seg to-ttl"><legend class="sr-only">${t('share-expires-after')}</legend>${EXPIRIES.map(
       (x) => html`<label><input type="radio" name="to-ttl" value=${x.seconds} .checked=${x.seconds === this.shortTtl} @change=${() => this.setTtl(x.seconds)} /><span>${x.name()}</span></label>`,
     )}</fieldset>`;
   }
-  /** A link to copy: big, read-only, Copy at its right. */
+  /** A read-only field with a link, and Copy. */
   private renderField(link: string, cls: string, label: string) {
     return html`<div class="to-share-field">
       <input type="text" class=${cls} readonly .value=${link} aria-label=${label} @focus=${(e: Event) => (e.target as HTMLInputElement).select()} />
       <button type="button" class="to-btn primary" @click=${() => void copyText(link)}>${icon(UI.copy, 16)}<span>${t('common-copy')}</span></button>
     </div>`;
   }
-  /**
-   * The lifetimes, which link, Make. Past what a short link holds (SHORT_LINK_MAX), Make is disabled and a line under it
-   * says the numbers before anyone presses it (Paul, 2026-10-11); the toast stays for a document grown since.
-   */
+  /** The controls that make a short link. When the document is over SHORT_LINK_MAX, Make is disabled and a line gives the numbers. */
   private renderMaker() {
     const n = utf8(this.shortTarget).length;
     const over = n - SHORT_LINK_MAX;
@@ -407,12 +394,12 @@ export class ToShare extends LitElement {
       <button type="button" class="to-btn primary to-make" ?disabled=${this.busy || over > 0} @click=${() => void this.makeShort()}>${icon(UI.link, 16)}<span>${this.busy ? t('share-making') : t('share-make-short-link')}</span></button>
       ${over > 0 ? html`<p class="to-hint to-short-why">${t('share-this-document-is-n-characters', { n, max: SHORT_LINK_MAX, over })}</p>` : nothing}`;
   }
-  /** Just made: the link to share, big, with Copy, and when it expires. */
+  /** The new short link, with Copy and when it expires. */
   private renderMade(short: Shortened) {
     return html`${this.renderField(short.short, 'to-short-field', t('common-short-link'))}
       <p class="to-hint to-short-expires">${expiresLine(short.expires, Date.now(), document.documentElement.lang)}</p>`;
   }
-  /** The QR code, drawn here when the link fits in one; else why not, in a sentence. */
+  /** The QR code, or a sentence that says why the link does not fit in one. */
   private renderQr() {
     const bytes = new TextEncoder().encode(this.qrDisplay ? this.displayLink : this.link);
     const fits = bytes.length <= QR_MAX_BYTES;
@@ -431,7 +418,7 @@ export class ToShare extends LitElement {
       }
     </section>`;
   }
-  /** The short links made on this device, folded: "2 short links kept here". */
+  /** The short links made on this device, folded. */
   private renderKept() {
     const kept = keptLinks();
     if (!kept.length) return nothing;
@@ -445,12 +432,7 @@ export class ToShare extends LitElement {
     </details>`;
   }
 
-  /**
-   * Max Link Sizes: the table of where the link fits, a dialog of its own beside Share, placed as Share is (Paul,
-   * 2026-10-16: "Make the sizing menu dismissable and give it a title: 'Max Link Sizes'… Position it exactly as you
-   * position the share menu. If one is invoked then hide the other one"): the header's meter opens it alone, Share's
-   * head line opens it in Share's place.
-   */
+  /** Max Link Sizes: where the link fits, in its own dialog, placed as Share is. */
   private renderRooms() {
     return html`<to-dialog class="to-rooms-dialog" heading=${t('share-max-link-sizes')} @to-close=${() => (this.sizing = false)} .body=${
       !this.sizing

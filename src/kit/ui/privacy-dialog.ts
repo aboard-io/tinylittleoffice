@@ -1,17 +1,17 @@
 /**
- * <to-privacy>: a document's privacy, and the Privacy dialog. The shell's (with `doc`) holds everything about a
- * document's password, for every app: the unlock dialog a sealed link opens with (nothing of the document, its
- * title included, until the password is given); the Password dialog (set, change, take off: the document sealed
- * again at once); the Password part of the Share dialog (renderProtect, drawn there by <to-share>); the lock beside
- * the title while there is a password (trustButton, drawn in the header); and the Privacy dialog, opened from that
- * lock: this document's password; what this device holds, item by item, each with Forget, the
- * browser's own history last (every document opened here, and not ours to clear), and Forget everything; and what our
- * server holds by a person's choice, a preview sent with a link to a network (kit/share/card.ts). (Without
- * `doc`, the Privacy dialog alone.)
+ * <to-privacy>: the Privacy dialog, and with `doc` (the shell's) everything about a document's password:
  *
- * It gets the document's state through properties (`sealed`, `protected`) and does the work through
- * kit/share/privacy.ts; what changes the document goes back to the shell as events: `to-unlock` (detail: the text and
- * its locker, the password given), `to-lock` (detail: the new locker, or null for none) and `to-share-open`.
+ * - the unlock dialog of a sealed link, which shows nothing of the document, its title included, until the password
+ *   is given;
+ * - the Password dialog, which sets, changes or removes the password and seals the document again at once;
+ * - the Password row of the Share dialog (renderProtect, which <to-share> draws);
+ * - the lock beside the title (trustButton), which opens the Privacy dialog.
+ *
+ * The Privacy dialog lists what this device keeps, with Forget for each item. The browser's history is listed too,
+ * but a page cannot clear it. It also says what the server keeps when a preview card was sent (kit/share/card.ts).
+ *
+ * The work is in kit/share/privacy.ts. Changes go to the shell as events: `to-unlock` (the text and its locker),
+ * `to-lock` (the new locker, or null) and `to-share-open`.
  */
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { onLanguage, t } from '../core/i18n.ts';
@@ -26,8 +26,8 @@ import type { ToDialog } from './dialog.ts';
 import './dialog.ts';
 
 /**
- * The lock beside the title, while the document has a password: locked (a sealed link not opened yet: the unlock
- * dialog) or protected (opened: the Privacy dialog). Nothing while it has none: there is nothing to say.
+ * The lock beside the title. On a sealed link it opens the unlock dialog, and on an opened one the Privacy dialog.
+ * Nothing is drawn for a document without a password.
  */
 export function trustButton(sealed: boolean, locked: boolean, open: () => void): TemplateResult | typeof nothing {
   if (!sealed && !locked) return nothing;
@@ -48,18 +48,18 @@ export class ToPrivacy extends LitElement {
     busy: { state: true },
     made: { state: true },
   };
-  /** The shell's: a document's, with its dialogs; else the Privacy dialog alone (the drawer's). */
+  /** Whether this is the shell's element, with a document's dialogs. Otherwise it is only the Privacy dialog (the drawer's). */
   declare doc: boolean;
-  /** The sealed payload waiting for its password; '' once opened, or when the link has none. */
+  /** The sealed payload that waits for its password. Empty once opened, or when the link has none. */
   declare sealed: string;
-  /** The document has a password. */
+  /** Whether the document has a password. */
   declare protected: boolean;
   declare held: Holdings | null;
-  /** The unlock dialog's last try was not the password. */
+  /** Whether the last password tried was wrong. */
   declare wrong: boolean;
-  /** A password being tried, or set. */
+  /** Whether a password is being tried or set. */
   declare busy: boolean;
-  /** The password the Password dialog shows: made here, a new one each time it opens and at Make another. */
+  /** The generated password that the Password dialog shows. A new one is made each time it opens and at Make another. */
   declare made: string;
   private off = () => {};
   private offLang: () => void = () => {};
@@ -80,7 +80,7 @@ export class ToPrivacy extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     this.off = onPrivacy(() => void this.refresh());
-    // The dialogs are drawn before a language other than English has loaded; drawn again when it has (their headings read in English otherwise).
+    // The dialogs are drawn before a language other than English has loaded, so they are drawn again when it has.
     this.offLang = onLanguage(() => this.requestUpdate());
   }
   disconnectedCallback() {
@@ -109,13 +109,13 @@ export class ToPrivacy extends LitElement {
 
   /* ---------- the password ---------- */
 
-  /** The unlock dialog, open, its field focused. */
+  /** Opens the unlock dialog with its field focused. */
   async askPassword() {
     this.wrong = false;
     await this.updateComplete;
     await this.dialogOf('to-unlock-dialog')?.show();
     const field = this.querySelector<HTMLInputElement>('.to-unlock-field');
-    // Never the last document's password, left in the field (a review, 2026-10-17).
+    // Clears a password left from the last document.
     if (field) field.value = '';
     field?.focus();
   }
@@ -140,7 +140,7 @@ export class ToPrivacy extends LitElement {
       this.busy = false;
     }
   }
-  /** Password…, from the Share dialog: Share hands over to it and comes back when it closes (one modal at a time). A new password each time. */
+  /** Opens the Password dialog from the Share dialog, which closes first and reopens afterwards. Only one modal is open at a time. */
   private async passwordFrom(button: HTMLElement) {
     this.made = generatePassword();
     await this.updateComplete;
@@ -148,7 +148,7 @@ export class ToPrivacy extends LitElement {
     const over = button.closest<ToDialog>('to-dialog');
     if (next) void (over ? over.handOver(next, button) : next.show());
   }
-  /** A password set or changed (the document sealed again at once), or taken off (`password` empty). */
+  /** Sets or changes the password, or removes it when `password` is empty. The document is sealed again at once. */
   private async setPassword(password: string) {
     if (this.busy) return;
     this.busy = true;
@@ -158,7 +158,7 @@ export class ToPrivacy extends LitElement {
       this.say('to-lock', locker);
       toast(password ? t('privacy-password-set-link-holds-only') : t('privacy-password-removed'));
       this.dialogOf('to-password-dialog')?.close();
-      // Shown until the dialog closes and never again (docs/crypto/password.md).
+      // The password is shown only until the dialog closes (docs/crypto/password.md).
       this.made = '';
     } finally {
       this.busy = false;
@@ -201,9 +201,8 @@ export class ToPrivacy extends LitElement {
   }
 
   /**
-   * Set a password, change it, or take it off. The app makes every password (Paul, 2026-10-11: "Only you can
-   * generate passwords for users. That keeps them secure"): one is shown, read-only, with Copy and Make another, and
-   * Set seals the document with it. Nothing to type, so nothing to mistype or to guess.
+   * The dialog to set, change or remove a password. The app generates every password, so none is weak or mistyped.
+   * The field is read-only, with Copy and Make another.
    */
   private renderPassword() {
     const has = this.protected;
@@ -226,10 +225,7 @@ export class ToPrivacy extends LitElement {
     </form>`;
   }
 
-  /**
-   * The Share dialog's Password…: whether the document has one, and the button that sets, changes or takes it off.
-   * `has` is the shell's word, given as it draws: this element's own `protected` is set in the same pass, after.
-   */
+  /** The password row of the Share dialog. The shell passes `has` because this element's own `protected` is set later in the same update. */
   renderProtect(has = this.protected): TemplateResult {
     return html`<section class="to-share-section to-share-protect" aria-labelledby="to-share-protect-h">
       <h3 id="to-share-protect-h">${t('common-password')}</h3>

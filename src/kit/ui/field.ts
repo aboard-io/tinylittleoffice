@@ -1,25 +1,18 @@
 /**
- * <to-field>: one fact of a host's record changed where it is shown (docs/library.md, The kit's small pieces): a
- * person's title, a company's size, a lead's close date. It reads as words (a link where it has `href`), and a click on
- * its words (not on a link), or on its pencil, makes it a field of its type: words, a number or an amount, a date or a
- * moment, one of its `options`, an email, an address, a phone number, lines of words (`multiline`), or another of the
- * host's records (`record`: a person's company, a task's assignee). Enter keeps it (Shift+Enter is a new line in
- * lines), the focus leaving keeps it, Escape lets it go; words where a number belongs are not kept, and the field says
- * so. A record is picked, not typed: the field searches the host's records as a typed table's record cell does
- * (kit/ui/record-pick.ts), `search(q, signal)` the host's own answer, Down and Up through those found, Enter chooses
- * (the field emptied, none), Escape or leaving lets it go.
+ * <to-field>: one value of a host's record, edited where it is shown (docs/library.md, The kit's small pieces). It
+ * reads as text, or as a link with `href`. A click on the text, or on the pencil beside a link, opens a field of its
+ * `type`. Enter or leaving keeps the edit and Escape drops it. Text that the type cannot parse is not kept.
  *
- * An edit is shown at once and told in `fieldchange`, cancelable, `{ value, before, wait }` (FieldChange), as a typed
- * table's "rowchange" is (kit/ui/table.ts): a page that refuses it calls `preventDefault()`, or hands `wait` a promise
- * that rejects or comes back false (a server's answer), and the words go back. A kept edit is shown until the page gives
- * `value` again, which is then the truth. Its words are a table cell's (kit/ui/table-model.ts `cellWords`): money in its
- * `currency` with its `decimals`, a date in the page's language, an option's label.
- *
- * - `value`, `type` (FieldType), `label` (its name: the pencil's "Edit Title", the field's name), `placeholder` (what it
- *   says when empty), `href` (where its words open), `options` (an enum's), `currency` and `decimals` (money's),
- *   `multiline`, `search` (a record's: RecordSearch), and `readonly` (words alone, no pencil). A record's `value` is
- *   `{ id, label, href? }` (RecordValue) or an id alone; its change is told with the id as `value` and the record
- *   chosen as `record`.
+ * - A record is chosen, not typed: the field searches the host's records with `search(q, signal)`
+ *   (kit/ui/record-pick.ts). Emptying it and pressing Enter means none, and leaving drops the edit.
+ * - An edit shows at once and fires `fieldchange` (cancelable), `{ value, before, wait }`. The old value returns if
+ *   the page prevents the event, or if the promise given to `wait` rejects or resolves to false. Otherwise the edit
+ *   shows until the page sets `value` again.
+ * - `options` is for an enum, `currency` and `decimals` for money, and `multiline` for text of several lines.
+ *   `placeholder` shows when it is empty. `readonly` allows no edits. Values are formatted like a table's cells
+ *   (kit/ui/table-model.ts `cellWords`).
+ * - A record's `value` is `{ id, label, href? }` or an id. Its change has the id as `value` and the record as
+ *   `record`.
  */
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
@@ -30,17 +23,17 @@ import { type MenuItem, type ToMenu } from './menu.ts';
 import './menu.ts';
 import { cellWords, inputOf, parseInput, recordOf, sameValue, type EnumOption, type RecordOption, type RecordSearch, type RecordValue, type TableColumn, type TableRow } from './table-model.ts';
 
-/** What a field holds, and so how it is shown and edited. */
+/** How a field is shown and edited. */
 export type FieldType = 'text' | 'number' | 'money' | 'date' | 'datetime' | 'enum' | 'email' | 'url' | 'tel' | 'record';
 
-/** A change made in a field, told to the page to keep or refuse ("fieldchange", cancelable). */
+/** The detail of "fieldchange" (cancelable): an edit that the page keeps or refuses. */
 export interface FieldChange {
-  /** What it holds now: words, a number, a day ("2027-03-01"), a moment, an option's value, a record's id; null for empty. */
+  /** The new value: text, a number, a day ("2027-03-01"), a date and time, an option's value or a record's id. Null for empty. */
   value: unknown;
   before: unknown;
-  /** A record's: the record chosen, as the search offered it, or null where the field was emptied. */
+  /** For a record, the one chosen, or null when the field was emptied. */
   record?: RecordValue | null;
-  /** The page's answer, when it comes later: a promise that rejects, or comes back false, puts the words back. */
+  /** Pass a promise when the answer comes later. The old value returns if it rejects or resolves to false. */
   wait(answer: Promise<unknown>): void;
 }
 
@@ -72,17 +65,17 @@ export class ToField extends LitElement {
   declare currency: string;
   declare decimals: number | undefined;
   declare multiline: boolean;
-  /** A record's search: the host's records for the words typed. */
+  /** Finds the host's records for the words typed. */
   declare search: RecordSearch | undefined;
   declare readonly: boolean;
-  /** The field is open. */
+  /** Whether the field is open. */
   declare editing: boolean;
-  /** A choice's menu open: drawn only while it is, so the field's words are its words alone. */
+  /** Whether an enum's menu is open. The menu is drawn only then, so its items are not part of the element's text. */
   declare choosing: boolean;
   readonly uid = `to-field-${++n}`;
-  /** An edit shown while the page has not given its value again. */
+  /** An edit that shows until the page sets `value` again. */
   private kept: unknown = KEPT_NONE;
-  /** A record's picker (kit/ui/record-pick.ts), open while a record field is edited. */
+  /** The picker of a record field (kit/ui/record-pick.ts). */
   private picker = new RecordPicking(this);
 
   constructor() {
@@ -111,15 +104,15 @@ export class ToField extends LitElement {
     if (this.editing && this.type === 'record') this.picker.place(this.field);
   }
 
-  /** What is shown: the edit kept, else the page's value. */
+  /** The value shown: the pending edit's, or the page's. */
   get shown(): unknown {
     return this.kept === KEPT_NONE ? this.value : this.kept;
   }
-  /** The field, while it is open. */
+  /** The field while it is open. */
   get field(): HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null {
     return this.querySelector('.to-fd-input');
   }
-  /** The field as a typed table's column, whose words and parsing it shares. */
+  /** The field as a typed table's column, to share its formatting and parsing. */
   private column(): TableColumn {
     const type = this.type === 'email' || this.type === 'url' || this.type === 'tel' ? 'text' : this.type;
     return { key: 'v', label: this.label, type, options: this.options, currency: this.currency || undefined, decimals: this.decimals, search: this.search };
@@ -128,7 +121,7 @@ export class ToField extends LitElement {
     return { id: 0, v: this.shown };
   }
 
-  /** The field opened, its words chosen to type over; a choice's options as the kit's menu beside the words. */
+  /** Opens the field with its text selected, or an enum's menu. */
   async edit() {
     if (this.readonly || this.editing) return;
     if (this.type === 'enum') return this.choose();
@@ -139,23 +132,17 @@ export class ToField extends LitElement {
     f?.focus();
     if (f instanceof HTMLInputElement && (f.type === 'text' || f.type === 'email' || f.type === 'url' || f.type === 'tel')) f.select();
     if (f instanceof HTMLTextAreaElement) f.select();
-    // A date's calendar drops at once, where the browser lets a script (on a click or a key, not otherwise), so one
-    // click opens it (Paul, 2026-10-24: "I have to click once to establish focus and AGAIN to pop up the component. I
-    // want to click once").
+    // Opens a date's calendar at once, so that one click is enough. The browser allows this only after a click or a
+    // key.
     if (f instanceof HTMLInputElement && (f.type === 'date' || f.type === 'datetime-local')) {
       try {
         (f as { showPicker?: () => void }).showPicker?.();
       } catch {
-        /* no activation: they drop on the next click or key */
+        /* Not allowed here. The calendar opens on the next click or key. */
       }
     }
   }
-  /**
-   * A choice's options as the kit's menu beside the words (header), the one held checked, a swatch where an option has
-   * a colour; one picked is kept at once, and Escape gives the words back. Never the browser's dropdown, which drops
-   * only where a script may open it (Paul, 2026-10-24, of a status: "a select box should pop up. I have to click
-   * twice now"; "Let's be consistent").
-   */
+  /** Opens an enum's options as the kit's menu, with the current one checked. A script can open the browser's dropdown only in some cases. */
   private async choose() {
     this.choosing = true;
     await this.updateComplete;
@@ -163,7 +150,7 @@ export class ToField extends LitElement {
     await menu?.updateComplete;
     const anchor = this.querySelector<HTMLElement>('.to-fd-words, .to-fd-edit, .to-fd');
     if (!menu || !anchor) return void (this.choosing = false);
-    // Closed (an option picked, Escape, a click elsewhere), the menu goes, and the words are the field's alone again.
+    // Remove the menu when it closes, so its items are not part of the element's text.
     menu.querySelector('[popover]')?.addEventListener('toggle', (e) => (e as ToggleEvent).newState === 'closed' && (this.choosing = false), { once: true });
     menu.openAt(anchor);
   }
@@ -177,16 +164,16 @@ export class ToField extends LitElement {
     }));
   }
 
-  /** Where the focus goes once the field closes: the words, which are the control; the pencil, where the words are a link. */
+  /** Focuses the text once the field closes, or the pencil when the text is a link. */
   private refocus() {
     void this.updateComplete.then(() => this.querySelector<HTMLElement>('.to-fd-words, .to-fd-edit')?.focus());
   }
-  /** Kept (`keep`) or let go, and the focus back on the pencil. */
+  /** Closes the field, keeping the edit or not, and returns the focus. */
   private end(keep: boolean, refocus = true) {
     if (!this.editing) return;
     const f = this.field;
     if (keep && f && this.type === 'record') {
-      // A record is kept only by being chosen: the one in hand, or none where the field was emptied; words that found nothing keep the field open.
+      // Keep the current record, or none if the field is empty. Words that found nothing leave the field open.
       const held = this.picker.held;
       if (held) this.commit(held.id, held);
       else if (!f.value.trim()) this.commit(null, null);
@@ -194,7 +181,7 @@ export class ToField extends LitElement {
     } else if (keep && f) {
       const value = parseInput(this.column(), f.value);
       if (value === undefined) {
-        // Words that are not of its type: kept by nobody. A key keeps the field open to mend them; leaving lets them go.
+        // The text does not fit the type. Enter leaves the field open to correct it, and leaving the field drops it.
         if (refocus) return void f.setAttribute('aria-invalid', 'true');
       } else this.commit(value);
     }
@@ -202,7 +189,7 @@ export class ToField extends LitElement {
     this.picker.end();
     if (refocus) this.refocus();
   }
-  /** The edit kept: a value, or for a record its id with the record chosen (the words shown; null, emptied). */
+  /** Shows the edit and fires "fieldchange". For a record, `record` is the one chosen, or null when the field was emptied. */
   private commit(raw: unknown, record?: RecordOption | null) {
     const isRecord = this.type === 'record';
     const value = typeof raw === 'string' && this.type !== 'enum' && !isRecord ? (raw.trim() ? raw.trim() : null) : raw;
@@ -211,7 +198,7 @@ export class ToField extends LitElement {
     const was = this.kept;
     const shown = isRecord ? (record ?? null) : value;
     this.kept = shown;
-    // Refused, what was shown before it comes back: an edit kept before it and not yet given back as the value, or the value.
+    // The page refused: show the earlier pending edit, or the page's value.
     const back = () => {
       if (this.kept !== shown) return;
       this.kept = was;
@@ -235,7 +222,7 @@ export class ToField extends LitElement {
       this.end(false);
     }
   };
-  /** Leaving keeps the words; a record, kept only by being chosen, is let go. */
+  /** Leaving keeps the text, but not a record, which must be chosen. */
   private onBlur = () => this.end(this.type !== 'record', false);
   private onWordsClick = (e: MouseEvent) => {
     if ((e.target as Element).closest('a')) return;
@@ -283,7 +270,7 @@ export class ToField extends LitElement {
       @blur=${on.blur}
     />`;
   }
-  /** A record clicked in the picker: kept and the field closed, the focus back on the words (or the pencil of a link). */
+  /** Keeps a record clicked in the picker, closes the field and returns the focus. */
   private commitPicked(o: RecordOption) {
     if (!this.editing) return;
     this.commit(o.id, o);
@@ -291,7 +278,7 @@ export class ToField extends LitElement {
     this.picker.end();
     this.refocus();
   }
-  /** Enter or Space on the words opens the field, as a click does. */
+  /** Enter or Space on the text opens the field. */
   private onWordsKey = (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -303,9 +290,8 @@ export class ToField extends LitElement {
     const words = cellWords(this.column(), this.row());
     const href = (this.type === 'record' ? recordOf(this.column(), this.row())?.href : undefined) ?? this.href;
     const name = t('field-edit-name', { name: this.label || t('common-edit') });
-    // The words are the control (Paul, 2026-10-24: a pencil after an edit is "Not needed"): a button for the keyboard,
-    // opened by a click, Enter or Space, and where the focus returns once the field closes. Words that are a link
-    // stay a link, so a pencil beside them opens the field; a read-only field is words alone.
+    // The text is the control: a click, Enter or Space opens the field. A link stays a link, so it has a pencil
+    // beside it. A read-only field is only text.
     const shown = words
       ? href
         ? html`<a class="to-fd-link" href=${href}>${words}</a>`

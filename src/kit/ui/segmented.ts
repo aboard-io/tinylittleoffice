@@ -1,18 +1,14 @@
 /**
- * <to-segmented>: a choice of a few drawn as one row of segments (docs/library.md, The kit's small pieces): My and All,
- * Table and Calendar, Board and Table. It is a radio group, as ARIA has it (`role=radiogroup`, each segment
- * `role=radio` and `aria-checked`): one segment takes Tab, the one chosen; the arrows (Left and Right as the page reads,
- * Up and Down), Home and End move to another and choose it; a click chooses. The choice is told in `change`, bubbling,
- * `{ value }`, and shown at once; a page that keeps it elsewhere gives `value` again.
+ * <to-segmented>: a choice of a few options in one row, such as Table and Calendar (docs/library.md, The kit's small
+ * pieces). It is an ARIA radio group: Tab stops at the chosen segment, and the arrows, Home and End choose another.
  *
- * - `options`: `{ value, label, icon? }` each (Segment), in order; `value`, the one chosen; `label`, the group's name
- *   for a screen reader ("Whose leads").
- * - Its look is the kit's `.to-seg` (kit.css), the chosen segment the accent's.
+ * - `options` are `{ value, label, icon? }`. `value` is the chosen one. `label` names the group for a screen reader.
+ * - A choice shows at once and fires `change` (bubbling), `{ value }`.
  */
 import { LitElement, html, nothing } from 'lit';
 import { icon, type IconNode } from '../draw/icons.ts';
 
-/** One segment: the value it stands for, its words, an icon before them. */
+/** One option: its value, its words and an optional icon. */
 export interface Segment {
   value: string;
   label: string;
@@ -27,7 +23,7 @@ export class ToSegmented extends LitElement {
   };
   declare options: Segment[];
   declare value: string;
-  /** The group's name, for a screen reader. */
+  /** The group's name for a screen reader. */
   declare label: string;
 
   constructor() {
@@ -42,7 +38,7 @@ export class ToSegmented extends LitElement {
   private get segments(): HTMLButtonElement[] {
     return [...this.querySelectorAll<HTMLButtonElement>('[role=radio]')];
   }
-  /** Segment `i` chosen: shown, told, and (by a key) focused. */
+  /** Chooses segment `i` and fires `change`. Focuses it when a key chose it. */
   private choose(i: number, focus = false) {
     const o = this.options[i];
     if (!o) return;

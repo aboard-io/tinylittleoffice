@@ -1,13 +1,13 @@
 /**
- * <to-find>: Find in this document (Mod+F). A small bar beside the app's bar, on the column's side of it (under it
- * on a wide screen, over it where the bar is at the column's bottom, a phone's): the words to find, how many
- * there are and which is in hand, previous and next, Close. Every word of the search is found (search.ts's
- * terms: words, "phrases in quotes", case and accents aside). Where the app shows words, they are marked
- * through the browser's own highlights (the CSS Custom Highlight API: nothing in the page is changed), the
- * one in hand stronger, brought into view in the column (kit/ui/scroll.ts). An editor whose words are not text on
- * the page (a sheet's cells are inputs) finds them itself: it has a `find(terms)` (Findable) that counts and goes
- * to each. In an editor that can put other words in their place (Replacer), a button opens a second row: Replace and
- * Replace all. While it is open the search is one phrase, as typed. Closed, the focus goes back where it was (Escape takes it on to the match in hand, where there is one).
+ * <to-find>: Find in this document (Mod+F), a small bar beside the app's bar. It finds every term of the search
+ * (search.ts), ignoring case and accents, and marks them with the CSS Custom Highlight API, which leaves the page's
+ * DOM alone.
+ *
+ * An editor whose words are not page text (a sheet's cells are inputs) implements Findable. One that can change its
+ * words implements Replacer, and the bar then offers a second row with Replace and Replace all. While that row is
+ * open the search is one phrase, as typed.
+ *
+ * Closing the bar returns the focus to where it was. Escape moves it to the current match instead, if there is one.
  */
 import { LitElement, html, nothing } from 'lit';
 import { Replace } from 'lucide';
@@ -18,34 +18,34 @@ import { toast } from '../core/say.ts';
 import { reveal } from './scroll.ts';
 import { focusBack } from './dialog.ts';
 
-/** A match on the page: a stretch of its text, or a field (a table's cell) whose words hold it. */
+/** A match on the page: a range of its text, or a field (a table's cell) that holds the words. */
 export type Hit = Range | HTMLInputElement | HTMLTextAreaElement;
-/** What an editor found: how many, and a way to show the one in hand. */
+/** What an editor found: how many matches, and how to show one. */
 export interface Found {
   count: number;
   go(i: number): void;
-  /** The `i`th on the page. */
+  /** The `i`th match on the page. */
   hit?(i: number): Hit | undefined;
-  /** The marks taken away (before a new search, or as the bar closes). */
+  /** Removes the marks, before a new search or when the bar closes. */
   clear?(): void;
-  /** The bar closed by Escape: the focus goes to the match in hand. */
+  /** Escape closed the bar: move the focus to the current match. */
   leave?(): void;
 }
-/** An editor that finds in its own way. */
+/** An editor that does its own finding. */
 export interface Findable {
   find(terms: string[]): Found;
 }
-/** An editor that replaces: every `words` put as `to`, or those at `hit` alone, as one step of its history; how many. */
+/** An editor that can replace. It replaces every match of `words`, or only the one at `hit`, as one undo step, and returns how many. */
 export interface Replacer extends Element {
   replace(words: string, to: string, hit?: Hit): number;
 }
 const canReplace = (el: Element | null): el is Replacer => !!el && typeof (el as Replacer).replace === 'function' && !(el as { readOnly?: boolean }).readOnly;
 const isFindable = (el: unknown): el is Findable => !!el && typeof (el as Findable).find === 'function';
 
-/** Whose words these are not: the app's bar, menus, dialogs, the find bar itself. */
+/** The elements whose text is not the document's. */
 const NOT_WORDS = 'to-bar, to-context, [popover], dialog, to-dialog, script, style, template, .to-find, .sr-only';
 
-/** Where the terms are among the words shown under `root`, in the order they are read (an editor that shows only its matching rows marks them with these too). */
+/** The ranges under `root` that match the terms, in reading order. Editors that filter their rows also use it to mark matches. */
 export function rangesIn(root: Element, terms: string[]): Range[] {
   if (!terms.length) return [];
   const out: Range[] = [];
@@ -74,13 +74,13 @@ export function rangesIn(root: Element, terms: string[]): Range[] {
 
 export const highlights = () => (typeof CSS !== 'undefined' && 'highlights' in CSS ? CSS.highlights : null);
 
-/** The fields under `root` whose words hold a term: a text box's words are no text of the page. */
+/** The fields under `root` whose value holds a term. A field's value is not page text. */
 const fieldsIn = (root: Element, terms: string[]) =>
   [...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input[type=text], input:not([type])')].filter(
     (f) => f.offsetParent && !f.closest(NOT_WORDS) && terms.some((x) => fold(f.value).includes(x)),
   );
 
-/** The words on the page under `root`: marked, and each in turn shown. */
+/** Finds the terms in the page text under `root` and marks them. */
 function findInPage(root: Element, terms: string[]): Found {
   const ranges = rangesIn(root, terms);
   const fields = fieldsIn(root, terms);
@@ -111,7 +111,7 @@ function findInPage(root: Element, terms: string[]): Found {
       for (const f of fields) delete f.dataset.found;
     },
     leave() {
-      // Words that can be typed in: the match chosen in them, to type over or mark.
+      // In editable text the match is also selected, ready to type over.
       const h = hits[now];
       if (h && !(h instanceof Range)) return h.focus({ preventScroll: true });
       const box = h?.startContainer.parentElement?.closest<HTMLElement>('[contenteditable=true]');
@@ -127,17 +127,17 @@ function findInPage(root: Element, terms: string[]): Found {
 export class ToFind extends LitElement {
   static properties = { open: { type: Boolean, reflect: true }, replacing: { state: true }, query: { state: true }, at: { state: true }, count: { state: true } };
   declare open: boolean;
-  /** The second row is open: Replace and Replace all. */
+  /** Whether the Replace row is open. */
   declare replacing: boolean;
   declare query: string;
-  /** The match in hand, from 0; -1 for none. */
+  /** The current match, from 0. -1 for none. */
   declare at: number;
   declare count: number;
-  /** Where to look: the editor. */
+  /** The editor to search. */
   target: Element | null = null;
   /**
-   * Placed by the target alone (`find`, on a page that is not the site): at the top of what of the target is in view,
-   * under its bar where it draws one, at its right edge. Otherwise placed by the site's page (its column, its header).
+   * Places the bar by the target alone, for a page that is not the site: at the top right of what is visible of the
+   * target, under the target's bar if it has one. Otherwise the bar is placed by the site's column and header.
    */
   near = false;
   private found: Found | null = null;
@@ -158,7 +158,7 @@ export class ToFind extends LitElement {
   get input(): HTMLInputElement | null {
     return this.querySelector('input');
   }
-  /** Opened (or, open, the words chosen again to type over); the words selected in the page are what it looks for. */
+  /** Opens the bar and searches for the words selected in the page. If it is already open, selects its field. */
   async show() {
     const at = document.activeElement;
     if (!this.open) this.from = at instanceof HTMLElement && at !== document.body && !this.contains(at) ? at : null;
@@ -173,7 +173,7 @@ export class ToFind extends LitElement {
   }
   close() {
     if (!this.open) return;
-    // The focus still in the bar goes back where it was (Escape has given it to the match in hand, where there is one).
+    // On Escape, `leave` has already moved the focus to the match.
     if (this.contains(document.activeElement)) focusBack(this.from);
     this.from = null;
     this.found?.clear?.();
@@ -182,7 +182,7 @@ export class ToFind extends LitElement {
     this.at = -1;
     this.count = 0;
   }
-  /** Beside the app's bar, on the column's side of it: under it at the column's top, over it at the column's bottom (a phone's). */
+  /** Places the bar beside the app's bar: under it at the column's top, or over it at the column's bottom (on a phone). */
   private place() {
     if (this.near) return this.placeNear();
     const bar = this.target?.querySelector('to-bar')?.getBoundingClientRect();
@@ -194,7 +194,7 @@ export class ToFind extends LitElement {
     const below = bar ? bar.bottom : (document.querySelector('.to-header')?.getBoundingClientRect().bottom ?? 0);
     this.style.top = `${Math.round(Math.max(0, below) + 4)}px`;
   }
-  /** By the target (`near`): under its bar, or at its top, as far as either is in view; at its right edge. */
+  /** Places the bar by the target (`near`). */
   private placeNear() {
     const t = this.target;
     if (!t) return;
@@ -204,7 +204,7 @@ export class ToFind extends LitElement {
     this.style.top = `${Math.round(Math.min(top, innerHeight - this.offsetHeight - 4))}px`;
     this.style.right = `${Math.round(Math.max(4, innerWidth - box.right + 4))}px`;
   }
-  /** Look again (the document may have changed) and show the `i`th. */
+  /** Searches again, because the document may have changed, and shows match `i`. */
   private run(i: number) {
     this.found?.clear?.();
     const terms = this.replaces ? [fold(this.query)].filter((x) => x.trim()) : termsOf(this.query);
@@ -217,13 +217,13 @@ export class ToFind extends LitElement {
   private get replaces(): boolean {
     return this.replacing && canReplace(this.target);
   }
-  /** The row opened or closed: the words looked for again, as one phrase or as terms. */
+  /** Opens or closes the Replace row, and searches again. */
   private toggle = () => {
     this.replacing = !this.replacing;
     this.run(Math.max(0, this.at));
     void this.updateComplete.then(() => (this.place(), this.querySelector<HTMLInputElement>(this.replacing ? '.to-find-put' : '.to-find-input')?.focus()));
   };
-  /** The match in hand replaced and the next one shown, or every one (`all`). One left as it is says why. */
+  /** Replaces the current match and shows the next, or replaces them all. Says why if one was left alone. */
   private async put(all: boolean) {
     const target = this.target;
     const hit = this.found?.hit?.(this.at);
@@ -233,7 +233,7 @@ export class ToFind extends LitElement {
     if (all || !n) toast(n ? t('find-replaced-n', { n }) : t('find-not-replaced'));
     await (target as Element & { updateComplete?: Promise<unknown> }).updateComplete;
     await Promise.all([...target.querySelectorAll<LitElement>('to-text, to-notes, to-write-table')].map((x) => x.updateComplete));
-    // The next one has this one's place, unless this one still holds the words.
+    // The next match now has this one's index, unless the replacement still contains the words.
     this.run(all ? 0 : n && !fold(to).includes(fold(this.query)) ? (this.at >= this.count - 1 ? 0 : this.at) : this.at + 1);
   }
   next = () => this.run(this.at + 1);
@@ -252,7 +252,7 @@ export class ToFind extends LitElement {
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      // The match in hand takes the focus first; with none, closing gives it back where it was.
+      // The current match takes the focus. Without one, closing returns the focus to where it was.
       this.found?.leave?.();
       this.close();
     }
@@ -284,10 +284,8 @@ export class ToFind extends LitElement {
 customElements.define('to-find', ToFind);
 
 /**
- * Find in `target` (an editor a page mounted) on a page that is not the site: the page's one <to-find> for it, made
- * the first time and put at the end of the page's body (or in `into`), opened over the target and placed by it alone,
- * never by the site's bar, column or header. Mod+F is the page's to bind (the editors leave it to the page); it calls
- * this. The bar, open.
+ * Opens Find over `target` (a mounted editor) on a page that is not the site. The page has one <to-find>, added to
+ * `into` the first time. The editors leave Mod+F to the page, which binds it to call this.
  */
 export async function find(target: Element, into: Element = document.body): Promise<ToFind> {
   let bar = into.querySelector<ToFind>(':scope > to-find[data-near]');

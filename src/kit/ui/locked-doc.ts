@@ -1,12 +1,11 @@
 /**
- * A locked document placed in another, opened in an editor (kit/share/locked.ts holds the fence and the card).
+ * A locked document inside another, in an editor (kit/share/locked.ts has the fence and the card):
  *
- *   unlockForm(o)      the unlock dialog's form: one password field and Unlock, a wrong password said so.
- *                      The shell's own unlock dialog draws it too, so there is one.
- *   openPlaced(body)   a locked fence's document opened: by a password already given this visit, or the
- *                      unlock dialog; its text kept for the visit (never written into the outer document).
- *   <to-locked-doc>    the card in an editor: the locked card, a tap asks for the password; opened, the
- *                      document drawn small. With `caption`, its name and app under it.
+ * - `unlockForm(o)` is the form of an unlock dialog. The shell's own unlock dialog uses it too.
+ * - `openPlaced(body)` opens a locked fence's document with a password given earlier in this visit, or asks for one.
+ *   The text is kept for the visit and is not written into the outer document.
+ * - <to-locked-doc> is the card. A tap asks for the password, and then the document is drawn small. `caption` adds
+ *   its name and app.
  */
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
@@ -19,10 +18,10 @@ import { lockedOf, lockedPage, notOpened, openedText, setOpened } from '../share
 import { reopen, unlock } from '../share/privacy.ts';
 import './dialog.ts';
 
-/** Said on the window when a placed document is opened, so every card of it draws it open. */
+/** Fired on the window when a locked document is opened, so that every card of it redraws. */
 export const OPENED_EVENT = 'to-locked-open';
 
-/** The unlock dialog's form: the field, Unlock (Opening… while it works), and a wrong password said so. */
+/** The form: a password field, Unlock, and a line when the password was wrong. */
 export function unlockForm(o: { wrong: boolean; busy: boolean; submit: (e: Event) => void; input: () => void }): TemplateResult {
   return html`<form class="to-unlock" @submit=${o.submit}>
     <p>${t('privacy-enter-password-to-open-this')}</p>
@@ -36,7 +35,7 @@ export function unlockForm(o: { wrong: boolean; busy: boolean; submit: (e: Event
 
 type Opened = { app: string; payload: string; text: string; locker: Locker };
 
-/** The unlock dialog on the page for a sealed payload: its text and locker, or null when closed without the password. */
+/** Asks for the password of a sealed payload. Resolves to its text and locker, or null when closed. */
 function askUnlock(payload: string): Promise<{ text: string; locker: Locker } | null> {
   return new Promise((done) => {
     const d = document.createElement('to-dialog') as ToDialog;
@@ -73,7 +72,7 @@ function askUnlock(payload: string): Promise<{ text: string; locker: Locker } | 
   });
 }
 
-/** A locked fence's document, opened: by a password given this visit, else the unlock dialog. Null when it is not opened. */
+/** Opens a locked fence's document, asking for the password if none given in this visit works. Null when it is not opened. */
 export async function openPlaced(body: string): Promise<Opened | null> {
   const it = lockedOf(body);
   if (!it) return null;
@@ -85,10 +84,10 @@ export async function openPlaced(body: string): Promise<Opened | null> {
   return { ...it, ...r };
 }
 
-/** The card of a locked document in an editor: locked, a button that asks for the password; opened, the document. */
+/** The card of a locked document in an editor. */
 export class ToLockedDoc extends LitElement {
   static properties = { ref: { attribute: false }, caption: { type: Boolean } };
-  /** The locked fence's body: the sealed link. */
+  /** The fence's body: the sealed link. */
   declare ref: string;
   declare caption: boolean;
   constructor() {

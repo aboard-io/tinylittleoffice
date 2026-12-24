@@ -1,14 +1,10 @@
 /**
- * <to-section>: one part of a host's page (docs/library.md, The kit's small pieces): a heading with how many things
- * it holds, the page's own actions beside it (Add, a menu), and the things themselves, the page's children, drawn
- * under them; or, with nothing in it, the words the page gives for that. A person's projects, a lead's meetings, a
- * company's people, each a section of a record's page, in one look.
+ * <to-section>: one section of a host's page (docs/library.md, The kit's small pieces). It draws a heading, a count,
+ * and actions beside them. The page's own children stay in the element as the body, under the heading.
  *
- * - `heading`: its name. `count`: how many it holds, drawn after the name; null for none said. `level`: the
- *   heading's (2). `empty`: what an empty section says ("No meetings yet"), drawn where `count` is 0, or where the
- *   section has no child of its own (a child given with a `slot` is not one).
- * - Slot (kit/ui/slots.ts): `actions`, at the heading's end (a button, a menu). Everything else the page puts in the
- *   section is its body, left where the page put it, under the heading: a <to-table>, a list, anything.
+ * - `heading` is the name and `level` its heading level (2). `count` is the number after it; null shows none.
+ * - `empty` is shown when `count` is 0, or when the section has no child without a `slot`.
+ * - A child with `slot="actions"` goes at the end of the heading (kit/ui/slots.ts).
  */
 import { LitElement, html, nothing } from 'lit';
 import { Slots } from './slots.ts';
@@ -29,7 +25,7 @@ export class ToSection extends LitElement {
   readonly uid = `to-section-${++n}`;
   private slots = new Slots(this);
   private watch: MutationObserver | null = null;
-  /** Whether the body had a child of its own when it was last drawn. */
+  /** Whether the body had a child when it was last drawn. */
   private had = false;
 
   constructor() {
@@ -41,7 +37,7 @@ export class ToSection extends LitElement {
   }
   createRenderRoot() {
     this.slots.take();
-    // The heading goes before the page's children, which are the body; Lit draws it there from now on.
+    // Draws the heading before the page's children, which are the body.
     this.renderOptions.renderBefore ??= this.firstChild;
     return this;
   }
@@ -57,7 +53,7 @@ export class ToSection extends LitElement {
     this.watch?.disconnect();
     this.watch = null;
   }
-  /** Whether the page gave the section a body: a child of its own, beside what is drawn here and the slots. */
+  /** Whether the page gave the section a body: a child that this element did not draw and that has no slot. */
   get has(): boolean {
     return [...this.children].some((el) => !el.hasAttribute('slot') && !el.classList.contains('to-sec-head') && !el.classList.contains('to-sec-empty'));
   }

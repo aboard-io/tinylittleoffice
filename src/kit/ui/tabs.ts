@@ -1,20 +1,16 @@
 /**
- * <to-tabs>: a page's views named along a row, one of them current (docs/library.md, The kit's small pieces): a
- * project's Overview, Graph, Model and Documents; a company's People and Model. Each tab is a link to its view's
- * address (`href`), or a button where the page has none; the current one is marked `aria-current` ("page" on a
- * link, "true" on a button), and a count may follow its words. A tab taken is told in `tabpick`, bubbling and
- * cancelable, `{ value, tab }`: a page that routes itself prevents the link and goes there its own way; either way
- * the tab is shown current at once, and a page that keeps the choice elsewhere gives `value` again.
+ * <to-tabs>: a row of a page's views, one of them current (docs/library.md, The kit's small pieces). It is a <nav> of
+ * links and not an ARIA tab list, because each view has its own address. A tab without `href` is a button.
  *
- * - `tabs`: `{ value, label, href?, count?, icon? }` each (Tab), in order. `value`: the current one's. `label`: the
- *   row's name for a screen reader ("Views of this project").
- * - It is a `<nav>` of links, not a tab list: each view has an address of its own and a reader moves between them
- *   with Tab, as between links.
+ * - `tabs` are `{ value, label, href?, count?, icon? }`. `value` is the current one. `label` names the row for a
+ *   screen reader.
+ * - A click shows the tab as current and fires `tabpick` (bubbling, cancelable), `{ value, tab }`. A page with its
+ *   own router prevents it.
  */
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { icon, type IconNode } from '../draw/icons.ts';
 
-/** One tab: the value it stands for, its words, where it opens, how many its view holds, an icon before its words. */
+/** One tab: its value, its words, its address, a count and an icon. */
 export interface Tab {
   value: string;
   label: string;
@@ -31,7 +27,7 @@ export class ToTabs extends LitElement {
   };
   declare tabs: Tab[];
   declare value: string;
-  /** The row's name, for a screen reader. */
+  /** The row's name for a screen reader. */
   declare label: string;
 
   constructor() {

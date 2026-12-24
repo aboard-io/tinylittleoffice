@@ -1,9 +1,6 @@
 /**
- * The manual: "What is this?", the drawer's first row, opens a deck that introduces Tiny Little Office and shows
- * each app (Paul, 2026-10-14: "a short intro and manual to the system", "The deck is manual"). The deck is manual.tlo
- * beside this file, under version control and compiled into the app as its link, so every build carries the manual
- * as it is in the tree ("put the tlo for the deck under version control and compile it as a link into that button.
- * That way we can always update the docs with each build"). The link is built once, the first time it is asked for.
+ * The manual behind "What is this?" in the drawer: a deck that introduces the suite and each app. It is manual.tlo in
+ * this folder, built into the app and opened as a link.
  */
 import raw from './manual.tlo?raw';
 import { encodeDoc } from '../core/codec.ts';
@@ -12,7 +9,7 @@ import { routeHash } from '../core/route.ts';
 
 let hash = '';
 
-/** The fragment that opens the manual: the deck's route with the deck as its payload. */
+/** The address that opens the manual: the Presentation Builder's route with the deck as its payload. */
 export function manualHash(): string {
   if (!hash) {
     const [app, text] = appInHead(raw);

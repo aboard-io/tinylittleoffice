@@ -1,60 +1,22 @@
 /**
- * <to-table>: a host's records as a typed table (docs/library.md, A typed table): a person's people, companies,
- * events, tasks and projects, a pipeline seen as rows. Not a document: the page holds the rows and gives them as
- * `rows`, says what each column holds in `columns` (kit/ui/table-model.ts: words, numbers, money, dates and moments,
- * a box to tick, a status in its color, a link or a person, tags, or a cell of the page's own drawing), and hears what
- * the person does in events. Nothing in a row is changed here: an edit is told to the page, which keeps it or refuses it.
+ * <to-table>: a host's records as a typed table. docs/library.md (A typed table) has its properties, columns and
+ * events. The page owns the rows. The table fires events and does not change a row.
  *
- * - **Sorting.** A click anywhere on a heading sorts by it, ascending, then descending, then not at all; Shift and a
- *   click sorts by it as well, after the others. Anywhere: the button fills the cell and the cell hears a click on its
- *   padding (Paul, 2026-10-23: "Let me click on the full column head to sort"). Each type by its own order, an empty cell last, ties in the page's order
- *   (`sortchange`, `{ sort }`; the page may set `sort` itself).
- * - **Finding.** `query` keeps the rows with every word of it somewhere in their cells (the library's search: case and
- *   accents aside), `filter` keeps those a function of the page's keeps; `filterable` draws a box that sets `query`.
- *   `hideable` draws the Columns menu, a column hidden or shown told in `columnschange` (`{ hidden }`, the keys).
- * - **Editing.** A cell of an `editable` column (or of a row its `editable(row)` says yes to) is edited where it is:
- *   Enter, F2, a double click, or a click on the cell in hand opens its editor (a number field, a date or a moment, words,
- *   or for a record a field that searches the host's records, `search(q)`, as it is typed; a status's options are the
- *   kit's menu beside the cell, open on the one click and on Enter, the one held checked, an option picked kept at
- *   once, Escape giving the cell back: never the browser's dropdown, which drops only where a script may open it (Paul,
- *   2026-10-24: "When I click in the table like on a status a select box should pop up. I have to click twice now");
- *   a box is ticked at once), Enter or leaving it keeps the edit and Escape lets it go (a record is kept only chosen);
- *   words pasted on the cell in hand are kept as its value with no editor opened (`onPaste`). The edit is shown at once and told in a
- *   cancelable `rowchange`, `{ id, column, value, before, row, wait }` (RowChange): the page that refuses it calls
- *   `preventDefault()`, or gives `wait` a promise that rejects or comes back false, and the cell goes back to what it
- *   held. A kept edit is shown until the page gives its rows again.
- * - **Choosing.** A row activated (a click on a cell that is not edited, Enter on one) is told in `rowpick`
- *   (`{ id, row }`); a link with no address, or a person, in `cellpick` (`{ id, column, value, row }`). `selectable`
- *   draws a box before each row and one for all the rows shown (Shift and a click: the rows between), told in
- *   `selection` (`{ ids }`); `selected` sets them. `addable` draws Add row, told in `rowadd`.
- * - **A row's actions.** `rowActions(row)` gives each row a menu at its end (RowAction: an id, words, an icon, `danger`),
- *   opened by its button, by Enter on its cell, or by Shift+F10 or the menu key anywhere in the row; one chosen is told
- *   in `rowaction` (`{ id, action, row }`).
- * - **The toolbar.** A child given with `slot="toolbar"` is drawn at the start of the bar over the table (a page's
- *   My/All, kit/ui/slots.ts), before the filter, the Columns menu and Add row.
- * - **Keys.** It is a grid (ARIA's): one cell takes Tab, the arrows walk the cells and the headings, Home and End the
- *   row's ends (with Mod the table's), Page Up and Page Down a screenful; Enter edits or activates, Space ticks a
- *   row's box (or the cell's, or sorts by a heading), Escape lets an edit go.
- * - **A box** (a row's, the heading's, a boolean cell's) is let toggle itself when tapped, and the table's state follows
- *   it: a click cancelled (preventDefault) is put back by the browser after its handlers, and Safari put it back after
- *   the table had drawn it ticked (Paul, 2026-10-20: "The company checkbox is unchecked even though I expect that"), so
- *   a tap on a phone ticked the row and showed an empty box. The `live` binding draws what the state says either way.
- * - **Size.** The table scrolls in a box of its own, its headings stuck to the top and its first column (and the boxes)
- *   to the start, as the Spreadsheet's grid does (on a phone, sideways too: the page never scrolls, kit/ui/scroll.ts).
- *   Once the box has scrolled sideways the first column gives way, whether it wraps or not, narrowed to
- *   `--to-dt-pin-w` (about twenty characters, or two fifths of a narrow box, so a phone's or a narrowed window's
- *   columns to its right keep the room: host.css) and its words cut at the last whole word that fits,
- *   the whole in its `title` and read whole (the cut is drawn, not written), and scrolled back to the start it opens
- *   again (Paul, 2026-10-20: "In tables, the left column must truncate as I move to the right"; 2026-10-21: "shrink it
- *   and truncate text to about 20 characters"): the box wears `scrolled`, set from its scroll in a frame. A cell's
- *   words and boxes start at its top, in line with the first line of a row that grows, the box's margin reckoned in
- *   the cell's own line (`font: inherit`), not the control's.
- *   Only the rows in sight are drawn, each the one height (`--to-dt-row-h`), so 5,000 rows are as quick as fifty
- *   (test/browser/table.test.ts measures it); where a column `wrap`s, a row grows to hold its words, and the rows are
- *   placed by their heights, measured where drawn and reckoned from their words where not, and measured again in the
- *   frame the box's width changes (a panel opening beside the page), so no row is left over another or a gap under
- *   it. A column that `fit`s is as wide as its widest words, every row's, measured. The box is as tall as `--to-dt-h`
- *   (36rem, or three quarters of the screen) unless the page sets its height.
+ * - **Edits.** An edit shows at once and fires a cancelable `rowchange`. It goes back if the page prevents the event,
+ *   or if the promise given to `wait` rejects or resolves to false. Otherwise it shows until the page sets `rows`
+ *   again.
+ * - **Editors.** Enter, F2, a double click or a click on the active cell opens one. Enter or leaving keeps the edit
+ *   and Escape drops it, but a record is kept only when it is chosen. A status opens the kit's menu on the first
+ *   click, because a script can open the browser's dropdown only in some cases.
+ * - **Checkboxes** toggle themselves and the state follows. If a handler cancels the click, Safari restores the old
+ *   box after the table has drawn the new one. `live` bindings correct a box that differs from the state.
+ * - **Drawing.** Only the rows in view are drawn (test/browser/table.test.ts measures 5,000). Every row has the
+ *   height `--to-dt-row-h`, unless a column has `wrap`. Rows then have their own heights, measured where drawn and
+ *   estimated from their words elsewhere.
+ * - **The first column** sticks to the start. Once the box is scrolled sideways (`scrolled`) it narrows to
+ *   `--to-dt-pin-w`, and its words are cut at a word, with the whole text in `title`.
+ * - **Keys** are an ARIA grid's: one cell takes Tab, and the arrows, Home, End, Page Up and Page Down move. Space
+ *   ticks a row. Shift+F10 or the menu key opens a row's actions.
  */
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
@@ -93,23 +55,22 @@ import {
   type TableRow,
 } from './table-model.ts';
 
-/** A change made in a cell, told to the page to keep or refuse ("rowchange", cancelable). */
+/** The detail of "rowchange" (cancelable): an edit that the page keeps or refuses. */
 export interface RowChange<R extends TableRow = TableRow> {
   id: R['id'];
-  /** The column's key. */
   column: string;
-  /** What the cell holds now, as the row would hold it (table-model.ts parseInput). */
+  /** The new value, as the row would hold it (table-model.ts parseInput). */
   value: unknown;
-  /** What it held. */
+  /** The old value. */
   before: unknown;
   row: R;
-  /** A record column's: the record chosen (`value` is its id), or null where the cell was emptied. */
+  /** For a record column, the record chosen (`value` is its id), or null when the cell was emptied. */
   record?: RecordOption | null;
-  /** The page's answer, when it comes later: a promise that rejects, or comes back false, puts the cell back. */
+  /** Pass a promise when the answer comes later. The cell goes back if it rejects or resolves to false. */
   wait(answer: Promise<unknown>): void;
 }
 
-/** One of a row's actions, in its menu: an id the page knows it by, its words, an icon, and whether it destroys (Delete, drawn in the danger color). */
+/** One action in a row's menu. `danger` draws it in the danger color. */
 export interface RowAction {
   id: string;
   label: string;
@@ -118,14 +79,14 @@ export interface RowAction {
   disabled?: boolean;
 }
 
-/** What "rowaction" carries: the row and the action chosen. */
+/** The detail of "rowaction": the row and the action chosen. */
 export interface RowActionPick<R extends TableRow = TableRow> {
   id: R['id'];
   action: string;
   row: R;
 }
 
-/** The type a table's cells are drawn in, as a canvas names it, the root's rem and a wrapped line's height (CSS pixels). */
+/** The fonts of a table's cells and headings for a canvas, the root's rem, and a wrapped line's height, in CSS pixels. */
 interface Fonts {
   cell: string;
   head: string;
@@ -134,13 +95,13 @@ interface Fonts {
   lineH: number;
 }
 
-/** Rows drawn beyond those in sight, above and below, so a quick scroll finds them drawn. */
+/** How many extra rows are drawn above and below the view, for quick scrolls. */
 const OVER = 8;
 /** A row's height before one is measured, in CSS pixels (2.75rem at the browser's default). */
 const ROW_GUESS = 44;
-/** A column that fits is at most this wide unless it says (rem). */
+/** The widest a `fit` column gets without a `width`, in rem. */
 const FIT_MAX = 24;
-/** The words of a cell measured, for a column that fits and a row that grows (one canvas for every table). */
+/** Measures words for `fit` columns and rows that grow. Every table shares the one canvas. */
 let ruler: CanvasRenderingContext2D | null = null;
 const widthOf = (words: string, font: string): number => {
   ruler ??= document.createElement('canvas').getContext('2d');
@@ -149,9 +110,9 @@ const widthOf = (words: string, font: string): number => {
   return ruler.measureText(words).width;
 };
 /**
- * A column stuck at the start, as wide as it is once the box is off its start: the first column given way to
- * `--to-dt-pin-w` (host.css: eleven rem, or two fifths of the box) where it is wider, mid-way or not; the boxes their
- * own width. The width is the browser's, read from a probe in the cell, since it is reckoned from the box's width.
+ * The width of a sticky column once the box is scrolled sideways: at most `--to-dt-pin-w` for the first column
+ * (host.css), its own width for the checkboxes. A probe in the cell reads the value, because it depends on the box's
+ * width.
  */
 const pinWidth = (el: HTMLElement): number => {
   if (!el.classList.contains('to-dt-gives')) return el.offsetWidth;
@@ -191,62 +152,63 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
   declare sort: SortBy[];
   declare query: string;
   declare filter: ((row: R) => boolean) | null;
-  /** The keys of the columns hidden; undefined, the columns' own `hidden`. */
+  /** The keys of the hidden columns. Undefined uses each column's own `hidden`. */
   declare hiddenColumns: string[] | undefined;
   declare selected: R['id'][];
   declare selectable: boolean;
   declare addable: boolean;
   declare filterable: boolean;
   declare hideable: boolean;
-  /** Each row's actions, in a menu at its end; null for none. */
+  /** Returns a row's actions, for the menu at its end. Null for no menus. */
   declare rowActions: ((row: R) => RowAction[]) | null;
-  /** The table's name, for a screen reader ("People"). */
+  /** The table's name for a screen reader ("People"). */
   declare label: string;
-  /** Add row's words ("Add a person"). */
+  /** The Add row button's words ("Add a person"). */
   declare addLabel: string;
-  /** What an empty table says ("No people yet"). */
+  /** What an empty table shows ("No people yet"). */
   declare empty: string;
-  /** The cell in hand: its row in the rows shown (-1, the headings) and its column in the grid (the boxes' first, where there are boxes). */
+  /**
+   * The active cell: its row among those shown (-1 for the headings) and its column in the grid, where the checkboxes
+   * are the first column if there are any.
+   */
   declare active: { r: number; c: number };
   /** The cell being edited, and what its editor starts with. */
   declare editing: { r: number; c: number; start: string } | null;
-  /** How far the box is scrolled, in CSS pixels: which rows are drawn. */
+  /** How far the box is scrolled, in CSS pixels. */
   declare top: number;
 
   readonly uid = `to-table-${++n}`;
   private slots = new Slots(this);
-  /** The rows shown: kept by the filter and the query, in the sort's order. */
+  /** The rows shown, filtered and sorted. */
   private view: R[] = [];
-  /** The columns shown. */
   private shown: TableColumn<R>[] = [];
-  /** Each row's words, folded, for the quick search: kept while the columns shown and the language stay as they are. */
+  /** Each row's searchable text, folded. Kept until the columns shown or the language change. */
   private words = new WeakMap<R, string>();
-  /** Edits shown while the page has not given its rows again, by row and column. */
+  /** Edits that show until the page sets `rows` again, by row and column. */
   private kept = new Map<string, unknown>();
-  /** The row a box was last ticked on, where Shift and a click ticks from. */
+  /** The row last ticked, where Shift+click starts its range. */
   private anchor: R['id'] | null = null;
   private rowH = ROW_GUESS;
   private headH = ROW_GUESS;
   private boxH = 0;
-  /** The box's width when rows that grow were last measured for it (`measure`). */
+  /** The box's width when growing rows were last measured. */
   private boxW = 0;
   private sized: ResizeObserver | null = null;
   private frame = 0;
-  /** The widths measured for the columns that fit, in CSS pixels, by key. */
+  /** The measured widths of `fit` columns in CSS pixels, by key. */
   private fitPx = new Map<string, number>();
-  /** Rows that grow: each row's height measured where it was drawn, reckoned from its words where not; and where each begins. */
+  /** Each growing row's height, measured or estimated, and where each row begins. */
   private grown = new WeakMap<R, number>();
   private guessed = new WeakMap<R, number>();
   private offsets: number[] | null = null;
-  /** The widths the rows' heights were measured at: other widths, measured again. */
+  /** The column widths at which the heights were measured. Other widths mean measuring again. */
   private widthsAt = '';
-  /** The row whose menu is open. */
   private menuRow: R | null = null;
-  /** The status cell whose options are open as a menu (header). */
+  /** The status cell whose menu is open. */
   private choosing: { r: number; c: number } | null = null;
-  /** A record cell's picker (kit/ui/record-pick.ts), open while a record cell is being edited. */
+  /** The picker of the record cell being edited (kit/ui/record-pick.ts). */
   private picker = new RecordPicking(this);
-  /** The type the cells are drawn in, read once an update. */
+  /** The cells' fonts, read once per update. */
   private fontsNow: Fonts | null = null;
   private unlisten = () => {};
 
@@ -277,7 +239,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
   }
   connectedCallback() {
     super.connectedCallback();
-    // Another language: the dates and the kit's words in it, and the search's words read again.
+    // A new language changes the dates and the kit's words, so the searchable text is read again.
     this.unlisten = onLanguage(() => {
       this.words = new WeakMap();
       this.fitPx.clear();
@@ -295,32 +257,32 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     this.picker.end();
   }
 
-  /** The box that scrolls. */
+  /** The element that scrolls. */
   get box(): HTMLElement | null {
     return this.querySelector<HTMLElement>(':scope .to-dt-box');
   }
-  /** The rows shown, in their order: what the person sees after the filter, the query and the sort. */
+  /** The rows shown, filtered and sorted. */
   get shownRows(): readonly R[] {
     return this.view;
   }
-  /** Where the boxes are, the first column of the grid is theirs. */
+  /** How many grid columns come before the data: 1 with checkboxes, else 0. */
   private get off(): number {
     return this.selectable ? 1 : 0;
   }
-  /** The grid's columns: the boxes, the columns shown, and the rows' actions. */
+  /** The number of grid columns: the checkboxes, the columns shown and the rows' actions. */
   private get cols(): number {
     return this.off + this.shown.length + (this.rowActions ? 1 : 0);
   }
-  /** The actions' column in the grid, or -1. */
+  /** The grid column of the rows' actions, or -1. */
   private get actsC(): number {
     return this.rowActions ? this.off + this.shown.length : -1;
   }
-  /** Whether a column of the shown wraps, so rows grow. */
+  /** Whether a column shown wraps, so rows grow. */
   private get grows(): boolean {
     return this.shown.some((c) => c.wrap);
   }
   private keyOf = (id: R['id'], col: string) => `${id}\u0000${col}`;
-  /** A row's value in a column, an edit kept shown over it. */
+  /** A row's value in a column, or a pending edit's. */
   private valueAt(col: TableColumn<R>, row: R): unknown {
     const k = this.keyOf(row.id, col.key);
     return this.kept.has(k) ? this.kept.get(k) : valueOf(col, row);
@@ -354,7 +316,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
 
   // ---- widths and heights ----
 
-  /** The type the cells are drawn in: the table's own, and the headings' (smaller, as host.css has them). */
+  /** The fonts of the cells and of the headings, which are smaller (host.css). */
   private fonts(): Fonts {
     if (this.fontsNow) return this.fontsNow;
     const cs = getComputedStyle(this);
@@ -363,7 +325,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     const size = parseFloat(cs.fontSize) || px;
     return (this.fontsNow = { cell: font(size), head: font(0.8125 * px), chip: font(0.75 * px), px, lineH: 1.4 * size });
   }
-  /** Each column that fits measured: its widest words of every row and its heading, with the room its cell's face takes beside them. */
+  /** Measures each `fit` column: the widest words of all its rows and its heading, plus the space around them in a cell. */
   private fit() {
     const f = this.fonts();
     for (const col of this.shown.filter(fits)) {
@@ -384,7 +346,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
       this.fitPx.set(col.key, Math.ceil(Math.min(most, Math.max(least, widest + 1.25 * f.px + 2, head + 1.25 * f.px + 2))));
     }
   }
-  /** Where a drawn cell of a column that fits holds more than its width (a face of the page's own drawing), the column is widened to it. */
+  /** Widens a `fit` column when a drawn cell needs more, as with the page's own `render`. */
   private refit() {
     if (!this.fitPx.size) return;
     let wider = false;
@@ -403,13 +365,13 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     }
     if (wider) this.requestUpdate();
   }
-  /** A column's grid track: measured where it fits, else its own or its type's. */
+  /** A column's grid track: its measured width, its own `width` or its type's default. */
   private trackFor(col: TableColumn<R>): { min: number; track: string } {
     const px = this.fitPx.get(col.key);
     if (px === undefined || !fits(col)) return trackOf(col);
     return { min: px / 16, track: `${px}px` };
   }
-  /** A row's height: as measured where it was drawn at these widths, else reckoned from its words; every row one height where nothing wraps. */
+  /** A row's height: measured at the current widths, or estimated from its words. All rows have one height when nothing wraps. */
   private heightOf(row: R): number {
     if (!this.grows) return this.rowH;
     const got = this.grown.get(row);
@@ -430,14 +392,13 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     }
     return h;
   }
-  /** Where each row shown begins, below the headings, by the heights: one more than the rows, the last the body's height. */
+  /** Where each row begins below the headings. One more entry than there are rows: the last is the body's height. */
   private placesOf(): number[] {
     if (this.offsets) return this.offsets;
     const at = [0];
     for (const row of this.view) at.push(at[at.length - 1] + this.heightOf(row));
     return (this.offsets = at);
   }
-  /** Where row `r` begins below the headings. */
   private offsetOf(r: number): number {
     return this.grows ? (this.placesOf()[r] ?? 0) : r * this.rowH;
   }
@@ -453,7 +414,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     }
     return lo;
   }
-  /** The drawn rows' heights read, at the columns' widths now: a row taller or shorter than reckoned, every row after it placed again. */
+  /** Reads the drawn rows' heights at the current widths, and moves the rows after any that differ from the estimate. */
   private measureRows() {
     const widths = [...this.querySelectorAll<HTMLElement>('.to-dt-head > [role=columnheader]')].map((h) => h.offsetWidth).join(' ');
     if (widths !== this.widthsAt) {
@@ -478,13 +439,13 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     }
   }
 
-  /** The heights the window of rows is reckoned from: a row's, the headings', the box's; and rows that grow measured again at a new width. */
+  /** Reads the heights of a row, the headings and the box, and measures growing rows again after a change of width. */
   private measure() {
     const box = this.box;
     if (!box) return;
     const row = box.querySelector<HTMLElement>('.to-dt-body > [role=row]');
     const head = box.querySelector<HTMLElement>('.to-dt-head');
-    // Rows that grow are each their own height: the one height is their least.
+    // With growing rows this is the least height of a row.
     const rowH = (row && (this.grows ? parseFloat(getComputedStyle(row).minHeight) : row.offsetHeight)) || this.rowH;
     const headH = head?.offsetHeight || this.headH;
     const boxH = box.clientHeight;
@@ -493,17 +454,15 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
       this.offsets = null;
       this.requestUpdate();
     }
-    // Rows that grow are as tall as their words at the columns' widths: the box narrowed or widened (a panel opening
-    // beside the page's column) has its drawn rows, already wrapped anew, measured and placed again now, in the frame
-    // the width changed, not left where the old heights put them, overlapping or with gaps, until the next update
-    // (Paul, 2026-10-23: "The text jumps around and there is sometimes a white gap").
+    // The box's width changed (a panel opened beside it), so the drawn rows have wrapped again. They are measured and
+    // moved in this same frame. Waiting for the next update would show overlaps or gaps.
     const boxW = box.clientWidth;
     if (this.grows && boxW !== this.boxW) {
       this.boxW = boxW;
       this.measureRows();
     }
   }
-  /** The box scrolled: which rows are drawn, and whether it is off its start sideways (`scrolled`, where the first column gives way). Once a frame. */
+  /** Updates which rows are drawn, and `scrolled`, at most once a frame. */
   private onScroll = {
     passive: true,
     handleEvent: () => {
@@ -517,15 +476,14 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
       });
     },
   };
-  /** The rows drawn: those in sight and OVER more each way, and the row in hand wherever it is, so the focus is never lost. */
+  /** The indexes of the rows drawn: those in view, OVER more on each side, and the active row, so it keeps the focus. */
   private windowOf(): number[] {
     const sight = this.boxH || 20 * this.rowH;
     const from = Math.max(0, this.rowAtY(this.top - this.headH) - OVER);
     const to = Math.min(this.view.length, this.rowAtY(this.top + sight) + 1 + OVER);
     const at = Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
     const r = this.active.r;
-    // In the rows' order, so the row in hand keeps its place among the others drawn and is never moved (a focused
-    // element moved loses the focus).
+    // The active row stays in row order. Moving a focused element in the DOM would lose its focus.
     if (r >= 0 && r < this.view.length && (r < from || r >= to)) at.splice(r < from ? 0 : at.length, 0, r);
     return at;
   }
@@ -535,7 +493,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
   private say<T>(type: string, detail: T, cancelable = false): boolean {
     return this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true, cancelable }));
   }
-  /** Sorted by a column's heading (with Shift, as well as the sort before). */
+  /** Sorts by a column: ascending, then descending, then not. `add` (Shift) sorts by it after the others. */
   sortBy(key: string, add = false) {
     this.sort = nextSort(this.sort, key, add);
     this.say('sortchange', { sort: this.sort });
@@ -551,7 +509,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     this.selected = ids;
     this.say('selection', { ids });
   }
-  /** A row's box ticked or not; with `range`, every row shown between the last ticked and this one, as this one now is. */
+  /** Ticks or unticks a row. With `range`, sets every row from the last one ticked to this one. */
   private tick(row: R, range = false) {
     const on = new Set(this.selected);
     const turn = !on.has(row.id);
@@ -579,10 +537,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     this.say('rowpick', { id: row.id, row });
   }
 
-  /**
-   * The edit told to the page: shown at once, put back if the page refuses it. A record's is told as its id, and shown
-   * as the record chosen (`record`), or as nothing where the cell was emptied.
-   */
+  /** Shows an edit, fires "rowchange", and puts the old value back if the page refuses. For a record, the detail has its id and the cell shows `record`. */
   private commit(col: TableColumn<R>, row: R, value: unknown, record?: RecordOption | null) {
     const isRecord = typeOf(col) === 'record';
     const before = isRecord ? (recordOf(col, row, this.valueAt(col, row))?.id ?? null) : this.valueAt(col, row);
@@ -610,15 +565,13 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     if (!this.say('rowchange', change, true)) back();
     this.requestUpdate();
   }
-  /** The cell's editor opened (a box is ticked at once instead). */
+  /** Opens a cell's editor. A checkbox is toggled instead. */
   edit(r = this.active.r, c = this.active.c) {
     const col = this.shown[c - this.off];
     const row = this.view[r];
     if (!col || !row || !canEdit(col, row)) return;
     if (typeOf(col) === 'boolean') return this.commit(col, row, !this.valueAt(col, row));
-    // A status's options are the kit's menu, open on the one click, not the browser's dropdown, which drops only where
-    // a script may open it (Paul, 2026-10-24: "When I click in the table like on a status a select box should pop up.
-    // I have to click twice now").
+    // A status opens the kit's menu, because a script can open the browser's dropdown only in some cases.
     if (typeOf(col) === 'enum') return void this.openChoice(r, c);
     this.active = { r, c };
     this.editing = { r, c, start: inputOf({ ...col, value: (x: R) => this.valueAt(col, x) }, row) };
@@ -629,7 +582,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
       if (field instanceof HTMLInputElement && field.type === 'text') field.select();
     });
   }
-  /** The edit kept (`keep`) or let go, and the focus back on its cell. */
+  /** Closes the editor, keeping the edit or not, and focuses the cell. */
   private endEdit(keep: boolean, field?: HTMLInputElement | HTMLSelectElement) {
     const at = this.editing;
     if (!at) return;
@@ -666,7 +619,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
 
   // ---- a record's picker ----
 
-  /** A record chosen in the picker (null: none, the field emptied), kept and told; the focus back on its cell. */
+  /** Keeps the record chosen in the picker (null when the field was emptied) and focuses the cell. */
   private choose(option: RecordOption | null) {
     const at = this.editing;
     if (!at) return;
@@ -691,7 +644,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
         this.picker.move(-1);
         break;
       case 'Enter':
-        // The record in hand; the field emptied, none; words that found nothing, nothing kept yet.
+        // Keep the current record, or none if the field is empty. Words that found nothing leave the editor open.
         if (held) this.choose(held);
         else if (!field.value.trim()) this.choose(null);
         else return void e.preventDefault();
@@ -714,14 +667,14 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     e.stopPropagation();
     void this.updateComplete.then(() => reveal(this.querySelector(`#${this.uid}-o${this.picker.state?.at ?? -1}`)));
   };
-  /** Left for somewhere else: a record is kept only by being chosen. */
+  /** Leaving the field keeps nothing, because a record is kept only when it is chosen. */
   private onPickBlur = () => {
     if (this.editing && this.picker.state) this.endEdit(false);
   };
 
   // ---- a status's options ----
 
-  /** The options of the status cell at `r`, `c`, as a menu beside it, the one it holds checked (header). */
+  /** Opens the options of the status cell at `r`, `c` as a menu beside it, with the current one checked. */
   async openChoice(r: number, c: number) {
     this.active = { r, c };
     this.choosing = { r, c };
@@ -748,7 +701,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
 
   // ---- a row's actions ----
 
-  /** Row `r`'s menu opened beside its button (`from`, or the button in its actions' cell). */
+  /** Opens row `r`'s menu beside `from`, or beside its button. */
   async openActions(r: number, from?: HTMLElement | null) {
     const row = this.view[r];
     if (!row || !this.rowActions) return;
@@ -773,13 +726,13 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
   }
 
   private onEditorBlur = (e: FocusEvent) => {
-    // Left for somewhere else: the edit is kept where it reads, let go where it does not.
+    // Leaving the editor keeps the edit if it can be parsed.
     if (!this.editing) return;
     const field = e.currentTarget as HTMLInputElement | HTMLSelectElement;
     this.endEdit(parseInput(this.shown[this.editing.c - this.off], field.value) !== undefined, field);
   };
 
-  /** A cell activated, by Enter or a click: its editor, its box, its link, or the row picked. */
+  /** Enter or a click on a cell opens its editor, toggles its box, follows its link or picks the row. */
   private activate(r: number, c: number, e?: Event) {
     const row = this.view[r];
     if (!row) return;
@@ -788,7 +741,8 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     const col = this.shown[c - this.off];
     if (!col) return;
     if (canEdit(col, row)) return this.edit(r, c);
-    // By a key, a cell's link is followed (or told); by a click, the link is the link's and the rest of the cell the row's.
+    // Enter follows the cell's link. A click on the link itself does that, and a click elsewhere in the cell picks
+    // the row.
     const link = this.cellAt(r, c)?.querySelector<HTMLElement>('a, button');
     if (link && !e) return link.click();
     if (!(e?.target instanceof Element && e.target.closest('a, button'))) this.pick(row);
@@ -796,7 +750,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
   private cellAt(r: number, c: number): HTMLElement | null {
     return this.querySelector<HTMLElement>(`#${this.uid}-${r < 0 ? 'h' : r}-${c}`);
   }
-  /** The cell in hand brought into the box's sight (past the headings and the columns stuck at the start) and focused. */
+  /** Scrolls the active cell clear of the headings and sticky columns, and focuses it. */
   async focusCell() {
     await this.updateComplete;
     const box = this.box;
@@ -811,8 +765,8 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     }
     const cell = this.cellAt(r, c);
     if (!cell || !box) return;
-    // Sideways, past the columns stuck at the start (the boxes, the first column), which a cell scrolls under: the
-    // first column as narrow as it is once the box is off its start, which a cell past it is (none is under it there).
+    // The cell scrolls under the sticky columns. Their width is taken as it will be once the box is scrolled
+    // sideways.
     if (!cell.classList.contains('to-dt-pin') && !cell.classList.contains('to-dt-acts')) {
       const pinned = [...(cell.parentElement?.querySelectorAll<HTMLElement>('.to-dt-pin') ?? [])].reduce((w, el) => w + (getComputedStyle(el).position === 'sticky' ? pinWidth(el) : 0), 0);
       const rtl = getComputedStyle(box).direction === 'rtl';
@@ -825,7 +779,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     }
     cell.focus({ preventScroll: true });
   }
-  /** The cell in hand moved (kept inside the grid: the headings' row is -1). */
+  /** Makes a cell active, kept inside the grid. The headings are row -1. */
   moveTo(r: number, c: number) {
     const cols = this.cols;
     this.active = { r: Math.max(-1, Math.min(this.view.length - 1, r)), c: Math.max(0, Math.min(cols - 1, c)) };
@@ -893,11 +847,9 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     e.stopPropagation();
   };
   /**
-   * Words pasted on the cell in hand while no editor is open: kept as the cell's value, as typing them in its editor
-   * and Enter would, so a value is pasted without opening the cell first (Paul, 2026-10-23: "I need to be able to
-   * paste into a value cell without clicking on it first"). A line alone, since the editor is a line; a choice by its
-   * option's value or label; words a typed cell cannot read (letters in an amount's) are left where they are, and a
-   * box's or a record's cell takes none.
+   * Pastes into the active cell with no editor open, as if typed and entered. It takes one line, since the editor is
+   * one line. A status matches an option's value or label. Words the column's type cannot parse are ignored. A
+   * checkbox or a record cell takes no paste.
    */
   private onPaste = (e: ClipboardEvent) => {
     if (e.defaultPrevented || this.editing || !(e.target as Element).closest?.('[role=gridcell]')) return;
@@ -931,9 +883,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
       return;
     } else if (editable && typeOf(col) === 'boolean') this.edit(r, c);
     else if (editable) {
-      // A record's link is followed (or told) as any link is; the rest of its cell edits it. A status's cell on its
-      // first click, its options dropped (Paul, 2026-10-23: "When I click on a table cell that is a dropdown expand the
-      // dropdown. Right now it takes two clicks.").
+      // Edit on a click in the active cell, or on the first click in a status cell. A click on a link follows it.
       if ((was || typeOf(col) === 'enum') && !(e.target as Element).closest('a, button')) this.edit(r, c);
     } else this.activate(r, c, e);
     if (!this.editing) void this.focusCell();
@@ -945,7 +895,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
 
   // ---- drawing ----
 
-  /** A link's or a person's cell: an address opens as a link does; without one, a tap is told to the page. */
+  /** A link's or a person's cell. Without an address, a tap fires `cellpick`. */
   private linkCell(col: TableColumn<R>, row: R, v: unknown, link: LinkValue = linkOf(col, row, v)): TemplateResult | string {
     const { label, href } = link;
     if (!label) return '';
@@ -954,7 +904,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
     if (href) return html`<a class="to-dt-link" href=${href} tabindex="-1">${words}</a>`;
     return html`<button type="button" class="to-dt-link" tabindex="-1" @click=${() => this.say('cellpick', { id: row.id, column: col.key, value: v, row })}>${words}</button>`;
   }
-  /** A cell's face, by its column's type. */
+  /** A cell's contents, by its column's type. */
   private face(col: TableColumn<R>, row: R): unknown {
     const v = this.valueAt(col, row);
     if (col.render) return col.render(v, row);
@@ -979,7 +929,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
         return cellWords(col, row, v);
     }
   }
-  /** A record's editor: a field that searches the host's records as it is typed, the records found in a list under it (kit/ui/record-pick.ts). */
+  /** A record's editor: a search field over the host's records, with a list under it (kit/ui/record-pick.ts). */
   private recordEditor(col: TableColumn<R>): TemplateResult {
     return html`<input
         class="to-dt-editor to-dt-pick"
@@ -1063,7 +1013,7 @@ export class ToTable<R extends TableRow = TableRow> extends LitElement {
         const editing = this.editing?.r === r && this.editing.c === c;
         const type = typeOf(col);
         const num = type === 'number' || type === 'money';
-        // The first column's words in a span of their own, which is cut at a word once the column gives way (host.css).
+        // The first column's words get a span, which is cut at a word when the column narrows (host.css).
         const face = editing ? this.editor(col) : this.face(col, row);
         return html`<div
           role="gridcell"

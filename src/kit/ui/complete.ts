@@ -1,15 +1,14 @@
 /**
- * <to-complete>: the list under the caret while ":" and letters are typed in a <to-text> (":ca"): icons and
- * emoji whose names or tags begin with the letters, the best eight, the first one highlighted. The editor owns
- * it: it says what was typed (`show`), moves the highlight (`move`) and picks (`current`); a tap on a row says
- * `complete-pick` (detail: the Completion). A manual popover like the link box (kit/ui/link-pop.ts): placed from
- * the visual viewport, so it sits above a phone's keyboard and no card or scrolling host clips it; a tap
- * outside it and outside its editor says `complete-cancel`.
+ * <to-complete>: the list under the caret while ":" and letters are typed in a <to-text>: up to eight icons and emoji
+ * whose names or tags begin with the letters. After "@" it lists the people the editor's host offers
+ * (kit/text/text.ts `mentions`).
  *
- * The starter icons answer at once; the first ":" imports the rest of Lucide with its tags (the icon picker's
- * module) and the emoji table, and the list grows when they arrive. Where the editor holds no icon runs
- * (a shape's label, plain words) only emoji are offered. After "@" the rows are the people the editor's host offers
- * (kit/text/text.ts `mentions`), each a name with a line under it, its glyph an "@", and the list is named People.
+ * The editor drives it with `show`, `move` and `current`. A tap on a row fires `complete-pick` (the Completion), and
+ * a tap outside it and its editor fires `complete-cancel`. It is a manual popover, placed from the visual viewport so
+ * it stays above a phone's keyboard.
+ *
+ * The starter icons are offered at once. The first ":" loads the rest of Lucide and the emoji, and the list grows
+ * when they arrive. A place that cannot hold icons (a shape's label) offers only emoji.
  */
 import { LitElement, html, nothing } from 'lit';
 import { icon, iconNamed } from '../draw/icons.ts';
@@ -21,7 +20,7 @@ import { reveal, room } from './scroll.ts';
 const POPOVER = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
 const MAX = 8;
 
-/** One row: an icon by name, an emoji's character with its name, or a person a host offers after "@" (a name, a line under it). */
+/** One row: an icon's name, an emoji with its name, or a person with a line under the name. */
 export interface Completion {
   kind: 'icon' | 'emoji' | 'mention';
   value: string;
@@ -31,7 +30,7 @@ export interface Completion {
 
 let emoji: typeof import('../draw/emoji.ts') | null = null;
 let loading: Promise<void> | null = null;
-/** The rest of Lucide with its tags (the picker's module joins them to the search) and the emoji table, imported once; never rejects. */
+/** Loads the rest of Lucide with its tags, and the emoji, once. It does not reject. */
 export function loadCompletions(): Promise<void> {
   return (loading ??= Promise.all([import('./icons-picker.ts'), import('../draw/emoji.ts')]).then(
     ([, e]) => void (emoji = e),
@@ -39,7 +38,7 @@ export function loadCompletions(): Promise<void> {
   ));
 }
 
-/** The rows for what was typed after the ":": the best icons first and the best emoji after them, half each when both have enough. */
+/** The rows for the letters after ":": the best icons, then the best emoji, half each when both have enough. */
 export function completions(query: string, icons: boolean): Completion[] {
   const e: Completion[] = emoji ? emoji.completeEmoji(query, MAX).map((c) => ({ kind: 'emoji', value: c, name: emoji!.emojiName(c) })) : [];
   if (!icons) return e;
@@ -50,7 +49,10 @@ export function completions(query: string, icons: boolean): Completion[] {
   return [...take, ...e.slice(0, MAX - take.length)];
 }
 
-/** What ":name:" typed in full becomes: the icon by that name (where icons are offered), else the emoji by that name or shortcode (`:tada:`, doc/shortcodes.ts), else null. */
+/**
+ * What a complete ":name:" becomes: the icon with that name, where icons are allowed, or the emoji with that name or
+ * shortcode (doc/shortcodes.ts), or null.
+ */
 export function completeNamed(name: string, icons: boolean): Completion | null {
   const n = name.toLowerCase();
   if (icons && iconNamed(n)) return { kind: 'icon', value: n, name: n };
@@ -65,7 +67,7 @@ export class ToComplete extends LitElement {
   declare items: Completion[];
   declare active: number;
   declare shown: boolean;
-  /** The listbox's id, and its rows' prefix. */
+  /** The listbox's id, and the prefix of its rows' ids. */
   readonly uid = `to-complete-${++ids}`;
   private rect: DOMRect | null = null;
 
@@ -85,12 +87,12 @@ export class ToComplete extends LitElement {
   get current(): Completion | undefined {
     return this.items[this.active];
   }
-  /** The id of the highlighted row, for the editor's aria-activedescendant. */
+  /** The highlighted row's id, for the editor's aria-activedescendant. */
   get activeId(): string {
     return `${this.uid}-${this.active}`;
   }
 
-  /** The rows for the words at `rect`; the highlight goes back to the first when the rows are new. */
+  /** Shows the rows for the words at `rect`. New rows put the highlight on the first. */
   async show(rect: DOMRect, items: Completion[]) {
     this.rect = rect;
     const same = items.length === this.items.length && items.every((c, i) => c.value === this.items[i].value);
@@ -109,7 +111,7 @@ export class ToComplete extends LitElement {
       document.addEventListener('pointerdown', this.onOutside, true);
     }
   }
-  /** The highlight one row on (1) or back (-1), round from the last to the first. */
+  /** Moves the highlight to the next (1) or previous (-1) row, wrapping around the ends. */
   move(by: 1 | -1) {
     const n = this.items.length;
     if (n) this.active = (this.active + by + n) % n;
@@ -129,14 +131,14 @@ export class ToComplete extends LitElement {
     this.hide();
     this.dispatchEvent(new CustomEvent('complete-cancel', { bubbles: true }));
   };
-  /** Under the words typed, or above them when there is no room below (a phone's keyboard), always inside the visual viewport. */
+  /** Places the list under the words, or above when there is no room, inside the visual viewport. */
   private place = () => {
     const p = this.pop;
     const r = this.rect;
     if (!p || !r || !this.shown) return;
     const box = room();
     const [top0, left0, w, h] = [box.top, box.left, box.right - box.left, box.bottom - box.top];
-    // On the screen, as the rest are.
+    // Keep the list inside the visual viewport.
     const { width: pw, height: ph } = p.getBoundingClientRect();
     let top = r.bottom + 4;
     if (top + ph > top0 + h && r.top - ph - 4 >= top0) top = r.top - ph - 4;
@@ -152,7 +154,7 @@ export class ToComplete extends LitElement {
     this.hide();
   }
   render() {
-    // The focus stays in the words: a row is pressed without taking it.
+    // A press on a row does not take the focus from the words.
     const keep = (e: Event) => e.preventDefault();
     const pick = (c: Completion) => this.dispatchEvent(new CustomEvent<Completion>('complete-pick', { detail: c, bubbles: true }));
     const rows = !this.shown

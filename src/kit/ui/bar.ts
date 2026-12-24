@@ -1,11 +1,9 @@
 /**
- * <to-bar>: the one bar an app has. A single row that scrolls sideways when it must; a fade at either edge
- * says there is more (data-fade-start, data-fade-end: set here, drawn by the stylesheet). It is a toolbar: Left and Right
- * walk its buttons, Home and End go to its ends. Its buttons are the registry's commands (kit/core/commands.ts) drawn by
- * cmdBar, which puts those with `more` under one More ▾, or one at a time by
- * cmdTool, cmdBtn and cmdMenu. The buttons in
- * it are made with tool() and btn(): real <button>s, named, 44px to the finger, aria-pressed when they
- * are a state; dateNav() is the group an app with dates has (back, what is on view, on, Today).
+ * <to-bar>: an app's toolbar. It is one row that scrolls sideways, with a fade at an edge that hides more
+ * (data-fade-start, data-fade-end). Left and Right move between its buttons, and Home and End go to its ends.
+ *
+ * cmdBar draws the registry's commands (kit/core/commands.ts), with those marked `more` under More. cmdTool, cmdBtn
+ * and cmdMenu draw one command, tool() and btn() a plain button, and dateNav() the back, forward and Today group.
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import { ChevronLeft, ChevronRight, Ellipsis } from 'lucide';
@@ -13,7 +11,7 @@ import { icon, type IconNode } from '../draw/icons.ts';
 import { t } from '../core/i18n.ts';
 import { ariaKeys, chords, drawnIn, inMore, keysText, labelOf, run, say, type Command } from '../core/commands.ts';
 
-/** Said by a bar as it is put in the page: the chrome makes a bar slid away inert (kit/ui/chrome.ts). */
+/** Fired by a bar when it is added to the page, so the chrome can make a hidden bar inert (kit/ui/chrome.ts). */
 export const BAR_HERE = 'to-bar-here';
 
 export class ToBar extends HTMLElement {
@@ -23,8 +21,7 @@ export class ToBar extends HTMLElement {
     this.setAttribute('role', 'toolbar');
     this.addEventListener('keydown', this.walk);
     this.addEventListener('scroll', this.fade, { passive: true });
-    // Resized, the fades are set in the frame the width changed, not the next: a page's column narrowed by a panel
-    // beside it never shows the bar's words cut hard for a frame before they fade (Paul, 2026-10-23: "quite flickery").
+    // Sets the fades in the frame the width changes. A frame later, the bar would show cut words before they fade.
     this.watch = new ResizeObserver(() => this.fade());
     this.watch.observe(this);
     new MutationObserver(() => this.fadeSoon()).observe(this, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled', 'class'] });
@@ -44,14 +41,11 @@ export class ToBar extends HTMLElement {
       this.fade();
     });
   }
-  /** The bar's buttons and menus, in order: what Left and Right walk (never one inside a menu that is open, nor one turned off). */
+  /** The enabled buttons and menus that Left and Right move between, in order. Buttons inside an open menu are left out. */
   private stops(): HTMLElement[] {
     return [...this.querySelectorAll<HTMLElement>('button')].filter((b) => !b.closest('[popover], dialog') && !(b as HTMLButtonElement).disabled && b.offsetParent !== null);
   }
-  /**
-   * The bar is a toolbar (docs/editing.md §7): Left and Right walk its buttons and menus, round the ends, Home and End
-   * to its ends; Tab goes on out of it. A key inside a menu that is open, a field or a box of words is theirs.
-   */
+  /** Left and Right wrap around the ends. A key pressed in an open menu, a field or a text box is left to it. */
   private walk = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const at = e.target as HTMLElement;
@@ -64,7 +58,7 @@ export class ToBar extends HTMLElement {
     e.preventDefault();
     stops[(to + stops.length) % stops.length].focus();
   };
-  /** What the edges say: scrolled past the start, more past the end; and under 360px, room for one pinned tool (Undo) alone. */
+  /** Marks which edges hide more. Under 360px there is room for only one pinned button, Undo. */
   fade = () => {
     const more = this.scrollWidth - this.clientWidth - this.scrollLeft;
     this.toggleAttribute('data-narrow', this.clientWidth < 360);
@@ -75,62 +69,60 @@ export class ToBar extends HTMLElement {
 customElements.define('to-bar', ToBar);
 
 export interface BtnOpts {
-  /** The button's name: shown by btn(), spoken (and a tooltip) by tool(). */
+  /** The button's name: btn() shows it, and tool() uses it as the tooltip and accessible name. */
   label: string;
   icon?: IconNode;
   does?: (e: Event) => void;
-  /** Given, the button is a state: aria-pressed. */
+  /** If set, the button is a toggle and has aria-pressed. */
   pressed?: boolean;
   disabled?: boolean;
   cls?: string;
-  /** The keys, for the tooltip: "Mod+B" is written as the device writes it. */
+  /** The keys to show in the tooltip. "Mod+B" is written as the device writes it. */
   keys?: string;
-  /** The button never takes the focus: an editor's selection stays where it is, and a phone's keyboard stays up. */
+  /** The button does not take the focus, so an editor keeps its selection and a phone keeps its keyboard. */
   keep?: boolean;
-  /** What more there is to say than the label's two words, as the tooltip ("Use the grid as the drawing's background"). */
+  /** A longer tooltip than the label ("Use the grid as the drawing's background"). */
   hint?: string;
-  /** Under a finger, kept at the bar's inline end outside its scroll (a command's `pinned`: Undo, Redo). */
+  /** On touch, keeps the button at the end of the bar, outside the part that scrolls (Undo, Redo). */
   pinned?: boolean;
-  /** The icon's size in px: 20, a bar's; 24, a header's (a host's plus and its menu button, as the site's are drawn). */
+  /** The icon's size in px: 20 in a bar, 24 in a header. */
   size?: number;
 }
 
-// Cancelled on mousedown, not pointerdown: a tap in WebKit whose pointerdown is cancelled fires no click at all, while
-// cancelling the compatibility mousedown (which is what would move the focus) still lets the click through.
+// This handles mousedown because WebKit fires no click for a tap whose pointerdown was cancelled. Cancelling the
+// compatibility mousedown keeps the focus and still lets the click through.
 const keepFocus = (e: Event) => e.preventDefault();
 
-// The keys are written in the tooltip where there is a keyboard to press them on (commands.ts chords), and are the button's aria-keyshortcuts always.
+// The tooltip shows the keys only where there is a keyboard (commands.ts chords). aria-keyshortcuts always has them.
 const tip = (o: BtnOpts) => (o.keys && chords() ? `${o.hint ?? o.label} (${keysText(o.keys)})` : (o.hint ?? o.label));
 const cls = (o: BtnOpts) => `${o.cls ?? ''}${o.pinned ? ' to-pin' : ''}`;
 
 /**
- * The keys written at a row's end (a menu's item, the drawer's, a command its search finds), where there is a keyboard
- * to press them on (commands.ts chords); hidden from a screen reader, which hears them from the control's
- * aria-keyshortcuts instead, so they are never part of its name.
+ * The keys at the end of a menu row, where there is a keyboard (commands.ts chords). They are hidden from a screen
+ * reader, which reads aria-keyshortcuts, so they are not part of the row's name.
  */
 export const keysKbd = (keys: string | undefined): TemplateResult | typeof nothing => (keys && chords() ? html`<kbd class="to-menu-keys" aria-hidden="true">${keysText(keys)}</kbd>` : nothing);
-/** The keys as the control's aria-keyshortcuts (none: no attribute). */
+/** The keys for aria-keyshortcuts, or no attribute. */
 export const keysAria = (keys: string | undefined): string | typeof nothing => (keys ? ariaKeys(keys) : nothing);
 
 /** The class of a command's button or menu item, such as `cmd-write-look`. */
 export const cmdClass = (id: string): string => `cmd-${id.replace(/\./g, '-')}`;
 
-/** A button with its words on it (two at most, so the bar never wraps them; `hint` says the rest), and an icon before them if it has one. */
+/** A button that shows its label, after an icon if it has one. Use two words at most, and `hint` for the rest. */
 export const btn = (o: BtnOpts): TemplateResult =>
   html`<button type="button" class="to-btn ${cls(o)}" ?disabled=${o.disabled} aria-pressed=${o.pressed === undefined ? nothing : String(o.pressed)} aria-keyshortcuts=${o.keys ? ariaKeys(o.keys) : nothing} title=${(o.keys && chords()) || o.hint ? tip(o) : nothing} @mousedown=${o.keep ? keepFocus : nothing} @click=${o.does}>${o.icon ? icon(o.icon, o.size) : nothing}<span>${o.label}</span></button>`;
 
-/** An icon button: its name is spoken and shown as a tooltip. */
+/** An icon button. Its label is the tooltip and the accessible name. */
 export const tool = (o: BtnOpts): TemplateResult =>
   html`<button type="button" class="to-btn to-tool ${cls(o)}" ?disabled=${o.disabled} aria-pressed=${o.pressed === undefined ? nothing : String(o.pressed)} aria-keyshortcuts=${o.keys ? ariaKeys(o.keys) : nothing} aria-label=${o.label} title=${tip(o)} @mousedown=${o.keep ? keepFocus : nothing} @click=${o.does}>${o.icon ? icon(o.icon, o.size) : nothing}</button>`;
 
 /**
- * A command of the registry (kit/core/commands.ts) as a bar's icon button, in its context: its words, icon and keys, its
- * pressed state, disabled where it is not to be done now (or where there is no context: nothing in hand), and nothing
- * at all where it is not in force (`when`). `over` changes what the bar needs changed (a class; `disabled` given, the
- * button stays in its place, off, where the command is not in force: a bar that keeps its buttons where they are).
+ * A command as an icon button. It is disabled when the command is, or without a context, and is not drawn when the
+ * command's `when` is false. `over` changes any option. If `over` has `disabled`, the button is drawn even when
+ * `when` is false, so a bar can keep its buttons in place.
  */
 export const cmdTool = <C>(cmd: Command<C>, c: C | null | undefined, over: Partial<BtnOpts> = {}): TemplateResult | typeof nothing => drawCmd(tool, cmd, c, over);
-/** The same as a button with its words on it (btn): a command whose words say more than an icon would (Connect, Preview). */
+/** A command as a button with its label, for one that an icon would not explain (Connect, Preview). */
 export const cmdBtn = <C>(cmd: Command<C>, c: C | null | undefined, over: Partial<BtnOpts> = {}): TemplateResult | typeof nothing => drawCmd(btn, cmd, c, over);
 function drawCmd<C>(draw: (o: BtnOpts) => TemplateResult, cmd: Command<C>, c: C | null | undefined, over: Partial<BtnOpts>): TemplateResult | typeof nothing {
   const has = c !== null && c !== undefined;
@@ -149,10 +141,7 @@ function drawCmd<C>(draw: (o: BtnOpts) => TemplateResult, cmd: Command<C>, c: C 
     cls: `${over.cls ?? ''} ${cmdClass(cmd.id)}`.trim(),
   });
 }
-/**
- * A command that is a menu (`menu`), as the bar's <to-menu>: its items the commands drawn in `menu:<name>` among `all`;
- * nothing at all where the command is not in force (`when`), as cmdTool and cmdBtn draw none.
- */
+/** A command with a `menu`, as a <to-menu>. Its items are the commands in `all` drawn in `menu:<name>`. Nothing is drawn when the command's `when` is false. */
 export const cmdMenu = <C>(
   cmd: Command<C>,
   c: C,
@@ -165,12 +154,11 @@ export const cmdMenu = <C>(
     : html`<to-menu class="${cls} ${cmdClass(cmd.id)}" ?icon-only=${!opts.words} ?caret=${!!opts.caret} ?keep=${!!opts.keep} .label=${labelOf(cmd, c)} .icon=${opts.icon ?? cmd.icon ?? null} .items=${drawnIn(all, `menu:${cmd.menu}`, c)}></to-menu>`;
 
 /**
- * An app's bar, without Undo and Redo. Each part is a list of commands and their context (null draws them disabled,
- * and leaves them out of More).
- * Commands without `more` are drawn in order. The rest go under More ▾, grouped by `heading`.
- * - `over` draws a command its own way, by id.
- * - `now` is the id of a command under More to show in the bar for now, such as the active tool.
- * More leaves the focus in the editor if any command under it acts on the selection (no `takesFocus`).
+ * An app's bar, without Undo and Redo. Each part is a list of commands and their context. A null context disables
+ * them and leaves them out of More. Commands with `more` go under More, grouped by `heading`.
+ * - `over` replaces how a command is drawn, by id.
+ * - `now` is the id of a command under More to show in the bar for now, such as the active tool. More leaves the
+ *   focus in the editor if any command under it acts on the selection (no `takesFocus`).
  */
 export function cmdBar(parts: readonly (readonly [cmds: readonly Command[], c: unknown])[], over: Record<string, () => unknown> = {}, now = ''): TemplateResult {
   const rest = parts.flatMap(([cmds, c]) =>
@@ -193,9 +181,9 @@ export function cmdBar(parts: readonly (readonly [cmds: readonly Command[], c: u
 }
 
 export interface DateNavOpts {
-  /** What is on view: "March 2027". */
+  /** The dates shown: "March 2027". */
   label: string;
-  /** The two arrows' names: "Previous month", "A week earlier". */
+  /** The arrows' names: "Previous month", "A week earlier". */
   prev: string;
   next: string;
   onPrev: () => void;
@@ -204,14 +192,11 @@ export interface DateNavOpts {
   onToday?: () => void;
 }
 
-/**
- * Where an app with dates is: back, what is on view, on, and Today. A group in the bar, the arrows icon
- * buttons with their names, Today words on a button.
- */
+/** The date controls of a bar: back, the dates shown, forward, and Today. */
 export const dateNav = (o: DateNavOpts): TemplateResult =>
   html`<span class="to-datenav" role="group" aria-label=${o.label}>${tool({ label: o.prev, icon: ChevronLeft, does: o.onPrev })}<span class="to-datenav-label" aria-live="polite">${o.label}</span>${tool({ label: o.next, icon: ChevronRight, does: o.onNext })}${o.onToday ? btn({ label: t('common-today'), cls: 'to-datenav-today', does: o.onToday }) : nothing}</span>`;
 
 const SENTENCES = new Intl.Segmenter(undefined, { granularity: 'sentence' });
-/** The hint under a bar. A sentence that does not fit is left out whole, never cut (kit.css `.to-hint-line`). */
+/** The hint under a bar. A sentence that does not fit is hidden whole (kit.css `.to-hint-line`). */
 export const hintLine = (text: string, cls: string): TemplateResult =>
   html`<p class="to-hint to-hint-line ${cls}" aria-live="polite">${[...SENTENCES.segment(text)].map((s) => html`<span>${s.segment}</span>`)}</p>`;
