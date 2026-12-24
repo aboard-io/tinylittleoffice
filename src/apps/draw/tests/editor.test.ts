@@ -1,9 +1,8 @@
-// The Draw editor in a real browser: a tool and a tap make a shape, the keys move and remove it, its words are typed
-// on it, the contextual bar under it recolours, resizes, copies, cuts, pastes and deletes, alt text is kept, pixel mode paints a grid that can become the background, undo takes it back, and at
-// phone width the bar is one row and nothing is wider than the screen.
+// The Draw editor in a real browser: tools, selection, the contextual bar, labels typed on shapes, the clipboard, the
+// keys, touch, attached lines, pixel mode and the phone layout.
 import { test, expect } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-// The page's styles first, as on the site, so the layers come in their order.
+// The app's styles load first, because they set the order of the cascade layers.
 import '../../../styles.css';
 import '../editor.ts';
 import type { ToDrawEditor } from '../editor.ts';
@@ -27,7 +26,10 @@ async function editor(value = ''): Promise<{ el: ToDrawEditor; last: () => strin
 }
 const button = (el: HTMLElement, label: string) => el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const canvas = (el: HTMLElement) => el.querySelector<SVGSVGElement>('svg.draw-canvas')!;
-/** A pointer put down and lifted at a point of the canvas, in canvas units (640 by 400): on whatever is drawn there, as a real pointer lands. */
+/**
+ * Presses and releases the pointer at a canvas point (in units of 640 by 400), on the topmost element there, as a real
+ * pointer would.
+ */
 async function tap(el: ToDrawEditor, x: number, y: number, to?: [number, number]) {
   const svg = canvas(el);
   const b = svg.getBoundingClientRect();
@@ -52,7 +54,7 @@ async function pick(el: ToDrawEditor, opener: HTMLElement | string, words: strin
 }
 const key = (el: HTMLElement, k: string, more: KeyboardEventInit = {}) => el.querySelector<HTMLElement>('.draw-wrap')!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...more }));
 
-test('a tool and a tap make a shape of the default size; a drag draws one; the keys nudge and delete; undo takes it back', async () => {
+test('a tool and a tap or a drag draws a shape, and keys nudge and delete it', async () => {
   const { el, last, changes } = await editor();
   expect(button(el, 'Select').getAttribute('aria-pressed')).toBe('true');
   await tapBar(el, 'draw.tool.r');
@@ -60,13 +62,13 @@ test('a tool and a tap make a shape of the default size; a drag draws one; the k
   expect(onInBar(el, 'draw.tool.r')).toBe(true);
   await tap(el, 100, 100);
   expect(last()).toBe('Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\nr | 13 | 13 | 12 | 6 | 0 |\n');
-  // The new shape is selected and the select tool is back; the handle is drawn.
+  // The new shape is selected, the Select tool is active, and the resize handle is drawn.
   expect(button(el, 'Select').getAttribute('aria-pressed')).toBe('true');
   expect(el.querySelector('svg.draw-canvas .handle')).not.toBeNull();
   key(el, 'ArrowRight');
   await el.updateComplete;
   expect(last()).toContain('\nr | 14 | 13 | 12 | 6 | 0 |\n');
-  // With nothing in hand, E then a drag: an ellipse the size of the drag.
+  // With nothing selected, E and a drag draws an ellipse of that size.
   key(el, 'Escape');
   key(el, 'e');
   await el.updateComplete;
@@ -85,13 +87,13 @@ test('a tool and a tap make a shape of the default size; a drag draws one; the k
   expect(last()).toContain('\ne | 38 | 25 | 12 | 10 | 0 |\n');
 });
 
-test('tapping a shape selects it; a drag moves it; Arrange keeps Delete, Bring to front and Send to back, and the joins follow', async () => {
+test('a tap selects a shape, a drag moves it, and Arrange restacks or deletes it', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 96, 80);
   expect(el.querySelector('svg.draw-canvas .handle')).not.toBeNull();
   await tap(el, 96, 80, [96 + 64, 80 + 32]);
   expect(last()).toContain('\no | 12 | 10 | 16 | 8 | 1b | Browser\n');
-  // The bar has no Colour or Style menus now (they are the contextual bar's); Arrange has no Label.
+  // The bar has no Color or Style menu, since the contextual bar has them. Arrange has no Label.
   expect(el.querySelector('.draw-colour, .draw-style')).toBeNull();
   const n = last()!;
   await pick(el, 'draw.arrange', 'Send to back');
@@ -105,14 +107,14 @@ const ctxOpen = (el: HTMLElement) => ctx(el).matches(':popover-open');
 const ctxButton = (el: HTMLElement, label: string) => ctx(el).querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const ctxLabels = (el: HTMLElement) => [...ctx(el).querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
 const words = (el: HTMLElement) => el.querySelector<HTMLElement>('.draw-words')!;
-/** The words editor's own box (<to-text>'s .tx): where the focus and the caret are. */
+/** The box inside <to-text> (.tx) that holds the focus and the caret. */
 const box = (el: HTMLElement) => el.querySelector<HTMLElement>('.draw-words .tx')!;
-/** Where a canvas point is on the screen. */
+/** Converts a canvas point to a point on the screen. */
 const screen = (el: HTMLElement, x: number, y: number) => {
   const b = canvas(el).getBoundingClientRect();
   return [b.left + (x / 640) * b.width, b.top + (y / 400) * b.height];
 };
-/** Words typed into the words editor as the browser sends them to <to-text>: a beforeinput a letter. */
+/** Types text as the browser sends it to <to-text>: one beforeinput per letter. */
 const typeIn = async (el: ToDrawEditor, text: string) => {
   for (const ch of text) {
     box(el).dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: ch, bubbles: true, cancelable: true, composed: true }));
@@ -120,7 +122,7 @@ const typeIn = async (el: ToDrawEditor, text: string) => {
     await tick();
   }
 };
-/** A key in the words: Enter and Shift+Enter as the browser sends them to <to-text> (beforeinput), the rest as keydown. */
+/** Presses a key in the label. Enter and Shift+Enter arrive as beforeinput, other keys as keydown. */
 const wordsKey = async (el: ToDrawEditor, k: string, more: KeyboardEventInit = {}) => {
   if (k === 'Enter') box(el).dispatchEvent(new InputEvent('beforeinput', { inputType: more.shiftKey ? 'insertLineBreak' : 'insertParagraph', bubbles: true, cancelable: true, composed: true }));
   else box(el).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...more }));
@@ -136,7 +138,7 @@ async function clip(el: ToDrawEditor, type: 'copy' | 'cut' | 'paste', data: Reco
   return dt;
 }
 
-test('a shape tapped has the contextual bar under it: the inks, the style, the sizes with the current one pressed; a swatch recolours, L resizes the words', async () => {
+test("a selected shape's bar sets its color, style and text size", async () => {
   const { el, last } = await editor(DRAWING);
   expect(ctxOpen(el)).toBe(false);
   await tap(el, 96, 80);
@@ -190,7 +192,7 @@ test('a shape tapped has the contextual bar under it: the inks, the style, the s
   ctxButton(el, 'Solid fill').click();
   await el.updateComplete;
   expect(last()).toContain('| 2g3 | Browser\n');
-  // A line has line styles; a drag hides the bar; a tap on nothing lets it go.
+  // A line has line styles. The bar is hidden during a drag, and a tap on empty canvas deselects.
   await tap(el, 400, 160);
   expect(ctxOpen(el)).toBe(false);
   await tap(el, 96, 80);
@@ -205,13 +207,13 @@ test('a shape tapped has the contextual bar under it: the inks, the style, the s
   await until(() => ctxOpen(el));
 });
 
-test("Delete after a real tap removes the shape (the canvas has the focus); the bar's Delete does the same; undo brings them back", async () => {
+test('Delete, by the key or the bar, removes a tapped shape', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 96, 80);
   expect(document.activeElement).toBe(el.querySelector('.draw-wrap'));
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
   await el.updateComplete;
-  // The shape and its join go; the bar goes with the selection.
+  // The shape and its join are removed, and the bar closes.
   expect(last()).toBe('Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\no | 32 | 6 | 16 | 8 | 1b | Server\n');
   await until(() => !ctxOpen(el));
   await tap(el, 320, 80);
@@ -223,14 +225,14 @@ test("Delete after a real tap removes the shape (the canvas has the focus); the 
   el.dispatchEvent(new CustomEvent('docundo', { cancelable: true }));
   await el.updateComplete;
   expect(last()).toBe(DRAWING);
-  // Backspace too.
+  // Backspace does the same.
   await tap(el, 320, 80);
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true }));
   await el.updateComplete;
   expect(last()).not.toContain('Server');
 });
 
-test('copy gives the shape as a drawing in TLO and our HTML; paste adds it a step down and right, chosen; cut removes; words paste as a text', async () => {
+test('shapes copy as TLO and HTML, and pasted text becomes a text shape', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 96, 80);
   const dt = await clip(el, 'copy');
@@ -241,26 +243,26 @@ test('copy gives the shape as a drawing in TLO and our HTML; paste adds it a ste
   expect(last()).toBe(undefined);
   await clip(el, 'paste', { 'text/plain': text, 'text/html': dt.getData('text/html') });
   expect(last()).toBe(DRAWING + 'o | 5 | 7 | 16 | 8 | 1b | Browser\n');
-  // The pasted shape is the one in hand: an arrow nudges it.
+  // The pasted shape is selected, so an arrow nudges it.
   key(el, 'ArrowRight');
   await el.updateComplete;
   expect(last()!.split('\n').at(-2)).toBe('o | 6 | 7 | 16 | 8 | 1b | Browser');
-  // Cut: Server goes, with the join to it.
+  // Cut removes Server and the join to it.
   await tap(el, 320, 80);
   const cut = await clip(el, 'cut');
   expect(cut.getData('text/plain')).toContain('\no | 32 | 6 | 16 | 8 | 1b | Server\n');
   expect(last()).not.toContain('Server');
   expect(last()).not.toContain('asks');
-  // Pasted again: back, a step along.
+  // Paste brings it back, one step along.
   await clip(el, 'paste', { 'text/plain': cut.getData('text/plain') });
   expect(last()!.split('\n').at(-2)).toBe('o | 33 | 7 | 16 | 8 | 1b | Server');
-  // A line of words from elsewhere: a text in the middle with those words.
+  // A line of text from elsewhere becomes a text shape in the middle.
   await clip(el, 'paste', { 'text/plain': 'Hello there' });
   expect(last()!.split('\n').at(-2)).toMatch(/^t \| \d+ \| \d+ \| 12 \| 3 \| 0 \| Hello there$/);
   expect(words(el).hidden).toBe(true);
 });
 
-test('the bar copies and pastes: the system clipboard where the page may, else what was copied here', async () => {
+test('the bar copies and pastes, with or without the system clipboard', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 320, 80);
   await until(() => ctxOpen(el));
@@ -273,7 +275,7 @@ test('the bar copies and pastes: the system clipboard where the page may, else w
   expect(last()).toBe(DRAWING);
 });
 
-test('a double tap puts the words on the shape: typed live into the model, Enter commits, Escape restores, Shift+Enter is " | "; the bar under them holds sizes and inks', async () => {
+test("a double tap edits a shape's label in place, as one undo step", async () => {
   const { el, last, changes } = await editor(DRAWING);
   await tap(el, 96, 80);
   canvas(el).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -285,7 +287,7 @@ test('a double tap puts the words on the shape: typed live into the model, Enter
   expect(getSelection()!.toString()).toBe('Browser');
   expect(w.tagName).toBe('TO-TEXT');
   expect(el.querySelector('.draw-label-pop, input.draw-label')).toBeNull();
-  // Over the shape: centred on it, the shape's size of words on the screen, at the normal size (a rem BASE × 16px).
+  // The editor is centered on the shape, with the shape's text size at normal zoom (a rem is BASE × 16px).
   expect(remScale()).toBe(BASE);
   const r = w.getBoundingClientRect();
   const [cx, cy] = screen(el, 96, 80);
@@ -293,18 +295,18 @@ test('a double tap puts the words on the shape: typed live into the model, Enter
   expect(Math.abs(r.top + r.height / 2 - cy)).toBeLessThan(3);
   const k = canvas(el).getBoundingClientRect().width / 640;
   expect(r.height).toBeCloseTo(14 * k * 1.25, 0);
-  // The canvas draws the shape without its words, so nothing doubles.
+  // The canvas draws the shape without its label, so the text does not appear twice.
   expect(canvas(el).querySelector('[data-idx="0"] text')).toBeNull();
   expect(canvas(el).querySelector('[data-idx="1"] text')).not.toBeNull();
-  // The bar comes up under the words with sizes and inks only.
+  // The bar under it has only sizes and colors.
   await until(() => ctxOpen(el));
   await tick();
   expect(ctxLabels(el)).toEqual(['Small text', 'Medium text', 'Large text', 'Extra large text', 'Black', 'Red', 'Orange', 'Green', 'Blue', 'Purple']);
   expect(ctx(el).getBoundingClientRect().top).toBeGreaterThanOrEqual(r.bottom);
-  // Typing writes the label at once.
+  // Typing updates the document at once.
   await typeIn(el, 'Client');
   expect(last()).toContain('| 1b | Client\n');
-  // A size from the bar keeps the words open.
+  // Choosing a size keeps the label open.
   ctxButton(el, 'Large text').click();
   await el.updateComplete;
   expect(last()).toContain('| 1b3 | Client\n');
@@ -313,7 +315,7 @@ test('a double tap puts the words on the shape: typed live into the model, Enter
   expect(w.hidden).toBe(true);
   expect(document.activeElement).toBe(el.querySelector('.draw-wrap'));
   expect(canvas(el).querySelector('[data-idx="0"] text')!.textContent).toBe('Client');
-  // Enter on the shape opens them again; Escape puts back what was there, in one step.
+  // Enter on the shape opens the label again. Escape restores the old label in one step.
   const n = changes.length;
   key(el, 'Enter');
   await el.updateComplete;
@@ -324,9 +326,9 @@ test('a double tap puts the words on the shape: typed live into the model, Enter
   expect(last()).toContain('| 1b3 | Client\n');
   expect(w.hidden).toBe(true);
   expect(document.activeElement).toBe(el.querySelector('.draw-wrap'));
-  // A change a letter, and the one that puts the words back: all one undo step.
+  // Each letter was a change, and so was the restore. All of them are one undo step.
   expect(changes.length).toBe(n + 'Oops'.length + 1);
-  // Shift+Enter: a new line, written as " | ".
+  // Shift+Enter adds a line, written " | ".
   key(el, 'Enter');
   await el.updateComplete;
   await typeIn(el, 'Name');
@@ -340,7 +342,7 @@ test('a double tap puts the words on the shape: typed live into the model, Enter
   expect(canvas(el).querySelectorAll('[data-idx="0"] text')).toHaveLength(2);
 });
 
-test('an icon before the words stays out of the overlay and is put back', async () => {
+test('an icon at the start of a label is kept and not shown while editing', async () => {
   const { el, last } = await editor('Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\nr | 4 | 6 | 16 | 8 | 0 | :rocket Launch\n');
   await tap(el, 96, 80);
   key(el, 'Enter');
@@ -351,7 +353,7 @@ test('an icon before the words stays out of the overlay and is put back', async 
   expect(last()).toContain('| :rocket Go\n');
 });
 
-test('a new text shape starts with its words open and selected; typing replaces them and the box grows; left empty, it goes', async () => {
+test('a new text shape opens for typing, grows, and is removed if left empty', async () => {
   const { el, last } = await editor();
   await tapBar(el, 'draw.tool.t');
   await el.updateComplete;
@@ -370,7 +372,7 @@ test('a new text shape starts with its words open and selected; typing replaces 
   await typeIn(el, 'Two');
   expect(+last()!.split('\n').at(-2)!.split(' | ')[4]).toBeGreaterThan(3);
   await wordsKey(el, 'Enter');
-  // Another, emptied: taken out when done.
+  // A second one is emptied, and removed on commit.
   await tapBar(el, 'draw.tool.t');
   await el.updateComplete;
   await tap(el, 100, 300);
@@ -394,7 +396,7 @@ test('pixel mode has no contextual bar', async () => {
   expect(ctxOpen(el)).toBe(false);
 });
 
-test('Insert places a shape in the middle; the alt dialog asks until written and saves on Done', async () => {
+test('Insert adds a shape in the middle, and the alt text dialog saves on Done', async () => {
   const { el, last, changes } = await editor(DRAWING);
   await pick(el, el.querySelector<HTMLButtonElement>('to-insert button')!, 'Cylinder');
   expect(last()).toContain('\nc | 40 | 28 | 12 | 6 | 0 |\n');
@@ -414,7 +416,7 @@ test('Insert places a shape in the middle; the alt dialog asks until written and
   await until(() => inBar(el, 'draw.alt')!.textContent!.trim() === 'Alt text: A browser asks a server for a page.');
 });
 
-test('pixel mode: the menu sets the grid, taps paint squares, fill floods, Use as background writes the tile and goes back to shapes', async () => {
+test('pixel mode paints, fills, and can become the background', async () => {
   const { el, last } = await editor();
   await pick(el, 'draw.mode', '8×8');
   expect(last()).toBe('---\ngrid: 8\n---\n');
@@ -436,7 +438,7 @@ test('pixel mode: the menu sets the grid, taps paint squares, fill floods, Use a
   grid.dispatchEvent(new PointerEvent('pointerup', { ...at(1, 0), buttons: 0 }));
   await el.updateComplete;
   expect(last()).toBe('---\ngrid: 8\n---\ncc\n');
-  // The keyboard: arrows move the cursor, Enter paints.
+  // By the keyboard: arrows move the cursor and Enter paints.
   key(el, 'ArrowDown');
   key(el, 'Enter');
   await el.updateComplete;
@@ -466,13 +468,13 @@ test('pixel mode: the menu sets the grid, taps paint squares, fill floods, Use a
   const doc = last()!;
   expect(doc.startsWith('---\ntile: 8:ccgggggg/cggggggg/gggggggg/gggggggg/gggggggg/gggggggg/gggggggg/gggggggg\n---\n')).toBe(true);
   expect(doc).not.toContain('grid:');
-  // Back in shapes mode, the tile is drawn behind the canvas, and the mode menu can take it away.
+  // In shapes mode the tile is drawn behind the canvas, and the mode menu can remove it.
   expect(el.querySelector('svg.draw-canvas pattern#draw-tile')).not.toBeNull();
   await pick(el, 'draw.mode', 'Remove background');
   expect(last()).not.toContain('tile:');
 });
 
-test("a mode chosen from the bar's menu draws another bar and surface: the focus goes to the new surface, never to the body (on a phone the bar would go with it)", async () => {
+test('changing the mode moves the focus to the new surface', async () => {
   const { el } = await editor();
   const surface = () => el.querySelector<HTMLElement>('.draw-wrap')!;
   await pick(el, 'draw.mode', '8×8');
@@ -482,7 +484,7 @@ test("a mode chosen from the bar's menu draws another bar and surface: the focus
   await pick(el, 'draw.mode', 'Shapes');
   await until(() => document.activeElement !== document.body);
   expect(document.activeElement).toBe(surface());
-  // Use as background goes back to shapes the same way.
+  // So does Use as background, which returns to shapes mode.
   await pick(el, 'draw.mode', '8×8');
   button(el, 'Red').click();
   key(el, 'Enter');
@@ -494,7 +496,7 @@ test("a mode chosen from the bar's menu draws another bar and surface: the focus
   expect(el.querySelector('svg.draw-canvas')).not.toBeNull();
 });
 
-test('at phone width: the bar is one row of 44px buttons, the words typed on a shape are 16px, nothing is wider than the screen', async () => {
+test('at phone width the bar is one row and label text is at least 16px', async () => {
   await page.viewport(390, 844);
   try {
     const { el } = await editor(DRAWING);
@@ -506,7 +508,7 @@ test('at phone width: the bar is one row of 44px buttons, the words typed on a s
     await tap(el, 96, 80);
     expect(Math.round(bar.getBoundingClientRect().height / remScale())).toBeLessThanOrEqual(56);
     expect(document.scrollingElement!.scrollTop).toBe(0);
-    // The words typed on the shape are set at 16px or more (and scaled), so Safari does not zoom; the bar is inside the screen.
+    // The label editor is at 16px or more and scaled, so that Safari does not zoom. The bar is inside the screen.
     key(el, 'Enter');
     await el.updateComplete;
     expect(parseFloat(getComputedStyle(el.querySelector('.draw-words')!).fontSize)).toBeGreaterThanOrEqual(16);
@@ -525,9 +527,9 @@ test('at phone width: the bar is one row of 44px buttons, the words typed on a s
   }
 });
 
-/* ---------- after the editing audit: one test per path (docs/editing.md) ---------- */
+/* ---------- the editing keys all editors share ---------- */
 
-/** A pointer event at a canvas point, on whatever is drawn there. */
+/** Sends a pointer event at a canvas point, on the topmost element there. */
 function ptr(el: ToDrawEditor, type: string, x: number, y: number, more: PointerEventInit = {}) {
   const svg = canvas(el);
   const [clientX, clientY] = screen(el, x, y);
@@ -535,7 +537,7 @@ function ptr(el: ToDrawEditor, type: string, x: number, y: number, more: Pointer
   const on = type === 'pointerdown' && under && svg.contains(under) ? under : svg;
   on.dispatchEvent(new PointerEvent(type, { clientX, clientY, button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerId: 1, bubbles: true, cancelable: true, isPrimary: true, ...more }));
 }
-/** A key on the canvas, cancelable, saying whether it was taken. */
+/** Presses a cancelable key on the canvas and returns whether it was handled. */
 const press = async (el: ToDrawEditor, k: string, more: KeyboardEventInit = {}, on: Element = el.querySelector('.draw-wrap')!) => {
   const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...more });
   on.dispatchEvent(e);
@@ -551,7 +553,7 @@ const rows = (text: string | undefined) => (text ?? '').split('\n').filter((l) =
 const handles = (el: HTMLElement) => el.querySelectorAll('svg.draw-canvas rect.handle:not(.handle-hit)').length;
 const outlines = (el: HTMLElement) => el.querySelectorAll('svg.draw-canvas rect[stroke-dasharray="4 3"]').length;
 
-test('§1 Undo/Redo: the last two tools of both bars, off with nothing to undo, never taking the focus; they undo and redo', async () => {
+test('Undo and Redo end both bars, disabled at first, and keep the focus', async () => {
   const { el, last } = await editor(DRAWING);
   const tools = () => [...el.querySelectorAll<HTMLButtonElement>('to-bar > button')].slice(-2);
   expect(tools().map((b) => b.getAttribute('aria-label'))).toEqual(['Undo', 'Redo']);
@@ -573,7 +575,7 @@ test('§1 Undo/Redo: the last two tools of both bars, off with nothing to undo, 
   expect(tools().map((b) => b.getAttribute('aria-label'))).toEqual(['Undo', 'Redo']);
 });
 
-test('§1 undo chooses again what the change touched: a delete undone brings the shape back in hand, with its bar, the canvas focused', async () => {
+test('undo selects the shapes it changed and focuses the canvas', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 320, 80);
   await press(el, 'Delete');
@@ -585,7 +587,7 @@ test('§1 undo chooses again what the change touched: a delete undone brings the
   expect(handles(el)).toBe(1);
   await until(() => ctxOpen(el));
   expect(document.activeElement).toBe(el.querySelector('.draw-wrap'));
-  // Redo takes it out again and nothing is in hand; undo of a nudge keeps the nudged shape chosen.
+  // Redo deletes it again with no selection. Undoing a nudge keeps the shape selected.
   await undo(el, 'docredo');
   expect(handles(el)).toBe(0);
   await undo(el);
@@ -595,7 +597,7 @@ test('§1 undo chooses again what the change touched: a delete undone brings the
   await undo(el);
   expect(handles(el)).toBe(1);
   expect(last()).toBe(DRAWING);
-  // Undo while the words are typed lets them go and gives the focus back to the canvas, not the body.
+  // Undo while a label is open closes it and focuses the canvas.
   await tap(el, 96, 80);
   await press(el, 'Enter');
   await typeIn(el, 'Hello');
@@ -605,7 +607,7 @@ test('§1 undo chooses again what the change touched: a delete undone brings the
   expect(last()).toContain('| Browser\n');
 });
 
-test('§1 paste with nothing in hand: Insert ▾ has Paste, which pastes what was copied here', async () => {
+test('Insert has Paste, for when no shape is selected', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 320, 80);
   await until(() => ctxOpen(el));
@@ -618,7 +620,7 @@ test('§1 paste with nothing in hand: Insert ▾ has Paste, which pastes what wa
   expect(handles(el)).toBe(1);
 });
 
-test("§1 Mod+A chooses every shape (never the page's text); Delete then takes them all, and undo brings them back all chosen", async () => {
+test('Mod+A selects all shapes, Delete removes them, and undo reselects them', async () => {
   const { el, last } = await editor(DRAWING);
   expect(await press(el, 'a', { ctrlKey: true })).toBe(true);
   expect(outlines(el)).toBe(2);
@@ -631,7 +633,7 @@ test("§1 Mod+A chooses every shape (never the page's text); Delete then takes t
   expect(outlines(el)).toBe(2);
 });
 
-test('§5 Escape: one step per press, the chosen shape first, then the tool back to Select; a join being drawn is dropped', async () => {
+test('Escape deselects the shape, then returns to the Select tool', async () => {
   const { el } = await editor(DRAWING);
   await tap(el, 96, 80);
   await tapBar(el, 'draw.tool.r');
@@ -654,7 +656,7 @@ test('§5 Escape: one step per press, the chosen shape first, then the tool back
   expect(onInBar(el, 'draw.tool.k')).toBe(true);
 });
 
-test("§1 the canvas's keys never act from a bar button: Enter presses the button, a letter is no tool, Delete removes nothing; in pixel mode Space and Enter press the bar's buttons, and the arrows walk the bar", async () => {
+test("the canvas's keys do nothing while a bar button has the focus", async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 96, 80);
   const brush = inBar(el, 'draw.tool.f')!;
@@ -671,13 +673,13 @@ test("§1 the canvas's keys never act from a bar button: Enter presses the butto
   pencil.focus();
   expect(await press(el, ' ', {}, pencil)).toBe(false);
   expect(await press(el, 'Enter', {}, pencil)).toBe(false);
-  // The arrows are the bar's own (a toolbar): the next button, never a square.
+  // In the bar, arrows go to the next button.
   expect(await press(el, 'ArrowRight', {}, pencil)).toBe(true);
   expect(document.activeElement).toBe(button(el, 'Fill'));
   expect(last()).toBe(n);
 });
 
-test('§1 Enter in the alt dialog is Done', async () => {
+test('Enter in the alt text dialog is Done', async () => {
   const { el, last } = await editor(DRAWING);
   await tapBar(el, 'draw.alt');
   await until(() => !!el.querySelector('dialog[open]'));
@@ -692,7 +694,7 @@ test('§1 Enter in the alt dialog is Done', async () => {
   expect(last()!.startsWith('---\nalt: Two boxes\n---\n')).toBe(true);
 });
 
-test('§5 arrows nudge by a grid step and never off the canvas, Shift+Arrows by five, Mod+Arrows resize; Alt+Up/Down move a place in the stack; Alt+Left/Right are not taken', async () => {
+test('arrows nudge, Mod+arrows resize, and Alt+Up and Down restack', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 96, 80);
   await press(el, 'ArrowRight', { shiftKey: true });
@@ -704,7 +706,7 @@ test('§5 arrows nudge by a grid step and never off the canvas, Shift+Arrows by 
   expect(rows(last())[0]).toBe('o | 9 | 0 | 17 | 9 | 1b | Browser');
   for (let i = 0; i < 30; i++) await press(el, 'ArrowLeft', { ctrlKey: true });
   expect(rows(last())[0]).toBe('o | 9 | 0 | 1 | 9 | 1b | Browser');
-  // A run of resizes is one undo step, and the shape stays chosen.
+  // A run of resizes is one undo step, and the shape stays selected.
   await undo(el);
   expect(rows(last())[0]).toBe('o | 9 | 0 | 16 | 8 | 1b | Browser');
   expect(await press(el, 'ArrowUp', { altKey: true })).toBe(true);
@@ -715,7 +717,7 @@ test('§5 arrows nudge by a grid step and never off the canvas, Shift+Arrows by 
   expect(rows(last()).map((r) => r.split(' | ').at(-1))).toEqual(['Browser', 'Server', 'asks']);
 });
 
-test("§1 Mod+D on the canvas is never the browser's, with or without a shape in hand; with one it duplicates", async () => {
+test('Mod+D duplicates the selected shape and is always kept from the browser', async () => {
   const { el, last } = await editor(DRAWING);
   expect(await press(el, 'd', { ctrlKey: true })).toBe(true);
   expect(last()).toBeUndefined();
@@ -724,7 +726,7 @@ test("§1 Mod+D on the canvas is never the browser's, with or without a shape in
   expect(rows(last()).at(-1)).toBe('o | 6 | 8 | 16 | 8 | 1b | Browser');
 });
 
-test('§2 IME: a composition writes nothing until it ends, then once', async () => {
+test('an IME composition is written once, when it ends', async () => {
   const { el, last, changes } = await editor(DRAWING);
   await tap(el, 96, 80);
   await press(el, 'Enter');
@@ -732,7 +734,7 @@ test('§2 IME: a composition writes nothing until it ends, then once', async () 
   const p = box(el).querySelector('p')!;
   const n = changes.length;
   p.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-  // What the browser does during a composition, which is let through: the words change under the editor.
+  // The browser changes the text itself during a composition.
   p.textContent = 'にほ';
   p.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertCompositionText', data: 'にほ', bubbles: true, cancelable: true }));
   await el.updateComplete;
@@ -745,7 +747,7 @@ test('§2 IME: a composition writes nothing until it ends, then once', async () 
   expect(rows(last())[0]).toBe('o | 4 | 6 | 16 | 8 | 1b | 日本');
 });
 
-test('§5 Shift+tap adds a shape to those in hand (and takes it away again); a drag moves them together as one step; Delete takes them all', async () => {
+test('Shift and tap selects several shapes, which move and delete together', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 96, 80);
   ptr(el, 'pointerdown', 320, 80, { shiftKey: true });
@@ -755,13 +757,13 @@ test('§5 Shift+tap adds a shape to those in hand (and takes it away again); a d
   expect(handles(el)).toBe(0);
   await until(() => ctxOpen(el));
   expect(ctxLabels(el)).toContain('Join two shapes');
-  // A drag on one of them moves both.
+  // Dragging one of them moves both.
   await tap(el, 96, 80, [96 + 16, 80 + 8]);
   expect(rows(last()).slice(0, 2)).toEqual(['o | 6 | 7 | 16 | 8 | 1b | Browser', 'o | 34 | 7 | 16 | 8 | 1b | Server']);
   await undo(el);
   expect(last()).toBe(DRAWING);
   expect(outlines(el)).toBe(2);
-  // Shift+tap on one in hand lets it go.
+  // Shift and tap on a selected shape deselects it.
   ptr(el, 'pointerdown', 320, 80, { shiftKey: true });
   ptr(el, 'pointerup', 320, 80, { shiftKey: true });
   await el.updateComplete;
@@ -773,7 +775,7 @@ test('§5 Shift+tap adds a shape to those in hand (and takes it away again); a d
   expect(last()).toBe('');
 });
 
-test('§5 the resize handle has a 44px hit area under a finger', async () => {
+test('the resize handle has a 44px touch area', async () => {
   const real = window.matchMedia;
   window.matchMedia = ((q: string) => (q.includes('coarse') ? { matches: true } : real.call(window, q))) as typeof window.matchMedia;
   try {
@@ -790,7 +792,7 @@ test('§5 the resize handle has a 44px hit area under a finger', async () => {
   }
 });
 
-test('§5 Shift while drawing a box makes it a square', async () => {
+test('Shift while drawing a box makes it square', async () => {
   const { el, last } = await editor();
   await press(el, 'r');
   ptr(el, 'pointerdown', 100, 100);
@@ -800,7 +802,7 @@ test('§5 Shift while drawing a box makes it a square', async () => {
   expect(rows(last())[0]).toBe('r | 13 | 13 | 20 | 20 | 0 |');
 });
 
-test('§5 a double tap by a finger on the shape in hand edits its words, with no dblclick', async () => {
+test('a double tap by a finger edits a label without a dblclick event', async () => {
   const { el } = await editor(DRAWING);
   for (let i = 0; i < 2; i++) {
     ptr(el, 'pointerdown', 96, 80, { pointerType: 'touch' });
@@ -811,7 +813,7 @@ test('§5 a double tap by a finger on the shape in hand edits its words, with no
   expect(document.activeElement).toBe(box(el));
 });
 
-test('§5 a pinch zooms the canvas, and lets go of the drag the first finger began', async () => {
+test("a pinch zooms the canvas and cancels the first finger's drag", async () => {
   const { el, last } = await editor(DRAWING);
   const stage = el.querySelector<HTMLElement>('.draw-stage')!;
   ptr(el, 'pointerdown', 300, 200, { pointerType: 'touch', pointerId: 1 });
@@ -824,7 +826,7 @@ test('§5 a pinch zooms the canvas, and lets go of the drag the first finger beg
   expect(last()).toBeUndefined();
 });
 
-test('§5 each pixel stroke is its own undo step, however soon the next one comes', async () => {
+test('each pixel stroke is its own undo step, even in quick succession', async () => {
   const { el, last } = await editor('---\ngrid: 8\n---\n');
   const grid = el.querySelector<SVGSVGElement>('svg.draw-pixels')!;
   const b = grid.getBoundingClientRect();
@@ -848,7 +850,7 @@ test('§5 each pixel stroke is its own undo step, however soon the next one come
   expect(last()).toBe('---\ngrid: 8\n---\naa\n');
 });
 
-test('§5 a join from the keys: with the Join tool the arrows go from shape to shape and Enter takes each end; K joins two shapes in hand', async () => {
+test('shapes can be joined with the keyboard', async () => {
   const two = 'Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\no | 4 | 6 | 16 | 8 | 1b | Browser\no | 32 | 6 | 16 | 8 | 1b | Server\n';
   const { el, last } = await editor(two);
   await press(el, 'k');
@@ -869,7 +871,7 @@ test('§5 a join from the keys: with the Join tool the arrows go from shape to s
   expect(rows(last()).at(-1)).toBe('k | 1 | 0 | 0 | 0 | 0 |');
 });
 
-test('§7 the empty canvas keeps a finger for the marquee while the drawing fits, and lets it pan once zoomed in; a shape, a handle, a tool in hand keep it', async () => {
+test('touch-action allows panning only when the canvas is zoomed in and empty there', async () => {
   const { el } = await editor(DRAWING);
   expect(getComputedStyle(canvas(el)).touchAction).toBe('none');
   await tapBar(el, 'draw.zoomin');
@@ -880,7 +882,7 @@ test('§7 the empty canvas keeps a finger for the marquee while the drawing fits
   expect(getComputedStyle(canvas(el)).touchAction).toBe('none');
 });
 
-test('§1 paste reads our HTML when there is no text', async () => {
+test('paste reads our HTML when there is no plain text', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 96, 80);
   const dt = await clip(el, 'copy');
@@ -888,14 +890,14 @@ test('§1 paste reads our HTML when there is no text', async () => {
   expect(rows(last()).at(-1)).toBe('o | 5 | 7 | 16 | 8 | 1b | Browser');
 });
 
-test('turning: the round handle above a shape turns it about its centre (Shift holds 15° steps); [ and ] and the bar turn by 15°; one undo a drag', async () => {
+test('a round handle, the [ and ] keys and the bar rotate a shape', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 96, 80);
-  // Browser is 32..160 by 48..112: its round handle sits above the middle of its top.
+  // Browser is 32..160 by 48..112, and its round handle is above the middle of its top edge.
   const rotor = canvas(el).querySelector('.rotor circle:not(.rotor-hit)')!;
   expect(+rotor.getAttribute('cx')!).toBe(96);
   expect(+rotor.getAttribute('cy')!).toBe(26);
-  // Dragged round to the right of the centre: a quarter turn.
+  // Dragged to the right of the center: a quarter turn.
   ptr(el, 'pointerdown', 96, 26);
   ptr(el, 'pointermove', 200, 82, { shiftKey: true });
   ptr(el, 'pointerup', 200, 82, { shiftKey: true });
@@ -915,30 +917,30 @@ test('turning: the round handle above a shape turns it about its centre (Shift h
   ctxButton(el, 'Rotate right').click();
   await el.updateComplete;
   expect(rows(last())[0]).toBe('o | 4 | 6 | 16 | 8 | 1b | Browser | 90');
-  // The presses and the bar were one step; then the drag.
+  // The key presses and the bar were one undo step, and the drag another.
   await undo(el);
   expect(rows(last())[0]).toBe('o | 4 | 6 | 16 | 8 | 1b | Browser | 90');
   await undo(el);
   expect(last()).toBe(DRAWING);
-  // A join is never turned: [ does nothing to it.
+  // A join cannot be turned, so [ does nothing.
   await tap(el, 208, 80);
   expect(await press(el, ']')).toBe(false);
 });
 
-test("one Mod+V is one paste: whether the browser's paste event comes before the editor does it by hand, or after", async () => {
+test('Mod+V pastes once, whichever of the key or the paste event comes first', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 320, 80);
-  // Copied by the keys: the browser's copy event carries it.
+  // The copy goes through the browser's copy event.
   await press(el, 'c', { ctrlKey: true });
   const copied = await clip(el, 'copy');
   const text = copied.getData('text/plain');
   expect(text).toContain('Server');
-  // The event first: one shape more, and the hand never does it again.
+  // The paste event comes first: one shape is added, and the key handler adds no other.
   await press(el, 'v', { ctrlKey: true });
   await clip(el, 'paste', { 'text/plain': text });
   await tick(300);
   expect(rows(last())).toHaveLength(4);
-  // The event late (Safari's comes after the hand has done it): still one shape more.
+  // The paste event comes late, as in Safari: still one shape is added.
   await navigator.clipboard?.writeText(text).catch(() => undefined);
   await press(el, 'v', { ctrlKey: true });
   await tick(300);
@@ -948,10 +950,10 @@ test("one Mod+V is one paste: whether the browser's paste event comes before the
   expect(n).toBe(5);
 });
 
-test('the marquee: a drag on empty canvas with Select in hand chooses the shapes inside its box; the bar acts on them all; Shift adds; a tap lets go', async () => {
+test('a drag on empty canvas selects the shapes inside its box', async () => {
   const three = DRAWING.replace('k | 0 | 1 | 0 | 0 | 0 | asks\n', 'r | 4 | 30 | 8 | 4 | 0 | Far\n');
   const { el, last } = await editor(three);
-  // From the top left to past Server, above Far: Browser and Server, not Far.
+  // From the top left to past Server and above Far: Browser and Server are selected, Far is not.
   ptr(el, 'pointerdown', 8, 8);
   ptr(el, 'pointermove', 200, 100);
   await el.updateComplete;
@@ -963,30 +965,30 @@ test('the marquee: a drag on empty canvas with Select in hand chooses the shapes
   expect(outlines(el)).toBe(2);
   expect(el.sel).toBe(1);
   await until(() => ctxOpen(el));
-  // A colour and a fill from the bar: both change, in one step.
+  // A color and a fill from the bar change both shapes, in one step.
   ctxButton(el, 'Red').click();
   await el.updateComplete;
   expect(rows(last())).toEqual(['o | 4 | 6 | 16 | 8 | 1r | Browser', 'o | 32 | 6 | 16 | 8 | 1r | Server', 'r | 4 | 30 | 8 | 4 | 0 | Far']);
   ctxButton(el, 'Solid fill').click();
   await el.updateComplete;
   expect(rows(last()).slice(0, 2)).toEqual(['o | 4 | 6 | 16 | 8 | 2r | Browser', 'o | 32 | 6 | 16 | 8 | 2r | Server']);
-  // Shift and another box adds Far.
+  // Shift and a second box adds Far.
   ptr(el, 'pointerdown', 16, 230, { shiftKey: true });
   ptr(el, 'pointermove', 120, 280, { shiftKey: true });
   ptr(el, 'pointerup', 120, 280, { shiftKey: true });
   await el.updateComplete;
   expect(outlines(el)).toBe(3);
-  // A tap on nothing lets them all go.
+  // A tap on empty canvas deselects all.
   await tap(el, 600, 380);
   expect(outlines(el)).toBe(0);
 });
 
-test('a label is rich: words chosen and Bold from the bubble write **…** and the canvas draws a bold tspan; the bubble has the marks alone', async () => {
+test('Bold in a label writes ** marks and draws a bold tspan', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 96, 80);
   await press(el, 'Enter');
   await tick();
-  // All the words are chosen: the bubble comes up with the six marks, no link, no footnote.
+  // Selected text shows the bubble with its six marks, but no link or footnote.
   const bubble = () => el.querySelector<HTMLElement>('.draw-words .tx-bubble .to-context')!;
   await until(() => bubble().matches(':popover-open'));
   expect([...bubble().querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Bold', 'Italic', 'Underline', 'Strikethrough', 'Highlight', 'Code']);
@@ -996,7 +998,7 @@ test('a label is rich: words chosen and Bold from the bubble write **…** and t
   expect(rows(last())[0]).toBe('o | 4 | 6 | 16 | 8 | 1b | **Browser**');
   await wordsKey(el, 'Enter');
   expect(canvas(el).querySelector('[data-idx="0"] text tspan[font-weight="600"]')!.textContent).toBe('Browser');
-  // Mod+K in a label is no link.
+  // Mod+K adds no link in a label.
   await press(el, 'Enter');
   await tick();
   const k = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
@@ -1004,7 +1006,7 @@ test('a label is rich: words chosen and Bold from the bubble write **…** and t
   expect(k.defaultPrevented).toBe(false);
 });
 
-test('§1 opens with the focus on the canvas, the select tool in hand and nothing chosen; the page not scrolled', async () => {
+test('the editor opens with the focus on the canvas and Select active, not scrolled', async () => {
   const { el } = await editor(DRAWING);
   await el.focusFirst();
   expect(document.activeElement).toBe(el.querySelector('.draw-wrap'));
@@ -1013,7 +1015,7 @@ test('§1 opens with the focus on the canvas, the select tool in hand and nothin
   expect(document.scrollingElement!.scrollTop).toBe(0);
 });
 
-test('a text in hand has one Align item beside its size: it shows the alignment and goes on to the next, each one undo step; Mod+Shift+L, E and R set them, on the canvas and in the words', async () => {
+test("the Align button and keys set a text's alignment", async () => {
   const TEXTS = 'Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\nt | 2 | 2 | 20 | 4 | 0 | Hello\nr | 2 | 20 | 20 | 6 | 0 | Box\n';
   const { el, last } = await editor(TEXTS);
   await tap(el, 96, 32);
@@ -1058,20 +1060,20 @@ test('a text in hand has one Align item beside its size: it shows the alignment 
   ctxButton(el, 'Align: right').click();
   await el.updateComplete;
   expect(last()).toBe(TEXTS);
-  // The keys, on the canvas, never the browser's.
+  // The keys on the canvas, which the browser does not get.
   expect(await press(el, 'E', { ctrlKey: true, shiftKey: true })).toBe(true);
   expect(last()).toContain('| 0= | Hello\n');
   expect(await press(el, 'R', { metaKey: true, shiftKey: true })).toBe(true);
   expect(last()).toContain('| 0> | Hello\n');
   expect(await press(el, 'L', { ctrlKey: true, shiftKey: true })).toBe(true);
   expect(last()).toBe(TEXTS);
-  // A box's words are always centred: no Align, and the keys do nothing to it.
+  // A box's text is always centered, so it has no Align and the keys do nothing.
   await tap(el, 96, 184);
   await until(() => ctxOpen(el) && !!ctxButton(el, 'No fill'));
   expect(ctxLabels(el)).not.toContain('Align: left');
   await press(el, 'E', { ctrlKey: true, shiftKey: true });
   expect(last()).toBe(TEXTS);
-  // While the words are typed: the item beside the sizes, the keys in the words, the editor aligned as the words are drawn.
+  // While a label is open: the button beside the sizes, the keys, and the editor aligned like the drawn text.
   await tap(el, 96, 32);
   canvas(el).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   await el.updateComplete;
@@ -1092,7 +1094,7 @@ test('a text in hand has one Align item beside its size: it shows the alignment 
   expect(Math.abs(words(el).getBoundingClientRect().right - right)).toBeLessThan(4);
 });
 
-test("a paste into a shape's label brings the words and their marks alone: no items, no link, no syntax", async () => {
+test('text pasted into a label keeps its marks but no lists or links', async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 96, 80);
   await press(el, 'Enter');
@@ -1107,7 +1109,7 @@ test("a paste into a shape's label brings the words and their marks alone: no it
   expect(rows(last())[0]).toBe('o | 4 | 6 | 16 | 8 | 1b | **Front** end site');
 });
 
-test('the Icon dialog closed with nothing picked gives the focus back where it was', async () => {
+test('closing the Icon dialog without a choice restores the focus', async () => {
   const { el } = await editor(DRAWING);
   const more = el.querySelector<HTMLButtonElement>('.to-more > button')!;
   more.focus();
@@ -1119,7 +1121,7 @@ test('the Icon dialog closed with nothing picked gives the focus back where it w
   expect(document.activeElement).toBe(more);
 });
 
-test('the focus is a ring on the paper, seen over it, not round the room below it on a tall screen', async () => {
+test('the focus ring is around the paper, not the space around it', async () => {
   const { el } = await editor(DRAWING);
   const wrap = el.querySelector<HTMLElement>('.draw-wrap')!;
   wrap.focus({ focusVisible: true } as FocusOptions);
@@ -1129,10 +1131,10 @@ test('the focus is a ring on the paper, seen over it, not round the room below i
 
 const TWO = 'Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\no | 4 | 6 | 16 | 8 | 1b | Browser\no | 32 | 6 | 16 | 8 | 1b | Server\n';
 const targets = (el: HTMLElement) => el.querySelectorAll('.draw-target').length;
-/** Where shape i's line runs on the canvas: x1, y1, x2, y2. */
+/** The line of shape i on the canvas: x1, y1, x2, y2. */
 const lineOf = (el: HTMLElement, i: number) => ['x1', 'y1', 'x2', 'y2'].map((a) => +el.querySelector(`svg.draw-canvas [data-idx="${i}"] line:last-of-type`)!.getAttribute(a)!);
 
-test('an arrow drawn from shape to shape attaches to both, ringed as it is dragged; it follows them as they move and resize; each is one undo step', async () => {
+test('an arrow drawn between shapes attaches to both and follows them', async () => {
   const { el, last } = await editor(TWO);
   await press(el, 'a');
   ptr(el, 'pointerdown', 100, 90);
@@ -1147,7 +1149,7 @@ test('an arrow drawn from shape to shape attaches to both, ringed as it is dragg
   expect(targets(el)).toBe(0);
   expect(last()).toBe(`${TWO}k | 0 | 1 | 0 | 0 | 0 |\n`);
   const was = lineOf(el, 2);
-  // While Server is dragged the arrow's end goes with it, before the pointer lifts.
+  // The arrow's end moves with Server during the drag, before the pointer lifts.
   ptr(el, 'pointerdown', 320, 80);
   ptr(el, 'pointermove', 320, 240);
   await el.updateComplete;
@@ -1165,7 +1167,7 @@ test('an arrow drawn from shape to shape attaches to both, ringed as it is dragg
   expect(last()).toBe(TWO);
 });
 
-test('an end let go on empty canvas stays free, and the other follows its shape; the end is dragged onto a shape to attach it and off to free it', async () => {
+test("an arrow's end can be free, and can be dragged on and off a shape", async () => {
   const { el, last } = await editor(TWO);
   await tapBar(el, 'draw.tool.j');
   await el.updateComplete;
@@ -1173,16 +1175,16 @@ test('an end let go on empty canvas stays free, and the other follows its shape;
   expect(rows(last()).at(-1)).toBe('j | 0 | -1 | 25 | 38 | 0 |');
   expect(lineOf(el, 2).slice(2)).toEqual([200, 304]);
   expect(handles(el)).toBe(2);
-  // The free end onto Server.
+  // Drag the free end onto Server.
   await tap(el, 200, 304, [320, 80]);
   expect(rows(last()).at(-1)).toBe('j | 0 | 1 | 0 | 0 | 0 |');
-  // The start off Browser, onto nothing.
+  // Drag the start off Browser to empty canvas.
   const [x, y] = lineOf(el, 2);
   await tap(el, x, y, [96, 320]);
   expect(rows(last()).at(-1)).toBe('j | -1 | 1 | 12 | 40 | 0 |');
   await undo(el);
   expect(rows(last()).at(-1)).toBe('j | 0 | 1 | 0 | 0 | 0 |');
-  // With Ctrl held nothing attaches.
+  // With Ctrl held it does not attach.
   await press(el, 'Escape');
   await press(el, 'a');
   ptr(el, 'pointerdown', 96, 80);
@@ -1192,7 +1194,7 @@ test('an end let go on empty canvas stays free, and the other follows its shape;
   expect(rows(last()).at(-1)).toBe('a | 12 | 10 | 28 | 0 | 0 |');
 });
 
-test('typed on a shape in hand, a letter is its words and no tool: after the last word of a label, and first on a new shape; with nothing in hand the letters are tools', async () => {
+test('letters typed with a shape selected edit its label instead of choosing a tool', async () => {
   const { el, last } = await editor();
   await press(el, 'r');
   await tap(el, 100, 100, [240, 180]);
@@ -1206,7 +1208,7 @@ test('typed on a shape in hand, a letter is its words and no tool: after the las
   expect(words(el).hidden).toBe(true);
   await userEvent.keyboard('s{Enter}');
   await until(() => !!rows(last())[0]?.endsWith('| Laptops'));
-  // [ still rotates; nothing in hand, P is the pen.
+  // [ still rotates. With nothing selected, P chooses the pen.
   await userEvent.keyboard('[[');
   await until(() => /345/.test(last()!));
   await userEvent.keyboard('{Escape}p');
@@ -1214,13 +1216,13 @@ test('typed on a shape in hand, a letter is its words and no tool: after the las
   expect(rows(last())).toHaveLength(1);
 });
 
-test('a shape dragged past the edge stops where the pointer meets it, so it can always be reached', async () => {
+test('a shape dragged past the edge stops at the pointer, so it stays reachable', async () => {
   const { el, last } = await editor(TWO);
   await tap(el, 96, 80, [-400, 80]);
   expect(rows(last())[0]).toBe('o | -8 | 6 | 16 | 8 | 1b | Browser');
 });
 
-test('the whole paper shows at zoom 1: on a wide screen as large as its frame, at phone width as wide as the screen', async () => {
+test('at zoom 1 the whole paper is visible and as large as possible', async () => {
   for (const [w, h] of [
     [1280, 800],
     [390, 844],
