@@ -1,9 +1,9 @@
-/* Who did what listed, and the comments beside the words, for a host whose documents several people write
-   (docs/library.md, Tracked changes and comments for a host): the review panel (kit/ui/review-panel.ts), each author in
-   their color (`--c`) over their changes in words, with Accept and Reject; the margin (kit/ui/comments.ts), its notes
-   placed by the words they quote beside a column of words, and on a phone a sheet over the page's foot, opened by a
-   button that counts the open threads; and the box a comment is written in (kit/ui/comment-box.ts), with its list of
-   people under "@". Only the editors' stylesheet (editors.css) has this sheet: no page of the site draws them. */
+/* The review panel and the comments, for a host whose documents several people write (docs/library.md, Tracked
+   changes and comments for a host). Only editors.css includes this sheet, because the site does not use them. The
+   panel (kit/ui/review-panel.ts) lists each author, in their color (`--c`), over their changes, with Accept and
+   Reject. The margin (kit/ui/comments.ts) places notes beside the words they quote. On a phone it is a sheet at the
+   page's foot, opened by a button with the number of open threads. The comment box (kit/ui/comment-box.ts) has a list
+   of people under "@". */
 @layer kit {
   /* ---------- the review panel ---------- */
   .to-review-head,
@@ -83,8 +83,8 @@
   }
 
   /* ---------- the margin ---------- */
-  /* Beside the words, or (data-sheet) a sheet over the page's foot: the margin decides by the width of the frame it and
-     the words share (comments.ts `beside`), unless the page sets --to-comments-beside (1 beside, 0 a sheet). */
+  /* Beside the words, or (data-sheet) a sheet over the page's foot. The margin chooses by the width of the frame that
+     it shares with the words (comments.ts `beside`), unless the page sets --to-comments-beside (1 beside, 0 a sheet). */
   to-comments {
     display: block;
     position: relative;
@@ -277,7 +277,7 @@
   to-comments[data-sheet] .to-comments-notes > .to-note {
     position: static;
   }
-  /* Its button at the foot's start, where a host's own button is at the end. */
+  /* Its button is at the foot's start when a host has its own button at the end. */
   to-comments[data-sheet][anchor='start'] .to-comments-toggle {
     inset-inline-start: var(--to-comments-toggle-x, 1rem);
     inset-inline-end: auto;

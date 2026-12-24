@@ -1,13 +1,13 @@
-/* The elements a host's own pages are made of (docs/library.md): the typed table (<to-table>, kit/ui/table.ts, its
-   classes to-dt-), the search box (<to-search>, kit/ui/search-box.ts, to-sb-), the page's header (<to-header>,
-   kit/ui/header.ts, to-ph-), the template picker (<to-template-picker>, kit/ui/template-picker.ts, which wears the
-   home page's templates dialog: kit.css), the kit's small pieces (<to-segmented>, <to-field>, the record picker
-   kit/ui/record-pick.ts, to-rp-) and a page's parts (<to-section>, to-sec-; <to-tabs>, to-tab; <to-avatar>, to-av).
-   Only the editors' stylesheet (editors.css) has this sheet: the site's pages draw none of them. The table is
-   document, in rem; its bar, the search box, the header, a section's head and the tabs are nav, in em, at the nav's
-   size (kit.css's list, said again here for these). */
-/* A cell's own line height, kept as a registered length so that `1lh` is worked out on the cell (the words' line) and
-   not on the smaller chip that reads it (below, a chip on a row that grew). */
+/* The elements for a host's own pages (docs/library.md). Only editors.css includes this sheet, because the site does
+   not use them: the typed table (<to-table>, kit/ui/table.ts, classes to-dt-), the search box (<to-search>, to-sb-),
+   the page's header (<to-header>, to-ph-), the template picker (<to-template-picker>, which shares the home page's
+   templates dialog in kit.css), the small controls (<to-segmented>, <to-field>, and the record picker,
+   kit/ui/record-pick.ts, to-rp-), and the parts of a page (<to-section>, to-sec-; <to-tabs>, to-tab; <to-avatar>,
+   to-av).
+
+   The table's sizes are in rem, as the document's are. Its toolbar, the search box, the header, a section's head and
+   the tabs are nav, sized in em at the nav's scale (the list in kit.css, repeated here for these). */
+/* A cell's line height as a registered length, so that `1lh` is computed on the cell and not on the smaller chip that uses it. */
 @property --to-dt-lh {
   syntax: '<length>';
   inherits: true;
@@ -21,14 +21,13 @@
     --to-gutter: calc(var(--to-gutter-k) * var(--to-nav-font));
   }
 
-  /* ---- the table: a bar over a box that scrolls, its headings stuck to the top, its first column to the start ---- */
+  /* ---- the table: a toolbar over a box that scrolls, with the headings stuck at the top and the first column at the start ---- */
   to-table {
     display: block;
     min-width: 0;
     --to-dt-row-h: 2.75rem;
-    /* How wide the first column is once the box has scrolled sideways (below): eleven rem, or two fifths of the box where
-       that is less, so in a narrow window or on a phone the columns to its right keep the room (Paul, 2026-10-22: "When
-       I narrow the window, the fixed left column should also narrow and truncate"). The cqw are the box's (to-dt). */
+    /* The width of the first column once the box has scrolled sideways (below): 11rem, or two fifths of the box if
+       that is less, so that the other columns have room on a phone. The cqw are the box's (to-dt). */
     --to-dt-pin-w: min(11rem, 40cqw);
   }
   .to-dt-bar {
@@ -69,9 +68,8 @@
   .to-dt-add {
     margin-inline-start: auto;
   }
-  /* The box neither hands a scroll on to the page nor bounces past its own ends: on a phone a drag past the start
-     drew the grid pushed down and to the right of the box, blank before it (Paul, 2026-10-20: "Lock the grid a little,
-     this state shouldn't be possible"). */
+  /* Do not pass a scroll on to the page or bounce past the ends. On a phone, dragging past the start would show a
+     blank area before the grid. */
   .to-dt-box {
     position: relative;
     container: to-dt / inline-size;
@@ -117,9 +115,7 @@
   .to-dt-row[aria-selected='true'] > .to-dt-cell {
     background: color-mix(in oklab, var(--to-accent-soft) 60%, var(--to-surface));
   }
-  /* A cell's words, boxes and links start at its top, in line with the first line of a row that grows, never halfway
-     down it (Paul, 2026-10-20: "Checkboxes should be top aligned in table cells. Top align should always be default");
-     a one-line row sees no difference, its one line centred by the padding. */
+  /* A cell's words, boxes and links are at its top, in line with the first line of a row that grows. */
   .to-dt-cell {
     display: flex;
     align-items: flex-start;
@@ -133,17 +129,14 @@
     background: var(--to-surface);
     --to-dt-lh: 1lh;
   }
-  /* A chip (a status, a tag) sits on the row's first line, centred on it as the words beside it are, never halfway down
-     a row that grew to wrap another cell's words (Paul, 2026-10-24: "Status should be vertically aligned"); the kit's
-     chip centres itself in whatever holds it (kit.css), which in a stretched cell is the whole row. Its height is its
-     own line and a hairline of padding above and below (kit.css). */
+  /* A chip is centered on the row's first line, as the words beside it are. kit.css centers a chip in what contains
+     it, which here would be the whole stretched cell. Its height is its own line and a hairline of padding (kit.css). */
   .to-dt-cell > .to-chip {
     align-self: flex-start;
     margin-block-start: calc((var(--to-dt-lh) - 1lh) / 2 - 1px);
   }
-  /* A line under each row, drawn by its cells, whose grounds would cover the row's own; and a line between each column
-     and the next, the heads' and the rows' alike, the last column's end the box's own (Paul, 2026-10-22: "Columns
-     should all have vertical borders, it's too complex to follow"). */
+  /* The lines under rows and between columns are drawn by the cells, because a cell's background would cover the
+     row's. The last column has none at its end, where the box has its own. */
   .to-dt-row > .to-dt-cell {
     border-bottom: 1px solid var(--to-border);
   }
@@ -165,10 +158,8 @@
     justify-content: flex-end;
     font-variant-numeric: tabular-nums;
   }
-  /* The boxes and the first column stay at the start as the rest scrolls under them, at every width: once the box is
-     off its start the first column is no wider than --to-dt-pin-w, two fifths of a narrow box, so on a phone the rest
-     has most of it (Paul, 2026-10-20: "the column that is scrollable is maybe 7% of the screen", when it was stuck at
-     its whole width; 2026-10-22: "the fixed left column should also narrow and truncate"). */
+  /* The checkboxes and the first column stay at the start while the rest scrolls under them. The first column is
+     limited to --to-dt-pin-w then, so that on a phone the rest has most of the box. */
   .to-dt-pin {
     position: sticky;
     inset-inline-start: 0;
@@ -181,14 +172,10 @@
   .to-dt-box-cell + .to-dt-pin {
     inset-inline-start: 2.75rem;
   }
-  /* Once the box has scrolled sideways (`scrolled`, kit/ui/table.ts) the first column gives way to the rest: it narrows
-     to --to-dt-pin-w, about twenty characters, its words cut at the last whole word that fits (they wrap, and only the
-     first line is drawn; a word longer than the line ends in an ellipsis), the whole in the cell's title and read
-     whole; at the start it is as wide as its words again (Paul, 2026-10-20: "In tables, the left column must truncate
-     as I move to the right. Something like 'Young Center for Immigrant Children's Rights' should become 'Young
-     Center'"; 2026-10-21: "The fixed left column stays too wide when I scroll. shrink it and truncate text to about 20
-     characters"). A column that wraps gives way like any other, its one line drawn while the box is off its start, the
-     row as tall as its other cells. */
+  /* Once the box has scrolled sideways (`scrolled`, kit/ui/table.ts), the first column narrows to --to-dt-pin-w, and
+     its words are cut after the last whole word that fits. To do that the words wrap and only the first line shows. A
+     single word longer than the line gets an ellipsis. The full text is in the cell's title and is read out in full.
+     At the start, the column is as wide as its words again. A column that wraps does the same. */
   .to-dt-gives {
     width: 100%;
   }
@@ -206,7 +193,7 @@
     width: min(100%, var(--to-dt-pin-w));
   }
   .to-dt-box[scrolled] .to-dt-gives :is(.to-dt-words, .to-dt-link > span:last-child, .to-dt-sort > span) {
-    /* A block, so the line's height holds: a wrapping cell's link is inline. */
+    /* A block, so that the line height applies: a wrapping cell's link is inline. */
     display: block;
     min-width: 0;
     max-height: 1lh;
@@ -214,9 +201,8 @@
     overflow-wrap: normal;
   }
   .to-dt-check {
-    /* The cell's font, so the 1lh below is the cell's line and not the control's own (Paul, 2026-10-21: "the checkboxes
-       are aligned a few pixels too high"; a form control's line is its own font's, 15px or so, which put the box above
-       the words). */
+    /* The cell's font, so that the 1lh below is the cell's line. A form control has its own font, whose shorter line
+       would put the box above the words. */
     font: inherit;
     width: 1.125rem;
     height: 1.125rem;
@@ -227,9 +213,8 @@
   .to-dt-t-boolean {
     justify-content: center;
   }
-  /* The whole heading sorts, not only its words (Paul, 2026-10-23: "Let me click on the full column head to sort"): the
-     button fills the cell, its words where the cell puts them (a number's at the end), and the cell's padding hears a
-     click too (table.ts). */
+  /* A click anywhere in the heading sorts. The button fills the cell with its words where the cell aligns them, and
+     the cell's padding takes clicks too (table.ts). */
   .to-dt-head > .to-dt-cell:has(> .to-dt-sort) {
     cursor: pointer;
   }
@@ -281,13 +266,12 @@
   .to-dt-link:hover > span:last-child {
     text-decoration: underline;
   }
-  /* A person's initials in a disc of their own hue: the avatar's look (below), a table's size. */
+  /* A person's initials in a colored disc, as <to-avatar> draws them (below), at the table's size. */
   .to-dt-initial {
     --to-av-size: 1.5rem;
   }
-  /* A cell being edited holds its field inside its lines, the field's halo drawn inside the field (Paul, 2026-10-22:
-     "The halo when I click on a stage and get the dropdown bumps into the borders of the cell"); a <to-field> the
-     page draws in a cell the same. */
+  /* A cell being edited has its field inside the cell's lines, with the focus ring drawn inside the field. The same
+     goes for a <to-field> that the page puts in a cell. */
   .to-dt-editing {
     padding: 0.1875rem;
     overflow: visible;
@@ -296,14 +280,13 @@
     outline: 0.125rem solid var(--to-accent);
     outline-offset: -0.125rem;
   }
-  /* By the cell, so it outweighs the kit's own fields' rule (kit.css: a text input, a select and a textarea are a touch
-     tall), which otherwise made the editor the row's whole height inside the cell's padding, its last lines under the
-     row below (Paul, 2026-10-23: "The border cuts off below the bottom of the cell"). */
+  /* The selector starts at the cell to outrank kit.css's rule for fields, which gives them the height of a touch
+     target and would push the editor's last lines under the next row. */
   .to-dt-cell > .to-dt-editor {
     box-sizing: border-box;
     width: 100%;
     height: 100%;
-    /* The cell's height, not a field's touch height, which ran past the row's line. */
+    /* The cell's height, not a touch target's, which is taller than the row. */
     min-height: 0;
     padding: 0 0.5rem;
     color: var(--to-ink);
@@ -321,15 +304,15 @@
     color: var(--to-ink-3);
     text-align: center;
   }
-  /* Rows that grow: a column that wraps holds its words on as many lines as they take, and its row grows with them. */
+  /* Rows that grow: a column that wraps shows all its lines, and the row grows to fit. */
   .to-dt-grow .to-dt-row,
   .to-dt-grow .to-dt-cell {
     height: auto;
     min-height: var(--to-dt-row-h);
   }
   .to-dt-wrap {
-    /* Its first line centred where a one-line cell's is, whatever its line-height, so the boxes and words beside it sit
-       on the same line. */
+    /* Centers its first line where a one-line cell's is, whatever its line-height, so that the boxes and words beside
+       it are on the same line. */
     padding-block: calc((var(--to-dt-row-h) - 1lh) / 2);
     line-height: 1.4;
     white-space: normal;
@@ -338,7 +321,7 @@
   .to-dt-wrap .to-dt-link {
     display: inline;
   }
-  /* A row's actions: a button at its end, stuck there as the rest scrolls under it. */
+  /* A row's actions: a button at its end, which stays there while the rest scrolls under it. */
   .to-dt-acts {
     position: sticky;
     inset-inline-end: 0;
@@ -362,7 +345,7 @@
     background: var(--to-surface-2);
     border-color: var(--to-border);
   }
-  /* A record's picker (kit/ui/record-pick.ts): the records found, in a popover under the cell or the field (menu.ts place). */
+  /* The record picker (kit/ui/record-pick.ts): the matching records, in a popover under the cell or field (menu.ts place). */
   .to-rp-pop {
     position: fixed;
     inset: auto;
@@ -381,7 +364,7 @@
     box-shadow: var(--to-shadow-pop);
     --to-touch: calc(2.75 * var(--to-nav-font));
   }
-  /* What destroys (Delete): a menu's item and a button, in the danger color. */
+  /* A menu item and a button for something destructive (Delete), in the danger color. */
   .to-menu-item.to-danger {
     color: var(--to-danger);
   }
@@ -439,7 +422,7 @@
   .to-sb-field input:focus {
     outline: none;
   }
-  /* The results under an inline field: a popover, placed beside the field (menu.ts place). */
+  /* The results under an inline field, in a popover (menu.ts place). */
   .to-sb-pop {
     position: fixed;
     inset: auto;
@@ -526,7 +509,7 @@
   .to-sb-words > small {
     color: var(--to-ink-3);
   }
-  /* A hit listed but not chosen: quiet, no pointer, no highlight. */
+  /* A result that is listed but cannot be chosen. */
   .to-sb-off {
     color: var(--to-ink-3);
     cursor: default;
@@ -573,8 +556,8 @@
     background: var(--to-surface);
     border-bottom: 1px solid var(--to-border);
   }
-  /* The title takes the room its words want and the search gives way first (it shrinks a hundred times faster), down to
-     its least; then the title wraps, or, a field, is drawn smaller. */
+  /* The title takes the room its words need, and the search shrinks first (its flex-shrink is a hundred times
+     larger), down to its minimum. After that the title wraps, or, as a field, gets a smaller font. */
   .to-ph-main {
     flex: 1 1 auto;
     display: flex;
@@ -667,7 +650,7 @@
   .to-ph-actions:empty {
     display: none;
   }
-  /* Narrow, the search takes a row of its own under the title and the actions. */
+  /* When narrow, the search has a row of its own under the title and the actions. */
   @container to-ph (width < 40em) {
     .to-ph {
       flex-wrap: wrap;
@@ -681,12 +664,12 @@
     }
   }
 
-  /* ---- the kit's small pieces: a choice of a few, a destructive button, a question asked first, a field edited in place ---- */
+  /* ---- small controls: a choice of a few, a destructive button, a confirmation, a field edited in place ---- */
   to-segmented {
     display: inline-block;
     max-width: 100%;
   }
-  /* Where the row is too narrow for every segment's words, each is cut short rather than spilling into the next. */
+  /* When the row is too narrow for the words of every segment, each is cut short. */
   to-segmented .to-seg > .to-btn {
     overflow: hidden;
   }
@@ -737,8 +720,7 @@
     min-width: 0;
     min-height: var(--to-touch);
   }
-  /* The words are the control: typed over by a click, Enter or Space; a quiet ground under them on hover and the
-     focus ring when the keyboard reaches them. */
+  /* The words are the control: a click, Enter or Space opens the field. */
   .to-fd-words {
     display: block;
     min-width: 0;
@@ -793,7 +775,7 @@
     padding-block: 0.375em;
     resize: vertical;
   }
-  /* A field's dropdown is exactly its text input's height in WebKit too, which ignores a select's min-height (kit.css, select). */
+  /* WebKit ignores a select's min-height, so its height is set to match the text input's (kit.css, select). */
   select.to-fd-input {
     box-sizing: border-box;
     height: var(--to-touch);
@@ -802,7 +784,7 @@
     border-color: var(--to-danger);
   }
 
-  /* ---- a page's parts: a section with its heading, count and actions; a row of tabs; a person drawn small ---- */
+  /* ---- parts of a page: a section with its heading, count and actions; a row of tabs; a person's avatar ---- */
   to-section {
     display: block;
     min-width: 0;
@@ -845,7 +827,7 @@
   .to-sec-actions:empty {
     display: none;
   }
-  /* The empty words take .to-empty's room (kit.css) and a quieter ink. */
+  /* The empty message has .to-empty's spacing (kit.css) in a quieter color. */
   .to-sec-empty {
     margin: 0;
     color: var(--to-ink-3);
@@ -896,8 +878,8 @@
     font-size: 0.8125em;
     font-variant-numeric: tabular-nums;
   }
-  /* A person's initials in a disc of a hue of their own (kit/ui/initials.ts), the same on a Board's card: 1.75rem
-     unless the page sets --to-av-size, or the element its size (s, m, l). */
+  /* A person's initials in a disc whose color comes from their name (kit/ui/initials.ts), the same as on a Board's
+     card. It is 1.75rem unless the page sets --to-av-size or the element has a size (s, m, l). */
   to-avatar {
     display: inline-block;
     vertical-align: middle;
@@ -937,7 +919,7 @@
     outline: 0.125rem solid var(--to-accent);
     outline-offset: 0.0625rem;
   }
-  /* A few in a row, each overlapping the one before it a little. */
+  /* Several in a row, each overlapping the one before slightly. */
   .to-avatars {
     display: inline-flex;
     align-items: center;
@@ -949,7 +931,7 @@
     margin-inline-start: -0.375rem;
   }
 
-  /* ---- the template picker: the home page's templates dialog, each app's templates under its name ---- */
+  /* ---- the template picker: the home page's templates dialog, with each app's templates under its name ---- */
   .to-tp-dialog .to-listbox {
     display: block;
   }
@@ -971,7 +953,7 @@
     align-items: start;
     padding-inline: 0.5em;
   }
-  /* A few apps offered first: each its icon, its name and its line. */
+  /* The list of apps shown first: icon, name and description. */
   .to-tp-app {
     align-items: center;
   }

@@ -1,24 +1,22 @@
-/* The type: IBM Plex, from the site's own files (public/fonts/, IBM's release under the SIL Open Font License, its
-   licence beside them; Paul, 2026-10-11: "We use Plex everywhere!"). Nothing is fetched from another host: the policy's
-   font-src is 'self' alone (public/_headers). Plex Sans is the interface and the Sans look, Plex Serif the Serif look,
-   Plex Mono code and the Typewriter; Arabic, Hebrew and Yiddish, and Hindi in Plex Sans Arabic, Plex Sans Hebrew and Plex
-   Sans Devanagari. Two weights, 400 and 600, roman and italic for Sans and Serif. Each face waits behind its unicode-range, so a page in a script Plex
-   does not draw (Bengali, Korean, Japanese, Chinese: the device's) downloads nothing; swap shows the words in the
-   device's face standing in for it while a face is on its way. index.html preloads Plex Sans Regular and SemiBold,
-   which every page draws. scripts/dependencies.ts FONTS lists the files (docs/dependencies.md); test/fonts.test.ts
-   holds them to this.
+/* The fonts: IBM Plex, served from public/fonts/ (IBM's release, with its SIL Open Font License beside it). The
+   policy's font-src is 'self' (public/_headers), so nothing is fetched from another host. Plex Sans is for the
+   interface and the Sans look, Plex Serif for the Serif look, and Plex Mono for code and the Typewriter look. There
+   are two weights, 400 and 600, and Sans and Serif have italics. Arabic, Hebrew and Devanagari have their own Plex
+   Sans fonts. Each face has a unicode-range, so a page in a script that Plex lacks (Bengali, Korean, Japanese,
+   Chinese) downloads nothing and uses the device's font. index.html preloads Plex Sans Regular and SemiBold, which
+   every page needs. scripts/dependencies.ts FONTS lists the files, and test/fonts.test.ts checks that list against
+   this sheet.
 
-   The swap moves nothing (Paul, 2026-10-12: "What can we do about fouc"): before each Sans, Serif and Mono face, a face
-   of the same family, weight and style that is the device's own (local()), sized to Plex. The last face declared is
-   tried first, so the browser draws in Plex once its file is in and in the stand-in until then, and the words take the
-   room Plex will: the same width (size-adjust, Plex's width over the stand-in's on a paragraph of English) and the same
-   line (ascent-, descent- and line-gap-override: Plex's 1025, 275 and 0 of 1000, over the size). Each stand-in names
-   faces that share their widths, so one size fits them all: Arial, Helvetica, Liberation Sans and Arimo for Sans;
-   Times New Roman, Times, Liberation Serif and Tinos for Serif (Georgia is wider than Times, and would need a size of
-   its own); Menlo, Courier New, Liberation Mono and Cousine for Mono (every one 0.6 of the size wide, as Plex Mono is).
-   The system's interface faces (San Francisco, Segoe UI) are not reachable by local() on every device and are not
-   Arial's width, so they are not among them. test/browser/first-paint.test.ts measures each size against Liberation's
-   faces, the twins of Arial, Times and Courier New the test box has, and a paragraph in each stand-in against Plex. */
+   The words do not move when a font arrives. Before each Sans, Serif and Mono face is a stand-in with the same
+   family, weight and style: a font of the device (local()), sized to match Plex. A browser tries the last declared
+   face first, so it uses Plex once the file is there and the stand-in until then. size-adjust is Plex's width over
+   the stand-in's for a paragraph of English. The ascent, descent and line gap are Plex's 1025, 275 and 0 of 1000,
+   divided by that size.
+
+   A stand-in lists only fonts with the same widths, so that one size fits all of them: Arial, Helvetica, Liberation
+   Sans and Arimo; Times New Roman, Times, Liberation Serif and Tinos (Georgia is wider); Menlo, Courier New,
+   Liberation Mono and Cousine. System interface fonts (San Francisco, Segoe UI) are left out, because local() cannot
+   find them on every device and their widths differ. test/browser/first-paint.test.ts measures the sizes. */
 @layer tokens {
   @font-face {
     font-family: 'IBM Plex Sans';
@@ -109,9 +107,9 @@
     line-gap-override: 0%;
     unicode-range: U+0000-052F, U+0E3F, U+1E00-1EFF, U+2000-215F, U+2190-22FF, U+2400-25FF, U+2713, U+274C, U+2B0E-2B11, U+FB01-FB02, U+FEFF, U+FFFD;
   }
-  /* The home page's wordmark before the app (page.css, #to-first): the Serif's stand-in above under a name of its own, so
-     the page asks for no face of Plex before its first paint (budgets.json: five requests, the two Sans faces among
-     them); the wordmark the shell draws is Plex Serif, in the same place. */
+  /* For the home page's wordmark before the app loads (page.css, #to-first): the Serif stand-in under its own name,
+     so that the page does not fetch Plex Serif before its first paint (budgets.json limits those requests). The shell
+     then draws the wordmark in Plex Serif in the same place. */
   @font-face {
     font-family: 'IBM Plex Serif Stand-in';
     src: local('Times New Roman'), local('TimesNewRomanPSMT'), local('Times'), local('Times-Roman'), local('Liberation Serif'), local('LiberationSerif'), local('Tinos');

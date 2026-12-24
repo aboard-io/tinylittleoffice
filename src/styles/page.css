@@ -1,25 +1,20 @@
-/* The site's page: what tinylittleoffice.com draws round an editor and an editor never needs (docs/library.md). The
-   root and the body (the page is the visible window and never scrolls; the root's font size is the document's scale),
-   the shell's chrome (<to-shell>, <to-chrome>: the header, the column and the bar's place in it, the menu button and
-   Share, the drawer, the banners), the home page and the page before the app, and the site's own dialogs and views
-   (Share, Privacy, the Display Link, the embed, Compare). The site's stylesheet (styles.css) imports it last, after
-   everything an editor needs (editors.css); a page that is not the site has none of it. Its rules go at the end of
-   each layer, where they were once among the kit's: none meets a rule of the editors' on one element at the same
-   weight, so the cascade is as it was. What of the chrome a host's page has too (the frame: the column the visible
-   window's height, the header and the menu button, the bar's place, the header stepping aside while a box is typed in,
-   the deck's rail and the sheet's heads then) is page-frame.css's, which both stylesheets import before this. */
+/* The site's own page: what tinylittleoffice.com draws around an editor (docs/library.md). It has the root and the
+   body, the shell's parts (<to-shell>, <to-chrome>: Share, the drawer, the banners), the home page and the page
+   before the app loads, and the site's dialogs and views (Share, Privacy, a Present link, the embed, Compare).
+   styles.css imports it last, after what an editor needs (editors.css), so its rules come at the end of each layer. A
+   page that is not the site does not have it. The parts of the frame that a host's page shares (the column, the
+   header, the menu button, the bar's place) are in page-frame.css. */
 @layer kit {
   html {
     -webkit-text-size-adjust: 100%;
-    /* A pinch on a touch screen never zooms the browser: it is the size of everything (kit/ui/pinch.ts), or a spatial
-       canvas's own zoom. One finger pans as ever. */
+    /* A pinch on a touch screen changes the site's own size setting (kit/ui/pinch.ts) or zooms a canvas, not the
+       browser. One finger pans as usual. */
     touch-action: pan-x pan-y;
-    /* The document's scale: what a rem is. The person's own size is the 100%: the browser's default (16px unless they
-       chose larger type), never a fixed 16px. */
+    /* The document's scale, which a rem follows. 100% is the browser's default size, 16px unless the person chose a larger one. */
     font-size: calc(100% * var(--to-doc, 1));
   }
-  /* Paper is not the screen: a page printed from here (a Display Link's pages) is drawn at its own size, whatever the
-     size of everything (kit/ui/zoom.ts sets these on the root's style, which an !important rule outranks). */
+  /* A page printed from here (a Present link's pages) ignores the size setting. kit/ui/zoom.ts sets these on the
+     root's style, so they need !important. */
   @media print {
     html {
       --to-doc: 1 !important;
@@ -32,8 +27,8 @@
     color: var(--to-ink);
     background: var(--to-bg);
   }
-  /* The page is the visible window and never scrolls: the document's column does (<to-chrome>, kit/ui/chrome.ts). Paper
-     is not the screen, so a page printed from here flows on as long as it is. */
+  /* On the screen the page is as tall as the visible window and does not scroll; the document's column does
+     (<to-chrome>, kit/ui/chrome.ts). In print it is as long as its content. */
   @media screen {
     html,
     body {
@@ -42,7 +37,7 @@
       overscroll-behavior: none;
     }
   }
-  /* ---- the Share dialog: one column of sections, hung from the top; a full-screen sheet on a phone ---- */
+  /* ---- the Share dialog: one column of sections, placed from the top; the whole screen on a phone ---- */
   .to-share-fit {
     display: flex;
     align-items: center;
@@ -51,7 +46,7 @@
     color: var(--to-ink-3);
     font-size: calc(0.875 * var(--to-scale));
   }
-  /* The words open the rooms the link fits in: a button that reads as a line. */
+  /* A button that looks like text. It opens the list of where the link fits. */
   .to-share-fit .to-fit-words {
     flex: 1;
     min-width: 0;
@@ -68,15 +63,15 @@
     color: var(--to-danger);
     font-weight: 600;
   }
-  /* Each limit beside whether the link fits it (Paul, 2026-10-15, issue #8): wider than a menu where the page has the
-     room; on a phone the words wrap, a number never breaks. */
+  /* Each limit, and whether the link fits it. Wider than a menu where there is room. On a phone the words wrap, but a
+     number does not break. */
   .to-rooms-dialog .to-dialog {
     max-width: min(44em, calc(100vw - 1em));
   }
   .to-rooms {
     font-size: calc(0.8125 * var(--to-scale));
   }
-  /* (A .to-table, compact, its numbers lined up.) */
+  /* A compact .to-table with aligned digits. */
   .to-rooms th,
   .to-rooms td {
     padding: 0.1875em 0.5em;
@@ -89,8 +84,8 @@
   .to-rooms tr.over th {
     color: var(--to-danger);
   }
-  /* On a phone the three columns do not fit: each place is a line of its own, its limit and the answer on the line
-     under it, the heads kept for a screen reader. */
+  /* Three columns do not fit on a phone. Each place is a line, with its limit and the answer on the line under it,
+     and the headings are kept for screen readers. */
   @media (max-width: 640px) {
     .to-rooms thead {
       position: absolute;
@@ -122,9 +117,8 @@
       text-align: end;
     }
   }
-  /* Edit link and Present link side by side where a column holds a name on one line, and one under the other where it
-     cannot (a phone, a large size): the pair was uneven when one name wrapped and the other sat centred against it
-     (Paul, 2026-10-12). Each copy's words start at its top, the icon beside the first line as an app's row has it. */
+  /* Edit link and Present link are side by side where a column fits a name on one line, and stacked where it does not
+     (a phone, a large size). Each one's words start at its top, with the icon beside the first line. */
   .to-share-links {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
@@ -241,7 +235,7 @@
     grid-column: 2;
   }
 
-  /* ---- arriving by a short link: how long it has left, big and coloured, under the header; small while a box has the focus on a phone ---- */
+  /* ---- the banner of a short link: how long it has left, in color, under the header; small while a box has the focus on a phone ---- */
   .to-arrival {
     display: grid;
     grid-template-columns: 1fr auto auto;
@@ -286,7 +280,7 @@
   }
 
   /* ---- the drawer ---- */
-  /* From the inline end, where the menu button is (the right in a left-to-right language). */
+  /* The drawer opens from the inline end, where the menu button is (the right in a left-to-right language). */
   .to-drawer {
     margin: 0;
     margin-inline-start: auto;
@@ -301,15 +295,13 @@
     border-inline-start: 1px solid var(--to-border);
     overflow: auto;
   }
-  /* The dialog holds the focus on a touch screen (drawer.ts) and is not a control: no ring, which drawn outside the
-     panel stood apart from its edge as a stray line (Paul, 2026-10-10: "a gap between border and the main menu area").
-     A row in it still shows the ring when the keys move there. */
+  /* The dialog itself has the focus on a touch screen (drawer.ts), but it is not a control, so it has no focus ring.
+     A row in it shows the ring when the keyboard reaches it. */
   .to-drawer:focus,
   .to-drawer:focus-visible {
     outline: none;
   }
-  /* This document: a small heading over full-width rows like the apps' (Paul: "The hamburger design is janky"),
-     each its icon, its words and its key (if any) at the far end: New, Share…, Download. */
+  /* This document: a small heading over full-width rows with an icon, words and a key: New, Share…, Download. */
   .to-drawer-section.to-drawer-doc {
     gap: 0.125em;
     padding: 0.75em;
@@ -320,7 +312,7 @@
   .to-drawer-doc to-menu {
     display: block;
   }
-  /* The app's own rows under its name (a phone's: the bar is away while reading). */
+  /* The app's own rows, under its name. On a phone the bar is hidden while reading, so its commands are here. */
   .to-drawer-doc .to-drawer-app {
     margin-top: 0.75em;
   }
@@ -349,8 +341,7 @@
     color: var(--to-ink);
     text-decoration: none;
   }
-  /* On the home page the name is Plex Serif on the header's bottom line, beside the mark (Paul, 2026-10-10: a lighter
-     serif, "don't make it so big", "Vertically center the logotype"). The drawer's brand keeps the small bold form above. */
+  /* On the home page the name is in Plex Serif beside the logo, on the header's bottom line. The drawer uses the small bold form above. */
   .to-header .to-brand,
   #to-first > h1 {
     font: 400 min(calc(1.875 * var(--to-scale)), 7vw) / 1 var(--to-font-serif);
@@ -358,10 +349,10 @@
     white-space: nowrap;
   }
   .to-header .to-brand {
-    /* The words take the menu button's height and sit on its bottom edge. */
+    /* The words have the menu button's height and are at its bottom edge. */
     height: var(--to-touch);
     align-items: center;
-    /* In by a row's inset from the column's edge, where the header starts: on the apps' icons below (tokens.css). */
+    /* Inset by a row's inset from the column's edge, to line up with the apps' icons below (tokens.css). */
     margin-inline-start: var(--to-row-inset);
   }
   .to-brand .to-mark {
@@ -383,7 +374,7 @@
     text-decoration: none;
     border-radius: var(--to-radius-sm);
   }
-  /* A command found (drawer.ts): a row like an app's, its keys at the far end. */
+  /* A command found by the search (drawer.ts): a row like an app's, with its keys at the far end. */
   .to-drawer-apps button.to-found {
     width: 100%;
     font: inherit;
@@ -406,7 +397,7 @@
   .to-drawer-apps :where(a, button.to-found):hover {
     background: var(--to-surface-2);
   }
-  /* The drawer's app rows are nav: their inset in its ems, not the home page's (tokens.css --to-row-inset). */
+  /* The drawer's app rows are nav, so their inset is in em and not the home page's (tokens.css --to-row-inset). */
   .to-drawer-apps .to-app-open {
     padding: 0 0.5em;
     flex: 1;
@@ -444,13 +435,14 @@
   .to-drawer-prefs {
     margin-top: auto;
   }
-  /* Room at the drawer's foot while Download's table is open, so its row can go to the top and the table open under it (drawer.ts onToggle). */
+  /* Space at the drawer's foot while Download's table is open, so that its row can scroll to the top with the table
+     under it (drawer.ts onToggle). */
   .to-drawer-room::after {
     content: '';
     flex: none;
     height: 100%;
   }
-  /* What is this?, the manual's row, straight under the head's own line, and Save in browser under it (Paul, 2026-10-14). */
+  /* The manual's row ("What is this?"), first under the head, with Save in browser under it. */
   .to-drawer-section.to-drawer-manual {
     border-top: 0;
     padding-bottom: 0;
@@ -461,7 +453,7 @@
   .to-drawer-section.to-drawer-save {
     border-top: 0;
   }
-  /* A select goes under its label when the two do not fit on one line (the nav at its largest, a long language). */
+  /* A select goes under its label when the two do not fit on one line (the nav at its largest, or a long language). */
   .to-drawer-prefs .to-field {
     flex-wrap: wrap;
   }
@@ -473,8 +465,8 @@
   .to-drawer-about {
     justify-content: flex-start;
   }
-  /* The drawer's dropdowns are its buttons' height, padding, corners and words (Paul, 2026-10-11: "Make dropdowns the
-     same height as buttons. They look odd"): the native <select>, measured against a .to-btn (drawer.test.ts). */
+  /* The drawer's dropdowns match its buttons in height, padding, corners and font. drawer.test.ts compares the native
+     <select> with a .to-btn. */
   .to-drawer .to-field select {
     box-sizing: border-box;
     height: var(--to-touch);
@@ -484,16 +476,16 @@
     border-radius: var(--to-radius);
   }
   /* ---- the shell: a page's frame (page-frame.css: <to-chrome> is a .to-page, its header a .to-page-head, its menu
-     button and Share each a .to-page-menu), and what of it is the site's own ---- */
+     button and Share each a .to-page-menu), and the site's own additions ---- */
   to-shell {
     display: block;
   }
-  /* The site's header is one row high, and opens a second for the title (below). */
+  /* The site's header is one row high, with a second row for editing the title (below). */
   .to-header {
     height: var(--to-header-h);
     transition: height 0.2s ease;
   }
-  /* The page before the app (index.html's header, below) is drawn as the header is, with no frame round it. */
+  /* The page before the app loads (#to-first, below) uses the header's rules, without a frame. */
   #to-first > h1 {
     flex: none;
     display: flex;
@@ -508,7 +500,7 @@
     background: var(--to-surface);
     border-bottom: 1px solid var(--to-border);
   }
-  /* The home page's header starts where its column does, so the wordmark stands over the apps at every width; a
+  /* The home page's header starts where its column does, so that the wordmark is over the apps at every width. A
      document's header keeps the gutter, where an editor's column (.to-wide) starts. */
   .to-header:has(> .to-brand) {
     padding-inline-start: var(--to-col-inset-l);
@@ -516,16 +508,14 @@
   .to-header:has(> .to-brand):dir(rtl) {
     padding-inline-start: var(--to-col-inset-r);
   }
-  /* The title edited wide (Paul: "The title is too small to edit"): on a narrow page the header opens a second row,
-     the field across it at 20px, the first row keeping the rest, pushed to the inline end. On a wide page the field is
-     already wide, and it is edited where it is (Paul, 2026-10-16: "When the title bar is wide on desktop I don't need
-     you to push it down for me to edit"). */
+  /* Editing the title on a narrow page: the header opens a second row with the field across it at 20px, and the first
+     row keeps the rest at the inline end. On a wide page the title is edited in place. */
   @media (max-width: 47.9375rem) {
     .to-header.titling {
       height: calc(var(--to-header-h) + 0.5em + var(--to-touch));
       overflow: hidden;
     }
-    /* The second row runs under the menu button's room too, from one margin to the other. */
+    /* The second row spans the page, including the space under the menu button. */
     .to-header.titling .to-title {
       order: 1;
       flex: 0 0 calc(100% + var(--to-burger-w) + 0.375em - var(--to-gutter));
@@ -537,7 +527,7 @@
       margin-inline-start: auto;
     }
   }
-  /* Share, a document's, one touch width before the menu button; the header keeps room for both (Paul, 2026-10-13: "sharing is very important"). */
+  /* Share, one touch target before the menu button. The header leaves room for both. */
   .to-share-btn {
     inset-inline-end: calc(var(--to-edge-e) + var(--to-touch) + 0.375em);
   }
@@ -570,9 +560,8 @@
   .to-meter {
     color: var(--to-accent);
   }
-  /* A header too narrow for all of it (a phone with the nav at its limit) keeps one row: the meter goes while the link
-     is far from full (Share says how full), so the title keeps a little room and Share and Download stay at the right
-     rather than wrapping under the rest. */
+  /* A header too narrow for everything (a phone with the nav at its largest) stays on one row. The meter is hidden
+     while the link is far from full, so that the title has some room. */
   .to-header {
     container: to-header / inline-size;
   }
@@ -587,12 +576,10 @@
   .to-meter.over {
     color: var(--to-danger);
   }
-  /* The document is the page, not a card on it (Paul, 2026-10-10: "we shouldn't really have viewports"). On a phone
-     an app's frame runs to the screen's edges through --to-bleed-l and --to-bleed-r (its margins: the main column's
-     side padding, negated; below); on a desktop they are 0 and the frame is the main's width. An editor's
-     main (.to-wide) is the window's width at any size, the gutter its only inset: each app sets its own measure
-     where it is words (the Word Processor's paper still runs edge to edge, its words at the page's measure). The
-     home page, the compare page and the empty states keep the column. */
+  /* On a phone an app's frame reaches the screen's edges through --to-bleed-l and --to-bleed-r, which cancel the main
+     column's side padding (below). On a desktop they are 0 and the frame is as wide as the main. An editor's main
+     (.to-wide) is as wide as the window less the gutter, and each app with text sets its own measure. The home page,
+     the compare page and the empty views keep the column. */
   .to-main,
   #to-first > ul {
     --to-inset-l: max(var(--to-gutter), env(safe-area-inset-left));
@@ -600,15 +587,14 @@
     --to-bleed-l: 0rem;
     --to-bleed-r: 0rem;
     padding: var(--to-gutter);
-    /* The column scrolls the window's width (its scrollbar at the window's edge); what it holds is kept to the measure
-       (tokens.css, --to-col-inset-l and -r, which the home page's header reads too). */
+    /* The column scrolls over the window's full width, with its scrollbar at the window's edge, and its content is
+       kept to the measure (tokens.css, --to-col-inset-l and -r, which the home page's header also uses). */
     padding-left: var(--to-col-inset-l);
     padding-right: var(--to-col-inset-r);
   }
-  /* An editor's column has half of what can be seen of it (--to-col-h, kit/ui/chrome.ts) as room below its last line, so
-     the caret typed at the end stays at the middle of the screen (Paul, 2026-10-12: "enough padding at the end of a
-     document we are editing that the cursor stays roughly in the middle of the screen unless we scroll"; kit/ui/scroll.ts
-     revealCaret's `middle`). The spatial canvases, which fill the column, and the Calendar and the Trip Planner, typed in
+  /* An editor's column has space below its last line for half the visible height (--to-col-h, kit/ui/chrome.ts), so
+     that the caret at the end of a document can be at the middle of the screen (kit/ui/scroll.ts revealCaret's
+     `middle`). The canvases, which fill the column, and the Calendar and the Trip Planner, where text is typed in
      dialogs and rows, keep the gutter (their own stylesheets). */
   .to-main.to-wide {
     padding-left: var(--to-inset-l);
@@ -728,7 +714,7 @@
     white-space: nowrap;
   }
 
-  /* ---- the Display Link: the pages one under another, the title and Edit above them ---- */
+  /* ---- a Present link: the pages one under another, with the title and Edit above them ---- */
   .to-display-head {
     display: flex;
     align-items: center;
@@ -750,20 +736,19 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* The column (kit/ui/chrome.ts): it scrolls the window's width, what it holds kept to the measure in its middle. */
+  /* The column (kit/ui/chrome.ts) scrolls over the window's full width, with its content kept to the measure. */
   .to-display {
     display: flex;
     flex-direction: column;
     gap: 1rem;
-    /* The pages sit at the left of the screen, not centred (Paul, 2026-10-11: "The preview documents should be all the
-       way in the left of the screen"). */
+    /* The pages are at the left of the screen, not centered. */
     padding: 0 var(--to-gutter) var(--to-gutter);
     padding-left: max(var(--to-gutter), env(safe-area-inset-left));
     padding-right: max(var(--to-gutter), env(safe-area-inset-right));
   }
-  /* A page at its paper's width (a letter page about 816px), smaller only to fit a narrower screen, centred; never stretched. */
-  /* The pages in a box two fingers zoom (kit/core/shell.ts pinchZoom): --to-view-zoom is their width over the column's, 1 to 4,
-     and the column scrolls sideways to the rest (Paul, 2026-10-11: pinch zoom in view modes too). */
+  /* A page is as wide as its paper (about 816px for a letter page), or smaller to fit a narrower screen, but not larger. */
+  /* The box of pages, which two fingers zoom (kit/core/shell.ts pinchZoom). --to-view-zoom is the pages' width over
+     the column's, from 1 to 4, and the column scrolls sideways to show the rest. */
   .to-display-pages {
     display: flex;
     flex-direction: column;
@@ -804,7 +789,7 @@
     }
   }
 
-  /* ---- home: the apps as rows the page's width, each its templates and the documents kept here; one shape at every width ---- */
+  /* ---- home: the apps as rows, each with its templates and the documents saved here; the same layout at every width ---- */
   .to-apps,
   #to-first > ul {
     display: flex;
@@ -817,7 +802,7 @@
     min-width: 0;
     border-bottom: 1px solid var(--to-border);
   }
-  /* The row: the app (icon and name) and, at the right, the templates button. */
+  /* The row: the app's icon and name, and the templates button at the end. */
   .to-app-head {
     display: flex;
     flex-wrap: wrap;
@@ -844,18 +829,15 @@
   .to-app-open .to-icon {
     color: var(--to-accent);
   }
-  /* An icon before words that can wrap (an app's row here and in the drawer; the drawer's Theme and size of everything,
-     whose icon and words are one .to-field-words) stays beside their first line (Paul, 2026-10-11: "Align the icons in
-     the main menu to the top so they stay there when we zoom"): the row's items at its top, and the icon in the middle
-     of the first line, moved down by half of what the line has over it and taking no more room for it, so a row of one
-     line is as tall as it was and drawn where it was (its line in the middle of the row: align-content). A button's
-     words never wrap (.to-btn). */
+  /* An icon beside words that can wrap (an app's row, the drawer's Theme and size rows) stays beside their first
+     line. The row's items are at its top, and the icon is moved down by half of the first line's extra height,
+     without taking up that space, so a one-line row does not get taller. A button's words do not wrap (.to-btn). */
   :is(.to-app-open, .to-field-words, .to-share-copy > span) > .to-icon:first-child {
     --to-drop: max(0em, (1lh - var(--i, 1.25) * var(--to-scale)) / 2);
     margin-block: var(--to-drop) calc(-1 * var(--to-drop));
   }
-  /* The name is plain, not bold (Paul, 2026-10-10). At a large size the row wraps before a word breaks: the templates
-     button goes under the name, at the end, and the name under its icon; a word wider than the screen breaks. */
+  /* At a large size the row wraps before a word breaks: the templates button goes under the name, and the name under
+     its icon. A word wider than the screen breaks. */
   .to-app-open .to-app-name {
     font-size: var(--to-scale);
     font-weight: 400;
@@ -877,27 +859,28 @@
     background: transparent;
     color: var(--to-ink-2);
   }
-  /* ---- the page before the app: index.html's <header id="to-first"> (scripts/seo.ts) ----
-     What the build writes for crawlers is drawn as the page the shell will draw over it (Paul, 2026-10-12: "What can we
-     do about fouc"), so when the app file arrives and the shell takes it away (kit/core/shell.ts) what changes is the
-     icons and the menu button, never the page. Each part reads the rule of what it stands for (the selectors beside
-     .to-header, .to-brand, .to-here, .to-main, .to-apps, .to-app, .to-app-open, .to-icon; Write's .write-page), so the
-     two cannot drift: test/browser/first-paint.test.ts holds every word within two pixels of the shell's.
-       On the home page: the site's name as the wordmark in the header, the apps' names as the rows under it, each with
-     its icon's room; the line for agents, first for a fetcher, is out of sight (.sr-only).
-       On an app's page: its name where a new document's title is (after the way home, in the title box's padding) and its
-     line where the document's first words are (on Write's paper, under the bar's room); its templates' names, which
-     are for crawlers, out of sight (.sr-only).
-     Until the shell sets the size of everything (kit/ui/zoom.ts applySize), the normal size: BASE. */
+  /* ---- the page before the app loads: index.html's <header id="to-first"> (scripts/seo.ts) ----
+
+     The text that the build writes for crawlers is drawn like the finished page, so that when the shell replaces it
+     (kit/core/shell.ts) only the icons and the menu button change. Each part shares the rules of the element it
+     stands for, in the selectors beside .to-header, .to-brand, .to-here, .to-main, .to-apps, .to-app, .to-app-open,
+     .to-icon and Write's .write-page. test/browser/first-paint.test.ts checks that each word is within two pixels of
+     its final place.
+
+     On the home page this is the site's name as the wordmark and the apps' names as rows, with space for the icons.
+     On an app's page it is the app's name where a new document's title goes, and its description where the document's
+     first words go. The line for agents and the templates' names are visually hidden (.sr-only).
+
+     The size is the default one (BASE), until the shell applies the size setting (kit/ui/zoom.ts applySize). */
   :root:has(> body > #to-first) {
     --to-doc: 1.3;
     --to-nav: 1.3;
   }
   #to-first > h1 {
     margin: 0;
-    /* The Serif's stand-in alone (fonts.css), so the first paint asks for no face the page does not preload. */
+    /* Only the Serif's stand-in (fonts.css), so that the first paint does not request a font that the page does not preload. */
     font-family: 'IBM Plex Serif Stand-in', var(--to-font-serif);
-    /* The wordmark's line is the menu button's height, as the brand's box is, so its words sit where the brand's do. */
+    /* The line is as tall as the menu button, as the brand's box is, so the words are in the same place. */
     line-height: var(--to-touch);
     padding-inline-start: calc(var(--to-col-inset-l) + var(--to-row-inset));
   }
@@ -909,7 +892,7 @@
   }
   #to-first > h1:has(+ p)::before {
     content: '';
-    /* The title box's border and padding: its words start there. */
+    /* The title box's border and padding, before its words. */
     margin-inline-end: calc(1px + var(--to-field-pad));
   }
   #to-first > ul {
@@ -923,14 +906,14 @@
     content: '';
     flex: none;
   }
-  /* The first words on the paper, under the bar's room and the column's top (the responsive layer below takes them away where the
-     bar is at the foot or the paper meets the header). */
+  /* The first words on the paper, below the bar and the column's top padding. The responsive layer below removes that
+     space where the bar is at the foot or the paper touches the header. */
   #to-first > h1 + p {
     margin: calc(var(--to-bar-h) + var(--to-gutter)) 0 0;
   }
 
-  /* The foot (kit/ui/home.ts): who made it and where its source is, quiet, its words in line with the apps' names, clear of
-     a phone's home indicator. */
+  /* The foot (kit/ui/home.ts): who made the site and where its source is, in line with the apps' names and above a
+     phone's home indicator. */
   .to-home-foot {
     padding: 1.5em 0.5em max(1.5em, env(safe-area-inset-bottom));
     color: var(--to-ink-3);
@@ -942,9 +925,8 @@
   .to-home-foot a {
     color: inherit;
   }
-  /* An app's kept documents line up with it (Paul, 2026-10-12: "The preview documents are supposed to be aligned with
-     the app names and icons"): a row's inset is the app row's, so a preview's edge is the icon's and the words are as
-     far from the preview as the name from the icon; "n more" starts its words there too. */
+  /* An app's saved documents line up with its row: the preview with the icon, and the words with the name. "n more"
+     lines up with the words too. */
   .to-drive {
     list-style: none;
     margin: 0 0 0.375em;
@@ -1009,13 +991,13 @@
     color: var(--to-ink-2);
   }
 
-  /* ---- a kept document's preview in the menu's results: smaller than its box (kit.css) ---- */
+  /* ---- a saved document's preview in the menu's search results: smaller than the usual box (kit.css) ---- */
   .to-found to-preview {
     width: 3em;
     height: 2.25em;
   }
 
-  /* ---- Share: post the link to a service; the show link; the embed code ---- */
+  /* ---- Share: posting the link to a service; the show link; the embed code ---- */
   .to-post {
     display: flex;
     flex-wrap: wrap;
@@ -1032,7 +1014,7 @@
     height: var(--to-touch);
   }
 
-  /* ---- the embed view: the pages alone, in another site's frame ---- */
+  /* ---- the embed view: only the pages, in another site's frame ---- */
   .to-embed-head {
     display: flex;
     align-items: center;
@@ -1155,7 +1137,7 @@
     left: 0.25rem;
     z-index: 10;
     transform: translateY(-200%);
-    /* Inside the screen at any size: its words wrap rather than run past the edge. */
+    /* Within the screen at any size: its words wrap. */
     max-width: calc(100% - 0.5rem);
     white-space: normal;
     text-align: start;
@@ -1164,7 +1146,7 @@
     transform: none;
   }
 
-  /* ---- another version kept here: a quiet line above the bar ---- */
+  /* ---- another saved version of the document: a line above the bar ---- */
   .to-other {
     display: flex;
     align-items: center;
@@ -1184,7 +1166,7 @@
     min-width: 0;
     margin: 0;
   }
-  /* ---- the Display Link of someone else's document: a quiet line under the header, a link is a copy ---- */
+  /* ---- the Present link of someone else's document: a line under the header that says a link is a copy ---- */
   .to-copies {
     display: flex;
     align-items: center;
@@ -1209,11 +1191,11 @@
     }
   }
 
-  /* ---- the size of everything, in the menu: the eye, then the stepper, no words (drawer.ts) ---- */
+  /* ---- the size setting, in the menu: an eye icon and the stepper (drawer.ts) ---- */
   .to-size {
     flex-wrap: wrap;
   }
-  /* Near the drawer's top (drawer.ts), a row of its own. */
+  /* A row of its own near the drawer's top (drawer.ts). */
   .to-drawer-inner > .to-size {
     padding: 0.5em 1em;
     border-bottom: 1px solid var(--to-border);
@@ -1263,7 +1245,8 @@
     color: inherit;
   }
 
-  /* The hidden box that holds a phone's keyboard up between a tap that makes a document and its editor being drawn (kit/ui/chrome.ts startEditing). */
+  /* A hidden box that keeps a phone's keyboard open between the tap that creates a document and the moment its editor
+     is drawn (kit/ui/chrome.ts startEditing). */
   .to-keyboard-hold {
     position: fixed;
     inset: 0 auto auto 0;
@@ -1271,21 +1254,21 @@
     height: 1px;
     opacity: 0;
     overflow: hidden;
-    /* iOS draws the caret of a focused box itself, whatever its opacity: none to draw, and nothing under the keyboard for it to scroll into view (at the top start, never the bottom end). */
+    /* iOS draws the caret of a focused box even at opacity 0, so the caret is transparent. The box is at the top
+       start, so that iOS does not scroll to it. */
     caret-color: transparent;
     color: transparent;
     pointer-events: none;
   }
 }
 @layer responsive {
-  /* On a phone, or under a finger, a document's frame runs to the screen's edges (above, .to-main). */
+  /* On a phone or on touch, a document's frame reaches the screen's edges (.to-main, above). */
   @media (max-width: 640px), (pointer: coarse) {
     .to-main {
       --to-bleed-l: calc(-1 * var(--to-inset-l));
       --to-bleed-r: calc(-1 * var(--to-inset-r));
     }
-    /* The paper meets the header's hairline: no strip of the page's grey between the border and the document (Paul,
-       2026-10-10: "it has a border that has a gap between border and the main menu area"). */
+    /* The paper touches the header's hairline, with no strip of the page's gray between them. */
     .to-main.to-wide:has(> to-write-editor) {
       padding-top: 0;
     }
@@ -1294,7 +1277,7 @@
     }
   }
   @media (max-width: 760px) {
-    /* The Share dialog takes the whole screen on a phone, as another document edited in place does (responsive.css). */
+    /* The Share dialog takes the whole screen on a phone, as the dialog for an embedded document does (responsive.css). */
     .to-share-dialog .to-dialog {
       margin: 0;
       width: 100vw;
@@ -1307,7 +1290,8 @@
       border: 0;
       padding-top: env(safe-area-inset-top);
     }
-    /* The reader's line: the title on a line of its own, its controls (a password's lock, Present, Edit) on the next, since a phone has no width for all four. */
+    /* The title is on its own line, and the controls (a password's lock, Present, Edit) are on the next, because a
+       phone is too narrow for all four. */
     .to-display-head {
       flex-wrap: wrap;
     }
@@ -1317,7 +1301,7 @@
     .to-display-head .to-trust-words {
       display: none;
     }
-    /* The lock beside the title is its icon alone; its words are its label, and the Privacy dialog's. */
+    /* The lock beside the title is only an icon. Its words are its label, and are in the Privacy dialog. */
     .to-header .to-trust-words {
       position: absolute;
       width: 1px;
@@ -1328,7 +1312,7 @@
     .to-header .to-trust {
       padding: 0;
     }
-    /* The words and Close on the first line, what can be done under them. */
+    /* The words and Close are on the first line, and the actions are under them. */
 
     .to-arrival {
       grid-template-columns: 1fr auto;
@@ -1342,11 +1326,10 @@
     }
   }
   @media (pointer: coarse) {
-    /* The bar comes with the focus (kit/ui/chrome.ts: indoc): while nothing in the document has it (reading), the bar
-       slides under the column's foot and its room goes with it; an editor whose keys are the
-       document (the Calculator and the Calendar: data-bar="always") keeps it. While words are selected the context bar is the row
-       (kit/ui/context.ts: docked), and the bar's own steps aside under it. The bar's place under a finger, its glide and
-       the header stepping aside while a box is typed in are a page's frame's (page-frame.css). */
+    /* On touch the bar is shown while the document has the focus (kit/ui/chrome.ts: indoc). While reading, it slides
+       under the column's foot and its space is removed. The Calculator and the Calendar keep it (data-bar="always"),
+       because their keys are the document. While words are selected, the context bar takes the bar's row
+       (kit/ui/context.ts: docked). */
     to-chrome:not([indoc]) .to-column.barred:not(:has(> main > .to-editor[data-bar='always'])),
     :root[data-context-row] .to-column.barred {
       padding-bottom: 0;
@@ -1357,12 +1340,12 @@
       opacity: 0;
       pointer-events: none;
     }
-    /* The page before the app (above, #to-first): no bar's room over the first words either. */
+    /* The page before the app loads (#to-first, above) has no space for the bar here either. */
     #to-first > h1 + p {
       margin-top: 0;
     }
-    /* Share floats with the menu button while the header has stepped aside, one touch width before it; opaque while the
-       drawer is open (the menu button's own, page-frame.css). */
+    /* While the header is away, Share floats beside the menu button, one touch target before it. It is opaque while
+       the drawer is open, as the menu button is (page-frame.css). */
     to-chrome[editing] .to-page-menu.to-share-btn {
       inset-inline-end: calc(max(0.25em, env(safe-area-inset-right)) + var(--to-touch) + 0.25em);
     }

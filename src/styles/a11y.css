@@ -1,4 +1,4 @@
-/* What changes for a person's settings: less motion, more contrast, forced colours. Last, so it wins. */
+/* What changes for a person's settings: reduced motion, more contrast, forced colors. This layer is last, so it wins. */
 @layer a11y {
   .sr-only {
     position: absolute;
@@ -8,7 +8,8 @@
     clip: rect(0 0 0 0);
     white-space: nowrap;
   }
-  /* The Display Link's words, read by a screen reader behind the pages (kit/text/text-view.ts): shown should the keyboard reach a link in them. */
+  /* The text layer of a Present link, read by a screen reader before the pages (kit/text/text-view.ts). It is shown
+     when the keyboard reaches a link in it. */
   .to-display-text.sr-only:focus-within {
     position: static;
     width: auto;

@@ -1,24 +1,25 @@
-/* Tracked changes and comments drawn over the words for a host (kit/text/redline.ts; docs/library.md, Tracked changes
-   and comments for a host): each person's words put in on a wash of their color and underlined in it, their
-   restyling underlined with dots, under the highlights' default names (redline.ts PREFIX, "tlo-by-"; a host that names
-   its own colors them itself); the comments' words on a post-it's yellow, in either theme; and among the words, the
-   ghosts the editor draws and never writes (kit/text/text.ts Ghost): the words taken out, struck through in red,
-   brackets in their author's color with a lozenge of initials after the opening one, filled while it waits for this
-   reader, a paragraph taken out a line of its own, a card's change a line at its head. None of it is part of the
-   words, so none of it is selected. Each person's highlights are given their rules as they are painted, in their
-   colors (redline.ts colorAt, ruleFor): COLORS first, made to read on the paper of either theme. Only the editors' stylesheet
-   (editors.css) has this sheet: no page of the site draws changes. */
+/* Tracked changes and comments drawn over the text for a host (kit/text/redline.ts; docs/library.md, Tracked changes
+   and comments for a host). Only editors.css includes this sheet, because the site draws no changes.
+
+   Added words have a wash and an underline of their author's color, restyled words a dotted underline, and commented
+   words a yellow highlight. These use the default highlight names (redline.ts PREFIX, "tlo-by-"). A host with its own
+   prefix styles them itself. Each person's rules are added when their highlights are painted (redline.ts colorAt,
+   ruleFor).
+
+   The rest is the editor's ghosts (kit/text/text.ts Ghost), which are not part of the text and cannot be selected:
+   deleted words struck through in red, and brackets in the author's color with a label of initials, filled while the
+   change waits for this reader. */
 @layer kit {
   ::highlight(tlo-by-comment) {
     background-color: color-mix(in srgb, #f5c400 35%, transparent);
   }
 
-  /* A ghost a whole block's worth (Ghost's `block`): a line of its own before the block's words. */
+  /* A ghost with `block`: a line of its own before the block's words. */
   .tx-ghost-block {
     display: block;
     margin-bottom: 0.4em;
   }
-  /* The words taken out, in place: struck through in red, on a wash of it. */
+  /* Deleted words, in place. */
   .tx-out {
     color: var(--to-danger);
     text-decoration: line-through 0.12em var(--to-danger);
@@ -27,7 +28,7 @@
   .tx-gone {
     text-decoration: none;
   }
-  /* The last paragraphs taken out, with none standing after them: a line of their own after the last one's words. */
+  /* Deleted paragraphs at the end of the document: a line of their own after the last block's words. */
   .tx-gone-after {
     margin: 0.4em 0 0;
   }
@@ -38,7 +39,7 @@
     color: var(--c);
     font-weight: 600;
   }
-  /* The lozenge, the size of the words: tapped, the host opens the edit it names (its data-ghost, "edit:" and ids). */
+  /* The label of initials. A tap opens the edit it names (its data-ghost: "edit:" and ids). */
   .tx-loz {
     display: inline-block;
     margin: 0 0.25em 0 0.1em;
@@ -53,8 +54,8 @@
     text-decoration: none;
     cursor: pointer;
   }
-  /* Filled: the paper's ink over the person's color, white in the light theme, the dark paper in the dark, where every
-     color past the first six is a light one (redline.ts colorAt). */
+  /* Filled: the text is the paper's color, so white in the light theme and dark in the dark theme, where the colors
+     after the first six are light (redline.ts colorAt). */
   .tx-loz.tx-loz-waiting {
     background: var(--c);
     color: light-dark(#fff, var(--to-paper));

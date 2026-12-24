@@ -1,11 +1,12 @@
-/* Tokens: the colours, type, radii and shadows everything is built from. Light at :root, dark under
-   [data-theme=dark] (set by the theme script in the page before the first paint and kit/ui/theme.ts after). The dark
-   theme keeps the separation Paul asked for: the page darker than the panels, text a step lighter, edges
-   that can be seen (3:1), the accent lighter with dark words on it. test/contrast.test.ts reads every pair. */
+/* The design tokens: colors, fonts, radii and shadows. The light theme is at :root and the dark one under
+   [data-theme=dark], which the theme script in the page sets before the first paint and kit/ui/theme.ts after that.
+   In the dark theme the page is darker than the panels, edges have a contrast of 3:1, and the accent is lighter with
+   dark words on it. test/contrast.test.ts checks each pair. */
 @layer tokens {
   :root {
-    /* The type is IBM Plex, the site's own (fonts.css), with the system's stack behind it while a face is on its way and
-       for the scripts Plex is not shipped for. Arabic, Hebrew (and Yiddish) and Hindi in Plex's own, Urdu in the device's Nastaliq (below). */
+    /* The font is IBM Plex (fonts.css). The system's fonts follow it, for use while a file loads and for the scripts
+       that Plex lacks. Arabic, Hebrew (and Yiddish) and Hindi use Plex's own fonts, and Urdu the device's Nastaliq
+       (below). */
     --to-font-system: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --to-font: 'IBM Plex Sans', 'IBM Plex Sans Arabic', 'IBM Plex Sans Hebrew', 'IBM Plex Sans Devanagari', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --to-font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace;
@@ -19,24 +20,25 @@
     --to-border-strong: hsl(240 5% 64.9%);
     --to-ink: hsl(240 5.9% 10%);
     --to-ink-2: hsl(240 5.3% 26.1%);
-    /* The quietest text still has to read on the greyest surface: 6.9:1 on --to-surface-2. */
+    /* The quietest text color is still readable on the grayest surface: 6.9:1 on --to-surface-2. */
     --to-ink-3: hsl(240 5.2% 33.9%);
     --to-accent: hsl(243.4 75.4% 58.6%);
     --to-accent-soft: hsl(226.5 100% 93.9%);
     --to-on-accent: hsl(0 0% 100%);
     --to-danger: hsl(0 72.2% 50.6%);
     --to-success: hsl(142.1 76.2% 36.3%);
-    /* Go, under words: the green deep enough for white words (the link guard's button). */
+    /* A green dark enough for white words (the link guard's button). */
     --to-go: hsl(142.1 76.2% 27%);
     --to-warning: hsl(32.1 94.6% 43.7%);
-    /* How long a short link has left (the arrival banner): over a week, within a week, the last day. Filled, with words that read on them. */
+    /* The background of the banner that says how long a short link has left: over a week, within a week, the last
+       day. Each contrasts with its words. */
     --to-ok-bg: hsl(142.4 71.8% 29.2%);
     --to-ok-ink: hsl(0 0% 100%);
     --to-soon-bg: hsl(43.3 96.4% 56.3%);
     --to-soon-ink: hsl(240 5.9% 10%);
     --to-last-bg: hsl(0 73.7% 41.8%);
     --to-last-ink: hsl(0 0% 100%);
-    /* Paper: white in both themes, a page stays a page, so its ink, its lines and its accent are the light theme's whatever the theme. */
+    /* Paper is white here, with its own ink, line and accent colors. */
     --to-paper: hsl(0 0% 100%);
     --to-paper-ink: hsl(240 5.9% 10%);
     --to-paper-muted: hsl(240 5.2% 33.9%);
@@ -47,48 +49,47 @@
     --to-input-bg: var(--to-surface);
     --to-input-border: var(--to-border);
 
-    /* Radii and shadows in em: as round and as deep as the words they hold are large, in the document or the nav. */
+    /* Radii and shadows in em, so that they scale with the text they surround. */
     --to-radius: 0.5em;
     --to-radius-sm: 0.375em;
     --to-radius-pill: 999em;
     --to-shadow: 0 1px 0.125em hsl(240 3.8% 46.1% / 12%);
     --to-shadow-pop: 0 0.25em 1em rgb(0 0 0 / 16%);
-    /* The header is nav: its height is the nav's (kit.css, --to-nav-font), wherever it is reckoned with. */
+    /* The header's height is in the nav's scale (kit.css, --to-nav-font), wherever it is used. */
     --to-header-h: calc(3.5 * var(--to-nav-font));
-    /* The app's bar, one row: a finger's target and its padding, in the nav's scale (page.css, the bar's place). */
+    /* The app's bar: one row of touch targets with padding, in the nav's scale (its place is in page-frame.css). */
     --to-bar-h: calc(3.5 * var(--to-nav-font));
-    /* The column's height, what a canvas or a map fills: <to-chrome> sets it as measured (kit/ui/chrome.ts);
-       until then, and for an editor drawn alone, the screen less the header and the bar. */
+    /* The column's height, which a canvas or a map fills. <to-chrome> sets the measured value (kit/ui/chrome.ts).
+       Before that, and for an editor without it, this is the screen less the header and the bar. */
     --to-col-h: calc(100dvh - var(--to-header-h) - var(--to-bar-h));
-    /* A finger's target, 44 of the stylesheet's pixels: the document's here, the nav's on every nav element (kit.css).
-       A finger does not grow with the words: the document's grows to the nav's limit (120%) and no further, so at 200% a
-       row's grip, tick and menu leave its words the room (the review of 2026-10-11: 114px each had left a task 25px). */
+    /* A touch target: 44px at the document's scale here, and at the nav's on nav elements (kit.css). The document's
+       grows only up to the nav's limit (120%), because at 200% the grip, checkbox and menu of a row would leave
+       little room for its words. */
     --to-touch: min(2.75rem, calc(2.75 * var(--to-nav-font)));
     --to-max-w: 67.5rem;
-    /* The column's side insets: the gutter (or the notch), or half of what the window has over the measure and the
-       gutter, whichever is more. Worked out here, where both readers inherit it: the column's padding (page.css .to-main)
-       and the home page's header, whose wordmark starts where the column does (Paul, 2026-10-12: "keep the logo aligned
-       with the list of apps below"). The 100% is the reader's own: the window's width, for both. */
+    /* The column's side insets: the gutter (or the notch), or half of the window's width beyond the measure and the
+       gutter, whichever is more. They are here so that the column's padding (page.css .to-main) and the home page's
+       header share them, and the wordmark starts where the column does. The 100% is the width of the element that
+       uses them, which is the window's for both. */
     --to-col-inset-l: max(var(--to-gutter), env(safe-area-inset-left), (100% - var(--to-max-w)) / 2 + var(--to-gutter));
     --to-col-inset-r: max(var(--to-gutter), env(safe-area-inset-right), (100% - var(--to-max-w)) / 2 + var(--to-gutter));
-    /* A row's inset inside the column, from its hover box to its icon (page.css .to-app-open), in the document's scale;
-       the home page's wordmark is set in by as much, so its first letter stands on the icons' edge. */
+    /* A row's inset, from its hover box to its icon (page.css .to-app-open), in the document's scale. The home page's
+       wordmark has the same inset, so it lines up with the icons. */
     --to-row-inset: calc(0.5 * var(--to-scale));
-    /* A field's inside, from its border to its words (kit.css, the fields), in the field's own ems: the title's box,
-       and the title an app's page shows before the app is there (page.css, #to-first). */
+    /* A field's padding, in the field's em (kit.css, the fields). Used by the title's box and by the title that an
+       app's page shows before the app loads (page.css, #to-first). */
     --to-field-pad: 0.625em;
-    /* The line: body text's, and the tighter one of headings and labels. */
+    /* The line heights: for body text, and a tighter one for headings and labels. */
     --to-line: 1.5;
     --to-line-label: 1.25;
-    /* The gutter: a number of the scale's 16px (12 on a narrow screen, responsive.css), the document's here and the
-       nav's on every nav element. */
+    /* The gutter, as a multiple of 16px (12px on a narrow screen, responsive.css): the document's here, and the nav's on nav elements. */
     --to-gutter-k: 1;
     --to-gutter: calc(var(--to-gutter-k) * 1rem);
     color-scheme: light;
   }
-  /* Urdu reads in Nastaliq (Paul, 2026-10-11: the best path for colloquial speakers; docs/translation.md §8): the
-     device's own, which every iPhone, Android from 8 and Windows ship, and the Arabic stack (the device's Naskh) where
-     none is there. No font is bundled. Nastaliq's letters climb and fall further than Naskh's, so its lines are taller. */
+  /* Urdu uses the device's own Nastaliq font (docs/translation.md), which iPhones, Android 8 and later, and Windows
+     have, or else the Arabic fonts. No Nastaliq font is included. Its letters are taller than Naskh's, so the lines
+     are taller too. */
   :lang(ur) {
     --to-font: 'Noto Nastaliq Urdu', 'Urdu Typesetting', 'Jameel Noori Nastaleeq', 'Awami Nastaliq', var(--to-font-system);
     --to-line: 1.9;
@@ -109,7 +110,7 @@
     --to-danger: hsl(0 98.6% 67.9%);
     --to-success: hsl(141.6 72.4% 55.2%);
     --to-go: var(--to-success);
-    /* The paper follows the theme (Paul, 2026-10-10: the Word Processor respects dark mode); print and the drawn pages stay white. */
+    /* In the dark theme the paper is dark too. Print and the drawn pages stay white. */
     --to-paper: hsl(240 5.3% 12.5%);
     --to-paper-ink: hsl(240 9.1% 92%);
     --to-paper-muted: hsl(240 6% 76%);

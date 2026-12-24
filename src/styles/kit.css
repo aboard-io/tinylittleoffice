@@ -1,33 +1,29 @@
-/* The kit: base, and the pieces every app reaches for (bar, buttons, menus, dialogs, fields, the toast), on the site
-   and on any page that holds an editor (editors.css). Plain class names, prefixed to-; light DOM throughout. The
-   site's own page and chrome (the root and the body, the shell, the header, home, the drawer) are page.css's.
+/* The kit's base styles and shared pieces (bar, buttons, menus, dialogs, fields, toast), for the site and for any
+   page with an editor (editors.css). Class names start with to-, and everything is in the light DOM. The site's own
+   page (the root and body, the shell, the header, home, the drawer) is in page.css.
 
-   Lengths, one rule for every stylesheet: rem for the document, em inside a nav element, px only for hairlines and
-   media queries (test/stylesheets.test.ts holds every sheet to it). The size of everything (kit/ui/zoom.ts) is two plain
-   numbers on the root: --to-doc, the root's font size (the browser's default × it), which every rem follows; and --to-nav, the font
-   size of each nav element (the list below), which every em inside it follows and which stops at the nav's limit. A
-   font size inside the nav is a part of --to-scale (the 16px of the scale it is under: the document's rem, the nav's
-   font size), never of its parent's, so a small label in a small box is not smaller again. A length measured on the
-   screen is a length set here: nothing is zoomed, so nothing placed from the page's coordinates is divided by
-   anything. */
+   Units, in every stylesheet: rem in the document, em inside a nav element, and px only for hairlines and media
+   queries (test/stylesheets.test.ts checks this). The size setting (kit/ui/zoom.ts) is two numbers on the root.
+   --to-doc scales the root's font size, which rem follows. --to-nav scales the font size of each nav element (the
+   list below), which the ems inside follow, and it has an upper limit. A font size inside the nav is a fraction of
+   --to-scale (16px at the current scale) and not of its parent's font size, so nested small labels do not shrink
+   twice. Nothing uses CSS zoom, so coordinates measured on the screen can be used as they are. */
 @layer kit {
   *,
   *::before,
   *::after {
     box-sizing: border-box;
   }
-  /* The nav's scale, on the root as the tokens are: the font size of every nav element, which its ems follow; the
-     browser's default (a rem without the document's scale, --to-doc, which is the root's font size on the site's page:
-     page.css) times the nav's. Written here, worked out where it is used: a rem is the root's anywhere. */
+  /* The font size of nav elements: the browser's default size (a rem divided by --to-doc, which page.css puts in the
+     root's font size) times the nav's scale. It is computed where it is used. */
   :root {
     --to-nav-font: calc(1rem / var(--to-doc, 1) * var(--to-nav, 1));
     --to-scale: 1rem;
   }
-  /* The nav: everything that is nav, not document, grows with the size of everything up to 120% and no further
-     (zoom.ts NAV_MAX), while the words, the cards and the pictures go on to 200%. Each of these is drawn at the nav's
-     font size and its lengths inside are em; a finger's target and the gutter are the nav's too. One list: an app's
-     own bar (anything nav, not document) joins it rather than inventing its own. The site's header, menu button and
-     Share are nav too, and are the site's page's (page.css). */
+  /* The nav elements: all interface that is not the document. They grow with the size setting up to 120% (zoom.ts
+     NAV_MAX), while the document goes on to 200%. Each has the nav's font size and lengths in em, and the nav's touch
+     target and gutter. Add an app's own bar to this list. The site's header, menu button and Share are nav too, in
+     page.css. */
   :is(
     to-bar,
     .to-drawer,
@@ -51,19 +47,18 @@
     --to-scale: var(--to-nav-font);
     --to-touch: calc(2.75 * var(--to-nav-font));
     --to-gutter: calc(var(--to-gutter-k) * var(--to-nav-font));
-    /* Where the menu button sits, at the top inline end, and the room it takes in the header. */
+    /* Where the menu button is, at the top inline end, and the room it takes in the header. */
     --to-edge-e: max(var(--to-gutter), env(safe-area-inset-right));
     --to-burger-w: calc(var(--to-edge-e) + var(--to-touch));
   }
-  /* A control's words are the browser's own size (13.33px) unless a rule says otherwise: here a part of the scale it
-     is under, so they grow with the size of everything as the rest do. */
+  /* A browser gives controls a fixed 13.33px. Here they are a fraction of the current scale, so that they follow the size setting. */
   button,
   input,
   select,
   textarea {
     font-size: calc(0.8333 * var(--to-scale));
   }
-  /* Code and keys in Plex Mono, the type's own monospace (tokens.css), not the browser's. */
+  /* Code and keys in Plex Mono (tokens.css), not the browser's monospace font. */
   code,
   kbd,
   pre,
@@ -84,8 +79,8 @@
     color: var(--to-ink-3);
     font-size: 0.9em;
   }
-  /* The line under an app's bar that says what to do (bar.ts hintLine), three on a phone. Its height is always the same, so
-     what is under it never moves. A sentence that does not fit goes whole to the next column, out of sight. */
+  /* The hint under an app's bar (bar.ts hintLine): one line, or three on a phone. Its height is fixed, so that
+     nothing under it moves. A sentence that does not fit moves to the next column, out of sight. */
   .to-hint-line {
     --lines: 1;
     flex: none;
@@ -100,7 +95,7 @@
     display: inline-block;
     margin-inline-end: 0.3em;
   }
-  /* Nothing here yet, and what to do about it: words and a button, in a column (the site's empty views, a host's empty section). */
+  /* An empty view: what to do about it, in words and a button. */
   .to-empty {
     display: flex;
     flex-direction: column;
@@ -158,8 +153,8 @@
     padding: 0;
     width: var(--to-touch);
   }
-  /* An icon is `--i` of the 16px of the scale it is under (icons.ts, mark.ts): the nav's in the nav, the document's in
-     the document, whatever the size of the words beside it. */
+  /* An icon's size is `--i` sixteenths of the current scale (icons.ts, mark.ts): the nav's in the nav, the document's
+     in the document, whatever the size of the words beside it. */
   .to-icon,
   .to-mark,
   #to-first li > a::before {
@@ -186,15 +181,15 @@
     scrollbar-width: none;
     background: var(--to-bg);
   }
-  /* A bar in the document's own gutter: the gutter it reaches over is the document's (in rem), its own padding the nav's. */
+  /* A bar inside the document extends over the document's gutter (in rem). Its own padding is the nav's. */
   to-bar:not(:is(.to-dialog, .to-doc-dialog, .to-drawer) *) {
     margin: 0 calc(-1 * var(--to-gutter-k) * 1rem);
   }
   to-bar::-webkit-scrollbar {
     display: none;
   }
-  /* A page's own commands in an editor's bar (kit/core/element.ts ownTools, mount's `commands`): a group of their own
-     after the editor's tools, a hairline before it, and Undo and Redo after it. */
+  /* A page's own commands in an editor's bar (kit/core/element.ts ownTools, mount's `commands`): a group after the
+     editor's tools and a hairline, before Undo and Redo. */
   .to-bar-own {
     flex: none;
     display: flex;
@@ -218,12 +213,12 @@
   to-bar > * {
     flex: none;
   }
-  /* A label in the bar is one line, always (Paul, 2026-10-09: "The menu bars often wrap individual lines"). */
+  /* A label in the bar does not wrap. */
   to-bar .to-btn,
   to-bar .to-btn > span {
     white-space: nowrap;
   }
-  /* dateNav(): back, what is on view, on, Today. */
+  /* dateNav(): back, the current period, forward, Today. */
   .to-datenav {
     display: flex;
     align-items: center;
@@ -237,9 +232,9 @@
     white-space: nowrap;
   }
 
-  /* ---- a chip: a few words in a pill beside a thing's words (an outline's line name, its status, its due day). A button
-     where a tap does something. accent: the site's; quiet: the surface's; tint: its own colour (--chip) as a wash, the
-     words in a dark mix of it, so a light colour (a yellow) reads as itself and stays legible. ---- */
+  /* ---- a chip: a few words in a pill (an outline's line name, status or due day). It is a button where a tap does
+     something. `accent` is the site's color and `quiet` the surface's. `tint` has its own color (--chip) as a wash,
+     with words in a dark mix of it, so that they are readable even on yellow. ---- */
   .to-chip {
     flex-shrink: 0;
     align-self: center;
@@ -279,7 +274,7 @@
     outline-offset: 1px;
   }
 
-  /* ---- a table of the chrome's (the shortcuts, where a link fits, an outline's agenda): words at the start, a line between rows, quiet headings ---- */
+  /* ---- a table in the interface (the shortcuts, where a link fits, an outline's agenda) ---- */
   .to-table {
     width: 100%;
     border-collapse: collapse;
@@ -306,7 +301,7 @@
     font-weight: 400;
   }
 
-  /* A colour as a dot, in a menu item or a bar button (--swatch is the colour). */
+  /* A color as a dot in a menu item or a bar button. --swatch is the color. */
   .to-swatch {
     display: inline-block;
     width: 1.125em;
@@ -317,7 +312,7 @@
     flex: none;
   }
 
-  /* ---- the contextual bar (<to-context>): beside the thing in hand ---- */
+  /* ---- the context bar (<to-context>), beside the selected thing ---- */
   to-context {
     display: contents;
   }
@@ -338,7 +333,7 @@
     border-radius: var(--to-radius);
     box-shadow: var(--to-shadow-pop);
   }
-  /* Its own display would otherwise outweigh the browser's hiding of a closed popover. */
+  /* Hides a closed popover, because the display above outranks the browser's own rule. */
   .to-context:not(:popover-open) {
     display: none;
   }
@@ -353,7 +348,7 @@
   .to-context .to-tool {
     width: 2.25em;
   }
-  /* Under a finger the bubble's and the contextual bar's buttons are full size. */
+  /* Full-size buttons for touch. */
   @media (pointer: coarse) {
     .to-context .to-btn {
       min-height: var(--to-touch);
@@ -363,7 +358,7 @@
       width: var(--to-touch);
     }
   }
-  /* A line under the context bar's buttons (Paste refused: use the keyboard's). */
+  /* A line under the context bar's buttons, for example when Paste was refused. */
   .to-context-hint {
     flex: 1 0 100%;
     margin: 0;
@@ -391,7 +386,7 @@
   }
 
   /* ---- rows (kit/text/rows.ts): a row's handle, and where a dragged row would land ---- */
-  /* The handle alone takes a finger's drag from the page (the rest of the row scrolls as ever). */
+  /* Only the handle stops the page from scrolling under a finger. The rest of the row scrolls it. */
   .to-rows-handle {
     position: relative;
     touch-action: none;
@@ -421,7 +416,7 @@
     display: none;
   }
   @media (pointer: coarse) {
-    /* Under a finger the handle is 44px to hit, whatever it draws. */
+    /* On touch the handle is 44px to tap, larger than what is drawn. */
     .to-rows-handle::before {
       content: '';
       position: absolute;
@@ -469,7 +464,8 @@
     border-radius: var(--to-radius-sm);
     cursor: pointer;
   }
-  /* One highlight: the item with the focus (a mouse over an item takes the focus to it), or the one under the mouse while the focus is not in the menu. */
+  /* Only one item is highlighted: the focused one (moving the mouse over an item focuses it), or the one under the
+     mouse while the focus is outside the menu. */
   .to-menu:not(:focus-within) .to-menu-item:hover,
   .to-menu-item:focus,
   .to-menu:not(:focus-within) .to-option:hover,
@@ -493,7 +489,7 @@
     flex: 1;
     min-width: 0;
   }
-  /* Beside a wide thumbnail the words have less room: a name ellipsises, a blurb wraps. */
+  /* Beside a wide thumbnail there is less room: a name is cut with an ellipsis, and a description wraps. */
   .to-option-words > span {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -503,7 +499,7 @@
   .to-option-words small {
     color: var(--to-ink-3);
   }
-  /* A submenu's arrows, in and back. */
+  /* A submenu's arrows, mirrored in right-to-left languages. */
   .to-menu-into:dir(rtl) {
     transform: scaleX(-1);
   }
@@ -524,8 +520,7 @@
     letter-spacing: 0.04em;
     color: var(--to-ink-3);
   }
-  /* A menu of rows (the Download menu's formats): wider than a menu, the format's words at the left and its actions,
-     each a 44px target, at the right. */
+  /* A menu of rows (the Download menu's formats): the format's name at the start and its actions, each a 44px target, at the end. */
   .to-menu:has(.to-menu-row) {
     width: min(22.5em, calc(100vw - 2 * var(--to-gutter)));
   }
@@ -564,35 +559,31 @@
   .to-option[aria-selected='true'] {
     background: var(--to-accent-soft);
   }
-  /* The templates list: wide enough for a name and its blurb beside the preview, and it scrolls (place() caps its height to the screen). */
-  /* The templates, in a dialog over the screen (home.ts): wide, the options a grid of rows that scrolls under the head. */
+  /* The templates dialog (home.ts): wide, with a grid of options that scrolls under the heading. */
   .to-dialog.to-templates-dialog {
     width: min(60em, calc(100vw - 2em));
   }
   .to-listbox {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(18.75em, 1fr));
-    grid-auto-rows: max-content; /* a row is as tall as its words and preview, never the touch minimum alone */
+    grid-auto-rows: max-content; /* A row is as tall as its words and preview. */
     align-items: start;
     gap: 0.25em;
     padding: 0.5em 0;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  /* A row never widens its column: a long name is cut with an ellipsis (a grid item's least width is its content unless
-     told otherwise). The row's padding is the gutter, the head's (0.5em), so each preview is flush with the heading's
-     edge and its highlight reaches the dialog's; the preview and the words at the row's top, so the preview sits
-     beside the template's name however long the blurb under it (Paul, 2026-10-11: "Align the previews to the far left"). */
+  /* min-width 0, so that a long name is cut with an ellipsis (a grid item is otherwise at least as wide as its
+     content). The row's padding is the head's 0.5em, so each preview lines up with the heading. The preview and words
+     are at the row's top, so that the preview stays beside the name when the description is long. */
   .to-listbox > .to-option {
     min-width: 0;
     align-items: start;
     padding-inline: 0.5em;
   }
-  /* The list takes what the head leaves and scrolls inside it (a phone's whole screen: responsive.css). */
-  /* The heading leads with the app's name, at the logotype's size but in the sans and not bold, and on one line: on a
-     phone it shrinks to fit beside the Close button rather than wrap (Paul, 2026-10-10). */
-  /* Its head keeps the half em: the previews under it sit at the far left of the list (Paul, 2026-10-11), and the
-     heading stays over them. */
+  /* The app's name in the heading, at the logotype's size but in regular Sans, on one line. On a phone it shrinks to
+     fit beside the Close button. */
+  /* The head keeps a 0.5em inset, so that the heading is over the previews at the left of the list. */
   .to-templates-dialog .to-dialog-head {
     padding-inline-start: 0.5em;
   }
@@ -611,7 +602,7 @@
     border: 0;
     background: transparent;
   }
-  /* Every preview the one box, 4:3, the page cropped to it (CROPPED, kit/draw/draw.ts): 96 by 72 in a list of templates. */
+  /* A preview is a 4:3 box with the page cropped to it (kit/draw/draw.ts CROPPED): 96 by 72 in a list of templates. */
   .to-thumb {
     flex: none;
     width: 6em;
@@ -641,7 +632,7 @@
   .to-drawer::backdrop {
     background: rgb(0 0 0 / 40%);
   }
-  /* Every dialog hangs from the top: what grows inside it (a preview arriving) grows downwards, and nothing above it moves. */
+  /* Dialogs are placed from the top, so that when the content grows (a preview loads), nothing above it moves. */
   .to-dialog {
     margin: max(1em, 8dvh) auto auto;
     width: min(32.5em, calc(100vw - 2em));
@@ -651,8 +642,7 @@
     border: 1px solid var(--to-border);
     border-radius: var(--to-radius);
     box-shadow: var(--to-shadow-pop);
-    /* The window less the margin the dialog hangs from and as much under it, so its foot (the last row of a long body,
-       which scrolls) is always in the window (#64: less 2em alone left it 8dvh − 1em below the window's foot). */
+    /* The window's height less the margin at the top and as much at the bottom, so that the end of a long dialog stays in the window. */
     max-height: calc(100dvh - 2 * max(1em, 8dvh));
     display: flex;
     flex-direction: column;
@@ -666,9 +656,8 @@
     padding: 0.5em;
     border-bottom: 1px solid var(--to-border);
   }
-  /* The drawer's head is the language picker at the start, a little narrower than the row (Paul, 2026-10-12: "Shrink the
-     language menu a little"), then the mark as the way home beside Close at the end, away from the home page (drawer.ts);
-     the search sits under it. */
+  /* The drawer's head: the language picker at the start, and at the end the logo as a link home (except on the home
+     page) beside Close (drawer.ts). The search is under it. */
   .to-drawer-head .to-drawer-lang {
     display: flex;
     align-items: center;
@@ -681,13 +670,12 @@
     flex: 0 1 auto;
     width: auto;
     min-width: 0;
-    max-width: 10em; /* a field's select stops at 60%; the head's at ten ems */
+    max-width: 10em; /* A select in a field is at most 60% wide. In the head it is at most 10em. */
   }
   .to-drawer-head .to-drawer-home {
     margin-inline-start: auto;
   }
-  /* The heading starts where the body's words do, a dialog's padding in (Paul, 2026-10-16: "align the title in those menu
-     bars with the text below"); the close button keeps the head's own half em at the end. */
+  /* The heading starts where the body's words do. The close button keeps the head's own 0.5em at the end. */
   .to-dialog-head {
     padding-inline-start: 1em;
   }
@@ -702,7 +690,7 @@
   .to-dialog-body > :first-child {
     margin-top: 0;
   }
-  /* About's quotation (drawer.ts): Ionesco on the ephemeral, set as a quotation above the running commit's line. */
+  /* The quotation in About (drawer.ts), above the version. */
   .to-about-quote {
     margin: 1em 0;
     padding-inline-start: 1em;
@@ -716,7 +704,7 @@
     font-size: 0.9em;
     color: var(--to-ink-3);
   }
-  /* ---- Leaving a document that lives only in its link (shell.ts): one line, three answers stacked, narrow ---- */
+  /* ---- leaving a document that is only in its link (shell.ts): one line and three buttons, stacked ---- */
   .to-leave-dialog .to-dialog {
     width: min(26.25em, calc(100vw - 2em));
   }
@@ -728,7 +716,7 @@
   .to-leave-acts .to-btn {
     justify-content: center;
   }
-  /* ---- A zip's documents under Private (open.ts): by app, a row each, three answers stacked, narrow ---- */
+  /* ---- a zip's documents under Private (open.ts): a row each, grouped by app, and three buttons, stacked ---- */
   .to-zip-dialog .to-dialog {
     width: min(26.25em, calc(100vw - 2em));
   }
@@ -762,7 +750,7 @@
   .to-zip-acts .to-btn {
     justify-content: center;
   }
-  /* ---- A money column's currency (columns.ts): one field and OK, narrow ---- */
+  /* ---- a money column's currency (columns.ts): one field and OK ---- */
   .to-currency-dialog .to-dialog {
     width: min(26.25em, calc(100vw - 2em));
   }
@@ -776,7 +764,7 @@
   .to-currency [aria-invalid='true'] {
     border-color: var(--to-danger);
   }
-  /* ---- Insert's address dialogs (insert-dialogs.ts): the address and OK in one row, what it will be under them ---- */
+  /* ---- Insert's address dialogs (insert-dialogs.ts): the address and OK in one row, with a preview under them ---- */
   .to-ask-dialog .to-dialog {
     width: min(40em, calc(100vw - 2em));
   }
@@ -802,7 +790,7 @@
     height: 3em;
     min-width: 4.5em;
   }
-  /* A phone is 300 of these pixels wide at the normal size: the address keeps three times OK's width. */
+  /* On a phone the address keeps three times OK's width. */
   @media (max-width: 640px) {
     .to-ask-ok {
       min-width: 3.5em;
@@ -840,7 +828,7 @@
     color: var(--to-ink-3);
   }
 
-  /* ---- another document edited in place (doc-dialog.ts): large, its own editor filling it ---- */
+  /* ---- an embedded document edited in place (doc-dialog.ts): a large dialog filled by its editor ---- */
   .to-doc-dialog {
     padding: 0;
     border: 0;
@@ -904,9 +892,9 @@
     min-height: 0;
     overflow: auto;
     padding: 0 var(--to-gutter) var(--to-gutter);
-    /* The editor inside measures itself against the screen less the header; here the dialog's head and margins stand for it. */
+    /* The editor computes its height from the screen less the header. In this dialog the head and the margins take the header's place. */
     --to-header-h: calc(7 * var(--to-nav-font));
-    /* The other document is document: the words, a finger's target and the gutter at the document's scale. */
+    /* The embedded document is document, not nav, so its words, touch targets and gutter use the document's scale. */
     font-size: 1rem;
     --to-scale: 1rem;
     --to-touch: min(2.75rem, calc(2.75 * var(--to-nav-font)));
@@ -916,7 +904,7 @@
     outline: none;
   }
 
-  /* The icon picker: a search box, then the library in named sections. */
+  /* The icon picker: a search box, then the icons in named sections. */
   .to-icons .to-dialog {
     width: min(45em, calc(100vw - 2em));
   }
@@ -959,7 +947,7 @@
   .to-icon-btn:hover {
     background: var(--to-surface-2);
   }
-  /* An emoji is drawn by the system's own emoji font, never a web font. */
+  /* An emoji is drawn by the system's emoji font, not a web font. */
   .to-emoji-btn {
     font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
     font-size: calc(1.5 * var(--to-scale));
@@ -973,16 +961,15 @@
     background: var(--to-accent-soft);
   }
 
-  /* A link in the Share dialog (page.css), kept here where it always was: before the fields' rule below, whose
-     `font: inherit`, of the same weight and later, gives the link the type of the words round it (after it, the link
-     would be in Plex Mono). */
+  /* A link in the Share dialog (page.css). It must stay before the fields' rule below: that rule has the same weight,
+     and its `font: inherit` keeps the link out of Plex Mono. */
   .to-share-field input {
     flex: 1 1 auto;
     min-width: 0;
     height: 3.6em;
     font-family: var(--to-font-mono);
   }
-  /* A row of segments: a radio group (the lifetimes) or two pressed buttons (Link, Display Link). */
+  /* A row of segments: a radio group (a short link's lifetime) or two toggle buttons (Edit link, Present link). */
   .to-seg {
     display: flex;
     margin: 0;
@@ -1040,8 +1027,7 @@
     outline-offset: 0.125em;
     position: relative;
   }
-  /* Room under a box of the class: the drawer's search for anything (page.css) and Find's bar (below) alike, as it
-     always was. */
+  /* Space under a search field, used by the drawer's search (page.css) and by Find's bar (below). */
   .to-find {
     margin-bottom: 0.5em;
   }
@@ -1064,10 +1050,9 @@
   textarea {
     padding: 0.75em;
   }
-  /* A dropdown is exactly a text field's height (Paul, 2026-10-23: "make all dropdown/select boxes the same height as 1
-     text input box? They look anemic otherwise"): WebKit sizes a menulist by its words and ignores min-height, so the
-     height is said outright, as the drawer's dropdowns' is (page.css). A table's cell editor keeps the cell's (host.css
-     .to-dt-editor, which outweighs this). */
+  /* A dropdown is as tall as a text field. WebKit sizes a select by its words and ignores min-height, so the height
+     is set, as for the drawer's dropdowns (page.css). A table's cell editor keeps the cell's height (host.css
+     .to-dt-editor, which outranks this). */
   select {
     box-sizing: border-box;
     height: var(--to-touch);
@@ -1135,8 +1120,7 @@
   }
 
   /* ---- the toast ---- */
-  /* As wide as its words up to a measure, and never wider than the screen less a gutter each side: long words wrap
-     at the measure, not a word a line (Paul, 2026-10-20, a toast on a phone drawn as a tall narrow column). */
+  /* As wide as its words, within the screen. Without max-content it would wrap into a narrow column on a phone. */
   .to-toast {
     position: fixed;
     left: 50%;
@@ -1161,7 +1145,7 @@
     opacity: 1;
     transform: translate(-50%, 0);
   }
-  /* A toast with an action (toast.ts): its button after the words, and a tap reaches it under a finger too. */
+  /* A toast with an action (toast.ts): its button follows the words, and takes taps. */
   .to-toast.act {
     display: flex;
     align-items: center;
@@ -1174,18 +1158,18 @@
   .to-toast.shown.act {
     pointer-events: auto;
   }
-  /* A pointer that hovers holds a toast while it is on it (toast.ts); a finger's taps go through it to the bar below. */
+  /* With a mouse, hovering keeps a toast open (toast.ts). On touch, taps go through it to the bar below. */
   @media (hover: hover) {
     .to-toast.shown {
       pointer-events: auto;
     }
   }
-  /* What a toast says (kit/ui/toast.ts), in the page or a dialog: at the corner of what holds it, never below the page's foot. */
+  /* The container of a toast (kit/ui/toast.ts), in the page or a dialog: in a corner of its parent, above the page's bottom edge. */
   .to-said {
     top: 0;
     left: 0;
   }
-  /* The size of everything while a pinch is in hand (kit/ui/pinch.ts): top centre, above everything, moving nothing. */
+  /* Shows the size during a pinch (kit/ui/pinch.ts), at the top center above everything else. */
   .to-pinch-pill {
     position: fixed;
     inset: max(0.5333em, env(safe-area-inset-top)) auto auto 50%;
@@ -1208,13 +1192,13 @@
     opacity: 1;
   }
 
-  /* ---- an editor: the class its page gives it (the shell, or editors.ts mount) ---- */
+  /* ---- an editor: the class that its page gives it (the shell, or editors.ts mount) ---- */
   .to-editor {
     display: block;
   }
 
-  /* ---- the unlock and password dialogs: a locked document placed in another opens with one (kit/ui/locked-doc.ts);
-     the rest of privacy, the lock beside the title and the Privacy dialog, is the site's (page.css) ---- */
+  /* ---- the unlock and password dialogs, used by an embedded locked document (kit/ui/locked-doc.ts) as well as the
+     site. The lock beside the title and the Privacy dialog are in page.css ---- */
   .to-password,
   .to-unlock {
     display: flex;
@@ -1222,8 +1206,8 @@
     gap: 0.625em;
     width: 100%;
   }
-  /* The password the app made: large, in Plex Mono so no letter is taken for another, all of it in view; Copy beside
-     it where there is room, under it on a phone. */
+  /* The password that the app made: large, in Plex Mono so that similar letters can be told apart, and fully visible.
+     Copy is beside it, or under it on a phone. */
   .to-password-shown {
     display: flex;
     flex-wrap: wrap;
@@ -1231,11 +1215,9 @@
     gap: 0.5em;
     container-type: inline-size;
   }
-  /* Twenty-nine characters (five groups of five, #75) at Plex Mono's 0.62em, and the box's
-     padding and border: 19.2em holds them.
-     Where the row is narrower than that at full size (a phone), the letters shrink to fit it rather than scroll, to
-     no less than the browser's own size (16px unless the person chose more; a rem without the document's scale),
-     under which iOS zooms the page to a focused field. Two classes, to outrank input[type='text']. */
+  /* Twenty-nine characters (five groups of five) at Plex Mono's 0.62em, with the box's padding and border, need
+     19.2em. In a narrower row the letters shrink to fit, but not below the browser's default size, because iOS zooms
+     the page when a field under 16px gets the focus. Two classes, to outrank input[type='text']. */
   .to-password-shown .to-password-made {
     flex: 1 1 19.2em;
     min-width: 0;
@@ -1265,8 +1247,8 @@
     color: var(--to-danger);
     font-weight: 600;
   }
-  /* The text layer (kit/text/text-view.ts): read by a screen reader before the pages; shown by Text in their place, reflowed
-     at the person's size in the theme's colors. Hidden, it is shown should the keyboard reach a link in it (a11y.css). */
+  /* The text layer (kit/text/text-view.ts), which a screen reader reads before the pages. The Text button shows it in
+     their place, in the theme's colors. While hidden, it is shown when the keyboard reaches a link in it (a11y.css). */
   .to-display-text {
     max-width: 42em;
     font-size: calc(1.0625 * var(--to-scale));
@@ -1289,7 +1271,7 @@
   .to-display-text li.to-text-task {
     list-style: none;
   }
-  /* A wide table scrolls with the column (main.to-display, in the tab order), not in a box of its own. */
+  /* A wide table scrolls with the column (main.to-display, which is in the tab order), not in a box of its own. */
   .to-display-text table {
     border-collapse: collapse;
   }
@@ -1328,7 +1310,7 @@
     font-weight: 600;
     line-height: 1.15;
     overflow-wrap: anywhere;
-    /* An address reads left to right in every language, set apart from the words round it. */
+    /* An address is left to right in every language, isolated from the words around it. */
     unicode-bidi: isolate;
   }
   .to-link-guard .lg-warn {
@@ -1378,7 +1360,7 @@
     background: var(--to-go);
     border-color: var(--to-go);
   }
-  /* ---- a document's first page, small, beside its name (<to-preview>, kit/ui/preview.ts): the one 4:3 box, 72 by 54 ---- */
+  /* ---- a small preview of a document's first page (<to-preview>, kit/ui/preview.ts): the 4:3 box, 72 by 54 ---- */
   to-preview {
     flex: none;
     display: block;
@@ -1394,7 +1376,7 @@
     width: 100%;
     height: 100%;
   }
-  /* ---- a document locked with a password, placed in another (kit/ui/locked-doc.ts): the card a tap opens ---- */
+  /* ---- an embedded document locked with a password (kit/ui/locked-doc.ts): the card that a tap opens ---- */
   to-locked-doc {
     display: contents;
   }
@@ -1434,7 +1416,7 @@
     box-shadow: var(--to-shadow);
     max-width: min(34rem, calc(100vw - 1rem));
   }
-  /* The words to find, the count and the buttons on one line where there is room, a phone's buttons under the words. */
+  /* The field, the count and the buttons are on one line if there is room. On a phone the buttons go under the field. */
   .to-find-nav,
   .to-find-row {
     display: flex;
@@ -1486,7 +1468,7 @@
     color: #18181b;
   }
 
-  /* ---- the keyboard shortcuts: a .to-table a group ---- */
+  /* ---- the keyboard shortcuts: a .to-table per group ---- */
   .to-keys {
     margin: 0 0 1.1429em;
     font-size: calc(0.875 * var(--to-scale));
@@ -1504,7 +1486,7 @@
     font-family: var(--to-font-mono);
     font-size: calc(0.8125 * var(--to-scale));
   }
-  /* ---- Insert ▾ narrowed by the letters typed ---- */
+  /* ---- Insert ▾ filtered by the letters typed ---- */
   .to-menu-filter {
     padding: 0.3077em 0.7692em 0.4615em;
     color: var(--to-ink-3);
@@ -1512,8 +1494,8 @@
   }
 }
 @layer a11y {
-  /* The instant of a copy (kit/text/clipboard.ts installPlainCopy): the words black on white whatever the theme, so a
-     rendering the browser takes of the selection carries no dark theme's white into a paste. */
+  /* During a copy (kit/text/clipboard.ts installPlainCopy) the text is black on white in any theme. Browsers copy the
+     computed colors, so the dark theme's white text would otherwise be pasted into other programs. */
   :root[data-copying] {
     color-scheme: light;
   }

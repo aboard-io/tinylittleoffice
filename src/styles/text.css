@@ -1,6 +1,6 @@
-/* The editor (<to-text>, src/kit/text/text.ts): the box, its blocks, the two chips, the cards that stand for what
-   is not words, and the two bubbles. Type never under 16px (an iPhone zooms on less); the caret in the
-   accent. An app's own look (Write's paper) goes over this in its own sheet. */
+/* The text editor (<to-text>, src/kit/text/text.ts): the box, its blocks, the icon and footnote chips, the cards for
+   blocks that are not text, and the link and completion popovers. Text is at least 16px, because an iPhone zooms in
+   on a smaller field. An app's own look (Write's paper) is in its own sheet, over this one. */
 @layer kit {
   to-text {
     display: block;
@@ -12,22 +12,22 @@
     min-height: calc(var(--to-line) * 1em);
     font-size: max(1rem, 1em);
     line-height: var(--to-line);
-    /* The box collapses the whitespace between its blocks (the template's own newlines); each block keeps its spaces and line breaks. */
+    /* The box collapses the white space between its blocks (the template's newlines). Each block keeps its spaces and line breaks. */
     white-space: normal;
-    /* A word too long for its line breaks; one that would fit goes to the next line whole (never "anywhere", which
-       lets a squeezed box split every word). */
+    /* A word too long for a line breaks. One that would fit goes to the next line whole, which `anywhere` would not
+       ensure in a narrow box. */
     overflow-wrap: break-word;
     outline: none;
     caret-color: var(--to-accent);
     -webkit-tap-highlight-color: transparent;
-    /* A double tap selects a word; it never zooms the page. */
+    /* A double tap selects a word instead of zooming the page. */
     touch-action: manipulation;
   }
   to-text .tx.blank::before {
-    /* Drawn, not read: a screen reader has it as the box's aria-placeholder (text.ts). */
+    /* Only drawn. A screen reader gets it from the box's aria-placeholder (text.ts). */
     content: attr(data-placeholder);
     content: attr(data-placeholder) / '';
-    /* It fills the box and pads as the box does, so its first letter is where the caret's first letter will be. */
+    /* It fills the box with the box's padding, so that its first letter is where the first typed letter goes. */
     position: absolute;
     inset: 0;
     padding: inherit;
@@ -38,7 +38,7 @@
     margin: 0 0 0.6em;
     white-space: pre-wrap;
   }
-  /* A run of items is one element, a list (text.ts): its items are spaced as the box's blocks are, and take its white space. */
+  /* A run of items is one list element (text.ts), whose items have the spacing and white space of the box's blocks. */
   to-text .tx-list > * {
     margin: 0 0 0.6em;
   }
@@ -76,8 +76,8 @@
     position: relative;
     padding-left: calc(1.5em + var(--d, 0) * 1.5em);
   }
-  /* The marks are drawn, not read (the empty alt after the slash): an item's role, level and place say it is in a list,
-     and a task's state is words of its own (text.ts). The plain value first is for a browser without the alt. */
+  /* The list marks are not read out (the empty alt after the slash), because an item's role, level and place say it,
+     and a task's state is text of its own (text.ts). The plain value first is for browsers without the alt syntax. */
   to-text .tx li::before {
     content: '•';
     content: '•' / '';
@@ -85,8 +85,8 @@
     left: calc(var(--d, 0) * 1.5em + 0.25em);
     color: var(--to-ink-3);
   }
-  /* A number hangs: it ends just before the words, as a page's does (apps/write/view.ts), so "10." and "100." grow
-     to the left into the indent rather than over the words (#56). */
+  /* A number ends just before the words, as in the printed page (apps/write/view.ts), so that "10." and "100." extend
+     to the left into the indent. */
   to-text .tx li[data-n]::before {
     content: attr(data-n) '.';
     content: attr(data-n) '.' / '';
@@ -107,7 +107,7 @@
   to-text .tx li[data-done='true'] {
     color: var(--to-ink-3);
   }
-  /* Under a finger a task's box is a 44px target: the padding it is tapped in (text.ts onClick) is that wide and tall. */
+  /* On touch a task's box is a 44px target. The padding that takes the tap (text.ts onClick) has that size. */
   @media (pointer: coarse) {
     to-text .tx li[data-done] {
       padding-left: calc(var(--to-touch) + var(--d, 0) * 1.5em);
@@ -142,7 +142,7 @@
     text-underline-offset: 0.125rem;
   }
 
-  /* The icon chip: one thing the caret steps over, drawn as the icon in the line's colour; a name nothing has is its name, small. */
+  /* The icon chip: one character for the caret, drawn as the icon in the line's color. An unknown icon shows its name, small. */
   to-text .tx .ic {
     display: inline-block;
     margin: 0 0.05em;
@@ -187,7 +187,7 @@
     outline: none;
   }
 
-  /* A card for what is not words: another document, a picture, a table, a rule. The caret skips it. */
+  /* A card for a block that is not text: an embedded document, a picture, a table, a rule. The caret skips it. */
   to-text .tx .tx-card {
     display: flex;
     align-items: center;
@@ -203,7 +203,7 @@
     -webkit-user-select: none;
     cursor: default;
   }
-  /* A card the host draws the inside of (a grid, a thing from the web): the host's look, not the editor's. */
+  /* A card whose content the host draws (a grid, a web embed), with the host's look. */
   to-text .tx .tx-card-own {
     display: block;
     padding: 0;
@@ -269,13 +269,13 @@
   .to-link-pop:not(:popover-open):not([popover]) {
     display: flex;
   }
-  /* A manual popover is hidden by the browser's own sheet, which the display above would otherwise beat. */
+  /* Hides a closed manual popover, because the display above outranks the browser's own rule. */
   .to-link-pop[popover]:not(:popover-open),
   .to-link-pop[hidden] {
     display: none;
   }
 
-  /* ---- the completion under ":word" (kit/ui/complete.ts): a manual popover like the link bubble ---- */
+  /* ---- the completion under ":word" (kit/ui/complete.ts): a manual popover, as the link's is ---- */
   .to-complete {
     position: fixed;
     inset: auto;
@@ -316,7 +316,7 @@
     width: 1.2222em;
     font-size: calc(1.125 * var(--to-scale));
     line-height: 1;
-    /* An emoji is the system's own, never a web font's. */
+    /* An emoji uses the system's font, not a web font. */
     font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
   }
   .to-complete-name {
@@ -324,7 +324,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* A person after "@": the line under the name (an email), quieter. */
+  /* The line under a person's name after "@" (an email). */
   .to-complete-detail {
     color: var(--to-ink-2);
   }
@@ -334,7 +334,7 @@
     }
   }
 
-  /* ---- the notes where they are drawn (<to-notes>, kit/draw/notes.ts): each one a line of words typed in place ---- */
+  /* ---- the list of footnotes (<to-notes>, kit/draw/notes.ts): each a line of text, edited in place ---- */
   to-notes {
     display: block;
   }
@@ -342,8 +342,8 @@
     margin: 0;
     padding-left: 1.6em;
   }
-  /* The words beside the way back; where that leaves them less than 8em (a large size on a phone), the whole line, and
-     the way back under them. */
+  /* The words are beside the link back. When that leaves them less than 8em (a large size on a phone), they take the
+     whole line and the link goes under them. */
   .to-note > to-text.to-note-words {
     display: inline-block;
     vertical-align: top;

@@ -1,7 +1,6 @@
-/* What changes with the width and the pointer: phones first, in WebKit at 390px. Fingers get 44px, type
-   stays at 16px in every box (an iPhone zooms in on anything smaller), and the bar keeps one row. What changes for a
-   page's frame (the column, the bar's place in it, the header stepping aside while typing) is page-frame.css's, and for
-   the site's own page and chrome page.css's. */
+/* What changes with the width and the pointer, checked in WebKit at 390px. On touch, targets are 44px, text in a
+   field is at least 16px (an iPhone zooms in on anything smaller), and the bar stays one row. The rules for a page's
+   frame are in page-frame.css, and those for the site's own page in page.css. */
 @layer responsive {
   @media (max-width: 760px) {
     .to-hint-line {
@@ -10,8 +9,8 @@
     :root {
       --to-gutter-k: 0.75;
     }
-    /* Six 44px tools fit a 390px bar without scrolling. The words of its menus (Insert, Chart) are hidden, and still name
-       the button for a screen reader. */
+    /* Six 44px tools fit a 390px bar without scrolling. The words of its menus (Insert, Chart) are hidden, but still
+       name the button for a screen reader. */
     to-bar {
       --to-bar-gap: calc(0.125 * var(--to-nav-font));
     }
@@ -35,8 +34,8 @@
       width: calc(100vw - 1em);
       margin-top: 0.5em;
     }
-    /* The templates take the whole screen on a phone (home.ts; Paul, 2026-10-10: "a large modal that takes over the
-       screen"), as the Share dialog does (page.css): one column of rows under the head. */
+    /* The templates dialog (home.ts) takes the whole screen on a phone, as the Share dialog does (page.css), with one
+       column of rows under the head. */
     .to-dialog.to-templates-dialog {
       margin: 0;
       width: 100vw;
@@ -53,7 +52,7 @@
     .to-templates-dialog .to-listbox {
       grid-template-columns: minmax(0, 1fr);
     }
-    /* Another document edited in place takes the whole screen on a phone too. */
+    /* The dialog for an embedded document takes the whole screen on a phone too. */
     .to-doc-dialog {
       margin: 0;
       width: 100vw;
@@ -82,7 +81,8 @@
       font-size: var(--to-scale);
     }
     /* More ▾, Undo and Redo (`.to-pin`) stay at the bar's inline end while the rest scrolls under them. Under 360px
-       (bar.ts data-narrow) Redo scrolls too. They are opaque, with a shadow of the bar's ground while it scrolls. */
+       (bar.ts data-narrow) Redo scrolls too. They are opaque, with a shadow in the bar's background color while it
+       scrolls. */
     to-bar .to-pin {
       position: sticky;
       inset-inline-end: 0;
@@ -124,7 +124,7 @@
       opacity: 1;
       color: color-mix(in srgb, var(--to-ink) 45%, var(--to-surface));
     }
-    /* The context bar as the bottom bar's row: across the column's foot, the bar's height, its buttons in one scrolling row. */
+    /* The context bar in the bottom bar's row: across the column's foot, at the bar's height, with its buttons in one scrolling row. */
     .to-context[data-docked] {
       max-width: none;
       min-height: var(--to-bar-h);
@@ -149,8 +149,7 @@
       display: none !important;
     }
   }
-  /* The same pins wherever the bar is at the column's foot: a mobile-first page's (page-frame.css .to-page.foot) on a
-     narrow screen under a mouse too, as under a finger (above). */
+  /* The same pinned tools where a page with .foot (page-frame.css) has its bar at the column's foot on a narrow screen with a mouse. */
   @media (max-width: 720px) {
     .to-page.foot to-bar .to-pin {
       position: sticky;
