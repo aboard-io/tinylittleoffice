@@ -1242,11 +1242,10 @@ test('"[ ] " typed at the start of an item makes it a task, "[x] " a done one, i
 
 test('By status and Agenda on a plain list say what they need, and By status opens Statuses', async () => {
   const { el } = await editor('- Milk\n');
-  const view = () => el.querySelector<HTMLButtonElement>('.ol-view-as button')!;
-  await pick(el, view(), 'Agenda');
+  await pick(el, 'outline.view', 'Agenda');
   await until(() => el.querySelector('to-dialog.ol-agenda dialog[open]')?.textContent!.includes('Type [ ]') === true);
   el.querySelector<ToDialog>('to-dialog.ol-agenda')!.close();
-  await pick(el, view(), 'By status');
+  await pick(el, 'outline.view', 'By status');
   await until(() => !!el.querySelector('to-dialog.ol-by-status dialog[open] .ol-make-statuses'));
   el.querySelector<HTMLButtonElement>('.ol-make-statuses')!.click();
   await until(() => el.querySelectorAll('to-dialog.ol-statuses dialog[open] .ol-statuses-row').length === 3);
