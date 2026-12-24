@@ -8,7 +8,7 @@
  * before it parses anything; and the JSON answer, with the headers every one carries.
  */
 
-/** Where an address's count is kept: one more under `h` on `day`, and the count now, this one included. */
+/** Where an address's count is kept: one more under `h` on `day`, and the count now, this one included (past DAILY, DAILY + 1 however many). */
 export interface Counter {
   count(h: string, day: number): Promise<number>;
 }

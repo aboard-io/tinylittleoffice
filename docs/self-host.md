@@ -208,7 +208,7 @@ Node 24 (Paul, issue #7: "ideally it would just all be JS + sqlite instead of so
 
 All three keep their rows in one SQLite file, through the same statements the Workers run on D1 and in the objects
 (`backends/tinier/d1.ts`, over `backends/node/sqlite.ts`); the tables are `backends/tinier/migrations/` and the journal's
-`SCHEMA`, applied each time it starts. The hourly sweep runs in the process. Nothing is logged but the addresses it
+`SCHEMA`, applied each time it starts. Or in Postgres ([below](#over-postgres)). The hourly sweep runs in the process. Nothing is logged but the addresses it
 listens on, and it fetches nothing.
 
 **What works:** everything: every app, Share, short links, preview cards, the offline copy.
@@ -245,7 +245,35 @@ The settings (`.env.example` lists them; compose reads the checkout's `.env`):
 | `SITE` | `http://localhost:8000` | the site's address as a browser reaches it: the one origin the shortener answers, and where a short link leads; Docker builds the pages for it too |
 | `TINIER` | `http://localhost:8001` | the shortener's address as a browser reaches it, which Docker builds into the pages and their policy (`VITE_TINIER` to a build without Docker) |
 | `PORT`, `TINIER_PORT`, `JOURNAL_PORT` | `8000`, `8001`, `8002` | the three ports (in Docker, the ports on the host) |
-| `DB` | `data/tinier.sqlite` | the SQLite file (in Docker, `/data/tinier.sqlite` on the volume) |
+| `DB` | `data/tinier.sqlite` | the SQLite file (in Docker, `/data/tinier.sqlite` on the volume), or a `postgres://` address ([below](#over-postgres)) |
 | `IP_HEADER` | none | behind a proxy, the header that names the reader's address (`x-forwarded-for`): the last address in it, the one the proxy appended, so the brake counts each reader and not the proxy. With it set, let the ports be reached through the proxy alone (`HOST=127.0.0.1`, or the proxy's network), since a client that reaches them directly names any address it likes |
 
 `SITE` and `TINIER` are written into the build: change them and build again.
+
+### Over Postgres
+
+The same process keeps its rows in Postgres when `DB` is a `postgres://` address. The client is node-postgres, which
+this repository does not depend on: install it beside the checkout (again after each `npm ci`).
+
+```sh
+npm install --no-save pg
+DB=postgres://office:…@db.example.org/office BRAKE_KEY=… npm run selfhost
+```
+
+The tables (`backends/postgres/postgres.ts`) are made as it starts, in the address's own schema, so the user needs to
+create tables there the first time. With Docker, add the client to the image and give the container the address:
+
+```dockerfile
+FROM node:24-alpine AS pg
+WORKDIR /app
+RUN npm install --no-save pg
+FROM tinylittleoffice
+COPY --from=pg /app/node_modules ./node_modules
+```
+
+Nothing moves the rows of a SQLite file to Postgres. A row that is swept is overwritten in the SQLite file; Postgres
+leaves it to its vacuum, its log and your backups. Several processes may share one database: a journal's held read is
+then told at once of the entries its own process takes, and of another's within 25 seconds.
+
+A database of another kind, or another client, is a script of your own: `start(options(process.env), rows)` from
+`backends/node/server.ts`, where `rows` is `{ store, journals, close }` (backends/README.md, "Stores").
