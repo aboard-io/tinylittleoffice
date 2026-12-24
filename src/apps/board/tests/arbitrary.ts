@@ -1,23 +1,19 @@
 /**
- * Boards for the properties (model.unit.test.ts, view.test.ts), made by fast-check: a document with a table somewhere among other
- * blocks, its head's `lanes:` and `lock:` sometimes there, biased to the cases a board's commands meet. Tiny Little
- * Office's own generators (its test/doc/tlo-grammar.ts) make every document the format can say; these make the ones a
- * board is read from: lane names drawn from a few, so lanes repeat and interleave; a name with a comma, a backslash or
- * a space at its end; a lane cell left empty (the nameless lane); a column named Status or Stage, or typed `option`, or
- * neither; formulas that point into rows a move takes out; and locked cells, in the head or on the table itself. They
- * are models, never texts: the commands are ops on a document, and nothing here is written or read as TLO. And words
- * a person types as a card's title (`arbitraryWords`), biased to those that would read as something else written as
- * they are: a number, a date, a formula, an amount, Markdown, an apostrophe of their own.
+ * Generators of board documents for the property tests in model.unit.test.ts and view.test.ts. Each document has a
+ * table among other blocks, and may have `lanes:` and `lock:` in its head. The generators favor the cases that board
+ * commands have to handle: repeated and interleaved lanes, names with a comma, a backslash or a trailing space, empty
+ * lane cells, a lane column found by name, by type or by position, formulas that point into rows that move, and locked
+ * cells. They build models, not TLO text. test/doc/tlo-grammar.ts generates any document the format allows.
  */
 import fc from 'fast-check';
 import { COLUMN_TYPES, type Block, type Column, type ColType, type Doc, type TableBlock } from '../../../doc/index.ts';
 
-/** How many runs a property makes: 200, or FUZZ_RUNS for a longer look (under Node; a page has no environment, and makes 200). */
+/** Runs per property: 200, or FUZZ_RUNS under Node. A page has no environment variables. */
 export const RUNS = Number(globalThis.process?.env.FUZZ_RUNS) || 200;
 
 const pick = <T>(xs: readonly T[]) => fc.constantFrom(...xs);
 
-/** Lane names, few, so lanes repeat; one with a comma and one with a backslash, which `lanes:` escapes. */
+/** Only a few lane names, so that lanes repeat. One has a comma and one a backslash, which `lanes:` escapes. */
 const LANES = ['To do', 'Doing', 'Done', 'Won, finally', 'a\\b', 'Doing '];
 const TYPES: ColType[] = ['text', 'option', 'number', 'money', 'date', 'rich', 'check'];
 const NAMES = ['Task', 'Status', 'stage', 'Owner', 'Cost', 'Due', 'Kind', 'Note'];
@@ -29,7 +25,7 @@ const arbitraryCell = fc.oneof(
   { weight: 1, arbitrary: pick(['=A1', '=B2*2', '=SUM(C1:C3)']) },
 );
 
-/** A table of one to `maxCols` columns and up to `maxRows` rows, its lock sometimes on itself (`{lock=…}`). */
+/** A table with one to `maxCols` columns and up to `maxRows` rows. The lock is sometimes on the table (`{lock=…}`). */
 export const arbitraryTable = (maxCols = 4, maxRows = 5): fc.Arbitrary<TableBlock> =>
   fc.integer({ min: 1, max: maxCols }).chain((n) =>
     fc
@@ -41,13 +37,16 @@ export const arbitraryTable = (maxCols = 4, maxRows = 5): fc.Arbitrary<TableBloc
       .map(({ cols, rows, lock }): TableBlock => ({ k: 'table', cols, rows, ...(lock ? { a: { kv: { lock } } } : {}) })),
   );
 
-/** Words around the table: paragraphs and items, which a board never reads. */
+/** Paragraphs and items around the table, which a board ignores. */
 const arbitraryOther: fc.Arbitrary<Block> = fc.oneof(
   pick(['Notes.', 'Two words', '']).map((t): Block => ({ k: 'p', runs: t ? [{ t }] : [] })),
   pick(['Milk', 'Eggs']).map((t): Block => ({ k: 'li', depth: 0, runs: [{ t }] })),
 );
 
-/** A board's document: words, the table, words; its head's `lanes:` (names in any order, some on no card) and `lock:` sometimes there. */
+/**
+ * A board's document: text, the table, text. The head may have `lanes:`, in any order and including names no card uses,
+ * and `lock:`.
+ */
 export const arbitraryBoard = (): fc.Arbitrary<Doc> =>
   fc
     .record({
@@ -59,17 +58,20 @@ export const arbitraryBoard = (): fc.Arbitrary<Doc> =>
     })
     .map(({ before, table, after, lanes, lock }): Doc => {
       const head: Record<string, string> = {};
-      // A name is written trimmed, as the header keeps it: "Doing " in a cell is a lane the head can only name as "Doing".
+      // Names in the header are trimmed: the lane of a cell "Doing " is "Doing" there.
       if (lanes) head.lanes = lanes.map((n) => n.trim().replace(/[\\,]/g, '\\$&')).join(', ');
-      // The lock is kept in one place: the head's, unless the table carries its own.
+      // The lock is kept in one place: the head, unless the table has its own.
       if (lock && !table.a) head.lock = lock;
       return { head, blocks: [...before, table, ...after] };
     });
 
-/** Every type a column may have, as the kernel lists them. */
+/** The column types the kernel allows. */
 export const ALL_TYPES: ColType[] = COLUMN_TYPES.map((c) => c.id);
 
-/** Words that would read as something else written as they are: a number, a date, a formula, an amount, a check, Markdown, an apostrophe. */
+/**
+ * Text that would be read as something else if written as typed: numbers, dates, formulas, amounts, checks, Markdown
+ * and leading apostrophes.
+ */
 const LOOKALIKES = [
   '007',
   '0',
@@ -103,7 +105,7 @@ const LOOKALIKES = [
   ' two  words ',
 ];
 
-/** Words a person types as a title: lookalikes, any string, and lookalikes run together with other words. */
+/** Text for a card's title: one of the lookalikes, any string, or a mix of both. */
 export const arbitraryWords = (): fc.Arbitrary<string> =>
   fc.oneof(
     { weight: 3, arbitrary: pick(LOOKALIKES) },

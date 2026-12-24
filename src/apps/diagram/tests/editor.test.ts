@@ -1,9 +1,5 @@
-// The Diagram editor in a real browser: the picture from the document, a tap on a thing opens its words where they are
-// drawn, a <to-text> laid over them (the thing drawn blank meanwhile, no box apart from the picture), and typing there is
-// text ops on its line (a person's dotted lines follow a new name); Shift+Enter a second line; Enter makes the next; a
-// tap on empty space makes a new thing there with its words offered and chosen, gone again on Escape; the buttons under
-// the words add, join and take away; a drag puts one thing under another; the kind menu; undo; and at phone width the
-// bar is one row, the page never wider, the words on the thing.
+// The Diagram editor in a real browser. Items are edited on the picture: a tap lays a <to-text> over the item, whose
+// drawn words are hidden while it is open, and typing sends text ops on the item's line.
 import { expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../../styles.css';
@@ -19,7 +15,7 @@ const NET = '---\nkind: net\n---\n- Web\n- API\n- Database\n';
 
 async function editor(value: string): Promise<{ el: ToDiagramEditor; last: () => string }> {
   document.body.innerHTML = '';
-  // At the top, whatever a test before left scrolled (the page is the size of everything's taller).
+  // Scroll to the top, because an earlier test may have left the page scrolled.
   window.scrollTo(0, 0);
   const main = document.createElement('main');
   main.className = 'to-main';
@@ -37,12 +33,12 @@ const settle = async (el: ToDiagramEditor) => {
   await tick(30);
   await el.updateComplete;
 };
-/** The things of the picture, and connections: not a tree's lines to the ones above, its branches. */
+/** The picture's items and connections, without a tree's lines to parents (its branches). */
 const things = (el: HTMLElement) => [...el.querySelectorAll<SVGGElement>('.dg-pic g.dg-thing:not(.branch)')];
 const thing = (el: HTMLElement, words: string) => things(el).find((g) => g.getAttribute('aria-label')!.startsWith(words))!;
 const line = (el: HTMLElement) => el.querySelector<ToText>('to-text.dg-words')!;
 const isOpen = (el: HTMLElement) => !line(el).hidden;
-/** The words over the thing, as they hold them (a line break is "\n"). */
+/** The text of the open words, with "\n" for a line break. */
 const held = (el: HTMLElement) =>
   line(el)
     .blocks.map((b) => ('runs' in b ? b.runs.map((r) => r.t).join('') : ''))
@@ -72,7 +68,7 @@ async function key(el: ToDiagramEditor, k: string, mods: KeyboardEventInit = {})
   await settle(el);
   return e;
 }
-/** A key pressed on a thing that has the focus. */
+/** Presses a key on the focused item. */
 async function press(el: ToDiagramEditor, g: Element, k: string, mods: KeyboardEventInit = {}) {
   (g as SVGGElement).focus();
   const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, composed: true, ...mods });
@@ -99,23 +95,23 @@ const undo = async (el: ToDiagramEditor) => {
 const ctx = (el: HTMLElement) => el.querySelector<HTMLElement>('to-context.dg-context .to-context')!;
 const action = (el: HTMLElement, label: string) => [...ctx(el).querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent!.trim()) === label)!;
 
-test('the picture from the document: a thing per person, each a button with its words; the kind in the bar', async () => {
+test('draws an item per person, each a button with its words', async () => {
   const { el } = await editor(ORG);
   expect(things(el).map((g) => g.getAttribute('aria-label'))).toEqual(['Ada Diaz | Chief executive', 'Ben Okoro | Engineering', 'Eve Marsh | Design', 'design partner']);
   expect(el.querySelector('.cmd-diagram-kind > button')!.textContent).toContain('Org chart');
   expect(el.querySelector('.dg-hint')!.textContent).toContain('Shift+Enter for their role');
   expect(isOpen(el)).toBe(false);
-  // No box for words apart from the picture: the words are typed on it.
+  // There is no separate text box: words are typed on the picture.
   expect(el.querySelector('.dg-pop, [popover] to-text, dialog to-text')).toBeNull();
 });
 
-test('a tap opens the words over the thing; typing is text ops on its line, and the dotted line follows the new name; undo takes it back', async () => {
+test('typing on an item edits its line, and its connections follow the name', async () => {
   const { el, last } = await editor(ORG);
   await tap(el, thing(el, 'Ben Okoro'));
   expect(isOpen(el)).toBe(true);
-  // The role is the second line, as the thing draws it.
+  // The role is the second line, as drawn.
   expect(held(el)).toBe('Ben Okoro\nEngineering');
-  // The words tapped are selected: typing replaces them; Shift+Enter is the line break, " | " in the line.
+  // A tap selects the words, so typing replaces them. Shift+Enter is a line break, written " | " in the line.
   await type(el, 'Bea Okoro');
   input(line(el), 'insertLineBreak');
   await settle(el);
@@ -123,7 +119,7 @@ test('a tap opens the words over the thing; typing is text ops on its line, and 
   expect(last()).toContain('  - Bea Okoro | Engineering\n');
   expect(last()).toContain('~ Bea Okoro -- Eve Marsh: design partner');
   expect(thing(el, 'Bea Okoro')).toBeTruthy();
-  // Enter-like Mod+Enter keeps it; one undo takes the burst of typing back, and the focus goes to the thing.
+  // Mod+Enter closes the words and focuses the item. One undo reverts the burst of typing.
   await key(el, 'Enter', { ctrlKey: true });
   expect(isOpen(el)).toBe(false);
   expect(last()).toContain('Bea Okoro');
@@ -133,17 +129,17 @@ test('a tap opens the words over the thing; typing is text ops on its line, and 
   expect(document.activeElement).toBe(thing(el, 'Ben Okoro'));
 });
 
-test('Enter on a thing there was is done with it; after a new one, Enter offers the next as a ghost, real if it is tapped next, else gone (Paul, 2026-10-18)', async () => {
+test('Enter closes an existing item, and offers a next one after a new item', async () => {
   const { el, last } = await editor(ORG);
   const n = things(el).length;
   const ghost = () => el.querySelector<SVGGElement>('.dg-pic g.dg-thing.ghost');
-  // A thing there was: Enter closes its words, nothing added, nothing offered.
+  // An existing item: Enter closes its words and offers nothing.
   await tap(el, thing(el, 'Eve Marsh'));
   await key(el, 'Enter');
   expect(isOpen(el)).toBe(false);
   expect(last()).toBe(ORG);
   expect(ghost()).toBeNull();
-  // A new one (Add below), its words typed, then Enter: the next offered as a ghost, drawn but not in the document.
+  // A new item (Add below): after typing, Enter offers the next as a ghost, which is drawn but not in the document.
   await tap(el, thing(el, 'Eve Marsh'));
   action(el, 'Add below').click();
   await settle(el);
@@ -154,14 +150,14 @@ test('Enter on a thing there was is done with it; after a new one, Enter offers 
   expect(ghost()).not.toBeNull();
   expect(ghost()!.getAttribute('aria-label')).toBe('Name');
   expect(last().match(/- Name/)).toBeNull();
-  // Tapped: real, its words open and chosen.
+  // A tap makes the ghost real, with its words open and selected.
   await tap(el, ghost()!);
   expect(isOpen(el)).toBe(true);
   expect(held(el)).toBe('Name');
   expect(ghost()).toBeNull();
   await type(el, 'Gus');
   expect(last()).toContain('    - Flo\n    - Gus\n');
-  // Enter again offers another; a tap anywhere else lets it go, the document as it was.
+  // Enter offers another. A tap elsewhere dismisses it and the document is unchanged.
   await key(el, 'Enter');
   expect(ghost()).not.toBeNull();
   const kept = last();
@@ -172,13 +168,13 @@ test('Enter on a thing there was is done with it; after a new one, Enter offers 
   if (isOpen(el)) await key(el, 'Escape');
   const shown = await editor(ORG);
   expect(things(shown.el)).toHaveLength(n);
-  // Empty space: a new thing, in the picture at once, its words over it; Escape takes it away.
+  // A tap on empty space adds an item with its words open. Escape removes it.
   const pic = shown.el.querySelector<SVGSVGElement>('.dg-pic')!;
   const r = pic.getBoundingClientRect();
   await tap(shown.el, pic, { clientX: r.left + 6, clientY: r.bottom - 6 });
   expect(isOpen(shown.el)).toBe(true);
   expect(things(shown.el)).toHaveLength(n + 1);
-  // The first Escape lets go of the words chosen, the next takes the new thing away.
+  // The first Escape clears the selection, the second removes the new item.
   await key(shown.el, 'Escape');
   expect(isOpen(shown.el)).toBe(true);
   await key(shown.el, 'Escape');
@@ -187,7 +183,7 @@ test('Enter on a thing there was is done with it; after a new one, Enter offers 
   expect(things(shown.el)).toHaveLength(n);
 });
 
-test('the buttons under the words: one under it, a picture, take it away', async () => {
+test('the buttons under the words add, set a picture and delete', async () => {
   const { el, last } = await editor(ORG);
   await tap(el, thing(el, 'Eve Marsh'));
   action(el, 'Add below').click();
@@ -199,13 +195,13 @@ test('the buttons under the words: one under it, a picture, take it away', async
   await tap(el, thing(el, 'Ben Okoro'));
   action(el, 'Delete').click();
   await settle(el);
-  // Ben goes, and his dotted line with him.
+  // Ben is deleted, along with his dotted line.
   expect(last()).not.toContain('Ben');
   expect(last()).not.toContain('~ ');
   expect(isOpen(el)).toBe(false);
 });
 
-test('a network: Join, then a tap on another thing, makes the connection; its words are tapped and typed too', async () => {
+test('in a network, Join and a tap on another item connects them', async () => {
   const { el, last } = await editor(NET);
   await tap(el, thing(el, 'Web'));
   action(el, 'Join').click();
@@ -219,7 +215,7 @@ test('a network: Join, then a tap on another thing, makes the connection; its wo
   await type(el, 'asks');
   expect(last()).toContain('~ Web -> API: asks');
   await key(el, 'Escape');
-  // A drag of one thing onto another joins them too.
+  // Dragging one item onto another also connects them.
   const [db, api] = [thing(el, 'Database'), thing(el, 'API')];
   const from = center(db);
   const to = center(api);
@@ -230,7 +226,7 @@ test('a network: Join, then a tap on another thing, makes the connection; its wo
   expect(last()).toContain('~ Database -> API');
 });
 
-test('a drag onto another thing puts it under that one; the kind menu changes the kind', async () => {
+test('a drag onto another item nests it, and the kind menu changes the kind', async () => {
   const { el, last } = await editor('---\nkind: mind\n---\n- Root\n  - A\n  - B\n');
   const [b, a] = [thing(el, 'B'), thing(el, 'A')];
   const to = center(a);
@@ -250,7 +246,7 @@ test('a drag onto another thing puts it under that one; the kind menu changes th
   expect(el.querySelector('.cmd-diagram-kind > button')!.textContent).toContain('Org chart');
 });
 
-test('a tap in a lane adds a step to it, its name already written', async () => {
+test('a tap in a lane adds a step there', async () => {
   const { el, last } = await editor('---\nkind: lanes\n---\n- Sales: Calls\n- Shop: Sells\n');
   const pic = el.querySelector<SVGSVGElement>('.dg-pic')!;
   const shopName = thing(el, 'Shop');
@@ -262,7 +258,7 @@ test('a tap in a lane adds a step to it, its name already written', async () => 
   expect(last()).toBe('---\nkind: lanes\n---\n- Sales: Calls\n- Shop: Sells\n- Shop: Packs\n');
 });
 
-test('a tap in the margin above the first lane, or beside the lanes, adds to the lane beside it, not to a lane of no name', async () => {
+test('a tap in the margin adds to the nearest lane, not to an unnamed one', async () => {
   const { el, last } = await editor('---\nkind: lanes\n---\n- Desk:\n- Lab:\n');
   const pic = el.querySelector<SVGSVGElement>('.dg-pic')!;
   const desk = thing(el, 'Desk').getBoundingClientRect();
@@ -274,7 +270,7 @@ test('a tap in the margin above the first lane, or beside the lanes, adds to the
   expect(last()).toBe('---\nkind: lanes\n---\n- Desk:\n- Lab:\n- Desk: Step\n');
 });
 
-test('wide swimlanes scrolled across keep their lanes’ names at the left, over the steps, their words opening there', async () => {
+test('lane names stay at the left when wide swimlanes scroll', async () => {
   const steps = Array.from({ length: 12 }, (_, i) => `- ${i % 2 ? 'Lab' : 'Desk'}: Step ${i + 1}\n`).join('');
   const { el } = await editor(`---\nkind: lanes\n---\n${steps}`);
   const wrap = el.querySelector<HTMLElement>('.dg-wrap')!;
@@ -285,7 +281,7 @@ test('wide swimlanes scrolled across keep their lanes’ names at the left, over
   wrap.dispatchEvent(new Event('scroll'));
   await settle(el);
   expect(Math.abs(left() - before)).toBeLessThan(2);
-  // Drawn after the steps, so over them.
+  // They come after the steps in the DOM, so they are drawn on top.
   const all = [...el.querySelectorAll('.dg-pic g.dg-thing')];
   expect(all.indexOf(thing(el, 'Lab'))).toBeGreaterThan(all.indexOf(thing(el, 'Step 12')));
   await tap(el, thing(el, 'Lab'));
@@ -293,7 +289,7 @@ test('wide swimlanes scrolled across keep their lanes’ names at the left, over
   expect(Math.abs(w.left - n.left)).toBeLessThan(12);
 });
 
-test('at phone width: the bar one row, nothing wider than the screen, the line editor on it', async () => {
+test('at phone width the bar is one row and the page is no wider than the screen', async () => {
   await page.viewport(390, 844);
   try {
     const { el } = await editor('---\nkind: mind\n---\n- Launch\n  - Product\n    - Pricing\n  - Marketing\n    - Press\n    - Social\n  - Support\n');
@@ -307,14 +303,14 @@ test('at phone width: the bar one row, nothing wider than the screen, the line e
     const g = thing(el, 'Social').getBoundingClientRect();
     expect(p.left).toBeGreaterThanOrEqual(0);
     expect(p.right).toBeLessThanOrEqual(390);
-    // On the thing itself, not beside it; 16px or more to iOS, scaled to the picture's size.
+    // The words are over the item, at 16px or more so that iOS does not zoom, scaled to the picture.
     expect(Math.abs(p.top + p.height / 2 - (g.top + g.height / 2))).toBeLessThan(g.height / 2);
     expect(parseFloat(getComputedStyle(line(el)).fontSize)).toBeGreaterThanOrEqual(16);
     expect(ctx(el).matches(':popover-open')).toBe(true);
     const c = ctx(el).getBoundingClientRect();
     expect(c.left).toBeGreaterThanOrEqual(0);
     expect(c.right).toBeLessThanOrEqual(390);
-    // 36px to a mouse; 44px under a finger (kit.css, proved on the iPhone in e2e/diagram.spec.ts).
+    // 36px for a mouse. Under a finger it is 44px (kit.css), which e2e/diagram.spec.ts checks on an iPhone.
     for (const b of ctx(el).querySelectorAll<HTMLElement>('button')) expect(b.getBoundingClientRect().height).toBeGreaterThanOrEqual(36);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     expect(document.scrollingElement!.scrollTop).toBe(0);
@@ -323,10 +319,10 @@ test('at phone width: the bar one row, nothing wider than the screen, the line e
   }
 });
 
-test('a step dragged goes where it is let go: its lane and its place; a press that does not move is a tap; under the last lane is a new one (#28)', async () => {
+test('a dragged step goes to the lane and place where it is dropped', async () => {
   const { el, last } = await editor('---\nkind: lanes\n---\n- Asks\n- Answers\n- Thanks\n');
   const pic = el.querySelector<SVGSVGElement>('.dg-pic')!;
-  // Dragged by the step itself (Paul, 2026-10-18: "Tap to edit, drag to move. The handles are redundant").
+  // Drag the step itself, since there are no handles.
   const drag = async (from: Element, to: { clientX: number; clientY: number }) => {
     from.dispatchEvent(new PointerEvent('pointerdown', { ...center(from), button: 0, pointerId: 9, bubbles: true }));
     from.dispatchEvent(new PointerEvent('pointermove', { ...to, pointerId: 9, bubbles: true }));
@@ -334,25 +330,25 @@ test('a step dragged goes where it is let go: its lane and its place; a press th
     await settle(el);
   };
   const box = (words: string) => thing(el, words).getBoundingClientRect();
-  // A press that does not move: nothing moves, and the tap after it opens the words.
+  // A press that does not move changes nothing, and the tap after it opens the words.
   await drag(thing(el, 'Thanks'), center(thing(el, 'Thanks')));
   expect(last()).toBe('---\nkind: lanes\n---\n- Asks\n- Answers\n- Thanks\n');
   await tap(el, thing(el, 'Thanks'));
   expect(isOpen(el)).toBe(true);
   await key(el, 'Escape');
   if (isOpen(el)) await key(el, 'Escape');
-  // To before the first step: first, the others where they were.
+  // Drop before the first step: it becomes first, and the others keep their places.
   await drag(thing(el, 'Thanks'), { clientX: box('Asks').left - 4, clientY: box('Asks').top + box('Asks').height / 2 });
   expect(last()).toBe('---\nkind: lanes\n---\n- Thanks\n- Asks\n- Answers\n');
-  // Under the last lane, in its own column: a new lane, its place kept.
+  // Drop under the last lane in the same column: it goes to a new lane.
   const a = box('Asks');
   const to = { clientX: a.left + a.width / 2, clientY: a.bottom + a.height * 1.5 };
   expect(to.clientY).toBeLessThan(pic.getBoundingClientRect().bottom);
   await drag(thing(el, 'Asks'), to);
   expect(last()).toBe('---\nkind: lanes\n---\n- Lane 1: Thanks\n- Lane 2: Asks\n- Lane 1: Answers\n');
 
-  // Four steps, the fourth into a new lane, then the second into another: that lane is made at the bottom, the second
-  // in it, every other step where it was (Paul, 2026-10-18).
+  // Four steps: the fourth goes to a new lane, then the second to another new one. That lane is added at the bottom,
+  // and the other steps stay in theirs.
   const four = await editor('---\nkind: lanes\n---\n- One\n- Two\n- Three\n- Four\n');
   const at = (words: string) => thing(four.el, words).getBoundingClientRect();
   // In the step's column, level with the "+" of the band for a new lane.
@@ -375,7 +371,7 @@ test('a step dragged goes where it is let go: its lane and its place; a press th
   expect(at('Two').top).toBeGreaterThan(at('Four').top);
   expect(at('One').left < at('Two').left && at('Two').left < at('Three').left && at('Three').left < at('Four').left).toBe(true);
 
-  // A tap in the band under the one lane: a step in a new lane, after the steps there are.
+  // A tap in the band under the only lane adds a step in a new lane, after the existing steps.
   const tapped = await editor('---\nkind: lanes\n---\n- Asks\n- Answers\n');
   const b = thing(tapped.el, 'Answers').getBoundingClientRect();
   await tap(tapped.el, tapped.el.querySelector('.dg-pic')!, { clientX: b.left + b.width / 2, clientY: b.bottom + b.height * 1.5 });
@@ -383,15 +379,15 @@ test('a step dragged goes where it is let go: its lane and its place; a press th
   expect(tapped.last()).toBe('---\nkind: lanes\n---\n- Asks\n- Answers\n- Lane 2: Step\n');
 });
 
-test('swimlanes: Join branches from a step, its words a label; two steps with the same words are joined by their lanes too', async () => {
+test('in swimlanes Join branches from a step, and duplicate names use the lane', async () => {
   const { el, last } = await editor('---\nkind: lanes\n---\n- Desk: Ready?\n- Desk: Ship it\n- Lab: Ship it\n');
   await tap(el, thing(el, 'Ready?'));
   action(el, 'Join').click();
   await settle(el);
   await tap(el, things(el).filter((g) => g.getAttribute('aria-label') === 'Ship it')[1]);
   expect(last()).toContain('~ Ready? -> Lab: Ship it');
-  // Drawn at right angles, it opens to its words where it is tapped (the connection, drawn after the flow's lines:
-  // Desk's "Ship it" still leads on to Lab's, a line into a step taking none away).
+  // The connection's lines have right angles, and a tap opens its words. Desk's "Ship it" still leads to Lab's: a line
+  // into a step does not remove the flow's own.
   const edge = [...el.querySelectorAll<SVGGElement>('.dg-pic g.dg-thing.edge')].at(-1)!;
   const lineOf = edge.querySelector('polyline, path')!;
   const r = lineOf.getBoundingClientRect();
@@ -401,7 +397,7 @@ test('swimlanes: Join branches from a step, its words a label; two steps with th
   expect(last()).toContain('~ Ready? -> Lab: Ship it: No');
 });
 
-test('an icon put on a thing whose words are open is drawn at once, beside them (Paul, 2026-10-18)', async () => {
+test('an icon added while the words are open is drawn beside them at once', async () => {
   const { el, last } = await editor('---\nkind: lanes\n---\n- Sales: Calls\n- Shop: Sells\n');
   await tap(el, thing(el, 'Calls'));
   expect(isOpen(el)).toBe(true);
@@ -409,37 +405,38 @@ test('an icon put on a thing whose words are open is drawn at once, beside them 
   el.change(withIcon(el.doc, hit, 'rocket'), hit);
   await settle(el);
   expect(last()).toContain('- Sales: :rocket: Calls');
-  // Still open on it, and drawn on it: the icon's strokes, its words hidden under the open ones.
+  // The words are still open. The icon is drawn, and the drawn words stay hidden.
   expect(isOpen(el)).toBe(true);
   const g = thing(el, 'Calls');
   expect(g.classList.contains('on')).toBe(true);
   expect(g.querySelector('g[stroke-linecap="round"]')).not.toBeNull();
   expect(getComputedStyle(g.querySelector('text')!).visibility).toBe('hidden');
-  // The words open sit where Draw sets them beside the icon: their middle right of the thing's.
+  // The open words are to the right of the item's middle, where Draw puts words beside an icon.
   const [box, open] = [g.getBoundingClientRect(), line(el).getBoundingClientRect()];
   expect(open.left + open.width / 2).toBeGreaterThan(box.left + box.width / 2 + 5);
 });
 
-test('a swimlane step branches as a mind map’s idea does (Tab, Add a branch), and any thing that is a box takes a shape from its row (Paul, 2026-10-18)', async () => {
+test('a step can have branches, and boxes can change shape', async () => {
   const { el, last } = await editor('---\nkind: lanes\n---\n- Desk: Ready?\n- Desk: Ship it\n- Desk: Done\n');
   const labels = () => [...ctx(el).querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
   await tap(el, thing(el, 'Ship it'));
   expect(labels()).toEqual(expect.arrayContaining(['Add after', 'Add a branch', 'Icon', 'Shape', 'Join', 'Indent', 'Outdent']));
-  // Tab: a branch of the step before it, in its lane; the flow goes from the question to it and on to Done.
+  // Tab makes the step a branch of the one before it, in its lane. The flow goes from the question to the branch and on
+  // to Done.
   action(el, 'Indent').click();
   await settle(el);
   expect(last()).toContain('- Desk: Ready?\n  - Desk: Ship it\n- Desk: Done\n');
   await key(el, 'Escape');
-  // Add a branch: another, beside it, in the question's lane.
+  // Add a branch adds another beside it, in the question's lane.
   await tap(el, thing(el, 'Ready?'));
-  if (!isOpen(el)) await tap(el, thing(el, 'Ready?')); // the first tap closes Ship it's words, still open
+  if (!isOpen(el)) await tap(el, thing(el, 'Ready?')); // the first tap closes the words of Ship it
   action(el, 'Add a branch').click();
   await settle(el);
   await type(el, 'Wait');
   await key(el, 'Enter', { ctrlKey: true });
   expect(last()).toContain('- Desk: Ready?\n  - Desk: Ship it\n  - Desk: Wait\n- Desk: Done\n');
-  // Shape: the row becomes the shapes, each drawn, side by side, the one it has pressed (Paul, 2026-10-18); one
-  // chosen, the line carries it, the thing is drawn so, and the row is its things to do again.
+  // Shape replaces the row of buttons with the shapes, the current one pressed. Choosing one writes it on the line,
+  // redraws the item and restores the row.
   await tap(el, thing(el, 'Done'));
   if (!isOpen(el)) await tap(el, thing(el, 'Done'));
   action(el, 'Shape').click();
@@ -454,7 +451,7 @@ test('a swimlane step branches as a mind map’s idea does (Tab, Add a branch), 
   expect(last()).toContain('- Desk: Done {.cylinder}\n');
   expect(thing(el, 'Done').querySelector('path, ellipse')).not.toBeNull();
   expect(labels()).toContain('Shape');
-  // Back, and the row is as it was, nothing changed.
+  // Back restores the row and changes nothing.
   action(el, 'Shape').click();
   await settle(el);
   expect(action(el, 'Cylinder').getAttribute('aria-pressed')).toBe('true');
@@ -464,7 +461,7 @@ test('a swimlane step branches as a mind map’s idea does (Tab, Add a branch), 
   expect(last()).toContain('- Desk: Done {.cylinder}\n');
 });
 
-test('a connection chosen has a halo, and its words open once, over where they are drawn (Paul, 2026-10-18)', async () => {
+test('a selected connection has a halo, and its words are not drawn twice', async () => {
   for (const doc of ['---\nkind: lanes\n---\n- Desk: Ready?\n- Lab: Ship it\n\n~ Ready? -> Ship it: Yes\n', '---\nkind: mind\n---\n- Plan\n  - Ask\n  - Do\n\n~ Ask -> Do: then\n']) {
     const { el } = await editor(doc);
     const parts = () => [...el.querySelectorAll<SVGGElement>('.dg-pic g.dg-thing.edge:not(.branch)')];
@@ -473,14 +470,14 @@ test('a connection chosen has a halo, and its words open once, over where they a
     await tap(el, words);
     expect(isOpen(el)).toBe(true);
     expect(held(el)).toBe(label);
-    // Every part of it is the thing open: its drawn words hidden under the open ones, its line in a band of the accent.
+    // The drawn words are hidden, and the line has a band in the accent color.
     expect(parts().every((g) => g.classList.contains('on'))).toBe(true);
     const shown = [...el.querySelectorAll('.dg-pic text')].filter((x) => x.textContent === label && getComputedStyle(x).visibility !== 'hidden');
     expect(shown).toEqual([]);
     const band = el.querySelector<SVGElement>('.dg-pic g.dg-thing.edge.on [stroke="transparent"]')!;
     expect(getComputedStyle(band).stroke).not.toBe('transparent');
     expect(Number(getComputedStyle(band).strokeOpacity)).toBeGreaterThan(0);
-    // The open words sit over the drawn ones.
+    // The open words are over the drawn ones.
     const [w, at] = [line(el).getBoundingClientRect(), words.getBoundingClientRect()];
     expect(Math.abs(w.top + w.height / 2 - (at.top + at.height / 2))).toBeLessThan(12);
     await key(el, 'Escape');
@@ -489,7 +486,7 @@ test('a connection chosen has a halo, and its words open once, over where they a
   }
 });
 
-test('swimlanes wider than the column keep a readable size and scroll across; a narrow one fits (Paul, 2026-10-18)', async () => {
+test('wide swimlanes scroll at a readable size, and narrow ones fit', async () => {
   const steps = Array.from({ length: 8 }, (_, i) => `- ${i % 2 ? 'Lab' : 'Desk'}: Step ${i + 1}`).join('\n');
   const wide = await editor(`---\nkind: lanes\n---\n${steps}\n`);
   const wrap = wide.el.querySelector<HTMLElement>('.dg-wrap')!;
@@ -497,28 +494,28 @@ test('swimlanes wider than the column keep a readable size and scroll across; a 
   const natural = Number(pic.getAttribute('viewBox')!.split(' ')[2]) * remScale();
   expect(pic.getBoundingClientRect().width).toBeGreaterThanOrEqual(natural * 0.6 - 1);
   expect(wrap.scrollWidth).toBeGreaterThan(wrap.clientWidth);
-  // A step's words at that size: no smaller than 9 pixels.
+  // A step's words are at least 9 pixels.
   const text = thing(wide.el, 'Step 1').querySelector('text')!;
   expect(text.getBoundingClientRect().height).toBeGreaterThanOrEqual(9);
   const narrow = await editor('---\nkind: lanes\n---\n- Desk: One\n');
   const w2 = narrow.el.querySelector<HTMLElement>('.dg-wrap')!;
   expect(w2.scrollWidth).toBeLessThanOrEqual(w2.clientWidth + 1);
-  // Other kinds fit the column as before.
+  // Other kinds are scaled to fit the column.
   const mind = await editor(`---\nkind: mind\n---\n- Root\n${Array.from({ length: 6 }, (_, i) => `  - Idea ${i}\n    - More ${i}`).join('\n')}\n`);
   const w3 = mind.el.querySelector<HTMLElement>('.dg-wrap')!;
   expect(w3.scrollWidth).toBeLessThanOrEqual(w3.clientWidth + 1);
 });
 
-test('stacked, a step let go just before one of the steps side by side goes before that one, its sibling, in the lane let go in (Paul, 2026-10-18)', async () => {
+test('a step dropped just before a sibling goes before it, in the lane under the pointer', async () => {
   const { el, last } = await editor('---\nkind: lanes\n---\n- Desk: Ask?\n  - Lab: Yes\n  - Ops: No\n- Desk: Done\n');
   const box = (w: string) => thing(el, w).getBoundingClientRect();
-  // Yes and No stand in one column.
+  // Yes and No are in one column.
   expect(Math.round(box('Yes').left)).toBe(Math.round(box('No').left));
   const g = thing(el, 'Done');
   const to = { clientX: box('No').left - 4, clientY: box('No').top + box('No').height / 2 };
   g.dispatchEvent(new PointerEvent('pointerdown', { ...center(g), button: 0, pointerId: 6, bubbles: true }));
   g.dispatchEvent(new PointerEvent('pointermove', { ...to, pointerId: 6, bubbles: true }));
-  // The line that shows where sits in the gap before No, along No's lane.
+  // The insertion line is in the gap before No, along No's lane.
   const slot = el.querySelector<SVGLineElement>('.dg-slot')!;
   expect(slot.hasAttribute('hidden')).toBe(false);
   const r = slot.getBoundingClientRect();
@@ -529,7 +526,7 @@ test('stacked, a step let go just before one of the steps side by side goes befo
   expect(last()).toBe('---\nkind: lanes\n---\n- Desk: Ask?\n  - Lab: Yes\n  - Ops: Done\n  - Ops: No\n');
 });
 
-test('a swimlane’s own line between two steps is tapped like a connection: words typed make it one, none leave it as it was (Paul, 2026-10-18)', async () => {
+test("typing on a swimlane's line between two steps makes it a connection", async () => {
   const doc = '---\nkind: lanes\n---\n- Desk: Ready?\n- Lab: Ship it\n';
   const { el, last } = await editor(doc);
   const flow = () => el.querySelector<SVGGElement>('.dg-pic g.dg-thing.edge')!;
@@ -537,18 +534,18 @@ test('a swimlane’s own line between two steps is tapped like a connection: wor
     const p = flow().querySelector('polyline')!.getBoundingClientRect();
     return { clientX: p.left + 2, clientY: p.top + 1 };
   };
-  // Tapped and left: no step made, the document as it was.
+  // A tap elsewhere adds no step and changes nothing.
   await tap(el, flow(), mid());
   expect(isOpen(el)).toBe(true);
   expect(held(el)).toBe('');
   await tap(el, el.querySelector('.dg-pic')!, { clientX: 2, clientY: 2 });
   expect(isOpen(el)).toBe(false);
   expect(last()).toBe(doc);
-  // Tapped and Escape: as it was.
+  // Escape changes nothing.
   await tap(el, flow(), mid());
   await key(el, 'Escape');
   expect(last()).toBe(doc);
-  // Tapped and given words: a connection, the line drawn once with them.
+  // With words it becomes a connection, and the line is drawn once.
   await tap(el, flow(), mid());
   await type(el, 'Yes');
   expect(last()).toBe(doc + '\n~ Ready? -> Ship it: Yes\n');
@@ -557,7 +554,7 @@ test('a swimlane’s own line between two steps is tapped like a connection: wor
   expect(el.querySelectorAll('.dg-pic polyline:not([stroke="transparent"])')).toHaveLength(1);
 });
 
-test('swimlanes: after a new step, Enter offers the next in its lane as a ghost; tapped, it is real', async () => {
+test('in swimlanes Enter after a new step offers the next in the same lane', async () => {
   const { el, last } = await editor('---\nkind: lanes\n---\n- Desk: Ready?\n');
   await tap(el, thing(el, 'Ready?'));
   action(el, 'Add after').click();
@@ -567,7 +564,7 @@ test('swimlanes: after a new step, Enter offers the next in its lane as a ghost;
   const ghost = el.querySelector<SVGGElement>('.dg-pic g.dg-thing.ghost')!;
   expect(ghost.getAttribute('aria-label')).toBe('Step');
   expect(last()).toBe('---\nkind: lanes\n---\n- Desk: Ready?\n- Desk: Ship\n');
-  // In the lane, right of the step before it.
+  // It is in the lane, to the right of the step before it.
   const [g, s] = [ghost.getBoundingClientRect(), thing(el, 'Ship').getBoundingClientRect()];
   expect(Math.round(g.top)).toBe(Math.round(s.top));
   expect(g.left).toBeGreaterThan(s.right);
@@ -576,7 +573,7 @@ test('swimlanes: after a new step, Enter offers the next in its lane as a ghost;
   expect(last()).toBe('---\nkind: lanes\n---\n- Desk: Ready?\n- Desk: Ship\n- Desk: Done\n');
 });
 
-test('a tree’s line to the one above, and a swimlane’s to a branch, is tapped for its words and its arrow, written as the Outliner writes them (Paul, 2026-10-18)', async () => {
+test("a tree's line to a parent has editable words and an arrow", async () => {
   const { el, last } = await editor('---\nkind: mind\n---\n- Plan\n  - Ask\n');
   const line = () => el.querySelector<SVGGElement>('.dg-pic g.dg-thing.branch')!;
   const mid = (g: Element) => {
@@ -592,7 +589,7 @@ test('a tree’s line to the one above, and a swimlane’s to a branch, is tappe
   expect(last()).toBe('---\nkind: mind\n---\n- Plan\n  - Ask {.from label=first}\n');
   await key(el, 'Enter');
   expect(line().querySelector('line[marker-end]')).not.toBeNull();
-  // A swimlane's branch: its words on its line, the same way.
+  // A swimlane's branch has them too.
   const lanes = await editor('---\nkind: lanes\n---\n- Desk: Ready?\n  - Lab: Fix it\n');
   const branch = lanes.el.querySelector<SVGGElement>('.dg-pic g.dg-thing.branch')!;
   const p = branch.querySelector('polyline:not([stroke="transparent"])')!.getBoundingClientRect();
@@ -601,12 +598,12 @@ test('a tree’s line to the one above, and a swimlane’s to a branch, is tappe
   expect(lanes.last()).toBe('---\nkind: lanes\n---\n- Desk: Ready?\n  - Lab: Fix it {label=No}\n');
 });
 
-test('a Venn: a tap where two circles cross adds to what they share; a seat dragged to another table moves there', async () => {
+test('a tap in a Venn overlap adds a shared item, and seats drag between tables', async () => {
   const { el, last } = await editor('---\nkind: venn\n---\n- Fast: espresso\n- Cheap: walking\n');
   const pic = el.querySelector<SVGSVGElement>('.dg-pic')!;
   const [fast, cheap] = [thing(el, 'Fast'), thing(el, 'Cheap')].map((g) => g.getBoundingClientRect());
   const r = pic.getBoundingClientRect();
-  // Between the two names, halfway down the circles: inside both.
+  // Between the two names, halfway down: inside both circles.
   await tap(el, pic, { clientX: (fast.right + cheap.left) / 2, clientY: r.top + r.height / 2 });
   expect(held(el)).toBe('Item');
   expect(last()).toContain('- Fast & Cheap: Item\n');
@@ -624,9 +621,9 @@ test('a Venn: a tap where two circles cross adds to what they share; a seat drag
   expect(seats.last()).toBe('---\nkind: seating\n---\n- Top table: Jo\n- Table 2: Ann, Sam\n');
 });
 
-/* ---------- docs/editing.md, path by path ---------- */
+/* ---------- keys, focus and the context bar ---------- */
 
-test('§1 undo: the bar ends with Undo and Redo; a thing deleted by its key comes back with the focus on it', async () => {
+test('the bar ends with Undo and Redo, and undoing a delete restores the focus', async () => {
   const { el, last } = await editor(ORG);
   const tools = [...el.querySelectorAll<HTMLButtonElement>('to-bar > button, to-bar > * > button')].slice(-2).map((b) => b.getAttribute('aria-label') ?? b.title);
   expect(tools.join(' ')).toMatch(/Undo.*Redo/);
@@ -639,7 +636,7 @@ test('§1 undo: the bar ends with Undo and Redo; a thing deleted by its key come
   expect(document.activeElement).toBe(thing(el, 'Eve Marsh'));
 });
 
-test('§1 Mod+C/X/V on a thing: TLO and our HTML out; cut takes it away; paste puts it after the thing in hand', async () => {
+test('Mod+C, X and V copy, cut and paste items as TLO and HTML', async () => {
   const { el, last } = await editor('---\nkind: mind\n---\n- Root\n  - A\n    - A1\n  - B\n');
   const c = await clip(el, thing(el, 'A'), 'copy');
   expect(c.e.defaultPrevented).toBe(true);
@@ -650,13 +647,13 @@ test('§1 Mod+C/X/V on a thing: TLO and our HTML out; cut takes it away; paste p
   expect(last()).not.toContain('- B');
   await clip(el, thing(el, 'Root'), 'paste', { text: c.text, html: c.html });
   expect(last()).toContain('- Root\n  - A\n    - A1\n  - A\n    - A1\n');
-  // Words from elsewhere are things too, and the focus is on the first one pasted.
+  // Pasted text from elsewhere becomes items, and the first gets the focus.
   await clip(el, thing(el, 'A1'), 'paste', { text: 'Plain words' });
   expect(last()).toContain('    - A1\n    - Plain words\n');
   expect(document.activeElement).toBe(thing(el, 'Plain words'));
 });
 
-test('§1 Mod+C/X/V by finger, §5 the context bar: in the standard order under the words, and its Copy, Paste and Duplicate act on the thing', async () => {
+test("the context bar's Copy, Paste and Duplicate act on the item", async () => {
   const { el, last } = await editor('---\nkind: seating\n---\n- Top table: Jo, Sam\n');
   await tap(el, thing(el, 'Jo'));
   const labels = [...ctx(el).querySelectorAll('button, .to-context-sep')].map((b) => (b.classList.contains('to-context-sep') ? '|' : b.getAttribute('aria-label')));
@@ -674,7 +671,7 @@ test('§1 Mod+C/X/V by finger, §5 the context bar: in the standard order under 
   expect(last()).toContain('- Top table: Jo, Sam, Sam');
 });
 
-test('§1 Mod+A: on the picture it selects no page words; in the words, pressed again, the line stays whole and open', async () => {
+test('Mod+A selects no page text on the picture, and the whole line in the words', async () => {
   const { el } = await editor(ORG);
   const e = await press(el, thing(el, 'Ada Diaz'), 'a', { ctrlKey: true });
   expect(e.defaultPrevented).toBe(true);
@@ -687,7 +684,7 @@ test('§1 Mod+A: on the picture it selects no page words; in the words, pressed 
   expect(isOpen(el)).toBe(true);
 });
 
-test('§1 Escape: the first press collapses the words chosen, the next puts the words back as they were and the focus on the thing', async () => {
+test('Escape first clears the selection, then restores the words and focuses the item', async () => {
   const { el, last } = await editor(ORG);
   await tap(el, thing(el, 'Ben Okoro'));
   await key(el, 'Escape');
@@ -698,7 +695,7 @@ test('§1 Escape: the first press collapses the words chosen, the next puts the 
   expect(isOpen(el)).toBe(false);
   expect(last()).toBe(ORG);
   expect(document.activeElement).toBe(thing(el, 'Ben Okoro'));
-  // A draft abandoned leaves nothing; the focus goes to the picture.
+  // Escape on an abandoned new item removes it and focuses the picture.
   const pic = el.querySelector<SVGSVGElement>('.dg-pic')!;
   const r = pic.getBoundingClientRect();
   await tap(el, pic, { clientX: r.left + 6, clientY: r.bottom - 6 });
@@ -706,7 +703,7 @@ test('§1 Escape: the first press collapses the words chosen, the next puts the 
   await key(el, 'Escape');
   expect(last()).toBe(ORG);
   expect(document.activeElement).toBe(el.querySelector('.dg-wrap'));
-  // While joining, Escape on the picture stops the join.
+  // Escape on the picture stops a join.
   await tap(el, thing(el, 'Eve Marsh'));
   action(el, 'Join').click();
   await settle(el);
@@ -717,7 +714,7 @@ test('§1 Escape: the first press collapses the words chosen, the next puts the 
   expect(el.querySelector('.dg-hint')!.textContent).not.toContain('join');
 });
 
-test('§1 Escape by pointer: a press outside the picture and the words closes them, keeping what was typed', async () => {
+test('a press outside the picture closes the words and keeps the typing', async () => {
   const { el, last } = await editor(ORG);
   await tap(el, thing(el, 'Eve Marsh'));
   await type(el, 'Eva');
@@ -728,14 +725,14 @@ test('§1 Escape by pointer: a press outside the picture and the words closes th
   await settle(el);
   expect(isOpen(el)).toBe(false);
   expect(last()).toContain('  - Eva\n');
-  // A press in the context bar under the words does not.
+  // A press in the context bar does not close them.
   await tap(el, thing(el, 'Eva'));
   action(el, 'Copy').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
   await settle(el);
   expect(isOpen(el)).toBe(true);
 });
 
-test('§1 Arrows: from a thing to the nearest one that way; from the picture to the first', async () => {
+test('arrow keys move the focus to the nearest item in that direction', async () => {
   const { el } = await editor('---\nkind: mind\n---\n- Root\n  - A\n  - B\n');
   const wrap = el.querySelector<HTMLElement>('.dg-wrap')!;
   await press(el, wrap, 'ArrowDown');
@@ -749,7 +746,7 @@ test('§1 Arrows: from a thing to the nearest one that way; from the picture to 
   expect(document.activeElement).toBe(thing(el, 'Root'));
 });
 
-test('§1 Alt+Up/Down and §6 Move up/down: a thing past its sibling, from the focus or in its words; undo puts it and the focus back', async () => {
+test('Alt+Up and Alt+Down move an item past its sibling', async () => {
   const { el, last } = await editor('---\nkind: mind\n---\n- Root\n  - A\n    - A1\n  - B\n');
   await press(el, thing(el, 'A'), 'ArrowDown', { altKey: true });
   expect(last()).toContain('- Root\n  - B\n  - A\n    - A1\n');
@@ -757,7 +754,7 @@ test('§1 Alt+Up/Down and §6 Move up/down: a thing past its sibling, from the f
   await undo(el);
   expect(last()).toContain('- Root\n  - A\n    - A1\n  - B\n');
   expect(document.activeElement).toBe(thing(el, 'A'));
-  // In the words: the thing moves and the words stay open on it.
+  // With the words open, the item moves and the words stay open.
   await tap(el, thing(el, 'B'));
   await key(el, 'ArrowUp', { altKey: true });
   expect(last()).toContain('- Root\n  - B\n  - A\n');
@@ -769,9 +766,10 @@ test('§1 Alt+Up/Down and §6 Move up/down: a thing past its sibling, from the f
   expect(isOpen(el)).toBe(true);
 });
 
-test('§1 Tab/Shift+Tab in a tree: a thing with its children in under the thing before it and out to its grandparent; in its words they stay open on it; undo is one step', async () => {
+test('Tab and Shift+Tab indent and outdent a tree item with its children', async () => {
   const { el, last } = await editor('---\nkind: mind\n---\n- Root\n  - A\n    - A1\n      - A1a\n    - A2\n  - B\n');
-  // In the words of a child: Shift+Tab brings it out under its grandparent, its child with it, the words still open on it.
+  // With a child's words open, Shift+Tab makes it a sibling of its parent. Its own child goes with it and the words
+  // stay open.
   await tap(el, thing(el, 'A1'));
   await type(el, 'x');
   line(el).sel = { anchor: { block: 0, offset: 1 }, focus: { block: 0, offset: 1 } };
@@ -782,27 +780,27 @@ test('§1 Tab/Shift+Tab in a tree: a thing with its children in under the thing 
   expect(held(el)).toBe('x');
   expect(line(el).sel?.focus.offset).toBe(1);
   expect(el.querySelector('.dg-pic g.dg-thing.on')?.getAttribute('aria-label')).toBe('x');
-  // Tab takes it back in, under the thing before it (A), as its last child.
+  // Tab puts it back as the last child of the item before it (A).
   await key(el, 'Tab');
   expect(last()).toContain('- Root\n  - A\n    - A2\n    - x\n      - A1a\n  - B\n');
   expect(isOpen(el)).toBe(true);
-  // Undo: one step back for the indent, one for the bringing out.
+  // One undo reverts the indent and another the outdent.
   await undo(el);
   expect(last()).toContain('- Root\n  - A\n    - A2\n  - x\n    - A1a\n  - B\n');
   await undo(el);
   expect(last()).toContain('- Root\n  - A\n    - x\n      - A1a\n    - A2\n  - B\n');
-  // On a focused thing: Tab puts B under A; the focus stays on B.
+  // On a focused item, Tab puts B under A and the focus stays on B.
   await press(el, thing(el, 'B'), 'Tab');
   expect(last()).toContain('    - A2\n    - B\n');
   expect(document.activeElement).toBe(thing(el, 'B'));
   await press(el, thing(el, 'B'), 'Tab', { shiftKey: true });
   expect(last()).toContain('    - A2\n  - B\n');
-  // Where it cannot go (a root's child out, a first child in) Tab is not taken: the focus moves on.
+  // Where the move is impossible (a root, or a first child) Tab is left to the browser and the focus moves on.
   expect((await press(el, thing(el, 'B'), 'Tab', { shiftKey: true })).defaultPrevented).toBe(false);
   expect((await press(el, thing(el, 'A'), 'Tab')).defaultPrevented).toBe(false);
 });
 
-test("§5 a tree thing's bar has Indent and Bring out after its own items, disabled where the move cannot be; another kind has neither", async () => {
+test("a tree item's bar has Indent and Bring out, disabled where impossible", async () => {
   const { el, last } = await editor('---\nkind: org\n---\n- Ada\n  - Ben\n    - Cy\n  - Eve\n');
   const labels = () => [...ctx(el).querySelectorAll('button, .to-context-sep')].map((b) => (b.classList.contains('to-context-sep') ? '|' : b.getAttribute('aria-label')));
   await tap(el, thing(el, 'Ben'));
@@ -828,13 +826,13 @@ test("§5 a tree thing's bar has Indent and Bring out after its own items, disab
   expect(action(net.el, 'Outdent')).toBeUndefined();
 });
 
-test('§1 Mod+Alt+Left/Right: a step into the next lane', async () => {
+test('Mod+Alt+Left and Right move a step to the next lane', async () => {
   const { el, last } = await editor('---\nkind: lanes\n---\n- Sales: Calls\n- Shop: Sells\n');
   await press(el, thing(el, 'Calls'), 'ArrowRight', { altKey: true, ctrlKey: true });
   expect(last()).toBe('---\nkind: lanes\n---\n- Shop: Calls\n- Shop: Sells\n');
 });
 
-test('§1 Mod+D: a copy of the focused thing right after it, the focus on the copy; in the words too', async () => {
+test('Mod+D duplicates the item and focuses the copy', async () => {
   const { el, last } = await editor('---\nkind: timeline\n---\n- 1990: Web\n- 2000: Phones\n');
   const e = await press(el, thing(el, '1990'), 'd', { ctrlKey: true });
   expect(e.defaultPrevented).toBe(true);
@@ -846,7 +844,7 @@ test('§1 Mod+D: a copy of the focused thing right after it, the focus on the co
   expect(last()).toContain('- 2000: Phones\n- 2000: Phones\n');
 });
 
-test("§1 Mod+B/I/U/K and §2 the bubble: the words are plain, no bubble, the marks' keys do nothing", async () => {
+test('the words are plain text, so formatting keys do nothing', async () => {
   const { el, last } = await editor(ORG);
   await tap(el, thing(el, 'Ben Okoro'));
   expect(line(el).noBubble).toBe(true);
@@ -855,7 +853,7 @@ test("§1 Mod+B/I/U/K and §2 the bubble: the words are plain, no bubble, the ma
   expect(document.querySelector('.tx-bubble .to-context:popover-open')).toBeNull();
 });
 
-test('§1 Mod+Enter in the words: done, the words kept, the focus on the thing (never the next thing)', async () => {
+test('Mod+Enter closes the words and focuses the item', async () => {
   const { el, last } = await editor(ORG);
   await tap(el, thing(el, 'Eve Marsh'));
   await type(el, 'Eve');
@@ -867,7 +865,7 @@ test('§1 Mod+Enter in the words: done, the words kept, the focus on the thing (
   expect(document.activeElement).toBe(thing(el, 'Eve'));
 });
 
-test('§5 Mod+wheel zooms the picture; the wheel alone does not', async () => {
+test('Mod+wheel zooms the picture and the wheel alone does not', async () => {
   const { el } = await editor(ORG);
   const wrap = el.querySelector<HTMLElement>('.dg-wrap')!;
   const pic = el.querySelector<SVGSVGElement>('.dg-pic')!;
@@ -880,14 +878,17 @@ test('§5 Mod+wheel zooms the picture; the wheel alone does not', async () => {
   await settle(el);
   expect(e.defaultPrevented).toBe(true);
   expect(pic.getBoundingClientRect().width).toBeGreaterThan(w);
-  // One finger pans the frame; two are the picture's own zoom (kit/ui/pinch.ts), never the browser's.
+  // The browser may pan with one finger. Pinches are handled by kit/ui/pinch.ts.
   expect(getComputedStyle(pic).touchAction).toBe('pan-x pan-y');
   expect(wrap.hasAttribute('data-spatial')).toBe(true);
 });
 
-/** Whether the line editor holds the focus right now, in the very handler that opened it (iOS raises its keyboard only so). */
+/**
+ * Whether the line editor has the focus synchronously, inside the handler that opened it. iOS raises its keyboard only
+ * then.
+ */
 const focusedNow = (el: HTMLElement) => isOpen(el) && document.activeElement === line(el).tx;
-/** A click dispatched, and the focus read before anything else runs. */
+/** Dispatches a click and reads the focus before anything else runs. */
 function tapNow(target: Element, at: { clientX: number; clientY: number } = center(target)): void {
   target.dispatchEvent(new MouseEvent('click', { ...at, bubbles: true, composed: true }));
 }
@@ -902,10 +903,10 @@ const SAMPLES: Record<string, string> = {
   net: NET,
 };
 
-test('a new thing starts with its words in hand, on every kind: a tap on empty space, Insert, Enter and the Add item focus them at once', async () => {
+test('for all kinds, adding an item focuses its words synchronously', async () => {
   for (const [kind, doc] of Object.entries(SAMPLES)) {
     const { el, last } = await editor(doc);
-    // A tap on empty space (in a lane: beside its name; in a Venn: outside the circles still makes a thing).
+    // A tap on empty space: beside a lane's name, or outside a Venn's circles.
     const pic = el.querySelector<SVGSVGElement>('.dg-pic')!;
     const r = pic.getBoundingClientRect();
     const shop = kind === 'lanes' ? thing(el, 'Shop').getBoundingClientRect() : null;
@@ -925,11 +926,11 @@ test('a new thing starts with its words in hand, on every kind: a tap on empty s
     expect(focusedNow(el), `${kind}: Insert`).toBe(true);
     await settle(el);
     expect(focusedNow(el), `${kind}: Insert, drawn`).toBe(true);
-    // The first Escape lets go of words chosen (a table's offered name), the next closes them.
+    // The first Escape clears a selection (such as a table's suggested name), the next closes the words.
     await key(el, 'Escape');
     if (isOpen(el)) await key(el, 'Escape');
     expect(isOpen(el)).toBe(false);
-    // A thing's words, then Enter: done with them, the focus on the thing.
+    // Enter in the words closes them and focuses the item.
     const first = kind === 'lanes' ? thing(el, 'Calls') : things(el).find((g) => !g.classList.contains('edge'))!;
     tapNow(first);
     expect(focusedNow(el), `${kind}: a tap on a thing`).toBe(true);
@@ -938,7 +939,7 @@ test('a new thing starts with its words in hand, on every kind: a tap on empty s
     await settle(el);
     expect(isOpen(el), `${kind}: Enter is done`).toBe(false);
     expect(document.activeElement?.closest('g.dg-thing'), `${kind}: Enter, the focus on it`).not.toBeNull();
-    // The Add item under a thing's words: one under it, one more, one after it.
+    // The Add buttons under an item's words: below it, one more, or after it.
     tapNow(things(el).find((g) => !g.classList.contains('edge'))!);
     await settle(el);
     const add = [...ctx(el).querySelectorAll<HTMLButtonElement>('button')].find((b) => /^Add /.test(b.getAttribute('aria-label') ?? ''));
@@ -952,7 +953,7 @@ test('a new thing starts with its words in hand, on every kind: a tap on empty s
   }
 });
 
-test('the words closed take the caret with them, so a Backspace on the picture never reaches what draws them (Safari; Paul, 2026-10-18)', async () => {
+test('closing the words clears the caret, so Backspace cannot edit the picture', async () => {
   const { el } = await editor('---\nkind: lanes\n---\n- Sales: Calls\n- Shop: Sells\n');
   await tap(el, thing(el, 'Calls'));
   expect(line(el).contains(getSelection()!.anchorNode)).toBe(true);
@@ -961,7 +962,7 @@ test('the words closed take the caret with them, so a Backspace on the picture n
   expect(line(el).contains(getSelection()?.anchorNode ?? null)).toBe(false);
 });
 
-test('a letter typed on the ghost makes it real, and its words take the letter (Paul, 2026-10-18)', async () => {
+test('a letter typed on the ghost makes it real and goes into its words', async () => {
   const { el, last } = await editor(ORG);
   tapNow(thing(el, 'Eve Marsh'));
   await settle(el);
@@ -971,7 +972,7 @@ test('a letter typed on the ghost makes it real, and its words take the letter (
   input(line(el), 'insertParagraph');
   await settle(el);
   expect(document.activeElement).toBe(el.querySelector('.dg-pic g.dg-thing.ghost'));
-  // The line that reaches it is drawn faint too, and is no button of its own.
+  // The line to the ghost is faint and is not a button.
   expect([...el.querySelectorAll('.dg-pic g.ghost[tabindex]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Name']);
   expect(el.querySelectorAll('.dg-pic g.ghost').length).toBeGreaterThan(1);
   await userEvent.keyboard('Gus');
@@ -981,7 +982,7 @@ test('a letter typed on the ghost makes it real, and its words take the letter (
   expect(last()).toContain('    - Flo\n    - Gus\n');
 });
 
-test('a new thing put in under the one before it with Tab is still a new thing: Enter offers the next beside it', async () => {
+test('a new item indented with Tab is still new, so Enter offers a sibling', async () => {
   const { el, last } = await editor(ORG);
   tapNow(thing(el, 'Eve Marsh'));
   await settle(el);
@@ -1002,9 +1003,10 @@ test('a new thing put in under the one before it with Tab is still a new thing: 
   expect(last()).toContain('    - Flo\n      - Gus\n      - Hal\n');
 });
 
-test('Enter and the Add items open the next thing focused, its words offered and chosen; a table is offered by name, chosen whole so typing replaces it', async () => {
+test("a new item's suggested words are selected, so typing replaces them", async () => {
   const { el, last } = await editor(ORG);
-  // After a new thing, Enter offers the next as a ghost with the focus; Enter on it makes it real, focused, its words chosen.
+  // Enter after a new item offers the next as a focused ghost. Enter on the ghost makes it real, with its words
+  // selected.
   tapNow(thing(el, 'Eve Marsh'));
   await settle(el);
   action(el, 'Add below').click();
@@ -1029,7 +1031,7 @@ test('Enter and the Add items open the next thing focused, its words offered and
   await type(el, 'Gus');
   expect(last()).toContain('  - Eve Marsh | Design\n    - Flo\n  - Gus\n');
   await key(el, 'Escape');
-  // Seating: a new table's name is chosen whole: the first letter typed replaces it, the ": " stays.
+  // Seating: a new table's name is selected without its ": ", so the first letter typed replaces only the name.
   const seats = await editor(SAMPLES.seating);
   const pic = seats.el.querySelector<SVGSVGElement>('.dg-pic')!;
   const r = pic.getBoundingClientRect();
@@ -1039,16 +1041,16 @@ test('Enter and the Add items open the next thing focused, its words offered and
   expect(held(seats.el)).toBe('Table 2');
   expect(line(seats.el).sel).toEqual({ anchor: { block: 0, offset: 0 }, focus: { block: 0, offset: 7 } });
   await type(seats.el, 'Head');
-  // (The ": " after a table's name waits for its guests, and the link keeps its space: "\ ".)
+  // The ": " after a table's name waits for guests. The final space is escaped ("\ ") so that a link keeps it.
   expect(seats.last()).toBe('---\nkind: seating\n---\n- Top table: Jo, Sam\n- Head:\\ \n');
 });
 
-test('Join in the bar: with a thing open or focused it arms joining from it, the next tap makes the connection; Escape or a second press disarms; with nothing in hand the next two tapped are joined', async () => {
+test('Join in the bar connects from the current item, or between the next two tapped', async () => {
   const { el, last } = await editor(NET);
   const join = () => el.querySelector<HTMLButtonElement>('to-bar button[aria-label="Join"]')!;
   expect(join()).not.toBeNull();
   expect(join().getAttribute('aria-pressed')).toBe('false');
-  // From a thing open: the words close, the bar's Join is pressed, a tap on another joins them.
+  // With an item's words open: Join closes them, and a tap on another item connects the two.
   await tap(el, thing(el, 'Web'));
   join().click();
   await settle(el);
@@ -1059,7 +1061,7 @@ test('Join in the bar: with a thing open or focused it arms joining from it, the
   await tap(el, thing(el, 'API'));
   expect(last()).toContain('~ Web -> API');
   expect(join().getAttribute('aria-pressed')).toBe('false');
-  // From a thing focused (chosen by the keys): Escape disarms, nothing joined.
+  // With an item focused: Escape cancels and nothing is joined.
   thing(el, 'Database').focus();
   join().click();
   await settle(el);
@@ -1071,13 +1073,13 @@ test('Join in the bar: with a thing open or focused it arms joining from it, the
   await tap(el, thing(el, 'Web'));
   expect(last()).toBe(n);
   await key(el, 'Escape');
-  // Pressed twice: off again.
+  // A second press turns Join off.
   join().click();
   await settle(el);
   join().click();
   await settle(el);
   expect(join().getAttribute('aria-pressed')).toBe('false');
-  // With nothing in hand: the first tap takes one end, the second the other.
+  // With no current item: the first tap picks one end, the second the other.
   (document.activeElement as HTMLElement | null)?.blur();
   join().click();
   await settle(el);
@@ -1086,21 +1088,22 @@ test('Join in the bar: with a thing open or focused it arms joining from it, the
   expect(el.querySelector('.dg-hint')!.textContent).toContain('connect Database to');
   await tap(el, thing(el, 'Web'));
   expect(last()).toContain('~ Database -> Web');
-  // The old way stays: the thing's own Join, then a tap.
+  // The item's own Join button works too.
   await tap(el, thing(el, 'API'));
   action(el, 'Join').click();
   await settle(el);
   await tap(el, thing(el, 'Database'));
   expect(last()).toContain('~ API -> Database');
-  // Every tree has it too (an org chart's or a family's dotted line, a mind map's cross-link); a timeline does not.
+  // All trees have Join: it makes a dotted line in an org chart or a family, and a cross-link in a mind map. A timeline
+  // has none.
   for (const k of ['org', 'family', 'mind']) expect((await editor(SAMPLES[k])).el.querySelector('to-bar button[aria-label="Join"]')).not.toBeNull();
   expect((await editor(SAMPLES.timeline)).el.querySelector('to-bar button[aria-label="Join"]')).toBeNull();
 });
 
-test('a mind map joins: Join from an idea, a tap on another across the tree makes a cross-link, drawn as a dashed curve; its tap opens its words, its kind of line and Delete; Escape disarms', async () => {
+test('Join in a mind map makes a cross-link with editable words and arrow', async () => {
   const { el, last } = await editor('---\nkind: mind\n---\n- Launch\n  - Product\n    - Pricing\n  - Marketing\n    - Press\n');
   const join = () => el.querySelector<HTMLButtonElement>('to-bar button[aria-label="Join"]')!;
-  // The idea's own row has Join; Escape on the picture disarms it, nothing joined.
+  // The idea's own row has Join. Escape on the picture cancels it.
   await tap(el, thing(el, 'Pricing'));
   action(el, 'Join').click();
   await settle(el);
@@ -1111,7 +1114,7 @@ test('a mind map joins: Join from an idea, a tap on another across the tree make
   await settle(el);
   expect(join().getAttribute('aria-pressed')).toBe('false');
   expect(last()).toBe(before);
-  // Armed again, then the other idea: one edge block, a dashed curve on the picture.
+  // Join again, then tap the other idea: one edge block, drawn as a dashed curve.
   await tap(el, thing(el, 'Pricing'));
   action(el, 'Join').click();
   await settle(el);
@@ -1121,7 +1124,7 @@ test('a mind map joins: Join from an idea, a tap on another across the tree make
   const curve = edge.querySelector('polyline[stroke-dasharray]')!;
   expect(curve).not.toBeNull();
   expect(edge.getAttribute('aria-label')).toBe('a connection');
-  // Its tap: its words open, typed in; its row has the kind of line and Delete.
+  // A tap opens its words. Its row has the kind of line and Delete.
   const pts = curve
     .getAttribute('points')!
     .split(' ')
@@ -1137,7 +1140,7 @@ test('a mind map joins: Join from an idea, a tap on another across the tree make
   await settle(el);
   expect(last()).toContain('~ Pricing -> Press: feeds');
   expect(el.querySelectorAll('.dg-pic polygon').length).toBe(1);
-  // Enter keeps the words; the words drawn beside the curve open it again.
+  // Enter keeps the words, and a tap on them opens the join again.
   await key(el, 'Enter');
   expect(isOpen(el)).toBe(false);
   expect(last()).toContain('~ Pricing -> Press: feeds');
@@ -1150,9 +1153,9 @@ test('a mind map joins: Join from an idea, a tap on another across the tree make
   expect(last()).not.toContain('~ ');
 });
 
-/* ---------- the words typed where they are drawn ---------- */
+/* ---------- typing on the picture ---------- */
 
-test('every kind: a tap lays the words over the thing (drawn blank meanwhile), and the thing is drawn again with what was typed', async () => {
+test('for all kinds, a tap opens the words over the item and typing redraws it', async () => {
   for (const [kind, doc] of Object.entries(SAMPLES)) {
     const { el, last } = await editor(doc);
     const g = things(el).find((x) => !x.classList.contains('edge'))!;
@@ -1161,12 +1164,12 @@ test('every kind: a tap lays the words over the thing (drawn blank meanwhile), a
     await tap(el, g);
     expect(isOpen(el), kind).toBe(true);
     const at = el.querySelector<SVGGElement>(`.dg-pic g[data-i="${g.dataset.i}"]`)!;
-    // (Its words hidden, not taken away: an icon on it stays drawn.)
+    // The drawn words are hidden but still there, so an icon stays visible.
     expect([...at.querySelectorAll('text')].filter((x) => getComputedStyle(x).visibility !== 'hidden').length, `${kind}: blank while typed on`).toBe(0);
     const [w, b] = [line(el).getBoundingClientRect(), at.getBoundingClientRect()];
     const [cx, cy] = [w.left + w.width / 2, w.top + w.height / 2];
     expect(cx > b.left - 4 && cx < b.right + 4 && cy > b.top - 4 && cy < b.bottom + 4, `${kind}: over ${label}`).toBe(true);
-    // The things to do to it sit under the words.
+    // The item's buttons are under the words.
     expect(ctx(el).matches(':popover-open'), kind).toBe(true);
     await type(el, 'Zz');
     expect(last(), kind).toContain('Zz');
@@ -1179,7 +1182,7 @@ test('every kind: a tap lays the words over the thing (drawn blank meanwhile), a
   }
 });
 
-test('a timeline: the date is the first line and what happened the second; Shift+Enter writes the ": " between them', async () => {
+test('a timeline item is a date and an event, on two lines', async () => {
   const { el, last } = await editor(SAMPLES.timeline);
   await tap(el, thing(el, '1990'));
   expect(held(el)).toBe('1990\nBegan');
@@ -1191,7 +1194,7 @@ test('a timeline: the date is the first line and what happened the second; Shift
   expect(last()).toBe('---\nkind: timeline\n---\n- 1991: Started\n- 2000: Grew\n');
 });
 
-test("a lane's name, a table's name and a set's name are typed on the picture too, and every line that names them follows", async () => {
+test('renaming a lane, table or set on the picture updates all lines that name it', async () => {
   const lanes = await editor('---\nkind: lanes\n---\n- Sales: Calls\n- Shop: Sells\n- Shop: Packs\n');
   const name = things(lanes.el).find((g) => g.getAttribute('aria-label') === 'Shop')!;
   await tap(lanes.el, name);
@@ -1199,11 +1202,11 @@ test("a lane's name, a table's name and a set's name are typed on the picture to
   expect(line(lanes.el).classList.contains('left')).toBe(true);
   await type(lanes.el, 'Store');
   expect(lanes.last()).toBe('---\nkind: lanes\n---\n- Sales: Calls\n- Store: Sells\n- Store: Packs\n');
-  // Enter is done with the name: no step comes of it (Paul, 2026-10-18).
+  // Enter closes the name and adds no step.
   await key(lanes.el, 'Enter');
   expect(isOpen(lanes.el)).toBe(false);
   expect(lanes.last()).toBe('---\nkind: lanes\n---\n- Sales: Calls\n- Store: Sells\n- Store: Packs\n');
-  // The lane with no name ("—") is named on its first step, and its steps all with it.
+  // Naming the unnamed lane ("—") writes the name on its first step, and the other steps follow.
   const unnamed = await editor('---\nkind: lanes\n---\n- Asks\n- Answers\n');
   await tap(unnamed.el, thing(unnamed.el, '—'));
   await key(unnamed.el, 'Backspace');
@@ -1223,7 +1226,7 @@ test("a lane's name, a table's name and a set's name are typed on the picture to
   expect(venn.last()).toBe('---\nkind: venn\n---\n- Quick: cars\n- Cheap: bikes\n');
 });
 
-test('an icon in front stays on the thing: the words after it are what is typed', async () => {
+test('editing an item with an icon leaves the icon in place', async () => {
   const { el, last } = await editor('---\nkind: mind\n---\n- :rocket: Launch\n  - A\n');
   await tap(el, thing(el, 'Launch'));
   expect(held(el)).toBe('Launch');
@@ -1231,7 +1234,7 @@ test('an icon in front stays on the thing: the words after it are what is typed'
   expect(last()).toBe('---\nkind: mind\n---\n- :rocket: Go\n  - A\n');
 });
 
-test('Tab out of the words keeps them and closes them', async () => {
+test('Tab closes the words and keeps them', async () => {
   const { el, last } = await editor(SAMPLES.mind);
   await tap(el, thing(el, 'A'));
   await type(el, 'Bee');
@@ -1243,7 +1246,7 @@ test('Tab out of the words keeps them and closes them', async () => {
   expect(last()).toContain('  - Bee\n');
 });
 
-test('§1 opens with the focus on the picture, nothing being edited; the page not scrolled', async () => {
+test('the editor opens with the focus on the picture and the page not scrolled', async () => {
   const { el } = await editor(ORG);
   await el.focusFirst();
   expect(document.activeElement).toBe(el.querySelector('.dg-wrap'));
@@ -1251,18 +1254,18 @@ test('§1 opens with the focus on the picture, nothing being edited; the page no
   expect(document.scrollingElement!.scrollTop).toBe(0);
 });
 
-test('the separators are never typed: a comma ending a guest is the next guest, inside the words a comma; a colon, a bar in a name are plain', async () => {
+test('a comma at the end adds a guest, and other separators are typed as plain text', async () => {
   const { el, last } = await editor(SAMPLES.seating);
   await tap(el, thing(el, 'Sam'));
   await type(el, 'Smith,');
-  // The comma at the end made the next guest, its words offered and chosen, as Enter does.
+  // A comma at the end adds the next guest, with its suggested words selected, as Enter does.
   expect(isOpen(el)).toBe(true);
   expect(held(el)).toBe('Guest');
   expect(last()).toBe('---\nkind: seating\n---\n- Top table: Jo, Smith, Guest\n');
   await type(el, 'Jones');
   await key(el, 'Enter', { ctrlKey: true });
   expect(last()).toBe('---\nkind: seating\n---\n- Top table: Jo, Smith, Jones\n');
-  // Inside the words a comma is a comma: one guest, written escaped, drawn plain.
+  // A comma inside the words is part of the name. It is written escaped and drawn plain.
   await tap(el, thing(el, 'Smith'));
   await type(el, 'Smith Jr');
   line(el).sel = { anchor: { block: 0, offset: 5 }, focus: { block: 0, offset: 5 } };
@@ -1271,19 +1274,19 @@ test('the separators are never typed: a comma ending a guest is the next guest, 
   expect(last()).toBe('---\nkind: seating\n---\n- Top table: Jo, Smith\\\\, Jr, Jones\n');
   await key(el, 'Enter', { ctrlKey: true });
   expect(things(el).map((g) => g.getAttribute('aria-label'))).toEqual(['Top table', 'Jo', 'Smith, Jr', 'Jones']);
-  // Opened again, the words are the plain ones.
+  // Opened again, the words are unescaped.
   await tap(el, thing(el, 'Smith, Jr'));
   expect(held(el)).toBe('Smith, Jr');
   await key(el, 'Escape');
   await key(el, 'Escape');
-  // A table's name with a colon in it stays the table's.
+  // A colon in a table's name stays in the name.
   await tap(el, thing(el, 'Top table'));
   await type(el, 'Sales: west');
   await key(el, 'Enter', { ctrlKey: true });
   expect(last()).toBe('---\nkind: seating\n---\n- Sales\\\\: west: Jo, Smith\\\\, Jr, Jones\n');
   expect(things(el).map((g) => g.getAttribute('aria-label'))).toEqual(['Sales: west', 'Jo', 'Smith, Jr', 'Jones']);
 
-  // A role with a bar in it: the bar is the role's, the second line still Shift+Enter's.
+  // A bar in a role stays in the role. Shift+Enter still makes the second line.
   const org = await editor(ORG);
   await tap(org.el, thing(org.el, 'Eve Marsh'));
   await type(org.el, 'Eve Marsh');
@@ -1294,7 +1297,7 @@ test('the separators are never typed: a comma ending a guest is the next guest, 
   expect(org.last()).toContain('~ Ben Okoro -- Eve Marsh: design partner');
 });
 
-test("a plus ending a family's name starts the partner's; inside the words it is a plus", async () => {
+test("a plus at the end of a family's name starts the partner's", async () => {
   const { el, last } = await editor('---\nkind: family\n---\n- Rose | m. 1948\n  - Helen\n');
   await tap(el, thing(el, 'Rose'));
   expect(held(el)).toBe('Rose\nm. 1948');
@@ -1304,7 +1307,7 @@ test("a plus ending a family's name starts the partner's; inside the words it is
   await type(el, 'Albert');
   expect(last()).toBe('---\nkind: family\n---\n- Rose + Albert | m. 1948\n  - Helen\n');
   await key(el, 'Enter', { ctrlKey: true });
-  // Inside the name, a plus is a plus; at the end of the years too.
+  // A plus inside the name, or after the years, is plain text.
   await tap(el, thing(el, 'Helen'));
   line(el).sel = { anchor: { block: 0, offset: 1 }, focus: { block: 0, offset: 1 } };
   await type(el, '+');
@@ -1312,13 +1315,13 @@ test("a plus ending a family's name starts the partner's; inside the words it is
   expect(last()).toContain('  - H+elen\n');
 });
 
-test('at the normal size (a rem kit/ui/zoom.ts BASE × 16px) the words sit on the thing on the screen, not a scale away from it', async () => {
+test('at normal zoom the open words line up with the item', async () => {
   const { el } = await editor(ORG);
   expect(remScale()).toBe(BASE);
   const g = thing(el, 'Eve Marsh');
   await tap(el, g);
   expect(isOpen(el)).toBe(true);
-  // The thing's own outline (its words drawn blank meanwhile), and the words laid over it: centred on it within 2px.
+  // The words are centered within 2px of the item's outline.
   const shape = el.querySelector<SVGGElement>(`.dg-pic g[data-i="${g.dataset.i}"]`)!.querySelector<SVGGraphicsElement>('rect, path, circle, ellipse, polygon')!;
   const [w, b] = [line(el).getBoundingClientRect(), shape.getBoundingClientRect()];
   expect(Math.abs(w.left + w.width / 2 - (b.left + b.width / 2))).toBeLessThan(2);
@@ -1326,7 +1329,7 @@ test('at the normal size (a rem kit/ui/zoom.ts BASE × 16px) the words sit on th
   expect(w.width).toBeLessThanOrEqual(b.width + 2);
 });
 
-test('a second finger is a pinch: the picture zooms about the fingers, and the drag the first finger began on a thing is let go', async () => {
+test('a second finger zooms and cancels the drag the first finger began', async () => {
   const { el, last } = await editor(ORG);
   const before = last();
   const pic = el.querySelector<SVGSVGElement>('.dg-pic')!;
@@ -1352,7 +1355,7 @@ test('a second finger is a pinch: the picture zooms about the fingers, and the d
   expect(el.querySelector('.dg-pic g.dragging')).toBeNull();
 });
 
-test('read-only: a thing activated is picked ("docpick") with its block, what it is and its words; no hint on how to edit', async () => {
+test('read-only, activating an item sends docpick and there is no editing hint', async () => {
   document.body.innerHTML = '';
   const main = document.createElement('main');
   document.body.append(main);
@@ -1369,7 +1372,7 @@ test('read-only: a thing activated is picked ("docpick") with its block, what it
   await settle(el);
   expect(picks).toStrictEqual([{ at: 1, thing: 'line', part: 'all', words: 'Ben Okoro | Engineering' }]);
   expect(isOpen(el)).toBe(false);
-  // Enter on a focused thing picks it too; a connection is picked as one.
+  // Enter on a focused item picks it. A connection is picked as a connection.
   thing(el, 'Ada Diaz').focus();
   thing(el, 'Ada Diaz').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   const edge = things(el).find((g) => g.classList.contains('edge'))!;
@@ -1379,7 +1382,7 @@ test('read-only: a thing activated is picked ("docpick") with its block, what it
     { at: 0, thing: 'line', part: 'all', words: 'Ada Diaz | Chief executive' },
     { at: 3, thing: 'edge', words: 'design partner' },
   ]);
-  // Editable, the hint is back and a tap opens the words, picking nothing.
+  // Once editable, the hint returns, and a tap opens the words and picks nothing.
   el.readOnly = false;
   await settle(el);
   expect(el.querySelector('.dg-hint')).not.toBeNull();
@@ -1388,7 +1391,7 @@ test('read-only: a thing activated is picked ("docpick") with its block, what it
   expect(picks).toHaveLength(3);
 });
 
-test('a mind map’s long middle idea is never drawn over its first branches: their column begins past its box', async () => {
+test("a mind map's long root does not overlap its first branches", async () => {
   const LONG = 'The whole spring outdoor campaign across every city where the screens light up at night';
   const { el } = await editor(`---\nkind: mind\n---\n- ${LONG}\n  - Screens\n  - Sites\n  - Audiences\n`);
   await settle(el);
@@ -1397,7 +1400,7 @@ test('a mind map’s long middle idea is never drawn over its first branches: th
   for (const name of ['Screens', 'Sites', 'Audiences']) expect(box(thing(el, name)).left).toBeGreaterThan(root.right + 8);
 });
 
-test('in the dark, a network’s words are the page’s ink, never a dark color on its dark tint', async () => {
+test("in dark mode a network's words use the page's text color", async () => {
   const { setTheme } = await import('../../../kit/ui/theme.ts');
   setTheme('dark');
   try {
@@ -1418,7 +1421,7 @@ test('in the dark, a network’s words are the page’s ink, never a dark color 
   }
 });
 
-test('the buttons for the thing in hand are under the picture’s frame, clear of the picture, and a word that fits its thing is on one line as it is typed', async () => {
+test("the item's buttons are under the picture, and short words stay on one line", async () => {
   const { el } = await editor('- Launch\n  - Design\n  - Build\n    - Test\n  - Ship\n');
   await tap(el, thing(el, 'Launch'));
   await until(() => ctx(el).matches(':popover-open'));
@@ -1429,7 +1432,7 @@ test('the buttons for the thing in hand are under the picture’s frame, clear o
   expect(tx.getBoundingClientRect().height).toBeLessThan(1.8 * parseFloat(getComputedStyle(tx).fontSize) * (line(el).getBoundingClientRect().height / line(el).offsetHeight));
 });
 
-test('at phone width the hint has whole sentences: one with no room is out of sight, none is cut', async () => {
+test('at phone width a hint that does not fit is hidden, not cut', async () => {
   await page.viewport(390, 844);
   try {
     const { el } = await editor(NET);
@@ -1444,7 +1447,7 @@ test('at phone width the hint has whole sentences: one with no room is out of si
   }
 });
 
-test('a character typed on a thing goes after its words, none lost: Enter is done with them, and the typing goes on', async () => {
+test('typing on a focused item appends to its words', async () => {
   const { el, last } = await editor(ORG);
   await tap(el, thing(el, 'Ben Okoro'));
   await key(el, 'Enter');

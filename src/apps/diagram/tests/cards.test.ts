@@ -1,5 +1,5 @@
-// A seating chart's Print place cards: the bar's button, there for seating alone, prints the cards through the
-// kit's print path (a hidden frame holding the sheets, the browser's dialog stubbed here).
+// Print place cards, a button in the bar of a seating chart. The kit prints through a hidden frame, and the browser's
+// print dialog is stubbed here.
 import { expect, test } from 'vitest';
 import '../../../styles.css';
 import '../editor.ts';
@@ -15,14 +15,14 @@ async function editor(value: string): Promise<ToDiagramEditor> {
   return el;
 }
 
-test('Print place cards: a sheet a page, a card a guest, the browser asked to print once', async () => {
+test('Print place cards puts the cards on sheets and opens one print dialog', async () => {
   const el = await editor('---\ntitle: Dinner\nkind: seating\n---\n- Top table: Jo, Sam, Maria\n- Table 2: Pat, Ray\n');
   let printed = 0;
   const watch = new MutationObserver(() => {
     const f = document.querySelector<HTMLIFrameElement>('iframe.to-print');
     if (f && !f.dataset.stubbed) {
       f.dataset.stubbed = '1';
-      // The frame's own window, now and once its page is in (whichever comes first in this browser).
+      // The frame's window, stubbed now and again once its page loads, because browsers differ in which comes first.
       const stub = () => (f.contentWindow!.print = () => void printed++);
       stub();
       f.addEventListener('load', stub);

@@ -1,8 +1,8 @@
-// A card's face in the reader's language (fields.ts): an amount short, a day short, a person's initials and hue.
+// How a card shows amounts, days and people (fields.ts).
 import { expect, test } from 'vitest';
 import { dayShort, hueOf, initials, moneyShort } from '../fields.ts';
 
-test('an amount: whole ones without cents, a code or a symbol, in the language given', () => {
+test('a whole amount drops its cents and follows the language', () => {
   expect(moneyShort(12000, 'USD', 'en')).toBe('$12,000');
   expect(moneyShort(8500.5, 'USD', 'en')).toBe('$8,500.50');
   expect(moneyShort(12000, '$', 'en')).toBe('$12,000');
@@ -10,7 +10,7 @@ test('an amount: whole ones without cents, a code or a symbol, in the language g
   expect(moneyShort(1200, 'EUR', 'de')).toMatch(/^1\.200\s€$/);
 });
 
-test('a day: its month and day, the year only when it is not this one; null for what is no day', () => {
+test('a day shows its year only when it is not this year', () => {
   const now = new Date(2026, 9, 18);
   expect(dayShort('2026-12-15', 'en', now)).toBe('Dec 15');
   expect(dayShort('2027-01-10', 'en', now)).toBe('Jan 10, 2027');
@@ -18,7 +18,7 @@ test('a day: its month and day, the year only when it is not this one; null for 
   expect(dayShort(null, 'en', now)).toBe(null);
 });
 
-test('a person: the first letters of their first and last words, and a hue that is theirs whatever the case', () => {
+test('a person has the initials of the first and last words, and a stable hue', () => {
   expect(initials('Maya Patel')).toBe('MP');
   expect(initials('  leo  ')).toBe('L');
   expect(initials('Ana María de la Cruz')).toBe('AC');
