@@ -440,8 +440,8 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const { chooseIcon } = await import('../../kit/ui/icons-picker.ts');
     const s = this.selected;
     const name = await chooseIcon({ emoji: false, current: s ? iconOf(s.text)[0] : undefined, none: !!s && !!iconOf(s.text)[0] && s.k !== 'i' });
-    this.focusCanvas();
     if (name === null) return;
+    this.focusCanvas();
     const i = this.sel;
     if (s && s.k === 'i') this.change(patchShape(this.doc, i, { text: name || s.text }), [i]);
     else if (s && !isLink(s.k)) this.change(patchShape(this.doc, i, { text: `${name ? `:${name} ` : ''}${iconOf(s.text)[1]}`.trimEnd() }), [i]);
