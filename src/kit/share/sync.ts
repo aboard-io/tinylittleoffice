@@ -38,6 +38,7 @@ export class SyncStore {
   private watchers = new Set<(documents: Kept[]) => void>();
   private stop = new AbortController();
   private closed = false;
+  private following = false;
   private constructor(address: string, service: string, keys: Keys, by: string) {
     this.address = address;
     this.journal = new Journal(service, keys);
@@ -112,10 +113,11 @@ export class SyncStore {
   /** Told the documents each time another device writes the index, until the function returned is called. */
   watch(fn: (documents: Kept[]) => void): () => void {
     this.watchers.add(fn);
-    if (this.watchers.size === 1) void this.follow();
+    if (!this.following) void this.follow().finally(() => (this.following = false));
     return () => void this.watchers.delete(fn);
   }
   private async follow(): Promise<void> {
+    this.following = true;
     let pause = 1000;
     while (!this.closed && this.watchers.size) {
       try {

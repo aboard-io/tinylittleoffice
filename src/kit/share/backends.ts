@@ -11,7 +11,7 @@ import { decodeDoc, encodeDoc } from '../core/codec.ts';
 import { mount, type Mounted, type Own } from '../core/mount.ts';
 import { parseHash, routeHash } from '../core/route.ts';
 import { pack, unlock } from './crypt.ts';
-import { openShared } from './multiparty.ts';
+import { openShared, type Status } from './multiparty.ts';
 import { isJournalAddress } from './journal.ts';
 import { unshorten } from './short.ts';
 
@@ -37,7 +37,10 @@ export interface Opened {
   remote?(fn: (ops: Op[]) => void): () => void;
   /** The document taken whole again, where that can happen: the editor's new value. */
   reset?(fn: (text: string) => void): () => void;
-  close(): void;
+  /** Whether changes have reached the place that keeps them, where that takes a request: told now, and each time it changes. */
+  status?(fn: (status: Status) => void): () => void;
+  /** Stop: resolves once what was left to send has been tried. */
+  close(): Promise<void>;
 }
 
 export interface Backend {
@@ -53,7 +56,7 @@ const split = (address: string): { before: string; hash: string } => {
   const i = address.indexOf('#');
   return i < 0 ? { before: address, hash: '' } : { before: address.slice(0, i), hash: address.slice(i) };
 };
-const still = { close() {} };
+const still = { close: async () => {} };
 
 /** The document in its address (docs/threat-model.md: the link is the document). */
 export const link: Backend = {
@@ -121,6 +124,7 @@ export const multiparty: Backend = {
       changed: async (ops) => (shared.changed(ops), address),
       remote: (fn) => shared.onRemote(fn),
       reset: (fn) => shared.onReset(fn),
+      status: (fn) => (fn(shared.status), shared.onStatus(fn)),
       close: () => shared.close(),
     };
   },
@@ -137,7 +141,7 @@ export function open(address: string, ask?: Ask): Promise<Opened | null> {
 
 /** What `place` gives back: the editor mounted (kit/core/mount.ts Mounted), and the way to stop. */
 export interface Placement extends Mounted {
-  close(): void;
+  close(): Promise<void>;
 }
 /**
  * An opened document put in an editor on the page: mounted with its text, each change handed to the backend, and the
@@ -164,7 +168,7 @@ export async function place<C>(opened: Opened, into: Element, moved?: (address: 
     close() {
       offRemote();
       offReset();
-      opened.close();
+      return opened.close();
     },
   };
 }

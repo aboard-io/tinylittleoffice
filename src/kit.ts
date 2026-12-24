@@ -163,7 +163,7 @@ export { ToComments, type CommentSend } from './kit/ui/comments.ts';
 export { ToCommentBox, type BoxSend } from './kit/ui/comment-box.ts';
 export { caret, type Pos, type Sel } from './kit/text/textops.ts';
 export { backends, link, multiparty, open, place, sealed, short, type Ask, type Backend, type Opened, type Placement } from './kit/share/backends.ts';
-export { newShared, textAt, versions, type Version } from './kit/share/multiparty.ts';
+export { newShared, textAt, versions, type Status, type Version } from './kit/share/multiparty.ts';
 export { readerAddressOf } from './kit/share/journal.ts';
 export { SyncStore, type Kept } from './kit/share/sync.ts';
 export { lastCopied, Rows, type DropHow, type RowDrag, type RowItem, type RowRange, type RowSpan, type RowsOptions } from './kit/text/rows.ts';

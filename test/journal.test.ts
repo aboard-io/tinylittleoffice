@@ -387,6 +387,63 @@ test('a shared document: two writers’ changes, made at once, end in one docume
   }
 });
 
+test('a change the journal did not take is sent again without another change, its page told meanwhile; what is left goes as the page closes', async () => {
+  const store = new MemStore();
+  const done = served(store);
+  const through = globalThis.fetch;
+  let down = false;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (down && init?.method === 'POST') throw new TypeError('Failed to fetch');
+    return through(input, init);
+  }) as typeof fetch;
+  try {
+    const { address } = await newShared(SERVICE, 'write', '.\n', 'ann');
+    const a = (await openShared(address, 'ann'))!;
+    const told: string[] = [];
+    a.onStatus((s) => told.push(s));
+    expect(a.status).toBe('saved');
+    down = true;
+    a.changed([insert(0, 0, 'last words')]);
+    await until(() => a.status === 'failed');
+    down = false;
+    await until(() => a.status === 'saved', 5000, 'never sent again');
+    expect(told).toEqual(['saving', 'failed', 'saving', 'saved']);
+    expect(await textAt(address, a.seq)).toBe('last words.\n');
+    a.changed([insert(0, 0, 'and ')]);
+    await a.close();
+    expect(a.status).toBe('saved');
+    const b = (await openShared(address, 'bob'))!;
+    expect(b.text).toBe('and last words.\n');
+    await b.close();
+  } finally {
+    done();
+  }
+});
+
+test('changes past what one entry holds go in several', async () => {
+  const store = new MemStore();
+  const done = served(store);
+  const through = globalThis.fetch;
+  let down = true;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (down && init?.method === 'POST') throw new TypeError('Failed to fetch');
+    return through(input, init);
+  }) as typeof fetch;
+  try {
+    const { address } = await newShared(SERVICE, 'write', '.\n', 'ann');
+    const a = (await openShared(address, 'ann'))!;
+    for (let i = 0; i < 500; i++) a.changed([insert(0, 0, 'x'.repeat(1000))]);
+    await until(() => a.status === 'failed');
+    down = false;
+    await until(() => a.status === 'saved', 8000, 'never sent');
+    expect(a.seq).toBeGreaterThan(3);
+    expect(await textAt(address, a.seq)).toBe(`${'x'.repeat(500_000)}.\n`);
+    await a.close();
+  } finally {
+    done();
+  }
+}, 20_000);
+
 test('a snapshot every SNAPSHOT_EVERY entries, by the writer that gets there; a replica that would part from the journal is reset to it', async () => {
   const store = new MemStore();
   const done = served(store);

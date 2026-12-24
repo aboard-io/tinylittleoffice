@@ -33,6 +33,11 @@ export interface Snapshot {
 }
 /** How many entries a writer lets pass before it appends a snapshot. */
 export const SNAPSHOT_EVERY = 500;
+/** The most characters of ops sent in one entry: sealed, they stay under the server's limit (backends/journal/journal.ts MAX_ENTRY). */
+const MOST = 150_000;
+
+/** Whether the changes made here are in the journal: all of them; on their way; or refused or unanswered, and tried again until they are. */
+export type Status = 'saved' | 'saving' | 'failed';
 
 /** A shared document, open: what the page holds beside the editor. */
 export interface Shared {
@@ -49,8 +54,11 @@ export interface Shared {
   onRemote(fn: (ops: Op[]) => void): () => void;
   /** The document taken whole again (a crossing, or an entry that would not open): the editor's new value. */
   onReset(fn: (text: string) => void): () => void;
-  /** Stop following and writing. */
-  close(): void;
+  /** Whether the journal has every change made here. A page that closes before it is `saved` loses the rest. */
+  readonly status: Status;
+  onStatus(fn: (status: Status) => void): () => void;
+  /** Stop following, and send what is left once more: resolves when that has been tried. */
+  close(): Promise<void>;
 }
 
 const clientId = () => Array.from(random(6), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -94,6 +102,18 @@ export async function openShared(address: string, by: string): Promise<Shared | 
   let closed = false;
   const remotes = new Set<(ops: Op[]) => void>();
   const resets = new Set<(text: string) => void>();
+  const statuses = new Set<(status: Status) => void>();
+  let status: Status = 'saved';
+  const now = (next: Status) => {
+    if (next === status) return;
+    status = next;
+    for (const fn of statuses) fn(status);
+  };
+  /** The next try after a failed one, and how long it waits. */
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let wait = 1000;
+  /** Whether a flush waits its turn: it sends whatever is pending when that comes, so one is enough. */
+  let flushing = false;
   const stop = new AbortController();
   /** One thing at a time with the journal: an append's answer and a poll's entries never cross. */
   let chain: Promise<unknown> = Promise.resolve();
@@ -157,32 +177,53 @@ export async function openShared(address: string, by: string): Promise<Shared | 
       seq = e.seq;
     }
   };
-  /** Everything pending appended as one entry at the next seq, again after each stale answer, until it is taken. */
-  const flush = (): Promise<void> =>
-    serially(async () => {
-      if (closed || !at.keys.token) return;
+  /** The pending ops that go in one entry: all of them, or the first MOST characters' worth, where the document is whole after those. */
+  const batch = (): Op[] => {
+    let size = 0;
+    const n = pending.findIndex((op) => (size += JSON.stringify(op).length) > MOST);
+    const some = pending.slice(0, n < 0 ? undefined : Math.max(1, n));
+    return applied(doc, some) ? some : pending.slice();
+  };
+  /** Everything pending appended at the next seq, again after each stale answer, until it is taken; tried again later where the journal does not answer or refuses. */
+  const flush = (): Promise<void> => {
+    flushing = true;
+    clearTimeout(retry);
+    return serially(async () => {
+      flushing = false;
+      if (!at.keys.token) return;
       try {
-        while (pending.length && !closed) {
-          const ops = pending.slice();
+        while (pending.length) {
+          now('saving');
+          const ops = batch();
           // What the journal's document will be with them: an editor's ops apply where they were made, or this replica has parted from it.
           const next = applied(doc, ops);
-          if (!next) return reset();
+          if (!next) {
+            await reset();
+            break;
+          }
           const r = await journal.append(seq + 1, 'ops', { by, at: Date.now(), client, ops } satisfies Ops);
           if ('seq' in r) {
             seq = r.seq;
             pending = pending.slice(ops.length);
             doc = next;
             if (seq - snapshotAt >= SNAPSHOT_EVERY) {
-              const s = await journal.append(seq + 1, 'snapshot', { by, at: Date.now(), app, text: write(doc) } satisfies Snapshot);
-              if ('seq' in s) ((seq = s.seq), (snapshotAt = s.seq));
+              // Only a quicker opening is lost without it: a failure here is no change unsaved.
+              const s = await journal.append(seq + 1, 'snapshot', { by, at: Date.now(), app, text: write(doc) } satisfies Snapshot).catch(() => null);
+              if (s && 'seq' in s) ((seq = s.seq), (snapshotAt = s.seq));
             }
-          } else if (!r.entries.length) return reset();
-          else await take(r.entries);
+          } else if (r.entries.length) await take(r.entries);
+          else await reset();
         }
+        wait = 1000;
+        now('saved');
       } catch {
-        // The journal unreachable, or refusing: what is pending stays here for the next change, or the next poll.
+        now('failed');
+        if (closed) return;
+        retry = setTimeout(() => void flush(), wait);
+        wait = Math.min(wait * 2, 30_000);
       }
     });
+  };
   /** The held GET, again and again, until closed; a journal unreachable is asked again, slower each time. */
   const follow = async (): Promise<void> => {
     let pause = 1000;
@@ -212,13 +253,19 @@ export async function openShared(address: string, by: string): Promise<Shared | 
     changed(ops) {
       if (closed || !ops.length) return;
       pending = [...pending, ...ops];
-      void flush();
+      if (at.keys.token && status === 'saved') now('saving');
+      if (!flushing) void flush();
     },
     onRemote: (fn) => (remotes.add(fn), () => void remotes.delete(fn)),
     onReset: (fn) => (resets.add(fn), () => void resets.delete(fn)),
+    get status() {
+      return status;
+    },
+    onStatus: (fn) => (statuses.add(fn), () => void statuses.delete(fn)),
     close() {
       closed = true;
       stop.abort();
+      return flush();
     },
   };
 }
