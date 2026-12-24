@@ -124,7 +124,7 @@ const textOf = (v: unknown): string => {
 const numberOf = (v: unknown): number => (typeof v === 'number' || math.isBigNumber(v) ? math.number(v as number) : NaN);
 
 /** A temperature's names as people write them, the letters read only from one to the other: C and F alone are coulombs and farads. */
-const DEGREES = /(-?[\d.]+)\s*(?:°\s*|degrees?\s+)?(c|celsius|f|fahrenheit)\s+(to|in)\s+(?:°\s*|degrees?\s+)?(c|celsius|f|fahrenheit)\s*$/i;
+const DEGREES = /(-?(?<![\d.])[\d.]+)\s*(?:°\s*|degrees?\s+)?(c|celsius|f|fahrenheit)\s+(to|in)\s+(?:°\s*|degrees?\s+)?(c|celsius|f|fahrenheit)\s*$/i;
 const degree = (s: string) => (/^c/i.test(s) ? 'celsius' : 'fahrenheit');
 /** Units as people write them, in mathjs's words: "72 f to c", "5 ft 3 in", "sq ft"; `min` and `hrs` are times, not a function. */
 const inUnits = (src: string): string =>
@@ -134,7 +134,7 @@ const inUnits = (src: string): string =>
     .replace(/(?<=[\d.\s])hrs?\b/gi, 'hours')
     .replace(/\bsq(?:uare)?\.?\s+([a-z]+)/gi, '$1^2')
     .replace(
-      /([\d.]+)\s*(ft|feet|foot|lbs?|pounds?|h|hours?)\s+([\d.]+)\s*(in|inch|inches|oz|ounces?|minutes?)(?![a-z(])/gi,
+      /(?<![\d.])([\d.]+)\s*(ft|feet|foot|lbs?|pounds?|h|hours?)\s+([\d.]+)\s*(in|inch|inches|oz|ounces?|minutes?)(?![a-z(])/gi,
       (_, a, big, b, small) => `(${a} ${big} + ${b} ${/^in$/i.test(small) ? 'inch' : small})`,
     );
 
