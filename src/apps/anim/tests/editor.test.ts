@@ -746,7 +746,7 @@ test('arrows, size and sliders also make an unkeyed shape move, in one undo step
   expect(keysTable(last())).toContain('\n1 | 0,0,0,0,1,0\n');
 });
 
-test('touch-action stops the browser from panning when a finger holds a shape', async () => {
+test('a finger that holds a shape does not pan the page', async () => {
   const { el } = await editor(LIFT);
   const svg = stage(el);
   const pans = () => {

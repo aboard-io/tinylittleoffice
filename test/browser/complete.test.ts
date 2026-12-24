@@ -1,7 +1,6 @@
-// Typing ":" and letters in any <to-text> opens a completion of icons and emoji under the caret (kit/ui/complete.ts),
-// with real keys: Up/Down move, Enter or Tab picks, Escape leaves the words as typed, ":name:" typed in full becomes
-// the icon. "10:30" opens nothing; a marks-only editor (a shape's label) is offered emoji alone; at 390px the list
-// sits inside the visual viewport. The Word Processor is tried through the shell.
+// Typing ":" and letters in a <to-text> opens a list of icons and emoji under the caret (kit/ui/complete.ts). Up and
+// Down move, Enter or Tab picks, Escape closes, and a full ":name:" becomes the icon. A label that allows only marks
+// gets only emoji. The Word Processor is tested through the shell.
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { applyAll, parse, write, type Doc } from '../../src/doc/index.ts';
@@ -61,16 +60,15 @@ afterEach(async () => {
   await page.viewport(1100, 800);
 });
 
-test('":ca" opens the list under the caret, the shortest names first once the library is in; Enter puts the first icon in place of ":ca", one undo step', async () => {
+test('":ca" opens the list, and Enter replaces it with the icon in one undo step', async () => {
   const h = await mount();
-  // The first ":" sends for the rest of Lucide and the emoji, and the list grows when they land: the list is read once
-  // they have, never while they may be landing (under load the first row read was "can" where "car" was expected: the
-  // starter set's answer and the whole library's, depending on which the read came between).
+  // The first ":" loads the rest of Lucide and the emoji, and the list grows when they arrive. Wait for them before
+  // reading the list, or a slow machine reads the starter icons' results.
   await loadCompletions();
   await userEvent.keyboard(' :ca');
   await until(() => !!pop(), 'the list never opened');
-  // The whole of Lucide: the shortest names lead, ties by name (icons-search.ts rankMatches), whatever names this
-  // release of Lucide has ("cap" came in 1.79 between "can" and "car").
+  // With all of Lucide loaded, the shortest names come first, then by name (rankMatches in icons-search.ts). The test
+  // does not name them, because they change with Lucide's releases.
   const shortest = Object.keys(LIBRARY)
     .filter((n) => n.startsWith('ca'))
     .sort((a, b) => a.length - b.length || a.localeCompare(b))
@@ -79,11 +77,11 @@ test('":ca" opens the list under the caret, the shortest names first once the li
   expect(labels().slice(0, 3)).toEqual(shortest);
   expect(rows()[0].getAttribute('aria-selected')).toBe('true');
   expect(rows().length).toBeLessThanOrEqual(8);
-  // The editor says what it completes with.
+  // The editor announces what it completes.
   expect(h.el.tx.getAttribute('aria-autocomplete')).toBe('list');
   expect(h.el.tx.getAttribute('aria-activedescendant')).toBe(rows()[0].id);
   expect(pop()!.getAttribute('role')).toBe('listbox');
-  // One more letter and the car emoji is offered too.
+  // With one more letter the car emoji is listed too.
   await userEvent.keyboard('r');
   await until(() => labels().includes('🚗'), 'the car emoji never came');
   expect(labels()).toContain('car');
@@ -96,12 +94,12 @@ test('":ca" opens the list under the caret, the shortest names first once the li
   expect(h.el.sel).toEqual(caret(0, 4));
   expect(h.el.tx.querySelector('.ic[data-icon="can"] svg')).not.toBeNull();
   expect(h.el.tx.hasAttribute('aria-autocomplete')).toBe(false);
-  // Undo gives the typed words back.
+  // Undo restores the typed text.
   const s = h.history.undo()!;
   expect(write(applyAll(h.doc, s.ops))).toBe('Go :ca\n');
 });
 
-test('Up and Down move the highlight (wrapping); Tab picks; an emoji goes in as the character', async () => {
+test('Up and Down move the highlight and wrap, and Tab picks an emoji', async () => {
   const h = await mount();
   await userEvent.keyboard(' :car');
   await until(() => labels().includes('🚗'), 8000);
@@ -119,7 +117,7 @@ test('Up and Down move the highlight (wrapping); Tab picks; an emoji goes in as 
   expect(h.el.hasFocus()).toBe(true);
 });
 
-test('Escape closes the list and leaves ":ca" as typed, and the press stops there; a space closes it too', async () => {
+test('Escape or a space closes the list and keeps the text', async () => {
   const h = await mount();
   let reached = 0;
   document.body.addEventListener('keydown', (e) => e.key === 'Escape' && reached++);
@@ -129,7 +127,7 @@ test('Escape closes the list and leaves ":ca" as typed, and the press stops ther
   await until(() => !pop());
   expect(reached).toBe(0);
   expect(h.tlo).toBe('Go :ca\n');
-  // More letters after Escape: still closed for this word.
+  // More letters after Escape do not open it again for this word.
   await userEvent.keyboard('r');
   await tick(50);
   expect(pop()).toBeNull();
@@ -148,7 +146,7 @@ test('"10:30" and "re: that" open nothing', async () => {
   expect(h.tlo).toBe('10:30 re: that a:b\n');
 });
 
-test('":car:" typed in full becomes the icon; an unknown name stays words', async () => {
+test('":car:" typed in full becomes the icon, and an unknown name stays', async () => {
   const h = await mount();
   await userEvent.keyboard(' :car:');
   await until(() => h.tlo === 'Go :car:\n' && !!h.el.tx.querySelector('.ic[data-icon="car"]'));
@@ -160,7 +158,7 @@ test('":car:" typed in full becomes the icon; an unknown name stays words', asyn
   expect(h.tlo).toBe('Go :car: \\:nosuchthing:\n');
 });
 
-test('moving the caret away closes the list; a tap on a row picks it', async () => {
+test('moving the caret closes the list, and a tap on a row picks it', async () => {
   const h = await mount();
   await userEvent.keyboard(' :ca');
   await until(() => !!pop());
@@ -177,7 +175,7 @@ test('moving the caret away closes the list; a tap on a row picks it', async () 
   expect(h.tlo).toBe('Go :cat:\n');
 });
 
-test("marks-only (a shape's label) and no-bubble (plain words): only emoji are offered, and a pick puts the character in", async () => {
+test('editors with only marks, or plain text, are offered only emoji', async () => {
   const h = await mount('Go\n', { marksOnly: true, shape: 'line' });
   await userEvent.keyboard(' :car');
   await until(() => labels().includes('🚗'), 8000);
@@ -187,19 +185,19 @@ test("marks-only (a shape's label) and no-bubble (plain words): only emoji are o
   await userEvent.keyboard('{Enter}');
   await until(() => !pop());
   expect(h.tlo).toBe('Go 🚗\n');
-  // Plain words (no-bubble: the Diagram Maker's, a trip's stops) hold no icon either.
+  // Plain text (no-bubble, as in the Diagram Maker and a trip's stops) cannot hold an icon.
   const p = await mount('Go\n', { shape: 'line' });
   p.el.noBubble = true;
   await p.el.updateComplete;
   await userEvent.keyboard(' :car');
   await until(() => labels().includes('🚗'), 8000);
   expect(rows().every((r) => r.dataset.kind === 'emoji')).toBe(true);
-  // And ":car:" in full is no icon there: the emoji by that name, if any, else the words.
+  // There ":car:" becomes the emoji of that name if there is one, or stays text.
   await userEvent.keyboard('{Escape}: :cat:');
   await until(() => p.tlo === 'Go \\:car: 🐈\n');
 });
 
-test('at 390×844 the list sits inside the visual viewport', async () => {
+test('at 390×844 the list is inside the visual viewport', async () => {
   await page.viewport(390, 844);
   const h = await mount(`${'Words that wrap on a phone more than once, and again. '.repeat(4)}\n`);
   await userEvent.keyboard(' :ca');
@@ -216,7 +214,7 @@ test('at 390×844 the list sits inside the visual viewport', async () => {
   h.el.remove();
 });
 
-test('the Word Processor: ":ca" then Enter puts the icon in the document', async () => {
+test('in the Word Processor ":ca" and Enter puts the icon in the document', async () => {
   const shell = await mountShell(`#/v1/write/${encodeDoc('Drive\n')}`);
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   const el = shell.querySelector<ToWriteEditor>('to-write-editor')!;
@@ -233,13 +231,13 @@ test('the Word Processor: ":ca" then Enter puts the icon in the document', async
   history.replaceState(null, '', location.pathname);
 });
 
-// Every host's words: the keys are the list's while it is up, wherever the host listens for Enter, Tab or the arrows.
+// While the list is open it gets Enter, Tab and the arrows, wherever the app listens for them.
 const HOSTS: [string, string][] = [
   ['deck', '## Drive\n\n- Slowly\n'],
   ['outline', '- Drive\n- Slowly\n'],
 ];
 for (const [app, tlo] of HOSTS) {
-  test(`${app}: ":ca" then Enter puts an icon in the words and nothing else happens`, async () => {
+  test(`${app}: ":ca" and Enter adds an icon and does nothing else`, async () => {
     const shell = await mountShell(`#/v1/${app}/${encodeDoc(tlo)}`);
     await until(() => !!shell.querySelector('to-text .tx'), 5000);
     const text = shell.querySelector<ToText>('to-text')!;

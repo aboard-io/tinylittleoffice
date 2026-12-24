@@ -1,8 +1,6 @@
-// The caret stays at the middle while you type (Paul, 2026-10-12: "We want to put enough padding at the end of a
-// document we are editing that the cursor stays roughly in the middle of the screen unless we scroll"). An edited
-// column has half of what can be seen of it as room below its last line (page.css, --to-col-h), and an edit that leaves
-// the caret below the middle scrolls it there (kit/ui/scroll.ts revealCaret's `middle`); a click, an arrow key or the
-// person's own scroll never recenters.
+// Typing keeps the caret near the middle of the column. The column has empty space below its last line, half as tall as
+// its visible part (--to-col-h in page.css), and an edit with the caret below the middle scrolls it to the middle
+// (`middle` of revealCaret in kit/ui/scroll.ts). A click, an arrow key or scrolling does not recenter.
 import { test, expect, afterEach } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { mount, until } from './helpers.ts';
@@ -24,7 +22,7 @@ async function coarse(on: boolean) {
 }
 const REAL = window.visualViewport!;
 let faked = false;
-/** iOS's keyboard: the layout viewport stays and the visual one shrinks, with a `resize`. */
+/** iOS's keyboard shrinks the visual viewport, with a `resize` event, and leaves the layout viewport alone. */
 function fakeViewport() {
   faked = true;
   const vv = Object.assign(new EventTarget(), { offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, width: REAL.width, height: REAL.height, scale: 1 });
@@ -40,7 +38,7 @@ afterEach(async () => {
 });
 
 const main = () => document.querySelector<HTMLElement>('.to-main')!;
-/** The middle of what can be seen of the column: its box inside the bar (which sits in the column's padding). */
+/** The middle of the column's visible part: its box without the bar, which is in the column's padding. */
 const middle = () => {
   const m = main();
   const r = m.getBoundingClientRect();
@@ -61,7 +59,7 @@ async function write(doc: string) {
   return text;
 }
 
-test('reveal with block "middle" brings a target below the middle to the middle, and leaves one above it where it is', async () => {
+test('reveal to "middle" scrolls only a target below the middle', async () => {
   document.body.innerHTML = '';
   const box = document.body.appendChild(document.createElement('div'));
   box.style.cssText = 'position:fixed;top:0;left:0;width:200px;height:400px;overflow-y:auto';
@@ -76,14 +74,14 @@ test('reveal with block "middle" brings a target below the middle to the middle,
   box.scrollTop = 0;
   reveal(high, { block: 'middle' });
   expect(box.scrollTop).toBe(0);
-  // Above the middle and out of sight: kept visible, as little as it takes.
+  // A target above the middle and out of sight is scrolled only as far as needed.
   box.scrollTop = 500;
   reveal(high, { block: 'middle' });
   expect(box.scrollTop).toBeCloseTo(100, 0);
   box.remove();
 });
 
-test('a box placed over a column’s foot that says data-covers is not room: reveal stops above it while it is out of the flow, and counts it as content while it is in it', async () => {
+test('reveal stops above a fixed box marked data-covers', async () => {
   document.body.innerHTML = '';
   const column = document.body.appendChild(document.createElement('div'));
   column.style.cssText = 'position:fixed;top:0;left:0;width:200px;height:400px';
@@ -93,11 +91,11 @@ test('a box placed over a column’s foot that says data-covers is not room: rev
   const target = column.querySelector('i')!;
   const cover = column.querySelector('nav')!;
   reveal(target);
-  // The target's foot stands just above the cover's top, not at the scroller's foot a hundred lower.
+  // The target's bottom is just above the cover's top, not at the scroller's bottom, a hundred pixels lower.
   const coverTop = cover.getBoundingClientRect().top;
   expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(coverTop);
   expect(target.getBoundingClientRect().bottom).toBeGreaterThan(coverTop - 20);
-  // In the flow (a short page, a desktop), the same box is content: the target is brought to the scroller's own foot.
+  // In the flow (a short page, a desktop) the same box is content, and the target goes to the scroller's bottom.
   cover.style.position = 'static';
   main.scrollTop = 0;
   reveal(target);
@@ -107,7 +105,7 @@ test('a box placed over a column’s foot that says data-covers is not room: rev
   column.remove();
 });
 
-test('390×600: typed to the end, the caret stays within a line of the column’s middle; the person’s scroll and an arrow key never recenter; typing does only from below', async () => {
+test('on a small screen typing keeps the caret near the middle, scrolling does not', async () => {
   await page.viewport(390, 600);
   const text = await write(SOME);
   await userEvent.click([...text.tx.querySelectorAll('p')].pop()!);
@@ -118,12 +116,12 @@ test('390×600: typed to the end, the caret stays within a line of the column’
     await userEvent.keyboard('{Enter}');
     await userEvent.keyboard('A line of words.');
     await frame();
-    // Never below the middle by more than a line; once the column has scrolled, at the middle.
+    // The caret is at most a line below the middle, and at the middle once the column has scrolled.
     expect(caretY()).toBeLessThanOrEqual(middle() + h);
     if (m.scrollTop > 0) expect(Math.abs(caretY() - middle())).toBeLessThanOrEqual(h);
   }
   expect(m.scrollTop).toBeGreaterThan(0);
-  // The person scrolls up: the caret is lower, still in sight. An arrow key keeps it where it is.
+  // After scrolling up, the caret is lower but visible. An arrow key does not move the column.
   m.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, bubbles: true }));
   m.scrollTop -= 200;
   await frame();
@@ -131,11 +129,11 @@ test('390×600: typed to the end, the caret stays within a line of the column’
   await userEvent.keyboard('{ArrowLeft}{ArrowRight}');
   await frame();
   expect(m.scrollTop).toBe(scrolled);
-  // Typing from below the middle brings it back there.
+  // Typing with the caret below the middle brings it back there.
   await userEvent.keyboard('x');
   await frame();
   expect(Math.abs(caretY() - middle())).toBeLessThanOrEqual(h);
-  // From above the middle (scrolled down, as far as it goes), typing leaves the column where it is.
+  // Scrolled as far down as possible, with the caret above the middle, typing does not scroll.
   m.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true }));
   m.scrollTop += 100;
   await frame();
@@ -146,7 +144,7 @@ test('390×600: typed to the end, the caret stays within a line of the column’
   expect(m.scrollTop).toBe(down);
 });
 
-test('a click never recenters', async () => {
+test('a click does not recenter', async () => {
   await page.viewport(390, 600);
   const text = await write(LONG);
   const m = main();
@@ -157,7 +155,7 @@ test('a click never recenters', async () => {
   expect(m.scrollTop).toBe(before);
 });
 
-test('the column’s room below is half what can be seen of it in an edited text, and not in a Drawing, a Calendar, a Trip or a Display Link', async () => {
+test('only text editors have half a screen of space below the content', async () => {
   await page.viewport(390, 600);
   await write(SOME);
   const pad = (el: Element) => parseFloat(getComputedStyle(el).paddingBottom);
@@ -168,8 +166,8 @@ test('the column’s room below is half what can be seen of it in an edited text
   await frame();
   expect(pad(main())).toBe(parseFloat(getComputedStyle(main()).paddingTop));
   expect(pad(main())).toBeLessThan(main().clientHeight / 4);
-  // The Calendar and the Trip Planner are typed in their dialog and their rows, not at the column's end (Paul,
-  // 2026-10-12: "The calendar is oddly vertically stretched"): the gutter below them, as below a canvas.
+  // The Calendar and the Trip Planner are typed in a dialog and in rows, so they have only the gutter below them, as a
+  // canvas does.
   for (const app of ['cal', 'trip']) {
     const shell = await mount(`#/v1/${app}`);
     await until(() => !!shell.querySelector(`to-${app}-editor`));
@@ -183,7 +181,7 @@ test('the column’s room below is half what can be seen of it in an edited text
   expect(pad(pages)).toBeLessThan(pages.clientHeight / 4);
 });
 
-test('390×844 with a finger and the keyboard up (508px): the middle is of what is seen above the keyboard and the bar', async () => {
+test("with a phone's keyboard up, the middle is that of the part still visible", async () => {
   await page.viewport(390, 844);
   await coarse(true);
   const vv = fakeViewport();
@@ -202,7 +200,7 @@ test('390×844 with a finger and the keyboard up (508px): the middle is of what 
     await frame();
   }
   await settled();
-  // The middle of 508 less the bar (the header steps aside while editing).
+  // The middle of 508 less the bar. The header is hidden while editing.
   const seen = (0 + bar().top) / 2;
   expect(main().scrollTop).toBeGreaterThan(0);
   expect(Math.abs(caretY() - seen)).toBeLessThanOrEqual(h);

@@ -1,5 +1,5 @@
-// <to-dialog> (kit/ui/dialog.ts): closed by Escape, the backdrop or its Close, it gives the focus back where it was when
-// it opened, even where the browser's own restoring finds nothing to give it to (a page in a frame had it).
+// <to-dialog> (kit/ui/dialog.ts) returns the focus to where it was when it closes, also in cases the browser does not
+// handle, such as a page in a frame.
 import { expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { html, render } from 'lit';
@@ -9,7 +9,7 @@ import '../../src/kit/ui/dialog.ts';
 import '../../src/kit/ui/menu.ts';
 import type { ToDialog } from '../../src/kit/ui/dialog.ts';
 
-test('Escape gives the focus back to the frame whose page had it, not to nothing (walks: site at a phone, seed -553790039)', async () => {
+test('Escape returns the focus to the frame that had it', async () => {
   document.body.innerHTML = '';
   const host = document.body.appendChild(document.createElement('div'));
   render(html`<main class="to-main" tabindex="-1"><iframe srcdoc="<input>" title="A page"></iframe></main><to-dialog heading="Asked" .body=${html`<button>OK</button>`}></to-dialog>`, host);
@@ -25,7 +25,7 @@ test('Escape gives the focus back to the frame whose page had it, not to nothing
   expect(document.activeElement).toBe(frame);
 });
 
-test('opened over a menu (which the dialog closes), it gives the focus back to the menu’s button; with nothing to give it to, to the column (walks: site at a desktop, seed 97425194)', async () => {
+test("opened over a menu, it returns the focus to the menu's button or the column", async () => {
   document.body.innerHTML = '';
   const host = document.body.appendChild(document.createElement('div'));
   render(
@@ -42,7 +42,7 @@ test('opened over a menu (which the dialog closes), it gives the focus back to t
   await userEvent.keyboard('{Escape}');
   await until(() => !dialog.dialog.open);
   expect(document.activeElement).toBe(menu.button);
-  // What had the focus is gone when it closes: the column has it.
+  // The element that had the focus is gone by the time it closes, so the column gets it.
   const gone = document.querySelector<HTMLButtonElement>('.gone')!;
   gone.focus();
   await dialog.show();
@@ -52,7 +52,7 @@ test('opened over a menu (which the dialog closes), it gives the focus back to t
   expect(document.activeElement).toBe(document.querySelector('main.to-main'));
 });
 
-test('a dialog taller than the window has its foot in the window, a margin under it as over it, and its body scrolls to its end (#64)', async () => {
+test('a dialog taller than the window keeps its margins, and its body scrolls', async () => {
   for (const [w, h] of [
     [1280, 700],
     [1280, 1000],

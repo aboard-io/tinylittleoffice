@@ -1,15 +1,13 @@
-// The page before the app (Paul, 2026-10-12: "What can we do about fouc", then "Do both fixes"). What the build writes
-// for crawlers into <header id="to-first"> (scripts/first.ts, scripts/seo.ts) is drawn by the stylesheet alone, no
-// module, as the page the shell draws over it (page.css, #to-first): the home page's wordmark and the apps' names, and
-// an app's name and line on its page, each within two pixels of where the shell puts them, at a phone's width and a
-// desktop's; what the page does not show (the line for agents, the templates' names) out of sight. And while a face of
-// Plex is on its way the words are set in the device's face standing in for it (src/styles/fonts.css), sized so the
-// swap moves nothing: the same lines, the same height within 3%.
+// What shows before any script runs. The build writes content for crawlers in <header id="to-first"> (scripts/first.ts,
+// scripts/seo.ts), which page.css styles to look like the page the shell then draws, within two pixels, so that nothing
+// jumps. Text that the page does not show, such as the line for agents, is visually hidden. While IBM Plex loads, a
+// fallback from the device is used, with metrics adjusted so that line breaks stay the same and the height is within 3%
+// (src/styles/fonts.css).
 import { test, expect, afterAll } from 'vitest';
 import { page } from 'vitest/browser';
 import { mount, settled, until } from './helpers.ts';
-// The built site's one stylesheet has every app's sheet in it (vite.config.ts); here an app's comes with its editor, so
-// Write's, which the Word Processor's page reads, is asked for before that page is drawn without it.
+// The built site has one stylesheet for all apps (vite.config.ts). In the tests an app's styles come with its editor,
+// so load Write's before drawing the Word Processor's page.
 import '../../src/apps/write/style.css';
 import { apps } from '../../src/kit/core/apps.ts';
 import { applySize, BASE } from '../../src/kit/ui/zoom.ts';
@@ -25,20 +23,20 @@ interface Box {
   h: number;
 }
 const boxOf = (r: DOMRect): Box => ({ x: r.left, y: r.top, w: r.width, h: r.height });
-/** Where an element's words are drawn: the box of its text, not of the element. */
+/** The box of an element's text, not of the element. */
 function words(el: Element): Box {
   const range = document.createRange();
   range.selectNodeContents(el);
   return boxOf(range.getBoundingClientRect());
 }
 const near = (a: number, b: number, what: string) => expect(Math.abs(a - b), `${what}: ${a.toFixed(1)} against the shell's ${b.toFixed(1)}`).toBeLessThanOrEqual(2);
-/** Out of sight as a screen reader's words are (a11y.css .sr-only): taken out of the flow and clipped to nothing. */
+/** Hidden the way .sr-only in a11y.css does it: out of the flow and clipped. */
 const hidden = (el: Element) => {
   const s = getComputedStyle(el);
   return el.classList.contains('sr-only') && s.position === 'absolute' && s.clip === 'rect(0px, 0px, 0px, 0px)';
 };
 
-/** The page as it is before any module runs: the static header and the stylesheet, the size of everything not yet set. */
+/** The page before any script runs: the static header and the stylesheet, with no text size set. */
 async function before(inner: string) {
   document.body.innerHTML = `<header id="to-first">${inner}</header>`;
   const root = document.documentElement.style;
@@ -52,11 +50,11 @@ for (const [w, h] of [
   [390, 844],
   [1100, 800],
 ]) {
-  test(`${w} wide: the home page before the app is the home page the shell draws, the wordmark and each app's name within two pixels`, async () => {
+  test(`${w} wide: the static home page matches the drawn one within two pixels`, async () => {
     await page.viewport(w, h);
     const list = await listed();
     await before(homeFirst(SITE, list));
-    // The size of everything is the normal one before the shell sets it (zoom.ts BASE).
+    // The normal size, before the shell sets it (BASE in zoom.ts).
     expect(parseFloat(getComputedStyle(document.documentElement).fontSize)).toBeCloseTo(16 * BASE, 1);
     const first = document.getElementById('to-first')!;
     expect(hidden(first.querySelector('p')!), 'the line for agents').toBe(true);
@@ -69,8 +67,8 @@ for (const [w, h] of [
     const shell = await mount('');
     await settled();
     const brand = words(shell.querySelector('.to-brand')!);
-    // The wordmark before the app is in the Serif's stand-in (fonts.css: no face of Plex before the first paint), at Plex's
-    // place and line; its glyphs, and so its width within a few percent, are Plex's once the shell draws it.
+    // The wordmark is first in the fallback for Plex Serif (fonts.css), at the same place and line height. Its width
+    // can differ by a few percent until Plex loads.
     for (const k of ['x', 'y', 'h'] as const) near(mark[k], brand[k], `the wordmark's ${k}`);
     expect(Math.abs(mark.w / brand.w - 1), 'the wordmark’s width').toBeLessThan(0.06);
     const bar = boxOf(shell.querySelector('.to-header')!.getBoundingClientRect());
@@ -83,7 +81,7 @@ for (const [w, h] of [
     });
   });
 
-  test(`${w} wide: the Word Processor's page before the app has its name where the title is and its line where the first words are`, async () => {
+  test(`${w} wide: the static Word Processor page has its title and text in place`, async () => {
     await page.viewport(w, h);
     const write = (await listed()).find((a) => a.id === 'write')!;
     await before(appFirst(write));
@@ -102,7 +100,7 @@ for (const [w, h] of [
     const shell = await mount('#/v1/write');
     await until(() => !!shell.querySelector('to-write-editor to-text .tx'), 'the editor never came');
     await settled();
-    // The title box's words: inside its border and padding, in the middle of its height.
+    // The text of the title box: inside its border and padding, centered vertically.
     const box = shell.querySelector<HTMLInputElement>('.to-title')!;
     const s = getComputedStyle(box);
     const r = box.getBoundingClientRect();
