@@ -1,32 +1,35 @@
 # What each app exports
 
-Every document is a link; these are the files it becomes, from the Download menu, and from a link with the
-extension after the app's name (`#/v1/sheet.xlsx/<payload>` downloads on arrival; `#/v1/write.print/…`
-prints). Every file is built in the browser, from the document, by the app's definition
-(`src/apps/<id>/def.ts`, `exports`) and the kit (`src/kit/file/exports.ts`); nothing is sent anywhere. Mod+S
-keeps the document on the device (with Save in browser on), it does not download. In the Download menu each format is a
-row: View (in a new tab, where the browser shows the file), Share (the device's share sheet, where it takes the
-file), Download, and Copy link (the link that downloads it on arrival). This page is written from the
-definitions by `node scripts/exports-doc.ts`; a test fails when it is out of date.
+The files each app can save, from the Download menu. Each is built in the browser from the document, and nothing is sent
+anywhere. The menu offers these for a format:
+
+- **View** opens the file in a new tab, if the browser can show it.
+- **Share** opens the device's share sheet, if it takes the file.
+- **Download** saves the file.
+- **Copy link** copies a link that downloads the file when it is opened. Such a link has the extension after the app's
+  name: `sheet.xlsx` downloads a workbook, and `write.print` opens the print dialog.
+
+Mod+S does not download. It keeps the document on the device, if Save in browser is on.
+
+`node scripts/exports-doc.ts` writes this page from the app definitions (`src/apps/<id>/def.ts`) and the kit
+(`src/kit/file/exports.ts`). A test fails when it is out of date.
 
 ## Every app
 
 | Format | What the file holds |
 | --- | --- |
-| Print, or save as PDF | The browser's own print dialog, which saves a PDF: a page per page the app draws, at its own size, the words in the SVG still text. Mod+P. |
-| `.pdf` | PDF file: its pages as pictures, a page of the file each. |
+| Print, or save as PDF | The browser's print dialog, which can save a PDF. The words stay text. Mod+P. |
+| `.pdf` | PDF file: each page as a picture. |
 | `.png` | Picture (PNG): the whole document as one picture, its pages stacked. |
-| `.html` | Web page (HTML): a web page of its pages as pictures (an app with its own web page lists it below, and that one is used). |
-| `.md` | Markdown: the document exactly as its link holds it (docs/tlo.md). |
-| `.tlo` | Text (TLO): the document exactly as its link holds it (docs/tlo.md). |
-| `.json` | Data (JSON): the kernel’s document as JSON, its app in its head, to the schema at packages/doc/schema/tlo.schema.json (docs/tlo.md, The document as JSON); dropped on the page, it opens again. |
+| `.html` | Web page (HTML): its pages as pictures on a web page. An app with a web page format below uses that one. |
+| `.md` | Markdown: the document’s text, as its link holds it ([tlo.md](tlo.md)). |
+| `.tlo` | Text (TLO): the document’s text, as its link holds it ([tlo.md](tlo.md)). |
+| `.json` | Data (JSON): the document as JSON, to the schema in packages/doc/schema/tlo.schema.json. Drop it on the page to open it. |
 
-Text files are UTF-8; only CSV carries a byte order mark, which Excel needs. A file is named from the
-document's title, or from what one of the app's documents is called.
+Text files are UTF-8. Only CSV has a byte order mark, which Excel needs. A file is named after the document's title, or
+after its kind if it has none.
 
-An animation, on its own or placed in another document (a slide, a text), plays wherever the
-page can move: the Display Link, an embed, a slideshow, a web page. Print, a PDF and a PNG cannot move, so
-there it is drawn still, at its resting moment (`ViewOpts.still`).
+An animation plays in a link, an embed, a slideshow and a web page. In print, a PDF or a PNG it is a still picture.
 
 ## Each app's own
 
@@ -62,13 +65,13 @@ there it is drawn still, at its resting moment (`ViewOpts.still`).
 | Trip Planner | `.gpx` | GPX route |
 | Trip Planner | `.geojson` | GeoJSON |
 
-A seating chart (Diagram Maker, `kind: seating`) prints its place cards from its bar: a card a guest, eight to a
-letter sheet, with lines to cut along.
+A seating chart (Diagram Maker, `kind: seating`) prints place cards from its bar, eight to a letter
+sheet, with lines to cut along.
 
 ## Open in another app
 
-Under Download, "Open in": the document as another app reads it, converted by a pure function of its text
-(`src/apps/<id>/convert.ts`), opened in this tab.
+"Open in", under Download, converts the document for another app and opens it in this tab. The conversions are in each
+app's `convert.ts`.
 
 | From | Opens in | Menu item |
 | --- | --- | --- |
