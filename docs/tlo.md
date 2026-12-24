@@ -204,7 +204,7 @@ to leave be.
 the head draws the lines as curves y = f(x).
 
 **draw** (Drawing Tool): a table `Kind | X | Y | W | H | Style | Label` in 8px grid units; a join (`k` arrow, `j`
-line) holds the row numbers of the two shapes in X and Y; `Points` and `Rot` columns appear while needed. Kinds:
+line) holds the row numbers of the two shapes in X and Y, or -1 for one end that is free, at the place in W and H; `Points` and `Rot` columns appear while needed. Kinds:
 `r o e d h p c n t i l a v w k j`. Head: `alt:`. Pixel art is `grid: 16` in the head and one paragraph of letters
 (a to h the inks, `.` clear), a line a row; `tile:` in the head is a background.
 

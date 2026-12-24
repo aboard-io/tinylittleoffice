@@ -740,3 +740,23 @@ test('the arrows, the size and the sliders make a motion the same way, a run of 
   await press(el, 'k');
   expect(keysTable(last())).toContain('\n1 | 0,0,0,0,1,0\n');
 });
+
+test('a finger that holds a shape keeps it: the browser is told not to pan, which would take the drag away; on the empty stage it may', async () => {
+  const { el } = await editor(LIFT);
+  const svg = stage(el);
+  const pans = () => {
+    const e = new TouchEvent('touchmove', { bubbles: true, cancelable: true });
+    svg.dispatchEvent(e);
+    return !e.defaultPrevented;
+  };
+  const down = (x: number, y: number) => {
+    const at = { ...screen(svg, x, y), button: 0, buttons: 1, pointerId: 1, pointerType: 'touch', bubbles: true, isPrimary: true };
+    document.elementFromPoint(at.clientX, at.clientY)!.dispatchEvent(new PointerEvent('pointerdown', at));
+  };
+  down(500, 100);
+  expect(pans()).toBe(true);
+  down(96, 320);
+  expect(pans()).toBe(false);
+  svg.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+  expect(pans()).toBe(true);
+});

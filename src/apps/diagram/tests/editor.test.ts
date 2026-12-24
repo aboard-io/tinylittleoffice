@@ -1440,3 +1440,14 @@ test('at phone width the hint has whole sentences: one with no room is out of si
     await page.viewport(1100, 800);
   }
 });
+
+test('a character typed on a thing goes after its words, none lost: Enter is done with them, and the typing goes on', async () => {
+  const { el, last } = await editor(ORG);
+  await tap(el, thing(el, 'Ben Okoro'));
+  await key(el, 'Enter');
+  await until(() => document.activeElement === thing(el, 'Ben Okoro'));
+  await userEvent.keyboard('s x');
+  await until(() => last().includes('- Ben Okoro | Engineerings x\n'));
+  await userEvent.keyboard('{Escape}');
+  await until(() => last() === ORG);
+});

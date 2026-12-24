@@ -9,7 +9,7 @@
     flex-direction: column;
     min-height: 0;
     /* The frame is the column's height below the bar and the hint (and above a host's foot); the whole paper shows in it at zoom 1. */
-    --draw-foot: 0px;
+    --draw-foot: 0rem;
     --draw-over: calc(5.875rem + var(--draw-foot));
     --draw-h: max(12.5rem, calc(var(--to-col-h) - var(--draw-over)));
     --draw-room: var(--draw-h);
@@ -44,7 +44,7 @@
   .draw-stage {
     --paper-w: calc(var(--zoom) * min(100%, var(--draw-room) * 1.6));
     position: relative;
-    margin: max(0px, calc((var(--draw-room) - var(--paper-w) / 1.6) / 2)) auto 0;
+    margin: max(0rem, calc((var(--draw-room) - var(--paper-w) / 1.6) / 2)) auto 0;
     width: var(--paper-w);
   }
   svg.draw-canvas {
@@ -219,9 +219,6 @@
   @media (max-width: 760px) {
     to-draw-editor {
       --draw-over: calc(8.6rem + var(--draw-foot));
-    }
-    .draw-hint {
-      --lines: 3;
     }
     .draw-pixel-wrap {
       grid-template-columns: minmax(0, 1fr);

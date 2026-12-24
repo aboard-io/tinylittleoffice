@@ -13,7 +13,7 @@ import { html, nothing, svg, type PropertyDeclarations } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { Accessibility, Grid2x2, Layers, Shapes } from 'lucide';
 import { cmdBtn, cmdMenu, cmdTool, hintLine } from '../../kit/ui/bar.ts';
-import { contextOf, drawnIn, labelOf, run, runKey } from '../../kit/core/commands.ts';
+import { contextOf, drawnIn, labelOf, run, runKey, typesOn } from '../../kit/core/commands.ts';
 import COMMANDS, { ALIGN_KEYS, CANVAS_KEYS, PIXEL_INKS, PIXEL_KEYS, TOOLS, TURN_STEP, TYPING, type Tool } from './commands.ts';
 import { DocElement, type Entry } from '../../kit/core/element.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
@@ -106,9 +106,6 @@ type Drag =
   | { mode: 'turn'; idx: number; orig: Shape }
   | { mode: 'marquee'; from: [number, number]; to: [number, number]; base: number[] }
   | { mode: 'free'; pts: [number, number][] };
-
-/** A key that types on the shape in hand: a character (not a space; [ and ] rotate it), a dead key, or an input method's. */
-const TYPED = /^([^\s[\]]|Dead|Process)$/u;
 
 /** How long a Mod+C, X or V waits for the browser's own clipboard event before doing it by hand (Safari's comes late, or never). */
 const CLIP_WAIT = 120;
@@ -248,6 +245,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
       frame: () => this.querySelector<HTMLElement>('.draw-wrap[data-spatial]'),
       picture: () => this.querySelector('svg.draw-canvas'),
       zoom: () => this.zoom,
+      held: () => !!this.drag && this.drag.mode !== 'marquee',
       start: () => {
         // A second finger: whatever the first one began is let go.
         this.pinching = true;
@@ -653,8 +651,8 @@ export class ToDrawEditor extends DocElement<DrawView> {
     if (e.defaultPrevented || !at.classList?.contains('draw-wrap')) return;
     if (this.view.grid) return void runKey(e, PIXEL_KEYS, this);
     const mod = e.metaKey || e.ctrlKey;
-    // A letter typed with one shape in hand is its words'. They take the key itself, as the focus is in them before it types.
-    if (!mod && !e.altKey && TYPED.test(e.key) && this.tool === 'select' && this.chosen.length === 1 && this.selected?.k !== 'i' && !this.readOnly) return this.openWords(this.sel, true);
+    // A character typed with one shape in hand is its words'. They take the key itself, as the focus is in them before it types.
+    if (typesOn(e) && this.tool === 'select' && this.chosen.length === 1 && this.selected?.k !== 'i' && !this.readOnly) return this.openWords(this.sel, true);
     const lower = e.key.toLowerCase();
     const clip = mod && !e.altKey && !e.shiftKey ? ({ c: 'copy', x: 'cut', v: 'paste' } as const)[lower as 'c' | 'x' | 'v'] : undefined;
     if (clip && !this.pen.length && (this.chosen.length || clip === 'paste')) {

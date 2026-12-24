@@ -591,7 +591,7 @@ test('attach: never a line, never one shape twice, never a shape holding both en
       const all = [...boxes, line('l'), { ...line('a'), x: from[0], y: from[1], w: 80, h: 80 }];
       const ends = attach(all, from, to);
       ends.forEach((e, n) => {
-        if (typeof e !== 'number') return expect(e).toEqual((n ? to : from).map((v) => Math.round(v / 8) * 8));
+        if (typeof e !== 'number') return void expect(e).toEqual((n ? to : from).map((v) => Math.round(v / 8) * 8));
         const [x, y, w, h] = turnedBounds(all[e], all);
         const at = n ? to : from;
         expect(isLine(all[e].k)).toBe(false);
@@ -625,10 +625,13 @@ test('an attached end is on the edge of its shape, a free one at its place, what
       const named = (all: Shape[], s: Shape) => endsOf(s).map((e) => (typeof e === 'number' ? all[e].text : e));
       const want = named(boxes, made);
       let doc = docOf([...boxes, made]);
+      let gone = false;
       for (const st of steps) {
         const all = readDrawing(doc).shapes;
         const i = st.i % (all.length || 1);
         if (!all[i] || (isLink(all[i].k) && st.do !== 'front' && st.do !== 'back')) continue;
+        // Taken out only with a shape it is attached to.
+        gone ||= st.do === 'remove' && all.some((s) => isLink(s.k) && endsOf(s).includes(i));
         const ops =
           st.do === 'move'
             ? patchShape(doc, i, { x: st.x * 8, y: st.y * 8 })
@@ -643,14 +646,13 @@ test('an attached end is on the edge of its shape, a free one at its place, what
       }
       const all = readDrawing(doc).shapes;
       const joins = all.filter((s) => isLink(s.k));
-      // Gone only with a shape it was attached to.
-      if (!joins.length) return expect(want.some((n) => typeof n === 'string' && !all.some((s) => s.text === n))).toBe(true);
-      expect(joins).toHaveLength(1);
+      expect(joins).toHaveLength(gone ? 0 : 1);
+      if (gone) return;
       expect(named(all, joins[0])).toEqual(want);
       const run = linkEnds(joins[0], all)!;
       endsOf(joins[0]).forEach((e, n) => {
         const at = run.slice(n * 2, n * 2 + 2);
-        if (typeof e !== 'number') return expect(at).toEqual(e);
+        if (typeof e !== 'number') return void expect(at).toEqual(e);
         const s = all[e];
         expect(at[0] >= s.x - 3.01 && at[0] <= s.x + s.w + 3.01 && at[1] >= s.y - 3.01 && at[1] <= s.y + s.h + 3.01).toBe(true);
       });

@@ -23,6 +23,12 @@
     min-height: 13.75rem;
     cursor: copy;
   }
+  /* A phone's hint is three lines, and its row of things to do is the bottom bar's. */
+  @media (max-width: 760px) {
+    .dg-wrap {
+      height: calc(var(--to-col-h) - 8.6rem);
+    }
+  }
   .dg-wrap:focus-visible {
     outline: 0.125rem solid var(--to-accent);
     outline-offset: -0.125rem;

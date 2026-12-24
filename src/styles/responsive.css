@@ -5,7 +5,7 @@
 @layer responsive {
   @media (max-width: 760px) {
     .to-hint-line {
-      --lines: 2;
+      --lines: 3;
     }
     :root {
       --to-gutter-k: 0.75;

@@ -84,7 +84,7 @@
     color: var(--to-ink-3);
     font-size: 0.9em;
   }
-  /* The line under an app's bar that says what to do (bar.ts hintLine), two on a phone. Its height is always the same, so
+  /* The line under an app's bar that says what to do (bar.ts hintLine), three on a phone. Its height is always the same, so
      what is under it never moves. A sentence that does not fit goes whole to the next column, out of sight. */
   .to-hint-line {
     --lines: 1;

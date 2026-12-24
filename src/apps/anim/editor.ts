@@ -205,6 +205,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
       frame: () => (this.mode === 'move' ? this.querySelector<HTMLElement>('.anim-wrap') : null),
       picture: () => this.stageEl,
       zoom: () => this.zoom,
+      held: () => !!this.drag,
       start: () => {
         // A second finger: whatever the first one began is let go, as it was.
         this.pinching = true;

@@ -29,7 +29,7 @@ import { html, nothing, svg, type PropertyDeclarations } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { apply, applyAll, family, normalRuns, parse, runLength, sliceRuns, write, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
 import { cmdMenu, cmdTool, hintLine } from '../../kit/ui/bar.ts';
-import { contextOf, drawnIn, runKey } from '../../kit/core/commands.ts';
+import { contextOf, drawnIn, runKey, typesOn } from '../../kit/core/commands.ts';
 import COMMANDS, { PICTURE, WORDS } from './commands.ts';
 import { GENERATOR, docToHtml, pasteFrom, clipOfItems, pasted } from '../../kit/text/clipboard.ts';
 import { type ContextEntry, type ToContext } from '../../kit/ui/context.ts';
@@ -246,6 +246,7 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
       frame: () => this.wrap,
       picture: () => this.querySelector('svg.dg-pic'),
       zoom: () => this.shown(),
+      held: () => !!this.drag,
       start: () => {
         // A second finger: the drag the first began is let go, and the tap it would end in is not one.
         this.onCancel();
@@ -383,7 +384,8 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     el.hidden = false;
     this.placeWords();
     el.tx?.focus({ preventScroll: true });
-    const [from, to] = sel ?? [0, runLength(found.runs)];
+    const end = runLength(found.runs);
+    const [from, to] = sel?.map((n) => Math.min(n, end)) ?? [0, end];
     el.sel = { anchor: { block: 0, offset: from }, focus: { block: 0, offset: to } };
   }
   /**
@@ -996,6 +998,8 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
       });
       return;
     }
+    // A character typed on a thing goes after its words, which take the key as the focus is in them before it types.
+    if (hit && this.joining === null && typesOn(e)) return this.open(hit, [Infinity, Infinity]);
     this.here = g && hit ? hit : null;
     try {
       runKey(e, PICTURE, this);
