@@ -7,6 +7,7 @@
  *   PW_PORT=4184 npx playwright test e2e/draw.spec.ts --workers=1
  */
 import { test, expect } from '@playwright/test';
+import { tapBar } from './bar.ts';
 import { link } from './link.ts';
 
 test('draw: a shape from a key and a click, then a pixel grid that becomes the background', async ({ page }) => {
@@ -35,7 +36,7 @@ test('draw: a shape from a key and a click, then a pixel grid that becomes the b
   expect(first.bar).toBeLessThanOrEqual(56);
   expect(first.wide).toBeLessThanOrEqual(0);
   // R, then a click: a rectangle of the default size, selected, and the link holds it.
-  await page.getByRole('button', { name: /^Rectangle/ }).click();
+  await tapBar(page, 'draw.tool.r');
   const box = (await canvas.boundingBox())!;
   await canvas.click({ position: { x: box.width * 0.2, y: box.height * 0.3 } });
   await expect.poll(() => link(page)).toMatch(/#\/v2\/draw\/[wv]/);
@@ -46,14 +47,14 @@ test('draw: a shape from a key and a click, then a pixel grid that becomes the b
   // Pixel mode from the menu: a square painted, then the grid made the background. (On a phone the chosen shape's bar is
   // the bottom row and the app's bar steps aside under it, kit/ui/context.ts docked: the shape is let go first.)
   await canvas.click({ position: { x: box.width - 4, y: box.height - 4 } });
-  await page.locator('.draw-mode > button').click();
+  await tapBar(page, 'draw.mode');
   await page.getByRole('menuitemcheckbox', { name: 'Pixels 8×8' }).click();
   const grid = page.locator('svg.draw-pixels');
   await expect(grid).toBeVisible();
   await page.getByRole('button', { name: 'Red', exact: true }).click();
   const g = (await grid.boundingBox())!;
   await grid.click({ position: { x: g.width / 16, y: g.height / 16 } });
-  await page.getByRole('button', { name: 'Background', exact: true }).click();
+  await tapBar(page, 'draw.background');
   await expect(canvas).toBeVisible();
   await expect(canvas.locator('pattern#draw-tile')).toHaveCount(1);
   expect((await measure()).wide).toBeLessThanOrEqual(0);
@@ -72,7 +73,7 @@ test("draw: a shape tapped has its contextual bar inside the screen, and the bar
   // On a phone the bar comes with the focus (kit/ui/chrome.ts indoc): the canvas is touched before the bar is reached for.
   if (touch) await canvas.tap(at(600, 380));
   // A rectangle at (192, 120), 96 by 48; a tap on nothing lets it go, a tap on it takes it again.
-  await page.getByRole('button', { name: /^Rectangle/ }).click();
+  await tapBar(page, 'draw.tool.r');
   await canvas.click(at(192, 120));
   await expect(canvas.locator('[data-idx="0"]')).toHaveCount(1);
   const bar = page.locator('.draw-context .to-context');
@@ -103,7 +104,7 @@ test("draw: a shape tapped has its contextual bar inside the screen, and the bar
   // The T tool and a tap: a text whose words are open at once, the focus in them (no mouse event after the touch takes it).
   // On a phone the shape in hand has the bottom row, so it is let go before the bar's Text is reached for.
   if (touch) await canvas.tap(at(600, 380));
-  await page.getByRole('button', { name: /^Text/ }).click();
+  await tapBar(page, 'draw.tool.t');
   if (touch) await canvas.tap(at(400, 300));
   else await canvas.click(at(400, 300));
   await expect(words).toBeFocused();
@@ -149,7 +150,7 @@ test("draw by finger: two taps on a shape type its words; the fitted canvas and 
   // On a phone the bar comes with the focus (kit/ui/chrome.ts indoc): the canvas is touched before the bar is reached for.
   if (touch) await canvas.tap(at(600, 380));
   const hit = (x: number, y: number) => (touch ? canvas.tap(at(x, y)) : canvas.click(at(x, y)));
-  await page.getByRole('button', { name: /^Rectangle/ }).click();
+  await tapBar(page, 'draw.tool.r');
   await hit(192, 120);
   await expect(canvas.locator('[data-idx="0"]')).toHaveCount(1);
   // While the drawing fits, a finger on the empty canvas draws the marquee rather than panning.
@@ -200,7 +201,7 @@ test("draw: the turn handle is in reach above a chosen shape and turns it; a fin
   for (const x of [96, 320]) {
     // (On a phone the first, in hand, has the bottom row: it is let go before the bar's Rectangle is reached for.)
     if (touch && x !== 96) await hit(600, 380);
-    await page.getByRole('button', { name: /^Rectangle/ }).click();
+    await tapBar(page, 'draw.tool.r');
     await hit(x, 120);
   }
   await expect(canvas.locator('[data-idx]')).toHaveCount(2);

@@ -6,6 +6,7 @@
  *   PW_PORT=4186 npx playwright test e2e/outline-phone.spec.ts --project=phone --workers=1
  */
 import { test, expect } from '@playwright/test';
+import { tapBar } from './bar.ts';
 import { settled } from './settled.ts';
 import { link } from './link.ts';
 
@@ -61,9 +62,8 @@ test('outline: on a phone, typing items neither scrolls the page nor moves the b
   // Tapping another row, and the bar's Indent on it.
   await row(1).tap();
   await expect(page.locator('.ol-row[data-at="1"]')).toHaveClass(/\bsel\b/);
-  await expect(page.getByRole('button', { name: 'Move down', exact: true })).toBeEnabled();
   seen.push(await measure());
-  await page.getByRole('button', { name: 'Move down', exact: true }).tap();
+  await tapBar(page, 'outline.down');
   await expect(page.locator('.ol-row[data-at="1"] to-text .tx')).toHaveText('Marketing');
   seen.push(await measure());
   const last = await measure();

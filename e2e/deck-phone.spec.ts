@@ -9,6 +9,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { encodeDoc } from '../src/kit/core/codec.ts';
+import { tapBar } from './bar.ts';
 import { link } from './link.ts';
 
 const SHOTS = process.env.SHOTS;
@@ -83,7 +84,7 @@ test('deck: on a phone, typing a slide neither scrolls the page nor moves the ba
   await expect(page.locator('.deck-slot.ranged')).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   // The Look menu writes the theme into the header; the canvas wears it.
-  await page.getByRole('button', { name: /^Look:/ }).tap();
+  await tapBar(page, 'deck.look');
   await page.getByRole('menuitemcheckbox', { name: 'Midnight' }).tap();
   await expect(page.locator('.deck-canvas.themed.dark')).toBeVisible();
   const last = await measure();
@@ -198,7 +199,7 @@ test("deck: on a phone, a footnote is typed at the slide's foot: Footnote puts t
   const words = page.locator('to-deck-editor to-text.deck-words .tx');
   await expect(words).toBeFocused();
   await page.keyboard.type('A claim');
-  await page.getByRole('button', { name: 'Footnote', exact: true }).tap();
+  await tapBar(page, 'text.footnote');
   const note = page.locator('to-deck-editor .deck-fn to-text .tx');
   await expect(note).toBeFocused();
   await page.keyboard.type('Where it comes from');
