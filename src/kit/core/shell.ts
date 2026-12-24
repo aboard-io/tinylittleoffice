@@ -182,7 +182,7 @@ export class ToShell extends LitElement {
   private pendingView = ''; // a view asked for in the link ("text.png/…"): done once the editor is up
   /** The payload as the link carries it, its breaks counted (kit/core/codec.ts withBreaks): what the meter and Share measure against the limit. */
   private payloadLength = 0;
-  private kept = new Keeper(); // this document's entry in the library
+  private kept = new Keeper(() => this.guard()); // this document's entry in the library
   private staged: Doc | null = null; // what the editor last gave, not yet in the link (null: the link is the document)
   private projectTimer = 0;
   private copied = false; // the link copied (Share, or the leaving dialog) since the last change: it lives somewhere else now

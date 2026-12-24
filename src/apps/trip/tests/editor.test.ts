@@ -5,7 +5,7 @@
 // by the kit's rows (Escape, Shift+arrows, a tap on the number, Select All twice) with the bar under them, the
 // clipboard and a drag by the number; the units, dots and the map in the bar; a place found by name (the search
 // stubbed); loose words made the table; and at phone width rows a finger tall, the page never wider nor scrolled.
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 // The cascade's order is declared by the stylesheet, so it comes before the app's own (as in main.ts).
 import '../../../styles.css';
@@ -196,6 +196,8 @@ test('a tap on a pin chooses its stop; a focused pin is nudged by the arrows (on
   await settle(el);
   expect(ranged(el)).toEqual([1]);
   await until(() => pins(el)[1].classList.contains('sel'));
+  // The clock held still: a burst is changes close in time, and a slow machine would split it.
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
   pins(el)[2].focus();
   key(pins(el)[2], 'ArrowRight');
   await settle(el);
@@ -205,6 +207,7 @@ test('a tap on a pin chooses its stop; a focused pin is nudged by the arrows (on
   const moved = readTrip(parse(last()!)).stops[2];
   expect(moved.lon).toBeGreaterThan(-8.6291);
   expect(moved.lat).toBeGreaterThan(41.1579);
+  clock.mockRestore();
   // The burst is one step back.
   await undo(el);
   expect(last()).toBe(ROUTE);

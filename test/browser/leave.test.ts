@@ -251,11 +251,11 @@ test('under Saved with the browser’s storage full: said once, and leaving asks
     expect(library()).toEqual([]);
     expect(unloadAsks()).toBe(true);
     icon(shell).click();
-    await until(() => asked(shell).open);
+    await until(() => asked(shell)!.open);
     // Save in browser cannot work either: the dialog stays and the document with it.
     shell.querySelector<HTMLButtonElement>('.to-leave-keep')!.click();
     await until(() => said().includes('storage is full'));
-    expect(asked(shell).open).toBe(true);
+    expect(asked(shell)!.open).toBe(true);
     expect(location.hash).toContain('#/b2/write/');
   } finally {
     Storage.prototype.setItem = set;

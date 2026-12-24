@@ -151,6 +151,8 @@ export class Keeper {
   /** Whether storage is full and the document's last state is not kept: said once, until it is kept again. */
   full = false;
   private pending: Kept | null = null;
+  /** `told`: after each keep, whether it went or not. */
+  constructor(private told = () => {}) {}
   private timer = 0;
   /** The entry this tab's document is: history.state's, else the kept one at this link, else none yet. */
   adopt(hash: string) {
@@ -172,6 +174,7 @@ export class Keeper {
     const was = this.full;
     this.full = !keep({ ...entry, at: Date.now() });
     if (this.full && !was) toast(t('shell-storage-is-full'));
+    this.told();
   };
 }
 
