@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import fc from 'fast-check';
 import { afterEach, expect, test } from 'vitest';
 import { applyAll, invertAll, parse, write, type Op } from '../../../doc/index.ts';
 import def from '../def.ts';
@@ -65,6 +66,75 @@ test('the hand parser: precedence, powers to the right, functions, implied produ
   expect(shown(NaN)).toBe('');
   expect(plot('x^2', -1, 1, 2).map((p) => p && p[1])).toEqual([1, 0, 1]);
   expect(plot('1/x', -1, 1, 2)[1]).toBeNull();
+});
+
+test('a percentage added or taken away is one of what comes before; "of" and "off"; a price as written', () => {
+  const on = (s: string) => evaluate(s);
+  expect(['80 + 20%', '80 - 20%', '80 + 20% + 10%', '(50+30) - 20%', '2*40 + 20%', '-80 + 20%'].map(on)).toEqual([96, 64, 105.6, 64, 96, -96]);
+  // Percentages alone add up; one multiplied, or in a bracket of its own, is a number.
+  expect(['5% + 3%', '100*5%', '80 + 20%*10', '80 + (20%)', '1000*(1+5%)', '200/5%'].map(on)).toEqual([0.08, 5, 82, 80.2, 1050, 4000]);
+  expect(['20% of 80', '20% off 80', '5 + 20% of 80', '1/4 of 80', '20% off $1,200 + 8%'].map(on)).toEqual([16, 64, 21, 20, 1036.8]);
+  expect(['$1,250.50 + 1', '3 x 4', '=3+4', 'max(1,200)', '1,234,567'].map(on)).toEqual([1251.5, 12, 7, 200, 1234567]);
+  // A name that holds a percentage is the number it is.
+  expect(evaluate('80 + tip', NaN, { tip: 0.2 })).toBe(80.2);
+  // On a graph x is the variable, not a sign.
+  expect(evaluate('2 x (3+1)', 5)).toBe(40);
+  expect(tape(['cost of tea = 3', 'cost_of_tea * 2']).results).toEqual([3, 6]);
+});
+
+test('property: a sum with a percentage comes to the sum done by hand', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 1, max: 9999 }), fc.integer({ min: 0, max: 200 }), fc.integer({ min: 1, max: 99 }), (a, p, b) => {
+      expect(evaluate(`${a} + ${p}%`)).toBeCloseTo(a * (1 + p / 100), 6);
+      expect(evaluate(`${a} − ${p}%`)).toBeCloseTo(a * (1 - p / 100), 6);
+      expect(evaluate(`${b} + ${a} × ${p}%`)).toBeCloseTo(b + (a * p) / 100, 6);
+      expect(evaluate(`${p}% off ${a}`)).toBeCloseTo(evaluate(`${a} - ${p}%`), 6);
+      expect(evaluate(`${p}% of ${a}`) + evaluate(`${p}% off ${a}`)).toBeCloseTo(a, 6);
+    }),
+  );
+});
+
+test('units as people write them, and why a line has no answer', () => {
+  setEngine(engine);
+  const text = (s: string) => result(s).text;
+  expect(['72 f to c', '72°F in °C', '-40 degrees C to fahrenheit', '5 km to miles', '90 min to hours', '5 hrs to min', '1 h 20 min to min'].map(text)).toEqual([
+    '22.22222222 celsius',
+    '22.22222222 celsius',
+    '−40 fahrenheit',
+    '3.106855961 miles',
+    '1.5 hours',
+    '300 minutes',
+    '80 minutes',
+  ]);
+  expect(['5 ft 3 in to cm', '6 lb 4 oz to g', '100 sq ft to m^2', '10 in to cm', '50 cm + 10%', 'min(3 cm, 4 cm)'].map(text)).toEqual([
+    '160.02 cm',
+    '2834.952313 g',
+    '9.290304 m^2',
+    '25.4 cm',
+    '55 cm',
+    '3 cm',
+  ]);
+  const why = (s: string) => {
+    const r = result(s);
+    expect([r.text, r.number], s).toEqual(['', NaN]);
+    return r.word ? `${r.why} ${r.word}` : r.why;
+  };
+  expect(['foo+1', 'foo(3)', '3 inch to cmm', '5 kg to m', '5 cm + 3', '5 +', '(3', '20% off', '1/0', '0 ÷ 0', 'log(0)', 'sin 30'].map(why)).toEqual([
+    'unknown foo',
+    'unknown foo',
+    'unknown cmm',
+    'units',
+    'units',
+    'unfinished',
+    'unfinished',
+    'unfinished',
+    'zero',
+    'zero',
+    undefined,
+    undefined,
+  ]);
+  // Past what a double holds is still a number.
+  expect(text('171! / 2')).toBe('6.205090351e+308');
 });
 
 test('the tape is a little program: a name kept for the lines after it, ans the line before, a bad line nothing', () => {

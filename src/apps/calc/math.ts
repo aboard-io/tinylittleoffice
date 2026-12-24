@@ -58,7 +58,7 @@ import {
   toDependencies,
   unitDependencies,
 } from 'mathjs';
-import type { Engine } from './model.ts';
+import type { Engine, Result } from './model.ts';
 
 const math = create(
   {
@@ -123,7 +123,37 @@ const textOf = (v: unknown): string => {
 /** A result is a plain number where it is one; a quantity or an expression is NaN to the lines that want a number, and itself to the scope. */
 const numberOf = (v: unknown): number => (typeof v === 'number' || math.isBigNumber(v) ? math.number(v as number) : NaN);
 
+/** A temperature's names as people write them, the letters read only from one to the other: C and F alone are coulombs and farads. */
+const DEGREES = /(-?[\d.]+)\s*(?:°\s*|degrees?\s+)?(c|celsius|f|fahrenheit)\s+(to|in)\s+(?:°\s*|degrees?\s+)?(c|celsius|f|fahrenheit)\s*$/i;
+const degree = (s: string) => (/^c/i.test(s) ? 'celsius' : 'fahrenheit');
+/** Units as people write them, in mathjs's words: "72 f to c", "5 ft 3 in", "sq ft"; `min` and `hrs` are times, not a function. */
+const inUnits = (src: string): string =>
+  src
+    .replace(DEGREES, (_, n: string, from: string, to: string, into: string) => `${n} ${degree(from)} ${to} ${degree(into)}`)
+    .replace(/\bmins?\b(?!\s*\()/gi, 'minutes')
+    .replace(/(?<=[\d.\s])hrs?\b/gi, 'hours')
+    .replace(/\bsq(?:uare)?\.?\s+([a-z]+)/gi, '$1^2')
+    .replace(
+      /([\d.]+)\s*(ft|feet|foot|lbs?|pounds?|h|hours?)\s+([\d.]+)\s*(in|inch|inches|oz|ounces?|minutes?)(?![a-z(])/gi,
+      (_, a, big, b, small) => `(${a} ${big} + ${b} ${/^in$/i.test(small) ? 'inch' : small})`,
+    );
+
+/** What went wrong, from mathjs's words for it. */
+function reason(message: string): Pick<Result, 'why' | 'word'> {
+  const unknown = /Undefined (?:symbol|function) (\S+)/.exec(message);
+  if (unknown) return { why: 'unknown', word: unknown[1] };
+  if (/Units do not match|expected: Unit,/.test(message)) return { why: 'units' };
+  return /Unexpected end|Parenthesis|Value expected|Too few/.test(message) ? { why: 'unfinished' } : {};
+}
+
 export const engine: Engine = (src, scope) => {
-  const value: unknown = math.evaluate(src, { π: math.pi, ...scope });
-  return { value, text: textOf(value), number: numberOf(value) };
+  const none = { value: NaN, text: '', number: NaN };
+  try {
+    const value: unknown = math.evaluate(inUnits(src), { π: math.pi, ...scope });
+    const text = textOf(value);
+    if (/^−?Infinity|^NaN/.test(text)) return { ...none, ...(src.includes('/') && { why: 'zero' }) };
+    return { value, text, number: numberOf(value) };
+  } catch (e) {
+    return { ...none, ...reason((e as Error).message) };
+  }
 };

@@ -41,15 +41,32 @@ const FN: Record<string, (a: number, b?: number) => number> = {
 };
 const CONST: Record<string, number> = { pi: Math.PI, π: Math.PI, e: Math.E, tau: 2 * Math.PI };
 
-/** The keys' signs as the parsers read them. */
-const plainSigns = (s: string) => s.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+/**
+ * A line as the parsers read it: the keys' signs, "20% of 80" and "20% off 80" as the products they are, "3 x 4" on the
+ * tape (on a graph x is the variable), and "$1,200" as 1200, unless a function's bracket makes a comma its own.
+ */
+function plainly(src: string, graph = false): string {
+  const s = src
+    .replace(/^\s*=/, '')
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/−/g, '-')
+    .replace(/(\d+\.?\d*|\.\d+)\s*%\s*off\b/gi, '(1-$1%)*')
+    .replace(/(?<=[\d%)])\s*of\b/gi, '*')
+    .replace(/[$€£](?=\s*\.?\d)/g, '');
+  if (graph || /[a-z]\s*\(/i.test(s)) return s;
+  return s.replace(/(?<=[\d)])\s+x\s+(?=[\d(.])/g, '*').replace(/\b\d{1,3}(?:,\d{3})+\b/g, (n) => n.replace(/,/g, ''));
+}
+/** A percentage alone between the signs of a sum: "20%" in "80 + 20%", not in "80 + 20% * 5". */
+const PERCENT = /^(\d+\.?\d*|\.\d+)%(?=[-+),]|$)/;
 
 /**
  * An expression worked out; NaN when it does not parse. `x` may be given, and `names` the values of names
- * from earlier lines of the tape. sin takes radians, as the keys say.
+ * from earlier lines of the tape. sin takes radians, as the keys say. A percentage added or taken away is
+ * one of what comes before it, as on a pocket calculator: 80 + 20% is 96. Percentages alone add up: 5% + 3% is 0.08.
  */
 export function evaluate(src: string, x = NaN, names: Record<string, number> = {}): number {
-  const s = plainSigns(src.replace(/\s+/g, ''));
+  const s = plainly(src, !isNaN(x)).replace(/\s+/g, '');
   let at = 0;
   const peek = () => s[at];
   const fail = (): never => {
@@ -109,8 +126,15 @@ export function evaluate(src: string, x = NaN, names: Record<string, number> = {
     }
   };
   const expr = (): number => {
+    let alone = PERCENT.test(s.slice(at));
     let v = term();
-    while (peek() === '+' || peek() === '-') v = s[at++] === '+' ? v + term() : v - term();
+    while (peek() === '+' || peek() === '-') {
+      const sign = s[at++] === '+' ? 1 : -1;
+      const percent = PERCENT.test(s.slice(at));
+      const w = term();
+      v += sign * (percent && !alone ? v * w : w);
+      alone &&= percent;
+    }
     return v;
   };
   if (!s) return NaN;
@@ -124,9 +148,9 @@ export function evaluate(src: string, x = NaN, names: Record<string, number> = {
 
 /**
  * The second engine: given the expression and the values the lines before kept, the value (for the lines
- * after), its text, and the number it is (NaN when it is not one).
+ * after), its text, and the number it is (NaN when it is not one); or no text, and why.
  */
-export type Engine = (src: string, scope: Record<string, unknown>) => { value: unknown; text: string; number: number };
+export type Engine = (src: string, scope: Record<string, unknown>) => Result;
 let engine: Engine | null = null;
 export const setEngine = (e: Engine | null) => void (engine = e);
 export const hasEngine = () => engine !== null;
@@ -136,6 +160,9 @@ export interface Result {
   number: number;
   text: string;
   value: unknown;
+  /** Why there is no answer, where the engine can tell: a word it does not know (`word`), units that do not match, a line cut short, a division by zero. */
+  why?: 'unknown' | 'units' | 'unfinished' | 'zero';
+  word?: string;
 }
 const numbersIn = (scope: Record<string, unknown>) => Object.fromEntries(Object.entries(scope).filter(([, v]) => typeof v === 'number')) as Record<string, number>;
 
@@ -143,11 +170,7 @@ const numbersIn = (scope: Record<string, unknown>) => Object.fromEntries(Object.
 export function result(src: string, scope: Record<string, unknown> = {}, x = NaN): Result {
   const n = evaluate(src, x, numbersIn(scope));
   if (isFinite(n) || !engine) return { number: n, text: shown(n), value: n };
-  try {
-    return engine(plainSigns(src), scope);
-  } catch {
-    return { number: NaN, text: '', value: NaN };
-  }
+  return engine(plainly(src, !isNaN(x)), scope);
 }
 
 /** A line that keeps its answer: "unit price = 2.5" is kept as unit_price. */
@@ -162,22 +185,20 @@ const nameOf = (line: string): string => {
 /**
  * The tape worked out line by line, as the little program it is: a line "name = expression" keeps its
  * result under that name for the lines after it, and "ans" is always the line before. Each line's result (as
- * a number, and as its text), and what the names hold after the last.
+ * a number, as its text, and whole), and what the names hold after the last.
  */
-export function tape(lines: string[]): { results: number[]; texts: string[]; names: Record<string, number>; scope: Record<string, unknown> } {
+export function tape(lines: string[]): { results: number[]; texts: string[]; all: Result[]; names: Record<string, number>; scope: Record<string, unknown> } {
   const scope: Record<string, unknown> = {};
-  const texts: string[] = [];
-  const results = lines.map((l) => {
+  const all = lines.map((l) => {
     const m = NAMED.exec(l);
     const r = result(m ? m[2] : l, scope);
     const ok = isFinite(r.number) || r.text !== '';
     const name = nameOf(l);
     if (name && ok) scope[name] = r.value;
     if (ok) scope.ans = r.value;
-    texts.push(r.text);
-    return r.number;
+    return r;
   });
-  return { results, texts, names: numbersIn(scope), scope };
+  return { results: all.map((r) => r.number), texts: all.map((r) => r.text), all, names: numbersIn(scope), scope };
 }
 
 /**

@@ -389,11 +389,18 @@ export interface Table {
 export function tableAt(doc: Doc, at: number): Table | null;
 export function withTable(doc: Doc, at: number, t: Table): Op[];
 
+export const firstTable = (doc: Doc): number;
+// Cells: refToRC, rcToRef, rangeOf, rangeRef, mapRefs, refText, shiftFormula, remapRefs, copyCells, pasteCells,
+// clearCells, fillCells, seriesOf, sortRows, usedSize, nameKey, namedCells, ROWS, MAX_COLS
+// Locks: lockedRanges, isLocked, withLock, remapLock
+
 // src/doc/formula.ts
 export type CellValue = number | string | null;
 export interface Evaluated { values: CellValue[][]; named: Map<string, [number, number]> }
 export function evaluateTable(t: Table, today = todaySerial()): Evaluated;
 export function evaluate(doc: Doc, at = firstTable(doc), today = todaySerial()): Evaluated | null;
+export function footRow(t: Table): number;
+// FUNCTIONS, COLUMN_TYPES, isError, parseLiteral, formatValue, formatCell, dateToSerial, serialToIso, todaySerial
 ```
 
 - `tableAt` takes the lock and chart from the table's attributes. If it has none and is the document's first table, it
@@ -411,6 +418,26 @@ a percentage in its column is one. To keep such a cell as words, write an apostr
   written `\=`.
 - A program writes words into a cell with `asWords(words, type)`.
 - The sheet shows the words, and shows the apostrophe while the cell is edited.
+
+**References.** Filling, copying, pasting or sorting a formula moves its references with it. A `$` holds the part after
+it: `$A1`, `A$1`, `$A$1`. Inserting, deleting or moving rows and columns updates every reference, with or without a `$`.
+All of this goes through `mapRefs`, which leaves quoted words alone.
+
+**Joining, comparing and looking up.**
+
+- `&` joins words. It binds looser than `+` and tighter than a comparison.
+- Words compare without regard to case.
+- Words that write a number, such as `6%` or `$1,200` in a text column, count as that number in arithmetic. A range skips
+  them, so `SUM` does too.
+- `XLOOKUP(what, look in, give back, if none, near)` and `VLOOKUP(what, range, column, near)` find an exact match by
+  default. In Excel, VLOOKUP's default is the nearest; the .xlsx export writes the setting out so Excel agrees.
+- `near` is -1 for the nearest below or 1 for the nearest above in XLOOKUP, and `TRUE` for the nearest below in VLOOKUP.
+- A lookup that finds nothing gives `#N/A`.
+
+**Total rows.** `footRow(t)` finds where a table's totals begin: the first row with no typed number and a formula that
+adds up every row above it, such as `=SUM(B1:B6)` in row 7. The rows below belong to it if they hold no typed number or
+are worked out from it (tax, a grand total). If more data follows, there is no total row. Sorting leaves these rows in
+place, charts leave them out, and a row inserted just above them is included in their ranges.
 
 ---
 

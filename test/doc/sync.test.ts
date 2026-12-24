@@ -417,7 +417,7 @@ test('TP1 for every pair of text ops on one block', () => {
 });
 
 test('TP1 for every pair of table ops on a table of three rows and three columns, formulas and all, with a lock and without', () => {
-  const sheet = (lock: string) => parse(`| A:number | B | C |\n| --- | --- | --- |\n| 1 | =A1+B1 | =SUM(A1:A3) |\n| 2 | =A2*2 | =C1 |\n| 3 | x | =B3+A1 |\n${lock}\nAfter\n`);
+  const sheet = (lock: string) => parse(`| A:number | B | C |\n| --- | --- | --- |\n| 1 | =A1+B1 | =SUM(A1:A3) |\n| 2 | =A$2*2 | =$C$1 |\n| 3 | x | =B3+A1 |\n${lock}\nAfter\n`);
   const ops = (w: string): Op[] => {
     const out: Op[] = [];
     for (let r = 0; r <= 3; r++) for (const rows of [[[`=A${r + 1}`, w, '=SUM(A1:C3)']], [[w], ['=B2', '', w]]]) out.push({ op: 'rows', at: 0, r, n: rows.length, rows });

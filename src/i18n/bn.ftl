@@ -2821,6 +2821,14 @@ calc-line-n = লাইন { $n }
 calc-put-answer-in-line = { $answer } যোগ করুন
 # en: a9c16dd084ce3781568419133b0fa0c0f57aa727
 calc-no-answer = উত্তর নেই
+# en: 6580d195c8cfbb480530c20961129332d693e323
+calc-unknown-word = অজানা: { $word }
+# en: 2fa2d9a3e8a4836d5332089d9260bad2e9d603c9
+calc-units-do-not-match = এককগুলি মেলে না
+# en: 21e6da94829aaf186d60564f705b93134f0ad13b
+calc-unfinished = অসম্পূর্ণ
+# en: 34f88269e785b7f6eea2432dd5558521c92dad91
+calc-cannot-divide-by-zero = 0 দিয়ে ভাগ করা যায় না
 # en: cf23123f857abeda1d28fc9b85cc7eba8d20f3b1
 calc-take-away-line-n = লাইন { $n } মুছুন
 # en: fc9ce14b28c6f2c3b72caf056ca604b2b96f7d2b
@@ -2950,6 +2958,8 @@ keys-normal-size = জুম রিসেট করুন
 home-documents-found = পাওয়া ডকুমেন্ট
 # en: f0dfb92a1f16391ab3bd5478ce9d8c0f2d74bf95
 sheet-edit-cell-caret-at-its = কার্সর শেষে রেখে সেল এডিট করুন
+# en: 1b307a3a0e6d8c059cab840d4d9e2887f3ea225c
+sheet-switch-reference = A1 ও $A$1-এর মধ্যে বদল করুন
 # en: 4fc05f2763ba31e2d3be5f08e7d0bab5d5dcbf78
 keys-everything-larger = জুম ইন
 # en: a4ae4b24a1f5369c2bff61abdbc221170e4b27d8

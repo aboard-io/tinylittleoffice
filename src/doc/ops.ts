@@ -452,14 +452,20 @@ export function removeItem(doc: Doc, i: number, depths = doc.blocks.map(depthOf)
 
 /**
  * Blank rows or columns put in or taken out at a table's end, where nothing a person sees moves: the op, then every
- * formula it would carry along written as it was. A sum of A1:A4 over two rows is still of A1:A4 once a third is typed.
+ * formula and the lock it would carry along written as they were. A sum of A1:A4 over two rows is still of A1:A4 once a
+ * third is typed.
  */
 export function atEnd(doc: Doc, op: Extract<Op, { op: 'rows' | 'cols' }>): Op[] {
-  const now = table(apply(doc, op), op.at).rows;
+  const next = apply(doc, op);
+  const now = table(next, op.at).rows;
   const back = table(doc, op.at).rows.flatMap((row, r) =>
     row.flatMap((v, c): Op[] => (v.startsWith('=') && (now[r]?.[c] ?? v) !== v ? [{ op: 'cells', at: op.at, r, c, values: [[v]], force: true }] : [])),
   );
-  return [op, ...back];
+  const lock = lockText(tableAt(doc, op.at)!.lock);
+  if (lockText(tableAt(next, op.at)!.lock) === lock) return [op, ...back];
+  const b = applyAll(next, back).blocks[op.at];
+  // No op sets a block's attributes alone: a table that keeps its own lock is put in again.
+  return [op, ...back, inHead(doc, op.at, 'lock') ? { op: 'head', key: 'lock', value: lock } : { op: 'splice', at: op.at, n: 1, blocks: [{ ...b, a: { ...b.a, kv: { ...b.a?.kv, lock } } }] }];
 }
 
 /** A rectangle of cells written at (r, c), the table given the rows it needs first (atEnd): `rows` then `cells`. */

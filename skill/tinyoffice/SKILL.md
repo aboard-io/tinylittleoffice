@@ -104,7 +104,7 @@ Before you share a link, lint it: `tinyoffice lint <link or file.tlo>` (or `awai
 - `fence-bullets`: bullets on a slide that shows a document, not drawn.
 - `title-cut`, `title-small`: a headline cut after two lines, or set at its smallest size.
 - `body-over`, `body-small`: a slide's words running off its foot, or set at their smallest size.
-- `formula-error`: a table's formula that works out to an error (`#CIRC`, `#REF`, `#DIV/0`, `#NAME`, `#VALUE`, `#NUM`, `#ERR`), in any table, a fenced one too: the cell, the formula, the error and the fix. A total over its own column takes in its own cell when the rows are counted from the header: rows count from the first data row, so the eighth row's total of the seven above is `=SUM(B1:B7)`.
+- `formula-error`: a table's formula that works out to an error (`#CIRC`, `#REF`, `#DIV/0`, `#NAME`, `#VALUE`, `#NUM`, `#N/A`, `#ERR`), in any table, a fenced one too: the cell, the formula, the error and the fix. A total over its own column takes in its own cell when the rows are counted from the header: rows count from the first data row, so the eighth row's total of the seven above is `=SUM(B1:B7)`.
 - `doc-link`: a link to a Tiny Little Office document in the words, where the document could be inside this one as a fence.
 - `length`: a link past 2,000 characters, which some chat apps cut.
 

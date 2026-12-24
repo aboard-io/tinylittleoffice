@@ -2,7 +2,8 @@
  * The Spreadsheet's commands (kit/core/commands.ts), its editor the context: the bar (Insert ▾, Chart ▾, Fill down, Fill
  * right, Fit the columns, Show all the text, Lock), the bar under a block (fill | copy, cut, paste | clear), a row's
  * menu, and the grid's keys in a cell (docs/editing.md §4 and §8): the arrows, Enter and Shift+Enter, Tab and
- * Shift+Tab between cells; Shift+arrows stretch the block; F2 edits in place; Escape puts back what the cell held (or
+ * Shift+Tab between cells; Shift+arrows stretch the block; F2 edits in place; F4
+ * holds the reference at the caret by a "$"; Escape puts back what the cell held (or
  * lets a block go); Space ticks a checkbox; Delete clears a block; Mod+A the cell's words, then the sheet; Mod+D fills
  * down; Mod+Enter is done; Alt+Up/Down move the rows; Mod+Alt+= and Mod+Alt+- put rows in and take them out (Google
  * Sheets' chords); under a finger, ABC asks for the letters keyboard in a number column. A key acts on the cell it is
@@ -144,6 +145,7 @@ const SHEET: Command<S>[] = [
     does: (s, e) => s.tabKey(e instanceof KeyboardEvent && e.shiftKey),
   }),
   cmd('edit', 'sheet-edit-cell-caret-at-its', { at: 'cell', keys: 'F2', where: ['keys-only'], does: (s) => s.editHere() }),
+  cmd('hold', 'sheet-switch-reference', { at: 'cell', keys: 'F4', where: ['keys-only'], does: (s) => s.holdHere() }),
   cmd('stretch', 'common-extend-selection', {
     at: 'cell',
     keys: 'Shift+ArrowUp / Shift+ArrowDown / Shift+ArrowLeft / Shift+ArrowRight',

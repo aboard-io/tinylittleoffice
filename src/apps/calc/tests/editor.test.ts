@@ -34,6 +34,7 @@ const settle = async (el: ToCalcEditor) => {
 const display = (el: HTMLElement) => el.querySelector<HTMLInputElement>('.calc-display')!;
 const lines = (el: HTMLElement) => [...el.querySelectorAll<HTMLInputElement>('.calc-line')].map((x) => x.value);
 const answers = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.calc-ans')].map((x) => x.textContent!.trim());
+const whys = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.calc-why')].map((x) => x.textContent!.trim());
 const liveText = (el: HTMLElement) => el.querySelector('.calc-live')!.textContent!.trim();
 const key = (el: HTMLElement, label: string) => el.querySelector<HTMLButtonElement>(`.calc-key[aria-label="${label}"]`)!;
 const bar = (el: HTMLElement, label: string) => el.querySelector<HTMLButtonElement>(`to-bar button[aria-label="${label}"]`)!;
@@ -60,8 +61,10 @@ async function pick(el: ToCalcEditor, opener: HTMLElement, label: string) {
 test('the tape from the document: each line a box, its answer beside it; an empty one says what to do', async () => {
   const { el } = await editor('a = 6\na * 7\nnope\n');
   expect(lines(el)).toEqual(['a = 6', 'a * 7', 'nope']);
-  expect(answers(el)).toEqual(['= 6', '= 42', '= ?']);
-  expect(el.querySelectorAll('.calc-ans')[2].hasAttribute('disabled')).toBe(true);
+  await until(() => hasEngine());
+  await settle(el);
+  expect(answers(el)).toEqual(['= 6', '= 42']);
+  expect(whys(el)).toEqual(['Unknown: nope']);
   expect(bar(el, 'Calculator').getAttribute('aria-pressed')).toBe('true');
   expect(bar(el, 'Graph').getAttribute('aria-pressed')).toBe('false');
   expect(el.querySelector('.calc-graph')).toBeNull();
@@ -70,13 +73,16 @@ test('the tape from the document: each line a box, its answer beside it; an empt
   expect(bar(empty.el, 'Clear the tape').disabled).toBe(true);
 });
 
-test('a sentence on the tape is a note: words in the reading font, no answer beside it; a typo still has its "= ?"', async () => {
+test('a sentence on the tape is a note: words in the reading font, no answer beside it; a typo says what is not known', async () => {
   const { el } = await editor('Check the dose with a pharmacist.\nweight = 18\nweight * 15\n3 inch to cmm\n');
   expect(lines(el)).toEqual(['Check the dose with a pharmacist.', 'weight = 18', 'weight * 15', '3 inch to cmm']);
   const rows = [...el.querySelectorAll<HTMLElement>('.calc-row')];
   expect(rows.map((r) => r.classList.contains('calc-note'))).toEqual([true, false, false, false]);
   expect(rows[0].querySelector('.calc-ans')).toBeNull();
-  expect(answers(el)).toEqual(['= 18', '= 270', '= ?']);
+  await until(() => hasEngine());
+  await settle(el);
+  expect(answers(el)).toEqual(['= 18', '= 270']);
+  expect(whys(el)).toEqual(['Unknown: cmm']);
   expect(getComputedStyle(rows[0].querySelector('.calc-line')!).fontFamily).not.toBe(getComputedStyle(rows[1].querySelector('.calc-line')!).fontFamily);
 });
 
@@ -142,6 +148,69 @@ test('the keys type where the caret is and never take the focus; ⌫, C and = do
   expect(answers(el)).toEqual(['= 42', '= 43']);
 });
 
+test('a sign typed or pressed right after = goes on from the answer; after C, or once something else is typed, it is only a sign', async () => {
+  const { el, last } = await editor('');
+  const say = async (s: string) => {
+    await typeIn(el, display(el), s);
+    return display(el).value;
+  };
+  // Nothing worked out yet: a minus is a minus.
+  expect(await say('-')).toBe('-');
+  await say('80 + 20%');
+  await press(el, display(el), 'Enter');
+  expect(answers(el)).toEqual(['= 96']);
+  expect(await say('*')).toBe('ans*');
+  expect(display(el).selectionStart).toBe(4);
+  await say('ans*2');
+  expect(liveText(el)).toBe('= 192');
+  await press(el, display(el), 'Enter');
+  for (const k of ['−', '1', '=']) key(el, k).click();
+  await settle(el);
+  expect(last()).toBe('80 + 20%\nans*2\nans−1\n');
+  expect(answers(el)).toEqual(['= 96', '= 192', '= 191']);
+  // C starts afresh; so do a digit and a recalled line taken back out.
+  key(el, 'Clear the line').click();
+  expect(await say('-')).toBe('-');
+  await say('5');
+  await press(el, display(el), 'Enter');
+  expect(await say('7')).toBe('7');
+  await say('');
+  expect(await say('-')).toBe('-');
+  // A line with no answer has none to go on from.
+  await say('nope');
+  await press(el, display(el), 'Enter');
+  expect(await say('+')).toBe('+');
+});
+
+test('a line with no answer says why beside it, whole on a phone', async () => {
+  const { el } = await editor('5 kg to m\n5 +\n1/0\nfoo + 1\nlog(0)\n');
+  await until(() => hasEngine());
+  await settle(el);
+  expect(whys(el)).toEqual(['Units don’t match', 'Unfinished', 'Can’t divide by 0', 'Unknown: foo', 'No answer']);
+  expect(answers(el)).toEqual([]);
+  for (const x of el.querySelectorAll<HTMLElement>('.calc-why')) expect(x.scrollWidth).toBeLessThanOrEqual(x.clientWidth);
+});
+
+test('on a phone, the line and its keys stay under the finger as a long tape grows', async () => {
+  await page.viewport(390, 700);
+  try {
+    const { el } = await editor(Array.from({ length: 14 }, (_, i) => `${i} + 1`).join('\n') + '\n');
+    // As on the page, the column scrolls, not the document.
+    Object.assign(el.closest('main')!.style, { height: '700px', overflow: 'auto' });
+    display(el).scrollIntoView({ block: 'center' });
+    const top = () => display(el).getBoundingClientRect().top;
+    const was = top();
+    for (const s of ['7 * 6', '8 * 7']) {
+      await typeIn(el, display(el), s);
+      await press(el, display(el), 'Enter');
+      expect(Math.abs(top() - was)).toBeLessThan(2);
+    }
+    expect(lines(el)).toHaveLength(16);
+  } finally {
+    await page.viewport(1280, 800);
+  }
+});
+
 test('a line of the tape changed where it stands (the lines after follow), emptied or taken away; an answer goes back into the line', async () => {
   const { el, last } = await editor('a = 1\na + 1\na * 10\n');
   const second = el.querySelectorAll<HTMLInputElement>('.calc-line')[0];
@@ -192,6 +261,8 @@ test('the graph: a mode in the head, the curves drawn above the tape, x on the k
   await settle(el);
   expect(last()).toBe('---\nmode: graph\n---\n');
   expect(bar(el, 'Graph').getAttribute('aria-pressed')).toBe('true');
+  // The mode chosen, the focus is in the line, to type the first curve.
+  expect(document.activeElement).toBe(display(el));
   expect(el.querySelector('.calc-graph svg')).not.toBeNull();
   expect(key(el, 'x').textContent).toBe('x');
   for (const k of ['x', '^', '2']) key(el, k).click();

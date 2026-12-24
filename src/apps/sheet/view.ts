@@ -9,7 +9,7 @@ import { csv, csvSeparator } from '../../kit/file/csv.ts';
 import { ACCENT, INK, LINE, MONO, MUTED, SHADE, clip, monoWidth, r as px2, rect, text, textWidth, wrapText, xml } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { sheetHeadings } from '../../kit/file/xlsx.ts';
-import { cellLink, formatCell, parse, parseInline, plainText, type CellValue, type Doc } from '../../doc/index.ts';
+import { cellLink, footRow, formatCell, parse, parseInline, plainText, type CellValue, type Doc } from '../../doc/index.ts';
 import type { Page } from '../../kit/core/app.ts';
 import { currencyAt, readSheet, type SheetView } from './model.ts';
 
@@ -46,12 +46,12 @@ export function lines(v: SheetView): string[][] {
 /** The table as a CSV: the names over the columns, if any, then the computed values. */
 export const sheetToCsv = (doc: Doc, sep = csvSeparator()): string => csv(lines(readSheet(doc)), sep);
 
-/** The table as a chart reads it: numbers where a column holds numbers, words (dates, links, ticks) elsewhere; each series named by its column. */
+/** The table as a chart reads it: numbers where a column holds numbers, words (dates, links, ticks) elsewhere; each series named by its column. A total row, and what is under it, is no part of it. */
 export function chartOfSheet(v: SheetView): ChartData {
   const counts = ['text', 'name', 'number', 'money', 'percent'];
   return chartData(
     v.values
-      .slice(0, v.used.rows)
+      .slice(0, footRow(v.table))
       .map((row) =>
         row.map((x, c) => (v.cols[c]?.type === 'rich' ? cellText(x, 'rich') : counts.includes(v.cols[c]?.type) || typeof x !== 'number' ? x : formatCell(x, v.cols[c]?.type, currencyAt(v, c)))),
       ),

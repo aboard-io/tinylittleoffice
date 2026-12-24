@@ -1294,6 +1294,8 @@ sheet-choices-for-ref = { $ref } के विकल्प
 sheet-has-one = शीट में पहले से एक चार्ट है
 # en: f0dfb92a1f16391ab3bd5478ce9d8c0f2d74bf95
 sheet-edit-cell-caret-at-its = कर्सर आख़िर में रखकर सेल एडिट करें
+# en: 1b307a3a0e6d8c059cab840d4d9e2887f3ea225c
+sheet-switch-reference = A1 और $A$1 के बीच बदलें
 # en: 28d1a54d2e35ad87c0d19942f68d70ddbf67bcee
 sheet-put-back-what-cell-held = सेल की पुरानी वैल्यू वापस लाएँ
 # en: 2b69414b3787eaa8a38f2f1a9c4a48aff7dd78a5
@@ -3066,6 +3068,14 @@ calc-line-n = लाइन { $n }
 calc-put-answer-in-line = { $answer } जोड़ें
 # en: a9c16dd084ce3781568419133b0fa0c0f57aa727
 calc-no-answer = कोई जवाब नहीं
+# en: 6580d195c8cfbb480530c20961129332d693e323
+calc-unknown-word = अज्ञात: { $word }
+# en: 2fa2d9a3e8a4836d5332089d9260bad2e9d603c9
+calc-units-do-not-match = यूनिट मेल नहीं खातीं
+# en: 21e6da94829aaf186d60564f705b93134f0ad13b
+calc-unfinished = अधूरा
+# en: 34f88269e785b7f6eea2432dd5558521c92dad91
+calc-cannot-divide-by-zero = 0 से भाग नहीं दिया जा सकता
 # en: cf23123f857abeda1d28fc9b85cc7eba8d20f3b1
 calc-take-away-line-n = लाइन { $n } मिटाएँ
 # en: fc9ce14b28c6f2c3b72caf056ca604b2b96f7d2b

@@ -124,7 +124,7 @@ test('a column head opens what it holds, a sort, add and remove; names follow th
   await el.updateComplete;
   expect(last()).toMatch(/^Item \| Cost:money \| Paid on:date\n/);
   await pick(el, head(1), 'High to low');
-  expect(last()).toMatch(/\nTotal \| =SUM\(B1:B2\) \|\nRent \| 1200 \|\nFood \| 450 \|\n$/);
+  expect(last()).toMatch(/\nRent \| 1200 \|\nFood \| 450 \|\nTotal \| =SUM\(B1:B2\) \|\n$/);
   await pick(el, head(1), 'Add a column after');
   expect([...el.querySelectorAll('th .cl')].map((x) => x.textContent)).toEqual(['A', 'B', 'C', 'D']);
   expect(last()).toMatch(/^Item \| Cost:money \| ColC \| Paid on:date\n/);
@@ -288,6 +288,34 @@ test('a block: Shift+arrow stretches it, Delete clears it, fill carries the firs
   b1.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
   await el.updateComplete;
   expect(last()).toContain('Rent |\nFood |\n');
+});
+
+test('a share of the total: F4 holds the total at the caret, in the cell and in the strip, and the fill down divides each row by it', async () => {
+  const { el, last } = await editor('Item | Cost:number | Share:percent\n--- | --- | ---\nRent | 60 |\nFood | 40 |\nTotal | =SUM(B1:B2) |\n');
+  const c1 = cell(el, 'C1');
+  await type(el, c1, '=B1/B3');
+  c1.setSelectionRange(6, 6);
+  key(c1, 'F4');
+  await until(() => c1.value === '=B1/$B$3');
+  key(c1, 'F4');
+  await until(() => c1.value === '=B1/B$3');
+  await until(() => c1.selectionStart === 7);
+  const strip = el.querySelector<HTMLInputElement>('.sheet-fx .fx')!;
+  strip.focus();
+  strip.setSelectionRange(3, 3);
+  key(strip, 'F4');
+  await until(() => strip.value === '=$B$1/B$3');
+  strip.setSelectionRange(3, 3);
+  key(strip, 'F4');
+  await until(() => strip.value === '=B$1/B$3');
+  await type(el, strip, '=B1/B$3');
+  cell(el, 'C1').focus();
+  key(cell(el, 'C1'), 'ArrowDown', { shiftKey: true });
+  await el.updateComplete;
+  key(cell(el, 'C1'), 'd', { ctrlKey: true });
+  await el.updateComplete;
+  expect(last()).toContain('Rent | 60 | =B1/B$3\nFood | 40 | =B2/B$3\n');
+  expect([cell(el, 'C1').value, cell(el, 'C2').value]).toEqual(['60%', '40%']);
 });
 
 test('at phone width: the bar is one row of 44px buttons, inputs are 16px, nothing is wider than the screen, and tapping cells never scrolls the page', async () => {
@@ -928,6 +956,41 @@ test('pointing a formula at a cell with the arrow keys highlights that cell, gen
   await until(() => pointed() === 'B2');
   cell(el, 'A1').focus();
   await until(() => pointed() === null);
+});
+
+test('a formula takes a range: a drag from the first cell pointed at, Shift+click, or Shift and the arrows; the bracket left open is closed as the cell is left', async () => {
+  const { el, last } = await editor('A:number | B:number | C\n--- | --- | ---\n1 | 2 |\n3 | 4 |\n5 | 6 |\n');
+  const total = cell(el, 'C1');
+  const td = (ref: string) => cell(el, ref).closest('td')!;
+  const mouse = (ref: string, type: string, o: MouseEventInit = {}) => td(ref).dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, buttons: 1, ...o }));
+  await type(el, total, '=SUM(');
+  mouse('A1', 'mousedown');
+  await until(() => total.value === '=SUM(A1' && total.selectionStart === 7);
+  mouse('B2', 'mouseover');
+  await until(() => total.value === '=SUM(A1:B2' && total.selectionStart === 10);
+  await until(() => el.querySelectorAll('td.pointed').length === 4);
+  mouse('A3', 'mouseover');
+  await until(() => total.value === '=SUM(A1:A3' && total.selectionStart === 10);
+  window.dispatchEvent(new MouseEvent('mouseup'));
+  mouse('B3', 'mouseover');
+  expect(total.value).toBe('=SUM(A1:A3');
+  mouse('B3', 'mousedown', { shiftKey: true });
+  await until(() => total.value === '=SUM(A1:B3' && total.selectionStart === 10);
+  window.dispatchEvent(new MouseEvent('mouseup'));
+  expect(document.activeElement).toBe(total);
+  key(total, 'Enter');
+  await until(() => document.activeElement === cell(el, 'C2'));
+  await until(() => last()!.includes('1 | 2 | =SUM(A1:B3)\n'));
+  expect(cell(el, 'C1').value).toBe('21');
+  // The keys: Up points, Shift+Up stretches, Escape puts back what the cell held.
+  const c4 = cell(el, 'B4');
+  await type(el, c4, '=SUM(');
+  key(c4, 'ArrowUp');
+  await until(() => c4.value === '=SUM(B3' && c4.selectionStart === 7);
+  key(c4, 'ArrowUp', { shiftKey: true });
+  await until(() => c4.value === '=SUM(B2:B3' && c4.selectionStart === 10);
+  key(c4, 'Escape');
+  await until(() => c4.value === '');
 });
 
 test("a column's name copies, cuts and pastes as the browser's own input does: never the block under it (Paul, 2026-10-13: the bolded top row)", async () => {

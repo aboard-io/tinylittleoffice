@@ -112,7 +112,7 @@ The rules, before they are broken: a slide with a fence (a chart, a diagram, a t
 
 ### sheet: a spreadsheet, a chart, a model
 
-One table. Its header row names the columns, each optionally typed (`Sales:money`); the rows under it are rows 1, 2, 3, so `=SUM(B1:B3)` adds the first three. Up to 26 columns (A to Z). A cell starting with `=` is a formula: `+ - * / ^`, comparisons, references (`B2`), ranges (`A1:A5`), and these functions: {{functions}}. Words that start with `=`, or would read as a number or a date, take an apostrophe before them to stay words (`'=SUM(1)`, `'007`), as in a spreadsheet. Dates are written `2027-03-01` in a `date` column. `chart: bar` (or `line`, `pie`) in the head draws the first column's labels against the numbers beside them; `chart: sankey` draws rows of `From | To | Amount` as flows.
+One table. Its header row names the columns, each optionally typed (`Sales:money`); the rows under it are rows 1, 2, 3, so `=SUM(B1:B3)` adds the first three. Up to 26 columns (A to Z). A cell starting with `=` is a formula: `+ - * / ^`, `&` to join words, comparisons (words in any case), references (`B2`; `$B$2` stays put when the formula is filled or copied), ranges (`A1:A5`), and these functions: {{functions}}. XLOOKUP and VLOOKUP match exactly unless told otherwise (VLOOKUP's fourth argument `TRUE` finds the nearest below); nothing found is `#N/A`. Put totals in the last rows, `=SUM(B1:B7)` under seven rows: a sort keeps them there and a chart leaves them out. Words that start with `=`, or would read as a number or a date, take an apostrophe before them to stay words (`'=SUM(1)`, `'007`), as in a spreadsheet. Dates are written `2027-03-01` in a `date` column. `chart: bar` (or `line`, `pie`) in the head draws the first column's labels against the numbers beside them; `chart: sankey` draws rows of `From | To | Amount` as flows.
 
 A model is a sheet: a column typed `name` names the cell to its right, and formulas use the names (`=visitors*signup_rate/100`; a space is `_`); `lock: C1:C6` in the head marks the model's own formulas, so a reader changes the assumptions and not the model.
 
@@ -262,7 +262,7 @@ Before you share a link, lint it: `tinyoffice lint <link or file.tlo>` (or `awai
 - `fence-bullets`: bullets on a slide that shows a document, not drawn.
 - `title-cut`, `title-small`: a headline cut after two lines, or set at its smallest size.
 - `body-over`, `body-small`: a slide's words running off its foot, or set at their smallest size.
-- `formula-error`: a table's formula that works out to an error (`#CIRC`, `#REF`, `#DIV/0`, `#NAME`, `#VALUE`, `#NUM`, `#ERR`), in any table, a fenced one too: the cell, the formula, the error and the fix. A total over its own column takes in its own cell when the rows are counted from the header: rows count from the first data row, so the eighth row's total of the seven above is `=SUM(B1:B7)`.
+- `formula-error`: a table's formula that works out to an error (`#CIRC`, `#REF`, `#DIV/0`, `#NAME`, `#VALUE`, `#NUM`, `#N/A`, `#ERR`), in any table, a fenced one too: the cell, the formula, the error and the fix. A total over its own column takes in its own cell when the rows are counted from the header: rows count from the first data row, so the eighth row's total of the seven above is `=SUM(B1:B7)`.
 - `doc-link`: a link to a Tiny Little Office document in the words, where the document could be inside this one as a fence.
 - `length`: a link past 2,000 characters, which some chat apps cut.
 

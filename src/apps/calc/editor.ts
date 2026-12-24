@@ -28,6 +28,7 @@ import { DocElement, firstAt, type Entry } from '../../kit/core/element.ts';
 import { pageSvg, SERIES } from '../../kit/draw/draw.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
+import { scrollerOf } from '../../kit/ui/scroll.ts';
 import { Rows, type Clip, type RowRange, type RowSpan } from '../../kit/text/rows.ts';
 import {
   addLine,
@@ -50,6 +51,7 @@ import {
   tidy,
   type CalcView,
   type Mode,
+  type Result,
 } from './model.ts';
 import { graphPage } from './view.ts';
 import '../../kit/ui/bar.ts';
@@ -62,6 +64,20 @@ export const tag = 'to-calc-editor';
 const KEYS = ['C', '⌫', 'ans', 'π', '√', '7', '8', '9', '÷', '(', '4', '5', '6', '×', ')', '1', '2', '3', '−', '^', '0', '.', '%', '+', '='];
 /** What a key types, where it is not what it shows. */
 const TYPES: Record<string, string> = { '√': 'sqrt(' };
+
+/** A sign that goes on from the answer just worked out, when it is the first thing typed after it. */
+const GOES_ON = /^[-+*/^%!×÷−]$/;
+/** Why a line has no answer, in a few words beside it. */
+const whyNot = (r: Result): string =>
+  r.why === 'unknown'
+    ? t('calc-unknown-word', { word: r.word ?? '' })
+    : r.why === 'units'
+      ? t('calc-units-do-not-match')
+      : r.why === 'unfinished'
+        ? t('calc-unfinished')
+        : r.why === 'zero'
+          ? t('calc-cannot-divide-by-zero')
+          : t('calc-no-answer');
 
 /** Where the focus was when an edit began, for its undo: chosen lines, a line's box (and its caret), or the line being typed. */
 type Mark = { range: RowRange<number> } | { line: number; offset: number } | { entry: true };
@@ -80,6 +96,8 @@ export class ToCalcEditor extends DocElement<CalcView> {
   private recall = 0;
   /** Where the caret goes after a key, until the line is drawn with what the key typed (keys come faster than frames). */
   private caret: number | null = null;
+  /** The line was just worked out (Enter or =): a sign typed next goes on from its answer. */
+  private worked = false;
   /** Line boxes put on the tape by a key already: the change their blur brings is not theirs to make again (until they are focused anew). */
   private settled = new WeakSet<HTMLInputElement>();
   /** Lines chosen whole: the kit's one implementation (keys, the bar under them, the clipboard, a drag by the grip). */
@@ -389,6 +407,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
    * a key: ⌫ takes the letter before the caret, C the whole line, = works it out.
    */
   private put(typed: string, back = false) {
+    if (this.goesOn(typed)) typed = 'ans' + typed;
     const el = this.display;
     const n = this.entry.length;
     const drawn = el && el.value === this.entry;
@@ -406,18 +425,36 @@ export class ToCalcEditor extends DocElement<CalcView> {
     this.put(k === 'ans' && this.view.mode === 'graph' ? 'x' : (TYPES[k] ?? k));
   }
 
+  /** Whether `typed`, the first thing in the line since the last was worked out, goes on from its answer: a sign does, on the tape. */
+  private goesOn(typed: string): boolean {
+    const yes = this.worked && !this.entry && GOES_ON.test(typed) && this.view.mode === 'calc' && !!tape(this.view.lines).texts.at(-1);
+    this.worked = false;
+    return yes;
+  }
+  /** What was typed into the line's box. */
+  private onEntry(e: Event) {
+    const box = e.target as HTMLInputElement;
+    if (this.goesOn(box.value)) this.put('ans' + box.value);
+    else this.setEntry(box.value);
+  }
+
   /** The line given words of its own: the caret at their end. */
   setEntry(s: string) {
     this.entry = s;
     this.caret = null;
+    this.worked = false;
   }
 
-  /** Enter: the line goes on the tape, worked out; on a graph, it is drawn. */
+  /** Enter: the line goes on the tape, worked out; on a graph, it is drawn. The line and its keys stay where they are on the screen, the tape scrolling up behind them once it is long. */
   enter() {
     if (!this.entry.trim()) return;
+    const box = this.display!;
+    const top = box.getBoundingClientRect().top;
     this.run((v) => addLine(v, this.entry));
     this.setEntry('');
+    this.worked = true;
     this.recall = 0;
+    void this.updateComplete.then(() => (scrollerOf(box).scrollTop += box.getBoundingClientRect().top - top));
   }
   /** Keys in the line being typed (commands.ts). Up and Down recall the tape only with no modifier: Shift+Up is the box's own selection. */
   private onKey = (e: KeyboardEvent) => {
@@ -453,6 +490,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
     this.rows.release();
     this.run((v) => setMode(v, m));
     this.setEntry('');
+    void this.focusFirst();
   }
   /* ---------- drawing ---------- */
 
@@ -469,20 +507,20 @@ export class ToCalcEditor extends DocElement<CalcView> {
   private tapeRows(v: CalcView) {
     if (!v.lines.length) return html`<p class="to-hint calc-empty">${v.mode === 'graph' ? t('calc-type-curve-in-x-such') : t('calc-type-sum-or-3-inch')}</p>`;
     const graph = v.mode === 'graph';
-    const texts = graph ? [] : tape(v.lines).texts;
+    const all = graph ? [] : tape(v.lines).all;
     const exprs = graph ? curves(v.lines).exprs : [];
     return html`<ol class="calc-tape" tabindex="-1" aria-label=${t('calc-tape')}>
       ${v.lines.map((l, i) => {
         const n = i + 1;
         const colour = graph ? exprs.indexOf(l) : -1;
         const ranged = this.rows.has(i);
-        const note = !graph && isNote(l, texts[i]);
+        const note = !graph && isNote(l, all[i].text);
         return html`<li class="calc-row ${note ? 'calc-note' : ''} ${ranged ? 'ranged' : ''} ${this.rows.drag?.id === i ? 'dragging' : ''}">
           <button type="button" class="calc-grip to-rows-handle" aria-pressed=${String(ranged)} aria-label=${t('calc-choose-line-n-drag-it', { n })} title=${t('common-drag-to-move-tap-to')}>${icon(GripVertical, 16)}</button>
           ${graph && colour >= 0 ? html`<span class="calc-swatch" style=${`--c:${SERIES[colour % SERIES.length]}`} aria-hidden="true"></span>` : nothing}
           <input class="calc-line" aria-label=${t('calc-line-n', { n })} .value=${l} ?readonly=${this.readOnly} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"
             @focus=${(e: Event) => this.settled.delete(e.target as HTMLInputElement)} @change=${(e: Event) => this.onLineChange(e, i)} @keydown=${(e: KeyboardEvent) => this.onLineKey(e, i)} @paste=${(e: ClipboardEvent) => this.onBoxPaste(e, i)} />
-          ${graph || note ? nothing : html`<button type="button" class="calc-ans" aria-label=${texts[i] ? t('calc-put-answer-in-line', { answer: texts[i] }) : t('calc-no-answer')} ?disabled=${!texts[i]} @mousedown=${keep} @click=${() => this.put(texts[i].replace(/−/g, '-'))}>= ${texts[i] || '?'}</button>`}
+          ${graph || note ? nothing : all[i].text ? html`<button type="button" class="calc-ans" aria-label=${t('calc-put-answer-in-line', { answer: all[i].text })} @mousedown=${keep} @click=${() => this.put(all[i].text.replace(/−/g, '-'))}>= ${all[i].text}</button>` : html`<span class="calc-why">${whyNot(all[i])}</span>`}
           ${tool({ label: t('calc-take-away-line-n', { n }), icon: UI.close, cls: 'calc-drop', does: () => this.run((w) => removeLine(w, i)) })}
         </li>`;
       })}
@@ -500,7 +538,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
         <div class="calc-pad">
           <div class="calc-entry">
             <input class="calc-display" aria-label=${graph ? t('calc-y') : t('calc-sum')} placeholder=${graph ? t('calc-y-equals-ellipsis') : t('calc-type-or-tap')} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"
-              .value=${this.entry} @input=${(e: Event) => this.setEntry((e.target as HTMLInputElement).value)} @keydown=${this.onKey} @paste=${(e: ClipboardEvent) => this.onBoxPaste(e, null)} />
+              .value=${this.entry} @input=${this.onEntry} @keydown=${this.onKey} @paste=${(e: ClipboardEvent) => this.onBoxPaste(e, null)} />
             <output class="calc-live" aria-live="polite">${answer ? (graph ? t('calc-at-x-1-answer', { answer }) : `= ${answer}`) : ''}</output>
           </div>
           ${this.keys()}

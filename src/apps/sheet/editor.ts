@@ -68,6 +68,7 @@ import {
   columnText,
   copyCells,
   fillCells,
+  isError,
   isLocked,
   isText,
   parse,
@@ -89,7 +90,10 @@ import {
 } from '../../doc/index.ts';
 import {
   MIN_COLS,
+  WANTS_REF,
+  closed,
   defaultType,
+  holdRef,
   addColumn,
   currencyAt,
   deleteRows,
@@ -133,8 +137,6 @@ export interface SheetMark {
 }
 
 const MIN_COL = 48;
-/** A reference fits wherever the formula is waiting for a value. */
-const WANTS_REF = /[=+\-*/^(,:]\s*$/;
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 /** A column put in by hand starts this wide, when widths have been set by hand. */
 const NEW_COL = 120;
@@ -226,9 +228,11 @@ export class ToSheetEditor extends DocElement<SheetView> {
   /** The selected cell as it was when the focus came to it: Escape puts it back. */
   entered: { r: number; c: number; raw: string } | null = null;
   /** The reference most recently inserted by tapping, so the next tap can replace it. */
-  private picked: { r: number; c: number; start: number; end: number; to: [number, number] } | null = null;
-  /** The cell the formula was last pointed at, while the caret still sits after its reference: drawn with a soft tint and a dashed edge, so the eye sees which cell the arrow keys reached (Paul, 2026-10-13: "gently highlight the targeted cell as you enter it in the formula"). Null the moment the caret moves on. */
-  declare pointed: [number, number] | null;
+  private picked: { r: number; c: number; start: number; end: number; from: [number, number]; to: [number, number] } | null = null;
+  /** The mouse went down on a cell pointed at: dragged on, it makes a range of it. */
+  private pointDrag = false;
+  /** The cell (or the range) the formula was last pointed at, while the caret still sits after its reference: drawn with a soft tint and a dashed edge, so the eye sees which cell the arrow keys reached (Paul, 2026-10-13: "gently highlight the targeted cell as you enter it in the formula"). Null the moment the caret moves on. */
+  declare pointed: Range | null;
   /** Where the caret was when the selected cell last lost focus. */
   private caret: { r: number; c: number; pos: number } | null = null;
   /** Names this sheet's option lists apart from another's on the page. */
@@ -314,11 +318,19 @@ export class ToSheetEditor extends DocElement<SheetView> {
   private remember(r: number, c: number) {
     if (!this.entered || this.entered.r !== r || this.entered.c !== c) this.entered = { r, c, raw: this.raw(r, c) };
   }
-  /** The focus gone from the cell and its strip both: what it held is no longer what Escape goes back to. */
+  /** The focus gone from the cell and its strip both. */
   private forget(e: FocusEvent, r: number, c: number) {
     const to = e.relatedTarget;
     if (to instanceof HTMLElement && (to.matches('.sheet-fx .fx') || to.closest(`#c${r}_${c}`))) return;
+    this.finish();
+  }
+  /** A cell left: what it held is no longer what Escape goes back to, and a formula typed without its last ")" is given it. */
+  private finish() {
+    const was = this.entered;
     this.entered = null;
+    if (!was) return;
+    const raw = this.raw(was.r, was.c);
+    if (raw !== was.raw && closed(raw) !== raw) this.setCell(was.r, was.c, closed(raw));
   }
   /** A checkbox cell ticked or unticked by a tap: the cell selected, the focus left where it was (no keyboard comes up). */
   private toggleTick(r: number, c: number) {
@@ -853,7 +865,7 @@ export class ToSheetEditor extends DocElement<SheetView> {
     // Near the bottom of what is drawn, more rows appear.
     if (r >= this.drawn - 2) this.rowsShown = Math.min(ROWS, this.drawn + 20);
     if (!keepBlock) this.end = null;
-    if (r !== this.sel[0] || c !== this.sel[1]) this.entered = null;
+    if (r !== this.sel[0] || c !== this.sel[1]) this.finish();
     // A cell reached shows its value, the one left too: editing in place ends here.
     this.typing = null;
     this.sel = [r, c];
@@ -913,8 +925,8 @@ export class ToSheetEditor extends DocElement<SheetView> {
     el.setSelectionRange(pos, pos);
   }
 
-  /** Point at a cell while a formula is being edited: its reference goes in at the caret, replacing the one just pointed at if there was one. False when the formula is not waiting for a value. */
-  private point(ed: HTMLInputElement, r: number, c: number): boolean {
+  /** Point at a cell while a formula is being edited: its reference goes in at the caret, replacing the one just pointed at if there was one; to `stretch` that one makes it the range from there to here. False when the formula is not waiting for a value. */
+  private point(ed: HTMLInputElement, r: number, c: number, stretch = false): boolean {
     const [sr, sc] = this.sel;
     const val = this.raw(sr, sc);
     if (!val.startsWith('=') || (r === sr && c === sc)) return false;
@@ -923,12 +935,14 @@ export class ToSheetEditor extends DocElement<SheetView> {
     const p = this.pointing(ed);
     if (p) start = p.start;
     else if (!WANTS_REF.test(val.slice(0, start))) return false;
-    const ref = rcToRef(r, c);
+    const from: [number, number] = stretch && p ? p.from : [r, c];
+    const over = rangeOf(from, [r, c]);
+    const ref = rangeRef(over);
     this.setCell(sr, sc, val.slice(0, start) + ref + val.slice(end));
-    this.picked = { r: sr, c: sc, start, end: start + ref.length, to: [r, c] };
+    this.picked = { r: sr, c: sc, start, end: start + ref.length, from, to: [r, c] };
     this.pointed = null;
     // Lit only once the caret sits after the reference: until then a selectionchange would read it as moved on.
-    void this.caretTo(start + ref.length, ed).then(() => (this.pointed = this.pointing(ed) ? [r, c] : null));
+    void this.caretTo(start + ref.length, ed).then(() => (this.pointed = this.pointing(ed) ? over : null));
     return true;
   }
 
@@ -945,7 +959,12 @@ export class ToSheetEditor extends DocElement<SheetView> {
     // Neither a pointing tap nor a Shift+click selects or edits the cell its click lands on.
     this.pressed = this.again = false;
     const ed = this.editor();
-    if (ed && this.point(ed, r, c)) return e.preventDefault();
+    if (ed && this.point(ed, r, c, e.shiftKey)) {
+      e.preventDefault();
+      this.pointDrag = true;
+      window.addEventListener('mouseup', () => (this.pointDrag = false), { once: true });
+      return;
+    }
     if (e.shiftKey) {
       // Shift+click stretches the block to here; the cell it started from keeps the focus.
       e.preventDefault();
@@ -961,28 +980,30 @@ export class ToSheetEditor extends DocElement<SheetView> {
     window.addEventListener('mouseup', () => (this.dragging = false), { once: true });
   }
 
-  /** Dragging across cells with the mouse selects a block. */
+  /** Dragging across cells with the mouse selects a block, or points a formula at a range. */
   private onCellOver(e: MouseEvent, r: number, c: number) {
+    const ed = this.pointDrag && e.buttons === 1 ? this.editor() : null;
+    if (ed && this.pointing(ed)) return void this.point(ed, r, c, true);
     if (!this.dragging || e.buttons !== 1) return;
     if (r === this.sel[0] && c === this.sel[1] && !this.end) return;
     this.end = [r, c];
     getSelection()?.removeAllRanges();
   }
 
-  /** Arrow keys while a formula wants a value point at cells the same way a tap does. Left and right only point from the end of the formula, so they can still move the caret through it. */
+  /** Arrow keys while a formula wants a value point at cells the same way a tap does; with Shift they stretch the one pointed at to a range. Left and right only point from the end of the formula, so they can still move the caret through it. */
   private pointWithKey(e: KeyboardEvent): boolean {
     const move = ARROWS[e.key];
     const ed = this.editor();
-    if (!move || !ed || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+    if (!move || !ed || e.altKey || e.ctrlKey || e.metaKey) return false;
     const [sr, sc] = this.sel;
     const val = this.raw(sr, sc);
     const at = ed.selectionStart ?? 0;
     const p = this.pointing(ed);
-    if (!val.startsWith('=') || (!p && !WANTS_REF.test(val.slice(0, at)))) return false;
+    if (!val.startsWith('=') || (!p && (e.shiftKey || !WANTS_REF.test(val.slice(0, at))))) return false;
     if (move[1] !== 0 && at !== val.length) return false;
     const [fr, fc] = p ? p.to : [sr, sc];
     e.preventDefault();
-    this.point(ed, ...this.onSheet(fr + move[0], fc + move[1]));
+    this.point(ed, ...this.onSheet(fr + move[0], fc + move[1]), e.shiftKey);
     return true;
   }
 
@@ -1129,6 +1150,16 @@ export class ToSheetEditor extends DocElement<SheetView> {
     else this.typeIn(h.r, h.c);
     return true;
   }
+  /** F4 in a formula: the reference at the caret held in place by a "$" or let move, in turn (holdRef). */
+  holdHere(): boolean {
+    const ed = this.editor();
+    const next = ed && holdRef(ed.value, ed.selectionEnd ?? ed.value.length);
+    if (!next) return false;
+    const [r, c] = this.sel;
+    if (!isLocked(this.view.table.lock, r, c)) this.setCell(r, c, next.raw);
+    void this.caretTo(next.caret, ed);
+    return true;
+  }
   /** Tab and Shift+Tab: the next and previous cell, row after row; at either end of the sheet the focus goes on. */
   tabKey(back: boolean): boolean {
     const h = this.here;
@@ -1237,7 +1268,8 @@ export class ToSheetEditor extends DocElement<SheetView> {
           @compositionend=${(e: Event) => this.setCell(sr, sc, (e.target as HTMLInputElement).value)}
           @keydown=${(e: KeyboardEvent) => {
             if (e.isComposing || this.pointWithKey(e)) return;
-            if (e.key === 'Enter') {
+            if (e.key === 'F4' && this.holdHere()) e.preventDefault();
+            else if (e.key === 'Enter') {
               e.preventDefault();
               this.focusCell(sr + (e.shiftKey ? -1 : 1), sc);
             } else if (e.key === 'Escape') {
@@ -1334,7 +1366,7 @@ export class ToSheetEditor extends DocElement<SheetView> {
           r === g.r1 && c === g.c1
             ? html`<span class="fill" role="button" aria-label=${t('common-fill-drag-to-carry-these')} title=${t('common-drag-to-fill')} @pointerdown=${this.onFillDown}></span>`
             : nothing;
-        const pointed = !!this.pointed && this.focused && r === this.pointed[0] && c === this.pointed[1];
+        const pointed = !!this.pointed && this.focused && isLocked([this.pointed], r, c);
         // A page's marks on this cell, read-only: drawn after its words; with none the cell is drawn as ever.
         const marks = this.readOnly && this.marks.length ? this.marks.filter((m) => m.row === r && (m.col ?? 0) === c) : [];
         const td = (inner: unknown) =>
@@ -1372,7 +1404,7 @@ export class ToSheetEditor extends DocElement<SheetView> {
         const tick = type === 'check' && !locked && !raw.startsWith('=');
         const option = type === 'option' && !locked;
         const cls =
-          (typeof v === 'number' && type !== 'check' ? 'num' : typeof v === 'string' && v.startsWith('#') ? 'err' : '') +
+          (typeof v === 'number' && type !== 'check' ? 'num' : isError(v) ? 'err' : '') +
           (link && !isSel ? ' link' : '') +
           (tick ? ' tick' : '') +
           (option ? ' option' : '') +
