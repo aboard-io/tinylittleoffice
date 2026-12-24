@@ -330,6 +330,18 @@ test('the "> " shortcut makes a quote in a doc (not in lines); setKind takes quo
   expect(after(made, setKind(made, sel([0, 0]), 'quote'))[0].k).toBe('p');
 });
 
+test('Enter on an empty quote comes out of it, as on an empty item; a quote of words splits into two', () => {
+  const q = blocks('> said\n');
+  const two = after(q, splitAt(q, caret(0, 4)));
+  expect(two.map((b) => b.k)).toEqual(['quote', 'quote']);
+  const e = splitAt(two, caret(1, 0));
+  expect(after(two, e)).toEqual([
+    { k: 'quote', runs: [{ t: 'said' }] },
+    { k: 'p', runs: [] },
+  ]);
+  expect(e.sel).toEqual(caret(1, 0));
+});
+
 test('Backspace on an empty item with children takes it away and lifts them a level; Enter at the end of a parent makes a first child', () => {
   const b = blocks('- a\n-\n  - b\n    - c\n- d\n');
   const e = backspace(b, sel([1, 0]), 'doc');
