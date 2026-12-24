@@ -498,6 +498,22 @@ test('a search for a place that never reached the service says it did not work, 
   await until(() => said() === 'Nothing found.');
 });
 
+test('Present shows the map and the stop alone: the row of things to do to a chosen stop is put away', async () => {
+  const { el } = await editor();
+  await mapReady(el);
+  el.querySelector<HTMLButtonElement>('.trip-n')!.click();
+  await settle(el);
+  const row = () => [...el.querySelectorAll<HTMLElement>('button[aria-label="Move up"]')].some((b) => b.checkVisibility());
+  await until(row);
+  bar(el, 'Present').click();
+  await until(() => !!el.querySelector('.trip-present'));
+  await settle(el);
+  expect(row()).toBe(false);
+  el.querySelector<HTMLButtonElement>('.trip-present button[aria-label="Stop presenting"]')!.click();
+  await settle(el);
+  expect(el.querySelector('.trip-present')).toBeNull();
+});
+
 test('words that say where are made the table as they arrive; one undo takes them back', async () => {
   const { el, last } = await editor('38.7223, -9.1393, Lisbon | Pastel de nata first\n\n- Porto (41.1579, -8.6291)\n');
   expect(last()).toBe('Place | Lat:number | Lon:number | Note\n--- | --- | --- | ---\nLisbon | 38.7223 | -9.1393 | Pastel de nata first\nPorto | 41.1579 | -8.6291 |\n');

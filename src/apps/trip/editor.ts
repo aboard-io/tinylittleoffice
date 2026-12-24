@@ -915,8 +915,7 @@ export class ToTripEditor extends DocElement<TripView> {
             : html`<p class="to-hint trip-empty">${this.showMap ? t('trip-tap-map-to-add-first') : t('trip-insert-place-by-name')}</p>`
         }
       </div>
-      ${this.presenting >= 0 ? this.renderPresent() : nothing}
-      ${this.rows.renderContext()}
+      ${this.presenting >= 0 ? this.renderPresent() : this.rows.renderContext()}
       <to-dialog class="trip-find" heading=${t('trip-place-by-name')} .body=${this.findBody()}></to-dialog>`;
   }
 }
