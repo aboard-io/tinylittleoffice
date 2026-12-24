@@ -1,9 +1,4 @@
-/**
- * The document kernel's public surface. An app imports from here and
- * nowhere deeper: the model, TLO in and out, the operations and their
- * transformation for shared editing, footnotes and links over runs, tables
- * and the formula engine. README.md in this folder says how the pieces fit.
- */
+/** The document kernel's public surface: apps import from here, not from the files beside it. README.md explains the parts. */
 export type { Attrs, Block, ColType, Column, Dir, Doc, Head, Run, TableBlock, TextBlock } from './model.ts';
 export { attr, hasClass, isAtomic, isInnerDoc, isRule, isText, normalRuns, pages, plainText, rule, sections } from './model.ts';
 

@@ -1,48 +1,37 @@
 /**
- * The link codec: a document's text as the shortest fragment we can manage, and back. The whole document
- * lives in the URL, so every byte counts. A payload's first letter says how it was packed, and the letters of the
- * two versions are never the same, so a payload read anywhere (a link, the journal, a paste) is read the way it was
- * written. Links are written in v2; v1's are read forever, by v1's code here, unchanged (test/links.test.ts holds
- * every link a release made to that).
+ * The link codec: a document's text as a short URL fragment, and back. A payload's first letter says how it was
+ * packed. The two versions share no letters, so a payload can be read without its link. Links are written in v2. v1
+ * links must open forever, and test/links.test.ts holds every link a release made.
  *
- * v2 (issue #23, Oskar Austegard's proposal; Paul, 2026-11-28), "#/b2/<app>/<payload>":
- *   w<crc><base62(deflate-raw(utf8, DICTIONARY_V2))>  compressed against v2's dictionary of 16 KB
+ * v2, "#/b2/<app>/<payload>":
+ *   w<crc><base62(deflate-raw(utf8, DICTIONARY_V2))>  compressed against the 16 KB dictionary
  *   v<crc><base62(deflate-raw(utf8))>                 compressed, without a dictionary
  *   e<crc><base62(salt | iv | AES-GCM(flag + packed bytes))>  sealed under a password (kit/share/crypt.ts)
- * <crc> is three base62 characters of CRC-16 over the flag's byte and the bytes, so a link cut short, or with a
- * word glued to its end, is an error, never another document. base62 ("0-9A-Za-z") carries no punctuation for a chat
- * or a mail client to escape, break at or leave out of the link: the reader takes every other character out, after
- * percent-decoding the payload until it stops changing (cleanPayload). Upper-case letters are kept for a QR body.
+ * <crc> is three base62 characters of CRC-16 over the flag's byte and the bytes, so a link cut short, or with a word
+ * glued to its end, is an error. base62 ("0-9A-Za-z") has nothing a chat or mail client would escape or break at. The
+ * reader drops any other character (cleanPayload).
  *
  * v1, "#/v1/<app>/<payload>", read and never written:
- *   y<base64url(deflate-raw(utf8, DICTIONARY))>   compressed against the dictionary of TLO's own words
+ *   y<base64url(deflate-raw(utf8, DICTIONARY))>   compressed against DICTIONARY
  *   z<base64url(deflate-raw(utf8))>               compressed, without a dictionary
- *   r<base64url(utf8)>                            raw (wins for very short documents)
+ *   r<base64url(utf8)>                            raw
  *   E<base64url(salt | iv | AES-GCM(flag + packed bytes))>  sealed (kit/share/crypt.ts)
- * A sealed payload decodeDoc reads as nothing, and the shell asks for the password instead.
+ * Its base64url has "~" for 62 where RFC 4648 has "-", because mail clients wrap a link at a hyphen. "-" is read as
+ * 62 too.
  *
- * "base64url" here is RFC 4648's URL alphabet with "~" for 62 where the RFC has "-": a hyphen is a place a line
- * may break (UAX #14), so a long link full of them was cut wherever a mail client or a chat wrapped it, and "~"
- * is unreserved in a URL and breaks nowhere. Reading is lenient: "-" is 62 too, so every link made before opens.
+ * A link has a "+" after every 300 characters of payload (withBreaks). iMessage and Signal make no link of a URL with
+ * a run of letters and digits longer than 301 (https://www.patrickweaver.net/blog/imessage-mystery/). "+" is in
+ * neither alphabet, is allowed in a fragment, and is not a place a line may break. Reading ignores it.
  *
- * A link carries its payload with a "+" after every 300 characters (withBreaks; kit/core/route.ts routeHash writes
- * it, parseHash takes it out): iMessage and Signal do not make a link of one whose run of letters and digits is
- * longer than 301 characters (https://www.patrickweaver.net/blog/imessage-mystery/), and "~" and "_" fall where
- * the bytes put them, so a long payload could hold such a run. "+" is not in the alphabet, is allowed in a URL's
- * fragment, iMessage takes it as a break, and it is no place a line may break. A payload is the same without its
- * breaks: a link made before them opens, and fromBase64Url passes over them.
- *
- * fflate rather than the browser's CompressionStream: the native API has no dictionary, is asynchronous,
- * and is absent under node for the tests; the dictionary is what makes short documents 20 to 35 percent
- * smaller. The dictionaries' bytes never change: a link made under them opens only under them.
+ * fflate is used because the browser's CompressionStream takes no dictionary and is asynchronous. The dictionary
+ * makes short documents 20 to 35 percent smaller.
  */
 import { Inflate, deflateSync, strToU8, strFromU8 } from 'fflate';
 import { DICTIONARY_V2_TEXT } from './dictionary-v2.ts';
 
 /**
- * The link the header's meter counts to: 2,048 characters, the length a link was safe at everywhere when Internet
- * Explorer stopped at 2,083, and that much software passing links on still keeps. No browser in use stops here (Chrome
- * at 2,097,152, Firefox at 1,048,576): kit/share/limits.ts says every limit, and the Share dialog's table states them.
+ * The length the header's meter counts to: 2,048 characters, which older software that passes links on still keeps
+ * to. Current browsers allow far more; kit/share/limits.ts lists each limit.
  */
 export const URL_LIMIT = 2048;
 
@@ -50,12 +39,12 @@ const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789~_';
 const B64_REV: Record<string, number> = { '-': 62 };
 for (let i = 0; i < B64.length; i++) B64_REV[B64[i]] = i;
 
-/** What a link puts in its payload so no run of letters and digits is longer than BREAK_EVERY. */
+/** What a link puts in its payload so that no run of letters and digits is longer than BREAK_EVERY. */
 export const BREAK = '+';
-/** iMessage and Signal take a run of up to 301; 300 leaves the payload's breaks on round numbers. */
+/** iMessage and Signal accept a run of up to 301. */
 export const BREAK_EVERY = 300;
 
-/** A payload as a link carries it: a BREAK after every BREAK_EVERY characters (never at its end). */
+/** A payload with a BREAK after every BREAK_EVERY characters, but not at its end. */
 export function withBreaks(payload: string): string {
   const bare = withoutBreaks(payload);
   const parts: string[] = [];
@@ -63,7 +52,7 @@ export function withBreaks(payload: string): string {
   return parts.join(BREAK);
 }
 
-/** A payload without its breaks: what the codec and the seal read. "%2B" too, a "+" something on the way percent-encoded. */
+/** A payload without its breaks, "%2B" (a percent-encoded "+") included. */
 export const withoutBreaks = (payload: string): string => payload.replace(/\+|%2B/gi, '');
 
 export function toBase64Url(bytes: Uint8Array): string {
@@ -100,15 +89,14 @@ export function fromBase64Url(s: string): Uint8Array {
 }
 
 /**
- * Deflate can be primed with text both sides already know. Short documents are mostly made of things every
- * document has (common words, the apps' own markup, icon names), so a document that refers back into this
- * dictionary instead of spelling those out comes out a good deal shorter.
+ * Deflate can be primed with text both sides know. This holds common words, the apps' markup and icon names, so a
+ * short document refers back to them instead of spelling them out.
  *
- * FROZEN: every v1 "y" link depends on these exact bytes, and v2's dictionary ends with them. A better dictionary
- * is a new one under a new flag (v2's "w"); never edit this one.
+ * FROZEN: every v1 "y" link depends on these exact bytes, and v2's dictionary ends with them. Never edit it; a better
+ * dictionary needs a new flag.
  */
 const DICTIONARY_TEXT = [
-  // English, roughly least to most common so the commonest sit closest.
+  // English, roughly least to most common, because nearer matches cost less.
   ' experience development information different important available',
   ' question together business company project customer product service research meeting',
   ' schedule calendar document review design launch update report budget summary agenda',
@@ -119,7 +107,7 @@ const DICTIONARY_TEXT = [
   ' January February March April May June July August September October November December',
   ' what when will with have from they this that were been your our are was not but all can has had its',
   ' The and for you the ing tion ed to of in is it on at as be or an by we us if so do no up',
-  // TLO's own words (docs/tlo.md): the header, the marks, the shapes the apps write, the commonest icons.
+  // TLO's words (docs/tlo.md): the header, the marks, the apps' shapes, common icons.
   ' rocket lightbulb target trending-up chart-column users heart star flag globe mail calendar clock',
   ' map-pin dollar-sign zap shield check megaphone message-circle trophy compass puzzle laptop coffee',
   ':number :money :percent :date :check :url | --- | --- | --- |\n| =SUM(B1:B =AVERAGE( =MIN( =MAX( =ROUND(',
@@ -128,19 +116,19 @@ const DICTIONARY_TEXT = [
   '~ \n- [ ] \n- [x] \n  - \n    - \n1. \n> \n\n---\n\n## \n### \n# \n```sheet\n```draw\n```\n{.title}\n{.two}\n**',
   '---\ntitle: \nby: \ncreated: 2026-\nchart: bar\ncurrency: $\ntax: \nzone: America/New_York\nunits: km\nmode: \n---\n',
 ].join('\n');
-/** The dictionary's bytes (exported for scripts/dictionary.ts, which measures it). */
+/** The dictionary's bytes. scripts/dictionary.ts measures them. */
 export const DICTIONARY = strToU8(DICTIONARY_TEXT);
 
 /**
- * v2's dictionary: 16 KB of TLO's own documents, chosen by zstd's trainer (scripts/dictionary-v2.py says how), with v1's
- * DICTIONARY last, nearest the document. FROZEN: every "w" link depends on these exact bytes (a test holds their hash).
+ * v2's dictionary: 16 KB of TLO chosen by zstd's trainer (scripts/dictionary-v2.py), ending with v1's DICTIONARY.
+ * FROZEN: every "w" link depends on these exact bytes, and a test holds their hash.
  */
 export const DICTIONARY_V2 = strToU8(DICTIONARY_V2_TEXT);
 
-/** How a v2 payload's bytes were packed: deflated against DICTIONARY_V2 ("w"), or without a dictionary ("v"). */
+/** How a v2 payload was packed: against DICTIONARY_V2 ("w") or without a dictionary ("v"). */
 export type Flag = 'w' | 'v';
 
-/** Pack text as bytes for a link: deflated with v2's dictionary ("w") or without ("v"), whichever is shorter. */
+/** Packs text for a v2 link, with or without the dictionary, whichever is shorter. */
 export function packDoc(doc: string): { flag: Flag; bytes: Uint8Array } {
   const raw = strToU8(doc);
   const primed = deflateSync(raw, { level: 9, mem: 12, dictionary: DICTIONARY_V2 });
@@ -148,7 +136,7 @@ export function packDoc(doc: string): { flag: Flag; bytes: Uint8Array } {
   return primed.length <= plain.length ? { flag: 'w', bytes: primed } : { flag: 'v', bytes: plain };
 }
 
-/** The most a document may inflate to. A link is small; a few hundred bytes that unpack to gigabytes is an attack on the browser, not a document. */
+/** The most a document may inflate to, so a small link cannot unpack to gigabytes. */
 export const MAX_DOC_BYTES = 4 * 1024 * 1024;
 
 function inflate(bytes: Uint8Array, dictionary?: Uint8Array): Uint8Array {
@@ -165,7 +153,7 @@ function inflate(bytes: Uint8Array, dictionary?: Uint8Array): Uint8Array {
   return out;
 }
 
-/** Inverse of packDoc, and of v1's packings. Throws on malformed input, and on input that unpacks to more than MAX_DOC_BYTES. */
+/** The inverse of packDoc and of v1's packings. Throws on malformed input and past MAX_DOC_BYTES. */
 export function unpackDoc(flag: string, bytes: Uint8Array): string {
   if (flag === 'w') return strFromU8(inflate(bytes, DICTIONARY_V2));
   if (flag === 'v') return strFromU8(inflate(bytes));
@@ -180,9 +168,9 @@ export function unpackDoc(flag: string, bytes: Uint8Array): string {
 const B62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const B62_REV: Record<string, number> = {};
 for (let i = 0; i < B62.length; i++) B62_REV[B62[i]] = i;
-/** base62 goes 32 bytes at a time, as 43 characters (62^43 ≥ 2^256): a number that size is quick as a BigInt. */
+/** Bytes are encoded 32 at a time as 43 characters (62^43 ≥ 2^256), a size BigInt handles quickly. */
 const BLOCK = 32;
-/** The fewest characters that hold k bytes, for k from 0 to BLOCK; each k's is its own, so a last block's length says its bytes. */
+/** The fewest characters that hold k bytes, for k from 0 to BLOCK. Each differs, so the last block's length gives its byte count. */
 const WIDTH = Array.from({ length: BLOCK + 1 }, (_, k) => {
   let c = 0;
   while (62n ** BigInt(c) < 256n ** BigInt(k)) c++;
@@ -204,7 +192,7 @@ export function toBase62(bytes: Uint8Array): string {
   return out;
 }
 
-/** Inverse of toBase62. Throws on a character outside the alphabet, a length no bytes have, or a block too large for its bytes. */
+/** The inverse of toBase62. Throws on a character outside the alphabet, an impossible length, or a block too large for its bytes. */
 export function fromBase62(s: string): Uint8Array {
   const full = WIDTH[BLOCK];
   const last = BYTES_IN.get(s.length % full);
@@ -226,7 +214,7 @@ export function fromBase62(s: string): Uint8Array {
   return out;
 }
 
-/** CRC-16/CCITT-FALSE (polynomial 0x1021, from 0xFFFF; "123456789" is 0x29B1) over the flag's byte and the bytes. */
+/** CRC-16/CCITT-FALSE (polynomial 0x1021, from 0xFFFF; "123456789" gives 0x29B1) over the flag's byte and the bytes. */
 export function crc16(flag: string, bytes: Uint8Array): number {
   let c = 0xffff;
   const step = (b: number) => {
@@ -240,10 +228,10 @@ export function crc16(flag: string, bytes: Uint8Array): number {
 const CRC_CHARS = 3;
 const crcText = (n: number) => B62[Math.floor(n / 3844)] + B62[Math.floor(n / 62) % 62] + B62[n % 62];
 
-/** A v2 payload: the flag, its checksum, and the bytes in base62. */
+/** A v2 payload: the flag, the checksum and the bytes in base62. */
 export const wrap = (flag: string, bytes: Uint8Array): string => flag + crcText(crc16(flag, bytes)) + toBase62(bytes);
 
-/** A v2 payload's flag and bytes. Throws when the checksum is not theirs: the link was cut short, or something was glued to it. */
+/** A v2 payload's flag and bytes. Throws when the checksum does not match. */
 export function unwrap(payload: string): { flag: string; bytes: Uint8Array } {
   const flag = payload[0] ?? '';
   const bytes = fromBase62(withoutBreaks(payload.slice(1 + CRC_CHARS)));
@@ -251,13 +239,13 @@ export function unwrap(payload: string): { flag: string; bytes: Uint8Array } {
   return { flag, bytes };
 }
 
-/** Which version of the format a payload's first letter belongs to (2 or 1), or 0 for none. */
+/** The format version a payload's first letter belongs to: 2, 1, or 0 for none. */
 export const payloadVersion = (payload: string): number => (/^[wve]/.test(payload) ? 2 : /^[yzrE]/.test(payload) ? 1 : 0);
 
 /**
- * A payload as it was written, from what a link brought: percent-decoded until it stops changing (a chat that encoded
- * it once or twice), then without every character its flag's version does not write (its "+" breaks, a space or a line
- * break a mail client wrapped it with, a zero-width space, a quote glued to its end).
+ * A payload as it was written, from what a link brought: percent-decoded until it stops changing, then without every
+ * character its version does not write (the "+" breaks, a wrapped line's space, a zero-width space, a quote at its
+ * end).
  */
 export function cleanPayload(arrived: string): string {
   let p = arrived;
@@ -275,17 +263,17 @@ export function cleanPayload(arrived: string): string {
   return p.replace(payloadVersion(p) === 1 ? /[^0-9A-Za-z~_-]/g : /[^0-9A-Za-z]/g, '');
 }
 
-/** Whether a payload is sealed under a password (kit/share/crypt.ts), rather than packed: v2's "e", v1's "E". */
+/** Whether a payload is sealed under a password: "e" in v2, "E" in v1. */
 export const isSealed = (payload: string): boolean => /^[eE]/.test(payload);
 
-/** A document's text as a link payload; '' for an empty document. */
+/** A document's text as a link payload, or '' for an empty document. */
 export function encodeDoc(doc: string): string {
   if (!doc) return '';
   const { flag, bytes } = packDoc(doc);
   return wrap(flag, bytes);
 }
 
-/** The text a payload holds, in either version; '' for anything unreadable. */
+/** The text a payload holds, in either version, or '' when it is sealed or cannot be read. */
 export function decodeDoc(payload: string): string {
   if (!payload) return '';
   try {
@@ -300,7 +288,7 @@ export function decodeDoc(payload: string): string {
   }
 }
 
-/** How many characters of payload fit under URL_LIMIT after a given prefix (origin, path, "#/b2/app/"). */
+/** How many payload characters fit under URL_LIMIT after a given prefix (origin, path, "#/b2/app/"). */
 export function budgetFor(prefixUrl: string): { available: number } {
   return { available: Math.max(0, URL_LIMIT - prefixUrl.length) };
 }

@@ -1,32 +1,26 @@
 /**
- * TLO: every document is Markdown with a few additions, and this reads and
- * writes it. The link holds this text (compressed), a .tlo file is this text,
- * and every app reads its document through the blocks here. docs/tlo.md is
- * the format as a person or a language model learns it.
+ * TLO, the document format: Markdown with a few additions. This file reads and writes it. A link holds this text
+ * compressed, and a .tlo file is this text. docs/tlo.md teaches the format.
  *
- * Blocks, one after another (a list item's depth says how it nests):
- *
- *   ---                      a header first: "key: value" lines between fences
+ *   ---                      a header first: "key: value" lines between two of these
  *   # Heading                levels 1 to 6
  *   Words                    a paragraph; its lines stay lines
  *   - item / 1. item         list items, two spaces in per level; "- [ ]" and "- [x]" are tasks
  *   > note                   a quote: a note, a speaker's note
- *   ---                      a rule: a break between pages or slides
+ *   ---                      a break between pages or slides
  *   a | b                    a table: the header row names (and may type) the columns, "Price:money"
  *   --- | ---
- *   ```sheet                 a fenced block: another document inside this one, named by its app,
- *   ...                      or text kept exactly as written
+ *   ```sheet                 a fenced block: another document, named by its app, or text kept as written
+ *   ...
  *   ```
  *   ~ A -> B: label          an edge between two things in the document (->, <-, <->, --)
  *
- * An address may hold one pair of brackets, as Wikipedia's do; a lone bracket is written escaped (%28, %29).
- * Any block may end with attributes, "{#id .kind key=value}".
- * Inline: **bold**, *italic*, ++underline++, ~~strike~~, ==highlight==, [words](address), :icon:,
- * ^[a footnote's words] (notes.ts says how notes are drawn).
+ * Any block may end with attributes, "{#id .kind key=value}". Inline: **bold**, *italic*, ++underline++, ~~strike~~,
+ * ==highlight==, `code`, [words](address), :icon:, ^[a footnote's words]. An address may hold balanced parentheses; a
+ * lone one is written %28 or %29.
  *
- * Read leniently, write canonically: and what is canonical is written back
- * byte for byte (write(parse(x)) === x), which the inline writer keeps by
- * escaping as little as it can and reading its own words back to check.
+ * Reading is lenient; writing is canonical. For canonical text, write(parse(x)) === x byte for byte. The inline
+ * writer keeps that by escaping as little as it can and reading its output back to check.
  */
 import { normalRuns, type Attrs, type Block, type ColType, type Column, type Dir, type Doc, type FenceBlock, type Head, type Run } from './model.ts';
 import { shortcodeEmoji } from './shortcodes.ts';
@@ -35,7 +29,7 @@ import { shortcodeEmoji } from './shortcodes.ts';
 
 const ATTRS = /\s*(?<!\\)\{((?:[#.][\w-]+|[\w-]+=(?:"[^"]*"|[^\s"{}]*))(?:\s+(?:[#.][\w-]+|[\w-]+=(?:"[^"]*"|[^\s"{}]*)))*)\}\s*$/;
 
-/** Words and the attributes at their end, if any. */
+/** Splits a line into its words and the attributes at its end, if any. */
 export function splitAttrs(line: string): [string, Attrs | undefined] {
   const m = ATTRS.exec(line);
   if (!m) return [unescapeTail(line), undefined];
@@ -48,19 +42,20 @@ export function splitAttrs(line: string): [string, Attrs | undefined] {
       (a.kv ??= {})[part.slice(0, eq)] = part.slice(eq + 1).replace(/^"(.*)"$/, '$1');
     }
   }
-  // The one space before "{" is the attributes'; an escaped one before it is the words' ("a\\  {.x}"), and "\\ {.x}" alone is an empty line.
+  // The one space before "{" belongs to the attributes, and an escaped one before it to the words ("a\\  {.x}"). "\\
+  // {.x}" alone is an empty line.
   const words = line.slice(0, m.index);
   const gap = /^\s*/.exec(line.slice(m.index))![0];
   return [unescapeTail(gap.length > 1 && ODD.test(words) ? words + gap[0] : words), a];
 }
 
-/** Words that only look like attributes at their end were written with "\{". */
+/** Undoes the "\{" written where words at a line's end only look like attributes. */
 function unescapeTail(line: string): string {
   const plain = line.replace(/\\\{(?=[^{]*$)/, '{');
   return plain !== line && ATTRS.test(plain) ? plain : line;
 }
 
-/** Attributes as they are written: " {#id .cls key=value}", or nothing. */
+/** Attributes as written: " {#id .cls key=value}", or nothing. */
 function attrsText(a?: Attrs): string {
   if (!a) return '';
   const parts = [
@@ -74,16 +69,16 @@ function attrsText(a?: Attrs): string {
 /* ---------- reading ---------- */
 
 const FENCE = /^(`{3,}|~{3,})\s*([\w-]*)\s*(.*)$/;
-// (A closing run of "#" is dropped, as Markdown's; an escaped "\#" at the end is the words'.)
+// A closing run of "#" is dropped, as in Markdown. An escaped "\#" at the end belongs to the words.
 const HEADING = /^(#{1,6})(?:\s+(.*?))?\s*(?:(?<!\\)#+)?\s*$/d;
 const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])(?:\s+(.*))?$/;
 const RULE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
-/** Whether a line reads as a rule, attributes at its end or not: "***", "--- {.title}". */
+/** Whether a line reads as a rule, with or without attributes at its end: "***", "--- {.title}". */
 const isRule = (line: string) => RULE.test(((m) => (m ? line.slice(0, m.index) : line))(ATTRS.exec(line)));
 const SEP = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 const EDGE = /^~\s+(.+?)\s+(<->|->|<-|--)\s+(.+?)(?::\s+(.*))?$/;
 
-/** The cells of a table row: pipes split them, "\|" is a pipe in a cell. */
+/** The cells of a table row. Pipes split them; "\|" is a pipe in a cell. */
 export function cells(line: string): string[] {
   let s = trimRaw(line);
   if (s.startsWith('|')) s = s.slice(1);
@@ -96,7 +91,7 @@ export function cells(line: string): string[] {
     else cur += s[i];
   }
   out.push(cur);
-  // (A cell's ends are trimmed up to an escaped space, "\\ ", which is a space; "\\|" is a pipe and "\\\\" a backslash.)
+  // In a cell, "\\ " is a space no trimming takes, "\\|" a pipe and "\\\\" a backslash.
   return out.map((c) =>
     trimRaw(c)
       .replace(/\\([|\\]|[^\S\n])/g, '$1')
@@ -104,7 +99,7 @@ export function cells(line: string): string[] {
   );
 }
 
-/** The header, if the text starts with one: "---", lines of "key: value", "---". */
+/** The header, if the text starts with one, and the index of the line after it. */
 function readHead(lines: string[]): [Head, number] {
   if (lines[0]?.trim() !== '---') return [{}, 0];
   const head: Head = {};
@@ -118,13 +113,13 @@ function readHead(lines: string[]): [Head, number] {
   return [{}, 0];
 }
 
-/** What a line may not open with and still be words: the guard `write` puts a backslash before. */
+/** The line starts that would read as another block. `write` puts a backslash before them. */
 const GUARDED = /^(#{1,6}(\s|$)|[-*+](\s|$)|\d{1,9}[.)](\s|$)|>|~\s|```|~~~|\||\{)/;
-/** Undo the guard that kept a line from being read as a block of another kind (and only that: "\`" is an escaped backtick). */
-// (Words that are only "{...}" keep their backslash for splitAttrs: it is the one that says they are not attributes.)
+/** Removes that backslash, and no other: "\`" is an escaped backtick. */
+// Words that are only "{...}" keep their backslash here, so splitAttrs does not read them as attributes.
 const unblock = (s: string) => (s[0] === '\\' && !/\s/.test(s[1] ?? '') && (GUARDED.test(s.slice(1)) || isRule(s.slice(1))) && !(s[1] === '{' && ATTRS.test(s.slice(1))) ? s.slice(1) : s);
 
-/** A block as the line reader sees it: its words still inline Markdown. */
+/** A block before its words are parsed: `text` is still inline Markdown. */
 type Raw =
   | { k: 'h'; level: 1 | 2 | 3 | 4 | 5 | 6; text: string; a?: Attrs }
   | { k: 'p'; text: string; a?: Attrs }
@@ -132,10 +127,10 @@ type Raw =
   | { k: 'quote'; text: string; a?: Attrs }
   | Exclude<Block, { runs: Run[] }>;
 
-/** Inline Markdown, line by line, as runs: marks do not cross a line, and a line break is a '\n' among the words. */
+/** A block's inline Markdown as runs, line by line. Marks do not cross a line, and a line break is a '\n' in a run. */
 export function parseLines(s: string, blank = true): Run[] {
-  // A line of one backslash is an empty line of its block, the last one too. (Any other line with no words in it,
-  // "<u>" alone, is dropped from a paragraph or an item, and from a quote's end, as no writing makes one.)
+  // A line of one backslash is an empty line of its block. Any other line with no words, such as "<u>" alone, is
+  // dropped from a paragraph, an item or a quote's end, since the writer makes none.
   const lines = s
     .replace(NUL, '')
     .split('\n')
@@ -146,20 +141,20 @@ export function parseLines(s: string, blank = true): Run[] {
   return normalRuns(kept.flatMap((l, i) => (i ? [{ t: '\n' }, ...(l ?? [])] : (l ?? []))));
 }
 
-/** An odd run of backslashes at a string's end: the escape of what follows it. */
+/** An odd run of backslashes at a string's end, which escapes what follows. */
 const ODD = /(?:^|[^\\])(?:\\\\)*\\$/;
-/** The spaces at a line's end taken off up to an escaped one ("a\\ " keeps its space), never past it. */
+/** Trims a line's end, stopping at an escaped space ("a\\ " keeps its space). */
 function trimEnd(s: string): string {
   const e = s.trimEnd();
   return e.length < s.length && ODD.test(e) ? s.slice(0, e.length + 1) : e;
 }
-/** A line's ends trimmed: at its start up to a backslash, at its end up to an escaped space. */
+/** Trims both ends of a line, stopping at an escaped space. */
 const trimRaw = (s: string): string => trimEnd(s).trimStart();
 
-/** One line of a block's words as runs: its ends trimmed up to an escaped space (and, `start` false, in a quote, only its end). */
+/** One line of a block's words as runs, its ends trimmed. With `start` false (a quote) only its end is trimmed. */
 function readLine(line: string, start: boolean): Run[] {
-  // (An escaped space is read as a NUL, which no trimming takes, and put back after; then, a space again, it is
-  // unmarked as any space at a run's end is.)
+  // An escaped space is read as a NUL so that trimming leaves it, then put back. As a space at a run's end, it is
+  // then unmarked.
   const kept: string[] = [];
   const runs = trimLine(parseInline(line, kept), start);
   if (!kept.length) return unlinkEnds(runs, start);
@@ -167,8 +162,8 @@ function readLine(line: string, start: boolean): Run[] {
 }
 
 /**
- * A link's spaces at a line's end (and, `start`, at its start) read as the writer writes them: outside the link,
- * "[a\\ ](url)" as "[a](url)\\ ", and a link of spaces alone as its spaces (writeLine). The space is kept; the link on it is let go.
+ * Moves a link's spaces at a line's end (and at its start, with `start`) outside the link, as writeLine writes them:
+ * "[a\\ ](url)" is read as "[a](url)\\ ".
  */
 function unlinkEnds(runs: Run[], start: boolean): Run[] {
   const linked = (r: Run | undefined): r is Run => !!r && !r.ic && r.fn === undefined && !!r.href;
@@ -182,7 +177,7 @@ function unlinkEnds(runs: Run[], start: boolean): Run[] {
   return out;
 }
 
-/** A line's runs without the spaces at its end (and, but in a quote, at its start), which no writing of it keeps: "`- `" is "-". */
+/** Drops the unescaped spaces at a line's end (and at its start, with `start`): "`- `" is "-". */
 function trimLine(runs: Run[], start: boolean): Run[] {
   const words = (r: Run | undefined) => r && !r.ic && r.fn === undefined;
   const out = [...runs];
@@ -198,13 +193,12 @@ const NOTE_DEF = /^\[\^([^\]\s]+)\]:\s*([\s\S]*)$/;
 const NOTE_REF = /\[\^([^\]\s]+)\]/g;
 
 /**
- * Markdown's reference footnotes folded into the inline form: a paragraph
- * "[^id]: the note" is taken out, and each "[^id]" in the words becomes
- * "^[the note]". A reference with no note stays as it was written.
+ * Folds Markdown's reference footnotes into the inline form: the "[^id]: the note" paragraph goes, and each "[^id]"
+ * in the words becomes "^[the note]". A reference with no note stays as written.
  */
 function foldNotes(blocks: Raw[]): Raw[] {
   const defs = new Map<string, string>();
-  // A paragraph that opens with a definition is definitions: each "[^id]:" line one, the lines under it carrying it on.
+  // In a paragraph that opens with a definition, each "[^id]:" line starts one and the lines under it continue it.
   const isDefs = (b: Raw): b is Extract<Raw, { k: 'p' }> => b.k === 'p' && NOTE_DEF.test(b.text);
   for (const b of blocks.filter(isDefs)) {
     let id = '';
@@ -228,19 +222,19 @@ const finish = (b: Raw): Block => {
 /** NUL (U+0000) never enters a document: no editor writes one, and the reader drops any it is given. */
 const NUL = /\u0000/g;
 
-/** A text as a document: its header and its blocks, read leniently. */
+/** The reader drops any NUL (U+0000), so readLine may use one as a placeholder. */
 export function parse(text: string): Doc {
   const lines = text.replace(NUL, '').replace(/\r\n?/g, '\n').replace(/^﻿/, '').split('\n');
   const [head, start] = readHead(lines);
   const blocks: Raw[] = [];
-  // List nesting: the indents of the items we are inside, so two, three or four spaces all nest.
+  // The indents of the items we are inside, so two, three or four spaces all nest.
   let indents: number[] = [];
   let para: string[] = [];
   let paraKind: 'p' | 'quote' = 'p';
   const flush = () => {
     if (para.length) {
       const [text, a] = splitAttrs(para.join('\n'));
-      // An empty paragraph is written "<br>" (a blank line alone would not survive the read).
+      // An empty paragraph is written "<br>", since a blank line would not be read back.
       blocks.push({ k: paraKind, text: paraKind === 'p' && text.trim() === '<br>' ? '' : text, ...(a ? { a } : {}) });
     }
     para = [];
@@ -254,7 +248,7 @@ export function parse(text: string): Doc {
     }
     const fence = FENCE.exec(t);
     if (fence && (fence[1][0] === '~' ? !fence[3] : !fence[3].includes('`'))) {
-      // (A fence between list items leaves the list's nesting as it was.)
+      // A fence between list items leaves the list's nesting as it was.
       flush();
       const close = new RegExp(`^\\s*${fence[1][0] === '`' ? '`' : '~'}{${fence[1].length},}\\s*$`);
       const body: string[] = [];
@@ -265,7 +259,7 @@ export function parse(text: string): Doc {
       i = j;
       continue;
     }
-    // (A rule may end with attributes, as any block may: "--- {.title}".)
+    // A rule may end with attributes: "--- {.title}".
     if (isRule(line)) {
       flush();
       indents = [];
@@ -277,13 +271,14 @@ export function parse(text: string): Doc {
     if (h) {
       flush();
       indents = [];
-      // (Words ending in an escaped space keep it from the closing spaces: "# a\\ ".)
+      // Words ending in an escaped space keep it: "# a\\ ".
       const end = h.indices![2]?.[1] ?? 0;
       const [text, a] = splitAttrs(h[2] && ODD.test(h[2]) && /\s/.test(t[end] ?? '') ? h[2] + t[end] : (h[2] ?? ''));
       blocks.push({ k: 'h', level: h[1].length as 1 | 2 | 3 | 4 | 5 | 6, text, ...(a ? { a } : {}) });
       continue;
     }
-    // (A line under it that is an item, "-" or "- |", is no separator; an indented line under an item carries the item on.)
+    // A line below that is an item ("-" or "- |") is not a separator, and an indented line under an item continues
+    // the item.
     const carries = blocks[blocks.length - 1]?.k === 'li' && /^\s/.test(line) && !!lines[i - 1]?.trim();
     if (t.includes('|') && !para.length && !carries && i + 1 < lines.length && SEP.test(lines[i + 1]) && lines[i + 1].includes('-') && !/^\s*[-*+](\s|$)/.test(lines[i + 1])) {
       flush();
@@ -292,14 +287,14 @@ export function parse(text: string): Doc {
       const rows: string[][] = [];
       let j = i + 2;
       while (j < lines.length && lines[j].trim() && lines[j].includes('|')) rows.push(cells(lines[j++]));
-      // A table's attributes ride on the line after it, alone.
+      // A table's attributes are alone on the line after it.
       let a: Attrs | undefined;
       if (j < lines.length && /^\s*\{.*\}\s*$/.test(lines[j])) [, a] = splitAttrs(' ' + lines[j++].trim());
       blocks.push({ k: 'table', cols, rows: rows.map((r) => cols.map((_, c) => r[c] ?? '')), ...(a ? { a } : {}) });
       i = j - 1;
       continue;
     }
-    // (An edge's attributes end its line, after its label or, with none, after the thing it goes to.)
+    // An edge's attributes end its line.
     const [edgeLine, edgeA] = t.startsWith('~') ? splitAttrs(t) : [t, undefined];
     const edge = EDGE.exec(edgeLine);
     if (edge) {
@@ -327,14 +322,14 @@ export function parse(text: string): Doc {
     if (quote) {
       if (paraKind !== 'quote') flush();
       paraKind = 'quote';
-      // (Spaces at a line's end are no one's words, in a quote as in a paragraph, but for an escaped one.)
+      // Unescaped spaces at a line's end are dropped.
       para.push(trimEnd(quote[1]));
       continue;
     }
-    // A line under a list item, indented, carries on that item.
+    // An indented line under a list item continues it.
     const last = blocks[blocks.length - 1];
     if (!para.length && last?.k === 'li' && /^\s/.test(line) && lines[i - 1]?.trim()) {
-      // (Attributes are written at an item's end, after its last line, as a paragraph's are.)
+      // An item's attributes come after its last line.
       const [more, a] = splitAttrs(unblock(t));
       last.text += '\n' + more;
       if (a) last.a = a;
@@ -349,7 +344,7 @@ export function parse(text: string): Doc {
   return { head, blocks: foldNotes(blocks).map(finish) };
 }
 
-/** Some keys taken out of a text's header: [those keys, the text without them]. The rest of the header stays. */
+/** Takes some keys out of a text's header. Returns those keys and the text without them. */
 export function takeHead(text: string, keys: string[]): [Head, string] {
   text = text.replace(NUL, '');
   const lines = text.split('\n');
@@ -361,7 +356,7 @@ export function takeHead(text: string, keys: string[]): [Head, string] {
   return [took, writeHead(rest) + lines.slice(start).join('\n')];
 }
 
-/** A text with keys put in its header (an empty value takes the key out). */
+/** A text with keys set in its header. An empty value removes the key. */
 export function withHead(text: string, keys: Head): string {
   const lines = text.split('\n');
   const [head, start] = readHead(lines);
@@ -372,38 +367,38 @@ export function withHead(text: string, keys: Head): string {
 
 /* ---------- writing ---------- */
 
-/** A line as it must be written so it reads back as the same words, not as a block of another kind. */
+/** A line with a backslash in front where it would otherwise read as another kind of block. */
 function guard(line: string): string {
-  // A lone "|" is a deck's column break, and reads back as itself.
+  // A lone "|" is a deck's column break.
   if (line === '|') return line;
   if (GUARDED.test(line) || isRule(line)) return '\\' + line;
   return line;
 }
-/** A block's first two lines that would read as a table's head and separator ("a | b", "--- | ---"): the second is written "\---", which reads as the same words. */
+/** Where a block's first two lines would read as a table's head and separator ("a | b", "--- | ---"), escapes the second: "\---". */
 const unTable = (lines: string[]): string[] =>
   lines.length > 1 && lines[0].includes('|') && SEP.test(lines[1]) && lines[1].includes('-') && /^\s*[-:|]/.test(lines[1]) ? [lines[0], '\\' + lines[1].trimStart(), ...lines.slice(2)] : lines;
 const guardEnd = (s: string) => (ATTRS.test(s) ? s.replace(/\{(?=[^{]*$)/, '\\{') : s);
 
-/** The header as its lines, or nothing when it holds nothing. */
+/** The header's lines, or '' when it is empty. */
 function writeHead(head: Head): string {
   const keys = Object.keys(head).filter((k) => head[k] !== undefined && head[k] !== '');
   if (!keys.length) return '';
   return ['---', ...keys.map((k) => `${k}: ${String(head[k]).replace(/\n/g, ' ')}`), '---', ''].join('\n');
 }
 
-/** A cell as written: "\\|" a pipe, "\\\\" a backslash, "<br>" a line break, a space at either end "\\ ". */
+/** A cell as written: "\\|" for a pipe, "\\\\" for a backslash, "<br>" for a line break, "\\ " for a space at either end. */
 const cell = (s: string) => ((c) => edges(c, /\s$/.test(c), /^\s/.test(c)))(s.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, '<br>'));
 
-/** Words written with the space at their end (`tail`) and the one at their start (`head`) escaped, so no trimming takes them. */
+/** Escapes the space at the words' end (`tail`) and at their start (`head`), so trimming leaves them. */
 const edges = (s: string, tail: boolean, head: boolean): string => {
   const o = tail ? s.slice(0, -1) + '\\' + s.slice(-1) : s;
   return head && !(tail && s.length === 1) ? '\\' + o : o;
 };
 
 /**
- * Runs as lines of inline Markdown: a '\n' among the words is a line break, and each line is written on its own,
- * a space at its ends escaped ("\\ ") and an empty one "\\", so every space and break typed is read back.
- * A quote's lines keep their starts as they are, and an empty line between two is ">" alone.
+ * Runs as lines of inline Markdown, one for each '\n'. A space at a line's ends is written "\\ " and an empty line
+ * "\\", so every space and break is read back. A quote's lines keep their starts, and an empty line inside one is
+ * ">".
  */
 function writeLines(runs: Run[], quote = false): string {
   const lines: Run[][] = [[]];
@@ -421,12 +416,12 @@ function writeLines(runs: Run[], quote = false): string {
   return lines.map((l, i) => (l.length ? writeLine(l, !quote) : quote && i < lines.length - 1 ? '' : '\\')).join('\n');
 }
 
-/** One block as text; `n` numbers an ordered item. */
+/** One block as text. `n` is an ordered item's number. */
 export function writeBlock(b: Block, n = 1): string {
   const at = attrsText(b.a);
   switch (b.k) {
     case 'h':
-      // Words that end in "#" escape it, or it would be read as the heading's closing hashes.
+      // A "#" at the end is escaped, or it would read as the heading's closing hashes.
       return trimEnd(`${'#'.repeat(b.level)} ${guardEnd(writeLines(b.runs).replace(/#+$/, (m) => m.replace(/#/g, '\\#')))}${at}`);
     case 'p':
       return (b.runs.length ? guardEnd(unTable(writeLines(b.runs).split('\n').map(guard)).join('\n')) : '<br>') + at;
@@ -448,10 +443,10 @@ export function writeBlock(b: Block, n = 1): string {
     case 'hr':
       return `---${at}`;
     case 'table': {
-      // A table of one column, or one whose first words would read as something else ("# of units"), keeps its edges;
-      // so does a row starting with an empty cell, or the pipe would be taken for the table's edge.
+      // A table keeps its outer pipes when it has one column, when its first heading would read as another block ("#
+      // of units"), or, for one row, when the first cell is empty.
       const head = b.cols.map((c) => columnText(c.name, c.type, c.currency));
-      // A last heading with no name keeps them too: "Name |" would read as one column and an edge.
+      // Also when the last heading is empty: "Name |" would read as one column with an outer pipe.
       const edged = head.length < 2 || guard(cell(head[0])) !== cell(head[0]) || !head[head.length - 1];
       const row = (r: string[]) => trimEnd(edged ? `| ${r.map(cell).join(' | ')} |` : (r[0] ? '' : '|') + r.map(cell).join(' | '));
       return [row(head), row(head.map(() => '---')), ...b.rows.map(row), ...(at ? [at.trim()] : [])].join('\n');
@@ -466,10 +461,10 @@ export function writeBlock(b: Block, n = 1): string {
   }
 }
 
-/** An address as a link writes it: a pair of brackets kept (the reader takes one), a space or a lone bracket escaped so as not to end it early. */
+/** An address as a link writes it: balanced parentheses kept, a space or a lone parenthesis percent-encoded. */
 const addressText = (url: string): string => url.replace(/^((?:[^()\s]|\([^()\s]*\))*)$|[\s()]/g, (c, whole?: string) => whole ?? '%' + c.charCodeAt(0).toString(16).toUpperCase());
 
-/** A document as text. Blocks that would run together are kept apart by a blank line; list items and edges sit line by line. */
+/** A document as text, with a blank line between blocks. List items and edges sit on consecutive lines. */
 export function write(doc: Doc): string {
   const out: string[] = [];
   const counts: number[] = [];
@@ -478,7 +473,7 @@ export function write(doc: Doc): string {
     let n = 1;
     if (b.k === 'li') {
       counts.length = b.depth + 1;
-      // An ordered item counts on from the ordered item before it at its depth, across the deeper ones between.
+      // An ordered item counts on from the one before it at its depth, across deeper items.
       n = counts[b.depth] = b.ord && prev?.k === 'li' && (prev.depth > b.depth || prev.ord) && counts[b.depth] ? counts[b.depth] + 1 : 1;
       if (!b.ord) counts[b.depth] = 0;
     } else counts.length = 0;
@@ -505,15 +500,15 @@ const MARKS: [string, 'b' | 'i' | 'u' | 's' | 'h'][] = [
 const LINK = /^\[((?:\\.|[^\]\\\n])+)\]\(\s*<?((?:https?:\/\/|mailto:|tel:|#)(?:[^()\s>]|\([^()\s>]*\))*)>?\s*\)/;
 const ICON = /^:([a-z][a-z0-9-]*):/;
 const SHORTCODE = /^:([a-z0-9][a-z0-9_]*):/;
-/** A web or mail address, as far as it can go without taking in a mark that follows it (read at a line's start, after a space, a "(" or a link's "["). */
+/** A web or mail address, up to a mark that follows it. Read at a line's start, after a space, a "(" or a link's "[". */
 const URL = '(?:https?:\\/\\/|mailto:)(?:(?!\\*\\*|~~|==|\\+\\+|__|:[a-z][a-z0-9-]*:)[^\\s<`\\\\[\\]*])+';
 
-/** The one way a string of inline Markdown becomes runs (parseInline by its short name, for a model built by hand). */
+/** A short name for parseInline, for building a model by hand. */
 export const text = (s: string): Run[] => parseInline(s);
 
 /**
- * One line of inline Markdown as runs of words with their marks. Lenient: what does not close is plain words.
- * `kept`, given by a line's reader, takes each escaped space, read as a NUL until the line's ends are trimmed.
+ * One line of inline Markdown as runs. A mark that does not close is plain words. When `kept` is given, each escaped
+ * space is pushed to it and read as a NUL (see readLine).
  */
 export function parseInline(s: string, kept?: string[]): Run[] {
   const runs: Run[] = [];
@@ -522,9 +517,9 @@ export function parseInline(s: string, kept?: string[]): Run[] {
   let buf = '';
   const push = (t: string, extra: Partial<Run> = {}) => {
     const r: Run = { t };
-    // (An icon or a note's mark carries no marks of its own: the writer could not say them.)
+    // An icon or a footnote's mark has no marks, since the writer cannot write them.
     if (extra.ic === undefined && extra.fn === undefined) for (const f of ['b', 'i', 'u', 's', 'h'] as const) if (on[f]) r[f] = true;
-    // (A footnote's mark is never part of a link's words: the grammar cannot write one there.)
+    // A footnote's mark is not part of a link, since the writer cannot write one there.
     if (href && extra.fn === undefined) r.href = href;
     Object.assign(r, extra);
     const last = runs[runs.length - 1];
@@ -535,12 +530,12 @@ export function parseInline(s: string, kept?: string[]): Run[] {
     if (buf) push(buf);
     buf = '';
   };
-  /** Whether a mark opening here has a closing partner later, as Markdown wants: no space inside either end. */
+  /** Whether a mark opened here closes later. As in Markdown, no space may sit just inside either end. */
   const closes = (from: number, mark: string) => {
     for (let j = s.indexOf(mark, from); j > from; j = s.indexOf(mark, j + 1)) if (s[j - 1] !== ' ' && !escaped(j)) return true;
     return false;
   };
-  /** Whether the character at j follows an odd run of backslashes, and so is escaped. */
+  /** Whether the character at j follows an odd run of backslashes. */
   const escaped = (j: number) => {
     let n = 0;
     while (j - n - 1 >= 0 && s[j - n - 1] === '\\') n++;
@@ -558,13 +553,12 @@ export function parseInline(s: string, kept?: string[]): Run[] {
     }
     const c = s[i];
     if (c === '\\' && i + 1 < s.length && /[\\`*_{}[\]()#+\-.!|~=:<>^]|[^\S\n]/.test(s[i + 1])) {
-      // (An escaped space, "\\ ", is a space; a line's reader is given it as a NUL and `kept` the space, so no trimming takes it.)
+      // An escaped space: see `kept`.
       buf += kept && /\s/.test(s[i + 1]) ? (kept.push(s[i + 1]), '\0') : s[i + 1];
       i += 2;
       continue;
     }
-    // Code: the words between two backticks, verbatim (no mark is read inside, no escape but the span's end); a
-    // backtick that nothing closes (inside a link's words, before they end) stays a backtick.
+    // Code: the words between two backticks, verbatim. A backtick that nothing closes stays a backtick.
     if (c === '`') {
       const end = s.indexOf('`', i + 1);
       if (end > i + 1 && (linkEnd < 0 || end < linkEnd)) {
@@ -574,7 +568,7 @@ export function parseInline(s: string, kept?: string[]): Run[] {
         continue;
       }
     }
-    // A footnote, inline: its words between "^[" and the "]" that matches it (brackets inside balance, "\]" is a bracket).
+    // A footnote: the words from "^[" to the matching "]". Brackets inside balance, and "\]" is a bracket.
     if (c === '^' && s[i + 1] === '[') {
       const end = noteEnd(s, i + 2);
       if (end >= 0) {
@@ -589,14 +583,14 @@ export function parseInline(s: string, kept?: string[]): Run[] {
       if (m) {
         flush();
         href = m[2];
-        // The words are read in place, marks and all; the address is skipped at their end.
+        // The words are parsed in place; the address is skipped when they end.
         linkEnd = i + 1 + m[1].length;
         linkClose = i + m[0].length;
         i++;
         continue;
       }
     }
-    // A web address is taken whole: the marks inside it (an "=" in its query, an "_" in its path) are its own.
+    // An address is taken whole, so an "=" in its query or an "_" in its path is not a mark.
     if ((c === 'h' || c === 'm') && (i === 0 || /[\s([]/.test(s[i - 1]))) {
       const m = new RegExp('^' + URL).exec(s.slice(i));
       if (m) {
@@ -607,9 +601,9 @@ export function parseInline(s: string, kept?: string[]): Run[] {
       }
     }
     if (c === ':') {
-      // An emoji's shortcode (`:raising_hand:`, src/doc/shortcodes.ts) is the emoji, words like any other: at a line's
-      // start, after a space, a bracket, a quote or a mark, never inside a word, a time or an address ("a:tada:",
-      // "10:100:", "/:tada:/"). No shortcode is an icon's name, so an icon is still read below.
+      // An emoji's shortcode (src/doc/shortcodes.ts) becomes the emoji, at a line's start or after a space, a
+      // bracket, a quote or a mark. It is not read inside a word, a time or an address ("a:tada:", "10:100:",
+      // "/:tada:/").
       const code = i && !/[\s(["'*_~=+]/.test(s[i - 1]) ? null : SHORTCODE.exec(s.slice(i));
       const emoji = code && shortcodeEmoji(code[1]);
       if (emoji) {
@@ -664,7 +658,7 @@ export function parseInline(s: string, kept?: string[]): Run[] {
   return normalRuns(runs.flatMap(unspaced));
 }
 
-/** A run's marks kept off the spaces at its ends, as the writer keeps them ("** a**" opened its bold before a space); a link keeps its spaces. */
+/** Takes a run's marks off the spaces at its ends, as the writer does. A link keeps its spaces. */
 function unspaced(r: Run): Run[] {
   if (r.ic || r.fn !== undefined || !(r.b || r.i || r.u || r.s || r.h || r.c)) return [r];
   const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(r.t)!;
@@ -673,7 +667,7 @@ function unspaced(r: Run): Run[] {
   return [{ ...plain, t: m[1] }, ...(m[2] ? [{ ...r, t: m[2] }] : []), { ...plain, t: m[3] }];
 }
 
-/** Where the "]" that closes a note opened at `from` is, or -1: brackets inside balance, and an escaped one is a bracket. */
+/** The index of the "]" that closes a note opened at `from`, or -1. Brackets inside balance; escaped ones are skipped. */
 function noteEnd(s: string, from: number): number {
   let depth = 0;
   for (let j = from; j < s.length; j++) {
@@ -685,7 +679,7 @@ function noteEnd(s: string, from: number): number {
   return -1;
 }
 
-/** A note's words as they sit between "^[" and "]": a bracket that would end the note early, or open one that never closes, is escaped; so is a backslash that would swallow the "]". */
+/** A note's words escaped to sit between "^[" and "]": unbalanced brackets, and a last backslash that would escape the "]". */
 export function balanceNote(fn: string): string {
   const out = [...fn];
   const open: number[] = [];
@@ -698,7 +692,7 @@ export function balanceNote(fn: string): string {
   return out.join('');
 }
 
-/** Plain words as Markdown, every mark escaped: what is written when the words cannot be left as they are. */
+/** Plain words with every character that would read as a mark escaped. */
 export function escapeInline(t: string): string {
   // A web address is read whole, so nothing inside it is escaped.
   return t
@@ -709,9 +703,8 @@ export function escapeInline(t: string): string {
 }
 
 function escapePlain(t: string): string {
-  // Words written beside other runs meet what those runs write: a "[" that no "]" closes before a link's "[...](...)",
-  // a "^" at their end before a "[", an "=" at their end beside a highlight's "==". So those are escaped too, as are
-  // an "=", "+" or "~" doubled or at either end of the words.
+  // Words are written beside other runs, so some characters are escaped for what may follow: an unclosed "[" before a
+  // link, a "^" at the end before a "[", and an "=", "+" or "~" doubled or at either end of the words.
   let out = '';
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
@@ -725,7 +718,7 @@ function escapePlain(t: string): string {
     .replace(/<(?=\/?u>)/g, '\\<');
 }
 
-/** The least escaping: only a backslash, which would otherwise swallow what follows it. */
+/** The least escaping: only backslashes. */
 const escapeLeast = (t: string) => t.replace(/\\/g, '\\\\');
 
 const FLAGS = [
@@ -737,15 +730,11 @@ const FLAGS = [
 ] as const;
 
 /**
- * Runs as one line of inline Markdown. Marks open and close where they
- * change; spaces stay outside them, as Markdown needs. The words are
- * written with as little escaping as reads back right: first with a
- * backslash escaped and nothing else, and, when that would read as other
- * runs, with every mark escaped. So "5 * 3" and "snake_case" come back as
- * they were written, and canonical text is byte-stable.
+ * Runs as one line of inline Markdown, with spaces outside the marks. The words are first written with only
+ * backslashes escaped, and with every mark escaped only if that reads back differently. So "5 * 3" and "snake_case"
+ * stay as written and canonical text is byte-stable.
  */
 export function writeInline(given: Run[]): string {
-  // (What the reader would give back is what is written: an icon unmarked, no mark on a space at a run's end.)
   return inline(
     sayable(given),
     (s) => s,
@@ -754,9 +743,8 @@ export function writeInline(given: Run[]): string {
 }
 
 /**
- * One line of a block's words, as `writeInline` writes them, with the space at the line's end, and (`start`, but
- * in a quote) the one at its start, escaped: "\\ ", which the reader trims up to and never past. A link's spaces
- * at the line's ends come out of it first (a mark on a space alone may be let go; the space may not).
+ * One line of a block's words, written as writeInline does, with the space at its end, and at its start with `start`,
+ * escaped. A link's spaces at the line's ends move outside it first.
  */
 function writeLine(given: Run[], start: boolean): string {
   const runs = unlinkEnds(sayable(given), start);
@@ -771,16 +759,13 @@ function writeLine(given: Run[], start: boolean): string {
   );
 }
 
-/**
- * Runs written with as little escaping as reads back right, the line's ends as `ends` writes them, checked by
- * reading them back with `read`.
- */
+/** Writes runs with the least escaping that reads back the same. `ends` escapes the line's ends and `read` reads the result back. */
 function inline(runs: Run[], ends: (s: string) => string, read: (s: string) => Run[]): string {
   const full = ends(marked(runs, escapeInline));
   const least = ends(marked(runs, escapeLeast));
   const back = read(full);
-  // Words meet what the runs beside them write (":x" before an icon's ":star:" reads as the icon ":x:"); where even
-  // the full escaping reads otherwise, every mark is escaped.
+  // Neighboring runs can combine: ":x" before an icon's ":star:" reads as the icon ":x:". Where full escaping still
+  // reads back differently, every escapable character is escaped.
   if (!same(back, runs)) {
     const all = ends(marked(runs, escapeAll));
     if (same(read(all), runs)) return all;
@@ -792,9 +777,8 @@ function inline(runs: Run[], ends: (s: string) => string, read: (s: string) => R
 const same = (a: Run[], b: Run[]) => a.length === b.length && a.every((r, i) => (['t', 'b', 'i', 'u', 's', 'h', 'c', 'href', 'ic', 'fn'] as const).every((k) => r[k] === b[i][k]));
 
 /**
- * Runs as reading their writing gives them at best: an icon unmarked, a note's words balanced, no mark on a space at
- * a run's end, and out of code what a backtick span cannot hold (a backtick, a line's end; in a link's words a "]" or
- * a backslash), written beside it as plain words.
+ * Runs as they read back from their writing: icons unmarked, notes balanced, no mark on a space at a run's end, and
+ * out of code the characters a backtick span cannot hold (see uncoded).
  */
 const sayable = (runs: Run[]): Run[] =>
   normalRuns(
@@ -804,13 +788,10 @@ const sayable = (runs: Run[]): Run[] =>
   );
 
 /**
- * A block's runs as reading their writing gives them back: what the writer lets go of taken off first, a line at a
- * time, so `parse(write(d))` is `d` for a document whose blocks are so. A mark never holds a space at its ends: it
- * ends before the spaces after it and begins after the ones before it (`**a** b`, as Markdown has it: `**a **` is
- * no bold), and a line break carries none; a link's spaces at a line's ends go outside it (in a quote, `quote`, only
- * at its end); an icon carries no mark, a note's words are balanced, and out of code goes what a backtick span cannot
- * hold. The editor keeps its words so as it edits (kit/text/textops.ts `settle`), so what it holds is what the text
- * says. Runs already so are given back as they are, the same array.
+ * A block's runs as `parse(write(...))` gives them back; the rules are in docs/kernel.md §2, point 5. `quote` keeps
+ * the spaces at a line's start inside a link. The editor passes every block it changes through this
+ * (kit/text/textops.ts `settle`), so it holds what the text says. Runs already in that form are returned as the same
+ * array.
  */
 export function sayableRuns(runs: Run[], quote = false): Run[] {
   const lines: Run[][] = [[]];
@@ -828,7 +809,7 @@ export function sayableRuns(runs: Run[], quote = false): Run[] {
   return same(out, runs) ? runs : out;
 }
 
-/** A code run split where its words hold what a backtick span cannot: those characters are plain words. */
+/** Splits a code run at the characters a backtick span cannot hold (a backtick, a line break; in a link, "]" and "\"), which become plain words. */
 function uncoded(r: Run): Run[] {
   const parts = r.t.split(r.href ? /([`\n\]\\])/ : /([`\n])/);
   if (parts.length === 1) return [r];
@@ -837,7 +818,7 @@ function uncoded(r: Run): Run[] {
   return parts.map((t, n) => (n % 2 ? { ...plain, t } : { ...r, t }));
 }
 
-/** Every character a backslash can escape, escaped: the last resort. */
+/** Every character a backslash can escape, escaped. The last resort. */
 const escapeAll = (t: string) => t.replace(/[\\`*_{}[\]()#+\-.!|~=:<>^]/g, '\\$&');
 
 function marked(runs: Run[], esc: (t: string) => string): string {
@@ -847,7 +828,7 @@ function marked(runs: Run[], esc: (t: string) => string): string {
     const href = linkOf(runs[i]);
     let j = i + 1;
     while (j < runs.length && linkOf(runs[j]) === href) j++;
-    // Inside a link's words a "]" would end them early.
+    // An unescaped "]" would end the link's words early.
     const part = href ? markedPlain(runs.slice(i, j), esc).replace(/(?<!\\)\]/g, '\\]') : markedPlain(runs.slice(i, j), esc);
     out += href ? `[${part}](${addressText(href)})` : part;
     i = j;
@@ -858,7 +839,8 @@ function marked(runs: Run[], esc: (t: string) => string): string {
 function markedPlain(runs: Run[], esc: (t: string) => string): string {
   let out = '';
   const open: string[] = [];
-  // Marks that end close innermost first; marks that carry on stay open (a mark is read as a switch, so they need not nest).
+  // Ended marks close innermost first; the rest stay open. The reader treats a mark as a switch, so marks need not
+  // nest.
   const close = (keep: Set<string>) => {
     for (let k = open.length - 1; k >= 0; k--)
       if (!keep.has(open[k])) {
@@ -880,7 +862,7 @@ function markedPlain(runs: Run[], esc: (t: string) => string): string {
     const want = new Set<string>(FLAGS.filter(([f]) => r[f]).map(([f]) => f));
     const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(r.t)!;
     if (!m[2]) {
-      // Spaces carry no marks of their own, but what they lack ends here.
+      // Spaces carry no marks, but marks they lack end here.
       close(want);
       out += r.t;
       continue;
@@ -901,25 +883,24 @@ function markedPlain(runs: Run[], esc: (t: string) => string): string {
 /* ---------- documents inside documents ---------- */
 
 /**
- * Another document held in this one is a fenced block named for its app;
- * in memory it is a "ref", the app's name, a new line, and its text. These
- * turn one into the other.
+ * A document inside this one is written as a fence named for its app. In memory it is a "ref": the app's name, a
+ * newline and the text. refFence and fenceRef convert between them.
  */
 export function refFence(ref: string): FenceBlock {
   const nl = ref.indexOf('\n');
   return { k: 'fence', lang: nl < 0 ? ref : ref.slice(0, nl), body: nl < 0 ? '' : ref.slice(nl + 1) };
 }
-/** A fence as a ref: its app, a new line, its text. */
+/** A fence as a ref. */
 export const fenceRef = (b: { lang: string; body: string }): string => `${b.lang}\n${b.body}`;
 
 /* ---------- typed columns ---------- */
 
-/** Every type a column heading may name. */
+/** The types a column heading may name. */
 const COL_TYPES: ColType[] = ['text', 'number', 'money', 'percent', 'date', 'time', 'check', 'url', 'rich', 'long', 'icon', 'name', 'option'];
 
 /**
- * A currency as a column head names it, written canonically: an ISO 4217 code ("gbp" is GBP), or a symbol of one
- * to three characters that are not all letters ("£", "R$"); null for anything else.
+ * A currency in canonical form: an ISO 4217 code in capitals, or a symbol of one to three characters that are not all
+ * letters ("£", "R$"). Null for anything else.
  */
 export function currencyOf(s: string): string | null {
   const c = s.trim();
@@ -928,8 +909,9 @@ export function currencyOf(s: string): string | null {
   return n >= 1 && n <= 3 && !/[\s\d()|:=]/.test(c) && !/^\p{L}+$/u.test(c) ? c : null;
 }
 /**
- * A column heading, "Price:money", as its name and type ("Price: money" reads too; "Time: 10am" is a name). A money
- * column may name its currency, "Price:money(£)" or "Price:money(GBP)"; another type with parentheses is a name.
+ * A column heading "Price:money" as its name and type. "Price: money" is read too, and "Time: 10am" is a name. A
+ * money column may name its currency, "Price:money(£)" or "Price:money(GBP)"; for other types parentheses make it a
+ * name.
  */
 export function column(h: string): Column {
   const m = /^(.*?):\s*(\w+)\s*(?:\(([^()]*)\))?$/.exec(h.trim());
@@ -938,10 +920,10 @@ export function column(h: string): Column {
   const currency = m[2] === 'money' ? currencyOf(m[3]) : null;
   return currency ? { name: m[1].trim(), type: 'money', currency } : { name: h.trim(), type: 'text' };
 }
-/** Where in a table each column asked for is, found by its name (in any case, its type left off); -1 for one it has not got. */
+/** The index of each wanted column, matched on its name in lower case, or -1. */
 export function columnsOf(table: { cols: Column[] }, ...want: RegExp[]): number[] {
   const names = table.cols.map((c) => c.name.toLowerCase());
   return want.map((re) => names.findIndex((n) => re.test(n)));
 }
-/** A column heading as it is written: the name, and ":type" when it is not text, a money column's currency after it. */
+/** A column heading as written: the name, ":type" unless it is text, and a money column's currency. */
 export const columnText = (name: string, type: ColType = 'text', currency?: string): string => (type === 'text' ? name : `${name}:${type}${type === 'money' && currency ? `(${currency})` : ''}`);

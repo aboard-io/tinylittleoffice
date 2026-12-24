@@ -1,30 +1,28 @@
 /**
- * Every place on the web the site can reach, in one list: what each request is for, when it happens, what
- * it carries, and what stops it. Every module that asks the web takes its host from here (`origin`), so a
- * host named anywhere else in src/ fails test/network.test.ts; the Content-Security-Policy's connect-src
- * and img-src are written from the `csp` field (scripts/headers.ts), and docs/network.md and /network
- * (public/network.html) are written from the whole list by scripts/network-doc.ts. A document fetches
- * nothing from any other site: every request here is the site's own, the map's, or one the person asks for.
+ * Every host the site can reach: what each request is for, when it happens, what it carries and what stops it. A
+ * module that makes a request takes its host from here (`origin`); a host named anywhere else in src/ fails
+ * test/network.test.ts. scripts/headers.ts writes the Content-Security-Policy's connect-src and img-src from `csp`,
+ * and scripts/network-doc.ts writes docs/network.md and public/network.html from the whole list.
  *
- * A host is a name, a "*." name (every host under it), or "*": any https address, for a place the person
- * names (their own Mastodon server). Pure data: no DOM.
+ * A host is a name, "*.name" for every host under it, or "*" for any https address, where the person names the place
+ * (their Mastodon server). No DOM.
  */
 
-/** When the request is made: only after the person taps something, while a thing is on the screen, or when they share. */
+/** When the request is made: after a tap, while something is on the screen, or when sharing. */
 export type When = 'after a tap' | 'while shown' | 'on share';
-/** The CSP directive a host is allowed by (connect-src, img-src); none: the browser never asks it from a page (a new tab). */
+/** The CSP directive that allows the host (connect-src, img-src). Absent when no page requests it (it opens in a new tab). */
 export type Directive = 'connect' | 'img';
 
 export interface Reach {
   host: string;
-  /** What the request is for, in one line. */
+  /** What the request is for. */
   what: string;
   when: When;
   /** What the request holds. */
   carries: string;
-  /** The switch or the action that prevents it. */
+  /** What the person can do to prevent it. */
   stops: string;
-  /** The module that makes it. */
+  /** The module that makes the request. */
   by: string;
   csp?: readonly Directive[];
 }
@@ -130,16 +128,16 @@ export const NETWORK = {
 
 export type Place = keyof typeof NETWORK;
 
-/** Every entry, in the order above. */
+/** Every entry, in order. */
 export const reaches = (): Reach[] => Object.values(NETWORK);
 
-/** An entry's https origin, without a trailing slash. */
+/** An entry's https origin, with no trailing slash. */
 export const origin = (place: Place): string => `https://${NETWORK[place].host}`;
 
-/** The maker's address as the chrome links it: aboard.com, told that the visit came from here. */
+/** The maker's address as the site links it, with a tag that says the visit came from here. */
 export const MAKER = `${origin('maker')}/?utm_source=tlo`;
 
-/** Whether `host` is one `pattern` names: the name itself, or any host under a "*." name. "*" names no host. */
+/** Whether `pattern` covers `host`: the same name, or a host under a "*." name. "*" matches nothing here. */
 export function hostMatches(pattern: string, host: string): boolean {
   host = host.toLowerCase();
   if (pattern === '*') return false;
@@ -147,7 +145,7 @@ export function hostMatches(pattern: string, host: string): boolean {
   return host === pattern;
 }
 
-/** Whether a host is one the list names. */
+/** Whether any entry covers a host. */
 export function listed(host: string): boolean {
   return reaches().some((r) => hostMatches(r.host, host));
 }

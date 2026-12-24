@@ -1,14 +1,10 @@
 /**
- * The page's own commands (the registry's 'kit' scope, kit/core/commands.ts): undo and redo passed to the editor, find,
- * keep, share, download, print, the shortcuts, the size of everything and the search for anything (the drawer's). The shell answers their
- * keys (pageKey, which it listens with on the window, so every scope inside has answered first); the drawer draws
- * Share, Download and Find in this document from them; every bar ends with Undo and Redo
- * (DocElement.undoTools), and under a finger Undo and Redo are pinned there, outside the bar's scroll, so a phone always
- * has Undo on screen (the review of 2026-10-11).
+ * The page's own commands (the registry's 'kit' scope, kit/core/commands.ts): undo and redo, find, keep, share,
+ * download, print, the shortcuts, the size and the drawer's search. The shell handles their keys with `pageKey` on
+ * the window, after every scope inside. The drawer and every bar's Undo and Redo are drawn from them.
  *
- * The keyboard shortcuts dialog (Mod+/, and found by the drawer's search) is the registry as it stands: the open
- * app's commands that have keys, then the words' (kit/text/text-commands.ts), then the page's, each key written the way
- * this device writes it (keysText: ⌘ on a Mac, Ctrl elsewhere).
+ * The shortcuts dialog (Mod+/) lists the open app's commands that have keys, then the words'
+ * (kit/text/text-commands.ts), then the page's, with keys written for this device (⌘ on a Mac, Ctrl elsewhere).
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import type { AppDef } from './app.ts';
@@ -18,33 +14,33 @@ import { UI } from '../draw/icons.ts';
 import { TEXT_COMMANDS } from '../text/text-commands.ts';
 import { size, SIZE_MAX, SIZE_MIN, stepSize } from '../ui/zoom.ts';
 
-/** What Undo and Redo act on: the editor (the shell's, or a bar's own). */
+/** What Undo and Redo act on. */
 export interface HasEditor {
   editor: Element | null;
 }
-/** What the page's keys act on: the shell. */
+/** What the page's commands act on: the shell. */
 export interface Page extends HasEditor {
-  /** The link made current: a key with Alt or Mod may leave the page or the document (Back, a new tab). */
+  /** Brings the link up to date. A key with Alt or Mod may leave the page (Back, a new tab). */
   flush(): void;
   print(): void;
   shortcuts(): void;
   find(): void;
   keep(): void;
-  /** The Share dialog; the drawer with its Download table open. */
+  /** Opens the Share dialog. */
   share(): void;
   download(): void;
-  /** The drawer, its search focused (Mod+K). */
+  /** Opens the drawer with its search focused. */
   search(): void;
-  /** A document is open (Mod+P), and for editing, not as its pages (Mod+F, Mod+S). */
+  /** `doc`: a document is open. `editing`: it is open in the editor, not as its pages. */
   doc: boolean;
   editing: boolean;
 }
 
-/** Undo or redo asked of the editor, from a key typed inside it (or with nothing focused), or from its bar. */
+/** Sends undo or redo to the editor, from its bar or from a key typed inside it (or with nothing focused). */
 const history = (which: 'docundo' | 'docredo') => (p: HasEditor, e?: Event) => {
   const editor = p.editor;
   if (!editor || (e instanceof KeyboardEvent && !fromEditor(e, editor))) return false;
-  // The editor says whether it took it (it cancels the event): a key it did not take stays the browser's.
+  // The editor cancels the event when it handled it. Otherwise the key is left to the browser.
   return !editor.dispatchEvent(new CustomEvent(which, { cancelable: true, bubbles: true }));
 };
 
@@ -94,10 +90,7 @@ export const DOWNLOAD = command<Page>({
   when: (p) => p.editing,
   does: (p) => p.download(),
 });
-/**
- * The size of everything (kit/ui/zoom.ts), from the drawer's stepper and its search, with no keys: Ctrl+=, Ctrl+- and Ctrl+0
- * are the browser's own zoom, and a keyboard keeps them.
- */
+/** The size of everything (kit/ui/zoom.ts). It has no keys, since Ctrl+=, Ctrl+- and Ctrl+0 are the browser's zoom. */
 export const LARGER = command<unknown>({
   id: 'kit.larger',
   scope: 'kit',
@@ -117,7 +110,7 @@ export const SMALLER = command<unknown>({
   does: () => stepSize(-1),
 });
 export const NORMAL_SIZE = command<unknown>({ id: 'kit.normal-size', scope: 'kit', label: 'keys-normal-size', icon: UI.view, where: ['drawer'], does: () => stepSize(0) });
-/** Mod+K: the drawer with its search focused, which finds an app, a document, a template or a command (kit/ui/drawer.ts). */
+/** Mod+K: the drawer's search, for an app, a document, a template or a command (kit/ui/drawer.ts). */
 export const SEARCH = command<Pick<Page, 'search'>>({
   id: 'kit.search',
   scope: 'kit',
@@ -129,7 +122,7 @@ export const SEARCH = command<Pick<Page, 'search'>>({
   does: (p) => p.search(),
 });
 
-/** The page's commands, in the order the dialog lists them. */
+/** In the order the dialog lists them. */
 export const KIT_COMMANDS = register([
   UNDO,
   REDO,
@@ -155,14 +148,14 @@ export const KIT_COMMANDS = register([
   SEARCH as Command<Page>,
 ]) as Command<Page>[];
 
-/** The groups the dialog shows: the app's own first when there is an app, then the words', then the page's. */
+/** The dialog's groups: the open app's, the words', then the page's. */
 export function shortcutGroups(def?: AppDef): { heading: string; keys: Command[] }[] {
   const keyed = (cmds: Command[]) => cmds.filter((c) => c.keys);
   const own = def ? keyed(inScope(def.id)) : [];
   return [...(def && own.length ? [{ heading: def.name, keys: own }] : []), { heading: t('common-words'), keys: keyed(TEXT_COMMANDS) }, { heading: t('keys-this-page'), keys: keyed(KIT_COMMANDS) }];
 }
 
-/** The dialog's body: a table a group. */
+/** The dialog's body, a table for each group. */
 export function renderShortcuts(def?: AppDef): TemplateResult {
   return html`${shortcutGroups(def).map(
     (g) => html`<table class="to-table to-keys">
@@ -173,24 +166,23 @@ export function renderShortcuts(def?: AppDef): TemplateResult {
 }
 
 /**
- * The page's keys: the kit's commands, answered last (from the window), so the words and the app have answered
- * theirs first and a key one of them took is not the page's. A key with Alt or Mod makes the link current first. Undo
- * and redo are the editor's (the kernel's history): the keys are only passed on, and only from the editor itself (or
- * from nowhere, the page's body). Typed in a dialog, a popover, the header, the link or note box, or a field of the
- * kit's own, Mod+Z is that place's own; during an IME composition it is the IME's.
+ * Handles the page's keys, last, from the window. A key with Alt or Mod first brings the link up to date. Undo and
+ * redo go to the editor only when typed in it or with nothing focused; in a dialog, a popover, the header or one of
+ * the kit's fields Mod+Z belongs to that field. During an IME composition nothing is handled.
  */
 export function pageKey(e: KeyboardEvent, page: Page): void {
-  // A key with Ctrl, ⌘ or Alt: a keyboard is here (a phone's own types none), so the menus write their keys again.
+  // A phone's on-screen keyboard has no Ctrl, ⌘ or Alt, so this means a hardware keyboard: menus then show their
+  // keys.
   if (e.metaKey || e.ctrlKey || e.altKey) keyboard.seen = true;
   if ((e.metaKey || e.ctrlKey || e.altKey) && !['Meta', 'Control', 'Alt', 'Shift'].includes(e.key)) page.flush();
   runKey(e, KIT_COMMANDS, page);
 }
 
-/** Whether a key is the editor's: typed inside it, outside every dialog, popover, box and field of the kit's own (or with nothing focused). */
+/** Whether a key was typed in the editor, or with nothing focused, and not in one of the kit's boxes or fields. */
 function fromEditor(e: KeyboardEvent, editor: Element): boolean {
   const at = e.target as Element | null;
   if (!at || at === document.body || at === document.documentElement) return true;
   if (!(at instanceof Element) || !editor.contains(at)) return false;
-  // An app's own fields (a sheet's cells) are the app's to answer; the kit's (class to-…) keep their own undo.
+  // An app's fields (a sheet's cells) leave undo to the app. The kit's (class to-…) keep their own.
   return !at.closest('dialog, [popover], to-dialog, to-drawer, to-link-pop, .to-header') && !at.matches('input[class*="to-"], textarea[class*="to-"]');
 }

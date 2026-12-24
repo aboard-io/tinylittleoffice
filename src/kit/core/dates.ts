@@ -1,10 +1,8 @@
 /**
- * A date in the page's language, where the browser has the language's names and where it has not. Intl writes a date
- * in every language the kit has but two: Chromium has no Haitian Creole and no Yiddish (WebKit has Yiddish, in YIVO's
- * spelling), and in those a date came out in English (Paul, 2026-10-15: "Why aren't we translating month names?").
- * For a language Intl lacks, the date is laid out by English (day, month, year, as en-GB writes it) and its month's
- * and weekday's names are the language's own, from NAMES: Kreyòl's in the official orthography, Yiddish's in the
- * Hasidic spelling the rest of its file uses (docs/translation.md). Everything else is Intl's.
+ * Dates in the page's language. Intl writes them for every language here but two: Chromium has no Haitian Creole or
+ * Yiddish, and WebKit writes Yiddish in YIVO's spelling. For those the date is laid out as en-GB and the month and
+ * weekday names come from NAMES: Kreyòl in the official orthography, Yiddish in the Hasidic spelling its strings use
+ * (docs/translation.md).
  */
 import { language } from './i18n.ts';
 
@@ -15,7 +13,7 @@ interface Names {
   weekdayShort: string[];
 }
 
-/** The languages Intl may lack: their months and weekdays (Sunday first, as Intl counts them). */
+/** The months and weekdays (Sunday first) of the languages Intl may lack. */
 export const NAMES: Record<string, Names> = {
   ht: {
     month: ['janvye', 'fevriye', 'mas', 'avril', 'me', 'jen', 'jiyè', 'out', 'septanm', 'oktòb', 'novanm', 'desanm'],
@@ -31,7 +29,7 @@ export const NAMES: Record<string, Names> = {
   },
 };
 
-/** The layout a lacking language borrows: day, month, year, no period after the day. */
+/** The layout those languages borrow: day, month, year, no period after the day. */
 const BASE = 'en-GB';
 
 export interface DateWords {
@@ -42,16 +40,13 @@ export interface DateWords {
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/**
- * A formatter for the language, as `new Intl.DateTimeFormat(lang, opts)` is for a language without names of its own;
- * with them, Intl's English layout with the language's own names for the month and the weekday, in the length asked.
- */
+/** A date formatter for the language, like `new Intl.DateTimeFormat(lang, opts)`, with the names from NAMES where the language has them. */
 export function dateWords(opts: Intl.DateTimeFormatOptions, lang: string = language()): DateWords {
   const names = NAMES[lang];
-  // A language with names of its own takes them wherever it runs, so a date is spelled one way in every browser (WebKit's Yiddish is YIVO's).
+  // A language in NAMES uses them in every browser, so its spelling does not vary.
   if (!names) return new Intl.DateTimeFormat(lang || undefined, opts);
   const base = new Intl.DateTimeFormat(BASE, opts);
-  /** The month and the weekday of a moment, in the formatter's zone, as indexes (January 0, Sunday 0). */
+  /** A moment's month and weekday in the formatter's zone, as indexes (January 0, Sunday 0). */
   const indexes = (d: Date | number): { m: number; wd: number } => {
     const parts = new Intl.DateTimeFormat(BASE, { ...opts, month: 'numeric', weekday: 'short' }).formatToParts(new Date(d));
     const m = Number(parts.find((p) => p.type === 'month')?.value ?? 1) - 1;
@@ -74,7 +69,7 @@ export function dateWords(opts: Intl.DateTimeFormatOptions, lang: string = langu
       partsOf(d)
         .map((p) => p.value)
         .join(''),
-    // A range's parts say which end each belongs to; the shared ones are the start's.
+    // Each part of a range says which end it belongs to; shared parts are the start's.
     formatRange: (a, b) => {
       const [from, to] = [indexes(a), indexes(b)];
       return base
@@ -85,5 +80,5 @@ export function dateWords(opts: Intl.DateTimeFormatOptions, lang: string = langu
   };
 }
 
-/** `toLocaleDateString(lang, opts)` with the lacking languages' names: the same words, from the same formatter. */
+/** `toLocaleDateString(lang, opts)`, with the names from NAMES. */
 export const dateString = (d: Date | number, opts: Intl.DateTimeFormatOptions, lang: string = language()): string => dateWords(opts, lang).format(d);

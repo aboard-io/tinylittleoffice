@@ -1,37 +1,36 @@
 /**
- * The envelope: what a document carries besides its own words, in the head of its text beside the app's own
- * settings (docs/kernel.md §1):
+ * The envelope: the head keys that belong to the document rather than its app (docs/kernel.md §1).
  *
  *   ---
  *   title: Q3 budget             the document's name
- *   by: Paul                     who made it, in the maker's own word
+ *   by: Paul                     who made it, as they wrote it
  *   created: 2026-10-05T14:32Z   when it was first written, to the minute
- *   chart: bar                   (the app's own settings stay where they are)
+ *   chart: bar                   (an app's setting)
  *   ---
  */
 import { takeHead } from '../../doc/tlo.ts';
 
-/** The head keys that belong to the document rather than its app. */
+/** The head keys that belong to the document. */
 export const SHELL_KEYS = ['title', 'by', 'created'];
-/** Those the shell writes itself (the title is the editor's): what an edit cannot drop. */
+/** The keys the shell writes, so an edit cannot drop them. The editor writes the title. */
 export const ENVELOPE_KEYS = ['by', 'created'];
 
 export interface Envelope {
-  /** When it was first written, ms since the epoch at minute precision; null when never set. */
+  /** When it was first written, ms since the epoch to the minute, or null. */
   created: number | null;
   title?: string;
   by?: string;
-  /** The text without the envelope's keys: the app's head and the blocks. */
+  /** The text without the envelope's keys. */
   body: string;
 }
 
-/** The instant as it will read back: to the minute. */
+/** A time rounded to the minute, as the head keeps it. */
 export const quantizeCreated = (ms: number): number => Math.round(ms / 60000) * 60000;
 
-/** When, as the head writes it: "2026-10-05T14:32Z". */
+/** A time as the head writes it: "2026-10-05T14:32Z". */
 export const isoMinute = (ms: number): string => new Date(quantizeCreated(ms)).toISOString().slice(0, 16) + 'Z';
 
-/** A document's text read into its envelope. */
+/** Reads a document's text into its envelope. */
 export function readEnvelope(text: string): Envelope {
   const [head, body] = takeHead(text, SHELL_KEYS);
   const env: Envelope = { created: null, body };

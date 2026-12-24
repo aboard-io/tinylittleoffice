@@ -1,101 +1,69 @@
 /**
- * Shared editing: several people, and programs, edit one document at once (docs/kernel.md §12). One server puts their
- * operations in one order. A client sends an operation with the version of the document it was made against; the
- * server transforms it over every operation appended since, appends it, and tells every client; a client transforms
- * its own operations the server has not yet told back over each one it is told of (rebase). Every replica applies the
- * server's order, so all end with one document; the transformation is what keeps an op meaning what its author meant
- * once others land before it. A single order asks one property of it, which test/doc/sync.test.ts holds for every pair
- * of ops: for a and b made against one document, a then transform(b, a, 'right') is b then transform(a, b, 'left').
+ * Shared editing by operational transformation. docs/kernel.md §12 gives the design and the rules a server and its
+ * clients keep. A server puts everyone's ops in one order; every replica applies that order.
  *
- * transform(a, b, side) is a as it applies once b has. `side` is a's place in the order: the server transforms an op it
- * receives as 'right' over each it appended after the op's version; a client transforms the server's op as 'left' over
- * its own. Where the two set one thing, the right one (the later) wins; where both put something in at one place, the
- * left one's comes first. Null means b took away what a acts on (its block, its rows, columns or cells, a move's
- * blocks, the blocks a splice replaces), and a is dropped. Blocks have no ids, so everything is by index: blocks,
- * characters (an icon or a footnote counts one), rows and columns.
+ * transform(a, b, side) is `a` as it applies once `b` has, both made against one document. `side` is a's place in the
+ * order: the server transforms an op it receives as 'right' over each op appended after its version, and a client
+ * transforms the server's op as 'left' over its pending ones. Where both set one thing, right (the later) wins. Where
+ * both insert at one place, left's comes first. Null means b removed what a acts on. Blocks have no ids, so
+ * everything is by index: blocks, characters (an icon or a footnote counts one), rows and columns.
  *
- *   head × head        another key: independent. The same key: the right's value stands, and the left becomes a write
- *                      of that value, which leaves the key as the right set it.
- *   an op on a block   (text, cells, rows, cols, col) × splice: after the splice's span it moves by the blocks put in
- *                      less those taken out; inside the span it is null (the block was taken out, or replaced).
- *                      × move: it follows its block. Ops on different blocks are independent.
- *   text × text        on one block. Each is a range [from, to) of characters replaced by its runs. The right op's ends
- *                      are carried over the left's: an end before the left's range stays, one after it shifts, one
- *                      strictly inside it goes to the left's new words (a start to their end, an end to their start),
- *                      one at an edge of it stays outside it, and a start where the left only inserted goes after what
- *                      it inserted. So the right op replaces the left's words when its range held the left's whole
- *                      range, and otherwise puts its words beside them with its range clipped to the characters still
- *                      there. The left op is what brings the other order to the same words: nothing (an empty op)
- *                      when the right's range held its own; else the characters of its range outside the right's,
- *                      with its words where the right op put them (before the right's, or after); and where those
- *                      characters lie on both sides of the right's words (the right's range strictly inside its own),
- *                      its range takes the right's words in and its runs put them back after its own. Two insertions
- *                      at one offset: the left's first. Disjoint ranges only shift.
- *   splice × splice    the same, over blocks: a splice is a range of blocks replaced by its blocks, and the left one
- *                      whose span the right's held is null.
- *   splice × move      a splice that only puts blocks in sits at a place between blocks: one inside the moved span goes
- *                      with it, one elsewhere (its edges too) stays among the rest, and where the span lands, side
- *                      decides. A splice that takes blocks out follows them: inside the moved span, with it; holding
- *                      the span where it lands among the splice's own blocks, as it was (and the move is null: its
- *                      blocks are gone); apart from it, as they close up and open again.
- *   move × splice      the moved span takes in what a splice put inside it and loses what one took out of it (null
- *                      when nothing is left); its target moves with the rest, and a splice putting blocks in where
- *                      the span lands: side decides.
- *   move × move        the same span: the right's target (the left does nothing). One span inside the other: the inner
- *                      goes with the outer, and the outer moves what is left of itself, or the whole when the inner
- *                      lands inside it. Apart: each follows the other's blocks; a span that lands inside the other's
- *                      goes along with it. A move that moves nothing moves nothing after anything.
- *   cells × cells      on one table, different cells: independent. The same cell: a forced write beats one that is not
- *                      (an undo is forced: invert in ops.ts), else the right wins; the loser drops the cell where it
- *                      ends a row of its rectangle and writes the winner's value where it does not.
- *   cells × rows/cols  the rectangle follows: rows or columns put in before it move it, put in inside it open a gap
- *                      (a row of nothing; a column of '', which a new column holds already); rows or columns taken out
- *                      drop their cells (null when none is left). Its formulas move as the table's do (remapRefs).
- *   rows × rows        as a splice of rows, except that rows put in strictly inside rows taken out are null (one op
- *   cols × cols        cannot take out rows on both sides of others), and the taking out grows over them. Two puts at
- *                      one place: the left's first. Rows put in carry their formulas as the table's move.
- *   rows × cols        rows put in follow the columns: a cell put in where a column is, taken out where one goes.
- *   col × cols         its column follows; null when it is taken out. col × col on one column: the right wins.
- *   force              on cells, kept.
+ * For every pair, a then transform(b, a, 'right') equals b then transform(a, b, 'left') (TP1, tested in
+ * test/doc/sync.test.ts), except for the two differences §12 lists.
  *
- * Two orders of one pair still differ in two places, which no transformation of the ops can reach: the head's keys,
- * written in the order they were put in (two keys put in at once, or one taken out while another sets it), and a range
- * in a formula or a table's lock that ends in rows (columns) one op takes out, beside rows (columns) the other puts in
- * at their edge: apply's remapping grows a range over rows put in inside it and closes it over rows taken out of its
- * end, the two do not commute there, and one order's range takes in the rows put in where the other's stops short of
- * them, that end apart by as many rows as were put in. What index transformation cannot know is left to rules the
- * server and its clients keep (docs/kernel.md §12):
+ *   head × head        different keys: independent. The same key: the left becomes a write of the right's value.
+ *   block op × splice  (text, cells, rows, cols, col) after the splice's span: shifts by blocks in less blocks out.
+ *                      Inside the span: null.
+ *   block op × move    follows its block. Ops on different blocks are independent.
+ *   text × text        on one block, each replaces a range [from, to) with its runs. The right op's ends are carried
+ *                      over the left's: an end before the left's range stays, one after it shifts, one strictly inside
+ *                      goes to the far edge of the left's new words (a start to their end, an end to their start), one
+ *                      at an edge stays outside, and a start where the left only inserted goes after the insertion. So
+ *                      the right op replaces the left's words when its range held the left's whole range, and
+ *                      otherwise sits beside them, clipped to the characters still there.
+ *                      The left op becomes: empty, when the right's range held its range; else the characters of its
+ *                      range outside the right's, with its words before or after the right's; or, when those characters
+ *                      lie on both sides, a range over the right's words whose runs put them back after its own.
+ *   splice × splice    the same over blocks, except that a left splice whose span the right's held is null.
+ *   splice × move      a splice that only inserts: inside the moved span it goes with it; elsewhere, edges included, it
+ *                      stays among the rest; where the span lands, side decides. A splice that removes blocks follows
+ *                      them: inside the span, with it; holding the span where it lands among the splice's blocks,
+ *                      unchanged (and the move is null); apart, it shifts.
+ *   move × splice      the span grows by blocks inserted inside it and shrinks by blocks removed, null when none are
+ *                      left. Its target shifts; where a splice inserts at the target, side decides.
+ *   move × move        the same span: the right's target. One span inside the other: the inner goes with the outer, and
+ *                      the outer moves what is left of itself, or the whole when the inner lands inside it. Apart: each
+ *                      follows the other's blocks, and a span that lands inside the other's goes along with it. A move
+ *                      that moves nothing stays one that moves nothing.
+ *   cells × cells      different cells: independent. The same cell: a forced write beats an unforced one (an undo is
+ *                      forced: invert in ops.ts), else right wins. The loser drops the cell where it ends a row of its
+ *                      rectangle, and elsewhere writes the winner's value.
+ *   cells × rows/cols  lines inserted before the rectangle move it; inside, they open a gap (an empty row, or '' in a
+ *                      column). Lines removed drop their cells, null when none are left. Its formulas are remapped.
+ *   rows × rows        as a splice of rows, except that rows inserted strictly inside removed rows are null (one op
+ *   cols × cols        cannot remove rows on both sides of others) and the removal grows over them. Inserted rows
+ *                      have their formulas remapped.
+ *   rows × cols        inserted rows gain or lose a cell for each column.
+ *   col × cols         follows its column; null when it is removed. col × col on one column: right wins.
  *
- *   1. Crossing spans. A splice that takes out some of a moved span's blocks and some others, or into whose span a
- *      moved span lands, and two moves whose spans overlap without one holding the other, or that each land inside the
- *      other, cannot be brought together by one op on each side: transform throws Conflict. The server refuses the
- *      later op and tells its author, whose client takes the server's document again and drops its pending ops.
- *   2. A table's columns. Two ops can together take out every column of a table, or put it past Z: the second throws
- *      where it is applied, in either order, and the server refuses it alike.
- *   3. No lock in the head. A sheet keeps its lock in the head for its first table, rows and columns move it there,
- *      and which table is first is the document's to say, not an op's: a shared document keeps its lock on its table's
- *      attributes, and the server refuses an op on the head's `lock`. The kernel has no check of this one: the
- *      server keeps it (rules 1 and 2 are transform's Conflict and apply's RangeError; rule 4 is the client's).
- *   4. The server's order is the document. A client keeps the server's document as far as it has been told (the
- *      ordered edits applied) and shows it with its pending ops applied (rebase); applying the server's op, transformed
- *      over its pending ones, to what it shows gives the same but for the two places above, so a client that does that
- *      takes the server's with its pending ops where they differ, and every client ends with the server's document.
+ * Pairs that cannot be reconciled with one op on each side throw Conflict: a splice across the edge of a moved span,
+ * or that a moved span lands inside; two moves whose spans partly overlap, or that each land inside the other.
  */
 import { apply, runLength, type Op } from './ops.ts';
 import type { Doc } from './model.ts';
 import { movedIn, movedOut, remapRefs, stays, type Moved } from './table.ts';
 
-/** An operation as a client sends it: who made it, and the version of the document (the count of ops before it) it was made against. */
+/** An operation as a client sends it. `base` is the version it was made against: the number of ops before it. */
 export interface Edit {
   id: string;
   author: string;
   base: number;
   op: Op;
 }
-/** An edit as the server appended it, transformed to apply after everything before it: its place in the order, from 1. */
+/** An edit as the server appended it, transformed over everything before it. `seq` is its place in the order, from 1. */
 export type Ordered = Edit & { seq: number };
 
-/** Two ops whose spans cross (rule 1 above): no one op on each side brings the two orders to one document. */
+/** Thrown for two ops whose spans cross: one op on each side cannot bring the two orders to one document. */
 export class Conflict extends Error {
   constructor(a: Op, b: Op) {
     super(`a ${a.op} and a ${b.op} cross: the server refuses the later`);
@@ -112,7 +80,10 @@ type TableOp = Cells | Of<'rows'> | Of<'cols'> | Of<'col'>;
 
 const KINDS = new Set(['head', 'splice', 'move', 'text', 'cells', 'rows', 'cols', 'col']);
 
-/** `a` as it applies once `b` has, both made against one document; null when `b` took away what `a` acts on. Throws Conflict where their spans cross, and a TypeError for an op of no kind the kernel has. */
+/**
+ * `a` as it applies once `b` has, both made against one document. Null when `b` removed what `a` acts on. Throws
+ * Conflict where their spans cross, and a TypeError for an unknown op.
+ */
 export function transform(a: Op, b: Op, side: Side): Op | null {
   for (const op of [a, b]) if (!op || typeof op !== 'object' || !KINDS.has(op.op)) throw new TypeError(`unknown op ${String((op as { op?: unknown } | null)?.op)}`);
   switch (b.op) {
@@ -136,12 +107,10 @@ export function transform(a: Op, b: Op, side: Side): Op | null {
 }
 
 /**
- * Ops made one after another on a document (`mine`: a client's pending ops, an undo's) and others made on the same
- * document (`theirs`: the server's, in its order): mine as they apply after theirs, and theirs as they apply after
- * mine, to be carried on. Each of mine is transformed as 'right' over each of theirs, and theirs as 'left' over the
- * one of mine before it moves on to the next, so the later of mine meet it at the indices their own predecessors
- * left; one of mine that comes out null is dropped, and theirs still passes over it; one of theirs that comes out
- * null passes the rest unchanged, and is left out. Throws Conflict as transform does.
+ * Carries two lists of ops made on one document past each other. `mine` is a client's pending ops, or an undo's;
+ * `theirs` is the server's. Returns mine as they apply after theirs, and theirs as they apply after mine. Each of
+ * theirs passes over all of mine in turn, so later ones of mine meet it at the indexes earlier ones left. Ops that
+ * come out null are dropped. Throws Conflict as transform does.
  */
 export function cross(mine: Op[], theirs: Op[]): [Op[], Op[]] {
   const passed: Op[] = [];
@@ -163,22 +132,22 @@ export function cross(mine: Op[], theirs: Op[]): [Op[], Op[]] {
   return [mine, passed];
 }
 
-/** A client's pending ops (made one after another on its own view) once the server's ops (in the server's order) have been applied before them: `cross`'s first half. */
+/** A client's pending ops as they apply after the server's ops `over`: the first half of `cross`. */
 export const rebase = (pending: Op[], over: Op[]): Op[] => cross(pending, over)[0];
 
-/** The document after the edits, in order: a snapshot and the ordered edits after it give the document now. */
+/** A snapshot with the ordered edits after it applied. */
 export const applyEdits = (doc: Doc, edits: Edit[]): Doc => edits.reduce((d, e) => apply(d, e.op), doc);
 
 /* ---------- ranges: characters in a block, blocks in a document ---------- */
 
-/** A range [from, to) of a sequence replaced by `len` new items. */
+/** A range [from, to) of a sequence, replaced by `len` new items. */
 interface Span {
   from: number;
   to: number;
   len: number;
 }
 
-/** The right op's range once the left's has been applied: its ends carried over the left's, as the header says. */
+/** The right op's range once the left's has been applied (text × text in the header). */
 function rightOver(r: Span, l: Span): [number, number] {
   const shift = l.len - (l.to - l.from);
   const start = (p: number) => (p < l.from ? p : p === l.from ? (l.from === l.to ? p + l.len : p) : p < l.to ? l.from + l.len : p + shift);
@@ -188,16 +157,16 @@ function rightOver(r: Span, l: Span): [number, number] {
 }
 
 /**
- * The left op's range once the right's has been applied, to end where rightOver has the other order end: null when
- * the right's range held the left's (an insertion at its edge excepted); else the left's characters outside the
- * right's range, and `holds` when they lie on both sides of the right's new ones, which the range then takes in.
+ * The left op's range once the right's has been applied. Null when the right's range held it, unless it is an
+ * insertion at an edge. `holds` means the left's characters lie on both sides of the right's new ones, which the
+ * range then includes.
  */
 function leftOver(l: Span, r: Span): { from: number; to: number; holds: boolean } | null {
   const insert = l.from === l.to;
   if (r.from <= l.from && l.to <= r.to && !(insert && (l.from === r.from || l.from === r.to))) return null;
   const shift = r.len - (r.to - r.from);
-  // Where an end outside the right's range is once it has applied: at its start, before what it put in, unless it only
-  // put something in and the left's range begins there (it went before the left's words).
+  // Where an end outside the right's range goes. An end at the right's start stays before its new items, except that
+  // an insertion there pushes the start of a range that is not an insertion.
   const at = (p: number) => (p < r.from || (p === r.from && !(r.from === r.to && !insert)) ? p : p + shift);
   const before = l.from < Math.min(l.to, r.from);
   const after = Math.max(l.from, r.to) < l.to;
@@ -233,25 +202,31 @@ function spliceOver(a: Splice, b: Splice, side: Side): Splice | null {
 
 /* ---------- moves ---------- */
 
-/** A move that leaves every block where it was; transformed, it moves nothing. */
+/** Whether a move leaves every block where it was. Transformed, it still moves nothing. */
 const still = (m: Move): boolean => m.n === 0 || m.to === m.at;
 const nothing = (m: Move): Move => ({ ...m, at: 0, n: 0, to: 0 });
 
-/** Where block i is once m has moved its span: a block of the span goes with it; the rest close up and open where it lands. */
+/** Where block i is once `m` has moved its span. */
 function blockTo(i: number, m: Move): number {
   if (i >= m.at && i < m.at + m.n) return m.to + i - m.at;
   const r = i < m.at ? i : i - m.n;
   return r < m.to ? r : r + m.n;
 }
 
-/** Where a place between blocks is once m has moved its span: inside the span it goes with it; elsewhere, its edges too, it stays among the rest; where the span lands it is before the span when `first`. */
+/**
+ * Where a gap between blocks is once `m` has moved its span. Inside the span it goes with it; elsewhere, edges
+ * included, it stays. Where the span lands, `first` puts the gap before it.
+ */
 function placeTo(g: number, m: Move, first: boolean): number {
   if (g > m.at && g < m.at + m.n) return m.to + g - m.at;
   const r = g <= m.at ? g : g - m.n;
   return r < m.to || (r === m.to && first) ? r : r + m.n;
 }
 
-/** How a splice that takes blocks out sits against a move: inside the moved span, holding it where it lands among the splice's own blocks, apart from it, or across it. */
+/**
+ * How a splice that removes blocks sits against a move: inside the moved span, holding it where it lands among the
+ * splice's blocks, apart from it, or across it.
+ */
 function relate(s: Splice, m: Move): 'inside' | 'holds' | 'apart' | 'across' {
   const end = s.at + s.n;
   if (s.at >= m.at && end <= m.at + m.n) return 'inside';
@@ -307,10 +282,10 @@ function moveOverMove(a: Move, b: Move, side: Side): Move {
   if (still(b)) return a;
   const [a0, a1, b0, b1] = [a.at, a.at + a.n, b.at, b.at + b.n];
   if (a0 === b0 && a1 === b1) return { ...a, at: b.to, to: side === 'right' ? a.to : b.to };
-  // a's span inside b's: it went with b, and its target, among the rest without it, follows b's remainder.
+  // a's span is inside b's, so it goes with b.
   if (a0 >= b0 && a1 <= b1) return { ...a, at: b.to + a0 - b0, to: placeTo(a.to, { ...b, n: b.n - a.n }, side === 'left') };
   if (b0 >= a0 && b1 <= a1) {
-    // b's span inside a's: landed inside what is left of a's, a moves the whole; else what is left.
+    // b's span is inside a's. If it lands inside what is left of a's, a moves the whole; else a moves what is left.
     const rest = a.n - b.n;
     if (b.to > a0 && b.to < a0 + rest) return a;
     const g = b.to <= a0 ? b.to : b.to - rest;
@@ -329,7 +304,7 @@ function moveOverMove(a: Move, b: Move, side: Side): Move {
 
 /* ---------- tables ---------- */
 
-/** Rows or columns put in (k of them before p) or taken out ([p, p + k)). */
+/** Rows or columns inserted (k of them before p) or removed ([p, p + k)). */
 interface Lines {
   p: number;
   k: number;
@@ -338,7 +313,7 @@ interface Lines {
 const rowsOf = (o: Of<'rows'>): Lines => ({ p: o.r, k: o.rows ? o.rows.length : o.n, put: !!o.rows });
 const colsOf = (o: Of<'cols'>): Lines => ({ p: o.c, k: o.cols ? o.cols.length : o.n, put: !!o.cols });
 
-/** Lines `a` once lines `b` have been put in or taken out. */
+/** Lines `a` once lines `b` have been inserted or removed. */
 function linesOver(a: Lines, b: Lines, side: Side): Lines | null {
   if (a.put && b.put) return a.p < b.p || (a.p === b.p && side === 'left') ? a : { ...a, p: a.p + b.k };
   if (a.put) return a.p <= b.p ? a : a.p >= b.p + b.k ? { ...a, p: a.p - b.k } : null;
@@ -347,7 +322,7 @@ function linesOver(a: Lines, b: Lines, side: Side): Lines | null {
   return lost === a.k ? null : { ...a, p: a.p < b.p ? a.p : Math.max(b.p, a.p - b.k), k: a.k - lost };
 }
 
-/** Formulas carried over lines put in or taken out, as apply moves the table's own (remapRefs). */
+/** Remaps formulas over inserted or removed lines, as `apply` does for the table (remapRefs). */
 function remap(values: string[][], l: Lines, axis: 'r' | 'c'): string[][] {
   const moved: Moved = l.put ? movedIn(l.p, l.k) : movedOut(l.p, l.p + l.k - 1);
   const gone = l.put ? {} : axis === 'r' ? { rows: [l.p, l.p + l.k - 1] as [number, number] } : { cols: [l.p, l.p + l.k - 1] as [number, number] };
@@ -357,7 +332,7 @@ function remap(values: string[][], l: Lines, axis: 'r' | 'c'): string[][] {
 const blank = (k: number): string[] => Array.from({ length: k }, () => '');
 const some = (values: string[][]): boolean => values.some((row) => row.length);
 
-/** A rectangle without its empty rows at either end. */
+/** A rectangle without empty rows at either end. */
 function trim(o: Cells): Cells {
   let { r, values } = o;
   while (values.length && !values[0].length) [r, values] = [r + 1, values.slice(1)];
@@ -403,7 +378,7 @@ function overTable(a: TableOp, b: TableOp, side: Side): Op | null {
       const [la, lb] = [rowsOf(a), rowsOf(b)];
       const moved = linesOver(la, lb, side);
       if (!moved) return null;
-      // Rows put in carry their formulas as the table's move once b, as it applies after them, has moved it.
+      // Inserted rows get their formulas remapped as the table's are when b applies after them.
       return a.rows ? { ...a, r: moved.p, n: moved.k, rows: remap(a.rows, linesOver(lb, la, side === 'left' ? 'right' : 'left')!, 'r') } : { ...a, r: moved.p, n: moved.k };
     }
     case 'cols': {
