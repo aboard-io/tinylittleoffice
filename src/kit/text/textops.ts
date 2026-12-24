@@ -301,7 +301,7 @@ const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const charsIn = (runs: Run[]) => runs.map((r) => (isAtomic(r) ? '\ufffc' : r.t)).join('');
 
 /** Where the character before an offset starts. An emoji goes whole; elsewhere an accent goes before its letter, as browsers have it. */
-export function charStart(runs: Run[], offset: number): number {
+function charStart(runs: Run[], offset: number): number {
   const chars = charsIn(runs).slice(0, offset);
   const word = chars.slice(Math.max(chars.lastIndexOf(' '), chars.lastIndexOf('\n')) + 1);
   const last = [...GRAPHEMES.segment(word)].at(-1)?.segment ?? '';
@@ -309,7 +309,7 @@ export function charStart(runs: Run[], offset: number): number {
   return offset - ([...chars.slice(-2)].at(-1)?.length ?? 0);
 }
 /** Where the character after an offset ends, accents and all. */
-export function charEnd(runs: Run[], offset: number): number {
+function charEnd(runs: Run[], offset: number): number {
   const [next] = GRAPHEMES.segment(charsIn(runs).slice(offset, offset + 64));
   return offset + (next?.segment.length ?? 0);
 }

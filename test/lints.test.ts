@@ -214,6 +214,12 @@ const browserTests: Module[] = ['test/browser', 'src', 'e2e'].flatMap((dir) =>
  */
 export const TIMED: { file: string; wait: string; n: number; why: string }[] = [
   {
+    file: 'test/browser/walks.test.ts',
+    wait: "if (hit?.closest('.trip-map')) await new Promise((r) => setTimeout(r, 350));",
+    n: 1,
+    why: "the trip's map adds a stop only once a second tap can no longer come: the wait is that gap",
+  },
+  {
     file: 'test/browser/chrome.test.ts',
     wait: 'await tick(100);',
     n: 1,
