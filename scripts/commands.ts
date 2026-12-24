@@ -43,7 +43,9 @@ const esc = (s: string) => s.replace(/\|/g, '\\|').replace(/</g, '&lt;');
 /** Where a command is drawn, in words. */
 const whereOf = (c: Command) =>
   [
-    ...c.where.map((w) => (w === 'keys-only' ? 'keys only' : w === 'bar' ? (c.menu ? `bar (${c.menu} ▾)` : 'bar') : w.startsWith('menu:') ? `${w.slice(5)} ▾` : w)),
+    ...c.where.map((w) =>
+      w === 'keys-only' ? 'keys only' : w === 'bar' ? { true: 'More ▾', phone: 'bar (More ▾ on a phone)', undefined: 'bar' }[`${c.more}`]! : w.startsWith('menu:') ? `${w.slice(5)} ▾` : w,
+    ),
     ...(c.at ? [`at: ${c.at}`] : []),
     ...(c.document && !c.where.includes('drawer') ? ['drawer on a phone'] : []),
     ...(c.host ? ['a host’s page alone'] : []),

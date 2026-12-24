@@ -6,6 +6,7 @@
  *   PW_PORT=4193 npx playwright test e2e/anim.spec.ts --workers=1
  */
 import { test, expect, type Page } from '@playwright/test';
+import { tapBar } from './bar.ts';
 import { link } from './link.ts';
 
 const value = (page: Page) => page.evaluate(() => (document.querySelector('to-anim-editor') as HTMLElement & { value: string }).value);
@@ -30,7 +31,7 @@ test('motion: a shape drawn, then moved at the last moment, keys itself there', 
   await expect(canvas).toBeVisible();
   // On a phone the bar comes with the focus (kit/ui/chrome.ts indoc): the canvas is touched before the bar is reached for.
   await canvas.click({ position: { x: 4, y: 4 } });
-  await page.getByRole('button', { name: /^Rectangle/ }).click();
+  await tapBar(page, 'draw.tool.r');
   const box = (await canvas.boundingBox())!;
   await canvas.click({ position: { x: box.width * 0.2, y: box.height * 0.3 } });
   await expect.poll(() => link(page)).toMatch(/#\/b2\/anim\/[wv]/);
@@ -102,7 +103,7 @@ test('motion: a tap chooses a shape and its contextual bar comes up under it, 44
   await expect(canvas).toBeVisible();
   // On a phone the bar comes with the focus (kit/ui/chrome.ts indoc): the canvas is touched before the bar is reached for.
   await canvas.click({ position: { x: 4, y: 4 } });
-  await page.getByRole('button', { name: /^Rectangle/ }).click();
+  await tapBar(page, 'draw.tool.r');
   const box = (await canvas.boundingBox())!;
   await canvas.click({ position: { x: box.width * 0.3, y: box.height * 0.3 } });
   await expect.poll(() => link(page)).toMatch(/#\/b2\/anim\/[wv]/);

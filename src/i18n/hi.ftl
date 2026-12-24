@@ -664,6 +664,14 @@ bar-undo = पूर्ववत
 bar-redo = फिर से करें
 # en: 24345a14377fd821d3932f4e82f6431640955b0b
 common-today = आज
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+common-more = और
+# en: 05058e0b630498611ebc41894f7b1670dcd5870e
+common-paragraph = पैराग्राफ़
+# en: e214b8a29923056887b7edf6635d90dcbb2abe88
+common-document = दस्तावेज़
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+common-view = देखें
 
 ## the editor (<to-text>): chips, cards and the bubbles
 
@@ -737,14 +745,10 @@ write-document-lowercase = दस्तावेज़
 common-words = शब्द
 # en: 703864836e29b00a7c7490f714fd2d18474de840
 write-words-on-page-headings-lists = पेज पर शब्द: हेडिंग, सूचियाँ, लिंक और नोट, जोड़ लगाने वाली टेबल, लेटर या A4 पर प्रिंट।
-# en: e214b8a29923056887b7edf6635d90dcbb2abe88
-write-document = दस्तावेज़
 # en: c8e96421471b1b78515795f2327d6cc3b45fd88d
 write-here = लिखना शुरू करें…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = सबहेडिंग
-# en: 05058e0b630498611ebc41894f7b1670dcd5870e
-write-paragraph = पैराग्राफ़
 # en: b4d812c8bee8056808c14f1b31b6765342c8437e
 common-bring-out = इंडेंट कम करें
 # en: aacf42132cce6cf5c1608a5d27f90fcbf93ae851
@@ -1521,8 +1525,6 @@ draw-pink = गुलाबी
 draw-clear = साफ़
 # en: b1985e387405e4d4afb40d5dac9b2656f5d6f770
 draw-shapes = आकृतियाँ
-# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
-draw-more = और
 # en: 34f9968677e8b728f4405bf338fba32c66bd2a77
 draw-icon = आइकन…
 # en: 64dd60fe1a049fe6db3eb1369dec2e42bf428e21
@@ -1555,9 +1557,6 @@ draw-place-icon = आइकन रखें
 common-zoom-in = ज़ूम इन
 # en: a4ae4b24a1f5369c2bff61abdbc221170e4b27d8
 common-zoom-out = ज़ूम आउट
-# same
-# en: e30eff925100b7c3e119ed678e39009e962455b0
-draw-alt = Alt
 # en: f978200b112084eef0c088e1d0075ad2fbca39cf
 draw-alt-text = ऑल्ट टेक्स्ट
 # en: 5cb1c64554b7e1dc72e12360f2d04f33dc206b1d
@@ -2576,8 +2575,6 @@ cal-time-zone = टाइम ज़ोन
 cal-times-in-zone = { $zone } में समय
 # en: 650642b1d6b4b1ecc4ad7d38bbdf110d582c4baf
 cal-times-or-on = बार, या इस तारीख़ तक
-# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
-cal-view = देखें
 # en: 97211a8888128314d9ca34d1005f08cb83ed5d9c
 cal-what = क्या
 # en: 879e32326c5217968ac8e3a14e4a8a5214957264

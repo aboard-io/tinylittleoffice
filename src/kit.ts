@@ -16,7 +16,7 @@ export { command, commandsOf, contextOf, drawnIn, inScope, keysText, labelOf, li
 export { addStrings, language, onLanguage, setLanguage, t } from './kit/core/i18n.ts';
 export { toast, type Action } from './kit/core/say.ts';
 export { ToToast } from './kit/ui/toast.ts';
-export { btn, cmdBtn, cmdMenu, cmdTool, dateNav, tool, ToBar, type BtnOpts, type DateNavOpts } from './kit/ui/bar.ts';
+export { btn, cmdBar, cmdBtn, cmdMenu, cmdTool, dateNav, tool, ToBar, type BtnOpts, type DateNavOpts } from './kit/ui/bar.ts';
 export { ToMenu, type MenuItem } from './kit/ui/menu.ts';
 export { ToInsert } from './kit/ui/insert.ts';
 export { ToDialog } from './kit/ui/dialog.ts';

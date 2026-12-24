@@ -11,7 +11,7 @@ import '../editor.ts';
 import type { ToDeckEditor } from '../editor.ts';
 import { templates } from '../templates.ts';
 import { layoutSlide } from '../view.ts';
-import { tick, until } from '../../../../test/browser/helpers.ts';
+import { tapBar, tick, until } from '../../../../test/browser/helpers.ts';
 import { host } from '../../../kit/core/host.ts';
 import { picker } from '../../../kit/draw/image-picture.ts';
 import { remScale } from '../../../kit/ui/zoom.ts';
@@ -53,8 +53,9 @@ const button = (root: ParentNode, label: string) => root.querySelector<HTMLButto
 /** A footnote's words at the slide's foot. */
 const footNote = (el: ToDeckEditor, i: number) => el.querySelectorAll<HTMLElement>('.deck-fn to-text .tx')[i];
 const thumbs = (el: ToDeckEditor) => [...el.querySelectorAll<HTMLButtonElement>('.deck-thumb')];
-async function pick(el: ToDeckEditor, opener: HTMLElement, words: string) {
-  opener.click();
+async function pick(el: ToDeckEditor, opener: HTMLElement | string, words: string) {
+  if (typeof opener === 'string') await tapBar(el, opener);
+  else opener.click();
   await until(() => !!document.querySelector('[popover]:popover-open'));
   const items = [...document.querySelectorAll<HTMLElement>('[popover]:popover-open [role^=menuitem]')];
   const item = items.find((x) => x.textContent!.includes(words));
@@ -91,7 +92,7 @@ test('typing a headline and words is the document; Enter in the headline goes on
   // A footnote from the bar: its mark in the words, the caret in its note at the slide's foot, its words typed there.
   el.text('words')!.sel = { anchor: { block: 0, offset: 3 }, focus: { block: 0, offset: 3 } };
   await tick();
-  button(el, 'Footnote').click();
+  await tapBar(el, 'text.footnote');
   await until(() => !!el.querySelector('.deck-words .fn'));
   await until(() => document.activeElement === footNote(el, 0));
   await type(el, footNote(el, 0), 'A note');
@@ -126,17 +127,17 @@ test('Insert ▾ makes a slide of a layout after this one, with the caret in its
   await caretIn(el, 'right');
   await type(el, box(el, 'right'), 'Right');
   expect(last()).toContain('## Both {.two}\n\n|\n\n- Right\n');
-  await pick(el, el.querySelector<HTMLElement>('to-menu.deck-look button')!, 'Ocean');
+  await pick(el, 'deck.look', 'Ocean');
   expect(last()).toMatch(/^---\ntheme: ocean\n---\n/);
   expect(el.querySelector('.deck-canvas.themed')).toBeTruthy();
   // The layout menu changes the slide's class; moving a slide keeps the words.
-  await pick(el, el.querySelector<HTMLElement>('to-menu.deck-layout button')!, 'Big icon');
+  await pick(el, 'deck.layout', 'Big icon');
   expect(last()).toContain('## Both {.icon}\n\n- Right\n');
-  button(el, 'Move slide up').click();
+  await tapBar(el, 'deck.up');
   await el.updateComplete;
   expect(el.cur).toBe(1);
   expect(thumbs(el)[1].getAttribute('aria-label')).toBe('Slide 2: Both');
-  button(el, 'Delete slide').click();
+  await tapBar(el, 'deck.delete');
   await el.updateComplete;
   expect(thumbs(el)).toHaveLength(6);
   // Undo, through the shell's event, is the op log.
@@ -146,7 +147,7 @@ test('Insert ▾ makes a slide of a layout after this one, with the caret in its
 
 test('a format changes the page, the rail and the bar; a page past what is written is born on its first letter; the sheets show', async () => {
   const { el, last } = await editor('## Small Joys\n\nIssue one\n');
-  await pick(el, el.querySelector<HTMLElement>('to-menu.deck-format button')!, 'Zine');
+  await pick(el, 'deck.format', 'Zine');
   expect(last()).toBe('---\nformat: zine\n---\n## Small Joys\n\nIssue one\n');
   expect(thumbs(el)).toHaveLength(8);
   expect(thumbs(el)[0].getAttribute('aria-label')).toBe('Front cover: Small Joys');
@@ -169,7 +170,7 @@ test('a format changes the page, the rail and the bar; a page past what is writt
   await el.updateComplete;
   expect(el.querySelectorAll('.deck-sheet')).toHaveLength(1);
   expect(el.querySelector('.deck-sheets .to-hint')!.textContent).toContain('Fold it in half');
-  await pick(el, el.querySelector<HTMLElement>('to-menu.deck-format button')!, 'Two-sided');
+  await pick(el, 'deck.format', 'Two-sided');
   expect(last()).toMatch(/^---\nformat: zine\nsides: 2\n---\n/);
   await until(() => el.querySelectorAll('.deck-sheet').length === 2);
   button(el, 'Back to pages').click();
@@ -938,7 +939,7 @@ test('the speaker notes have room round them, as the words do: 12 of the stylesh
 test("a footnote is typed at the slide's foot, in the foot's own words (not the headline's), numbered on through the slide", async () => {
   const { el, last } = await editor('## Big words\n\n- One^[first]\n');
   await caretIn(el, 'title');
-  button(el, 'Footnote').click();
+  await tapBar(el, 'text.footnote');
   // The headline's note comes first at the foot: the caret is in it, the words' note second.
   await until(() => el.querySelectorAll('.deck-fn to-text').length === 2 && document.activeElement === footNote(el, 0));
   const words = footNote(el, 0);

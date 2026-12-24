@@ -11,11 +11,10 @@
   to-cal-editor {
     display: block;
   }
-  .cal-zone span {
-    max-width: 9em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* On a phone the month's name, previous and next are above the days: the bar has no room for them. */
+  to-cal-editor > .to-datenav {
+    justify-content: space-between;
+    padding: 0.375em 0;
   }
 
   /* ---- the month ---- */

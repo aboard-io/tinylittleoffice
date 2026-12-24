@@ -2,15 +2,16 @@
  * <to-bar>: the one bar an app has. A single row that scrolls sideways when it must; a fade at either edge
  * says there is more (data-fade-start, data-fade-end: set here, drawn by the stylesheet). It is a toolbar: Left and Right
  * walk its buttons, Home and End go to its ends. Its buttons are the registry's commands (kit/core/commands.ts) drawn by
+ * cmdBar, which puts those with `more` under one More ▾, or one at a time by
  * cmdTool, cmdBtn and cmdMenu. The buttons in
  * it are made with tool() and btn(): real <button>s, named, 44px to the finger, aria-pressed when they
  * are a state; dateNav() is the group an app with dates has (back, what is on view, on, Today).
  */
 import { html, nothing, type TemplateResult } from 'lit';
-import { ChevronLeft, ChevronRight } from 'lucide';
+import { ChevronLeft, ChevronRight, Ellipsis } from 'lucide';
 import { icon, type IconNode } from '../draw/icons.ts';
 import { t } from '../core/i18n.ts';
-import { ariaKeys, chords, drawnIn, keysText, labelOf, run, say, type Command } from '../core/commands.ts';
+import { ariaKeys, chords, drawnIn, inMore, keysText, labelOf, run, say, type Command } from '../core/commands.ts';
 
 /** Said by a bar as it is put in the page: the chrome makes a bar slid away inert (kit/ui/chrome.ts). */
 export const BAR_HERE = 'to-bar-here';
@@ -111,6 +112,9 @@ export const keysKbd = (keys: string | undefined): TemplateResult | typeof nothi
 /** The keys as the control's aria-keyshortcuts (none: no attribute). */
 export const keysAria = (keys: string | undefined): string | typeof nothing => (keys ? ariaKeys(keys) : nothing);
 
+/** The class of a command's button or menu item, such as `cmd-write-look`. */
+export const cmdClass = (id: string): string => `cmd-${id.replace(/\./g, '-')}`;
+
 /** A button with its words on it (two at most, so the bar never wraps them; `hint` says the rest), and an icon before them if it has one. */
 export const btn = (o: BtnOpts): TemplateResult =>
   html`<button type="button" class="to-btn ${cls(o)}" ?disabled=${o.disabled} aria-pressed=${o.pressed === undefined ? nothing : String(o.pressed)} aria-keyshortcuts=${o.keys ? ariaKeys(o.keys) : nothing} title=${(o.keys && chords()) || o.hint ? tip(o) : nothing} @mousedown=${o.keep ? keepFocus : nothing} @click=${o.does}>${o.icon ? icon(o.icon, o.size) : nothing}<span>${o.label}</span></button>`;
@@ -142,7 +146,7 @@ function drawCmd<C>(draw: (o: BtnOpts) => TemplateResult, cmd: Command<C>, c: C 
     disabled: !has || !!cmd.disabled?.(c),
     does: (e) => void (has && run(cmd, c, e)),
     ...over,
-    cls: `${over.cls ?? ''} cmd-${cmd.id.replace(/\./g, '-')}`.trim(),
+    cls: `${over.cls ?? ''} ${cmdClass(cmd.id)}`.trim(),
   });
 }
 /**
@@ -158,7 +162,35 @@ export const cmdMenu = <C>(
 ): TemplateResult | typeof nothing =>
   c !== null && c !== undefined && cmd.when && !cmd.when(c)
     ? nothing
-    : html`<to-menu class="${cls} cmd-${cmd.id.replace(/\./g, '-')}" ?icon-only=${!opts.words} ?caret=${!!opts.caret} ?keep=${!!opts.keep} .label=${labelOf(cmd, c)} .icon=${opts.icon ?? cmd.icon ?? null} .items=${drawnIn(all, `menu:${cmd.menu}`, c)}></to-menu>`;
+    : html`<to-menu class="${cls} ${cmdClass(cmd.id)}" ?icon-only=${!opts.words} ?caret=${!!opts.caret} ?keep=${!!opts.keep} .label=${labelOf(cmd, c)} .icon=${opts.icon ?? cmd.icon ?? null} .items=${drawnIn(all, `menu:${cmd.menu}`, c)}></to-menu>`;
+
+/**
+ * An app's bar, without Undo and Redo. Each part is a list of commands and their context (null draws them disabled,
+ * and leaves them out of More).
+ * Commands without `more` are drawn in order. The rest go under More ▾, grouped by `heading`.
+ * - `over` draws a command its own way, by id.
+ * - `now` is the id of a command under More to show in the bar for now, such as the active tool.
+ * More leaves the focus in the editor if any command under it acts on the selection (no `takesFocus`).
+ */
+export function cmdBar(parts: readonly (readonly [cmds: readonly Command[], c: unknown])[], over: Record<string, () => unknown> = {}, now = ''): TemplateResult {
+  const rest = parts.flatMap(([cmds, c]) =>
+    cmds
+      .filter((cmd) => cmd.where.includes('bar') && (!inMore(cmd) || cmd.id === now))
+      .map((cmd) => {
+        if (over[cmd.id]) return over[cmd.id]();
+        if (cmd.menu === 'insert') return html`<to-insert .items=${drawnIn(cmds, 'menu:insert', c)}></to-insert>`;
+        return cmd.menu ? cmdMenu(cmd, c, cmds) : (cmd.icon ? cmdTool : cmdBtn)(cmd, c);
+      }),
+  );
+  const items = parts.flatMap(([cmds, c]) => (c ? drawnIn(cmds, 'more', c) : []));
+  const heads = [...new Set(items.map((i) => i.group))];
+  const keep = parts.some(([cmds]) => cmds.some((cmd) => cmd.where.includes('bar') && inMore(cmd) && !cmd.takesFocus));
+  return html`${rest}${
+    items.length
+      ? html`<to-menu class="to-more to-pin" icon-only ?keep=${keep} .label=${t('common-more')} .icon=${Ellipsis} .items=${heads.flatMap((h) => items.filter((i) => i.group === h))}></to-menu>`
+      : nothing
+  }`;
+}
 
 export interface DateNavOpts {
   /** What is on view: "March 2027". */
@@ -168,7 +200,8 @@ export interface DateNavOpts {
   next: string;
   onPrev: () => void;
   onNext: () => void;
-  onToday: () => void;
+  /** Leave it out to draw no Today button. */
+  onToday?: () => void;
 }
 
 /**
@@ -176,4 +209,4 @@ export interface DateNavOpts {
  * buttons with their names, Today words on a button.
  */
 export const dateNav = (o: DateNavOpts): TemplateResult =>
-  html`<span class="to-datenav" role="group" aria-label=${o.label}>${tool({ label: o.prev, icon: ChevronLeft, does: o.onPrev })}<span class="to-datenav-label" aria-live="polite">${o.label}</span>${tool({ label: o.next, icon: ChevronRight, does: o.onNext })}${btn({ label: t('common-today'), cls: 'to-datenav-today', does: o.onToday })}</span>`;
+  html`<span class="to-datenav" role="group" aria-label=${o.label}>${tool({ label: o.prev, icon: ChevronLeft, does: o.onPrev })}<span class="to-datenav-label" aria-live="polite">${o.label}</span>${tool({ label: o.next, icon: ChevronRight, does: o.onNext })}${o.onToday ? btn({ label: t('common-today'), cls: 'to-datenav-today', does: o.onToday }) : nothing}</span>`;

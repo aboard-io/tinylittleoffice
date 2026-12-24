@@ -671,6 +671,15 @@ bar-undo = Ongedaan maken
 bar-redo = Opnieuw
 # en: 24345a14377fd821d3932f4e82f6431640955b0b
 common-today = Vandaag
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+common-more = Meer
+# en: 05058e0b630498611ebc41894f7b1670dcd5870e
+common-paragraph = Alinea
+# same
+# en: e214b8a29923056887b7edf6635d90dcbb2abe88
+common-document = Document
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+common-view = Weergave
 
 ## the editor (<to-text>): chips, cards and the bubbles
 
@@ -746,15 +755,10 @@ write-document-lowercase = document
 common-words = Tekst
 # en: 703864836e29b00a7c7490f714fd2d18474de840
 write-words-on-page-headings-lists = Woorden op een pagina: koppen, lijsten, links en noten, een tabel die optelt, af te drukken op Letter of A4.
-# same
-# en: e214b8a29923056887b7edf6635d90dcbb2abe88
-write-document = Document
 # en: c8e96421471b1b78515795f2327d6cc3b45fd88d
 write-here = Begin met schrijven…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = Subkop
-# en: 05058e0b630498611ebc41894f7b1670dcd5870e
-write-paragraph = Alinea
 # en: b4d812c8bee8056808c14f1b31b6765342c8437e
 common-bring-out = Uitspringen
 # en: aacf42132cce6cf5c1608a5d27f90fcbf93ae851
@@ -1542,8 +1546,6 @@ draw-pink = Roze
 draw-clear = transparant
 # en: b1985e387405e4d4afb40d5dac9b2656f5d6f770
 draw-shapes = Vormen
-# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
-draw-more = Meer
 # en: 34f9968677e8b728f4405bf338fba32c66bd2a77
 draw-icon = Icoon…
 # en: 64dd60fe1a049fe6db3eb1369dec2e42bf428e21
@@ -1576,9 +1578,6 @@ draw-place-icon = Een icoon plaatsen
 common-zoom-in = Inzoomen
 # en: a4ae4b24a1f5369c2bff61abdbc221170e4b27d8
 common-zoom-out = Uitzoomen
-# same
-# en: e30eff925100b7c3e119ed678e39009e962455b0
-draw-alt = Alt
 # en: f978200b112084eef0c088e1d0075ad2fbca39cf
 draw-alt-text = Alt-tekst
 # en: 5cb1c64554b7e1dc72e12360f2d04f33dc206b1d
@@ -2614,8 +2613,6 @@ cal-time-zone = Tijdzone
 cal-times-in-zone = Tijden in { $zone }
 # en: 650642b1d6b4b1ecc4ad7d38bbdf110d582c4baf
 cal-times-or-on = keer, of tot
-# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
-cal-view = Weergave
 # en: 97211a8888128314d9ca34d1005f08cb83ed5d9c
 cal-what = Wat
 # en: 879e32326c5217968ac8e3a14e4a8a5214957264

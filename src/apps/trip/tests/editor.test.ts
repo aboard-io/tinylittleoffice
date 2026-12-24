@@ -16,7 +16,7 @@ import { caret } from '../../../kit/text/textops.ts';
 import type { ToText } from '../../../kit/text/text.ts';
 import { readTrip } from '../model.ts';
 import { mapOn, setMapOn } from '../view.ts';
-import { tick, until } from '../../../../test/browser/helpers.ts';
+import { inBar, onInBar, tapBar, tick, until } from '../../../../test/browser/helpers.ts';
 import { remScale } from '../../../kit/ui/zoom.ts';
 
 const ROUTE =
@@ -77,8 +77,9 @@ async function type(el: ToTripEditor, i: number, field: 'name' | 'note', s: stri
   await settle(el);
 }
 const offset = (el: HTMLElement, i: number, field: 'name' | 'note') => box(el, i, field).sel?.focus.offset;
-async function pick(el: ToTripEditor, opener: HTMLElement, label: string) {
-  opener.click();
+async function pick(el: ToTripEditor, opener: HTMLElement | string, label: string) {
+  if (typeof opener === 'string') await tapBar(el, opener);
+  else opener.click();
   await until(() => !!document.querySelector('[popover]:popover-open'));
   const items = [...document.querySelectorAll<HTMLElement>('[popover]:popover-open [role^=menuitem]')];
   const item = items.find((x) => x.textContent!.includes(label));
@@ -125,7 +126,7 @@ test('stops from the document: number, name, note, the leg before each, the coun
   expect(stops(el).map((r) => r.querySelector('.trip-leg')?.textContent ?? '')).toEqual(['', '176 km', '108 km']);
   expect(el.querySelector('.trip-count')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('3 stops · 284 km');
   expect(box(el, 1).tx.getAttribute('aria-label')).toBe('Name of stop 2');
-  expect(bar(el, 'Connect stops in order').getAttribute('aria-pressed')).toBe('true');
+  expect(onInBar(el, 'trip.linked')).toBe(true);
 });
 
 test('typing a name writes its cell, a burst one undo, and the undo puts the caret back where the typing began', async () => {
@@ -428,13 +429,13 @@ test('the bar: units, dots and the map; it ends with Undo and Redo; Insert puts 
   const { el, last } = await editor();
   const tools = [...el.querySelectorAll<HTMLElement>('to-bar > *')].filter((x) => x.offsetWidth > 0);
   expect(tools.slice(-2).map((b) => b.getAttribute('aria-label'))).toEqual(['Undo', 'Redo']);
-  await pick(el, el.querySelector<HTMLButtonElement>('to-menu.trip-units > button')!, 'Miles');
+  await pick(el, 'trip.units', 'Miles');
   expect(last()!.startsWith('---\nunits: miles\n---\n')).toBe(true);
   expect(stops(el)[1].querySelector('.trip-leg')!.textContent).toBe('109 mi');
-  await pick(el, el.querySelector<HTMLButtonElement>('to-menu.trip-units > button')!, 'Hours of driving');
+  await pick(el, 'trip.units', 'Hours of driving');
   expect(last()!.startsWith('Place |')).toBe(true);
   expect(stops(el)[1].querySelector('.trip-leg')!.textContent).toBe('about 2 hr 52 min by car');
-  bar(el, 'Connect stops in order').click();
+  await tapBar(el, 'trip.linked');
   await settle(el);
   expect(last()!.startsWith('---\nroute: dots\n---\n')).toBe(true);
   expect(el.querySelector('.trip-leg')).toBeNull();
@@ -447,7 +448,7 @@ test('the bar: units, dots and the map; it ends with Undo and Redo; Insert puts 
   await settle(el);
   expect(el.querySelector('.trip-map')).toBeNull();
   expect(bar(el, 'Map').getAttribute('aria-pressed')).toBe('false');
-  expect(bar(el, 'Show the whole route').disabled).toBe(true);
+  expect(inBar(el, 'trip.fit')!.disabled).toBe(true);
   // The switch is kept as a setting: a trip opened next, or drawn on a slide, has no map either (view.ts).
   expect(mapOn()).toBe(false);
   const next = document.createElement('to-trip-editor') as ToTripEditor;
@@ -610,7 +611,7 @@ test('a trip with no stops asks nothing of the device as it opens; Where I am as
     await tick(50);
     expect(geo.asks).toHaveLength(0);
     expect(el.querySelector('.trip-privacy')!.textContent).toContain('Your location is used only to center the map and is never stored.');
-    bar(el, 'Where I am').click();
+    await tapBar(el, 'trip.locate');
     await until(() => Math.abs(mapOf(el).getCenter().lat - 51.5072) < 0.01, 3000);
     expect(mapOf(el).getCenter().lng).toBeCloseTo(-0.1276, 2);
     expect(mapOf(el).getZoom()).toBe(11);
@@ -620,7 +621,7 @@ test('a trip with no stops asks nothing of the device as it opens; Where I am as
     // The map off: nothing to center, the button off with it.
     bar(el, 'Map').click();
     await settle(el);
-    expect(bar(el, 'Where I am').disabled).toBe(true);
+    expect(inBar(el, 'trip.locate')!.disabled).toBe(true);
     // On again: the switch is kept, and the trip next has its map.
     bar(el, 'Map').click();
   } finally {

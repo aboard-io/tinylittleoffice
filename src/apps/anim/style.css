@@ -97,10 +97,6 @@
   .anim-draw .draw-wrap[data-spatial] {
     height: calc(var(--to-col-h) - 7.25rem - var(--anim-row-h));
   }
-  /* Pixel art is the Drawing Tool's own: Draw mode here draws shapes (the menu stays where a background tile can be taken off). */
-  .anim-draw:not([data-tile]) .draw-mode {
-    display: none;
-  }
 
   .anim-props {
     display: grid;

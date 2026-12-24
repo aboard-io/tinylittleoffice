@@ -14,11 +14,12 @@ const SHAPES = 'Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --
 const LIFT = '---\ntitle: Lift off\nframes: 24\nfps: 8\n---\n' + SHAPES + '\nShape | Keys\n--- | ---\n0 | 0,0,0,0,1,0; 23,0,-80,0,1,0,i\n1 | 0,0,0,0,1,0; 23,200,-200,80,1,-30,d\n';
 
 const value = (page: Page) => page.evaluate(() => (document.querySelector('to-anim-editor') as HTMLElement & { value: string }).value);
-/** Every element with words of its own in the editor and its bar whose words are wider (or taller) than its box. */
+/** The elements whose text is wider or taller than their box. Text hidden for screen readers (clip-path) is left out. */
 const cut = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('to-anim-editor *')]
       .filter((el) => el.offsetWidth > 0 && !el.closest('svg') && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+      .filter((el) => getComputedStyle(el).clipPath === 'none')
       .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
       .map((el) => `${el.className || el.tagName}: ${el.textContent!.trim()}`),
   );

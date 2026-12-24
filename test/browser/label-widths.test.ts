@@ -9,7 +9,7 @@
 // - a bar button that shows its words (bar.ts cmdBtn, a menu with words, a <to-menu> labelled with a command):
 //   the English words' width and a third more (the bar is one row that scrolls sideways; a label a third longer keeps
 //   the row about as long as the English one, and the stylesheet sets the bar no max label width of its own);
-// - a menu row (menu.ts): the menu's widest (kit.css .to-menu, min(22.5em, 100vw - 1em)) less its padding, the row's,
+// - a menu row (menu.ts), also for a command under the bar's More ▾: the menu's widest (kit.css .to-menu, min(22.5em, 100vw - 1em)) less its padding, the row's,
 //   the icon and the keys, at a phone's 390px; the stylesheet lets a row's words wrap, so the room is as many lines
 //   as the English takes (one, nearly always: a translation may not wrap where the English does not);
 // - a dialog's button (the Share dialog's, drawn in English at 390px and read from the page): the English words' width,
@@ -92,16 +92,35 @@ const RAISED: { key: string; slot: Slot; langs: string[]; why: string }[] = [
     langs: ['es', 'fr', 'it', 'pt-br'],
     why: 'the verb and the diagram’s name, both needed: the outline’s view menu offers the outline itself beside these',
   },
+  // Rows under More ▾ whose names are long in English too. They wrap to one more line.
+  { key: 'draw-join-two-shapes', slot: 'menu', langs: ['de', 'fr', 'ja', 'nl', 'pl', 'ru', 'uk', 'yi'], why: 'the act and the two shapes; its keys (K / Shift+K) take a third of the row' },
+  { key: 'draw-add-alt-text-describe-this', slot: 'menu', langs: ['de'], why: 'a sentence that asks for the words and says who they are for' },
+  {
+    key: 'sheet-fill-right-from-first-column',
+    slot: 'menu',
+    langs: ['de', 'es', 'fr', 'ht', 'it', 'nl', 'pl', 'pt-br', 'ru', 'uk', 'yi'],
+    why: 'which way and from where, both needed beside Fill down from the top row',
+  },
+  { key: 'sheet-fit-columns-to-page', slot: 'menu', langs: ['de', 'es', 'fr', 'it', 'nl', 'ru', 'uk'], why: 'the columns and the page, both needed' },
+  {
+    key: 'sheet-lock-these-cells-so-reader',
+    slot: 'menu',
+    langs: ['de', 'es', 'fr', 'it', 'ja', 'nl', 'pl', 'pt-br', 'ru', 'uk'],
+    why: 'what a lock does, said whole: nothing else on the row says it',
+  },
+  { key: 'trip-join-stops-in-order', slot: 'menu', langs: ['de', 'fr', 'nl', 'ru', 'uk', 'yi'], why: 'the stops and their order, both needed' },
   // The bar's buttons with words: the one-third rule is cruel to a word of four or five letters.
+  {
+    key: 'outline-view-as',
+    slot: 'bar',
+    langs: ['ar', 'bn', 'de', 'it', 'nl', 'pl', 'ru', 'uk', 'ur'],
+    why: 'a verb and its preposition, short in English; drawn at a desktop’s width alone, where a bar of eight controls has the room',
+  },
   { key: 'sheet-chart', slot: 'bar', langs: ['de', 'fr', 'nl', 'pl'], why: 'Diagramm, Graphique, Grafiek, Wykres: the glossary’s word for a chart, beside an English word Plex sets narrow' },
-  { key: 'cal-time-zone', slot: 'bar', langs: ['fr'], why: 'fuseau horaire is the only term' },
   // Russian: its words run a third longer than English.
-  { key: 'cal-time-zone', slot: 'bar', langs: ['ru'], why: 'Russian words are about a third longer than English; the glossary’s term has no shorter form with the meaning' },
-  { key: 'outline-connect', slot: 'bar', langs: ['ru'], why: 'Russian words are about a third longer than English; the glossary’s term has no shorter form with the meaning' },
   { key: 'outline-draw-as-family-tree', slot: 'menu', langs: ['ru'], why: 'Russian words are about a third longer than English; the glossary’s term has no shorter form with the meaning' },
   { key: 'sheet-chart', slot: 'bar', langs: ['ru'], why: 'Russian words are about a third longer than English; the glossary’s term has no shorter form with the meaning' },
   { key: 'write-page-break', slot: 'menu', langs: ['ru'], why: 'Russian words are about a third longer than English; the glossary’s term has no shorter form with the meaning' },
-  { key: 'cal-time-zone', slot: 'bar', langs: ['uk'], why: 'Ukrainian words run a third longer than English, as Russian’s do; the glossary’s term has no shorter form with the meaning' },
   { key: 'diagram-mind-map', slot: 'bar', langs: ['uk'], why: 'Ukrainian words run a third longer than English, as Russian’s do; the glossary’s term has no shorter form with the meaning' },
   { key: 'sheet-chart', slot: 'bar', langs: ['uk'], why: 'Ukrainian words run a third longer than English, as Russian’s do; the glossary’s term has no shorter form with the meaning' },
   { key: 'write-page-break', slot: 'menu', langs: ['uk'], why: 'Ukrainian words run a third longer than English, as Russian’s do; the glossary’s term has no shorter form with the meaning' },
@@ -165,7 +184,7 @@ function slots(cmds: Command[]): Measure[] {
     const key = keyOf(cmd);
     if (!key) continue;
     if (cmd.where.includes('bar') && wordedIds.has(cmd.id)) out.push({ cmd: cmd.id, key, slot: 'bar', font: barFont, room: { times: 4 / 3 } });
-    if (cmd.where.some((w) => w.startsWith('menu:'))) {
+    if (cmd.more || cmd.where.some((w) => w.startsWith('menu:'))) {
       // A menu row (menu.ts): at the menu's widest, its icon (or swatch), the words, its keys and the check of a state.
       render(
         html`<div class="to-menu" style="width: 100vw; position: static"><button type="button" class="to-menu-item">${cmd.icon || cmd.swatch ? icon(UI.check, 18) : ''}<span class="to-menu-words"><span></span></span>${cmd.keys ? html`<kbd class="to-menu-keys">${keysText(cmd.keys)}</kbd>` : ''}${cmd.pressed ? icon(UI.check, 16, 'to-menu-check') : ''}</button></div>`,
@@ -243,11 +262,11 @@ afterAll(() => page.viewport(1100, 800));
 
 test('the slots are found: the bar commands that show their words, the menus’ rows, each with a font and a room', () => {
   // The scan of the apps' code finds the bar buttons with words; these are some it must find.
-  for (const id of ['outline.connect', 'draw.mode', 'draw.background', 'diagram.kind', 'sheet.chart', 'anim.draw', 'anim.move', 'anim.fx', 'cal.zone']) expect(wordedIds, id).toContain(id);
+  for (const id of ['outline.view', 'diagram.kind', 'sheet.chart', 'anim.draw', 'anim.move', 'anim.fx']) expect(wordedIds, id).toContain(id);
   const bar = measures.filter((m) => m.slot === 'bar');
   const menu = measures.filter((m) => m.slot === 'menu');
-  // (Six: the Animator's Effects are the chosen shape's sliders, not its bar.)
-  expect(bar.length).toBeGreaterThanOrEqual(6);
+  // The Animator's Effects are drawn beside the sliders, not in the bar.
+  expect(bar.length).toBeGreaterThanOrEqual(3);
   expect(menu.length).toBeGreaterThan(50);
   for (const m of menu) {
     // At 390px a menu is at most 374px, and its padding, an icon and keys leave the words less.

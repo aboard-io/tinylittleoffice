@@ -7,7 +7,7 @@ import { page } from 'vitest/browser';
 import '../../../styles.css';
 import '../editor.ts';
 import type { ToDrawEditor } from '../editor.ts';
-import { until, tick } from '../../../../test/browser/helpers.ts';
+import { inBar, onInBar, tapBar, tick, until } from '../../../../test/browser/helpers.ts';
 import { BASE, remScale } from '../../../kit/ui/zoom.ts';
 
 const DRAWING = 'Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\no | 4 | 6 | 16 | 8 | 1b | Browser\no | 32 | 6 | 16 | 8 | 1b | Server\nk | 0 | 1 | 0 | 0 | 0 | asks\n';
@@ -26,7 +26,6 @@ async function editor(value = ''): Promise<{ el: ToDrawEditor; last: () => strin
   return { el, changes, last: () => changes.at(-1) };
 }
 const button = (el: HTMLElement, label: string) => el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-const byWords = (el: HTMLElement, words: string) => [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.includes(words))!;
 const canvas = (el: HTMLElement) => el.querySelector<SVGSVGElement>('svg.draw-canvas')!;
 /** A pointer put down and lifted at a point of the canvas, in canvas units (640 by 400): on whatever is drawn there, as a real pointer lands. */
 async function tap(el: ToDrawEditor, x: number, y: number, to?: [number, number]) {
@@ -40,8 +39,9 @@ async function tap(el: ToDrawEditor, x: number, y: number, to?: [number, number]
   svg.dispatchEvent(new PointerEvent('pointerup', { ...at(...(to ?? [x, y])), buttons: 0 }));
   await el.updateComplete;
 }
-async function pick(el: ToDrawEditor, opener: HTMLElement, words: string) {
-  opener.click();
+async function pick(el: ToDrawEditor, opener: HTMLElement | string, words: string) {
+  if (typeof opener === 'string') await tapBar(el, opener);
+  else opener.click();
   await until(() => !!document.querySelector('[popover]:popover-open'));
   const items = [...document.querySelectorAll<HTMLElement>('[popover]:popover-open [role^=menuitem]')];
   const item = items.find((x) => x.textContent!.includes(words));
@@ -55,9 +55,9 @@ const key = (el: HTMLElement, k: string, more: KeyboardEventInit = {}) => el.que
 test('a tool and a tap make a shape of the default size; a drag draws one; the keys nudge and delete; undo takes it back', async () => {
   const { el, last, changes } = await editor();
   expect(button(el, 'Select').getAttribute('aria-pressed')).toBe('true');
-  button(el, 'Rectangle').click();
+  await tapBar(el, 'draw.tool.r');
   await el.updateComplete;
-  expect(button(el, 'Rectangle').getAttribute('aria-pressed')).toBe('true');
+  expect(onInBar(el, 'draw.tool.r')).toBe(true);
   await tap(el, 100, 100);
   expect(last()).toBe('Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\nr | 13 | 13 | 12 | 6 | 0 |\n');
   // The new shape is selected and the select tool is back; the handle is drawn.
@@ -93,9 +93,9 @@ test('tapping a shape selects it; a drag moves it; Arrange keeps Delete, Bring t
   // The bar has no Colour or Style menus now (they are the contextual bar's); Arrange has no Label.
   expect(el.querySelector('.draw-colour, .draw-style')).toBeNull();
   const n = last()!;
-  await pick(el, el.querySelector<HTMLButtonElement>('.draw-arrange button')!, 'Send to back');
+  await pick(el, 'draw.arrange', 'Send to back');
   expect(last()).toBe(n);
-  await pick(el, el.querySelector<HTMLButtonElement>('.draw-arrange button')!, 'Bring to front');
+  await pick(el, 'draw.arrange', 'Bring to front');
   expect(last()!.split('\n').slice(2)).toEqual(['o | 32 | 6 | 16 | 8 | 1b | Server', 'k | 2 | 0 | 0 | 0 | 0 | asks', 'o | 12 | 10 | 16 | 8 | 1b | Browser', '']);
 });
 
@@ -352,7 +352,7 @@ test('an icon before the words stays out of the overlay and is put back', async 
 
 test('a new text shape starts with its words open and selected; typing replaces them and the box grows; left empty, it goes', async () => {
   const { el, last } = await editor();
-  button(el, 'Text').click();
+  await tapBar(el, 'draw.tool.t');
   await el.updateComplete;
   await tap(el, 100, 100);
   const w = words(el);
@@ -370,7 +370,7 @@ test('a new text shape starts with its words open and selected; typing replaces 
   expect(+last()!.split('\n').at(-2)!.split(' | ')[4]).toBeGreaterThan(3);
   await wordsKey(el, 'Enter');
   // Another, emptied: taken out when done.
-  button(el, 'Text').click();
+  await tapBar(el, 'draw.tool.t');
   await el.updateComplete;
   await tap(el, 100, 300);
   box(el).dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true, composed: true }));
@@ -388,7 +388,7 @@ test('pixel mode has no contextual bar', async () => {
   const { el } = await editor(DRAWING);
   await tap(el, 96, 80);
   await until(() => ctxOpen(el));
-  await pick(el, el.querySelector<HTMLButtonElement>('.draw-mode button')!, '8×8');
+  await pick(el, 'draw.mode', '8×8');
   await el.updateComplete;
   expect(ctxOpen(el)).toBe(false);
 });
@@ -397,9 +397,8 @@ test('Insert places a shape in the middle; the alt dialog asks until written and
   const { el, last, changes } = await editor(DRAWING);
   await pick(el, el.querySelector<HTMLButtonElement>('to-insert button')!, 'Cylinder');
   expect(last()).toContain('\nc | 40 | 28 | 12 | 6 | 0 |\n');
-  const alt = el.querySelector<HTMLButtonElement>('.draw-alt')!;
-  expect(alt.getAttribute('aria-label')).toMatch(/^Add alt text/);
-  alt.click();
+  expect(inBar(el, 'draw.alt')!.textContent!.trim()).toMatch(/^Add alt text/);
+  await tapBar(el, 'draw.alt');
   await until(() => !!el.querySelector('dialog[open]'));
   const box = el.querySelector<HTMLTextAreaElement>('.draw-alt-dialog textarea')!;
   expect(box.placeholder).toBe('A drawing of Browser, Server. Browser leads to Server (asks).');
@@ -411,12 +410,12 @@ test('Insert places a shape in the middle; the alt dialog asks until written and
   await until(() => !el.querySelector('dialog[open]'));
   expect(changes).toHaveLength(n + 1);
   expect(last()!.startsWith('---\nalt: A browser asks a server for a page.\n---\n')).toBe(true);
-  expect(el.querySelector('.draw-alt')!.getAttribute('aria-label')).toBe('Alt text: A browser asks a server for a page.');
+  await until(() => inBar(el, 'draw.alt')!.textContent!.trim() === 'Alt text: A browser asks a server for a page.');
 });
 
 test('pixel mode: the menu sets the grid, taps paint squares, fill floods, Use as background writes the tile and goes back to shapes', async () => {
   const { el, last } = await editor();
-  await pick(el, el.querySelector<HTMLButtonElement>('.draw-mode button')!, '8×8');
+  await pick(el, 'draw.mode', '8×8');
   expect(last()).toBe('---\ngrid: 8\n---\n');
   const grid = el.querySelector<SVGSVGElement>('svg.draw-pixels')!;
   const b = grid.getBoundingClientRect();
@@ -461,33 +460,33 @@ test('pixel mode: the menu sets the grid, taps paint squares, fill floods, Use a
   el.querySelector<HTMLButtonElement>('.draw-bar button:has(> span.to-swatch)')!.click();
   await el.updateComplete;
   expect(last()).toBe(n);
-  byWords(el, 'Background').click();
+  await tapBar(el, 'draw.background');
   await el.updateComplete;
   const doc = last()!;
   expect(doc.startsWith('---\ntile: 8:ccgggggg/cggggggg/gggggggg/gggggggg/gggggggg/gggggggg/gggggggg/gggggggg\n---\n')).toBe(true);
   expect(doc).not.toContain('grid:');
   // Back in shapes mode, the tile is drawn behind the canvas, and the mode menu can take it away.
   expect(el.querySelector('svg.draw-canvas pattern#draw-tile')).not.toBeNull();
-  await pick(el, el.querySelector<HTMLButtonElement>('.draw-mode button')!, 'Remove background');
+  await pick(el, 'draw.mode', 'Remove background');
   expect(last()).not.toContain('tile:');
 });
 
 test("a mode chosen from the bar's menu draws another bar and surface: the focus goes to the new surface, never to the body (on a phone the bar would go with it)", async () => {
   const { el } = await editor();
   const surface = () => el.querySelector<HTMLElement>('.draw-wrap')!;
-  await pick(el, el.querySelector<HTMLButtonElement>('.draw-mode button')!, '8×8');
+  await pick(el, 'draw.mode', '8×8');
   await until(() => document.activeElement !== document.body);
   expect(surface().classList.contains('draw-pixel-wrap')).toBe(true);
   expect(document.activeElement).toBe(surface());
-  await pick(el, el.querySelector<HTMLButtonElement>('.draw-mode button')!, 'Shapes');
+  await pick(el, 'draw.mode', 'Shapes');
   await until(() => document.activeElement !== document.body);
   expect(document.activeElement).toBe(surface());
   // Use as background goes back to shapes the same way.
-  await pick(el, el.querySelector<HTMLButtonElement>('.draw-mode button')!, '8×8');
+  await pick(el, 'draw.mode', '8×8');
   button(el, 'Red').click();
   key(el, 'Enter');
   await el.updateComplete;
-  byWords(el, 'Background').click();
+  await tapBar(el, 'draw.background');
   await el.updateComplete;
   await until(() => document.activeElement !== document.body);
   expect(document.activeElement).toBe(surface());
@@ -517,7 +516,7 @@ test('at phone width: the bar is one row of 44px buttons, the words typed on a s
     const ctxRect = el.querySelector('.draw-context .to-context')!.getBoundingClientRect();
     expect(ctxRect.left).toBeGreaterThanOrEqual(0);
     expect(ctxRect.right).toBeLessThanOrEqual(390);
-    await pick(el, el.querySelector<HTMLButtonElement>('.draw-mode button')!, '16×16');
+    await pick(el, 'draw.mode', '16×16');
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     expect(Math.round(el.querySelector<HTMLElement>('to-bar')!.getBoundingClientRect().height / remScale())).toBeLessThanOrEqual(56);
   } finally {
@@ -569,7 +568,7 @@ test('§1 Undo/Redo: the last two tools of both bars, off with nothing to undo, 
   tools()[1].click();
   await el.updateComplete;
   expect(last()).not.toContain('Browser');
-  await pick(el, el.querySelector<HTMLButtonElement>('.draw-mode button')!, '8×8');
+  await pick(el, 'draw.mode', '8×8');
   expect(tools().map((b) => b.getAttribute('aria-label'))).toEqual(['Undo', 'Redo']);
 });
 
@@ -635,10 +634,10 @@ test('§5 Escape: one step per press, the chosen shape first, then the tool back
   const { el } = await editor(DRAWING);
   await tap(el, 96, 80);
   await press(el, 'r');
-  expect(button(el, 'Rectangle').getAttribute('aria-pressed')).toBe('true');
+  expect(onInBar(el, 'draw.tool.r')).toBe(true);
   expect(await press(el, 'Escape')).toBe(true);
   expect(handles(el)).toBe(0);
-  expect(button(el, 'Rectangle').getAttribute('aria-pressed')).toBe('true');
+  expect(onInBar(el, 'draw.tool.r')).toBe(true);
   expect(await press(el, 'Escape')).toBe(true);
   expect(button(el, 'Select').getAttribute('aria-pressed')).toBe('true');
   expect(await press(el, 'Escape')).toBe(false);
@@ -651,21 +650,21 @@ test('§5 Escape: one step per press, the chosen shape first, then the tool back
   expect(el.querySelector('svg.draw-canvas line[stroke-dasharray="5 4"]')).toBeNull();
   ptr(el, 'pointerup', 320, 80);
   await el.updateComplete;
-  expect(button(el, 'Join two shapes').getAttribute('aria-pressed')).toBe('true');
+  expect(onInBar(el, 'draw.tool.k')).toBe(true);
 });
 
 test("§1 the canvas's keys never act from a bar button: Enter presses the button, a letter is no tool, Delete removes nothing; in pixel mode Space and Enter press the bar's buttons, and the arrows walk the bar", async () => {
   const { el, last } = await editor(DRAWING);
   await tap(el, 96, 80);
-  const zoom = button(el, 'Zoom in');
-  zoom.focus();
-  expect(await press(el, 'Enter', {}, zoom)).toBe(false);
+  const brush = inBar(el, 'draw.tool.f')!;
+  brush.focus();
+  expect(await press(el, 'Enter', {}, brush)).toBe(false);
   expect(words(el).hidden).toBe(true);
-  expect(await press(el, 'r', {}, zoom)).toBe(false);
+  expect(await press(el, 'r', {}, brush)).toBe(false);
   expect(button(el, 'Select').getAttribute('aria-pressed')).toBe('true');
-  await press(el, 'Delete', {}, zoom);
+  await press(el, 'Delete', {}, brush);
   expect(last()).toBeUndefined();
-  await pick(el, el.querySelector<HTMLButtonElement>('.draw-mode button')!, '8×8');
+  await pick(el, 'draw.mode', '8×8');
   const n = last();
   const pencil = button(el, 'Pencil');
   pencil.focus();
@@ -679,7 +678,7 @@ test("§1 the canvas's keys never act from a bar button: Enter presses the butto
 
 test('§1 Enter in the alt dialog is Done', async () => {
   const { el, last } = await editor(DRAWING);
-  el.querySelector<HTMLButtonElement>('.draw-alt')!.click();
+  await tapBar(el, 'draw.alt');
   await until(() => !!el.querySelector('dialog[open]'));
   const box = el.querySelector<HTMLTextAreaElement>('.draw-alt-dialog textarea')!;
   box.value = 'Two boxes';
@@ -775,7 +774,7 @@ test('§5 Shift+tap adds a shape to those in hand (and takes it away again); a d
 
 test('§5 the resize handle has a 44px hit area under a finger', async () => {
   const real = window.matchMedia;
-  window.matchMedia = ((q: string) => ({ ...real.call(window, q), matches: q.includes('coarse') || real.call(window, q).matches })) as typeof window.matchMedia;
+  window.matchMedia = ((q: string) => (q.includes('coarse') ? { matches: true } : real.call(window, q))) as typeof window.matchMedia;
   try {
     const { el } = await editor(DRAWING);
     await tap(el, 96, 80);
@@ -872,7 +871,7 @@ test('§5 a join from the keys: with the Join tool the arrows go from shape to s
 test('§7 the empty canvas keeps a finger for the marquee while the drawing fits, and lets it pan once zoomed in; a shape, a handle, a tool in hand keep it', async () => {
   const { el } = await editor(DRAWING);
   expect(getComputedStyle(canvas(el)).touchAction).toBe('none');
-  button(el, 'Zoom in').click();
+  await tapBar(el, 'draw.zoomin');
   await el.updateComplete;
   expect(getComputedStyle(canvas(el)).touchAction).toBe('pan-x pan-y');
   expect(getComputedStyle(canvas(el).querySelector('.shape')!).touchAction).toBe('none');
@@ -1109,14 +1108,14 @@ test("a paste into a shape's label brings the words and their marks alone: no it
 
 test('the Icon dialog closed with nothing picked gives the focus back where it was', async () => {
   const { el } = await editor(DRAWING);
-  const alt = el.querySelector<HTMLButtonElement>('.draw-alt')!;
-  alt.focus();
+  const more = el.querySelector<HTMLButtonElement>('.to-more > button')!;
+  more.focus();
   const picking = el.pickIcon();
   await until(() => !!document.querySelector('to-dialog.to-icons dialog[open]'));
   document.querySelector<HTMLDialogElement>('to-dialog.to-icons dialog')!.close();
   await picking;
   await tick();
-  expect(document.activeElement).toBe(alt);
+  expect(document.activeElement).toBe(more);
 });
 
 test('the focus is a ring on the paper, seen over it, not round the room below it on a tall screen', async () => {

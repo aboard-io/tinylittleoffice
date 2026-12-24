@@ -10,6 +10,7 @@
  * and Backspace; the Join tool's arrows and Enter; in pixel mode the arrows move and Enter or Space paints.
  */
 import {
+  Accessibility,
   ArrowDownToLine,
   ArrowUpToLine,
   Blend,
@@ -58,17 +59,17 @@ type Icon = Command['icon'];
 
 /** How far a turn goes by the keys and the bar. */
 export const TURN_STEP = 15;
-/** The tools in the bar, a key each. */
-export const TOOLS: { id: Tool; name: string; hint?: string; icon: Icon; key: string }[] = [
+/** The tools and their keys. A phone's bar shows only Select and Freehand: Insert ▾ places rectangles and text there. */
+const TOOLS: { id: Tool; name: string; hint?: string; icon: Icon; key: string; more?: Command['more'] }[] = [
   { id: 'select', name: 'draw-select', icon: MousePointer2, key: 'V' },
-  { id: 'r', name: 'draw-rectangle', icon: Square, key: 'R' },
-  { id: 'e', name: 'draw-ellipse', icon: Circle, key: 'E' },
-  { id: 'd', name: 'draw-diamond', icon: Diamond, key: 'D' },
-  { id: 'l', name: 'draw-line', icon: Minus, key: 'L' },
-  { id: 'a', name: 'draw-arrow', icon: MoveRight, key: 'A' },
-  { id: 't', name: 'common-text', icon: Type, key: 'T' },
-  { id: 'k', name: 'draw-join-two-shapes', icon: Spline, key: 'K' },
-  { id: 'v', name: 'draw-pen', hint: 'draw-any-shape-tap-for-each', icon: PenTool, key: 'P' },
+  { id: 'r', name: 'draw-rectangle', icon: Square, key: 'R', more: 'phone' },
+  { id: 'e', name: 'draw-ellipse', icon: Circle, key: 'E', more: true },
+  { id: 'd', name: 'draw-diamond', icon: Diamond, key: 'D', more: true },
+  { id: 'l', name: 'draw-line', icon: Minus, key: 'L', more: true },
+  { id: 'a', name: 'draw-arrow', icon: MoveRight, key: 'A', more: true },
+  { id: 't', name: 'common-text', icon: Type, key: 'T', more: 'phone' },
+  { id: 'k', name: 'draw-join-two-shapes', icon: Spline, key: 'K', more: true },
+  { id: 'v', name: 'draw-pen', hint: 'draw-any-shape-tap-for-each', icon: PenTool, key: 'P', more: true },
   { id: 'f', name: 'draw-freehand', hint: 'draw-drag-to-draw-line-or', icon: Brush, key: 'F' },
 ];
 /** Every shape Insert ▾ can place, the bar's and the rest. */
@@ -242,7 +243,7 @@ const ACT: Command<Dr>[] = [
     keys: 'Mod+V',
     native: true,
     where: ['context', 'menu:insert'],
-    heading: 'draw-more',
+    heading: 'common-more',
     group: 'clip',
     when: (d) => canvas(d) && !typing(d),
     does: (d) => d.pasteIn(),
@@ -264,9 +265,9 @@ const INSERTS: Command<Dr>[] = [
   cmd('insert.l', 'draw-line', { icon: Minus, heading: 'common-lines', where: ['menu:insert'], does: (d) => d.insert('l') }),
   cmd('insert.a', 'draw-arrow', { icon: MoveRight, heading: 'common-lines', where: ['menu:insert'], does: (d) => d.insert('a') }),
   cmd('insert.k', 'draw-join-two-shapes', { icon: Spline, hint: 'draw-press-on-one-shape-and', heading: 'common-lines', where: ['menu:insert'], does: (d) => (d.tool = 'k') }),
-  cmd('insert.icon', 'draw-icon', { icon: Smile, heading: 'draw-more', where: ['menu:insert'], does: (d) => d.pickIcon() }),
-  cmd('insert.pen', 'draw-pen', { icon: PenTool, hint: 'draw-any-shape-tap-for-each', heading: 'draw-more', where: ['menu:insert'], does: (d) => (d.tool = 'v') }),
-  cmd('insert.free', 'draw-freehand', { icon: Brush, hint: 'draw-drag-to-draw-line-or', heading: 'draw-more', where: ['menu:insert'], does: (d) => (d.tool = 'f') }),
+  cmd('insert.icon', 'draw-icon', { icon: Smile, heading: 'common-more', where: ['menu:insert'], does: (d) => d.pickIcon() }),
+  cmd('insert.pen', 'draw-pen', { icon: PenTool, hint: 'draw-any-shape-tap-for-each', heading: 'common-more', where: ['menu:insert'], does: (d) => (d.tool = 'v') }),
+  cmd('insert.free', 'draw-freehand', { icon: Brush, hint: 'draw-drag-to-draw-line-or', heading: 'common-more', where: ['menu:insert'], does: (d) => (d.tool = 'f') }),
 ];
 
 /** The canvas's own keys: a pen's, the Join tool's, a step out, the letters, and what acts on the shapes in hand. */
@@ -304,14 +305,26 @@ const PIXELS: Command<Dr>[] = [
   ...PIXEL_INKS.map((ink) =>
     cmd(`pixel.${ink.k}`, ink.name, { data: true, swatch: () => TILE_INKS[ink.k], where: ['bar'], when: (d) => !!d.view.grid, pressed: (d) => d.ink === ink.k, does: (d) => (d.ink = ink.k) }),
   ),
-  cmd('eraser', 'draw-eraser', { icon: Eraser, where: ['bar'], when: (d) => !!d.view.grid, pressed: (d) => d.ink === '.', does: (d) => (d.ink = '.') }),
-  cmd('pencil', 'draw-pencil', { icon: Pencil, where: ['bar'], when: (d) => !!d.view.grid, pressed: (d) => d.pmode === 'pen', does: (d) => d.paintWith('pen') }),
-  cmd('bucket', 'draw-fill', { icon: PaintBucket, where: ['bar'], when: (d) => !!d.view.grid, pressed: (d) => d.pmode === 'fill', does: (d) => d.paintWith('fill') }),
-  cmd('clear', 'draw-clear-grid', { icon: Trash2, where: ['bar'], when: (d) => !!d.view.grid, disabled: (d) => !tileFilled(d.view.pixels), does: (d) => d.clearPixels() }),
+  cmd('eraser', 'draw-eraser', { icon: Eraser, where: ['bar'], takesFocus: true, when: (d) => !!d.view.grid, pressed: (d) => d.ink === '.', does: (d) => (d.ink = '.') }),
+  cmd('pencil', 'draw-pencil', { icon: Pencil, where: ['bar'], takesFocus: true, when: (d) => !!d.view.grid, pressed: (d) => d.pmode === 'pen', does: (d) => d.paintWith('pen') }),
+  cmd('bucket', 'draw-fill', { icon: PaintBucket, where: ['bar'], takesFocus: true, when: (d) => !!d.view.grid, pressed: (d) => d.pmode === 'fill', does: (d) => d.paintWith('fill') }),
+  cmd('clear', 'draw-clear-grid', {
+    icon: Trash2,
+    where: ['bar'],
+    more: true,
+    heading: 'common-document',
+    takesFocus: true,
+    when: (d) => !!d.view.grid,
+    disabled: (d) => !tileFilled(d.view.pixels),
+    does: (d) => d.clearPixels(),
+  }),
   cmd('background', 'draw-background', {
     hint: 'draw-use-as-background',
     icon: Wallpaper,
     where: ['bar'],
+    more: true,
+    heading: 'common-document',
+    takesFocus: true,
     when: (d) => !!d.view.grid,
     disabled: (d) => !tileFilled(d.view.pixels),
     does: (d) => d.useAsBackground(),
@@ -335,6 +348,10 @@ const TOOL_CMDS: Command<Dr>[] = [
       hint: x.hint,
       keys: x.id === 'k' ? 'K / Shift+K' : x.key,
       where: ['bar'],
+      more: x.more,
+      heading: 'draw-shapes',
+      takesFocus: true,
+      when: canvas,
       pressed: (d) => d.tool === x.id,
       does: (d, e) => d.pickTool(x.id, e),
     }),
@@ -342,15 +359,19 @@ const TOOL_CMDS: Command<Dr>[] = [
 ];
 
 const DRAW: Command<Dr>[] = [
-  ...TOOL_CMDS,
   cmd('insert', 'common-insert', { icon: UI.insert, menu: 'insert', where: ['bar'], takesFocus: true, when: canvas, does: () => undefined }),
   ...INSERTS,
+  ...TOOL_CMDS,
   cmd('mode', (d) => (d?.view.grid ? t('draw-pixels-n-n', { n: d.view.grid }) : t('draw-shapes')), {
     icon: Shapes,
     menu: 'mode',
     where: ['bar'],
+    more: true,
+    heading: 'common-document',
     document: true,
     takesFocus: true,
+    // The Animator has no pixel mode. It shows this menu only to remove a background tile.
+    when: (d) => !d.hasAttribute('data-shapes') || !!d.view.tile,
     does: () => undefined,
   }),
   cmd('mode.shapes', 'draw-shapes', { icon: Shapes, where: ['menu:mode'], pressed: (d) => !d.view.grid, does: (d) => d.setMode(0) }),
@@ -359,20 +380,56 @@ const DRAW: Command<Dr>[] = [
   cmd('icon', (d) => (d?.selected && !isLink(d.selected.k) ? t('draw-put-icon-on-this-shape') : t('draw-place-icon')), {
     icon: Smile,
     where: ['bar'],
+    more: true,
+    heading: 'draw-shapes',
+    takesFocus: true,
     when: canvas,
     pressed: (d) => d.tool === 'i',
     does: (d) => d.pickIcon(),
   }),
-  cmd('arrange', 'draw-arrange', { icon: Layers, menu: 'arrange', where: ['bar'], takesFocus: true, when: canvas, does: () => undefined }),
-  cmd('alt', (d) => (d?.view.alt ? t('draw-alt-text-alt', { alt: d.view.alt }) : t('draw-add-alt-text-describe-this')), {
+  cmd('arrange', 'draw-arrange', {
+    icon: Layers,
+    menu: 'arrange',
     where: ['bar'],
+    more: true,
+    heading: 'draw-shapes',
+    takesFocus: true,
+    when: canvas,
+    disabled: (d) => !d.selected,
+    does: () => undefined,
+  }),
+  cmd('alt', (d) => (d?.view.alt ? t('draw-alt-text-alt', { alt: d.view.alt }) : t('draw-add-alt-text-describe-this')), {
+    icon: Accessibility,
+    where: ['bar'],
+    more: true,
+    heading: 'common-document',
     document: true,
     takesFocus: true,
     when: canvas,
     does: (d) => d.openAlt(),
   }),
-  cmd('zoomout', 'common-zoom-out', { icon: ZoomOut, where: ['bar'], document: true, takesFocus: true, when: canvas, disabled: (d) => d.zoom <= 0.5, does: (d) => d.zoomBy(-0.25) }),
-  cmd('zoomin', 'common-zoom-in', { icon: ZoomIn, where: ['bar'], document: true, takesFocus: true, when: canvas, disabled: (d) => d.zoom >= 4, does: (d) => d.zoomBy(0.25) }),
+  cmd('zoomout', 'common-zoom-out', {
+    icon: ZoomOut,
+    where: ['bar'],
+    more: true,
+    heading: 'common-view',
+    document: true,
+    takesFocus: true,
+    when: canvas,
+    disabled: (d) => d.zoom <= 0.5,
+    does: (d) => d.zoomBy(-0.25),
+  }),
+  cmd('zoomin', 'common-zoom-in', {
+    icon: ZoomIn,
+    where: ['bar'],
+    more: true,
+    heading: 'common-view',
+    document: true,
+    takesFocus: true,
+    when: canvas,
+    disabled: (d) => d.zoom >= 4,
+    does: (d) => d.zoomBy(0.25),
+  }),
   ...INK,
   ...STYLES,
   ...SIZE,

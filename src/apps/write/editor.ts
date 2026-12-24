@@ -27,9 +27,9 @@ import { guard } from 'lit/directives/guard.js';
 import { SquarePen } from 'lucide';
 import { isRule, parse, withAlign, write, type Align, type Block, type Doc, type Op } from '../../doc/index.ts';
 import { lookup } from '../../kit/core/app.ts';
-import { cmdTool } from '../../kit/ui/bar.ts';
-import { contextOf, drawnIn, labelOf, runKey } from '../../kit/core/commands.ts';
-import { BOLD, BULLETS, CODE, FOOTNOTE, HIGHLIGHT, INDENT, ITALIC, LINK, NUMBERS, OUTDENT, STRIKE, UNDERLINE } from '../../kit/text/text-commands.ts';
+import { cmdBar } from '../../kit/ui/bar.ts';
+import { contextOf, phone, runKey } from '../../kit/core/commands.ts';
+import { TEXT_COMMANDS } from '../../kit/text/text-commands.ts';
 import { copyData, pasteFrom, writeClip, pasted } from '../../kit/text/clipboard.ts';
 import { SEP, type ContextEntry, type ToContext } from '../../kit/ui/context.ts';
 import { editFence, editTable, makeDoc, newTable } from '../../kit/ui/doc-dialog.ts';
@@ -62,7 +62,7 @@ import {
   wordCount,
   type Paper,
 } from './model.ts';
-import COMMANDS, { CARD, alignIcon } from './commands.ts';
+import COMMANDS, { CARD } from './commands.ts';
 import { lookOf, type LookId } from './look.ts';
 import { LOCKED_LANG } from '../../kit/share/locked.ts';
 import { host } from '../../kit/core/host.ts';
@@ -219,7 +219,7 @@ export class ToWriteEditor extends DocElement<Doc> {
   };
   /**
    * Everything the bar shows, as one key: the block's kind, its alignment and the marks at the caret, the look, the
-   * paper, Undo and Redo, the language, and what the page's own tools show (`ownKey`). The bar is drawn again only when
+   * paper, Undo and Redo, a phone's width, the language, and what the page's own tools show (`ownKey`). The bar is drawn again only when
    * it changes (`guard`), so a letter typed into a paragraph draws the words and not the bar.
    */
   private barKey(): string {
@@ -240,6 +240,7 @@ export class ToWriteEditor extends DocElement<Doc> {
       paperOf(this.doc),
       this.canUndo,
       this.canRedo,
+      phone(),
       language(),
       this.ownKey(),
     ].join('|');
@@ -706,19 +707,10 @@ export class ToWriteEditor extends DocElement<Doc> {
 
   /** The bar, drawn from what barKey() names: the registry's commands (commands.ts, kit/text/text-commands.ts), the words' with the text as their context. */
   private renderBar(): TemplateResult {
-    const x = this.text ?? null;
-    const own = (id: string) => COMMANDS.find((c) => c.id === `write.${id}`)!;
-    const menu = (id: string, cls: string, icon = own(id).icon!) =>
-      html`<to-menu class=${cls} icon-only keep .label=${labelOf(own(id), this)} .icon=${icon} .items=${drawnIn(COMMANDS, `menu:${own(id).menu}`, this)}></to-menu>`;
-    return html`<to-bar class="write-bar">
-        <to-insert .items=${drawnIn(COMMANDS, 'menu:insert', this)}></to-insert>
-        ${cmdTool(own('title'), this)} ${cmdTool(own('heading'), this)} ${cmdTool(own('subheading'), this)} ${cmdTool(own('paragraph'), this)}
-        ${[BOLD, ITALIC, UNDERLINE, STRIKE, HIGHLIGHT, CODE, LINK, FOOTNOTE].map((c) => cmdTool(c, x))}
-        ${cmdTool(own('icon'), this)}
-        ${[BULLETS, NUMBERS, OUTDENT, INDENT].map((c) => cmdTool(c, x))}
-        ${menu('align', 'write-align', alignIcon(this))} ${menu('look', 'write-look')} ${menu('paper', 'write-paper')}
-        ${this.undoTools()}
-      </to-bar>`;
+    return html`<to-bar class="write-bar">${cmdBar([
+      [COMMANDS, this],
+      [TEXT_COMMANDS, this.text ?? null],
+    ])}${this.undoTools()}</to-bar>`;
   }
 
   render() {
@@ -729,7 +721,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     return html`${this.readOnly ? nothing : guard([key], () => this.renderBar())}
       <div class="write-page" data-paper=${paper} data-look=${look.id}>
         ${this.renderFields()}
-        <to-text class="write-text" shape="doc" notes .blocks=${this.doc.blocks} .card=${this.card} label=${t('write-document')} placeholder=${t('write-here')} @text-ops=${this.onOps} @text-select=${this.onSelect} @text-embed=${this.onCardTap} @text-note=${this.onNote}></to-text>
+        <to-text class="write-text" shape="doc" notes .blocks=${this.doc.blocks} .card=${this.card} label=${t('common-document')} placeholder=${t('write-here')} @text-ops=${this.onOps} @text-select=${this.onSelect} @text-embed=${this.onCardTap} @text-note=${this.onNote}></to-text>
         ${this.renderNotes()}
       </div>
       <div class="write-foot"><span>${t('write-n-words', { n: words })}</span><span>${PAPERS[paper].name}</span></div>

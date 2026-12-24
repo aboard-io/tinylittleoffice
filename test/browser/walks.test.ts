@@ -211,7 +211,8 @@ function contextOf(cmd: Command, r: Real): unknown {
 /**
  * The focus where a person's way to a command leaves it: a command with keys runs where the focus is (its keys were
  * pressed there); one reached by a menu of the bar runs with the focus on that menu's button (a menu item chosen gives
- * it back there, menu.ts), unless the menu keeps the focus in the words; a bar button that takes the focus has it.
+ * it back there, menu.ts), or on More ▾ if the command is under it, unless the menu keeps the focus in
+ * the words; a bar button that takes the focus has it.
  */
 function placeFocus(cmd: Command) {
   if (cmd.keys) return;
@@ -222,7 +223,11 @@ function placeFocus(cmd: Command) {
   const menuEl = opener
     ? (document.querySelector<HTMLElement>(`to-menu${cls(opener.id)}:not([keep])`) ?? (menu === 'insert' ? document.querySelector<HTMLElement>('.to-editor to-bar to-insert') : null))
     : null;
-  const button = menuEl?.querySelector<HTMLElement>(':scope > button') ?? (cmd.takesFocus && cmd.where.includes('bar') ? document.querySelector<HTMLElement>(`button${cls(cmd.id)}`) : null);
+  const inBar = opener ?? (cmd.where.includes('bar') ? cmd : undefined);
+  const more = inBar && document.querySelector(`.to-editor .to-more .to-menu-item${cls(inBar.id)}`)?.closest('.to-more');
+  const button = more
+    ? more.querySelector<HTMLElement>(':scope:not([keep]) > button')
+    : (menuEl?.querySelector<HTMLElement>(':scope > button') ?? (cmd.takesFocus && cmd.where.includes('bar') ? document.querySelector<HTMLElement>(`button${cls(cmd.id)}`) : null));
   if (!visible(button)) return;
   // Reaching it closes a menu open elsewhere, as the tap on its button would.
   for (const m of document.querySelectorAll<HTMLElement>('.to-menu[popover]:popover-open')) if (!m.contains(button)) m.hidePopover();

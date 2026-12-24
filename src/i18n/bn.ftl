@@ -555,6 +555,14 @@ bar-undo = আনডু
 bar-redo = রিডু
 # en: 24345a14377fd821d3932f4e82f6431640955b0b
 common-today = আজ
+# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
+common-more = আরও
+# en: 05058e0b630498611ebc41894f7b1670dcd5870e
+common-paragraph = অনুচ্ছেদ
+# en: e214b8a29923056887b7edf6635d90dcbb2abe88
+common-document = ডকুমেন্ট
+# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
+common-view = ভিউ
 
 ## the editor (<to-text>): chips, cards and the bubbles
 
@@ -620,14 +628,10 @@ write-document-lowercase = ডকুমেন্ট
 common-words = লেখা
 # en: 703864836e29b00a7c7490f714fd2d18474de840
 write-words-on-page-headings-lists = পাতায় লেখা: শিরোনাম, তালিকা, লিংক ও টীকা, হিসাব করা টেবিল, লেটার বা A4 কাগজে ছাপার জন্য।
-# en: e214b8a29923056887b7edf6635d90dcbb2abe88
-write-document = ডকুমেন্ট
 # en: c8e96421471b1b78515795f2327d6cc3b45fd88d
 write-here = লেখা শুরু করুন…
 # en: 6b8ad00f4398c3aa47f82637d019dad9e4f9da0c
 write-subheading = উপশিরোনাম
-# en: 05058e0b630498611ebc41894f7b1670dcd5870e
-write-paragraph = অনুচ্ছেদ
 # en: b4d812c8bee8056808c14f1b31b6765342c8437e
 common-bring-out = বাইরে সরান
 # en: aacf42132cce6cf5c1608a5d27f90fcbf93ae851
@@ -1365,8 +1369,6 @@ draw-pink = গোলাপি
 draw-clear = স্বচ্ছ
 # en: b1985e387405e4d4afb40d5dac9b2656f5d6f770
 draw-shapes = আকার
-# en: 4bab2d8fe13fa6ab57f80098b414f0f734c5dd25
-draw-more = আরও
 # en: 34f9968677e8b728f4405bf338fba32c66bd2a77
 draw-icon = আইকন…
 # en: 64dd60fe1a049fe6db3eb1369dec2e42bf428e21
@@ -1399,8 +1401,6 @@ draw-place-icon = আইকন বসান
 common-zoom-in = জুম ইন
 # en: a4ae4b24a1f5369c2bff61abdbc221170e4b27d8
 common-zoom-out = জুম আউট
-# en: e30eff925100b7c3e119ed678e39009e962455b0
-draw-alt = অল্ট
 # en: f978200b112084eef0c088e1d0075ad2fbca39cf
 draw-alt-text = অল্ট টেক্সট
 # en: 5cb1c64554b7e1dc72e12360f2d04f33dc206b1d
@@ -2382,8 +2382,6 @@ cal-time-zone = টাইম জোন
 cal-times-in-zone = { $zone } সময়ে
 # en: 650642b1d6b4b1ecc4ad7d38bbdf110d582c4baf
 cal-times-or-on = বার, অথবা যতদিন না
-# en: 69bd4ef9fbd0894a22759c3766b859defbdedbc8
-cal-view = ভিউ
 # en: 97211a8888128314d9ca34d1005f08cb83ed5d9c
 cal-what = কী
 # en: 879e32326c5217968ac8e3a14e4a8a5214957264

@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import '../../../styles.css';
 import '../editor.ts';
 import type { ToDiagramEditor } from '../editor.ts';
-import { until } from '../../../../test/browser/helpers.ts';
+import { inBar, tapBar, until } from '../../../../test/browser/helpers.ts';
 
 async function editor(value: string): Promise<ToDiagramEditor> {
   document.body.innerHTML = '';
@@ -29,9 +29,8 @@ test('Print place cards: a sheet a page, a card a guest, the browser asked to pr
     }
   });
   watch.observe(document.body, { childList: true });
-  const btn = el.querySelector<HTMLButtonElement>('to-bar button[aria-label="Print place cards"]')!;
-  expect(btn.title).toMatch(/eight to a letter sheet/);
-  btn.click();
+  expect(inBar(el, 'diagram.cards')!.textContent).toMatch(/eight to a letter sheet/);
+  await tapBar(el, 'diagram.cards');
   await until(() => printed === 1);
   watch.disconnect();
   const html = document.querySelector<HTMLIFrameElement>('iframe.to-print')!.srcdoc;
@@ -45,5 +44,5 @@ test('Print place cards: a sheet a page, a card a guest, the browser asked to pr
 
 test('only a seating chart has place cards', async () => {
   const el = await editor('---\nkind: mind\n---\n- Idea\n');
-  expect(el.querySelector('to-bar button[aria-label="Print place cards"]')).toBeNull();
+  expect(inBar(el, 'diagram.cards')).toBeNull();
 });

@@ -333,6 +333,7 @@ await mount('write', text, main, save, { commands: [openRecord], context: pipeli
 | `label` | a function that returns your words. A string is the id of one of the suite's own messages. |
 | `keys` | such as `Mod+Shift+O`; separate alternatives with ` / ` |
 | `where` | `bar`, `menu:<name>`, `context`, or `keys-only` to draw it nowhere |
+| `more` | `true` puts a bar's command under the bar's More menu; `'phone'` does so only at a phone's width |
 | `icon`, `menu` | an icon for the button; or `menu: 'more'` for a menu of the commands in `menu:more` |
 | `when`, `disabled`, `pressed` | functions of the context: whether it applies, is dimmed, is on |
 | `does` | what it does, given the context; return `false` to let the key go on |
@@ -342,7 +343,8 @@ await mount('write', text, main, save, { commands: [openRecord], context: pipeli
 - If the context changes outside the editor, call the editor's `requestUpdate()` to draw the bar again.
 
 Outside an editor, call `runKey(event, commands, context)` from your own `keydown` listener. `cmdTool`, `cmdBtn` and
-`cmdMenu` draw a command for a `<to-bar>` as Lit templates. To draw it with something else, `drawnIn(commands, where,
+`cmdMenu` draw a command for a `<to-bar>` as Lit templates, and `cmdBar([[commands, context]])` draws a whole bar with its
+More menu. To draw it with something else, `drawnIn(commands, where,
 context)` gives plain objects, `labelOf` its words and `keysText` its keys as this device writes them.
 
 ## Theming

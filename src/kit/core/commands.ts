@@ -6,14 +6,14 @@
  * an app's its own commands.ts beside its editor (reached through AppDef.commands). Everything else is drawn or
  * checked from these:
  *
- * - the bars (bar.ts `cmdTool`, `cmdBtn`), the menus (`cmdMenu`, its rows `drawnIn`), the context bars and the
- *   selection bubble (`contextOf`);
+ * - the bars (bar.ts `cmdBar`, `cmdTool`, `cmdBtn`), where `more` puts a command under More ▾,
+ *   the menus (`cmdMenu`, its rows `drawnIn`), the context bars and the selection bubble (`contextOf`);
  * - the keys: each scope's element answers its own keydown with `runKey(e, its commands, its context)`, inner first
  *   (the words inside an app inside the page), and a key an inner scope took is not an outer one's;
  * - the shortcuts dialog and the drawer's search for anything (kit/ui/drawer.ts), which read the registry as the page runs;
  * - docs/editing.md's tables and the skill's list of commands (scripts/commands.ts, `npm run commands`);
- * - the graph lints (test/commands.test.ts): no key bound twice in one chain of scopes unless allowed, every bar
- *   command reachable by its keys or the bar's arrows, every label a message of en.ftl, every command run by a test;
+ * - the graph lints (test/commands.test.ts; test/browser/bar-rest.test.ts checks the drawn bars): no key bound twice in one
+ *   chain of scopes unless allowed, every bar command reachable by its keys or the bar's arrows, every label a message of en.ftl, every command run by a test;
  * - for a program rather than a page (src/commands.ts, `tinylittleoffice/commands`): the tools an assistant or an MCP
  *   server serves (`tools`), from what a command takes (`input`, a JSON Schema) and who may run it (`who`), and a page
  *   of documentation (`docsOf`). The site's commands carry none of these; a program's declare them.
@@ -76,11 +76,17 @@ export interface Command<C = any> {
   context?: (c: C) => boolean;
   /** A menu (the bar draws a <to-menu>): its items are the commands drawn in `menu:<this>`. */
   menu?: string;
+  /**
+   * Puts a bar command (`where` 'bar') under the bar's More ▾ (bar.ts `cmdBar`): `true` at every width, 'phone' at a
+   * phone's width. Leave it out for a command a newcomer needs, so it shows in the bar.
+   * test/browser/bar-rest.test.ts limits a bar to eight controls, and six on a phone.
+   */
+  more?: true | 'phone';
   /** Words drawn on the button in the icon's place ("S", "M", "L": a text size). */
   letter?: Words<C>;
   /** A colour shown as a dot in the icon's place (a theme's, an ink's). */
   swatch?: (c?: C) => string;
-  /** The heading a menu item sits under (Insert ▾'s "A new document"), through t(). */
+  /** The heading a menu item sits under (Insert ▾'s "A new document", More ▾'s "Paragraph"), through t(). */
   heading?: Words<C>;
   /**
    * In force only where a page holding the editor asks for it (the changes a host shows among the words), never on the
@@ -275,6 +281,8 @@ export const chords = (): boolean => keyboard.seen || !coarse();
 
 /** What a menu (menu.ts MenuItem) or a context bar (context.ts ContextItem) needs of a command, in its context. */
 export interface Drawn {
+  /** The command's id. */
+  id: string;
   label: string;
   /** A menu item's heading. */
   group?: string;
@@ -287,13 +295,16 @@ export interface Drawn {
   disabled?: boolean;
   pressed?: boolean;
   checked?: boolean;
+  /** The items of a submenu (menu.ts MenuItem `items`). */
+  items?: Drawn[];
   does(): void;
 }
-/** A command as an item of a menu or a context bar, in this context (null: none in hand, drawn disabled). */
-export function drawn<C>(cmd: Command<C>, c: C | null | undefined): Drawn {
+/** A command as an item of a menu or a context bar, in this context (null: drawn disabled). A menu command's items are looked up in `all`. */
+export function drawn<C>(cmd: Command<C>, c: C | null | undefined, all: readonly Command<C>[] = []): Drawn {
   const has = c !== null && c !== undefined;
   const pressed = has && cmd.pressed ? cmd.pressed(c) : undefined;
   return {
+    id: cmd.id,
     label: labelOf(cmd, has ? c : undefined),
     icon: cmd.icon,
     hint: say(cmd.hint, has ? c : undefined),
@@ -303,14 +314,19 @@ export function drawn<C>(cmd: Command<C>, c: C | null | undefined): Drawn {
     keys: cmd.keys,
     disabled: !has || !!cmd.disabled?.(c),
     ...(cmd.pressed ? { pressed: !!pressed, checked: !!pressed } : {}),
+    ...(cmd.menu ? { items: drawnIn(all, `menu:${cmd.menu}`, c) } : {}),
     does: () => void (has && run(cmd, c)),
   };
 }
-/** The commands of a list drawn where `where` says, in force in this context, as menu items. */
-export const drawnIn = <C>(cmds: readonly Command<C>[], where: Where, c: C | null | undefined): Drawn[] =>
+/** The commands drawn at `where` and in force in this context, as menu items. 'more' means the bar's commands under More ▾. */
+export const drawnIn = <C>(cmds: readonly Command<C>[], where: Where | 'more', c: C | null | undefined): Drawn[] =>
   cmds
-    .filter((cmd) => cmd.where.includes(where) && (c === null || c === undefined || ((!cmd.when || cmd.when(c)) && (where !== 'context' || !cmd.context || cmd.context(c)))))
-    .map((cmd) => drawn(cmd, c));
+    .filter(
+      (cmd) =>
+        (where === 'more' ? cmd.where.includes('bar') && inMore(cmd) : cmd.where.includes(where)) &&
+        (c === null || c === undefined || ((!cmd.when || cmd.when(c)) && (where !== 'context' || !cmd.context || cmd.context(c)))),
+    )
+    .map((cmd) => drawn(cmd, c, cmds));
 /** The same as a context bar's entries (context.ts): a gap, "|", between groups. */
 export function contextOf<C>(cmds: readonly Command<C>[], c: C): (Drawn | '|')[] {
   const sep = '|' as const;
@@ -327,3 +343,8 @@ export function contextOf<C>(cmds: readonly Command<C>[], c: C): (Drawn | '|')[]
 
 /** Whether the pointer is a finger (a phone, a tablet): the context bar is a row of the bottom bar, and a bar comes with the focus. */
 export const coarse = (): boolean => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+/** A phone's width. responsive.css uses the same number: keep them equal. */
+export const PHONE = '(max-width: 760px)';
+export const phone = (): boolean => typeof matchMedia !== 'undefined' && matchMedia(PHONE).matches;
+/** Whether a bar command is under More ▾ at this width. */
+export const inMore = (cmd: Command): boolean => cmd.more === true || (cmd.more === 'phone' && phone());

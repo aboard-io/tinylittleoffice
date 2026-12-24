@@ -115,7 +115,7 @@ import { applyAll, COL_NAMES, parse, parseInline, plainText, transform, write, w
 import { DocElement, type DocPick, type Entry } from '../../kit/core/element.ts';
 import { Rows, lastCopied, type RowItem, type RowRange, type RowSpan } from '../../kit/text/rows.ts';
 import { UI, icon } from '../../kit/draw/icons.ts';
-import { btn, cmdBtn, cmdTool } from '../../kit/ui/bar.ts';
+import { btn, cmdBar, cmdBtn, cmdTool } from '../../kit/ui/bar.ts';
 import { caret } from '../../kit/text/textops.ts';
 import { choicesOf } from '../../kit/text/columns.ts';
 import { clipText, docToHtml, pasted, type Clip } from '../../kit/text/clipboard.ts';
@@ -2129,11 +2129,7 @@ export class ToBoardEditor extends DocElement<BoardView> {
       this.readOnly || this.carryOnly
         ? nothing
         : html`<to-bar class="board-bar">
-            <to-insert .items=${drawnIn(BOARD, 'menu:insert', this)}></to-insert>
-            ${cmdTool(
-              BOARD.find((c) => c.id === 'board.view.sheet')!,
-              this,
-            )}
+            ${cmdBar([[BOARD, this]])}
             <span class="to-hint board-total">${t('board-n-cards', { n: v.cards.length })}</span>
             ${this.undoTools()}
           </to-bar>`

@@ -421,6 +421,10 @@ common-date = Date
 bar-undo = Undo
 bar-redo = Redo
 common-today = Today
+common-more = More
+common-paragraph = Paragraph
+common-document = Document
+common-view = View
 
 ## the editor (<to-text>): chips, cards and the bubbles
 
@@ -469,10 +473,8 @@ write-document-lowercase = document
 # The group heading the Word Processor sits under on the home page.
 common-words = Words
 write-words-on-page-headings-lists = Words on a page: headings, lists, links and notes, a table that adds up, printed on letter or A4.
-write-document = Document
 write-here = Start writing…
 write-subheading = Subheading
-write-paragraph = Paragraph
 common-bring-out = Outdent
 common-indent = Indent
 write-align = Align
@@ -885,7 +887,6 @@ draw-sky = Sky
 draw-pink = Pink
 draw-clear = clear
 draw-shapes = Shapes
-draw-more = More
 draw-icon = Icon…
 draw-background = Background
 draw-remove-background-tile = Remove background
@@ -902,7 +903,6 @@ draw-put-icon-on-this-shape = Put an icon on this shape
 draw-place-icon = Place an icon
 common-zoom-in = Zoom in
 common-zoom-out = Zoom out
-draw-alt = Alt
 draw-alt-text = Alt text
 draw-alt-text-alt = Alt text: { $alt }
 draw-add-alt-text-describe-this = Add alt text: describe this drawing for people who cannot see it
@@ -1437,7 +1437,6 @@ cal-this-month = This month
 cal-time-zone = Time zone
 cal-times-in-zone = Times in { $zone }
 cal-times-or-on = times, or until
-cal-view = View
 cal-what = What
 cal-year = Year
 cal-color-stands-for = { $color } means

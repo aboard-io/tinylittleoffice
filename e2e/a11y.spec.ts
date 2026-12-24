@@ -65,6 +65,33 @@ test('axe finds nothing in any app, at phone size, light and dark', async ({ pag
   expect(errors).toEqual([]);
 });
 
+test('axe finds nothing in the bar’s More ▾, open, nor in a menu within it', async ({ page }, info) => {
+  const menu = () => new AxeBuilder({ page }).include('.to-editor to-bar').analyze();
+  for (const [id, within] of [
+    ['write', 'write-look'],
+    ['draw', 'draw-mode'],
+  ] as const) {
+    const tpl = (
+      await apps()
+        .find((a) => a.id === id)!
+        .templates()
+    )[0];
+    await page.goto('about:blank');
+    await page.goto(`/${routeHash(id, encodeDoc(tpl.doc))}`);
+    await drawn(page);
+    // On a phone the bar comes with the focus in the document (kit/ui/chrome.ts).
+    const surface = page.locator(id === 'write' ? 'to-write-editor to-text .tx' : 'svg.draw-canvas').first();
+    if (info.project.use.hasTouch) await surface.tap({ position: { x: 4, y: 4 } });
+    const more = page.locator('.to-editor .to-more');
+    await more.locator('> button').click();
+    await expect(more.locator('.to-menu')).toBeVisible();
+    expect.soft((await menu()).violations.map(said), `${id}: More`).toEqual([]);
+    await more.locator(`.cmd-${within}`).click();
+    await expect(more.locator('.to-menu-back')).toBeVisible();
+    expect.soft((await menu()).violations.map(said), `${id}: ${within} under More`).toEqual([]);
+  }
+});
+
 // What VoiceOver is given for the Word Processor's words (WebKit, phone size): the first template's paragraphs as
 // they are written, and a template's lists as lists, each item with its level, a task with its state before its words.
 test('the Word Processor’s words, as a screen reader is given them', async ({ page }, info) => {
