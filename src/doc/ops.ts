@@ -39,6 +39,17 @@ export type Op =
 /** How many characters some runs hold: an icon or a footnote mark counts one. */
 export const runLength = (runs: Run[]): number => runs.reduce((n, r) => n + (r.ic || r.fn !== undefined ? 1 : r.t.length), 0);
 
+/** Whether a character position falls between the two halves of a surrogate pair. */
+export function cutsPair(runs: Run[], at: number): boolean {
+  let start = 0;
+  for (const r of runs) {
+    const n = isAtomic(r) ? 1 : r.t.length;
+    if (at > start && at < start + n) return /^[\ud800-\udbff][\udc00-\udfff]$/.test(r.t.slice(at - start - 1, at - start + 1));
+    start += n;
+  }
+  return false;
+}
+
 /** The runs between two character positions, cut where they fall inside a run. */
 export function sliceRuns(runs: Run[], from: number, to: number): Run[] {
   const out: Run[] = [];
@@ -157,7 +168,8 @@ export function checkOp(doc: Doc, op: Op): void {
       if (!b || !isText(b)) throw new RangeError(`no text at ${at}`);
       const len = runLength(b.runs);
       if (from > to || to > len) throw new RangeError(`[${from}, ${to}) is outside the block's ${len} characters`);
-      fitRuns(op.runs, 'runs');
+      if (cutsPair(b.runs, from) || cutsPair(b.runs, to)) throw new RangeError(`[${from}, ${to}) cuts a character in two: an emoji counts 2 or more, as in JavaScript`);
+      if (fitRuns(op.runs, 'runs').some((r) => /\p{Cs}/u.test(r.t))) throw new RangeError('runs holds half a character');
       return;
     }
     case 'cells': {

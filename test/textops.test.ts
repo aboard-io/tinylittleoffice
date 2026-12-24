@@ -3,7 +3,7 @@
 // text reads back as.
 import fc from 'fast-check';
 import { expect, test } from 'vitest';
-import { apply, applyAll, invertAll, parse, write, type Block, type Doc, type Op, type Run } from '../src/doc/index.ts';
+import { apply, applyAll, cross, invertAll, parse, plainText, write, type Block, type Doc, type Op, type Run, type TextBlock } from '../src/doc/index.ts';
 import {
   align,
   backspace,
@@ -12,6 +12,7 @@ import {
   carrySel,
   charAt,
   clampPos,
+  clampSel,
   deleteSel,
   forwardDelete,
   insertBlocks,
@@ -126,6 +127,37 @@ test('Backspace: a character, a chip, an unlist, a join, an embed taken out, an 
   expect(backspace(B, caret(0, 0), 'lines')).toBe('exit');
   expect(after(B, forwardDelete(B, caret(3, 1)))).toHaveLength(B.length - 1);
   expect(forwardDelete(B, caret(5, 5))).toBeNull();
+});
+
+test('Backspace and Delete take an emoji whole, and Backspace an accent before its letter', () => {
+  const left = (words: string, at: number, how: 'back' | 'on') => {
+    const doc = parse(`${words}\n`).blocks;
+    const edit = (how === 'back' ? backspace(doc, caret(0, at), 'doc') : forwardDelete(doc, caret(0, at))) as Edit;
+    return [plainText((after(doc, edit)[0] as TextBlock).runs), edit.sel.anchor.offset];
+  };
+  for (const e of ['🚀', '👍🏽', '👩‍👩‍👧', '🇫🇷', '1️⃣', '❤️']) {
+    expect(left(`a${e}b`, 1 + e.length, 'back'), e).toEqual(['ab', 1]);
+    expect(left(`a${e}b`, 1, 'on'), e).toEqual(['ab', 1]);
+  }
+  expect(left('🇫🇷🇩🇪', 8, 'back')).toEqual(['🇫🇷', 4]);
+  expect(left('ae\u0301', 3, 'back')).toEqual(['ae', 2]);
+  expect(left('ae\u0301b', 1, 'on')).toEqual(['ab', 1]);
+  expect(left('कि', 2, 'back')).toEqual(['क', 1]);
+  expect(left('𝒳y', 2, 'back')).toEqual(['y', 0]);
+});
+
+test('an edit between two emoji that share a half takes and puts whole ones, so two people editing at once leave no half', () => {
+  const doc = parse('a 🚀 b\n');
+  const to = (words: string) => [runsDiff(0, (doc.blocks[0] as TextBlock).runs, (parse(words).blocks[0] as TextBlock).runs)!];
+  expect(to('a 🛀 b\n')).toEqual([{ op: 'text', at: 0, from: 2, to: 4, runs: [{ t: '🛀' }] }]);
+  for (const other of ['a  b\n', 'a 🚁 b\n', 'a 🚀🚁 b\n', 'a 😀 b\n']) {
+    const [mine, theirs] = cross(to('a 🛀 b\n'), to(other));
+    const one = write(applyAll(applyAll(doc, to('a 🛀 b\n')), theirs));
+    expect(one, other).not.toMatch(/\p{Cs}/u);
+    expect(write(applyAll(applyAll(doc, to(other)), mine))).toBe(one);
+  }
+  expect(() => apply(doc, { op: 'text', at: 0, from: 3, to: 4, runs: [] })).toThrow(/cuts a character in two/);
+  expect(() => apply(doc, { op: 'text', at: 0, from: 2, to: 4, runs: [{ t: '\ud83d' }] })).toThrow(/half a character/);
 });
 
 test('a join that meets an empty block: the empty one goes, the words keep their kind and their block; with words in both the first keeps its kind', () => {
@@ -693,7 +725,7 @@ test(
           if (!texts.length) break;
           const i = pick(texts);
           const j = pick(texts);
-          const s = sel([i, Math.floor(r() * (blockLength(m.blocks[i]) + 1))], [j, Math.floor(r() * (blockLength(m.blocks[j]) + 1))]);
+          const s = clampSel(m.blocks, sel([i, Math.floor(r() * (blockLength(m.blocks[i]) + 1))], [j, Math.floor(r() * (blockLength(m.blocks[j]) + 1))]));
           const c = caret(ordered(s)[0].block, ordered(s)[0].offset);
           const typing = m.held && r() < 0.5 ? m.sel : c;
           const kinds: (() => Edit | null | 'exit')[] = [

@@ -138,7 +138,7 @@ describe('what each does', () => {
     expect(await edit(JSON.stringify([good]))).toMatch(/^input\.ops is "\[.*", not a list\. For example: \[\{"op":"put","at":0,"text":/);
     expect(await edit([{ op: 'splice', at: 0, n: 0, blocks: [{ k: 'li', depth: 4, runs: [{ t: 'deep' }] }] }])).toMatch(/^input\.ops\[0\], splice: the document does not read back as it is written/);
     const rocket = (await call('doc_make', { app: 'write', text: 'Go 🚀 now\n' })).gave.ref;
-    expect(await refused('doc_edit', { link: rocket, ops: [{ op: 'text', at: 0, from: 0, to: 4, runs: [] }] })).toMatch(/^input\.ops\[0\], text: it cuts a character in two/);
+    expect(await refused('doc_edit', { link: rocket, ops: [{ op: 'text', at: 0, from: 0, to: 4, runs: [] }] })).toMatch(/^input\.ops\[0\], text: \[0, 4\) cuts a character in two/);
     expect(await refused('doc_make', { app: 'excel', text: 'x' })).toMatch(/^input\.app is "excel", not one of "write", "outline"/);
     expect(await refused('doc_make', { app: 'write' })).toMatch(/text or as json/);
     expect(await refused('doc_make', { app: 'write', json: { head: {}, blocks: [{ k: 'p', runs: [{}] }] } })).toContain('blocks[0].runs[0].t is missing');

@@ -25,7 +25,7 @@ import { lookup } from '../core/app.ts';
 import { decodeDoc } from '../core/codec.ts';
 import { LINK_VERSION, parseHash, routeHash } from '../core/route.ts';
 import { LOCKED_LANG, lockedFence, lockedOf } from '../share/locked.ts';
-import { MARKS, sayableBlock, sliceBlocks, type Sel, type Shape } from './textops.ts';
+import { MARKS, sayableBlock, sliceBlocks, wellFormed, type Sel, type Shape } from './textops.ts';
 
 /** The mark our own HTML carries. */
 export const GENERATOR = 'TinyLittleOffice';
@@ -213,7 +213,7 @@ export function clipOf(text: string, html: string, uris = ''): Clip {
       .split(/\r?\n/)
       .map((l) => l.trim())
       .find((l) => l && !l.startsWith('#')) ?? '';
-  return { text: (url && !html && !text.includes(url) ? url : text).replace(/\r\n?/g, '\n'), html };
+  return { text: wellFormed((url && !html && !text.includes(url) ? url : text).replace(/\r\n?/g, '\n')), html: wellFormed(html) };
 }
 
 /** A paste or drop event's data as `clipOf` reads it. */

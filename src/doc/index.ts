@@ -38,6 +38,7 @@ export {
   apply,
   applyAll,
   checkOp,
+  cutsPair,
   depthOf,
   family,
   invert,

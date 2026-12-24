@@ -142,8 +142,6 @@ function edited(before: Doc, ops: Asking[]): Doc {
   const keeps = (doc: Doc) => {
     try {
       keptDoc(doc);
-      // Half of an emoji is no character: the link's UTF-8 would put "�" there.
-      if (/\p{Cs}/u.test(write(doc))) throw new RangeError('it cuts a character in two: an emoji counts 2 or more, as in JavaScript');
     } catch (e) {
       return e;
     }
