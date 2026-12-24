@@ -49,7 +49,7 @@ export interface TripView {
 export const MAX_STOPS = 40;
 export const TRIP_HEAD = ['Place', 'Lat:number', 'Lon:number', 'Note'];
 
-/** Degrees to at most five decimals, about a metre. */
+/** Degrees to at most five decimals, about a meter. */
 export const deg = (n: number) => String(Math.round(n * 1e5) / 1e5);
 export const valid = (lat: number, lon: number) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 const flat = (s: string) => s.replace(/\n/g, ' ').trim();

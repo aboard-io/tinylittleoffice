@@ -127,8 +127,8 @@ const numberOf = (v: unknown): number => (typeof v === 'number' || math.isBigNum
 const DEGREES = /(-?(?<![\d.])[\d.]+)\s*(?:°\s*|degrees?\s+)?(c|celsius|f|fahrenheit)\s+(to|in)\s+(?:°\s*|degrees?\s+)?(c|celsius|f|fahrenheit)\s*$/i;
 const degree = (s: string) => (/^c/i.test(s) ? 'celsius' : 'fahrenheit');
 /**
- * Replaces units as people write them with mathjs's own: "72 f to c", "5 ft 3 in", "sq ft". `min` and `hrs` after a
- * number are times, not a function.
+ * Replaces units as people write them with mathjs's own: "72 f to c", "5 ft 3 in", "sq ft". `min` is minutes unless
+ * a bracket follows, when it is the function.
  */
 const inUnits = (src: string): string =>
   src

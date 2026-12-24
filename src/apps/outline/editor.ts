@@ -375,7 +375,6 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     return s ? s.focus.offset : b && isText(b) ? runLength(b.runs) : 0;
   }
 
-
   /* ---------- rows chosen whole (kit/text/rows.ts) ---------- */
 
   /** The rows on screen for the rows controller, each with its family's blocks. */
