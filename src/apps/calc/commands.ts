@@ -1,10 +1,6 @@
 /**
- * The Calculator's commands (kit/core/commands.ts), its editor the context: the bar (Calculator, Graph, Insert ▾ with the
- * functions and the units, Clear the tape), the entry line's keys (docs/editing.md §8: Enter works the line out, Up
- * and Down recall the tape with no modifier, Escape clears the line, Mod+A twice takes the tape) and a tape line's
- * (Enter puts it down, Escape puts back what it said or chooses it, Alt+Up/Down move it, Shift+Up/Down choose it,
- * Up and Down go between lines, Mod+D copies it, Backspace in an empty line takes it away). A key acts on the line it
- * is typed in (`here`, which the editor sets as the key comes).
+ * The Calculator's commands (kit/core/commands.ts): the bar, and the keys in the line being typed and in a tape line.
+ * docs/editing.md, sections 6 and 8, describes the keys. A key in a tape line acts on `here`.
  */
 import { Calculator, ChartSpline } from 'lucide';
 import { register, type Command, commandsOf } from '../../kit/core/commands.ts';
@@ -15,7 +11,7 @@ import type { ToCalcEditor } from './editor.ts';
 type K = ToCalcEditor;
 const cmd = commandsOf<K>('calc');
 const graph = (k?: K) => k?.view.mode === 'graph';
-/** Insert ▾: what is typed into the line where its caret is. */
+/** An Insert ▾ item that types words into the line at its caret. */
 const typed = (id: string, label: string, words: string, heading: string) => cmd(`insert.${id}`, label, { hint: () => words, heading, where: ['menu:insert'], does: (k) => k.typeIn(words) });
 const fns = 'calc-functions';
 const more = 'calc-units-and-algebra';

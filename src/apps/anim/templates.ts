@@ -1,8 +1,6 @@
 /**
- * Motion's templates: Blank is the app's own page; these are the rest, each a real motion written by the
- * kernel (so each is canonical and round-trips byte for byte): the shapes as Draw writes them, the keys as
- * the editor does. Each starts on a moment worth seeing, because the home page's preview is the first frame.
- * templates.md says what each is for.
+ * The Animator's templates other than Blank. templates.md says what each is for. The home page's preview is the first
+ * frame, so each starts on one that looks good. A test checks that each is written exactly as the kernel writes it.
  */
 import type { Template } from '../../kit/core/app.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -10,7 +8,7 @@ import { column, write, type Block, type Doc } from '../../doc/index.ts';
 
 const COLS = ['Kind', 'X', 'Y', 'W', 'H', 'Style', 'Label'];
 const table = (cols: string[], rows: string[][]): Block => ({ k: 'table', cols: cols.map(column), rows: rows.map((r) => cols.map((_, c) => r[c] ?? '')) });
-/** A motion: its head, its shapes (rows of Draw's table), and the keys of each shape that moves, by number. */
+/** Makes a motion from its head, its shapes (rows of Draw's table) and each moving shape's keys, by number. */
 const motion = (head: Doc['head'], shapes: string[][], keys: Record<number, string>, cols = COLS): string =>
   write({
     head,
@@ -24,8 +22,8 @@ const motion = (head: Doc['head'], shapes: string[][], keys: Record<number, stri
   });
 
 /**
- * The loading spinner's ring: eight dots around a center, clockwise from the top, and the keys that swell each
- * in turn and let it shrink back over six frames, so a bright dot runs around the ring once in 16 frames.
+ * A loading spinner: eight dots around a center, clockwise from the top. Each grows in turn and shrinks over six
+ * frames, so that a bright dot goes round once in 16 frames.
  */
 const RING = 8;
 const ringDots = Array.from({ length: RING }, (_, i) => {

@@ -1,7 +1,6 @@
 /**
- * Motion drawn, with no DOM: a shape with its effects, the stage at
- * any frame, the whole as an SVG that plays itself, and every frame as a page for the GIF. Shapes are drawn
- * by Draw's own shapeSvg, so a drawing looks the same moving as still.
+ * Draws the Animator without a DOM: the stage at any frame, an SVG that plays by itself, and the GIF's frames. The
+ * shapes are drawn by the Drawing Tool's `shapeSvg`.
  */
 import type { Page } from '../../kit/core/app.ts';
 import { INK, pageSvg, r } from '../../kit/draw/draw.ts';
@@ -12,10 +11,10 @@ import { H, W, bounds, describeDrawing, isLine, type Shape } from '../draw/model
 import { TILE_SIDE, arrowDefs, shapeSvg, type Theme } from '../draw/view.ts';
 import { depthDim, frameOrder, readAnim, stateAt, turnScale, type AnimView, type Key, type Loop } from './model.ts';
 
-/** How wide and how tall a key draws a shape: its size, squeezed across by its turn, mirrored by the Mirror effect. Depth never sizes it. */
+/** A key's horizontal and vertical scale: its size, narrowed by its turn, and mirrored by the Mirror effect. */
 const scaleOf = (k: Key): [number, number] => [(k.fx.includes('m') ? -1 : 1) * k.s * turnScale(k.u), k.s];
 
-/** The transform that puts a shape where a key says, spinning, sizing and turning it about its centre. */
+/** The transform that draws a shape as a key has it, about its center. */
 export function transformOf(s: Shape, all: Shape[], k: Key, frame = k.t): string {
   const [x, y, w, h] = bounds(s, all);
   const [cx, cy] = [x + w / 2, y + h / 2];
@@ -24,7 +23,7 @@ export function transformOf(s: Shape, all: Shape[], k: Key, frame = k.t): string
   return `translate(${r(cx + k.dx)} ${r(cy + k.dy)}) rotate(${r(spin)}) scale(${r(sx)} ${r(sy)}) translate(${r(-cx)} ${r(-cy)})`;
 }
 
-/** The filters the effects use, once per picture; those that spread reach past the edge of the stage. */
+/** The effects' filters, defined once per picture. The ones that spread get a region larger than the stage. */
 const WIDE = `filterUnits="userSpaceOnUse" x="-100" y="-100" width="${W + 200}" height="${H + 200}"`;
 const FX_DEFS =
   `<filter id="fx-d" ${WIDE}><feDropShadow dx="4" dy="5" stdDeviation="3" flood-opacity="0.45"/></filter>` +
@@ -36,13 +35,13 @@ const RAINBOW = ['#ef4444', '#f59e0b', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6
 const rainbowDef = (id: string, x1: number, y1: number, x2: number, y2: number) =>
   `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${r(x1)}" y1="${r(y1)}" x2="${r(x2)}" y2="${r(y2)}">${RAINBOW.map((c, i) => `<stop offset="${r((i / (RAINBOW.length - 1)) * 100)}%" stop-color="${c}"/>`).join('')}</linearGradient>`;
 
-/** Impact: the words shouted. (The icon, if any, keeps its name.) */
+/** Impact: the words in capitals. An icon's name stays as it is. */
 const shout = (s: Shape): Shape => {
   const m = /^(:[a-z0-9-]+\s*)?(.*)$/s.exec(s.text)!;
   return s.k === 'i' ? s : { ...s, text: (m[1] ?? '') + m[2].toUpperCase() };
 };
 
-/** One shape, drawn with its effects, about the origin of the drawing (no transform yet). `defs` collects what the picture must define once. */
+/** A shape with its effects, without its transform. `defs` collects the definitions the picture needs. */
 function effectsSvg(s: Shape, i: number, all: Shape[], fx: string, theme?: Theme, defs?: Set<string>): string {
   const has = (l: string) => fx.includes(l);
   let body = shapeSvg(has('i') ? shout(s) : s, all, theme);
@@ -63,13 +62,13 @@ function effectsSvg(s: Shape, i: number, all: Shape[], fx: string, theme?: Theme
   return body;
 }
 
-/** Shape numbers from the furthest to the nearest, so near things are drawn over far ones (depth is the order, not the size). */
+/** The shapes' numbers from the back to the front. */
 export const drawOrder = (anim: AnimView, frame: number) => anim.shapes.map((_, i) => i).sort((a, b) => stateAt(anim, a, frame).z - stateAt(anim, b, frame).z || a - b);
 
-/** The background tile the drawing carries, as defs and a rect; '' for none. */
+/** The drawing's background tile, as defs and a rect. '' for none. */
 const back = (anim: AnimView) => (anim.draw.tile ? { defs: tilePattern(anim.draw.tile, 'tile', TILE_SIDE), rect: `<rect width="${W}" height="${H}" fill="url(#tile)"/>` } : { defs: '', rect: '' });
 
-/** The stage at a frame, as the inside of an <svg>. The theme is the page's colours, for the editor. */
+/** The stage at a frame, as the inside of an <svg>. The editor passes the page's colors as `theme`. */
 export function frameSvg(anim: AnimView, frame: number, theme?: Theme): string {
   const defs = new Set<string>();
   const shapes = drawOrder(anim, frame)
@@ -85,17 +84,16 @@ export function frameSvg(anim: AnimView, frame: number, theme?: Theme): string {
   return `<defs>${arrowDefs(theme?.ink)}${FX_DEFS}${b.defs}${[...defs].join('')}</defs>${b.rect}${shapes}`;
 }
 
-/** What the motion shows, in words. */
+/** The motion's alt text, or a description. */
 export const altOf = (anim: AnimView) => anim.alt || describeDrawing(anim.shapes) || t('anim-empty-stage');
 
-/** How a self-playing SVG repeats: SMIL's repeatCount, and whether it rests where it ends. */
+/** An animated SVG's repeatCount and fill. */
 const repeatOf = (loop: Loop): string => (loop === 'forever' || loop === 'bounce' ? 'repeatCount="indefinite"' : `repeatCount="${loop === 'once' ? 1 : loop}" fill="freeze"`);
 
 /**
- * The motion as a page that plays (SVG animates itself): each shape's offset, spin, size, turn and depth's dimming
- * tweened between its keys, its effects held as they are at the start. It repeats as the motion says (for ever, a
- * number of times, or forward and back); `once`, it plays once and rests where it ends, which is also what a still of
- * it (print, a picture) shows. A shape that turns is sampled every frame (a turn's squeeze is no straight line).
+ * The motion as a page that plays with SMIL and repeats as its loop says. With `once`, it plays once and stops where
+ * it ends, which is also what a still of it shows. A shape that turns gets a value for every frame, because its width
+ * follows a cosine and not a straight line.
  */
 export function animPage(anim: AnimView, once = false): Page {
   const defs = new Set<string>();
@@ -111,7 +109,7 @@ export function animPage(anim: AnimView, once = false): Page {
       const keys = anim.keys[i] ?? [];
       const turns = keys.some((k) => k.u);
       const ahead = turns ? frameOrder(anim.frames, 'forever') : [...new Set([0, ...keys.map((k) => k.t), last])].sort((a, b) => a - b);
-      // Bounce: the same moments again, backwards, on the second half of the time.
+      // Bounce: the second half of the time runs the same values backwards.
       const times = bounce
         ? [
             ...ahead,
@@ -149,7 +147,7 @@ export function animPage(anim: AnimView, once = false): Page {
 /** The animated SVG file. */
 export const animToSvg = (doc: Doc) => '<?xml version="1.0" encoding="UTF-8"?>\n' + pageSvg(animPage(readAnim(doc))) + '\n';
 
-/** Every frame of one round as a page, for the GIF, in the order they show (bounce: there and back); how long each stays; and how it repeats. */
+/** The frames of one round as pages, in order, for the GIF, with the time each stays and the repeat. */
 export function animFrames(doc: Doc): { pages: Page[]; delayMs: number; loop: Loop } {
   const anim = readAnim(doc);
   return { pages: frameOrder(anim.frames, anim.loop).map((f) => ({ w: W, h: H, svg: frameSvg(anim, f) })), delayMs: Math.round(1000 / anim.fps), loop: anim.loop };

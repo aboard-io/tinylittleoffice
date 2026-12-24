@@ -1,7 +1,6 @@
 /**
- * Motion as a view of the document, and its commands as operations. A motion document is a drawing whose shapes move: Draw's table of shapes as Draw
- * writes it (src/apps/draw/model.ts), the length, the speed and how it repeats in the head, and a table of
- * the shapes that move:
+ * The Animator's model. A motion is the Drawing Tool's table of shapes (src/apps/draw/model.ts), with a second table
+ * of keys:
  *
  *   ---
  *   frames: 24
@@ -16,23 +15,24 @@
  *   --- | ---
  *   0 | 0,0,0,0,1,0; 23,200,-200,100,1,-30,d
  *
- * A shape is its number among the drawing's shapes, from 0 (as a join counts them). Keys are separated by
- * ";", each "<t>,<dx>,<dy>,<z>,<s>,<r>[,<fx>[,p<corners>][,u<turn>]]": the frame, the offset in px from
- * where the shape was drawn, its depth (which shape is in front: nearer when positive, -200 to 200; a far
- * shape is drawn a little dimmer, never smaller), its size (1 = as drawn), its spin in the plane in degrees
- * (on top of the turn the drawing gives it), letters for effects (EFFECTS), for a pen shape its corners
- * ("p0:0/100:50/0:100"), and its turn about its upright axis in degrees ("u180": a card turned over, drawn
- * as a squeeze across of cos(turn), mirrored past 90°). Between keys a shape travels in straight lines.
+ * A shape is numbered by its row, from 0. Its keys are separated by ";", each
+ * `t,dx,dy,z,s,r[,fx[,p<corners>][,u<turn>]]`:
  *
- * The head: `frames` (2 to 120, 24 when absent), `fps` (1 to 30, 8 when absent) and `loop`: absent for
- * forever, "once", a number of times ("3"), or "bounce" (forward, then back, and again). Playback, the GIF
- * and the animated SVG all keep it. A Draw document on its own is a motion document in which nothing moves
- * yet, which is the whole of Draw's hand-off.
+ *   t       the frame
+ *   dx, dy  the offset in px from where the shape was drawn
+ *   z       the depth, -200 to 200. A higher one is drawn in front, and one below 0 is dimmed. The size stays the
+ *           same.
+ *   s       the size, 1 as drawn
+ *   r       the spin in degrees, added to the drawing's own turn
+ *   fx      letters of EFFECTS
+ *   p       a pen shape's corners: "p0:0/100:50/0:100"
+ *   u       the turn about the upright axis in degrees: "u180" is a card turned over
  *
- * The commands: the shapes are Draw's, so a shape taken out or copied is Draw's own ops on the shapes table
- * (`rows`, `cells`), and a drawing redrawn in Draw mode replaces that table (`splice`); the keys table is
- * replaced whole by a `splice` (put in when the first key is, taken out with the last); length, speed, alt
- * and the background tile are `head` ops. In every case the keys follow their shapes.
+ * Values between two keys are interpolated linearly. The head has `frames` (2 to 120, by default 24), `fps` (1 to 30,
+ * by default 8) and `loop`: absent for forever, "once", a number of times, or "bounce" for forward and back.
+ *
+ * A plain drawing is also a valid motion in which nothing moves. Every command returns the operations that make the
+ * change, and the keys follow their shapes.
  */
 import { applyAll, column, columnsOf, plainText, type Block, type Doc, type Op, type Run, type TableBlock } from '../../doc/index.ts';
 import {
@@ -58,12 +58,12 @@ export const MAX_FRAMES = 120;
 export const MIN_FPS = 1;
 export const MAX_FPS = 30;
 export const DEFAULT_FPS = 8;
-/** How it repeats: for ever, once, a number of times, or forward and back for ever. */
+/** How the motion repeats. 'bounce' plays forward and back, forever. */
 export type Loop = 'forever' | 'once' | 'bounce' | number;
-/** How far a thing may come forward or go back, in px. */
+/** The greatest depth, either way. */
 export const MAX_Z = 200;
 
-/** The effects, by letter: the order the menu lists them in. Names are keys for t(). */
+/** The effects by letter, in the menu's order. `name` is a key for t(). */
 export const EFFECTS: { letter: string; name: string }[] = [
   { letter: 'i', name: 'Impact' },
   { letter: '3', name: '3D' },
@@ -77,48 +77,48 @@ export const EFFECTS: { letter: string; name: string }[] = [
 ];
 
 export interface Key {
-  /** Frame number. */
+  /** The frame. */
   t: number;
-  /** Offset from where the shape was drawn, px. */
+  /** The offset from where the shape was drawn, in px. */
   dx: number;
   dy: number;
-  /** Depth, px: positive is nearer (and so larger). */
+  /** The depth. A higher one is in front. */
   z: number;
-  /** Scale, 1 = as drawn. */
+  /** The size, 1 as drawn. */
   s: number;
-  /** Spin in the plane, degrees. */
+  /** The spin in the plane, in degrees. */
   r: number;
-  /** Turn about the upright axis, degrees; absent for none. */
+  /** The turn about the upright axis, in degrees. Absent for none. */
   u?: number;
-  /** Effect letters, any combination. */
+  /** Letters of EFFECTS. */
   fx: string;
-  /** For a pen shape: its corners at this key (hundredths of its box), tweened to the next key's when both have as many. */
+  /** A pen shape's corners, in hundredths of its box. Interpolated when the next key has as many. */
   pts?: number[];
 }
 
-/** What Motion draws, read from the document. */
+/** A motion read from the document. */
 export interface AnimView {
   frames: number;
   fps: number;
   loop: Loop;
-  /** Draw's reading of the same document: the shapes, their table, the alt, the tile. */
+  /** The document as the Drawing Tool reads it. */
   draw: DrawView;
   shapes: Shape[];
-  /** One list per shape, sorted by frame; empty when it stays put. */
+  /** Each shape's keys, by frame. Empty for a shape that does not move. */
   keys: Key[][];
-  /** The keys table's block, or -1 while nothing moves. */
+  /** The keys table's block, or -1. */
   keysAt: number;
   alt: string;
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
-/** A key that leaves the shape as it was drawn. */
+/** A key that leaves the shape as drawn. */
 export const restKey = (t: number): Key => ({ t, dx: 0, dy: 0, z: 0, s: 1, r: 0, fx: '' });
 
-/** How bright a shape is drawn at a depth: as drawn in front (0 and nearer), down to two thirds at the very back. Depth never changes the size. */
+/** The opacity for a depth: 1 at 0 and in front, down to two thirds at the back. */
 export const depthDim = (z: number) => (z < 0 ? Math.round((1 - Math.min(-z, MAX_Z) / MAX_Z / 3) * 100) / 100 : 1);
-/** How wide a shape turned about its upright axis is drawn: cos(turn), so it narrows to an edge at 90° and comes back mirrored. */
+/** The width of a turned shape: cos(turn). It is 0 at 90° and negative, so mirrored, beyond. */
 export const turnScale = (u: number | undefined) => {
   const c = Math.cos(((u ?? 0) * Math.PI) / 180);
   return Math.abs(c) < 1e-9 ? 0 : c;
@@ -130,7 +130,7 @@ const letters = (fx: string) => [...new Set(fx.replace(/[^3dnogmwbi]/g, ''))].jo
 /** The keys table: the first table with a Keys column. */
 export const keysAt = (doc: Doc): number => doc.blocks.findIndex((b) => b.k === 'table' && b.cols.some((c) => /^keys$/i.test(c.name.trim())));
 
-/** The length from "frames: 24": 2 to 120. */
+/** The number of frames from the head, 2 to 120. */
 const framesOf = (v: string | undefined) => {
   const n = parseInt(v ?? '', 10);
   return Number.isFinite(n) ? clamp(n, 2, MAX_FRAMES) : DEFAULT_FRAMES;
@@ -139,7 +139,7 @@ const fpsOf = (v: string | undefined) => {
   const n = parseInt(v ?? '', 10);
   return Number.isFinite(n) ? clamp(n, MIN_FPS, MAX_FPS) : DEFAULT_FPS;
 };
-/** How it repeats, from "loop: once" (leniently: "1" is once, "0", "", "forever" and anything else for ever). */
+/** The repeat from the head. "1" is once, and anything unknown is forever. */
 export function loopOf(v: string | undefined): Loop {
   const w = (v ?? '').trim().toLowerCase();
   if (w === 'once' || w === '1') return 'once';
@@ -147,12 +147,12 @@ export function loopOf(v: string | undefined): Loop {
   const n = parseInt(w, 10);
   return /^\d+$/.test(w) && n >= 2 ? Math.min(n, 99) : 'forever';
 }
-/** How the head writes a loop: nothing for ever. */
+/** The repeat as the head writes it. Forever is absent. */
 const loopText = (l: Loop): string | undefined => (l === 'forever' ? undefined : String(l));
 
 /**
- * Where a playback is after `f` frames' time (fractional): the frame to show and whether it has stopped. For
- * ever and bounce never stop (bounce runs to the end and back); once and a number stop on the last frame.
+ * The frame to show after `f` frames' time, which may be a fraction, and whether the motion has ended. Once and a
+ * number of times end on the last frame.
  */
 export function playhead(frames: number, loop: Loop, f: number): { frame: number; done: boolean } {
   const n = Math.max(1, frames);
@@ -165,19 +165,22 @@ export function playhead(frames: number, loop: Loop, f: number): { frame: number
   if (f >= n * times) return { frame: n - 1, done: true };
   return { frame: f % n, done: false };
 }
-/** The frames of one round, in the order they show: 0 to the end, and for bounce back again (the ends shown once each). */
+/** The frames of one round, in order. For bounce they also go back, with each end shown once. */
 export const frameOrder = (frames: number, loop: Loop): number[] => {
   const ahead = Array.from({ length: frames }, (_, i) => i);
   return loop === 'bounce' ? [...ahead, ...ahead.slice(1, -1).reverse()] : ahead;
 };
-/** The GIF's loop count (the NETSCAPE block's: 0 for ever, else the repeats after the first play), or false for none at all (it plays once). */
+/**
+ * The loop count for a GIF's NETSCAPE block: 0 for forever, else the number of repeats after the first play. False
+ * leaves the block out, and the GIF plays once.
+ */
 export const gifLoop = (loop: Loop): number | false => (loop === 'once' ? false : typeof loop === 'number' ? loop - 1 : 0);
 
-/** One key as the cell writes it. */
+/** A key as the cell writes it. */
 const keyText = (k: Key) =>
   `${k.t},${k.dx},${k.dy},${k.z},${k.s},${k.r}${k.fx || k.pts || k.u ? `,${letters(k.fx)}` : ''}${k.pts ? `,p${ptsText(k.pts).replace(/;/g, '/')}` : ''}${k.u ? `,u${k.u}` : ''}`;
 
-/** A cell of keys read, for a motion `frames` long. */
+/** Reads a cell of keys, for a motion of `frames` frames. */
 export function keysOf(cell: string, frames: number): Key[] {
   const out: Key[] = [];
   for (const part of cell.split(';')) {
@@ -223,7 +226,7 @@ export function readAnim(doc: Doc): AnimView {
   return { frames, fps: fpsOf(doc.head.fps), loop: loopOf(doc.head.loop), draw, shapes: draw.shapes, keys, keysAt: at, alt: draw.alt };
 }
 
-/** The keys table as it is written: a row for each shape with a key; null when none has. */
+/** The keys table, with a row for each shape that has keys. Null when none has. */
 function keysBlock(keys: Key[][]): TableBlock | null {
   const rows = keys.flatMap((ks, i) => (ks.length ? [[String(i), sortKeys(ks.slice()).map(keyText).join('; ')]] : []));
   return rows.length ? { k: 'table', cols: [column('Shape'), column('Keys')], rows } : null;
@@ -232,7 +235,7 @@ function keysBlock(keys: Key[][]): TableBlock | null {
 const sameTable = (a: Block | undefined, b: TableBlock | null) =>
   (!a && !b) || (!!a && !!b && a.k === 'table' && JSON.stringify(a.rows) === JSON.stringify(b.rows) && a.cols.map((c) => c.name).join('|') === b.cols.map((c) => c.name).join('|'));
 
-/** The keys table written from these keys: put in, replaced, or taken out (a `splice`); [] when it is so already. */
+/** Adds, replaces or removes the keys table. [] when nothing changes. */
 function setKeys(doc: Doc, keys: Key[][]): Op[] {
   const at = keysAt(doc);
   const next = keysBlock(keys);
@@ -241,13 +244,13 @@ function setKeys(doc: Doc, keys: Key[][]): Op[] {
   return [{ op: 'splice', at, n: 1, blocks: next ? [next] : [] }];
 }
 
-/** The head's frames and fps, written once a motion is made of something (Draw's document has neither). */
+/** Adds `frames` and `fps` to the head when they are missing, as in a plain drawing. */
 const headOps = (doc: Doc, frames: number, fps: number): Op[] => [
   ...(doc.head.frames === String(frames) ? [] : [{ op: 'head' as const, key: 'frames', value: String(frames) }]),
   ...(doc.head.fps === String(fps) ? [] : [{ op: 'head' as const, key: 'fps', value: String(fps) }]),
 ];
 
-/** Where shape `i` is at a (possibly fractional) frame. Effects hold from a key until the next. */
+/** Shape `i` at a frame, which may be a fraction. Effects hold from a key until the next. */
 export function stateAt(anim: AnimView, i: number, frame: number): Key {
   const keys = anim.keys[i] ?? [];
   if (!keys.length) return restKey(frame);
@@ -262,16 +265,16 @@ export function stateAt(anim: AnimView, i: number, frame: number): Key {
   const mix = (m: number, n: number) => m + (n - m) * f;
   const out: Key = { t: frame, dx: mix(p.dx, q.dx), dy: mix(p.dy, q.dy), z: mix(p.z, q.z), s: mix(p.s, q.s), r: mix(p.r, q.r), fx: p.fx };
   if (p.u || q.u) out.u = mix(p.u ?? 0, q.u ?? 0);
-  // Corners morph when both keys have the same number of them; otherwise they hold.
+  // Corners hold when the two keys have a different number of them.
   if (p.pts && q.pts && p.pts.length === q.pts.length) out.pts = p.pts.map((v, n) => mix(v, q.pts![n]));
   else if (p.pts) out.pts = p.pts;
   return out;
 }
 
-/** Does shape `i` have a key at this frame? */
+/** Whether shape `i` has a key at a frame. */
 export const hasKey = (anim: AnimView, i: number, t: number) => !!anim.keys[i]?.some((k) => k.t === t);
 
-/** A key in the whole numbers the format keeps. */
+/** A key rounded to the numbers the format keeps. */
 const tidyKey = (key: Key): Key => {
   const k: Key = {
     t: Math.round(key.t),
@@ -287,19 +290,17 @@ const tidyKey = (key: Key): Key => {
   return k;
 };
 
-/** The keys with shape i's key at its frame set (or replaced). */
+/** The keys with one of shape `i`'s added or replaced. */
 function keysWith(anim: AnimView, i: number, key: Key): Key[][] {
   const k = tidyKey(key);
   return anim.shapes.map((_, j) => (j === i ? sortKeys([...(anim.keys[j] ?? []).filter((q) => q.t !== k.t), k]) : (anim.keys[j] ?? [])));
 }
 
-/* ---------- commands: each the ops that do it ---------- */
+/* ---------- commands: each returns operations ---------- */
 
 /**
- * Several shapes keyed at once, each at its own key's frame, as one splice of the keys table: what a drag, a
- * nudge, K, an effect or a slider does to the shapes in hand. A shape keyed for the first time at a later
- * moment gets a key at the start too, where it was drawn, so it travels from there (its corners as drawn,
- * when its corners are what is keyed).
+ * Sets keys for several shapes in one change. A shape whose first key is at a later frame also gets one at the start,
+ * as it was drawn, so that it moves from there.
  */
 export function withKeys(doc: Doc, list: { i: number; key: Key }[]): Op[] {
   const v = readAnim(doc);
@@ -314,13 +315,13 @@ export function withKeys(doc: Doc, list: { i: number; key: Key }[]): Op[] {
   return ops.length ? [...headOps(doc, v.frames, v.fps), ...ops] : [];
 }
 
-/** How far shape i may go from where it was drawn and stay on the stage: [min dx, max dx, min dy, max dy]. */
+/** How far shape `i` may move and stay on the stage: [min dx, max dx, min dy, max dy]. */
 export function room(anim: AnimView, i: number): [number, number, number, number] {
   const [x, y, w, h] = bounds(anim.shapes[i], anim.shapes);
   return [-x, W - x - w, -y, H - y - h];
 }
 
-/** Shape i's key at frame t taken away. */
+/** Removes shape `i`'s key at frame `t`. */
 export function removeKey(doc: Doc, i: number, t: number): Op[] {
   const v = readAnim(doc);
   return setKeys(
@@ -329,7 +330,7 @@ export function removeKey(doc: Doc, i: number, t: number): Op[] {
   );
 }
 
-/** The length and the speed: `head` ops, and the keys past the new end taken out. */
+/** Sets the length and the speed, and removes the keys past the new end. */
 export function setLength(doc: Doc, frames: number, fps: number): Op[] {
   const v = readAnim(doc);
   const f = clamp(Math.round(frames) || v.frames, MIN_FRAMES, MAX_FRAMES);
@@ -345,9 +346,8 @@ export function setLength(doc: Doc, frames: number, fps: number): Op[] {
 }
 
 /**
- * The frames rearranged: new frame n shows what old frame src[n] showed. Each shape's own keys go with their frames,
- * and where a frame's old neighbour is not its new one (a frame cut out, put in twice, or moved) the shape is keyed
- * there as it was, so every frame shows exactly what it did and the straight lines between keys run on unchanged.
+ * Rearranges the frames: new frame n shows what old frame src[n] did. Keys move with their frames. Where two frames
+ * that were not neighbors now are, the shapes get keys there, so that every frame looks as it did before.
  */
 function reframe(doc: Doc, src: number[]): Op[] {
   const v = readAnim(doc);
@@ -367,7 +367,7 @@ function reframe(doc: Doc, src: number[]): Op[] {
 }
 const frameList = (doc: Doc) => Array.from({ length: readAnim(doc).frames }, (_, i) => i);
 
-/** Frame f shown twice (the motion a frame longer); [] at the longest. */
+/** Shows frame `f` twice. [] at the greatest length. */
 export function duplicateFrame(doc: Doc, f: number): Op[] {
   const src = frameList(doc);
   if (src.length >= MAX_FRAMES || !(f in src)) return [];
@@ -375,7 +375,7 @@ export function duplicateFrame(doc: Doc, f: number): Op[] {
   return reframe(doc, src);
 }
 
-/** Frame f cut out (the motion a frame shorter); [] at the shortest. */
+/** Removes frame `f`. [] at the smallest length. */
 export function removeFrame(doc: Doc, f: number): Op[] {
   const src = frameList(doc);
   if (src.length <= MIN_FRAMES || !(f in src)) return [];
@@ -383,7 +383,7 @@ export function removeFrame(doc: Doc, f: number): Op[] {
   return reframe(doc, src);
 }
 
-/** Frame f moved a frame earlier (by -1) or later (by 1), changing places with its neighbour; [] past either end. */
+/** Swaps frame `f` with the one before (-1) or after (1). [] past either end. */
 export function moveFrame(doc: Doc, f: number, by: -1 | 1): Op[] {
   const src = frameList(doc);
   const g = f + by;
@@ -392,22 +392,24 @@ export function moveFrame(doc: Doc, f: number, by: -1 | 1): Op[] {
   return reframe(doc, src);
 }
 
-/** How it repeats: a `head` op ([] when it is so already). */
+/** Sets the repeat. */
 export function setLoop(doc: Doc, loop: Loop): Op[] {
   const value = loopText(loop);
   return (doc.head.loop ?? undefined) === value ? [] : [{ op: 'head', key: 'loop', value }];
 }
 
-/** How a shape is known across an edit: its row, and for a join the rows of the shapes it joins (so renumbering keeps it itself). */
+/**
+ * A string for each shape to recognize it by after an edit: its row. For a join, the rows of the shapes it joins,
+ * because their numbers change.
+ */
 function identities(shapes: Shape[]): string[] {
   const line = (s: Shape) => Object.values(shapeCells(s)).join('|');
   return shapes.map((s) => (isLink(s.k) ? `${s.k}|${shapeCells(s).label}|${shapes[s.x] ? line(shapes[s.x]) : s.x}|${shapes[s.y] ? line(shapes[s.y]) : s.y}` : line(s)));
 }
 
 /**
- * Which old shape each new one is, after the drawing was changed by hand (Draw mode): first a shape
- * unchanged wherever it went (a reorder, a join renumbered), then what is left paired in order (a shape
- * moved, resized or relabelled, with the joins to it). -1 for a shape that is new.
+ * For each new shape, its old number, or -1 when it is new. Shapes that did not change are matched first, wherever
+ * they moved, and the rest in order.
  */
 export function follow(was: Shape[], now: Shape[]): number[] {
   const a = identities(was);
@@ -422,14 +424,14 @@ export function follow(was: Shape[], now: Shape[]): number[] {
   return from.map((j) => (j >= 0 ? j : (left.shift() ?? -1)));
 }
 
-/** The keys table after the shapes went from `was` to the document's shapes now. */
+/** The keys table after the shapes changed, given `follow`'s map. */
 const keysFollow = (after: Doc, keys: Key[][], map: number[]): Op[] =>
   setKeys(
     after,
     map.map((j) => (j >= 0 ? (keys[j] ?? []) : [])),
   );
 
-/** Shape i taken out, with the joins to it (Draw's ops), and the keys of the rest kept with their shapes. */
+/** Removes a shape, the joins to it and its keys. */
 export function removeShape(doc: Doc, i: number): Op[] {
   const v = readAnim(doc);
   const ops = drawRemove(doc, i);
@@ -438,7 +440,7 @@ export function removeShape(doc: Doc, i: number): Op[] {
   return [...ops, ...keysFollow(after, v.keys, follow(v.shapes, readDrawing(after).shapes))];
 }
 
-/** A copy of shape i, a little down and to the right, at the end, moving as it does. */
+/** Copies a shape to the end, a little down and to the right, with its keys. */
 export function duplicateShape(doc: Doc, i: number): Op[] {
   const v = readAnim(doc);
   const ops = drawDuplicate(doc, i);
@@ -447,7 +449,7 @@ export function duplicateShape(doc: Doc, i: number): Op[] {
   return [...ops, ...setKeys(after, [...v.keys, (v.keys[i] ?? []).map((k) => ({ ...k }))])];
 }
 
-/** Several shapes taken out, the last first, each with the joins to it, and the keys of the rest kept with their shapes. */
+/** Removes several shapes, the last first, with the joins to them and their keys. */
 export function removeShapes(doc: Doc, list: number[]): Op[] {
   const ops: Op[] = [];
   let now = doc;
@@ -459,7 +461,7 @@ export function removeShapes(doc: Doc, list: number[]): Op[] {
   return ops;
 }
 
-/** Copies of several shapes, each moving as its own does; `sel` the copies' numbers. A join has no copy. */
+/** Copies several shapes with their keys. `sel` is the copies' numbers. Joins are not copied. */
 export function duplicateShapes(doc: Doc, list: number[]): { ops: Op[]; sel: number[] } {
   const ops: Op[] = [];
   const sel: number[] = [];
@@ -474,7 +476,7 @@ export function duplicateShapes(doc: Doc, list: number[]): { ops: Op[]; sel: num
   return { ops, sel };
 }
 
-/** Which of these shapes stay when they are a drawing of their own: every shape, and the joins whose two ends are there (or, one of them, free). */
+/** The listed shapes that can be a drawing of their own: a join stays only if the shapes it is attached to do. */
 function keptOf(all: Shape[], list: number[]): number[] {
   const order = [...new Set(list)].filter((i) => all[i]).sort((a, b) => a - b);
   const there = (n: number) => n === -1 || (order.includes(n) && !isLink(all[n].k));
@@ -482,9 +484,8 @@ function keptOf(all: Shape[], list: number[]): number[] {
 }
 
 /**
- * Shapes in hand as a motion of their own, for the clipboard: their table (the joins among them renumbered),
- * their keys with them, the length and the speed. Pasted into the Drawing Tool it is their drawing; into a
- * motion, they move as they did.
+ * The listed shapes as a motion of their own, for the clipboard, with their keys, the length and the speed. The
+ * Drawing Tool can paste it as a drawing.
  */
 export function motionOf(doc: Doc, list: number[]): Doc | null {
   const v = readAnim(doc);
@@ -499,9 +500,8 @@ export function motionOf(doc: Doc, list: number[]): Doc | null {
 }
 
 /**
- * A motion (or a drawing) pasted in: its shapes added beside where they were (Draw's paste) and its keys
- * following them, those past this motion's end left out. `sel` the shapes pasted, joins aside; [] when there
- * were none.
+ * Pastes a motion or a drawing: adds its shapes beside the originals' place, with their keys up to this motion's end.
+ * `sel` is the new shapes without joins.
  */
 export function pasteMotion(doc: Doc, pasted: Doc): { ops: Op[]; sel: number[] } {
   const from = readAnim(pasted);
@@ -524,7 +524,7 @@ export function pasteMotion(doc: Doc, pasted: Doc): { ops: Op[]; sel: number[] }
   return { ops: [...ops, ...(moving && keyOps.length ? headOps(after, v.frames, v.fps) : []), ...keyOps], sel: shapes.flatMap((s, n) => (isLink(s.k) ? [] : [base + n])) };
 }
 
-/** The drawing alone, as Draw's editor is given it in Draw mode: its alt, its tile and its table. */
+/** The drawing alone, for the Draw editor. */
 export function drawingOf(doc: Doc): Doc {
   const at = readDrawing(doc).at;
   const head: Doc['head'] = {};
@@ -534,9 +534,8 @@ export function drawingOf(doc: Doc): Doc {
 }
 
 /**
- * The drawing as Draw's editor left it: the table of shapes replaced (a `splice`; put in or taken out as
- * need be), its alt and tile into the head, and the keys following their shapes. Draw's other fields (a
- * pixel grid) are not Motion's and are left out.
+ * Puts back a drawing the Draw editor changed: its shapes, alt text and background tile. The keys follow their
+ * shapes. Other fields, such as a pixel grid, are dropped.
  */
 export function redraw(doc: Doc, drawing: Doc): Op[] {
   const v = readAnim(doc);
@@ -555,14 +554,13 @@ export function redraw(doc: Doc, drawing: Doc): Op[] {
 }
 
 /**
- * Motion as a person or a program loosely writes it, with no table of shapes: each thing listed (an item, a
- * line of a paragraph or a heading) on the stage, one above the next, drifting from left to right
- * (":rocket:" alone is that icon), and a quote saying what it shows. Applied as the document arrives, one
- * splice and the head; [] for a document that has its table, or nothing to list.
+ * Makes a motion from a document without a table of shapes: each line becomes a thing on the stage that moves from
+ * left to right (":rocket:" alone is that icon), and a quote becomes the alt text. [] when there is a table, or no
+ * lines.
  */
 export function loosen(doc: Doc): Op[] {
   if (readDrawing(doc).at >= 0) return [];
-  // (An icon in the words is its name between colons, as it was written.)
+  // An icon is written as its name between colons.
   const said = (runs: Run[]) => runs.map((r) => (r.ic ? `:${r.ic}:` : r.t)).join('');
   const words = doc.blocks
     .flatMap((b) => (b.k === 'li' ? [said(b.runs)] : b.k === 'p' || b.k === 'h' ? said(b.runs).split('\n') : []))

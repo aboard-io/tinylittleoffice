@@ -1,7 +1,6 @@
 /**
  * The Trip Planner's model. The route is a table with a stop per row and its place in decimal degrees:
  *
- *
  *   ---
  *   units: km
  *   ---

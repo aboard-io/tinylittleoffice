@@ -1,7 +1,6 @@
 /**
  * The Calendar's model. A span is a list item that starts with its dates:
  *
- *
  *   ---
  *   zone: America/New_York
  *   green: Sam

@@ -1,11 +1,7 @@
 /**
- * The Animator's commands (kit/core/commands.ts), its editor the context: the bar (Play or Pause, Settings), the chosen shape's
- * Effects ▾ (beside its sliders), the mode (Draw or Move, one control in the row above the bar), the repeat ▾ (in Settings), the frame in hand's menu in the
- * filmstrip (duplicate, delete, a frame earlier or later), the bar under the shapes in hand (§5's order, for a motion: add a key here, remove this key
- * | edit the words, duplicate | copy, cut, paste | delete), and the stage's keys in Move mode (docs/editing.md §8:
- * Space plays, "," and "." step a frame, Home and End, K keys the shapes in hand, the arrows nudge them, Mod+arrows
- * size them, with none in hand Left and Right step a frame, Escape stops the playing and then lets the shapes go,
- * Mod+A, Mod+D, Enter edits the words, Delete). In Draw mode the keys are the Drawing Tool's.
+ * The Animator's commands (kit/core/commands.ts): the bar, the frame's menu, the bar under the chosen shapes, and the
+ * stage's keys in Move mode. docs/editing.md, sections 5 and 8, describes the keys. In Draw mode the Drawing Tool's
+ * keys apply.
  */
 import { ArrowLeft, ArrowRight, ClipboardPaste, Copy, CopyPlus, Ellipsis, Key, PenTool, Play, Repeat, Scissors, Settings2, Sparkles, Tag } from 'lucide';
 import { register, type Command, commandsOf } from '../../kit/core/commands.ts';
@@ -17,9 +13,9 @@ import type { ToAnimEditor } from './editor.ts';
 
 type A = ToAnimEditor;
 const cmd = commandsOf<A>('anim');
-/** The numbers of times the repeat menu offers (the motion's own, if another, is offered too). */
+/** The counts in the repeat menu. The motion's own is added when it is another. */
 const TIMES = [2, 3, 5, 10];
-/** A repeat, named. */
+/** A repeat's name. */
 export const loopName = (l: Loop): string => (l === 'forever' ? t('anim-loop-forever') : l === 'once' ? t('anim-play-once') : l === 'bounce' ? t('anim-back-and-forth') : t('anim-n-times', { n: l }));
 /** The effects' names, by letter. */
 const FX_NAMES: Record<string, string> = {
