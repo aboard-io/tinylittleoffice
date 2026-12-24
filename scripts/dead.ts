@@ -1,6 +1,6 @@
 /**
  * Nothing exported that nothing uses (Paul, 2026-10-11: "Do a dead code sweep … we have unused functions"). Every
- * `export` of src/, scripts/, packages/, tinier/, site/ and selfhost/ is named, as a whole word, in some other file of the tree, or it is
+ * `export` of src/, scripts/, packages/, backends/ is named, as a whole word, in some other file of the tree, or it is
  * printed with its file and line and the script exits 1. A plain count of words by regex, no type-checker: tsc cannot
  * say an export is unused across files, and a dependency for one check is more than this file.
  *
@@ -20,18 +20,30 @@ import { dirname, join, relative, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..');
 
 /** Where exports are counted, and where a use counts (with the root's configuration files and page). */
-const EXPORTERS = ['src', 'scripts', 'packages', 'tinier', 'site', 'selfhost'];
-const USERS = ['src', 'test', 'e2e', 'scripts', 'packages', 'tinier', 'site', 'selfhost', 'dev'];
+const EXPORTERS = ['src', 'scripts', 'packages', 'backends'];
+const USERS = ['src', 'test', 'e2e', 'scripts', 'packages', 'backends', 'dev', 'stories', '.storybook'];
 const SKIP = /(^|\/)(node_modules|dist)\/|\.d\.ts$/;
 
 /** The exports that need no other file, each with why. */
 const EXEMPT: { why: string; test: (path: string, name: string, source: string) => boolean }[] = [
   { why: 'the API for programs and agents: its exports are the public surface (packages/doc/README.md)', test: (path) => path === 'src/api.ts' },
   {
+    why: 'the library’s entry points, the kernel, the commands, the editors and the kit (docs/library.md): their exports are the public surface the package serves as tinylittleoffice/doc, tinylittleoffice/commands, tinylittleoffice/editors and tinylittleoffice/kit',
+    test: (path) => path === 'src/kernel.ts' || path === 'src/commands.ts' || path === 'src/editors.ts' || path === 'src/kit.ts',
+  },
+  {
+    why: 'the Board’s entry points, for a page and for a server (docs/library.md, The library’s own apps): their exports are the public surface the package serves as tinylittleoffice/board and tinylittleoffice/board/model',
+    test: (path) => path === 'src/board.ts' || path === 'src/apps/board/model.ts',
+  },
+  {
     why: 'a number or a string its own file uses: exported, the bundler writes the value where it is read (rolldown inlines an exported constant), where its own file’s alone stays a variable, and the chunk grows',
     test: (_p, name, source) => new RegExp(`^export const ${name} = (-?[\\d.]+|'[^'\\n]*'|"[^"\\n]*");`, 'm').test(source) && count(code(source), name) > 1,
   },
   { why: 'a custom element’s class: the page names it by its tag, not its class', test: (_p, name, source) => new RegExp(`customElements\\.define\\([^)]*\\b${name}\\)`).test(source) },
+  {
+    why: 'a Durable Object’s class: the Worker’s wrangler.jsonc names it (class_name), and the runtime makes the objects',
+    test: (path, name) => /^backends\/cloudflare\/[^/]+\/worker\.ts$/.test(path) && readFileSync(resolve(ROOT, path, '../wrangler.jsonc'), 'utf8').includes(`"class_name": "${name}"`),
+  },
 ];
 
 export interface Dead {

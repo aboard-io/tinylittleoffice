@@ -198,11 +198,13 @@ export type { Finding, Measure } from './lint.ts';
  * What the eye would have seen in a document, said in words, so nothing need be opened to check it: a diagram's
  * connection that names no thing, a comma splitting a number into two things, a label too long for its box or
  * lying over another, a slide's bullets under a chart (not drawn), a headline shrunk or cut, a link too long to
- * paste. Each finding has its app, where it is ("slide 3"), its block, its kind, its words and what to do; a
+ * paste, a `:name:` that names no icon and no emoji (kind "icon"). Each finding has its app, where it is ("slide 3"), its block, its kind, its words and what to do; a
  * document fenced inside another is linted too. [] is a clean document. The measures are the layouts' own.
  */
 export async function lint(app: string, text: string, opts: LinkOptions = {}): Promise<import('./lint.ts').Finding[]> {
-  return (await import('./lint.ts')).lint(app, text, link(app, text, opts));
+  // The whole of Lucide first, so a `:name:` that names no icon is known for one (lint.ts, kind "icon").
+  const [m] = await Promise.all([import('./lint.ts'), import('./kit/draw/icons.ts').then((i) => i.loadIcons())]);
+  return m.lint(app, text, link(app, text, opts));
 }
 
 /** The numbers the layouts chose, so words can be set from them: per slide the headline's and the words' sizes, lines and what was cut; per diagram its things and connections, drawn and dropped, and how each label was set; and whether the link fits in a short link (`short: { fits, over }`). */
@@ -233,16 +235,30 @@ export async function formats(app: string): Promise<string[]> {
 /**
  * A document as a file of one of its app's formats: 'md', 'tlo' and 'json' for every app, and the app's own where they
  * need no browser to draw them (a sheet's csv and xlsx, a calendar's ics, a text's docx…). Throws for a
- * format the app does not have, or one that needs a browser.
+ * format the app does not have, or one that needs a browser. `image`, a host's answer for where a picture it keeps
+ * is (a data: URL, which a .docx or an RTF writes in), by its reference (doc/image.ts): a server has no page's host.
+ * `raster`, a host's drawing of SVG as a PNG, for the pictures a file draws where there is no browser (a deck's .pptx).
  */
-export async function file(app: string, text: string, ext: string, ctx: { title?: string; link?: string } = {}): Promise<Uint8Array | string> {
+export async function file(
+  app: string,
+  text: string,
+  ext: string,
+  ctx: { title?: string; link?: string; image?: (ref: string) => string | null; raster?: (svg: string, w: number, h: number, paper: string | null) => Promise<Uint8Array | null> } = {},
+): Promise<Uint8Array | string> {
   const [{ appOf }, { formatOf }] = await Promise.all([import('./kit/core/apps.ts'), import('./kit/file/exports.ts')]);
   const def = appOf(app);
   if (!def) throw new Error(`No app "${app}"`);
   // The site's own formats (kit/file/exports.ts formatsOf), those it can build here; one this place cannot make (a WebM,
   // which wants a browser's encoder) is asked to, and says where it is made.
   const format = (await formats(app)).includes(ext) ? (formatOf(def, ext) ?? def.exports?.find((x) => x.ext === ext)) : undefined;
-  if (format) return format.build(text, { def, title: ctx.title ?? def.title(text), link: ctx.link ?? link(app, text) });
+  if (format)
+    return format.build(text, {
+      def,
+      title: ctx.title ?? def.title(text),
+      link: ctx.link ?? link(app, text),
+      ...(ctx.image ? { image: ctx.image } : {}),
+      ...(ctx.raster ? { raster: ctx.raster } : {}),
+    });
   throw new Error(`${def.name} makes no .${ext} without a browser: ${(await formats(app)).join(', ')}`);
 }
 

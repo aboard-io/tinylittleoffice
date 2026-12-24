@@ -9,8 +9,25 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, test } from 'vitest';
 import { fetchedAtOnce, lazyImports, measure, overBudget, readBudgets, shapeOf, type Sizes } from '../scripts/budgets.ts';
 import { deadExports } from '../scripts/dead.ts';
+import { LIBRARY_APPS } from '../scripts/ftl-plugin.ts';
 import { staleFiles } from '../scripts/generated.ts';
-import { ALLOWED, KIT_FOLDERS, NOT_WORDS, WAIT_MS, bareWords, domNames, graphProblems, kitProblems, timedWaits, type Module } from './lints.ts';
+import {
+  ADDRESS_NAMES,
+  ALLOWED,
+  KIT_FOLDERS,
+  NOT_WORDS,
+  WAIT_MS,
+  bareWords,
+  domNames,
+  edgesOf,
+  elementsOf,
+  graphProblems,
+  importsOf,
+  kitProblems,
+  storiedOf,
+  timedWaits,
+  type Module,
+} from './lints.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const FIXTURES = join(import.meta.dirname, 'fixtures/lints');
@@ -109,6 +126,72 @@ describe('no DOM in the model: the kernel (src/doc) never names window, document
     expect(found(modules(join(FIXTURES, 'graph')))).toStrictEqual(['src/doc/model.ts:3: window']);
   });
   test('src/doc names none', () => {
+    expect(found(tree)).toStrictEqual([]);
+  });
+  // The Board's model is served alone for a server (tinylittleoffice/board/model, dist/board-model.js, which imports
+  // the package's doc.js): it imports the kernel and nothing else, and names no browser global either.
+  test('the Board’s model imports the kernel alone and names none', () => {
+    const model = tree.find((m) => m.path === 'src/apps/board/model.ts')!;
+    expect(importsOf(model.source).map((i) => i.spec)).toStrictEqual(['../../doc/index.ts']);
+    expect(domNames(model.source)).toStrictEqual([]);
+  });
+});
+
+/**
+ * The browser globals the commands entry's modules ask for, each only behind a `typeof` test of it, by file and name,
+ * with what it is. The library's build of the entry (vite.lib.config.ts, --mode commands) answers each "none", so
+ * commands.js names none (test/package.test.ts). A new one fails, and one no longer named fails until it is taken off.
+ */
+const COMMANDS_ASK: Record<string, string> = {
+  'src/kit/core/commands.ts: navigator': 'MAC, whether keys are spelled a Mac’s way: a program spells them as on Windows',
+  'src/kit/core/i18n.ts: document': 'the page’s root taking the language chosen, which a program never chooses',
+  'src/kit/core/i18n.ts: navigator': 'the browser’s languages, the default of browserLanguage, which a program never calls',
+};
+
+describe('no DOM in the commands entry: src/commands.ts and what it imports name a browser global only where they ask whether there is one', () => {
+  /** The modules an entry runs: itself and every module of `mods` it imports, not as a type and not lazily, on down. */
+  const closure = (mods: Module[], entry: string): Module[] => {
+    const byPath = new Map(mods.map((m) => [m.path, m]));
+    const seen = new Set<string>();
+    const walk = (path: string) => {
+      const m = byPath.get(path);
+      if (!m || seen.has(path)) return;
+      seen.add(path);
+      for (const e of edgesOf(m)) if (!e.type && !e.lazy) walk(e.to);
+    };
+    walk(entry);
+    return mods.filter((m) => seen.has(m.path));
+  };
+  const asked = (mods: Module[]) => [...new Set(mods.flatMap((m) => domNames(m.source).map((d) => `${m.path}: ${d.words}`)))].sort();
+  test('the closure is followed through value imports, and a name is found', () => {
+    const mods: Module[] = [
+      { path: 'src/e.ts', source: "export { a } from './a.ts';\nimport type { T } from './t.ts';\nconst l = () => import('./l.ts');" },
+      { path: 'src/a.ts', source: "import { b } from './b.ts';\nexport const a = b;" },
+      { path: 'src/b.ts', source: 'export const b = typeof navigator;\nexport interface B { document?: boolean }' },
+      { path: 'src/t.ts', source: 'export type T = typeof window;' },
+      { path: 'src/l.ts', source: 'export const l = document;' },
+    ];
+    expect(asked(closure(mods, 'src/e.ts'))).toStrictEqual(['src/b.ts: navigator']);
+  });
+  test('its modules name only the globals listed, each behind a typeof test of it', () => {
+    const mods = closure(tree, 'src/commands.ts');
+    expect(mods.map((m) => m.path)).toContain('src/kit/core/commands.ts');
+    expect(asked(mods)).toStrictEqual(Object.keys(COMMANDS_ASK).sort());
+    for (const key of Object.keys(COMMANDS_ASK)) {
+      const [path, name] = key.split(': ');
+      expect(mods.find((m) => m.path === path)!.source, key).toMatch(new RegExp(`typeof ${name}\\b`));
+    }
+  });
+});
+
+describe('the address is the host’s: an app never names location or history (kit/core/host.ts, docs/library.md)', () => {
+  const found = (mods: Module[]) =>
+    mods.filter((m) => m.path.startsWith('src/apps/') && !m.path.includes('/tests/')).flatMap((m) => domNames(m.source, ADDRESS_NAMES).map((d) => `${m.path}:${d.line}: ${d.words}`));
+  test('the fixture’s are found, and a property or a key is not', () => {
+    const source = 'const a = location.href;\nhistory.back();\nconst b = x.location;\nconst c = { location: 1 };\n';
+    expect(found([{ path: 'src/apps/x/editor.ts', source }])).toStrictEqual(['src/apps/x/editor.ts:1: location', 'src/apps/x/editor.ts:2: history']);
+  });
+  test('src/apps names neither', () => {
     expect(found(tree)).toStrictEqual([]);
   });
 });
@@ -419,6 +502,8 @@ describe('the build’s budgets and shape: the built site within budgets.json, i
       tree
         .filter((m) => /^src\/apps\/[^/]+\/templates\.ts$/.test(m.path))
         .map((m) => m.path.split('/')[2])
+        // The library's own apps are not the site's: the site's build holds none of their templates.
+        .filter((app) => !LIBRARY_APPS.includes(app))
         .sort(),
     );
     expect(Object.keys(budgets.languages ?? {}).sort()).toStrictEqual(
@@ -427,5 +512,26 @@ describe('the build’s budgets and shape: the built site within budgets.json, i
         .map((f) => f.replace(/\.ftl$/, ''))
         .sort(),
     );
+  });
+});
+
+/**
+ * The Storybook (docs/library.md, The Storybook) shows every element the kit and the apps define, so a new one cannot
+ * land without one: a stories file's meta names it as its `component`, or one of its stories names it in
+ * `parameters.covers` (an element drawn only inside another, as a table is inside a text).
+ */
+describe('stories: every custom element in src/ has a story in stories/', () => {
+  const STORIES = join(ROOT, 'stories');
+  const storyFiles = (readdirSync(STORIES, { recursive: true }) as string[]).filter((f) => f.endsWith('.stories.ts')).map((f) => readFileSync(join(STORIES, f), 'utf8'));
+  test('the fixture’s element with no story is found', () => {
+    const told = new Set(storiedOf(readFileSync(join(FIXTURES, 'stories/stories.ts'), 'utf8')));
+    expect(elementsOf(readFileSync(join(FIXTURES, 'stories/elements.ts'), 'utf8')).filter((t) => !told.has(t))).toStrictEqual(['to-untold']);
+  });
+  test('each element defined in src/ is a story’s component or covered by one (stories/**/*.stories.ts)', () => {
+    const defined = tree.flatMap((m) => elementsOf(m.source).map((tag) => ({ tag, path: m.path })));
+    expect(defined.length).toBeGreaterThan(30);
+    expect(defined.filter((d) => d.tag.startsWith('?')).map((d) => `${d.path}: ${d.tag}`)).toStrictEqual([]);
+    const told = new Set(storyFiles.flatMap(storiedOf));
+    expect(defined.filter((d) => !told.has(d.tag)).map((d) => `${d.path}: <${d.tag}> has no story`)).toStrictEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 # TLO: the document format
 
 Every Tiny Little Office document is one text, written in TLO: Markdown, with a few additions. The link holds
-this text, compressed (`#/v1/<app>/<payload>`); a `.tlo` file is this text. A language model writes it the way it
+this text, compressed (`#/v2/<app>/<payload>`; `#/v1/…`, before 2026-11-28, is read as ever); a `.tlo` file is this text. A language model writes it the way it
 writes any Markdown, and this page is its reference. A person never types it: every label, link, card and field
 is a form or direct manipulation, and the code writes the text (Paul, 2026-10-09: "I should never, ever, ever edit Markdown as a human. Only as an LLM agent.").
 
@@ -23,6 +23,9 @@ document; it never parses text of its own.
    marks, a table with outer pipes, `Price: money`, Markdown's reference footnotes); the writer writes one form.
 6. **Words are inline Markdown.** `**bold**`, `*italic*`, `++underline++`, `~~strike~~`, `==highlight==`, `` `code` `` (its words verbatim, in a monospace face),
    `:icon-name:`, `[words](address)` and `^[a footnote]`; `\` escapes. The writer escapes as little as reads back.
+   An emoji's shortcode as chat writes it (`:raising_hand:`, `:tada:`, `:thumbs_up:`: src/doc/shortcodes.ts, none of
+   them an icon's name) is read as the emoji itself, words like any other, and written as the emoji; a `:name:` that
+   names neither an icon nor an emoji stays words, and the lint names it (kind `icon`).
    Words that would read as syntax are written so they read back as the same words, whatever runs sit beside them
    (a pasted `**`, `:smile:`, `[a](b)` or `^[` stays words): first with only `\\` doubled, and where that would read
    differently, with every mark escaped: `\*`, `\_`, `` \` ``, `\\`, an `=`, `+` or `~` doubled or at either end
@@ -35,6 +38,8 @@ document; it never parses text of its own.
    and the first leading one; the spaces between are kept by being between), in a paragraph, a heading, an item,
    a quote's end and a table cell, and a line of a block with nothing on it (a line break at a paragraph's end, or
    two in a row) is a line of one `\`. A reader trims a line's ends up to an escaped space and never past it.
+   A mark holds no space at its ends, as in Markdown: `**a** b`, never `**a **` (which is words); the space is
+   kept, outside the mark. A space between marked words may be marked with them (`**a b**`).
 
 ## The model
 
@@ -47,14 +52,26 @@ A document is a head and a list of blocks. Eight kinds of block:
 | `li` | `- words`, `1. words`, `- [ ] words`, `- [x] words` | Nested by two spaces. |
 | `quote` | `> words` | A note: a speaker's note, a page's aside. |
 | `hr` | `---` | A break: the next slide, page or card. `--- {.rule}` is a horizontal rule, a line that breaks nothing (the Word Processor's). |
-| `table` | `Name | Price:money` / `--- | ---` / rows | Cells are raw strings (formulas start with `=`). Written without outer pipes. |
+| `table` | `Name | Price:money` / `--- | ---` / rows | Cells are raw strings (formulas start with `=`; an apostrophe before words keeps them words, `'=SUM(1)`, `'007`, as in a spreadsheet). Written without outer pipes. |
 | `fence` | ```` ```<lang> ```` … ```` ``` ```` | `lang` names an app: another document, its whole TLO text. Else text kept as written. |
 | `edge` | `~ A -> B: label` | A connection by the things' words (or `#id`): `->`, `<-`, `<->`, `--`. |
 
 Any block may end with attributes: `{#id .class key=value}` (classes before values). A link is words, wherever
 it is: a web address alone on a line, or a link alone on a line, `[The title](https://…)`, is a paragraph like
 any other, and Markdown's picture line, `![alt](address)`, reads as the words `!` and a link whose words are
-the alt (Paul, 2026-10-11: pictures and embeds are gone). Nothing in a document is fetched from another site.
+the alt (Paul, 2026-10-11: no picture from the web, ever, and no embeds). Nothing in a document is fetched from another site.
+A picture a host keeps, where the host keeps bytes (Paul, 2026-10-19), is a fence named `image`: its words and size
+after the language, its body the host's own reference, never a web address or the bytes as a data URL:
+
+````
+```image {alt="The table of records on the stoop" w=640 h=480}
+asset:7f3a9c
+```
+````
+
+A page that keeps no pictures, the site above all, draws it as a card saying the picture is not kept here, with its
+words, and fetches nothing; a page that keeps them draws it from its own address (docs/library.md, Images, where the
+host keeps them). An attribute beyond `alt`, `w` and `h` (`class=thumb`) is the host's, kept as written.
 An address may hold one pair of brackets, as Wikipedia's do (`…/Grand_Concourse_(Bronx)`); a lone bracket is
 written `%28` or `%29`.
 
@@ -84,7 +101,7 @@ The shell's keys are `title`, `by` and `created` (and `app` in a `.tlo` file). A
   by its app where it sits. Under an outline item it says its depth: ```` ```sheet {depth=2} ````.
 - ```` ```qr ```` with nothing in it: the QR code of this document's own link, drawn afresh as the document
   changes; with an address in it, that address's code (Insert ▾ → QR code of this document).
-- ```` ```locked ```` holding a link's fragment, `#/v1/write/E…`: a document locked with a password, kept sealed. It is
+- ```` ```locked ```` holding a link's fragment, `#/v2/write/e…` (or v1's `#/v1/write/E…`): a document locked with a password, kept sealed. It is
   drawn as a locked card (its app and nothing more can be read) until its password is given in an editor.
 
 ## The document as JSON

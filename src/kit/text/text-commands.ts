@@ -8,11 +8,17 @@
  * On a phone the bubble is a row of the bottom bar (kit/ui/context.ts) and begins with Cut, Copy and Paste: iOS draws
  * its own callout over the words, and our row is where ours are. They go through the editor's own clipboard path
  * (kit/text/clipboard.ts: our TLO and our HTML); their keys stay the browser's (`native`), which raise the same events.
+ *
+ * A host that takes comments on its words (docs/library.md, Tracked changes and comments for a host) marks an element
+ * around them `data-comments`, and the bubble begins with Comment, which tells it "text-comment"; nowhere else is there
+ * a Comment, so the site's bubbles are as they were. A reader of a read-only editor there may comment too: the bubble
+ * comes up over the words they select with Comment alone (kit/text/text.ts): nothing else of it is for a reader.
  */
-import { ClipboardPaste, Copy, Scissors } from 'lucide';
+import { ClipboardPaste, Copy, MessageSquarePlus, Scissors } from 'lucide';
 import { coarse, register, type Command, commandsOf } from '../core/commands.ts';
 import { UI, type IconNode } from '../draw/icons.ts';
 import type { Mark } from './textops.ts';
+import { quoteAt, type Quote } from './quote.ts';
 import type { ToText } from './text.ts';
 const cmd = commandsOf<ToText>('text');
 
@@ -102,8 +108,23 @@ export const INDENT = cmd('indent', 'common-indent', {
   does: (x, e) => (e instanceof KeyboardEvent ? x.shiftItem(1) : x.exec('indent')),
 });
 
+/**
+ * Comment on the words selected, first in the bubble, where a host takes comments: an element around the words marked
+ * `data-comments`, which hears "text-comment" (bubbling from the <to-text>, its detail the words selected as a comment
+ * keeps them, kit/text/quote.ts Quote, or null) and opens its own box; not inside the words of that box
+ * (`data-comment-box`), where a comment is being written.
+ */
+export const COMMENT = cmd('comment', 'common-comment', {
+  icon: MessageSquarePlus,
+  where: ['context'],
+  group: 'comment',
+  when: (x) => !!x.closest('[data-comments]') && !x.closest('[data-comment-box]'),
+  does: (x) => x.dispatchEvent(new CustomEvent<Quote | null>('text-comment', { detail: quoteAt(x), bubbles: true })),
+});
+
 /** Every command of the words, in the order the bubble and the shortcuts dialog list them. */
 export const TEXT_COMMANDS = register([
+  COMMENT,
   CUT,
   COPY,
   PASTE,
@@ -124,3 +145,12 @@ export const TEXT_COMMANDS = register([
   cmd('tick', 'common-check-or-uncheck-task', { keys: 'Mod+Enter', where: ['keys-only'], when: (x) => x.shape !== 'line', does: (x, e) => x.tick(e) }),
   cmd('all', 'common-select-all-words-of-box', { keys: 'Mod+A', where: ['keys-only'], does: (x) => x.selectAllKey() }),
 ]) as Command<ToText>[];
+
+/**
+ * The change at the caret (Alt+Enter, a thing's details, as the Calendar's task opens its dates with it), where a host
+ * shows who did what (`showGhosts`): the edit's lozenge named to the host, "text-ghost", to open (ToText openChange).
+ * Registered beside the words' commands, so docs/editing.md lists it, and not among TEXT_COMMANDS: the site shows no
+ * ghosts, and its shortcuts dialog lists no key it never answers; nor, being a host's (`host`), does the skill.
+ */
+const CHANGE = cmd('change', 'common-open-this-change', { keys: 'Alt+Enter', where: ['keys-only'], host: true, when: (x) => !!x.ghosts, does: (x) => x.openChange() });
+export const CHANGE_KEYS = register([CHANGE]) as Command<ToText>[];

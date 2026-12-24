@@ -3,9 +3,27 @@
 // generated cases (2,000 under `npm run fuzz`); a failure names the shrunk counterexample.
 import fc from 'fast-check';
 import { expect, test } from 'vitest';
-import { applyAll, evaluateTable, invert, invertAll, pages, parse, write, type ColType, type Table } from '../../src/doc/index.ts';
+import {
+  applyAll,
+  asWords,
+  COLUMN_TYPES,
+  evaluateTable,
+  invert,
+  invertAll,
+  pages,
+  parse,
+  parseInline,
+  parseLiteral,
+  plainText,
+  sayableRuns,
+  write,
+  type ColType,
+  type Doc,
+  type Table,
+  type TableBlock,
+} from '../../src/doc/index.ts';
 import { apply } from '../../src/doc/ops.ts';
-import { decodeDoc, encodeDoc, packDoc, toBase64Url } from '../../src/kit/core/codec.ts';
+import { decodeDoc, encodeDoc, toBase62, unwrap } from '../../src/kit/core/codec.ts';
 import { arbitraryDoc, arbitraryEdits, arbitraryOp, arbitraryText, readGrammar, RULES, RUNS, TLO_EBNF, textOf } from './tlo-grammar.ts';
 
 /** Long enough for RUNS cases of the slowest property (deflate at level 9 twice a case). */
@@ -102,6 +120,25 @@ test(
   LONG,
 );
 
+/** A document's words as the format keeps them (sayableRuns), every other block as it is. */
+const said = (d: Doc): Doc => ({ ...d, blocks: d.blocks.map((b) => ('runs' in b ? { ...b, runs: sayableRuns(b.runs, b.k === 'quote') } : b)) });
+
+test(
+  "property: a model with marks at its words' edges reads back as the format keeps it, and that reads back as itself",
+  () => {
+    // The generator breaks the rule that no mark holds a space at its ends, as an editor would before the format has
+    // its say (2026-10-17); sayableRuns is what the reader makes of the writing, so the editor that keeps its
+    // words so (kit/text/textops.ts settle) holds what any reader of the text holds.
+    holds('parse(write(d)) = said(d)', arbitraryDoc(8, true), (d) => {
+      const kept = said(d);
+      expect(parse(write(d)), write(d)).toStrictEqual(kept);
+      expect(write(kept)).toBe(write(d));
+      expect(said(kept)).toStrictEqual(kept);
+    });
+  },
+  LONG,
+);
+
 test(
   'property: every operation applied and then its inverse gives the document back',
   () => {
@@ -191,6 +228,33 @@ test(
 );
 
 test(
+  'property: words written as a cell (asWords) are never a formula, the format keeps the cell, and it reads back as the words, whatever they start with, in every column',
+  () => {
+    // Words that begin as a formula, a number, a date, an escape or a mark would, and words that do not.
+    const lead = fc.constantFrom('', '=', "'", "''", "'=", '\\', '\\=', ' ', '$', '-', '+', '#', '0', '007', '1e3', '50%', '2027-03-01', '3/1/2027', 'today', 'x', '**', '[a](b)', '|');
+    const words = fc
+      .tuple(lead, fc.string({ maxLength: 6 }), fc.constantFrom('', ' ', '0', '%', '=', "'"))
+      .map(([a, b, c]) => a + b + c)
+      .filter((w) => !!w.trim() && !/[\n\r]/.test(w));
+    const types = [...COLUMN_TYPES.map((c) => c.id), 'rich' as ColType];
+    holds('asWords reads back as the words', fc.tuple(words, fc.constantFrom(...types)), ([w, type]) => {
+      const raw = asWords(w, type);
+      expect(raw.startsWith('='), 'never a formula').toBe(false);
+      const doc: Doc = { head: {}, blocks: [{ k: 'table', cols: [{ name: 'A', type }], rows: [[raw]] }] };
+      const kept = (parse(write(doc)).blocks[0] as TableBlock).rows[0][0];
+      expect(kept, 'the format keeps the cell').toBe(raw);
+      const v = evaluateTable({ cols: [{ name: 'A', type }], rows: [[kept]], lock: [], chart: '' }).values[0][0];
+      // A rich cell is its inline Markdown, whose words are the words, a number alone or a date among them.
+      if (type === 'rich') expect([v, plainText(parseInline(kept))]).toStrictEqual([kept, w]);
+      else expect(v).toBe(w);
+      // Words that read as themselves are written as they are.
+      if (type !== 'rich' && !w.startsWith('=') && parseLiteral(w, type) === w) expect(raw).toBe(w);
+    });
+  },
+  LONG,
+);
+
+test(
   'property: a cycle is reported, never followed for ever; a cell clear of cycles has its sum',
   () => {
     // Cells of references and numbers only: what a cell reaches through its references decides its value.
@@ -236,15 +300,17 @@ test(
 /* ---------- the link codec ---------- */
 
 test(
-  'property: packing a document and reading it back is the document, and the encoding chosen is never longer than the raw',
+  "property: packing a document and reading it back is the document, and the packing is never longer than deflate's worst over the raw",
   () => {
     const texts = fc.oneof(arbitraryText(), fc.string({ unit: 'grapheme', maxLength: 300 }));
     holds('decodeDoc(encodeDoc(x)) = x', texts, (x) => {
       const payload = encodeDoc(x);
       expect(decodeDoc(payload)).toBe(x);
       if (!x) return;
-      expect(payload.length).toBeLessThanOrEqual(1 + toBase64Url(new TextEncoder().encode(x)).length);
-      expect(packDoc(x).bytes.length).toBeLessThanOrEqual(new TextEncoder().encode(x).length);
+      // v2 has no raw packing: what does not compress costs at most deflate's worst, nine bits a byte and a block's head.
+      const most = Math.ceil((new TextEncoder().encode(x).length * 9) / 8) + 5;
+      expect(unwrap(payload).bytes.length).toBeLessThanOrEqual(most);
+      expect(payload.length).toBeLessThanOrEqual(1 + 3 + toBase62(new Uint8Array(most)).length);
     });
   },
   LONG,

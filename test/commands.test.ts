@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { keyList, keyOf, keysText, labelOf, normalKey, runKey, command } from '../src/kit/core/commands.ts';
+import { keyList, keyOf, keysText, labelOf, normalKey, runKey, command, say } from '../src/kit/core/commands.ts';
 import { flatMessages } from '../scripts/ftl.ts';
 import { editingTables } from '../scripts/commands.ts';
 import { makeSkill } from '../scripts/make-skill.ts';
@@ -157,6 +157,22 @@ describe('the keys as the registry reads them', () => {
   });
 });
 
+describe('a page’s own commands (docs/library.md)', () => {
+  // A page that holds an editor declares its scope as the kit does, and registers it as the page runs: the registry the
+  // lints and the tables read is the site's, loaded by scripts/commands.ts, and a host's is never in it.
+  const own = command<{ record: string }>({ id: 'host.open', scope: 'host', label: (b) => (b ? `Open ${b.record}` : 'Open a record'), keys: 'Mod+Shift+9', where: ['bar'], does: () => {} });
+  test('its words are its own, a function of its context rather than a message of en.ftl', () => {
+    expect(labelOf(own)).toBe('Open a record');
+    expect(labelOf(own, { record: 'r1' })).toBe('Open r1');
+    expect(say(own.label, { record: 'r2' })).toBe('Open r2');
+  });
+  test('the key the browser test binds for it is no command’s of the site’s, so no chain of scopes meets it', () => {
+    expect(all.filter((c) => keyList(c.keys).includes('Mod+Shift+9')).map((c) => c.id)).toStrictEqual([]);
+    expect(collisions([...all, own]).filter((c) => c.a === own || c.b === own)).toStrictEqual([]);
+    expect(all.some((c) => c.scope === 'host')).toBe(false);
+  });
+});
+
 // That docs/editing.md and the skill are current is test/lints.test.ts's (npm run commands writes them).
 describe('what the registry writes', () => {
   test('rows of data (themes, inks, a new document of each app) are drawn but left out of the tables, and none has keys', () => {
@@ -171,5 +187,15 @@ describe('what the registry writes', () => {
   test('the skill lists the keys of every app', async () => {
     const skill = await makeSkill();
     for (const a of apps().filter((x) => all.some((c) => c.scope === x.id && c.keys))) expect(skill).toContain(`**${a.name}**:`);
+  });
+  test('a host’s command (in force only where a page holding the editor asks for it) is in the tables, saying so, and never in the skill, which drives the site', async () => {
+    const hosts = all.filter((c) => c.host);
+    expect(hosts.map((c) => c.id)).toContain('text.change');
+    const skill = await makeSkill();
+    const tables = editingTables();
+    for (const c of hosts) {
+      expect(skill, c.id).not.toContain(` ${labelOf(c)}`);
+      expect(tables, c.id).toContain(`| ${labelOf(c)} | keys only, a host’s page alone |`);
+    }
   });
 });

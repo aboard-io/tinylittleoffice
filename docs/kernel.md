@@ -13,13 +13,14 @@ named here by their ids (write, sheet, deck, …); docs/tlo.md is each one's doc
 | file | holds |
 |---|---|
 | `src/doc/model.ts` | the types below; `plainText`, `hasClass`, `attr`, `pages`, `sections`, `isInnerDoc` |
-| `src/doc/tlo.ts` | `parse`, `write`, `writeBlock`, `takeHead`, `withHead`; the inline codec `parseInline`, `writeInline`, `escapeInline`, `balanceNote`; `refFence`, `fenceRef`; `column`, `columnText`, `columnsOf` |
+| `src/doc/tlo.ts` | `parse`, `write`, `writeBlock`, `takeHead`, `withHead`; the inline codec `parseInline`, `writeInline`, `escapeInline`, `balanceNote`, `sayableRuns`; `refFence`, `fenceRef`; `column`, `columnText`, `columnsOf` |
 | `src/doc/ops.ts` | `Op`, `apply`, `invert`, and the composed edits (`splitBlock`, `joinBlocks`, `family`, `shiftFamily`, `moveFamily`, `placeFamily`, `removeItem`) |
 | `src/doc/notes.ts` | `foldNotes`, `notesOf`, `noteRuns`, `noteNumbers`, `markNotes`, `referenceNotes`, `listNumbers`, `linkify`, `runLinks`, `linkTarget`, `linkable` |
 | `src/doc/table.ts` | `Table`, `tableAt`, `withTable`, A1 addressing, locks, formula reference remaps, `copyCells`/`pasteCells`/`fillCells`/`seriesOf`/`sortRows`/`clearCells` |
 | `src/doc/formula.ts` | the evaluator: `evaluate(doc, at)`, `evaluateTable`, `FUNCTIONS`, `parseLiteral`, `formatCell`, `formatValue` |
 | `src/doc/text.ts` | the text layer (§10): `textOf`, `textMarkdown`, `textCounts`, `textWords` |
 | `src/doc/json.ts` | the document as JSON (docs/tlo.md): `docJson`, `jsonDoc`, checked against the schema |
+| `src/doc/sync.ts` | shared editing (§12): `transform`, `rebase`, `applyEdits`, `Conflict`, and the envelope `Edit`, `Ordered` |
 | `src/doc/index.ts` | the kernel's public surface: an app imports from here and nowhere deeper |
 
 ### Types
@@ -75,7 +76,7 @@ drops them. `created` is stamped at the first change, to the minute, as `2026-10
 the maker's own word. A document under a password is not a head field: its whole payload is sealed (`E…`,
 `src/kit/share/crypt.ts`), so nothing of it, the title included, is readable without the password.
 
-Eight block kinds. An embedded document is a `fence` whose `lang` is an app id (`refFence`/`fenceRef`), and `isInnerDoc(b)` in model.ts names that rule once. There is no picture kind and nothing from the web (Paul, 2026-10-11): a web address alone is a `p` of words, a link alone on a line is a `p` with a link, and `![alt](address)` reads as the words `!` and a link whose words are the alt. A lock and a chart are not fields of the table block: they ride on the head for a sheet document and on the table's attrs anywhere else (see `tableAt` in §5), as the format writes them, so every sheet example is byte-identical.
+Eight block kinds. An embedded document is a `fence` whose `lang` is an app id (`refFence`/`fenceRef`), and `isInnerDoc(b)` in model.ts names that rule once. There is no picture kind and no picture from the web, ever (Paul, 2026-10-11): a web address alone is a `p` of words, a link alone on a line is a `p` with a link, and `![alt](address)` reads as the words `!` and a link whose words are the alt. A picture a host keeps is a fence, not a kind (Paul, 2026-10-19, revisiting that decision for a host that keeps bytes): ```` ```image {alt="A cat" w=640 h=480} ```` with the body the host's own reference (`asset:7f3a…`), never a web address and never a data URL (src/doc/image.ts: `IMAGE_LANG`, `imageOf`, `imageBlock`, `imageRefs`; §2). The reader, the writer, the operations, their transformation, `checkOp` and `keptDoc` take it as any fence, and any attribute beside `alt`, `w` and `h` (a host's `class=thumb`) rides through every edit. The site keeps no bytes, so it has no pictures: its host has no `images` (docs/library.md, Images, where the host keeps them), and a picture fence there is drawn as a card with its words. A lock and a chart are not fields of the table block: they ride on the head for a sheet document and on the table's attrs anywhere else (see `tableAt` in §5), as the format writes them, so every sheet example is byte-identical.
 
 Why runs in the model rather than text with runs derived: every view would otherwise parse inline on each draw; the editor's selection must be a run position; and footnotes/icons are run-level things the kernel must know. Why cells stay strings: the one inline construct that a canonical writer would alter (`*` and `_` in `=passers_by*buy_rate/100`) lives in cells, and the formula engine needs the raw formula. A `rich` column is parsed by its view.
 
@@ -89,6 +90,21 @@ Why runs in the model rather than text with runs derived: every view would other
 2. **The writer is byte-stable on canonical text.** `writeInline` writes a candidate with *minimal* escaping (only `\`, `^[`, `:name:`, `[x](y)`, `<u>`, a backtick, and a mark at a position where `parseInline` would open or close one), parses it back, and if the runs differ falls back to full escaping. So `writeInline(parseInline(s)) === s` for every canonical `s` (`5 * 3 * 2` on the calculator's tape and `snake_case` in an outline item stay as written). The corpus test asserts `write(parse(x)) === x` over every template and example.
 3. **Columns at parse time.** A table's heading row becomes `cols: Column[]` via `column(h)`; `writeBlock` writes `columnText(c.name, c.type)`. Canonical headings (`Price:money`, `Time: 10am`) are byte-stable; `Price: money` is read leniently and written canonically.
 4. **Reference footnotes fold in `parse`.** `foldNotes` runs in the kernel for every app (`[^id]: note` paragraphs become inline notes). Canonical documents hold the inline form only.
+5. **Spaces at a mark's edge are outside the mark (2026-10-17).** A mark never holds a space at its ends and a line
+   break carries none: bold "a " before "b" is written `**a** b` and read back as bold "a" and a plain " b". A host
+   whose server keeps the text while its editors keep the model found the two disagreeing on which spaces were bold,
+   so an op made against an editor's runs need not apply alike to the server's parse. There were two ways to make
+   them agree. The format could keep the edge space inside the mark, but no writing of it is Markdown: CommonMark
+   closes no mark after a space, and our reader takes neither `**a **` nor `**a\ **` as bold (any other reader of a
+   link's text, a language model among them, would meet stars). So the editor lets the space go, as the writer already did.
+   `sayableRuns(runs, quote)` is what reading a block's writing gives back: no mark on a space at a run's ends, a
+   line break unmarked, a link's spaces at a line's ends outside it (a quote keeps a line's start), an icon unmarked,
+   a note's words balanced, and out of code what a backtick span cannot hold. The editor keeps every block it edits
+   so (`settle`, §4), and a heading as the one line the format gives it, so `parse(write(model))` is the model it
+   holds, an item's depth by indent aside. A space
+   between two marked words may hold the mark (`**a b**`); a link keeps a space inside a line. What a person sees of a
+   bold or an italic space is the same either way; an underline, a highlight or code now stops at the word, and the
+   marks typed with the space stay in force (§4), so typing a bold sentence writes it whole.
 
 ### Grammar the kernel must preserve (every example in docs/tlo.md and the skill parses and writes byte-for-byte)
 
@@ -100,7 +116,7 @@ Why runs in the model rather than text with runs derived: every view would other
 - Tables: header row, separator of `---`/`:---:` cells, optional outer pipes; `\|` and `\\` escapes; `<br>` is a newline in a cell; rows padded to the header's width; written edged (`| a |`) when one column, when the first heading would read as another block (`# of units`), or when a row's first cell is empty.
 - Fences: ```` ``` ```` or `~~~`, three or more, the closer at least as long; written with one more backtick than the longest run inside the body; `lang` lowercased.
 - Edges: `~ A -> B: label` with `->`, `<-`, `<->`, `--`; consecutive edges written on consecutive lines.
-- Pictures: none. `![alt](url)` reads as the words `!` and a link whose words are the alt (§1).
+- Pictures: none from the web. `![alt](url)` reads as the words `!` and a link whose words are the alt (§1). A host-kept picture is a fence, `image`, its attributes after the language (`{alt="a b" w=1 h=2}`) and its body one line, the host's reference: one word, not `https:`, `data:`, `blob:`, `file:` or `javascript:` (`imageOf` gives null for any other, and the lint names it `image-ref`). The text layer says it as its alt words.
 - Quotes: `> ` lines merge into one block, written a line each.
 - Paragraphs: consecutive lines merge; a blank line separates; a line that would read as another block is written with a leading `\` (`guard`); a lone `|` is written as is (the deck's column break); Write's empty paragraph is `<br>`.
 - Inline: `**`, `__` (b), `*`, `_` (i; `_` not inside a word), `++` and `<u>` (u), `~~` (s), `==` (h); a single-backtick span is one run with `c` (code), its words verbatim (no mark read inside it, no escape but its closing backtick; a backtick nothing closes stays a backtick), and composes with the other marks and a link (`` **`x`** `` is bold code); no space just inside a mark; `[words](https?:|mailto:|tel:|#…)` links with spaces and parentheses percent-encoded on write; `:icon-name:`; `^[note]` with balanced brackets and `\]`; `\` before `` \`*_{}[]()#+-.!|~=:<>^ `` and before a space; a web or mail address read whole, marks inside it untouched, trailing `.,;:!?)` left out; marks close before trailing spaces.
@@ -118,13 +134,13 @@ export type Op =
   | { op: 'splice'; at: number; n: number; blocks: Block[] }                 // insert (n = 0), remove (blocks = []), replace
   | { op: 'move'; at: number; n: number; to: number }                        // a span of blocks moved before index `to` (in the doc without the span)
   | { op: 'text'; at: number; from: number; to: number; runs: Run[] }        // in text block `at`: replace characters [from, to) with runs (atomic runs count 1)
-  | { op: 'cells'; at: number; r: number; c: number; values: string[][] }    // a rectangle of a table's cells written, top-left (r, c)
+  | { op: 'cells'; at: number; r: number; c: number; values: string[][]; force?: true } // a rectangle of a table's cells written, top-left (r, c); force writes locked cells too
   | { op: 'rows'; at: number; r: number; n: number; rows?: string[][] }      // rows put in before r (rows given) or taken out
   | { op: 'cols'; at: number; c: number; n: number; cols?: Column[] }        // columns put in before c (cols given) or taken out
   | { op: 'col'; at: number; c: number; col: Column };                       // a column renamed or retyped
 
 export function apply(doc: Doc, op: Op): Doc;          // pure; structural sharing: untouched blocks are the same objects
-export function invert(doc: Doc, op: Op): Op;          // the op that undoes `op` applied to `doc`
+export function invert(doc: Doc, op: Op): Op[];        // the ops that undo `op` applied to `doc`
 export const applyAll = (doc: Doc, ops: Op[]) => ops.reduce(apply, doc);
 ```
 
@@ -134,7 +150,7 @@ Composed edits, each returning `Op[]` (so undo and tests see primitives only):
 
 ```ts
 splitBlock(doc, at, offset): Op[]                 // Enter: block `at` becomes two; a li keeps depth/ord; a heading's second half is a p
-joinBlocks(doc, at): Op[]                         // Backspace at the start of `at`: joined to the text block before it
+joinBlocks(doc, at): Op[]                         // Backspace at the start of `at`: joined to the text block before it (a heading takes its first line: `joined`)
 family(doc, i): number                            // the end of item i's family (li blocks deeper than it)
 shiftFamily(doc, i, by: 1 | -1): Op[] | null      // Tab, Shift+Tab: the family a level in or out
 moveFamily(doc, i, by: 1 | -1): Op[] | null       // past its neighbor: one `move`
@@ -200,7 +216,7 @@ Every `beforeinput` is `preventDefault()`ed and turned into ops, except while co
 | `insertText`, `insertReplacementText` (autocorrect) | delete the selection, `text` insert `data` with the marks in force (`fmt`); `' '` after `-`/`*`/`1.` at a `p`'s start → `li`, after `#`… → `h`, after `>` → `quote` (doc shape), as two steps (the space typed, then the kind) so an undo gives the marker back; `"`/`'` → curly |
 | `insertParagraph` | doc/lines: `splitBlock` (at the end of an item whose children follow, the new item is their first child; at the very start of words that are not an item, an empty `p` is spliced in above and the block is left as it is); line: `text-enter` |
 | `insertLineBreak` | doc/lines, in a `p`, `li` or `quote`: insert `'\n'`; a heading splits; line: `text-enter` with `shift: true` |
-| `deleteContentBackward` / `Forward` | one character or one atomic run; at a block's start: an empty `li` with children goes and they come out a level, any other `li` unlists (depth−1, then `p`), else a join (the block before keeps its kind; when either is empty the empty one is spliced out, so words keep their heading); at the span's start (not doc): `text-exit`; beside an embed block: `splice` it out |
+| `deleteContentBackward` / `Forward` | one character or one atomic run; at a block's start: an empty `li` with children goes and they come out a level, any other `li` unlists (depth−1, then `p`), else a join (the block before keeps its kind; when either is empty the empty one is spliced out, so words keep their heading; a heading takes only the first line and the block keeps the rest); at the span's start (not doc): `text-exit`; beside an embed block: `splice` it out |
 | `deleteWordBackward/Forward`, `deleteSoftLineBackward/Forward`, `deleteHardLineBackward/Forward`, `deleteContent`, `deleteByCut`, `deleteByDrag` | `text` delete over the target range (cut also writes the clipboard, see below) |
 | `insertFromPaste`, `insertFromDrop` | the paste pipeline |
 | `formatBold/Italic/Underline/StrikeThrough` (Safari's Mod+B…) | `exec('b'…)` |
@@ -208,6 +224,34 @@ Every `beforeinput` is `preventDefault()`ed and turned into ops, except while co
 | `historyUndo`, `historyRedo` | prevented; nothing — Mod+Z reaches the shell |
 | `insertOrderedList`, `insertUnorderedList`, `formatIndent`, `formatOutdent`, `formatJustify*` | `exec` of the matching command |
 | `insertHorizontalRule`, `insertLink`, `formatSetBlockTextDirection`, `formatFontColor`… | prevented, ignored |
+
+### The words as the format keeps them
+
+Every edit's ops go through `settle` (textops.ts) before `text-ops` is fired: each block of words they leave is
+`sayableRuns` of itself (§2, point 5), so the editor holds what its text reads back as, and a server that keeps the
+text and applies the same ops holds the same words. A `text` op that would leave a mark on a space at its edge reaches
+over the marks let go of (its words and their places stay, so the selection after it does, and its inverse is exact);
+one that then changes nothing (Bold over spaces alone) goes; a splice's blocks go in so. A space typed at the end of a
+bold word is therefore plain, the caret after it, and the bold stays in force there (`Held`, which the bar shows
+pressed): a bold word typed next takes the space back into the bold in the same op (`typeRuns`: `**a b**`), and so does
+a word an IME composes there; with Bold turned off first it is `**a** b`. Backspace over the space returns into the
+bold, and so does the caret after a word taken out behind a bold space. The caret moved away lets the held marks go,
+and a link's space let go at a line's end is not held (a space ends a link, docs/editing.md). A selection's marks are
+those of its words, not the spaces at its edges, so "word " made bold shows Bold pressed and Bold again unbolds it. A
+paste's words are settled where they land, with the words around them (`pasteFrom(…, false)`), so an underlined
+"a " pasted before an underlined word is one underline; a host that puts pasted blocks in whole gets them as the
+format keeps them (`fitBlocks`, `htmlToBlocks`). A heading is one line, as setKind makes one (docs/editing.md §2): a
+block of lines joined to it by Backspace or Delete gives it its first line and keeps the rest as the block it was, in
+the join's one splice (ops.ts `joined`), and lines pasted or typed into it leave it its first line and a paragraph
+after it, the caret with them, in the op that put them there (`oneLine`: a `text` op puts in the heading's line and a
+splice the paragraph; a splice puts in the two blocks). So each op told leaves a document its text says, and a server
+that applies each op to what its text reads back holds what the editor holds (found 2026-10-17: the heading held the
+lines and two ops more split them off, and such a server, reading the text between ops, wrote the lines twice).
+Ops someone else made are applied
+as they arrive (`applyRemote`), and a transformed op can leave a mark on a space whose neighbor another took away
+(here "c" taken out of a bold "a b c", there "b": a bold space after "a", a plain one after that), so the blocks such
+ops make, and an undo's or a redo's, are settled as they land (kit/core/element.ts `sayableAfter`), as the text, the
+server's document (§12, rule 4), says them.
 
 ### Rendering and reconciliation
 
@@ -289,6 +333,8 @@ The sheet editor's view is `tableAt(doc, firstTable(doc))` plus its padding (`dr
 
 Because `evaluate` takes any `Doc` and block index, a table block inside a Write document or on a slide is evaluated in place, and Write draws it with the sheet's own page.
 
+**Words that look like something else** (2026-10-17). A cell is a formula when it starts with `=`, and a cell that reads as a number, a date or a percentage in its column is one; a cell meant as words whatever it starts with is written with an apostrophe before them, as Excel and Sheets write one: `'=SUM(1)` is the words =SUM(1), `'007` the words 007, `'2027-03-01` in a date column the words, never the day. `parseLiteral` reads it, and `evaluateTable` with it: the apostrophe is not among the words, and it is read only where what follows would read as something else (a formula, a number, a date, another such apostrophe), so `'Tis` is 'Tis, as written before the rule. A rich column's cell is inline Markdown, which has its own escape: a `=` at its start is written `\=`, and its words read back through `parseInline`; a rich cell that is no formula is words whatever they say, never a number or a date (`007` in a rich column is 007, as it is drawn), so the `=` alone needs the escape. `asWords(words, type)` writes a cell so (as the words are where they read as themselves), and it is the one way a program writes words into a cell (tinylittleoffice/doc, and the kit); the text layer, the workbook and the sheet show the words, and the sheet's cell, edited, shows the apostrophe, as a spreadsheet's formula bar does. The format itself needs nothing: a cell's apostrophe and backslash are kept as written (`\` written `\\`). The property in test/doc/properties.test.ts holds any words in any column to it: never a formula, kept by the format, read back as the words.
+
 ---
 
 ## 6. The decisions (2026-10-09)
@@ -343,7 +389,9 @@ Two generators come from it, both with fast-check, both biased to the hard cases
 attributes that look like words, `\{`, `~~` beside a link, empty cells, items nested deep, icons and emoji in names,
 right-to-left words): `textOf(rule)` makes texts from the EBNF; `arbitraryDoc()` makes models of the kernel as far as
 the format can say them, and `sayableLine`/`sayableDoc` list, one rule a line, what it cannot (a mark never begins or
-ends with a space; an item is at most one deeper than the item before it).
+ends with a space; an item is at most one deeper than the item before it). `arbitraryDoc(n, true)` breaks the first
+rule as an editor would before the format has its say (marks and links on the spaces at a run's ends, on spaces alone,
+on a line break), for the properties that the format and the editor let them go alike (§2, point 5).
 `arbitraryOp(doc)` and `arbitraryEdits()` make operations that apply.
 
 The properties, each a `fc.assert`-style check whose failure names the shrunk counterexample (200 cases each;
@@ -354,11 +402,14 @@ The properties, each a `fc.assert`-style check whose failure names the shrunk co
 | any text the grammar makes is read, and its writing is canonical: `write(parse(write(parse(x)))) === write(parse(x))` | test/doc/properties.test.ts |
 | a lenient text and its canonical writing read alike: `parse(write(parse(x)))` is `parse(x)` | " |
 | `write(parse(x)) === x` for every canonical text, and `parse(write(d))` is `d` for every model the format can say | " |
+| a model with marks at its words' edges reads back as `sayableRuns` has it, which reads back as itself | " |
+| whatever the editor's edits do to such a document read in (typing with the marks held, marks and links over any range, deletes, Enter, kinds, a paste), each through `settle`, it holds what its text reads back as (an item's depth aside), and the inverse takes it back | test/textops.test.ts |
 | every op applied then its inverse gives the document back (untouched blocks keep their identity); a random run of ops then `invertAll` too | " |
 | `pages()` never throws, never gives no pages, and holds every block but the rules in order | " |
 | formulas: `a + b = b + a`, `a * b = b * a`, `(a + b) + c = a + (b + c)` within 1e-9 of the sum's scale; `=X` is X's value; a cell that reaches a cycle is `#CIRC` and one clear of cycles its sum, never a loop | " |
 | `decodeDoc(encodeDoc(x)) === x`, and the encoding chosen is never longer than the raw | " |
 | a document pasted as HTML (`docToHtml` → `htmlToBlocks`) is one the writer keeps; pasting it again changes nothing; paragraphs and items come back as they were | test/browser/paste-properties.test.ts |
+| words with marks at their edges pasted as HTML (another editor's `<b>a </b>b`) come as the format keeps them, and their writing reads back as them | " |
 
 What the fuzz found on its first runs, each fixed with a test in test/doc/grammar.test.ts or test/browser/paste.test.ts:
 a rule's attributes (`--- {.big}`) read as words; an item's attributes, written after its last line, were read only
@@ -453,9 +504,9 @@ says in the order it says it, and the pages are a picture of it.
 `src/kit/` is what every app shares: the shell that holds an app, the editor, drawing, files, and sharing. It is six
 folders, and nothing sits beside them. Every file begins by saying what it does; this section says where a file goes.
 
-- [core/](../src/kit/core/): the contract between an app and the shell, and the link: the app definition and the registry, the shell, commands and keys, the strings, the store, the route, the codec, the one voice (`toast()`, which the page's toast shows).
+- [core/](../src/kit/core/): the contract between an app and the shell, and the link: the app definition and the registry, the shell, commands and keys, the strings, the store, the route, the codec, what an app asks of its page (host), an editor put on a page that is not the site (mount), the one voice (`toast()`, which the page's toast shows).
 - [ui/](../src/kit/ui/): the elements round a document and the chrome: the bar, the menus and dialogs, the drawer, find, home, Insert, the toast, the size of everything and the theme.
-- [text/](../src/kit/text/): the editor's model and its commands: `<to-text>`, its operations, the clipboard, history, rows and columns, the diff, and a document's text layer.
+- [text/](../src/kit/text/): the editor's model and its commands: `<to-text>`, its operations, the clipboard, history, rows and columns, the diff, who did what in a document several people write (tracked changes, and their drawing over the words), and a document's text layer.
 - [draw/](../src/kit/draw/): drawing pages and what is drawn on them: the page, charts, the icons and emoji, QR codes, the mark, a preview card's picture, motion and steps.
 - [file/](../src/kit/file/): a document as a file, in and out: every export, PDF, GIF, WebM, zip, XLSX, CSV, ICS, and opening a file dropped on the page.
 - [share/](../src/kit/share/): sharing, sealing and keeping: short links, preview cards, passwords and sealing, privacy, the library of kept documents and its search, and the site kept for offline (the service worker under Save in browser).
@@ -467,3 +518,119 @@ Every import names its file (`'../../kit/draw/draw.ts'`): there is no barrel `in
 says what it reaches for and the build leaves out what nothing reaches. A document the kit carries is kept beside the
 file that uses it and imported as text (`kit/ui/manual.tlo`, the manual, `'./manual.tlo?raw'` in `kit/ui/manual.ts`,
 compiled into the drawer's What is this? link at build; Paul, 2026-10-14). `test/lints.test.ts` holds all of this.
+
+---
+
+## 12. Shared editing: operations in one order (2026-10-17)
+
+Several people, and a host's assistant, edit one document at once (docs/library.md; a host may keep a document as a
+snapshot and the operations after it). `src/doc/sync.ts` is the kernel's half: operational transformation with a
+server as the one order of operations. A client sends an op with the version it was made against (`Edit`: id, author,
+base, op); the server transforms it over every op appended since, appends it with the next `seq` (`Ordered`) and tells
+every client; a client rebases the ops it has sent or not yet sent over each op it is told of (`rebase(pending, over)`).
+Every replica applies the server's order (`applyEdits(snapshot, edits)`), so all end with one document, and the
+transformation is what keeps an op meaning what its author meant once others land before it. One order asks one
+property of it, TP1: for a and b made against one document, a then `transform(b, a, 'right')` is b then
+`transform(a, b, 'left')`. Nothing in it names the DOM. The site's page calls none of it; its editors carry `transform`
+for a page that shares a document (kit/core/element.ts `applyRemote` carries the history over another's ops, and
+docs/library.md says what a page does).
+
+**The cases** (the matrix is the file's header, one line a pair). `side` is an op's place in the order (the server
+transforms what it receives as `'right'`): where two ops set one thing the later wins, where both put something in at
+one place the earlier's comes first, and null means the other took away what an op acts on. Head keys are independent,
+and the same key is the later's. An op on a block shifts past the blocks a splice puts in or takes out before it,
+follows its block through a move, and is null inside a splice's span (its block taken out or replaced). Text ops on one
+block, and splices over blocks, are ranges replaced by new content: the later op's ends are carried over the earlier's
+(an end inside the earlier's range goes to its new words, an end at its edge stays outside), so the later replaces the
+earlier's words when its range held the earlier's whole range and otherwise sits beside them, clipped to what is still
+there, and the earlier becomes what brings the other order to the same, taking the later's words in and putting them
+back where its own range lay on both sides of them. A splice follows the blocks it takes out through a move (inside the
+moved span, with it; holding it, as it was; apart, as they close up), and one that only puts blocks in sits between
+blocks; a move takes in what a splice put inside it and loses what one took out; of two moves, the inner goes with the
+outer, and the same span goes where the later sends it. Different cells are independent; the same cell is a forced
+write's (an undo's) and else the later's, the loser writing the winner's value where it cannot leave the cell out. A
+rectangle of cells follows rows and columns put in or taken out, its formulas moved as the table's are. Rows and
+columns shift as splices do, but rows put in strictly inside rows taken out are dropped (one op cannot take rows out
+on both sides of others); rows put in carry their formulas over the other's move, and their cells over the columns. A
+column renamed follows its column; `force` is kept.
+
+**The rules.** Index transformation cannot know everything a document says, and two orders of one pair still differ in
+two places no op can reach: the head writes its keys in the order they were put in (two put in at once), and `apply`'s
+remapping leaves one end of a range in a formula or a table's lock apart by as many rows as were put in, when it ends
+in rows one op takes out beside rows the other puts in at their edge (it grows a range over rows put in inside it and
+closes it over rows taken out of its end, and the two do not commute there: one order's range takes in the rows put
+in and the other's stops short of them, so over one row taken out and one put in at its place `=SUM(A1:A3)` comes out
+`A1:A3` one way and `A1:A2` the other, and over two and two, `A1:A3` and `A1:A1`). The server and its clients keep
+four rules:
+
+1. **Crossing spans are refused.** A splice that takes out some of a moved span's blocks and some others, or into whose
+   span a moved span lands, cannot be brought together with the move by one op on each side, which every pair of the
+   kind on five blocks shows by brute force; nor can two moves whose spans overlap without one holding the other, or
+   that each land inside the other, without undoing both or tearing a span apart. `transform` throws `Conflict`; the
+   server refuses the later op and tells its author, whose client takes the server's document again and drops its
+   pending ops. A client meets the same throw rebasing its pending ops over the earlier one, and starts again then.
+2. **A table keeps its columns.** Two ops can together take out every column of a table, or put it past Z: the second
+   throws where it is applied, in either order, and the server refuses it as it refuses a crossing.
+3. **No lock in the head.** A sheet keeps its lock in the head for its first table; rows and columns put in or taken
+   out move it there, and which table is first is the document's to say, not an op's, so a lock set at once with rows
+   put in comes out different in the two orders. A shared document keeps its lock on its table's attributes
+   (`{lock=…}`), and the server refuses an op on the head's `lock`; the kernel has no check of it, so the server's is
+   the only one. (The Spreadsheet writes the head's lock while its first table carries none of its own; it does not
+   yet write the table's in a shared sheet, so until it does, locking cells there is an op the server refuses.)
+4. **The server's order is the document.** A client keeps the server's document as far as it has been told and shows
+   it with its pending ops applied. An editor that instead applies the server's op, transformed over its pending ones,
+   to what it shows gets the same but in the two places above, and takes the recomputed document where they differ.
+   Every client ends with the server's document whatever reached it in between.
+
+What it costs a person: words typed into a block that someone else replaced at the same moment are lost (the editors
+make a paragraph a heading, split it with Enter and join it with Backspace by splicing it, and an op inside a span
+taken out or replaced is null); a move across someone's deletion costs the later author the edits it had not yet had
+back; an undo is the inverse rebased over what came after (`invert`), so an undo of rows or columns, which puts the old
+table back, takes back another's edit to that table too.
+
+The properties (test/doc/sync.test.ts; 200 cases each, 2,000 under `npm run fuzz`):
+
+| property | how |
+|---|---|
+| TP1 for every pair of splices and moves on five blocks (13,924 pairs), of text ops on one block (2,025), and of table ops on a table of three rows and columns with formulas, without a lock and with one (6,400 each), compared by their writing, the head's keys in one order, and a range at an edge apart only as above: one end, by exactly the rows put in, the rest of the document the same | enumerated |
+| TP1 for any two ops on any document the grammar makes, half of them on one text or table, or near each other | fuzzed |
+| a crossing is found by both transforms or neither, and only where no op on each side does what a splice and a move did (brute force), or where two moves cross (told by moving blocks) | both |
+| every transformed op fits the document it applies to, and is null only where the other took away what it acts on | both |
+| two to four clients and a server, interleaved at random, undo among the steps, with ops as the grammar makes them and again with ops mostly on tables (about half of what the server appends): every client ends with the server's document; the server's transform of a client's op is the client's own rebase of it; the server's op applied to a client's view is its recomputed document but in the two places above (ranges apart only on an axis where an edge was met) | fuzzed |
+| an op undone under later ops (its inverse rebased over them) applies, and gives back exactly what it changed where nothing later touched it, for every kind of op: a move's blocks go back to the place they left, a deletion's blocks come back at it; with both mixes of ops | fuzzed |
+
+What the fuzz found on its first runs, each fixed or made a rule, with a test:
+the head's keys put in by two ops at once are written in the order each replica put them in (the documents compare with
+their keys in one order; replicas never differ, rule 4); a range ending in rows taken out beside rows put in at their
+edge ends apart in the two orders by the rows put in, which no placement of the rows mends (rule 4, and the case shown
+in a test); a move that moves nothing, transformed, kept indices past the document's end (it now moves nothing); the
+brute force first counted meetings that took out a block neither op took out, or undid both moves (a meeting must do
+what both did); crossing moves can sometimes meet with both spans whole (the union moved where both sent it, two spans
+swapped), and are refused all the same, a rule kept simple; and two ops at random met on one text or table in about
+three cases in a hundred, so the pairs are now made on one text or table, or beside the first op, and about four in ten
+meet on one block; TP1 holds over 20,000 cases. Rules 2 and 3 came from reading `apply` (a table keeps a column;
+`withMovedTable` moves the head's lock), each shown by a test.
+
+**A journal needs less.** The backends (backends/README.md) keep a shared document as a journal: the server appends an
+entry only at the seq its author names, the next one, and never transforms anything, so every entry was made against
+the whole order before it and every replica applies one order. That is rule 4 alone: an author whose entry comes back
+stale carries its pending ops over the entries it had not seen (`cross`) and sends them again, and where that crossing
+throws (rule 1), or its ops would not apply (rule 2), or a snapshot is not the document as it holds it, the author takes
+the journal's document again; rule 3 has nothing to guard, since nobody transforms an op but its author. An entry whose
+ops do not apply to the journal's document, or leave one the text would not read back as written (`checkOp`,
+`keptDoc`), every replica passes over alike, so no one entry can part them (src/kit/share/multiparty.ts; test/journal.test.ts).
+
+What a review of the properties found, the same day: the undo was checked exactly only for ops on a block and splices
+that put blocks in, never a move or a splice that only took blocks out. It now follows the place such an op left
+between blocks, and calls it touched only where later ops leave no one place for it (blocks put in or a span moved
+there, a block beside it moved away, the blocks on both sides taken out and others put in); over 2,000 cases of each
+mix, about 460 undone moves and 170 deletions in all come back exactly, and the transform needed no change. The
+exemption for a range at an edge took any two ranges in a cell as alike and left the lock out; it now allows one end
+apart by exactly the rows put in, at their place, the lock compared too, and the table pairs run again on a table with
+a lock. That run found a fault in `apply`, not the transform: where a lock was a table's only attribute, rows or
+columns taken out that took all of it left it as it was, so the two orders kept different stale locks (and, in one
+person's document, a lock on cells nobody locked). `withMovedTable` now rebuilds the table without its old attributes,
+so the lock goes with the last cells it covered, and the locked table in the test has the lock as its only attribute.
+And table ops were few among what the clients sent; the clients
+and the undo now run again with ops mostly on tables, in which a client's view met a range apart at an edge about a
+dozen times in 2,000 cases, and converge.

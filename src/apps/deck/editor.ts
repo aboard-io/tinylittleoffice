@@ -19,6 +19,8 @@
  * its sheets on request; presenting takes the focus and shows one slide at a time with the transition the
  * header names, and ends on the QR code of the deck. Two fingers on the slide in the show zoom it in place, as in a
  * spatial canvas (kit/ui/pinch.ts pinchZoom): the show is its frame, scrolled to the rest; a pinch never turns a slide.
+ * Where the host keeps pictures (kit/core/host.ts `images`), a picture file pasted or dropped on the editor goes to the
+ * host and is on the slide as Insert ▾ Picture puts it; where it keeps none, a paste and a drop are as they were.
  */
 import { html, nothing, type PropertyValues } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
@@ -33,16 +35,16 @@ import { coarse, drawnIn, runKey } from '../../kit/core/commands.ts';
 import { BOLD, CODE, FOOTNOTE, HIGHLIGHT, INDENT, ITALIC, LINK, OUTDENT, STRIKE, UNDERLINE } from '../../kit/text/text-commands.ts';
 import COMMANDS, { EDIT, SHOW } from './commands.ts';
 import { docToHtml, linkToFence, pasteFrom, plainOf, pasted } from '../../kit/text/clipboard.ts';
-import { encodeDoc } from '../../kit/core/codec.ts';
 import { editFence, editTable, makeDoc, newTable } from '../../kit/ui/doc-dialog.ts';
 import { pageSvg } from '../../kit/draw/draw.ts';
-import { DocElement, firstAt, type Entry } from '../../kit/core/element.ts';
+import { DocElement, firstAt, type Entry, type Picked } from '../../kit/core/element.ts';
 import { icon, iconNamed, UI } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { noteMarks, type NoteMark, type ToNotes } from '../../kit/draw/notes.ts';
 import { askDocLink } from '../../kit/ui/insert-dialogs.ts';
 import type { MenuItem, ToMenu } from '../../kit/ui/menu.ts';
-import { LOCKED_LANG, isOpened, placedLink } from '../../kit/share/locked.ts';
+import { LOCKED_LANG, isOpened } from '../../kit/share/locked.ts';
+import { host } from '../../kit/core/host.ts';
 import { OPENED_EVENT, openPlaced } from '../../kit/ui/locked-doc.ts';
 import { Rows, type Clip, type RowItem, type RowRange, type RowSpan } from '../../kit/text/rows.ts';
 import type { Sel } from '../../kit/text/textops.ts';
@@ -78,6 +80,7 @@ import '../../kit/draw/notes.ts';
 import '../../kit/text/text.ts';
 import './style.css';
 import { qrBlock } from '../../kit/draw/qr-picture.ts';
+import { chooseImageFile, imagesKept, putImage } from '../../kit/draw/image-picture.ts';
 
 export const tag = 'to-deck-editor';
 
@@ -197,6 +200,10 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.addEventListener('keydown', this.onEditKey);
     this.addEventListener('text-escape', this.onTextEscape);
     this.addEventListener('text-selectall', this.onSelectAll);
+    // Capturing: a picture file is the slide's before the words or the rail hear the paste.
+    this.addEventListener('paste', this.onPicturePaste, true);
+    this.addEventListener('dragover', this.onPictureOver);
+    this.addEventListener('drop', this.onPictureDrop);
     window.addEventListener('keydown', this.onShowKey);
     window.addEventListener(OPENED_EVENT, this.onOpened);
     // The rail's thumbnails follow the page's theme (renderRail).
@@ -227,6 +234,9 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.removeEventListener('keydown', this.onEditKey);
     this.removeEventListener('text-escape', this.onTextEscape);
     this.removeEventListener('text-selectall', this.onSelectAll);
+    this.removeEventListener('paste', this.onPicturePaste, true);
+    this.removeEventListener('dragover', this.onPictureOver);
+    this.removeEventListener('drop', this.onPictureDrop);
     window.removeEventListener('keydown', this.onShowKey);
     window.removeEventListener(OPENED_EVENT, this.onOpened);
     this.unpinch?.();
@@ -281,8 +291,9 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   }
 
   protected willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('value') || !this.loaded) this.take(this.value ?? '');
+    const loosened = changed.has('value') || !this.loaded ? this.take(this.value ?? '') : [];
     super.willUpdate(changed);
+    this.arrive(loosened);
     if (this.cur >= this.count) this.cur = this.count - 1;
     // The slide on show follows the slides chosen.
     const r = this.rows.range;
@@ -291,21 +302,23 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   }
   /** The slide the range last reached: the slide on show follows it when it moves, and is free while it stays. */
   private seenFocus: number | null = null;
-  /** A value from outside: ours is nothing new; the same blocks with another head is the head edited (undoable); anything else is another document, loosened if written loosely. */
-  private take(text: string) {
-    if (this.loaded && (this.ours(text) || text === write(this.doc))) return;
+  /**
+   * A value from outside: ours is nothing new; the same blocks with another head is the head edited (undoable); anything
+   * else is another document, loosened if written loosely: the ops that loosen it, which DocElement applies (`arrive`)
+   * once it has read the document (told as an edit is, and no step to undo).
+   */
+  private take(text: string): Op[] {
+    if (this.loaded && (this.ours(text) || text === write(this.doc))) return [];
     const parsed = parse(text);
     if (this.loaded && parsed.blocks.length === this.doc.blocks.length && write({ head: {}, blocks: parsed.blocks }) === write({ head: {}, blocks: this.doc.blocks })) {
       const keys = new Set([...Object.keys(this.doc.head), ...Object.keys(parsed.head)]);
       this.edit([...keys].filter((k) => this.doc.head[k] !== parsed.head[k]).map((key): Op => ({ op: 'head', key, value: parsed.head[key] })));
-      return;
+      return [];
     }
     if (this.loaded) this.cur = 0;
     this.loaded = true;
     const next = loosen(parsed);
-    if (next === parsed) return;
-    this.value = write(next);
-    this.dispatchEvent(new CustomEvent<string>('docchange', { detail: this.value, bubbles: true }));
+    return next === parsed ? [] : [{ op: 'splice', at: 0, n: parsed.blocks.length, blocks: next.blocks }];
   }
   /** Where the selection is now, for an edit to carry to its undo. */
   private mark(): Mark {
@@ -459,6 +472,17 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.cur = Math.max(0, Math.min(this.count - 1, i));
     this.sheets = false;
   }
+  /** Read-only, a slide's thumbnail activated is picked (kit/core/element.ts): its first block, and its number, from 1. */
+  protected pickOf(el: Element): Picked | null {
+    const thumb = el.closest<HTMLElement>('.deck-thumb[data-i]');
+    if (!thumb || !this.contains(thumb)) return null;
+    const i = Number(thumb.dataset.i);
+    return { at: this.slides[i]?.from ?? this.doc.blocks.length, slide: i + 1 };
+  }
+  /** …and shown, as a tap on it shows it to the one who edits. */
+  protected chose(pick: Picked) {
+    this.go(Number(pick.slide) - 1);
+  }
   /** A new slide after this one, of a layout, opened with the caret in its headline. */
   newSlide(layout: Layout = '', blocks?: Block[]) {
     const g = geometryOf(this.settings.format);
@@ -599,13 +623,12 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const s = this.slide;
     const b = s.sub >= 0 ? this.doc.blocks[s.sub] : null;
     if (!b) return [];
-    const here = `${location.origin}${location.pathname}`;
     const remove = { label: t('deck-remove-from-slide'), icon: UI.trash, does: () => this.change(setSub(s, null)) };
     if (b.k === 'fence' && b.lang) {
       const known = !!lookup.appOf(b.lang);
       return [
         ...(known ? [{ label: t('common-edit'), icon: UI.pen, does: () => void this.editSub() }] : []),
-        { label: t('common-open-in-new-tab'), icon: UI.open, does: () => void window.open(placedLink(b.lang, b.body, encodeDoc, here), '_blank', 'noopener') },
+        { label: t('common-open-in-new-tab'), icon: UI.open, does: () => void window.open(host.link(b.lang, b.body), '_blank', 'noopener') },
         remove,
       ];
     }
@@ -658,6 +681,40 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   insertQr() {
     this.putSub(qrBlock());
   }
+  /** Insert ▾'s Picture, on the slide: a file from the device, put to the host that keeps pictures (offered only where one does: commands.ts). */
+  async insertImage() {
+    const file = await chooseImageFile();
+    if (file) await this.putPicture(file);
+  }
+  /** A picture file put to the host, and its fence on the slide (on this one if it has nothing on it, else on a new one after it). */
+  private async putPicture(file: File) {
+    const b = await putImage(file, file.name);
+    if (b) this.putSub(b);
+  }
+  /** The picture among what was pasted or dropped, where the host keeps pictures, the deck is edited and not shown; null otherwise. */
+  private pictureIn(e: Event, dt: DataTransfer | null): File | null {
+    if (!dt || !imagesKept() || this.readOnly || this.showing >= 0 || (e.target as Element | null)?.closest?.('.deck-show')) return null;
+    return [...(dt.files ?? [])].find((f) => f.type.startsWith('image/')) ?? null;
+  }
+  /** A picture file pasted anywhere in the editor (the words, the rail, a slide chosen): on the slide, not in the words. */
+  private onPicturePaste = (e: ClipboardEvent) => {
+    const file = this.pictureIn(e, e.clipboardData);
+    if (!file) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void this.putPicture(file);
+  };
+  /** A picture dragged over the editor may be dropped, where the host keeps pictures; anything else is the browser's. */
+  private onPictureOver = (e: DragEvent) => {
+    if (imagesKept() && !this.readOnly && [...(e.dataTransfer?.items ?? [])].some((i) => i.kind === 'file' && i.type.startsWith('image/'))) e.preventDefault();
+  };
+  private onPictureDrop = (e: DragEvent) => {
+    const file = this.pictureIn(e, e.dataTransfer);
+    if (!file) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void this.putPicture(file);
+  };
   /** Four more pages, in a format that grows by sheets. */
   morePages() {
     const g = geometryOf(this.settings.format);
@@ -1062,19 +1119,23 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const size = pageSize(st);
     const own = (id: string) => COMMANDS.find((c) => c.id === `deck.${id}`)!;
     const x = this.current;
-    return html`<to-bar class="deck-bar">
-        <to-insert .items=${drawnIn(COMMANDS, 'menu:insert', this)}></to-insert>
-        ${g ? cmdTool(own('sheets'), this, { cls: 'deck-present' }) : cmdTool(own('present'), this, { cls: 'deck-present' })}
-        ${[BOLD, ITALIC, UNDERLINE, STRIKE, HIGHLIGHT, CODE, LINK].map((c) => cmdTool(c, x))}
-        ${cmdTool(FOOTNOTE, x, { disabled: !x })}
-        ${cmdTool(own('icon'), this)}
-        ${cmdTool(OUTDENT, x, { disabled: !canIndent })} ${cmdTool(INDENT, x, { disabled: !canIndent })}
-        ${cmdMenu(own('layout'), this, COMMANDS, 'deck-layout')} ${cmdMenu(own('look'), this, COMMANDS, 'deck-look')}
-        ${g ? nothing : cmdMenu(own('transition'), this, COMMANDS, 'deck-transition')}
-        ${cmdMenu(own('format'), this, COMMANDS, 'deck-format')}
-        ${cmdTool(own('qr'), this)} ${cmdTool(own('up'), this)} ${cmdTool(own('down'), this)} ${cmdTool(own('delete'), this)}
-        ${this.undoTools()}
-      </to-bar>
+    return html`${
+      this.readOnly
+        ? nothing
+        : html`<to-bar class="deck-bar">
+            <to-insert .items=${drawnIn(COMMANDS, 'menu:insert', this)}></to-insert>
+            ${g ? cmdTool(own('sheets'), this, { cls: 'deck-present' }) : cmdTool(own('present'), this, { cls: 'deck-present' })}
+            ${[BOLD, ITALIC, UNDERLINE, STRIKE, HIGHLIGHT, CODE, LINK].map((c) => cmdTool(c, x))}
+            ${cmdTool(FOOTNOTE, x, { disabled: !x })}
+            ${cmdTool(own('icon'), this)}
+            ${cmdTool(OUTDENT, x, { disabled: !canIndent })} ${cmdTool(INDENT, x, { disabled: !canIndent })}
+            ${cmdMenu(own('layout'), this, COMMANDS, 'deck-layout')} ${cmdMenu(own('look'), this, COMMANDS, 'deck-look')}
+            ${g ? nothing : cmdMenu(own('transition'), this, COMMANDS, 'deck-transition')}
+            ${cmdMenu(own('format'), this, COMMANDS, 'deck-format')}
+            ${cmdTool(own('qr'), this)} ${cmdTool(own('up'), this)} ${cmdTool(own('down'), this)} ${cmdTool(own('delete'), this)}
+            ${this.undoTools()}
+          </to-bar>`
+    }
       ${
         this.sheets && g
           ? this.renderSheets()

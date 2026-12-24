@@ -207,6 +207,17 @@ share-could-not-copy = Could not copy
 common-share = Share…
 common-qr-code = QR code
 common-qr-code-of-this-document = QR code of this document
+# A picture a host keeps (kit/draw/image-picture.ts): what a picture fence is called where it is drawn, and the lower-case noun for one.
+common-picture = Picture
+common-picture-lowercase = picture
+# Insert ▾'s item, in the Word Processor and the Presentation Builder, only on a page that keeps pictures: it opens the device's file picker.
+common-picture-ellipsis = Picture…
+# The card drawn in a picture's place on a page that keeps no pictures (the site): nothing is fetched from anywhere.
+common-picture-not-kept-here = Picture not kept here
+# The one line said of a picture fence where an app's blurb is asked for.
+common-picture-kept-by-this-page = A picture this page keeps
+# Said when a chosen file weighs more than the page keeps; { $max } is the most, as "2048 KB".
+common-picture-too-large = That picture is too large: up to { $max } is kept here
 share-this-document-is-n-bytes = This document is { $n } bytes; the largest QR code holds { $max }. Shorten it by { $over } bytes and it will fit.
 share-this-document-is-n-characters = This document is { $n } characters; a short link holds { $max }. Shorten it by { $over } and it will fit.
 share-expires-after = Expires after
@@ -484,6 +495,10 @@ write-newspaper = Newspaper
 write-narrow-headline-two-columns = A narrow headline, two columns
 # Insert ▾'s horizontal rule in a document: a light line across the page, nothing more.
 write-horizontal-rule = Horizontal rule
+# A picture card's Edit: its words for whoever cannot see it become a field in its caption.
+write-describe-picture = Describe picture
+# That field's label and placeholder, and the caption's words while a picture has none.
+write-words-for-the-picture = Words for whoever cannot see it
 # Insert ▾'s rule in a document: what follows starts the next page.
 write-page-break = Page break
 common-ok = OK
@@ -769,6 +784,8 @@ icons-no-icons-match-q = No icons match “{ $q }”.
 icons-search-by-name-or-by = Search by name or by what it means (“money”, “weather”, “ai”) to find any of { $n } icons.
 icons-no-icon = No icon
 common-icon-or-emoji = Icon or emoji
+# The list "@" opens while typing: the people sharing the document, to name one in the words.
+common-people = People
 icons-search-icons-and-emoji = Search icons and emoji
 icons-or-emoji = Icons or emoji
 icons-emoji = Emoji
@@ -1053,6 +1070,10 @@ outline-connect-from-to-to = Connect “{ $from }” to “{ $to }”
 outline-connection-from-from-to-to = Connection from { $from } to { $to }
 common-connections = Connections
 common-copy = Copy
+# Comment on the words selected (a button in the selection's bar, where a host takes comments).
+common-comment = Comment
+# Alt+Enter in words a host shows its changes in (who put in or took out what): opens the change at the caret, to accept or reject it.
+common-open-this-change = Open this change
 common-presentation-builder = Presentation Builder
 common-diagram-maker = Diagram Maker
 common-drag-to-move = Drag to move
@@ -1762,6 +1783,69 @@ compare-n-put-in = { $n ->
        *[other] { $n } added
     }
 
+## who did what, listed for review beside a document several people write (kit/ui/review-panel.ts)
+
+review-changes = Changes
+review-none = No changes to review.
+# A change described: the words it added, deleted or formatted, in quotes.
+review-put-in-for = Replaced “{ $took }” with “{ $put }”
+review-put-in = Added “{ $words }”
+review-took-out = Deleted “{ $words }”
+review-put-back = Restored “{ $words }”
+review-restyled = Formatted “{ $words }”
+review-put-in-line = Added a line
+review-took-out-line = Deleted a line
+review-changed = Changed the document
+# A rejection is a change of its own: undoing someone's addition, or bringing back what they deleted.
+review-rejected-putting-back = Rejected a change, restoring “{ $words }”
+review-rejected-taking-out = Rejected a change, removing “{ $words }”
+review-rejected-restyling = Rejected a formatting change
+# Where a change stands for the person reading.
+review-waiting = Waiting for you
+review-yours = Yours, waiting for the others
+review-reviewed = You reviewed it
+review-accepted = Accepted
+review-rejected = Rejected
+# The same, saying who gave the verdict: { $names } is a name, or names joined as a list ("Lee", "Lee and Ana").
+review-accepted-by = Accepted by { $names }
+review-rejected-by = Rejected by { $names }
+review-n-waiting = { $n ->
+        [one] { $n } waiting
+       *[other] { $n } waiting
+    }
+review-accept = Accept
+review-reject = Reject
+review-accept-all = Accept all
+review-reject-all = Reject all
+review-accept-all-by = Accept all of { $name }’s changes
+review-reject-all-by = Reject all of { $name }’s changes
+
+## comments beside a document's words (kit/ui/comments.ts, kit/ui/comment-box.ts)
+
+comments-comments = Comments
+comments-new = New comment
+comments-none = No comments yet.
+comments-select-words = Select words and choose Comment to say something about them.
+comments-words-changed = On words since changed
+comments-whole-document = On the whole document
+comments-resolved = Resolved
+comments-resolve = Resolve
+comments-reopen = Reopen
+comments-reply = Reply
+comments-n-replies = { $n ->
+        [one] { $n } reply
+       *[other] { $n } replies
+    }
+# A thread, for a screen reader: whose comment began it.
+comments-by = Comments by { $name }
+# The host's assistant: a comment can ask it, and it answers in the thread.
+comments-ask = Ask { $name }
+comments-asks = Asks { $name }
+comments-answering = { $name } is answering…
+comments-people = People
+# The field's placeholder: "Comment… @ for people", "Reply… @ for people".
+comments-write = { $what }… @ for people
+
 ## files and zips dropped on the page (kit/file/open.ts)
 
 open-opened-name = Opened { $name }
@@ -1811,3 +1895,118 @@ find-not-found = Not found
 
 menu-nothing-starts-q = No matches for “{ $q }”
 menu-starting-q = Matches for “{ $q }”
+
+## a host's own pages: its table, its search, its header (kit/ui/table.ts, kit/ui/search-box.ts, kit/ui/header.ts)
+
+# The quick search over a table's rows: the field's words and its name.
+table-filter-rows = Filter rows
+# A button under a table of a host's records (people, companies) when the host gives no words of its own.
+table-add-row = Add row
+table-select-all-rows = Select all rows
+# A row's box; { $name } is the row's first cell: "Select Ada Lovelace".
+table-select-name = Select { $name }
+table-no-rows = Nothing here yet
+table-no-rows-match = No rows match
+# A column's heading, on hover: a click sorts by it, a click with the Shift key sorts by it as well as by the others.
+table-sort-hint = Sort by this column. Shift-click to sort by it as well.
+# A row's menu of what can be done to it (Delete, Duplicate): its button's hint, and the heading over those buttons.
+table-row-actions = Actions
+# A row's menu button, for a screen reader; { $name } is the row's first cell: "Actions for Ada Lovelace".
+table-actions-for-name = Actions for { $name }
+# A cell that picks one of a host's records (a person's company), when nothing is offered until something is typed.
+table-no-records = Type to search
+# The search across everything a host keeps (people, companies, projects): the field's name and its words while empty.
+search-label = Search
+search-searching = Searching…
+search-failed = The search didn’t work. Try again.
+search-n-found = { $n ->
+        [one] { $n } found
+       *[other] { $n } found
+    }
+search-nothing-found = Nothing found for “{ $q }”
+# The trail above a page's title, each step a page further up.
+header-breadcrumbs = Breadcrumbs
+# A button in the template picker, when a host offers a few apps: back from one app's templates to the list of apps.
+template-picker-all-apps = Back to the apps
+# A pencil beside a fact of a record (a person's title, a company's size) that makes it a field; { $name } is the fact's name: "Edit Title".
+field-edit-name = Edit { $name }
+
+## the Board
+
+# The app's name: a board of cards in lanes, a lane for each status.
+board-board = Board
+# A noun, lower case: what one document of the app is called ("New board", "Untitled board").
+board-board-lowercase = board
+board-cards-in-lanes-by-status = Cards in lanes by their status, each card a row of a table.
+# The heading over a new board's status column (a noun).
+board-status = Status
+# A new board's three lanes: what is still to do, what is being done, what is finished.
+board-to-do = To do
+board-doing = Doing
+board-done = Done
+board-no-cards = No cards
+board-n-cards = { $n ->
+        [one] one card
+       *[other] { $n } cards
+    }
+board-open-cards-in-spreadsheet = Open the cards in a spreadsheet
+# Insert ▾ items (nouns): a new card, a new lane.
+board-card = Card
+board-lane = Lane
+board-add-card = Add a card
+board-delete-lane = Delete lane
+# A button that opens a list of the lanes, to move the selected cards to one of them.
+board-move-to = Move to…
+# A lane’s command: its name becomes a field where it is drawn.
+board-rename-lane = Rename lane
+# A lane’s commands: the lane drawn a step narrower, or a step wider.
+board-narrow-lane = Narrow lane
+board-widen-lane = Widen lane
+# A lane’s command: the lane folded to a thin strip showing its name and its count; and the same item once it is folded, which opens it again.
+board-collapse-lane = Collapse lane
+board-expand-lane = Expand lane
+# A lane’s command that shows the lane’s colors (a row of dots on it) to tint the lane with.
+board-lane-color = Lane color…
+# The first of those colors: the lane in no color.
+board-no-color = No color
+# Colors among them (the others are the suite’s: Blue, Green, Red).
+board-amber = Amber
+board-violet = Violet
+board-teal = Teal
+board-gray = Gray
+# The row of color dots along the top of a lane being shaped, a tap on one coloring the lane; { $lane } is its name.
+board-colors-of-lane = Colors for { $lane }
+# A lane’s two handles while it is being shaped: the thin strip along its start edge (its left, in a language written left to right) and along its end edge, which a drag or the arrow keys move to make the lane narrower or wider; { $lane } is its name.
+board-lane-start-edge = Start edge of { $lane }
+board-lane-end-edge = End edge of { $lane }
+# A key in a card’s title: Left or Right at its end goes to the card beside it in the next lane over.
+board-card-in-lane-beside = The card beside it in the lane before or after
+board-move-card-to-lane-before-or = Move the card to the lane before or after
+board-lane-name = Lane name
+# Said under a lane's name being renamed, when the name typed is empty.
+board-lane-needs-a-name = A lane needs a name.
+# Said under a lane's name being renamed, when another lane already has the name typed.
+board-lane-name-taken = There is already a lane called { $lane }.
+# A hint on a lane's name under the pointer: how to rename it.
+board-double-click-to-rename = Double-click to rename
+# The same hint on a phone or a tablet, where a lane's name is renamed by tapping it twice.
+board-double-tap-to-rename = Double-tap to rename
+# A button after the last lane of a board: a new lane at the end.
+board-add-lane = Add lane
+# Under a lane's name: the sum of its cards' amounts ($sum is an amount already written with its currency, "$30,000").
+board-lane-total = Total { $sum }
+# A date field’s placeholder: the order a date is typed in (year, month, day, as digits), in the letters the language names them by.
+board-yyyy-mm-dd = YYYY-MM-DD
+# A lane just added, before it is named.
+board-new-lane = New lane
+board-title-of-card-n = Title of card { $n } in { $lane }
+board-card-n-tap-chooses-it = Card { $n } in { $lane }: tap to select, drag to move
+board-chosen-cards = Selected cards
+board-project-board = Project board
+board-to-do-doing-done-owner = To do, doing and done, each task with its owner and due date.
+board-sales-pipeline = Sales pipeline
+board-deals-from-inbound-to-won = Deals from inbound to won or lost, with their value and close date.
+board-hiring = Hiring
+board-candidates-from-application-to-hire = Candidates from application to hire, with the role and the next step.
+board-content-calendar = Content calendar
+board-pieces-from-idea-to-published = Pieces from idea to published, with the channel, the author and the date.

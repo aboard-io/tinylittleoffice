@@ -962,3 +962,62 @@ test('a Link column’s cell opens a web address, an email or a phone number; wo
   expect(go('B2')!.href).toBe('mailto:paul@example.com');
   expect(go('B3')).toBeNull();
 });
+
+test('read-only, a page’s marks are drawn at the end of a row’s first cell or of a cell, titled, and never written; with none the sheet is drawn as ever', async () => {
+  const { el, changes } = await editor(SHEET);
+  el.readOnly = true;
+  await el.updateComplete;
+  /** The grid as drawn, without Lit's markers. */
+  const drawn = () => el.querySelector('table.sheet')!.innerHTML.replace(/<!--[^]*?-->/g, '');
+  const before = drawn();
+  el.marks = [];
+  await el.updateComplete;
+  expect(drawn()).toBe(before);
+  // A count of comments on the second row, a flag on B1, and a mark with no title on the third row.
+  el.marks = [
+    { row: 1, text: '2', title: '2 comments' },
+    { row: 0, col: 1, text: '!', title: 'Flagged' },
+    { row: 2, text: '1' },
+  ];
+  await el.updateComplete;
+  const marks = (ref: string) => [...cell(el, ref).closest('td')!.querySelectorAll<HTMLElement>('.sheet-mark')].map((m) => [m.textContent, m.title, m.getAttribute('aria-label')]);
+  expect(marks('A2')).toStrictEqual([['2', '2 comments', '2 comments']]);
+  expect(marks('B1')).toStrictEqual([['!', 'Flagged', 'Flagged']]);
+  expect(marks('A3')).toStrictEqual([['1', '', '1']]);
+  expect(el.querySelectorAll('.sheet-mark')).toHaveLength(3);
+  // At the cell's end, inside it, filled.
+  const mark = el.querySelector<HTMLElement>('td[data-r="1"] .sheet-mark')!;
+  const box = mark.closest('td')!.getBoundingClientRect();
+  const at = mark.getBoundingClientRect();
+  expect(at.right).toBeLessThanOrEqual(box.right);
+  expect(at.left).toBeGreaterThan(box.left + box.width / 2);
+  expect(getComputedStyle(mark).backgroundColor).not.toMatch(/^rgba\(0, 0, 0, 0\)$|^transparent$/);
+  // A mark's cell picks as any cell does: its row and column, to the page.
+  const picks: unknown[] = [];
+  el.addEventListener('docpick', (e) => picks.push((e as CustomEvent).detail));
+  mark.click();
+  expect(picks).toStrictEqual([{ at: 0, row: 1, col: 0 }]);
+  // Drawn over the sheet, never written into it.
+  expect(changes).toStrictEqual([]);
+  expect(el.value).toBe(SHEET);
+  // A sheet that edits draws none; read-only again with none, the sheet is as it was.
+  el.readOnly = false;
+  await el.updateComplete;
+  expect(el.querySelector('.sheet-mark')).toBeNull();
+  el.readOnly = true;
+  el.marks = [];
+  await el.updateComplete;
+  expect(drawn()).toBe(before);
+});
+
+test('words kept words by an apostrophe are shown as the words, and the cell in hand shows the apostrophe, as a spreadsheet’s formula bar does', async () => {
+  const { el, changes } = await editor("Item | Code\n--- | ---\n'=SUM(1) | '007\n");
+  expect([cell(el, 'A1').value, cell(el, 'B1').value]).toStrictEqual(['=SUM(1)', '007']);
+  // Words, not a number: on the left, as words are.
+  expect(cell(el, 'B1').classList.contains('num')).toBe(false);
+  cell(el, 'A1').focus();
+  await el.updateComplete;
+  expect(cell(el, 'A1').value).toBe("'=SUM(1)");
+  expect(el.querySelector<HTMLInputElement>('.sheet-fx .fx')!.value).toBe("'=SUM(1)");
+  expect(changes).toStrictEqual([]);
+});

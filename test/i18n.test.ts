@@ -2,11 +2,11 @@
 import { test, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { t, register, setLanguage, browserLanguage, directionOf, languages } from '../src/kit/core/i18n.ts';
+import { t, addStrings, register, setLanguage, browserLanguage, directionOf, languages } from '../src/kit/core/i18n.ts';
 import { apply, commandKeys, englishHash, languageFiles, main, placeholders, rulesFor, sheet, usedKeys, withMissing, work, MARK } from '../scripts/i18n-extract.ts';
 import { flatMessages, readFtl } from '../scripts/ftl.ts';
 import { british } from './british.ts';
-import { bare } from '../scripts/ftl-plugin.ts';
+import { bare, LIBRARY_APPS } from '../scripts/ftl-plugin.ts';
 
 const root = join(import.meta.dirname, '..');
 const en = flatMessages(readFileSync(join(root, 'src/i18n/en.ftl'), 'utf8'), 'en');
@@ -55,6 +55,25 @@ drawer-find-app-template-or-command = Znajdź aplikację
   expect(t('shell-menu')).toBe('Menu');
   await setLanguage(null);
   expect(t('drawer-find-app-template-or-command')).toBe('Find app, template, or command');
+});
+
+test('an outside app’s words are added beside the site’s, to English and to a language loaded before or after, and replace none', async () => {
+  addStrings('en', 'tally-name = Tally\ntally-n-marks = { $n ->\n    [one] one mark\n   *[other] { $n } marks\n}\nshell-menu = Not the menu\n');
+  expect([t('tally-name'), t('tally-n-marks', { n: 3 }), t('shell-menu')]).toStrictEqual(['Tally', '3 marks', 'Menu']);
+  // Loaded later: a language whose file arrives after the words were added to it gets them with its own.
+  let fetched = 0;
+  register('sv', async () => (fetched++, 'shell-menu = Meny\n'));
+  addStrings('sv', 'tally-name = Räkning\n');
+  expect(fetched).toBe(0);
+  await setLanguage('sv');
+  expect([t('shell-menu'), t('tally-name'), t('tally-n-marks', { n: 1 })]).toStrictEqual(['Meny', 'Räkning', 'one mark']);
+  // Loaded already: added at once, and an id the language has keeps its message.
+  addStrings('sv', 'tally-n-marks = { $n } streck\nshell-menu = Inte menyn\n');
+  expect([t('tally-n-marks', { n: 2 }), t('shell-menu')]).toStrictEqual(['2 streck', 'Meny']);
+  await setLanguage(null);
+  // A code the site has no file for is no language for the words added to it.
+  addStrings('tlh', 'tally-name = Qagh\n');
+  expect(languages()).not.toContain('tlh');
 });
 
 test('the browser language is matched to what is present', () => {
@@ -150,6 +169,23 @@ test('a language as a page fetches it is its file without its comments, and says
     const shipped = bare(source);
     expect(shipped, code).not.toMatch(/^#/m);
     expect(flatMessages(shipped, code), code).toEqual(flatMessages(source, code));
+  }
+});
+
+test('the site’s build leaves out the messages of the library’s own apps, whole, and keeps every other; the library’s keeps them', async () => {
+  // The library's own apps are the apps under src/apps/ the site does not list (scripts/ftl-plugin.ts LIBRARY_APPS).
+  const { apps } = await import('../src/kit/core/apps.ts');
+  const site = new Set(apps().map((a) => a.id));
+  expect(readdirSync(join(root, 'src/apps')).filter((a) => !site.has(a))).toStrictEqual(LIBRARY_APPS);
+  for (const [code, path] of languageFiles(root)) {
+    const source = readFileSync(path, 'utf8');
+    const all = flatMessages(source, code);
+    const library = (id: string) => LIBRARY_APPS.some((a) => id.startsWith(`${a}-`));
+    expect(Object.keys(all).filter(library).length, code).toBeGreaterThan(30);
+    // A plural's lines go with its id's.
+    expect(flatMessages(bare(source, false), code), code).toEqual(Object.fromEntries(Object.entries(all).filter(([id]) => !library(id))));
+    expect(bare(source, false), code).not.toMatch(/^\s+\[one\][^\n]*card/m);
+    expect(flatMessages(bare(source, true), code), code).toEqual(all);
   }
 });
 

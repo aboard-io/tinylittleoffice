@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { apps } from '../src/kit/core/apps.ts';
 import { inlineScripts } from '../scripts/headers.ts';
 import { checkSeo, firstHeader, ldBlocks, listed, sitemapLocs, writePages, type Listed } from '../scripts/seo.ts';
-import { CARD_TAGS, tagCount } from '../tinier/cards.ts';
+import { CARD_TAGS, tagCount } from '../backends/cards/cards.ts';
 
 const SITE = 'https://office.example.org/';
 const BUILT = '2026-10-11T12:00:00Z';
@@ -95,7 +95,7 @@ test('the static HTML says what the rendered page shows: the apps’ names on th
     const page = firstHeader(read(`${a.id}/index.html`));
     for (const name of a.templates) expect(page, `${a.id}: ${name}`).toContain(`<li>${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</li>`);
   }
-  // The page as it is drawn before the app (kit.css, #to-first): the words a crawler reads, where the page shows them;
+  // The page as it is drawn before the app (page.css, #to-first): the words a crawler reads, where the page shows them;
   // what it does not show (the line for agents, an app's templates' names) out of sight as a screen reader's words are
   // (.sr-only), and nothing else: no other class, no style, no hidden attribute.
   expect(read('write/index.html')).toMatch(/<header id="to-first">/);
@@ -129,7 +129,7 @@ test('a build with no address for the site (no VITE_SITE_URL) writes no sitemap,
   expect(checkSeo(dist, list)).toEqual(['the build has no address for the site (VITE_SITE_URL): no sitemap, and no address in the structured data']);
 });
 
-// The site's Worker writes a shared document's card into these tags by plain substitution (tinier/cards.ts): each must
+// The site's Worker writes a shared document's card into these tags by plain substitution (backends/cards/cards.ts): each must
 // be there, once, on every page a link opens, or a card would be left out or said twice.
 test('every page a link opens carries each tag a preview card replaces exactly once; an app page names its own card in them', () => {
   build(SITE);

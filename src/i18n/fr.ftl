@@ -322,6 +322,18 @@ common-share = Partager…
 common-qr-code = QR code
 # en: 7f8c79bef572d079a2e70de568104a605b4050cf
 common-qr-code-of-this-document = QR code de ce document
+# en: 61852524b8f8fb65ef0743aec389512536cc7b64
+common-picture = Image
+# en: 0e66b49d04a43c19bcb2e13a53aff5d174f610fc
+common-picture-lowercase = image
+# en: 22f28423a03ce76e4856d14de46b843c1f27e5b8
+common-picture-ellipsis = Image…
+# en: dd722264c1ee9eec4920b634875457cebfc388e1
+common-picture-not-kept-here = Image non conservée ici
+# en: 3166432a2daa014cff73f0912bcdc3208242fbe6
+common-picture-kept-by-this-page = Une image que cette page conserve
+# en: f12c273d1ebff17c0cf1acc1622ee371adc8825a
+common-picture-too-large = L’image est trop lourde : jusqu’à { $max } sont conservés ici
 # en: 5987984bd3953aa88448226f480b1c67ad98ab52
 share-this-document-is-n-bytes = Ce document fait { $n } octets ; le plus grand QR code en contient { $max }. Raccourcissez-le de { $over } octets et il tiendra.
 # en: 716ebea121ec7b8a4dd9ea47314131122cf0aab1
@@ -805,6 +817,10 @@ write-newspaper = Journal
 write-narrow-headline-two-columns = Un titre étroit, deux colonnes
 # en: 62fb6cfda0506f0ed73ad066151086d3eed2296d
 write-horizontal-rule = Ligne horizontale
+# en: 2650fe50995b55bcff1a125aa230176fe066818a
+write-describe-picture = Décrire l’image
+# en: bded7b8308bd918ea1d8237a90927f56efe6a030
+write-words-for-the-picture = Des mots pour qui ne peut pas la voir
 # Insert ▾'s rule in a document: what follows starts the next page.
 # en: 830b8871f026d13b7b94d6723471f2b4e152e360
 write-page-break = Saut de page
@@ -1352,6 +1368,8 @@ icons-search-by-name-or-by = Cherchez par nom ou par sens (« argent », « m
 icons-no-icon = Pas d’icône
 # en: 1935c7dc9183bd8f7d4987f70ff5592b29d45397
 common-icon-or-emoji = Icône ou émoji
+# en: b37554f695b15005fd23907b9488e0a8ad4bca5f
+common-people = Personnes
 # en: 1699cec34f8ca2d63e0b366fc1fe83d5de3a0c13
 icons-search-icons-and-emoji = Chercher des icônes et des émojis
 # en: da588993ff27cbb60e3c1cecefb192d389748ef0
@@ -1916,6 +1934,10 @@ outline-connection-from-from-to-to = Liaison de { $from } à { $to }
 common-connections = Liaisons
 # en: af74f7c5362aaee985bf8cda3dd75fc80751ce51
 common-copy = Copier
+# en: 153d7a58b3a3e898fcbdd04c462af308414bd09d
+common-comment = Commenter
+# en: 849e384559ff16cb2dcddb75cdf0a07437bcc3f9
+common-open-this-change = Ouvrir cette modification
 # en: ba97113463234ae7bc314eae6a172572b35b1b71
 common-presentation-builder = Créateur de présentations
 # en: 20dcb3b3184067197035f08a5a3955d51fcd94a3
@@ -3341,3 +3363,261 @@ find-not-found = Introuvable
 menu-nothing-starts-q = Aucun résultat pour « { $q } »
 # en: ddf17f8747a6b36489443d6b09c25b429a1ea675
 menu-starting-q = Résultats pour « { $q } »
+
+
+## who did what, listed for review beside a document several people write (kit/ui/review-panel.ts)
+
+# en: 8aa57de6dce6ee1c35c6aba7426503281876b258
+review-changes = Modifications
+# en: e6e3bb8760dfc9ea888b1967a09130f9c89fce15
+review-none = Aucune modification à examiner.
+# en: 42e31dd677dc8b702293354c898041b64c77c442
+review-put-in-for = « { $took } » remplacé par « { $put } »
+# en: f328a19b27f5338a00f443da396faccd6d9030a1
+review-put-in = « { $words } » ajouté
+# en: a67a3c5917ce7d2467dc22ea5d88e34d7c253b5b
+review-took-out = « { $words } » supprimé
+# en: 0a327a9ace030c351cd61b21a1eff225ff12941c
+review-put-back = « { $words } » rétabli
+# en: 309250888492d1a0aaebb8f6920e9776a0c0dcaa
+review-restyled = « { $words } » mis en forme
+# en: be485cefbc9f51f3315136dd5bb07ea3fa8d04c0
+review-put-in-line = Ligne ajoutée
+# en: 1f1fe15e0ff5fad870fa70dfa7d7c39cb13b807c
+review-took-out-line = Ligne supprimée
+# en: 7f356b013fff2debeaa8414c985236bd05276b21
+review-changed = Document modifié
+# en: 92da3da547e5dd5677b18922b1611f08c61f4681
+review-rejected-putting-back = Modification refusée, « { $words } » rétabli
+# en: b10117b3632f96b6169864b190e3c106a212dc2a
+review-rejected-taking-out = Modification refusée, « { $words } » retiré
+# en: 30983f282a9a57909b378cd4134d143a067e0415
+review-rejected-restyling = Modification de mise en forme refusée
+# en: e235e19c7ec71b01d43fe842983f3a80c6212095
+review-waiting = En attente de votre avis
+# en: 6b94b0a9cbfbb2fc3ce5081c50246ab3016e4c73
+review-yours = La vôtre, en attente des autres
+# en: a90ec4fbb1f4f2050856da437722dada4ab986dc
+review-reviewed = Vous l’avez examinée
+# en: 61a0572c4893ef34311320d84c82df88bea83e11
+review-accepted = Acceptée
+# en: 27eeb7a291bfc566447d9cd928e98caf90f70ee6
+review-rejected = Refusée
+# en: 664b4269aeb67f403d95cde6c1d30eb3f135b08f
+review-accepted-by = Acceptée par { $names }
+# en: 9e374afbcb1f0734401d4464d24993a8a3245d54
+review-rejected-by = Refusée par { $names }
+# en: 41b8f5693f30107a055b7507a7095b5ca0aa8fd9
+review-n-waiting = { $n ->
+        [one] { $n } en attente
+        [many] { $n } en attente
+       *[other] { $n } en attente
+    }
+# en: bb54db510a92908a5a4df79fc1ad1eae8df50ec3
+review-accept = Accepter
+# en: 2b03b59293b6fc7101306f5d9ae1e96327bb419a
+review-reject = Refuser
+# en: 821d1f7909a5146fa98fd5228675c49e64c6e60b
+review-accept-all = Tout accepter
+# en: 35c291a4ab2f675bdb9437918790287fcfec88fa
+review-reject-all = Tout refuser
+# en: 76cc08ef327763a9a7b47697d90d71a69acbed05
+review-accept-all-by = Accepter toutes les modifications de { $name }
+# en: 56db173f938aff6b5e405bb416ba178d4d344159
+review-reject-all-by = Refuser toutes les modifications de { $name }
+
+## comments beside a document's words (kit/ui/comments.ts, kit/ui/comment-box.ts)
+
+# en: fce06e20e5f7f74aacccab40b59b75a56c8f7305
+comments-comments = Commentaires
+# en: af65ae0e9f04990618e53d608489530582356c11
+comments-new = Nouveau commentaire
+# en: 207b24fc9b9276a4b2709de85e55eb8adbba3806
+comments-none = Aucun commentaire pour l’instant.
+# en: 4a88284dee66496310481a76d3d91ba0a1099aea
+comments-select-words = Sélectionnez des mots et choisissez Commenter pour réagir.
+# en: 570aad8456c6d9321e051c22879ae5833cf0cfde
+comments-words-changed = Sur des mots modifiés depuis
+# en: 64d379f0d0c939707ccfbb7245f744611def8c96
+comments-whole-document = Sur tout le document
+# en: d999aeb0545fa93c44c82d1abb928c06e3590523
+comments-resolved = Résolu
+# en: ac7f958cc028becfb4b2bec9c474bd2d5e8b6095
+comments-resolve = Résoudre
+# en: 61e05da2a47259dbae5eb58fad4b1af04dd69e07
+comments-reopen = Rouvrir
+# en: 6c2bb735a46a8ff307fe2e638d581295b2a49e09
+comments-reply = Répondre
+# en: 3a71e78cdb4d792bb688c8dbba093a0bda884647
+comments-n-replies = { $n ->
+        [one] { $n } réponse
+        [many] { $n } de réponses
+       *[other] { $n } réponses
+    }
+# en: 911d801f12b06712dee871fc5f647eacc04e430f
+comments-by = Commentaires de { $name }
+# en: 23b48bef02ad4d2437d3f19ab9df708fac256c00
+comments-ask = Demander à { $name }
+# en: 9dd346ebb60f70ca00c786e8697e934709bf0a73
+comments-asks = Demande à { $name }
+# en: 13ff50a2189f50a0c931f16e02b060b37ec0208e
+comments-answering = { $name } est en train de répondre…
+# en: b37554f695b15005fd23907b9488e0a8ad4bca5f
+comments-people = Personnes
+# en: 0f87ce5a3cbdf6796c6f152204e44b143201290f
+comments-write = { $what }… @ pour mentionner des personnes
+
+## a host's own pages: its table, its search, its header (kit/ui/table.ts, kit/ui/search-box.ts, kit/ui/header.ts)
+
+# en: 4816c01fcfc82e618ba8d4f9f2d5cca84f36a4c1
+table-filter-rows = Filtrer les lignes
+# en: f648af13b3a158a514634b7a27501c621e4f9c87
+table-add-row = Ajouter une ligne
+# en: 45b553017087942f58e36f1963f58398aaa93cef
+table-select-all-rows = Sélectionner toutes les lignes
+# en: 9320afbefdcf309b4b763224769937b3936d517a
+table-select-name = Sélectionner { $name }
+# en: e892255d168b0ccc00b895b653a7ff8d9a7ab4f0
+table-no-rows = Rien pour l’instant
+# en: 7dc03a2b77e86b5ce3279f1239cf7eed2c3e31dd
+table-no-rows-match = Aucune ligne ne correspond
+# en: fc6c0582fa83a05374d53d05a9e4fbd9a76f7adc
+table-sort-hint = Trier par cette colonne. Maj-clic pour trier aussi par elle.
+# same
+# en: c3cd636a585b20c40ac2df5ffb403e83cb2eef51
+table-row-actions = Actions
+# en: 0a35ecd2f44a46e9904bd46d91557748cc409ac8
+table-actions-for-name = Actions pour { $name }
+# en: ab5297fdaa47a693168d73de9b199b904eddba8d
+table-no-records = Tapez pour chercher
+# en: bce06414177f72ab70e6387b6af9f8ceef0d6049
+search-label = Chercher
+# en: 1a6a5ba8c23ddb672874a2996abaee1fe933abcd
+search-searching = Recherche…
+# en: 938206ae8c35210570eff0f625f7174736ab50d3
+search-failed = La recherche n’a pas abouti. Réessayez.
+# en: 445b04c118dbe3becf81b1490e4f09218cd85a09
+search-n-found = { $n ->
+        [one] { $n } résultat
+        [many] { $n } de résultats
+       *[other] { $n } résultats
+    }
+# en: 1c8d7da8241f46e35847a6ee94585aa15c895038
+search-nothing-found = Aucun résultat pour « { $q } »
+# en: 0ecef6f95577e3e82d8917d2d3e89d1aa83afd09
+header-breadcrumbs = Fil d’Ariane
+# en: 4cebf6eb94e9c19167d02308623d15bc597b63cd
+template-picker-all-apps = Retour aux applications
+# en: 3dfae1ccc665881b5464634d32ae1c7a301ac757
+field-edit-name = Modifier { $name }
+
+## the Board
+
+# en: e879b0be0190766af9d315adbc46dcd7314f0b3f
+board-board = Tableau
+# en: 9ea5e97d2f481d5427902c67e55a54ec377e4761
+board-board-lowercase = tableau
+# en: d1b387380c728b48ad48dad8e820910a5b9823d8
+board-cards-in-lanes-by-status = Des cartes en colonnes selon leur statut, chaque carte une ligne d’un tableau de données.
+# en: bae7d5be70820ed56467bd9a63744e23b47bd711
+board-status = Statut
+# en: 8665aed3624f4916345a2b028d6d28d352ad4245
+board-to-do = À faire
+# en: 9f1ffa416cd0e63113fa0244f18e15e1a1079c18
+board-doing = En cours
+# en: e9b450d14bc2363d292c84f17cfad5cfbd58a458
+board-done = Terminé
+# en: cf5fbf174610c73177abf9c8651380a7704db1bd
+board-no-cards = Aucune carte
+# en: 0463e9010e415ef45e74451772c13dbd858b5db4
+board-n-cards = { $n ->
+        [one] une carte
+        [many] { $n } de cartes
+       *[other] { $n } cartes
+    }
+# en: ec6f345f456be5e906efb61c1bd7cc91fbe8c3d6
+board-open-cards-in-spreadsheet = Ouvrir les cartes dans un tableur
+# en: 4d4ce73b15660f20977ad7efab2283c51bdae008
+board-card = Carte
+# en: 8ccf7349a24f44599bb594439759d55772afee20
+board-lane = Colonne
+# en: 5e8cce6827d0497950b63c967f9543df9fa8b1a4
+board-add-card = Ajouter une carte
+# en: 9b16c4bcc3877580d2535eb47b42650501308935
+board-delete-lane = Supprimer la colonne
+# en: c0a3ef619ab093df30dca80bc872eedfe5850b52
+board-move-to = Déplacer vers…
+# en: 7b4bff0cec6d8f2a2abd46cfaa219d8214122ca1
+board-rename-lane = Renommer la colonne
+# en: 79b66240efe711f91cce563f1d617c7c4e6f5455
+board-narrow-lane = Rétrécir la colonne
+# en: 4b56664ff2a4f5e3664a8a72c81014417656228d
+board-widen-lane = Élargir la colonne
+# en: 989daa44bce2c13fd826839f682b673c2ba00556
+board-collapse-lane = Replier la colonne
+# en: 44ffae7e426c6c6cb6e36b7913029f4bd286eff5
+board-expand-lane = Déplier la colonne
+# en: cf6dc32236a1e2d47ecd9b400ed36569290b3a78
+board-lane-color = Couleur de la colonne…
+# en: 1d5c5b44886211206754a909bcf3b856de371f32
+board-no-color = Sans couleur
+# en: 27a01d4772038a3f83552908e0470604e773f8af
+board-amber = Ambre
+# same
+# en: ddcd2f2e783a0ee9fa8d93732423a0504c651596
+board-violet = Violet
+# en: df0ad373b7ff60d6a8987458fb00c1e4832ef605
+board-teal = Bleu canard
+# en: 4f9beff18cc6852b012093ba97421788466bb3bf
+board-gray = Gris
+# en: c52dd3a44c600625ec6d6e3a1dc3bcf7fecf50c8
+board-colors-of-lane = Couleurs de { $lane }
+# en: 580f671b9dca0b2766eb9f113b7fb73cc6567cf0
+board-lane-start-edge = Bord de début de { $lane }
+# en: 446c3fc4f586750fcdcaa6ef32168d5a49d0ff1d
+board-lane-end-edge = Bord de fin de { $lane }
+# en: a5912ab4a43981f406eba8185371c4b3651e648b
+board-card-in-lane-beside = La carte voisine dans la colonne précédente ou suivante
+# en: a200dd9231cf71181960586345e66a1b8bb3e738
+board-move-card-to-lane-before-or = Déplacer la carte vers la colonne précédente ou suivante
+# en: f801223b1d000f42a1e7f02ec5f078e77efbbea4
+board-lane-name = Nom de la colonne
+# en: 4a1eabde691b377e61e564f2b21a56ce7c48f862
+board-lane-needs-a-name = Une colonne doit avoir un nom.
+# en: f2eaf2b4b185176968749b50d7028a1c89357026
+board-lane-name-taken = Il y a déjà une colonne nommée { $lane }.
+# en: d1bef7e304cff6b5048ede1892d1cc9c4307b7fd
+board-double-click-to-rename = Double-cliquez pour renommer
+# en: 141ee07375861e5bb346745bbb11f74b0fcee117
+board-double-tap-to-rename = Touchez deux fois pour renommer
+# en: b0979c4915315a19ae77b53a28bf2ff42ac97034
+board-add-lane = Ajouter une colonne
+# same
+# en: c6196faeecf27e09514f0812df5e4b0f18a49465
+board-lane-total = Total { $sum }
+# en: d3f8f7b810c4b08f0b4ac4e47fdf8d265a10d869
+board-yyyy-mm-dd = AAAA-MM-JJ
+# en: a0cb8ea4060e4a90b3f78592285740f7da401615
+board-new-lane = Nouvelle colonne
+# en: 8bd7cc004028fed2c431bef5632a5f52a14e1af6
+board-title-of-card-n = Titre de la carte { $n } dans { $lane }
+# en: bc2748da58d80b5c56727fe18421e38b112a5ae5
+board-card-n-tap-chooses-it = Carte { $n } dans { $lane } : touchez pour sélectionner, glissez pour déplacer
+# en: 810b76bb164a844386d1a2e79fd6f0580914a82f
+board-chosen-cards = Cartes sélectionnées
+# en: 485f5f8bdd8f8be4ce2ca76e2531a5d8114df337
+board-project-board = Suivi de projet
+# en: c1781d58aa2f45b844d09310320a3910191ad880
+board-to-do-doing-done-owner = À faire, en cours et terminé, chaque tâche avec son responsable et son échéance.
+# en: df5ed7c968260c1206d4e522066460822cf75b92
+board-sales-pipeline = Pipeline commercial
+# en: e8005f76e068a5cac180467fb97ac33561c72f62
+board-deals-from-inbound-to-won = Les affaires, de l’arrivée à gagnée ou perdue, avec leur montant et leur date de signature.
+# en: 9ce5d6326186a71d12527fe2a55a6ba56518e0ef
+board-hiring = Recrutement
+# en: 9fe2a35ad36e6e3d1a54f763c65f2dabd3ad62f9
+board-candidates-from-application-to-hire = Les candidats, de la candidature à l’embauche, avec le poste et la prochaine étape.
+# en: d52515f227f638ad6d968486abebc20d6729d8c6
+board-content-calendar = Calendrier éditorial
+# en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
+board-pieces-from-idea-to-published = Les contenus, de l’idée à la publication, avec le canal, l’auteur et la date.

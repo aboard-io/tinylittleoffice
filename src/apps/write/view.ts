@@ -13,6 +13,8 @@ import { siteOf } from '../../kit/core/route.ts';
 import { ACCENT, FAINT, FONT, INK, LINE, MUTED, SHADE, monoWidth, pageSvg, r, rect, text as svgText, textWidth, xml } from '../../kit/draw/draw.ts';
 import { glyphNamed } from '../../kit/draw/icons.ts';
 import { LOCKED_LANG, placedLink } from '../../kit/share/locked.ts';
+import { imageData, imageHref, imagePage, type ImageData } from '../../kit/draw/image-picture.ts';
+import { t } from '../../kit/core/i18n.ts';
 import { XML_HEAD, zip } from '../../kit/file/zip.ts';
 import { lookup, type ExportContext, type Page } from '../../kit/core/app.ts';
 import {
@@ -33,6 +35,10 @@ import {
   type Block,
   type Doc,
   type Run,
+  linkable,
+  linkTarget,
+  imageOf,
+  isImage,
 } from '../../doc/index.ts';
 import { currencyAt } from '../sheet/model.ts';
 import { tablePage } from '../sheet/view.ts';
@@ -264,6 +270,14 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
       bits.push({ h: h + 16, first: h + 16, svg: (y) => place(page, M, y, page.w * scale, h) });
       continue;
     }
+    // A host-kept picture: drawn whole at the column's width, from the bytes the export fetched first or the host's address; a card with its words where none keeps it.
+    if (isImage(b) && imageOf(b)) {
+      const im = imageOf(b)!;
+      const page = imagePage(im);
+      const h = Math.min(480, (page.h * cw) / page.w);
+      bits.push({ h: h + 16, first: h + 16, svg: (y) => place(page, M, y, cw, h) });
+      continue;
+    }
     if (b.k === 'fence') {
       const lang = b.lang;
       if (lang) {
@@ -442,7 +456,7 @@ const appOfLazy = (id: string) => lookup.appOf(id);
 /** A run's words as HTML, with their marks and links; a web address in plain words is a link too. */
 function markedHtml(run: Run, bold = 'strong', italic = 'em'): string {
   let s = runLinks(run)
-    .map((p) => (p.url ? `<a href="${xml(p.url)}">${xml(p.t)}</a>` : xml(p.t).replace(/\n/g, '<br>')))
+    .map((p) => (p.url && linkable(p.url) ? `<a href="${xml(linkTarget(p.url))}" rel="noopener noreferrer">${xml(p.t)}</a>` : xml(p.t).replace(/\n/g, '<br>')))
     .join('');
   if (run.c) s = `<code>${s}</code>`;
   if (run.h) s = `<mark>${s}</mark>`;
@@ -519,7 +533,7 @@ function tableHtml(doc: Doc, at: number): string {
 }
 
 /** The body of the text as HTML: headings, paragraphs, nested lists, tables, documents held in it as figures, the footnotes at the end. */
-function bodyHtml(doc: Doc, site = '', stem = 'fn'): string {
+function bodyHtml(doc: Doc, site = '', stem = 'fn', ctx?: Pick<ExportContext, 'image'>): string {
   const next = noteNumbers();
   const inner = (b: { runs: Run[] }) => b.runs.map((run) => (run.fn === undefined ? htmlRun(run) : noteMarkHtml(next(), stem))).join('');
   const title = titleBlock(doc);
@@ -554,6 +568,13 @@ function bodyHtml(doc: Doc, site = '', stem = 'fn'): string {
           return `<p>${xml(`${b.from} ${b.dir} ${b.to}${b.label ? `: ${b.label}` : ''}`)}</p>`;
         case 'fence': {
           if (!b.lang) return `<pre>${xml(b.body)}</pre>`;
+          // A host-kept picture: the picture from the host's address with its words; the words alone where none keeps it.
+          if (isImage(b) && imageOf(b)) {
+            const im = imageOf(b)!;
+            const href = imageHref(im.ref, ctx);
+            const size = `${im.w ? ` width="${im.w}"` : ''}${im.h ? ` height="${im.h}"` : ''}`;
+            return `<figure class="picture${im.align ? ` align-${im.align}` : ''}">${href ? `<img src="${xml(href)}" alt="${xml(im.alt)}"${size}>` : `<p class="gone">${xml(t('common-picture-not-kept-here'))}</p>`}${im.alt ? `<figcaption>${xml(im.alt)}</figcaption>` : ''}</figure>`;
+          }
           const def = appOfLazy(b.lang);
           const name = placedTitle(b.lang, b.body) || def?.name || b.lang;
           const page = def?.view(b.body, { small: true })[0];
@@ -607,6 +628,7 @@ li.task{list-style:none;margin-left:-1.4em}li.done{color:${MUTED}}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:1em;margin:0 0 1.5em}.fields dt{font-size:.7em;letter-spacing:.06em;text-transform:uppercase;color:${MUTED}}.fields dd{margin:.2em 0 0}
 table{border-collapse:collapse;margin:0 0 1em;font-size:.95em}th{background:${SHADE};text-align:left;font-size:.85em;padding:.4em .7em;border:1px solid ${LINE}}td{padding:.4em .7em;border:1px solid ${LINE}}td.n{text-align:right;font-variant-numeric:tabular-nums}
 figure{margin:1em 0}figure.doc svg{display:block;max-width:100%;height:auto;border:1px solid ${LINE};border-radius:8px}figcaption,figure.doc{color:${MUTED};font-size:.9em}
+figure.picture img{display:block;max-width:100%;height:auto;border-radius:8px}figure.picture.align-left{float:left;max-width:45%;margin:.25em 1.25em .75em 0}figure.picture.align-right{float:right;max-width:45%;margin:.25em 0 .75em 1.25em}figure.picture.align-center{max-width:60%;margin-left:auto;margin-right:auto}figure.picture.align-center img{margin:0 auto}h1,h2,h3,h4,hr{clear:both}figure.picture .gone{padding:1em;background:${SHADE};border-radius:8px;color:${MUTED}}
 mark{background:#fde68a}pre{padding:.8em 1em;background:${SHADE};border-radius:8px;overflow:auto;font-size:.85em}
 a{color:${ACCENT}}.fn a{text-decoration:none}.fn-notes{margin-top:2em;font-size:.8em;color:${MUTED}}.fn-notes hr{width:72px;margin:0 0 .6em;border:0;border-top:1px solid ${LINE}}.fn-notes ol{padding-left:1.6em}
 hr.rule{margin:1.25em 0;border:0;border-top:1px solid ${LINE}}
@@ -617,7 +639,7 @@ ${lookCss(look)}
 </head>
 <body>
 <main>
-${bodyHtml(doc, siteAt(ctx.link))}
+${bodyHtml(doc, siteAt(ctx.link), 'fn', ctx)}
 </main>${ctx.link ? `\n<footer><p><a href="${xml(ctx.link)}">Open in Tiny Little Office</a></p></footer>` : ''}
 </body>
 </html>
@@ -626,11 +648,20 @@ ${bodyHtml(doc, siteAt(ctx.link))}
 
 /* ---------- Markdown ---------- */
 
-/** The text as Markdown anyone reads: its footnotes in the reference form, [^1] with "[^1]: the note" at the end. */
-export const docToMarkdown = (doc: Doc): string => {
+/**
+ * The text as Markdown anyone reads: its footnotes in the reference form, [^1] with "[^1]: the note" at the end; a
+ * host-kept picture as Markdown's own picture line at the host's address, or its words alone where none keeps it.
+ */
+export const docToMarkdown = (doc: Doc, ctx?: Pick<ExportContext, 'image'>): string => {
   const md = referenceNotes(doc);
+  const picture = (b: Block): Block => {
+    const im = imageOf(b);
+    if (!im) return b;
+    const href = imageHref(im.ref, ctx);
+    return { k: 'p', runs: href ? [{ t: '!' }, { t: im.alt || t('common-picture'), href }] : im.alt ? [{ t: im.alt }] : [] };
+  };
   // A horizontal rule is Markdown's own rule, written plain: the class is ours, and the `---` reads as a rule anywhere.
-  return write({ ...md, blocks: md.blocks.map((b) => (isRule(b) ? { k: 'hr' } : b)) });
+  return write({ ...md, blocks: md.blocks.map((b) => (isRule(b) ? { k: 'hr' } : isImage(b) ? picture(b) : b)) });
 };
 
 /* ---------- RTF ---------- */
@@ -661,7 +692,28 @@ function rtfRun(run: Run, next: () => number = noteNumbers()): string {
   return on ? `{${on} ${inner}}` : inner;
 }
 
-/** The text as RTF: paragraphs, headings, lists, a table as a table, links, footnotes as marks with the notes at the end. */
+/** The widest a picture is set in a file of pages: the column of Letter with an inch each side, 6.5in at 96 pixels an inch. */
+const PICTURE_MAX_PX = 624;
+/** A picture's size on paper in pixels: its own, narrowed to the column; 4:3 where it says none. */
+function pictureSize(d: ImageData): { w: number; h: number } {
+  const w = d.w || 480;
+  const h = d.h || Math.round((w * 3) / 4);
+  const k = Math.min(1, PICTURE_MAX_PX / w);
+  return { w: Math.round(w * k), h: Math.round(h * k) };
+}
+
+/** A picture as RTF's \pict, its bytes in hexadecimal: a PNG or a JPEG, the two RTF readers draw; null for another kind or none. */
+function rtfPict(d: ImageData | null): string | null {
+  const blip = d?.mime === 'image/png' ? '\\pngblip' : d?.mime === 'image/jpeg' ? '\\jpegblip' : '';
+  if (!d || !blip) return null;
+  const { w, h } = pictureSize(d);
+  let hex = '';
+  for (let i = 0; i < d.bytes.length; i++) hex += (i && i % 64 === 0 ? '\n' : '') + d.bytes[i].toString(16).padStart(2, '0');
+  // Its own size in pixels, and the size it is set at in twentieths of a point (15 to a pixel at 96 an inch).
+  return `{\\pict${blip}\\picw${d.w || w}\\pich${d.h || h}\\picwgoal${w * 15}\\pichgoal${h * 15}\n${hex}}`;
+}
+
+/** The text as RTF: paragraphs, headings, lists, a table as a table, links, a host-kept picture (its bytes where the host gives them, else its words), footnotes as marks with the notes at the end. */
 export function docToRtf(doc: Doc, ctx: ExportContext): string {
   const look = lookOf(doc);
   // The look's faces: f0 the body, f1 the headings (Helvetica for the sans, as RTF readers have it).
@@ -712,6 +764,15 @@ export function docToRtf(doc: Doc, ctx: ExportContext): string {
         out.push(`{\\pard\\sa160\\f0\\fs20 ${b.body.split('\n').map(rtfText).join('\\line ')}\\par}`);
         continue;
       }
+      // A host-kept picture: the picture itself where its bytes are in hand (a PNG or a JPEG, which RTF holds), its
+      // words under it; its words alone, set apart, where they are not.
+      if (isImage(b)) {
+        const im = imageOf(b);
+        const pict = im && rtfPict(imageData(im, ctx));
+        if (pict) out.push(`{\\pard\\qc\\sb120\\sa60 ${pict}\\par}`);
+        if (im?.alt) out.push(`{\\pard${pict ? '\\qc\\sa120' : '\\sb120\\sa120\\li360'} {\\i ${rtfText(im.alt)}}\\par}`);
+        continue;
+      }
       const def = appOfLazy(b.lang);
       const name = placedTitle(b.lang, b.body) || def?.name || b.lang;
       out.push(
@@ -758,6 +819,9 @@ export function docToRtf(doc: Doc, ctx: ExportContext): string {
 /* ---------- Word ---------- */
 
 const W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+/** The document's own: a picture drawn in it is DrawingML, inline in a run. */
+const PIC_NS = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
+const DOC_NS = `${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="${PIC_NS}"`;
 const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 /** Paper in twentieths of a point, and the margin: Letter with an inch, A4 with 25 mm. */
 const TWIPS: Record<string, { w: number; h: number; m: number }> = { letter: { w: 12240, h: 15840, m: 1440 }, a4: { w: 11906, h: 16838, m: 1417 } };
@@ -784,14 +848,33 @@ function docxRun(run: Run, rel: (url: string) => string, next: () => number = no
  * The text as a Word document (.docx): the smallest WordprocessingML that Word, LibreOffice and Pages all
  * open. Paragraphs, the title and headings as styles, the marks, lists bulleted or numbered to three
  * levels (each numbered list starting at 1), links, alignment, the paper from the header, a table block as
- * a table of its worked-out values, another document as a link to it. Footnotes are marks in the text and
- * the notes as small paragraphs at the end (Word's own notes are deep).
+ * a table of its worked-out values, another document as a link to it, a host-kept picture as the picture (its
+ * bytes, where the host gives them, in word/media) or its words. Footnotes are marks in the text and the notes as small
+ * paragraphs at the end (Word's own notes are deep).
  */
 export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
-  const rels: string[] = [];
-  const rel = (url: string) => {
-    const i = rels.indexOf(url);
-    return `rId${(i < 0 ? rels.push(url) : i + 1) + 2}`;
+  // The document's relationships after the styles' and the numbering's (rId1, rId2): its links, and its pictures' media.
+  const rels: { type: 'hyperlink' | 'image'; target: string }[] = [];
+  const relOf = (type: 'hyperlink' | 'image', target: string) => {
+    const i = rels.findIndex((r) => r.type === type && r.target === target);
+    return `rId${(i < 0 ? rels.push({ type, target }) : i + 1) + 2}`;
+  };
+  const rel = (url: string) => relOf('hyperlink', url);
+  // A host-kept picture's bytes, once each, as word/media/imageN.(png|jpeg|gif), the kinds Word, LibreOffice and Pages all draw.
+  const media = new Map<string, { path: string; data: ImageData }>();
+  let drawings = 0;
+  const picture = (ref: string, d: ImageData | null, alt: string): string | null => {
+    const ext = d?.mime === 'image/png' ? 'png' : d?.mime === 'image/jpeg' ? 'jpeg' : d?.mime === 'image/gif' ? 'gif' : '';
+    if (!d || !ext) return null;
+    let m = media.get(ref);
+    if (!m) media.set(ref, (m = { path: `media/image${media.size + 1}.${ext}`, data: d }));
+    const id = relOf('image', m.path);
+    const n = ++drawings;
+    // Pixels at 96 an inch, in English Metric Units (9525 to a pixel).
+    const { w, h } = pictureSize(d);
+    const [cx, cy] = [w * 9525, h * 9525];
+    const said = xml(alt);
+    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Picture ${n}" descr="${said}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="${PIC_NS}"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${m.path.slice(6)}" descr="${said}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   };
   const site = siteAt(ctx.link);
   // Every numbered list is a numbering instance of its own, so each starts again at 1.
@@ -855,6 +938,15 @@ export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
         );
         continue;
       }
+      // A host-kept picture: the picture itself where its bytes are in hand (word/media, a relationship, a <w:drawing>),
+      // its words under it in italics; its words alone, set in, where they are not.
+      if (isImage(b)) {
+        const im = imageOf(b);
+        const drawn = im && picture(im.ref, imageData(im, ctx), im.alt);
+        if (drawn) paras.push(`<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="60"/></w:pPr>${drawn}</w:p>`);
+        if (im?.alt) paras.push(`<w:p><w:pPr>${drawn ? '<w:jc w:val="center"/>' : '<w:ind w:left="360"/>'}</w:pPr>${plain(im.alt, '<w:i/>')}</w:p>`);
+        continue;
+      }
       const def = appOfLazy(b.lang);
       const name = placedTitle(b.lang, b.body) || def?.name || b.lang;
       paras.push(
@@ -911,12 +1003,14 @@ export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
     const centred = caps || (look.indent && id === 'Title');
     return `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="${before}" w:after="120"/>${centred ? '<w:jc w:val="center"/>' : ''}<w:outlineLvl w:val="${id === 'Heading2' ? 1 : 0}"/></w:pPr><w:rPr>${face(look.head)}${caps ? '<w:smallCaps/>' : '<w:b/>'}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr></w:style>`;
   };
+  const kinds = [...new Set([...media.values()].map((m) => m.path.slice(m.path.lastIndexOf('.') + 1)))];
   return zip({
-    '[Content_Types].xml': `${XML_HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>`,
+    '[Content_Types].xml': `${XML_HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${kinds.map((k) => `<Default Extension="${k}" ContentType="image/${k}"/>`).join('')}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/></Types>`,
     '_rels/.rels': `${XML_HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL_NS}/officeDocument" Target="word/document.xml"/></Relationships>`,
-    'word/_rels/document.xml.rels': `${XML_HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL_NS}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${REL_NS}/numbering" Target="numbering.xml"/>${rels.map((url, i) => `<Relationship Id="rId${i + 3}" Type="${REL_NS}/hyperlink" Target="${xml(url)}" TargetMode="External"/>`).join('')}</Relationships>`,
+    'word/_rels/document.xml.rels': `${XML_HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL_NS}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${REL_NS}/numbering" Target="numbering.xml"/>${rels.map((r, i) => `<Relationship Id="rId${i + 3}" Type="${REL_NS}/${r.type}" Target="${xml(r.target)}"${r.type === 'hyperlink' ? ' TargetMode="External"' : ''}/>`).join('')}</Relationships>`,
     'word/styles.xml': `${XML_HEAD}<w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr>${face(look.body)}<w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${heading('Title', 'Title', 52, 0)}${heading('Heading1', 'heading 1', 32, 360)}${heading('Heading2', 'heading 2', 26, 240)}<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:left="720"/></w:pPr><w:rPr><w:i/><w:color w:val="52525B"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="60"/><w:contextualSpacing/></w:pPr></w:style><w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="4F46E5"/><w:u w:val="single"/></w:rPr></w:style></w:styles>`,
     'word/numbering.xml': `${XML_HEAD}<w:numbering ${W_NS}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>${levels('bullet')}</w:abstractNum><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>${levels('decimal')}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>${nums.join('')}</w:numbering>`,
-    'word/document.xml': `${XML_HEAD}<w:document ${W_NS}><w:body>${paras.join('')}${sect}</w:body></w:document>`,
+    'word/document.xml': `${XML_HEAD}<w:document ${drawings ? DOC_NS : W_NS}><w:body>${paras.join('')}${sect}</w:body></w:document>`,
+    ...Object.fromEntries([...media.values()].map((m) => [`word/${m.path}`, m.data.bytes])),
   });
 }

@@ -28,6 +28,11 @@
  *
  * Find in this document (Mod+F) goes from cell to matching cell: `find()` is the kit's Findable.
  *
+ * Read-only (a page's, docs/library.md step 8), a cell activated is picked ("docpick", its row and column), and the
+ * page may mark rows and cells (`marks`, SheetMark: a count of comments, say): a small badge at the end of the row's
+ * first cell, or of the cell named, its words the page's and its title said on hover, drawn over the sheet and never
+ * written into the document. A sheet that edits draws none; with none given the sheet is drawn as ever.
+ *
  * On a phone with the keyboard up (Paul, 2026-10-11: "no room to navigate"): the header steps aside as for any box
  * (kit/ui/chrome.ts `editing`), the formula strip takes the column's top with the menu button at its end, the column
  * heads are one line (the letter and the name, style.css), the table's box is what is left above the bar, and the cell
@@ -45,7 +50,7 @@ import type { TextOps, ToText, Sel } from '../../kit/text/text.ts';
 import { type ChartKind } from '../../kit/draw/chart.ts';
 import { clipText, docToHtml, GENERATOR, htmlToBlocks, clipOfItems, pasted } from '../../kit/text/clipboard.ts';
 import { type ContextEntry, type ToContext } from '../../kit/ui/context.ts';
-import { DocElement, type Entry } from '../../kit/core/element.ts';
+import { DocElement, type Entry, type Picked } from '../../kit/core/element.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
 import type { MenuItem, ToMenu } from '../../kit/ui/menu.ts';
@@ -117,6 +122,16 @@ import './style.css';
 
 export const tag = 'to-sheet-editor';
 
+/** A page's mark on a read-only sheet: on a row (at its first cell) or on one cell, its words (a count) and what hovering it says. */
+export interface SheetMark {
+  /** The table's row, from 0, as "docpick" names it. */
+  row: number;
+  /** The column, from 0; none, the row's first cell. */
+  col?: number;
+  text: string;
+  title?: string;
+}
+
 const MIN_COL = 48;
 /** A reference fits wherever the formula is waiting for a value. */
 const WANTS_REF = /[=+\-*/^(,:]\s*$/;
@@ -171,7 +186,10 @@ export class ToSheetEditor extends DocElement<SheetView> {
     menuRow: { state: true },
     menuCol: { state: true },
     letters: { state: true },
+    marks: { attribute: false },
   };
+  /** A page's marks on a read-only sheet's rows and cells (the header); none by default, and none drawn on a sheet that edits. */
+  declare marks: SheetMark[];
   /** The selected cell: where typing goes. */
   declare sel: [number, number];
   /** The far corner of a block of cells; `sel` is the corner it was started from. */
@@ -233,6 +251,7 @@ export class ToSheetEditor extends DocElement<SheetView> {
     this.menuRow = 0;
     this.menuCol = 0;
     this.letters = new Set();
+    this.marks = [];
   }
 
   protected read(doc: Doc): SheetView {
@@ -260,8 +279,14 @@ export class ToSheetEditor extends DocElement<SheetView> {
   val(r: number, c: number) {
     return this.view.values[r]?.[c] ?? null;
   }
+  /** Whether a cell is locked: by the document's own lock, or every cell of a read-only sheet. */
   locked(r: number, c: number): boolean {
-    return isLocked(this.view.table.lock, r, c);
+    return this.readOnly || isLocked(this.view.table.lock, r, c);
+  }
+  /** Read-only, a cell activated is picked (kit/core/element.ts): the table's block, and the cell's row and column, from 0. */
+  protected pickOf(el: Element): Picked | null {
+    const td = el.closest<HTMLElement>('td[data-r]');
+    return td && this.contains(td) ? { at: this.view.at, row: Number(td.dataset.r), col: Number(td.dataset.c) } : null;
   }
   /** Whether (r, c) is the cell being edited in place. */
   private typingIn(r: number, c: number): boolean {
@@ -1184,14 +1209,18 @@ export class ToSheetEditor extends DocElement<SheetView> {
     const gutter = `--sheet-row-w: calc(${String(this.drawn).length}ch + 0.5rem);`;
     const own = (id: string) => COMMANDS.find((x) => x.id === `sheet.${id}`)!;
     // The bar holds the same tools whatever is selected (a tool that does not apply is disabled, not gone), so it never changes shape under a finger.
-    return html`<to-bar class="sheet-bar">
-        ${cmdTool(own('letters'), this)}
-        <to-insert .items=${this.inserts()}></to-insert>
-        ${cmdMenu(own('chart'), this, COMMANDS, 'sheet-chartmenu', { words: true, caret: true })}
-        ${['filldown', 'fillright', 'fit', 'showall'].map((id) => cmdTool(own(id), this, id === 'filldown' ? { disabled: !this.many } : {}))}
-        ${cmdTool(own('lock'), this, { icon: locked ? Lock : LockOpen })}
-        ${this.undoTools()}
-      </to-bar>
+    return html`${
+      this.readOnly
+        ? nothing
+        : html`<to-bar class="sheet-bar">
+            ${cmdTool(own('letters'), this)}
+            <to-insert .items=${this.inserts()}></to-insert>
+            ${cmdMenu(own('chart'), this, COMMANDS, 'sheet-chartmenu', { words: true, caret: true })}
+            ${['filldown', 'fillright', 'fit', 'showall'].map((id) => cmdTool(own(id), this, id === 'filldown' ? { disabled: !this.many } : {}))}
+            ${cmdTool(own('lock'), this, { icon: locked ? Lock : LockOpen })}
+            ${this.undoTools()}
+          </to-bar>`
+    }
       ${v.big ? html`<div class="sheet-big"><b>${v.big.value}</b><span>${v.big.label}</span></div>` : nothing}
       ${v.table.above ? figure : nothing}
       <div class="sheet-fx">
@@ -1249,7 +1278,7 @@ export class ToSheetEditor extends DocElement<SheetView> {
               <td class="corner"></td>
               ${cols.map(
                 (col, c) => html`<th scope="col">
-                  <input class="cn" aria-label=${t('common-name-of-column-c', { c: COL_NAMES[c] })} placeholder=${typeName(c, cols)} .value=${isLetterName(col.name) ? '' : col.name} autocomplete="off" spellcheck="false"
+                  <input class="cn" aria-label=${t('common-name-of-column-c', { c: COL_NAMES[c] })} placeholder=${typeName(c, cols)} .value=${isLetterName(col.name) ? '' : col.name} autocomplete="off" spellcheck="false" ?readonly=${this.readOnly}
                     @change=${(e: Event) => this.rename(c, (e.target as HTMLInputElement).value)}
                     @keydown=${(e: KeyboardEvent) => this.nameKey(e, c, isLetterName(col.name) ? '' : col.name)} />
                 </th>`,
@@ -1285,6 +1314,11 @@ export class ToSheetEditor extends DocElement<SheetView> {
     }
   }
 
+  /** A page's marks on one cell (SheetMark): small badges at its end, each named for a screen reader by its title. */
+  private renderMarks(marks: SheetMark[]) {
+    return html`<span class="sheet-marks">${marks.map((m) => html`<span class="sheet-mark" role="note" aria-label=${m.title ?? m.text} title=${m.title ?? nothing}>${m.text}</span>`)}</span>`;
+  }
+
   private renderRow(r: number, cols: Column[], g: Range, fill: Range | null) {
     const [sr, sc] = this.sel;
     return html`<tr>
@@ -1302,8 +1336,10 @@ export class ToSheetEditor extends DocElement<SheetView> {
             ? html`<span class="fill" role="button" aria-label=${t('common-fill-drag-to-carry-these')} title=${t('common-drag-to-fill')} @pointerdown=${this.onFillDown}></span>`
             : nothing;
         const pointed = !!this.pointed && this.focused && r === this.pointed[0] && c === this.pointed[1];
+        // A page's marks on this cell, read-only: drawn after its words; with none the cell is drawn as ever.
+        const marks = this.readOnly && this.marks.length ? this.marks.filter((m) => m.row === r && (m.col ?? 0) === c) : [];
         const td = (inner: unknown) =>
-          html`<td data-r=${r} data-c=${c} class="${r === sr && c === sc ? 'sel' : ''} ${inBlock ? 'in' : ''} ${inFill ? 'filling' : ''} ${pointed ? 'pointed' : ''}" @mousedown=${(e: MouseEvent) => this.onCellDown(e, r, c)} @mouseover=${(e: MouseEvent) => this.onCellOver(e, r, c)}>${inner}${fillHandle}</td>`;
+          html`<td data-r=${r} data-c=${c} class="${r === sr && c === sc ? 'sel' : ''} ${inBlock ? 'in' : ''} ${inFill ? 'filling' : ''} ${pointed ? 'pointed' : ''}" @mousedown=${(e: MouseEvent) => this.onCellDown(e, r, c)} @mouseover=${(e: MouseEvent) => this.onCellOver(e, r, c)}>${marks.length ? html`${inner}${this.renderMarks(marks)}` : inner}${fillHandle}</td>`;
         if (isRich(type, raw)) {
           // A rich cell is its words' editor; the grid's keys are caught on their way down to it.
           return td(html`<to-text

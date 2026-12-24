@@ -305,6 +305,18 @@ common-share = शेयर…
 common-qr-code = QR कोड
 # en: 7f8c79bef572d079a2e70de568104a605b4050cf
 common-qr-code-of-this-document = इस दस्तावेज़ का QR कोड
+# en: 61852524b8f8fb65ef0743aec389512536cc7b64
+common-picture = तस्वीर
+# en: 0e66b49d04a43c19bcb2e13a53aff5d174f610fc
+common-picture-lowercase = तस्वीर
+# en: 22f28423a03ce76e4856d14de46b843c1f27e5b8
+common-picture-ellipsis = तस्वीर…
+# en: dd722264c1ee9eec4920b634875457cebfc388e1
+common-picture-not-kept-here = तस्वीर यहाँ रखी नहीं गई
+# en: 3166432a2daa014cff73f0912bcdc3208242fbe6
+common-picture-kept-by-this-page = इस पेज पर रखी एक तस्वीर
+# en: f12c273d1ebff17c0cf1acc1622ee371adc8825a
+common-picture-too-large = यह तस्वीर बहुत बड़ी है: यहाँ { $max } तक रखी जाती है
 # en: 5987984bd3953aa88448226f480b1c67ad98ab52
 share-this-document-is-n-bytes = यह दस्तावेज़ { $n } बाइट का है; सबसे बड़े QR कोड में { $max } आते हैं। इसे { $over } बाइट छोटा करें तो यह आ जाएगा।
 # en: 716ebea121ec7b8a4dd9ea47314131122cf0aab1
@@ -774,6 +786,10 @@ write-newspaper = अख़बार
 write-narrow-headline-two-columns = एक तंग हेडलाइन, दो कॉलम
 # en: 62fb6cfda0506f0ed73ad066151086d3eed2296d
 write-horizontal-rule = आड़ी लाइन
+# en: 2650fe50995b55bcff1a125aa230176fe066818a
+write-describe-picture = तस्वीर का विवरण
+# en: bded7b8308bd918ea1d8237a90927f56efe6a030
+write-words-for-the-picture = जो इसे देख नहीं सकते, उनके लिए शब्द
 # Insert ▾'s rule in a document: what follows starts the next page.
 # en: 830b8871f026d13b7b94d6723471f2b4e152e360
 write-page-break = पेज ब्रेक
@@ -1316,6 +1332,8 @@ icons-search-by-name-or-by = नाम से या मतलब से खो�
 icons-no-icon = कोई आइकन नहीं
 # en: 1935c7dc9183bd8f7d4987f70ff5592b29d45397
 common-icon-or-emoji = आइकन या इमोजी
+# en: b37554f695b15005fd23907b9488e0a8ad4bca5f
+common-people = लोग
 # en: 1699cec34f8ca2d63e0b366fc1fe83d5de3a0c13
 icons-search-icons-and-emoji = आइकन और इमोजी खोजें
 # en: da588993ff27cbb60e3c1cecefb192d389748ef0
@@ -1866,6 +1884,10 @@ outline-connection-from-from-to-to = { $from } से { $to } तक कने�
 common-connections = कनेक्शन
 # en: af74f7c5362aaee985bf8cda3dd75fc80751ce51
 common-copy = कॉपी
+# en: 153d7a58b3a3e898fcbdd04c462af308414bd09d
+common-comment = टिप्पणी
+# en: 849e384559ff16cb2dcddb75cdf0a07437bcc3f9
+common-open-this-change = यह बदलाव खोलें
 # en: ba97113463234ae7bc314eae6a172572b35b1b71
 common-presentation-builder = प्रेज़ेंटेशन बिल्डर
 # en: 20dcb3b3184067197035f08a5a3955d51fcd94a3
@@ -3268,3 +3290,255 @@ find-not-found = नहीं मिला
 menu-nothing-starts-q = “{ $q }” से कुछ नहीं मिला
 # en: ddf17f8747a6b36489443d6b09c25b429a1ea675
 menu-starting-q = “{ $q }” के नतीजे
+
+
+## who did what, listed for review beside a document several people write (kit/ui/review-panel.ts)
+
+# en: 8aa57de6dce6ee1c35c6aba7426503281876b258
+review-changes = बदलाव
+# en: e6e3bb8760dfc9ea888b1967a09130f9c89fce15
+review-none = समीक्षा के लिए कोई बदलाव नहीं।
+# en: 42e31dd677dc8b702293354c898041b64c77c442
+review-put-in-for = “{ $took }” की जगह “{ $put }” लिखा गया
+# en: f328a19b27f5338a00f443da396faccd6d9030a1
+review-put-in = “{ $words }” जोड़ा गया
+# en: a67a3c5917ce7d2467dc22ea5d88e34d7c253b5b
+review-took-out = “{ $words }” मिटाया गया
+# en: 0a327a9ace030c351cd61b21a1eff225ff12941c
+review-put-back = “{ $words }” वापस लाया गया
+# en: 309250888492d1a0aaebb8f6920e9776a0c0dcaa
+review-restyled = “{ $words }” फ़ॉर्मैट किया गया
+# en: be485cefbc9f51f3315136dd5bb07ea3fa8d04c0
+review-put-in-line = एक लाइन जोड़ी गई
+# en: 1f1fe15e0ff5fad870fa70dfa7d7c39cb13b807c
+review-took-out-line = एक लाइन मिटाई गई
+# en: 7f356b013fff2debeaa8414c985236bd05276b21
+review-changed = दस्तावेज़ बदला गया
+# en: 92da3da547e5dd5677b18922b1611f08c61f4681
+review-rejected-putting-back = बदलाव अस्वीकार किया, “{ $words }” वापस लाया गया
+# en: b10117b3632f96b6169864b190e3c106a212dc2a
+review-rejected-taking-out = बदलाव अस्वीकार किया, “{ $words }” हटाया गया
+# en: 30983f282a9a57909b378cd4134d143a067e0415
+review-rejected-restyling = फ़ॉर्मैटिंग का बदलाव अस्वीकार किया गया
+# en: e235e19c7ec71b01d43fe842983f3a80c6212095
+review-waiting = आपका इंतज़ार है
+# en: 6b94b0a9cbfbb2fc3ce5081c50246ab3016e4c73
+review-yours = आपका, दूसरों का इंतज़ार
+# en: a90ec4fbb1f4f2050856da437722dada4ab986dc
+review-reviewed = आप देख चुके हैं
+# en: 61a0572c4893ef34311320d84c82df88bea83e11
+review-accepted = स्वीकार किया गया
+# en: 27eeb7a291bfc566447d9cd928e98caf90f70ee6
+review-rejected = अस्वीकार किया गया
+# en: 664b4269aeb67f403d95cde6c1d30eb3f135b08f
+review-accepted-by = { $names } ने स्वीकार किया
+# en: 9e374afbcb1f0734401d4464d24993a8a3245d54
+review-rejected-by = { $names } ने अस्वीकार किया
+# en: 41b8f5693f30107a055b7507a7095b5ca0aa8fd9
+review-n-waiting = { $n ->
+        [one] { $n } इंतज़ार में
+       *[other] { $n } इंतज़ार में
+    }
+# en: bb54db510a92908a5a4df79fc1ad1eae8df50ec3
+review-accept = स्वीकार करें
+# en: 2b03b59293b6fc7101306f5d9ae1e96327bb419a
+review-reject = अस्वीकार करें
+# en: 821d1f7909a5146fa98fd5228675c49e64c6e60b
+review-accept-all = सभी स्वीकार करें
+# en: 35c291a4ab2f675bdb9437918790287fcfec88fa
+review-reject-all = सभी अस्वीकार करें
+# en: 76cc08ef327763a9a7b47697d90d71a69acbed05
+review-accept-all-by = { $name } के सभी बदलाव स्वीकार करें
+# en: 56db173f938aff6b5e405bb416ba178d4d344159
+review-reject-all-by = { $name } के सभी बदलाव अस्वीकार करें
+
+## comments beside a document's words (kit/ui/comments.ts, kit/ui/comment-box.ts)
+
+# en: fce06e20e5f7f74aacccab40b59b75a56c8f7305
+comments-comments = टिप्पणियाँ
+# en: af65ae0e9f04990618e53d608489530582356c11
+comments-new = नई टिप्पणी
+# en: 207b24fc9b9276a4b2709de85e55eb8adbba3806
+comments-none = अभी कोई टिप्पणी नहीं।
+# en: 4a88284dee66496310481a76d3d91ba0a1099aea
+comments-select-words = शब्द चुनें और उनके बारे में कुछ कहने के लिए टिप्पणी चुनें।
+# en: 570aad8456c6d9321e051c22879ae5833cf0cfde
+comments-words-changed = बाद में बदले शब्दों पर
+# en: 64d379f0d0c939707ccfbb7245f744611def8c96
+comments-whole-document = पूरे दस्तावेज़ पर
+# en: d999aeb0545fa93c44c82d1abb928c06e3590523
+comments-resolved = हल हो गया
+# en: ac7f958cc028becfb4b2bec9c474bd2d5e8b6095
+comments-resolve = हल करें
+# en: 61e05da2a47259dbae5eb58fad4b1af04dd69e07
+comments-reopen = फिर से खोलें
+# en: 6c2bb735a46a8ff307fe2e638d581295b2a49e09
+comments-reply = जवाब दें
+# en: 3a71e78cdb4d792bb688c8dbba093a0bda884647
+comments-n-replies = { $n ->
+        [one] { $n } जवाब
+       *[other] { $n } जवाब
+    }
+# en: 911d801f12b06712dee871fc5f647eacc04e430f
+comments-by = { $name } की टिप्पणियाँ
+# en: 23b48bef02ad4d2437d3f19ab9df708fac256c00
+comments-ask = { $name } से पूछें
+# en: 9dd346ebb60f70ca00c786e8697e934709bf0a73
+comments-asks = { $name } से पूछा
+# en: 13ff50a2189f50a0c931f16e02b060b37ec0208e
+comments-answering = { $name } जवाब दे रहे हैं…
+# en: b37554f695b15005fd23907b9488e0a8ad4bca5f
+comments-people = लोग
+# en: 0f87ce5a3cbdf6796c6f152204e44b143201290f
+comments-write = { $what }… लोगों के लिए @
+
+## a host's own pages: its table, its search, its header (kit/ui/table.ts, kit/ui/search-box.ts, kit/ui/header.ts)
+
+# en: 4816c01fcfc82e618ba8d4f9f2d5cca84f36a4c1
+table-filter-rows = पंक्तियाँ फ़िल्टर करें
+# en: f648af13b3a158a514634b7a27501c621e4f9c87
+table-add-row = पंक्ति जोड़ें
+# en: 45b553017087942f58e36f1963f58398aaa93cef
+table-select-all-rows = सभी पंक्तियाँ चुनें
+# en: 9320afbefdcf309b4b763224769937b3936d517a
+table-select-name = { $name } चुनें
+# en: e892255d168b0ccc00b895b653a7ff8d9a7ab4f0
+table-no-rows = यहाँ अभी कुछ नहीं है
+# en: 7dc03a2b77e86b5ce3279f1239cf7eed2c3e31dd
+table-no-rows-match = कोई पंक्ति मेल नहीं खाती
+# en: fc6c0582fa83a05374d53d05a9e4fbd9a76f7adc
+table-sort-hint = इस कॉलम से क्रमबद्ध करें। Shift-क्लिक से इससे भी क्रमबद्ध करें।
+# en: c3cd636a585b20c40ac2df5ffb403e83cb2eef51
+table-row-actions = कार्रवाइयाँ
+# en: 0a35ecd2f44a46e9904bd46d91557748cc409ac8
+table-actions-for-name = { $name } के लिए कार्रवाइयाँ
+# en: ab5297fdaa47a693168d73de9b199b904eddba8d
+table-no-records = खोजने के लिए टाइप करें
+# en: bce06414177f72ab70e6387b6af9f8ceef0d6049
+search-label = खोजें
+# en: 1a6a5ba8c23ddb672874a2996abaee1fe933abcd
+search-searching = खोज रहे हैं…
+# en: 938206ae8c35210570eff0f625f7174736ab50d3
+search-failed = खोज नहीं हो पाई। फिर से कोशिश करें।
+# en: 445b04c118dbe3becf81b1490e4f09218cd85a09
+search-n-found = { $n ->
+        [one] { $n } मिला
+       *[other] { $n } मिले
+    }
+# en: 1c8d7da8241f46e35847a6ee94585aa15c895038
+search-nothing-found = “{ $q }” से कुछ नहीं मिला
+# en: 0ecef6f95577e3e82d8917d2d3e89d1aa83afd09
+header-breadcrumbs = नेविगेशन पथ
+# en: 4cebf6eb94e9c19167d02308623d15bc597b63cd
+template-picker-all-apps = ऐप्स पर वापस जाएँ
+# en: 3dfae1ccc665881b5464634d32ae1c7a301ac757
+field-edit-name = { $name } एडिट करें
+
+## the Board
+
+# en: e879b0be0190766af9d315adbc46dcd7314f0b3f
+board-board = बोर्ड
+# en: 9ea5e97d2f481d5427902c67e55a54ec377e4761
+board-board-lowercase = बोर्ड
+# en: d1b387380c728b48ad48dad8e820910a5b9823d8
+board-cards-in-lanes-by-status = स्टेटस के हिसाब से कॉलम में कार्ड, हर कार्ड टेबल की एक पंक्ति।
+# en: bae7d5be70820ed56467bd9a63744e23b47bd711
+board-status = स्टेटस
+# en: 8665aed3624f4916345a2b028d6d28d352ad4245
+board-to-do = करना है
+# en: 9f1ffa416cd0e63113fa0244f18e15e1a1079c18
+board-doing = चल रहा है
+# en: e9b450d14bc2363d292c84f17cfad5cfbd58a458
+board-done = हो गया
+# en: cf5fbf174610c73177abf9c8651380a7704db1bd
+board-no-cards = कोई कार्ड नहीं
+# en: 0463e9010e415ef45e74451772c13dbd858b5db4
+board-n-cards = { $n ->
+        [one] एक कार्ड
+       *[other] { $n } कार्ड
+    }
+# en: ec6f345f456be5e906efb61c1bd7cc91fbe8c3d6
+board-open-cards-in-spreadsheet = कार्ड स्प्रेडशीट में खोलें
+# en: 4d4ce73b15660f20977ad7efab2283c51bdae008
+board-card = कार्ड
+# en: 8ccf7349a24f44599bb594439759d55772afee20
+board-lane = कॉलम
+# en: 5e8cce6827d0497950b63c967f9543df9fa8b1a4
+board-add-card = कार्ड जोड़ें
+# en: 9b16c4bcc3877580d2535eb47b42650501308935
+board-delete-lane = कॉलम मिटाएँ
+# en: c0a3ef619ab093df30dca80bc872eedfe5850b52
+board-move-to = कॉलम में ले जाएँ…
+# en: 7b4bff0cec6d8f2a2abd46cfaa219d8214122ca1
+board-rename-lane = कॉलम का नाम बदलें
+# en: 79b66240efe711f91cce563f1d617c7c4e6f5455
+board-narrow-lane = कॉलम संकरा करें
+# en: 4b56664ff2a4f5e3664a8a72c81014417656228d
+board-widen-lane = कॉलम चौड़ा करें
+# en: 989daa44bce2c13fd826839f682b673c2ba00556
+board-collapse-lane = कॉलम समेटें
+# en: 44ffae7e426c6c6cb6e36b7913029f4bd286eff5
+board-expand-lane = कॉलम खोलें
+# en: cf6dc32236a1e2d47ecd9b400ed36569290b3a78
+board-lane-color = कॉलम का रंग…
+# en: 1d5c5b44886211206754a909bcf3b856de371f32
+board-no-color = कोई रंग नहीं
+# en: 27a01d4772038a3f83552908e0470604e773f8af
+board-amber = ऐम्बर
+# en: ddcd2f2e783a0ee9fa8d93732423a0504c651596
+board-violet = बैंगनी
+# en: df0ad373b7ff60d6a8987458fb00c1e4832ef605
+board-teal = टील
+# en: 4f9beff18cc6852b012093ba97421788466bb3bf
+board-gray = स्लेटी
+# en: c52dd3a44c600625ec6d6e3a1dc3bcf7fecf50c8
+board-colors-of-lane = { $lane } के रंग
+# en: 580f671b9dca0b2766eb9f113b7fb73cc6567cf0
+board-lane-start-edge = { $lane } का शुरुआती किनारा
+# en: 446c3fc4f586750fcdcaa6ef32168d5a49d0ff1d
+board-lane-end-edge = { $lane } का आख़िरी किनारा
+# en: a5912ab4a43981f406eba8185371c4b3651e648b
+board-card-in-lane-beside = पिछले या अगले कॉलम में बगल वाला कार्ड
+# en: a200dd9231cf71181960586345e66a1b8bb3e738
+board-move-card-to-lane-before-or = कार्ड को पिछले या अगले कॉलम में ले जाएँ
+# en: f801223b1d000f42a1e7f02ec5f078e77efbbea4
+board-lane-name = कॉलम का नाम
+# en: 4a1eabde691b377e61e564f2b21a56ce7c48f862
+board-lane-needs-a-name = कॉलम का एक नाम होना चाहिए।
+# en: f2eaf2b4b185176968749b50d7028a1c89357026
+board-lane-name-taken = { $lane } नाम का कॉलम पहले से है।
+# en: d1bef7e304cff6b5048ede1892d1cc9c4307b7fd
+board-double-click-to-rename = नाम बदलने के लिए डबल-क्लिक करें
+# en: 141ee07375861e5bb346745bbb11f74b0fcee117
+board-double-tap-to-rename = नाम बदलने के लिए दो बार टैप करें
+# en: b0979c4915315a19ae77b53a28bf2ff42ac97034
+board-add-lane = कॉलम जोड़ें
+# en: c6196faeecf27e09514f0812df5e4b0f18a49465
+board-lane-total = कुल { $sum }
+# same
+# en: d3f8f7b810c4b08f0b4ac4e47fdf8d265a10d869
+board-yyyy-mm-dd = YYYY-MM-DD
+# en: a0cb8ea4060e4a90b3f78592285740f7da401615
+board-new-lane = नया कॉलम
+# en: 8bd7cc004028fed2c431bef5632a5f52a14e1af6
+board-title-of-card-n = { $lane } में कार्ड { $n } का शीर्षक
+# en: bc2748da58d80b5c56727fe18421e38b112a5ae5
+board-card-n-tap-chooses-it = { $lane } में कार्ड { $n }: चुनने के लिए टैप करें, खिसकाने के लिए खींचें
+# en: 810b76bb164a844386d1a2e79fd6f0580914a82f
+board-chosen-cards = चुने हुए कार्ड
+# en: 485f5f8bdd8f8be4ce2ca76e2531a5d8114df337
+board-project-board = प्रोजेक्ट बोर्ड
+# en: c1781d58aa2f45b844d09310320a3910191ad880
+board-to-do-doing-done-owner = करना है, चल रहा है और हो गया, हर काम के साथ उसका ज़िम्मेदार और आख़िरी तारीख़।
+# en: df5ed7c968260c1206d4e522066460822cf75b92
+board-sales-pipeline = सेल्स पाइपलाइन
+# en: e8005f76e068a5cac180467fb97ac33561c72f62
+board-deals-from-inbound-to-won = नई पूछताछ से जीत या हार तक के सौदे, उनकी रकम और बंद होने की तारीख़ के साथ।
+# en: 9ce5d6326186a71d12527fe2a55a6ba56518e0ef
+board-hiring = भर्ती
+# en: 9fe2a35ad36e6e3d1a54f763c65f2dabd3ad62f9
+board-candidates-from-application-to-hire = आवेदन से नौकरी तक के उम्मीदवार, पद और अगले कदम के साथ।
+# en: d52515f227f638ad6d968486abebc20d6729d8c6
+board-content-calendar = कंटेंट कैलेंडर
+# en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
+board-pieces-from-idea-to-published = आइडिया से छपने तक की सामग्री, चैनल, लेखक और तारीख़ के साथ।

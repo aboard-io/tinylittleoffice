@@ -154,7 +154,7 @@ export const THEMES: Record<string, DeckTheme> = {
   },
 };
 
-export const themeOf = (id = ''): DeckTheme => THEMES[id] ?? THEMES[''];
+export const themeOf = (id = ''): DeckTheme => (Object.hasOwn(THEMES, id) ? THEMES[id] : THEMES['']);
 
 /**
  * The plain theme as the stage shows it on a dark page (the slide is the page's own, its words the page's ink: style.css

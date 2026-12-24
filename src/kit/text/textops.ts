@@ -3,10 +3,32 @@
  * offset in its characters (an icon, a footnote mark or a line break counts
  * one); a selection is two of them. Every edit the editor makes is a pure
  * function from the blocks it owns and the selection to the operations
- * (docs/kernel.md §3) and the selection after. text.ts maps events onto
- * these; the node tests work them without a browser.
+ * (docs/kernel.md §3) and the selection after; `settle` keeps what they
+ * make as the format does (no mark on a space at its edge), so the model is
+ * what its text reads back as. text.ts maps events onto these; the node
+ * tests work them without a browser.
  */
-import { hasClass, isAtomic, isText as holdsRuns, normalRuns, rule, runLength, sliceRuns, splitBlock, type Attrs, type Block, type Op, type Run, type TextBlock } from '../../doc/index.ts';
+import {
+  apply,
+  applyAll,
+  hasClass,
+  isAtomic,
+  isText as holdsRuns,
+  normalRuns,
+  plainText,
+  rule,
+  runLength,
+  sayableRuns,
+  sliceRuns,
+  splitBlock,
+  type Attrs,
+  type Block,
+  type Doc,
+  type Op,
+  type Run,
+  type TextBlock,
+} from '../../doc/index.ts';
+import { joined, lineEnd } from '../../doc/ops.ts';
 
 /** Whether a block is words the caret can sit in: a heading, a paragraph, an item, a note. Anything else is a card. */
 export const isWords = holdsRuns;
@@ -58,6 +80,37 @@ export function clampPos(blocks: Block[], p: Pos): Pos {
 /** A selection held within the blocks, and never resting on a card (another document, a table, a rule). */
 export const clampSel = (blocks: Block[], s: Sel): Sel => ({ anchor: skipCard(blocks, s.anchor), focus: skipCard(blocks, s.focus) });
 
+/**
+ * A selection carried over ops someone else applied (docs/kernel.md §12), as the kernel's transform carries an op on a
+ * block, plainly: past blocks put in or taken out before its block, with its block through a move, and past words put
+ * in or taken out before it in its block (a place where words were put in stays before them; one inside words
+ * replaced goes to their end). A place inside blocks taken out goes to what follows them. Held within the document
+ * after with `clampSel`.
+ */
+export function carrySel(s: Sel, ops: Op[]): Sel {
+  const carry = (p: Pos): Pos => {
+    for (const op of ops) {
+      if (op.op === 'splice') {
+        if (p.block >= op.at + op.n) p = { block: p.block + op.blocks.length - op.n, offset: p.offset };
+        else if (p.block >= op.at && p.block >= op.at + op.blocks.length) p = { block: op.at + op.blocks.length, offset: 0 };
+      } else if (op.op === 'move') {
+        let b = p.block;
+        if (b >= op.at && b < op.at + op.n) b = op.to + b - op.at;
+        else {
+          if (b >= op.at + op.n) b -= op.n;
+          if (b >= op.to) b += op.n;
+        }
+        p = { block: b, offset: p.offset };
+      } else if (op.op === 'text' && op.at === p.block && p.offset > op.from) {
+        const put = runLength(op.runs);
+        p = { block: p.block, offset: p.offset >= op.to ? p.offset + put - (op.to - op.from) : op.from + put };
+      }
+    }
+    return p;
+  };
+  return { anchor: carry(s.anchor), focus: carry(s.focus) };
+}
+
 /** The nearest text block at or after `i` (dir 1) or at or before it (dir -1), or -1. */
 function textBlock(blocks: Block[], i: number, dir: 1 | -1): number {
   for (let j = i; j >= 0 && j < blocks.length; j += dir) if (isText(blocks[j])) return j;
@@ -94,6 +147,12 @@ export function marksAt(runs: Run[], offset: number): Fmt {
   return out;
 }
 
+/**
+ * The runs a selection's marks are judged by: its words, without the spaces and breaks among them, which carry no mark
+ * at a mark's edge ("word " selected and made bold is bold, its space not: sayableRuns); the spaces when that is all.
+ */
+const judged = (runs: Run[]): Run[] => (runs.some((r) => r.t.trim()) ? runs.filter((r) => r.t.trim()) : runs);
+
 /** The marks a selection shows: at a caret, those of the words before it; over a range, those every selected word has (a link when all share one). */
 export function marksOf(blocks: Block[], sel: Sel): Fmt {
   const [a] = ordered(sel);
@@ -101,9 +160,11 @@ export function marksOf(blocks: Block[], sel: Sel): Fmt {
   if (!b || !isText(b)) return {};
   if (collapsed(sel)) return marksAt(b.runs, a.offset);
   // (A piece cut from words is words, whatever it would be alone: a linked word is not a card.)
-  const picked = sliceBlocks(blocks, sel)
-    .flatMap((x) => (holdsRuns(x) ? x.runs : []))
-    .filter((r) => !isAtomic(r) && r.t);
+  const picked = judged(
+    sliceBlocks(blocks, sel)
+      .flatMap((x) => (holdsRuns(x) ? x.runs : []))
+      .filter((r) => !isAtomic(r) && r.t),
+  );
   if (!picked.length) return {};
   const out: Fmt = {};
   for (const m of MARKS) if (picked.every((r) => r[m])) out[m] = true;
@@ -274,20 +335,23 @@ export function forwardDelete(blocks: Block[], sel: Sel): Edit | null {
  * Two blocks of words made one (Backspace at the second's start, Delete at
  * the first's end). An empty one simply goes, so the block with words keeps
  * its kind and its element: a heading pulled up into an empty line stays a
- * heading (Docs). With words in both, the first keeps its kind. The caret
- * lands where the two met.
+ * heading (Docs). With words in both, the first keeps its kind; a heading,
+ * one line, takes only the second's first line, and the second keeps the
+ * rest (the kernel's `joined`). The caret lands where the two met.
  */
 function join(at: number, first: TextBlock, second: TextBlock, sel: Sel): Edit {
   if (!first.runs.length) return { ops: [{ op: 'splice', at, n: 1, blocks: [] }], sel: caret(at, 0) };
   if (!second.runs.length) return { ops: [{ op: 'splice', at: at + 1, n: 1, blocks: [] }], sel };
-  return { ops: [{ op: 'splice', at, n: 2, blocks: [{ ...first, runs: normalRuns([...first.runs, ...second.runs]) }] }], sel };
+  return { ops: [{ op: 'splice', at, n: 2, blocks: joined(first, second) }], sel };
 }
 
-/** Every selected run of words, with the block it is in. */
+/** Every selected run of words, as their marks are judged. */
 function selectedRuns(blocks: Block[], sel: Sel): Run[] {
-  return sliceBlocks(blocks, sel)
-    .flatMap((b) => (isText(b) ? b.runs : []))
-    .filter((r) => !isAtomic(r) && r.t);
+  return judged(
+    sliceBlocks(blocks, sel)
+      .flatMap((b) => (isText(b) ? b.runs : []))
+      .filter((r) => !isAtomic(r) && r.t),
+  );
 }
 
 /** A mark put on the selection, or taken off when every selected word has it. One `text` op per block; the selection is kept. */
@@ -325,9 +389,11 @@ const spanOf = (sel: Sel): [number, number] => {
   return [a.block, b.block + 1];
 };
 
+/** A block with these attributes, as the format reads them back: what is empty in them (no class left) is not there. */
 const withAttrs = (b: Block, a: Attrs | undefined): Block => {
   const out = { ...b } as Block & { a?: Attrs };
-  if (a && (a.id || a.cls?.length || (a.kv && Object.keys(a.kv).length))) out.a = a;
+  const kept: Attrs = { ...(a?.id ? { id: a.id } : {}), ...(a?.cls?.length ? { cls: a.cls } : {}), ...(a?.kv && Object.keys(a.kv).length ? { kv: a.kv } : {}) };
+  if (Object.keys(kept).length) out.a = kept;
   else delete out.a;
   return out;
 };
@@ -348,7 +414,7 @@ export function setKind(blocks: Block[], sel: Sel, kind: 'p' | 'h1' | 'h2' | 'ti
   const splits: number[] = [];
   span.forEach((b, i) => {
     if (!isText(b)) return void out.push(b);
-    const a: Attrs = { ...b.a, cls: (b.a?.cls ?? []).filter((c) => c !== 'title') };
+    const a = notTitle(b.a);
     const nl = heading ? lineEnd(b.runs) : -1;
     const runs = nl < 0 ? b.runs : sliceRuns(b.runs, 0, nl);
     switch (want) {
@@ -370,7 +436,7 @@ export function setKind(blocks: Block[], sel: Sel, kind: 'p' | 'h1' | 'h2' | 'ti
         return void out.push(withAttrs({ k: 'li', depth: b.k === 'li' ? b.depth : 0, ...(want === 'ol' ? { ord: true } : {}), runs: b.runs }, a));
     }
     if (nl >= 0) {
-      out.push(withAttrs({ k: 'p', runs: sliceRuns(b.runs, nl + 1, runLength(b.runs)) }, a));
+      out.push(linesAfter(b, nl));
       splits.push(from + i);
     }
   });
@@ -383,19 +449,14 @@ export function setKind(blocks: Block[], sel: Sel, kind: 'p' | 'h1' | 'h2' | 'ti
   return { ops: [{ op: 'splice', at: from, n: to - from, blocks: out }], sel: splits.length ? { anchor: moved(sel.anchor), focus: moved(sel.focus) } : sel };
 }
 
-/** The offset of the first line break among the runs, or -1. */
-function lineEnd(runs: Run[]): number {
-  let at = 0;
-  for (const r of runs) {
-    if (isAtomic(r)) at += 1;
-    else {
-      const i = r.t.indexOf('\n');
-      if (i >= 0) return at + i;
-      at += r.t.length;
-    }
-  }
-  return -1;
-}
+/** A block's attributes but the title's class. */
+const notTitle = (a: Attrs | undefined): Attrs => ({ ...a, cls: (a?.cls ?? []).filter((c) => c !== 'title') });
+
+/**
+ * The lines of a block after its first (`nl`, the first line break) as a paragraph: what a heading cannot hold. It keeps
+ * the block's alignment and classes but the title's, and not its id, which names the heading's line alone.
+ */
+const linesAfter = (b: TextBlock, nl: number): Block => withAttrs({ k: 'p', runs: sliceRuns(b.runs, nl + 1, runLength(b.runs)) }, { ...notTitle(b.a), id: undefined });
 
 /** Whether the first selected block is of a kind: for a bar's pressed states. */
 export function kindAt(blocks: Block[], sel: Sel): 'p' | 'h1' | 'h2' | 'title' | 'ul' | 'ol' | 'quote' | null {
@@ -536,4 +597,169 @@ export function runsDiff(at: number, from: Run[], to: Run[]): Op | null {
   while (tail < la - head && tail < lb - head && same(la - 1 - tail, lb - 1 - tail)) tail++;
   if (head === la && la === lb) return null;
   return { op: 'text', at, from: head, to: la - tail, runs: sliceRuns(b, head, lb - tail) };
+}
+
+/* ---------- what the format keeps ---------- */
+
+/** A block of words as the format keeps it (sayableRuns); any other block, and words already so, as it is. */
+export function sayableBlock<B extends Block>(b: B): B {
+  if (!isText(b)) return b;
+  const runs = sayableRuns(b.runs, b.k === 'quote');
+  return runs === b.runs ? b : { ...b, runs };
+}
+
+/**
+ * Marks the format let go of just before a caret: the spaces from `from` to `to` (the caret) carried them as they were
+ * typed, or until the words after them went, and a mark never ends on a space (sayableRuns). `fmt` is the marks in
+ * force there all the same, so the next letter typed carries them, and the spaces take back those they share with it
+ * (`typeRuns`): a bold word, a space and a bold word are one bold "a b".
+ */
+export interface Held {
+  block: number;
+  from: number;
+  to: number;
+  fmt: Fmt;
+}
+
+/** What a position carries besides its letter: the marks, the link, the icon or the note. */
+const marksKey = (r: Run): string => [...MARKS.map((m) => (r[m] ? m : '')), r.href ?? '', r.ic ?? '', r.fn ?? ''].join('\u0000');
+
+/** Where two runs of the same words carry other marks: the first position and the one after the last; null where none. */
+function marksDiffer(a: Run[], b: Run[]): [number, number] | null {
+  const keys = (runs: Run[]) => runs.flatMap((r) => Array<string>(isAtomic(r) ? 1 : r.t.length).fill(marksKey(r)));
+  const x = keys(a);
+  const y = keys(b);
+  if (x.length !== y.length) return [0, Math.max(x.length, y.length)];
+  let lo = 0;
+  while (lo < x.length && x[lo] === y[lo]) lo++;
+  if (lo === x.length) return null;
+  let hi = x.length;
+  while (hi > lo && x[hi - 1] === y[hi - 1]) hi--;
+  return [lo, hi];
+}
+
+/**
+ * One op as the format keeps what it makes (`made`, the op applied to `doc`): as it is, widened over the marks let go
+ * of, or null when it then changes nothing.
+ */
+function settleOp(doc: Doc, made: Doc, op: Op): Op | null {
+  if (op.op === 'splice') {
+    const put = op.blocks.map(sayableBlock);
+    return put.every((b, i) => b === op.blocks[i]) ? op : { ...op, blocks: put };
+  }
+  if (op.op !== 'text') return op;
+  const block = made.blocks[op.at] as TextBlock;
+  const said = sayableBlock(block);
+  if (said === block) return op;
+  const span = marksDiffer(block.runs, said.runs);
+  if (!span) return op;
+  // The same words in the same places: the op reaches over the marks let go of, before or after what it put in.
+  const put = runLength(op.runs);
+  const from = Math.min(op.from, span[0]);
+  const end = Math.max(op.from + put, span[1]);
+  const before = (doc.blocks[op.at] as TextBlock).runs;
+  if (runLength(before) === runLength(said.runs) && plainText(before) === plainText(said.runs) && !marksDiffer(before, said.runs)) return null;
+  return { op: 'text', at: op.at, from, to: op.to + end - op.from - put, runs: normalRuns(sliceRuns(said.runs, from, end)) };
+}
+
+/** The spaces just before a collapsed caret whose marks the format let go of: from the ops as made (`made`) to as kept (`kept`). */
+function heldAt(made: Block[], kept: Block[], sel: Sel): Held | null {
+  if (!collapsed(sel)) return null;
+  const { block, offset } = sel.anchor;
+  const u = made[block];
+  const s = kept[block];
+  if (!u || !s || !isText(u) || !isText(s)) return null;
+  let from = offset;
+  while (from > 0 && /^[^\S\n]$/.test(charAt(u.runs, from - 1))) from--;
+  if (from === offset) return null;
+  const typed = marksAt(u.runs, offset);
+  const fmt = marksAt(s.runs, offset);
+  const lost = MARKS.filter((m) => typed[m] && !fmt[m]);
+  if (!lost.length) return null;
+  for (const m of lost) fmt[m] = true;
+  return { block, from, to: offset, fmt };
+}
+
+/**
+ * An op (`op`, settled) as the format keeps a heading: one line (setKind). Words with a line break put into a heading
+ * (lines pasted or typed there; `after`, what the op makes of `before`) leave it its first line, and the lines after it
+ * go in as a paragraph after it, in the op itself: a `text` op puts in the heading's line, and a splice after it the
+ * paragraph; a splice's heading is put in as the two blocks. So each op told leaves a document its text says, and a
+ * server that applies each to what its text reads back holds what the editor holds. `splits` gets each heading split:
+ * its block in what the op would have made, and its first line's end.
+ */
+function oneLine(before: Doc, after: Doc, op: Op, splits: [number, number][]): Op[] {
+  if (op.op === 'text') {
+    const b = after.blocks[op.at] as TextBlock;
+    const nl = b.k === 'h' ? lineEnd(b.runs) : -1;
+    if (nl < 0) return [op];
+    splits.push([op.at, nl]);
+    const from = Math.min(op.from, nl);
+    return [
+      { op: 'text', at: op.at, from, to: blockLength(before.blocks[op.at]), runs: sliceRuns(b.runs, from, nl) },
+      { op: 'splice', at: op.at + 1, n: 0, blocks: [linesAfter(b, nl)] },
+    ];
+  }
+  if (op.op !== 'splice') return [op];
+  const blocks = op.blocks.flatMap((b, j): Block[] => {
+    const nl = b.k === 'h' ? lineEnd(b.runs) : -1;
+    if (b.k !== 'h' || nl < 0) return [b];
+    splits.push([op.at + j, nl]);
+    return [{ ...b, runs: sliceRuns(b.runs, 0, nl) }, linesAfter(b, nl)];
+  });
+  return blocks.length === op.blocks.length ? [op] : [{ ...op, blocks }];
+}
+
+/**
+ * An edit's ops as the format keeps what they make (docs/kernel.md §2, point 5): every block of
+ * words they leave is what its text reads back as, so the editor holds what `parse(write(model))` gives, and a server
+ * that keeps the text and applies the same ops holds the same words (2026-10-17). A splice's blocks go in so;
+ * a `text` op that would leave a mark on a space at its edge reaches over the marks let go of (its words and their
+ * places stay as they were, so the selection after it does too), and one that then changes nothing goes. An op that
+ * leaves a heading holding a line break leaves it one line and a paragraph after it (`oneLine`), and `sel` (the
+ * selection after the ops; an edit puts lines into a heading with its last op) follows. `held` is what was let go of
+ * just before the caret, if it is one.
+ */
+export function settle<S extends Sel | undefined>(blocks: Block[], ops: Op[], sel?: S): { ops: Op[]; held: Held | null; sel: S } {
+  let kept: Doc = { head: {}, blocks };
+  let made = kept;
+  const out: Op[] = [];
+  const splits: [number, number][] = [];
+  for (const op of ops) {
+    made = apply(kept, op);
+    const said = settleOp(kept, made, op);
+    if (!said) continue;
+    const after = said === op ? made : apply(kept, said);
+    const one = oneLine(kept, after, said, splits);
+    out.push(...one);
+    kept = one[0] === said ? after : applyAll(kept, one);
+  }
+  let held = sel ? heldAt(made.blocks, kept.blocks, sel) : null;
+  // The selection follows a heading's lines into the paragraph after it, and the blocks after a split are one further
+  // on. The last first, so each split leaves the places of those before it.
+  let at: Sel | undefined = sel;
+  for (const [i, nl] of splits.sort((x, y) => y[0] - x[0])) {
+    const moved = (p: Pos): Pos => (p.block > i ? { ...p, block: p.block + 1 } : p.block === i && p.offset > nl ? { block: i + 1, offset: p.offset - nl - 1 } : p);
+    if (at) at = { anchor: moved(at.anchor), focus: moved(at.focus) };
+    if (held && held.block >= i) held = null;
+  }
+  return { ops: out, held, sel: at as S };
+}
+
+/**
+ * Words typed at the caret (or over the selection), with their marks. Where the format let go of marks just before
+ * the caret (`held`), the spaces there take back those they share with the words' first run, and the words follow:
+ * typing a bold word, a space and a bold word writes "**a b**". Spaces alone are only put in: at the edge again,
+ * settle holds them again.
+ */
+export function typeRuns(blocks: Block[], sel: Sel, runs: Run[], held: Held | null): Edit {
+  const at = held && collapsed(sel) && held.block === sel.anchor.block && held.to === sel.anchor.offset ? held : null;
+  const b = at ? blocks[at.block] : null;
+  const first = runs.find((r) => isAtomic(r) || r.t.trim());
+  if (!at || !b || !isText(b) || !first || isAtomic(first)) return insertRuns(blocks, sel, runs);
+  const keep = MARKS.filter((m) => at.fmt[m] && first[m]);
+  const between = sliceRuns(b.runs, at.from, at.to);
+  if (!keep.length || between.some((r) => isAtomic(r) || r.t.trim() || r.t.includes('\n'))) return insertRuns(blocks, sel, runs);
+  const spaces = between.map((r): Run => Object.assign({ ...r }, ...keep.map((m) => ({ [m]: true }))));
+  return insertRuns(blocks, { anchor: { block: at.block, offset: at.from }, focus: sel.anchor }, [...spaces, ...runs]);
 }

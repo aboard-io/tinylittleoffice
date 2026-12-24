@@ -51,6 +51,11 @@ Utterly fine with AI agents.
 2. `npx tinylittleoffice` with a runtime ([packages/doc](packages/doc/README.md));
 3. And, for Claude Code, the [skill](skill/tinyoffice/SKILL.md) (a short SKILL.md and a reference an app), installed with `npx tinylittleoffice skill --into ~/.claude/skills`.
 
+## As a library
+
+The kernel, the commands and the editors serve a page that keeps documents of its own ([packages/doc](packages/doc/README.md)), and `tinylittleoffice/kit` an app of your own beside the suite's ([docs/library.md](docs/library.md)).
+The library also serves an app the site does not list, the Board: cards in lanes, moved by their status (`tinylittleoffice/board`).
+
 ## Developers
 
 Node 24 or later.
@@ -60,6 +65,7 @@ npm install
 npm run dev      # the site at http://localhost:4178
 npm test         # every test, under Node and in Chromium
 npm run build    # the site as it ships
+npm run storybook  # every element and editor alone, at http://localhost:6006 (docs/library.md)
 ```
 
 How it is made, what it protects against and how to run your own copy are in [docs/](docs/README.md): the

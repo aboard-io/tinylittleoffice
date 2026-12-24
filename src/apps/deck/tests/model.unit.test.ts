@@ -26,7 +26,7 @@ import {
   slidesOf,
   titleOf,
 } from '../model.ts';
-import { deckToPptx } from '../pptx.ts';
+import { buildPptx, deckToPptx } from '../pptx.ts';
 import { decodeDoc } from '../../../kit/core/codec.ts';
 import { parseHash } from '../../../kit/core/route.ts';
 import { templates } from '../templates.ts';
@@ -375,6 +375,35 @@ test('every template is canonical, has a name, and draws', () => {
   expect(deck.view(tpl('trivia'))[6].svg).toContain('>14<');
 });
 
+test('PowerPoint off a browser: a host-kept PNG on a slide goes in as its own bytes, from the host’s answer, its shape kept', () => {
+  // A PNG's magic bytes and header, 640 by 320: all the writer reads of it.
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 2, 128, 0, 0, 1, 64]);
+  const url = `data:image/png;base64,${btoa(String.fromCharCode(...png))}`;
+  const text = '---\ntitle: Pictures\n---\n# A picture\n\n```image {alt="A cat"}\nasset:cat\n```\n';
+  const files = unzipSync(deckToPptx(text, { ...ctx, image: (ref) => (ref === 'asset:cat' ? url : null) }));
+  expect(files['ppt/media/sub-1.png']).toStrictEqual(png);
+  const slide = strFromU8(files['ppt/slides/slide1.xml']);
+  expect(slide).toContain('name="A cat"');
+  const ext = /<p:pic>[\s\S]*?<a:ext cx="(\d+)" cy="(\d+)"/.exec(slide)!;
+  expect(Number(ext[1]) / Number(ext[2])).toBeCloseTo(2, 2);
+  // No answer from the host, no picture: the words alone.
+  expect(Object.keys(unzipSync(deckToPptx(text, ctx))).filter((n) => n.startsWith('ppt/media/'))).toStrictEqual([]);
+});
+
+test('PowerPoint off a browser: the host’s drawing makes the theme’s decoration and the icons; with none, the file goes without them', async () => {
+  const drawn: [number, number, string | null][] = [];
+  const raster = async (_svg: string, w: number, h: number, paper: string | null) => (drawn.push([w, h, paper]), new Uint8Array([w % 256, h % 256]));
+  const media = (f: Record<string, Uint8Array>) =>
+    Object.keys(f)
+      .filter((n) => n.startsWith('ppt/media/'))
+      .sort();
+  const files = unzipSync(await buildPptx(TALK, { ...ctx, raster }));
+  expect(media(files)).toContain('ppt/media/theme.png');
+  expect(media(files).some((n) => n.startsWith('ppt/media/icon-'))).toBe(true);
+  expect(drawn.find(([, , paper]) => paper)?.[2]).toMatch(/^#/);
+  expect(media(unzipSync(await buildPptx(TALK, ctx)))).toStrictEqual([]);
+});
+
 test('PowerPoint: a slide a file, the theme as the colour scheme, the words with their marks, the parts Keynote wants', () => {
   const files = unzipSync(deckToPptx(TALK, ctx));
   const names = Object.keys(files);
@@ -408,12 +437,20 @@ test('the web page plays the deck: a section a slide, the transition on the body
 });
 
 // A thumbnail of a deck (the rail, a kept deck's preview) draws a trip on a slide plain, as the trip's own thumbnail is:
-// a visitor who has not opened the trip tells OpenStreetMap nothing. A slide, a print or a picture has the tiles.
-test('a deck drawn as a thumbnail puts no map tiles under a trip on its slide; drawn still, it does', () => {
+// a visitor who has not opened the trip tells no one anything. A slide, a print or a picture has the map's box.
+test('a deck drawn as a thumbnail leaves no map under a trip on its slide; drawn still, it does', () => {
   const text = '# A walk\n\n```trip\nPlace | Lat:number | Lon:number\n--- | --- | ---\nProspect Park | 40.6602 | -73.969\nConey Island | 40.5749 | -73.9859\n```\n';
-  const tiles = (pages: ReturnType<typeof deckPages>) => pages[0].svg.includes('<image href="https://tile.openstreetmap.org/');
+  const tiles = (pages: ReturnType<typeof deckPages>) => pages[0].svg.includes('<image data-map="');
   expect(tiles(deckPages(text, true, true))).toBe(true);
   expect(tiles(deckPages(text, true, true, true))).toBe(false);
   expect(tiles(deck.view(text, { small: true, thumb: true }))).toBe(false);
   expect(tiles(deck.view(text, { small: true, still: true }))).toBe(true);
+});
+
+test('a theme or a colour named for an Object\'s own property is none (a document naming "constructor" drew every slide with no fill; a review, 2026-10-17)', () => {
+  for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+    const s = settingsOf(parse(`---\ntheme: ${name}\ncolor: ${name}\n---\n# A\n`));
+    expect([s.theme, s.color], name).toEqual(['', '']);
+  }
+  expect(settingsOf(parse('---\ntheme: midnight\n---\n# A\n')).theme).toBe('midnight');
 });

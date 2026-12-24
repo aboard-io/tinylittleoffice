@@ -71,6 +71,17 @@ export interface ExportContext {
   title: string;
   /** The link to the document, so a file can point home. */
   link: string;
+  /**
+   * Where a host-kept picture's bytes are, by its reference (doc/image.ts), for a file that writes one in: an address
+   * or a data: URL, null for none. Absent, the host's own answer (kit/draw/image-picture.ts imageHref).
+   */
+  image?: (ref: string) => string | null;
+  /**
+   * A host's own drawing of SVG markup as a PNG of w by h, over `paper` (a colour, or null for none), for a file built
+   * where there is no browser to draw it (a server's .pptx: its theme's decoration, its icons, a document on a slide).
+   * Absent there, the file goes without those pictures.
+   */
+  raster?: (svg: string, w: number, h: number, paper: string | null) => Promise<Uint8Array | null>;
 }
 
 /**
@@ -113,13 +124,16 @@ export interface Handoff {
 
 /**
  * The editor element an app's `editor()` names: given the document as `value`, it fires "docchange" with
- * the new text in `detail` on every edit. The shell writes it into the link. Undo and redo are the
+ * the new text in `detail` on every edit (and before it "docops", the edit's operations, for a page that shares
+ * the document: kit/core/element.ts). The shell writes it into the link. Undo and redo are the
  * kernel's (docs/kernel.md §6): the shell only forwards Mod+Z and Mod+Shift+Z as "docundo"/"docredo"
  * events on this element. Once a document is first drawn (not in display mode, not locked) the shell calls
  * `focusFirst()`: the focus goes where a person starts (docs/editing.md §1), without scrolling the page.
  */
 export interface Editor extends HTMLElement {
   value: Doc;
+  /** Shown and not edited: the `readonly` attribute (kit/core/element.ts). */
+  readOnly: boolean;
   focusFirst?(): void | Promise<void>;
 }
 export type DocChange = CustomEvent<Doc>;

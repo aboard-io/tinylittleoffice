@@ -20,6 +20,8 @@ const isTest = (path: string) => /(^|\/)tests\/|\.test\.ts$/.test(path);
 /** XML namespaces: names in an SVG, a .docx, a .pptx, an .xlsx or a .gpx file, never fetched. */
 const NAMESPACES = ['www.w3.org', 'schemas.openxmlformats.org', 'purl.org', 'www.topografix.com'];
 const LOCAL = ['localhost', '127.0.0.1'];
+/** Words, not addresses: v2's link dictionary is the text of documents (a template's link among it), never fetched. */
+const WORDS = 'src/kit/core/dictionary-v2.ts';
 
 /** The source without its comments: a line that is a comment, a block comment, an HTML comment, and a trailing " // …". */
 const code = (text: string) =>
@@ -31,7 +33,7 @@ const code = (text: string) =>
     .join('\n');
 const hosts = (text: string) => [...text.matchAll(/https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+|localhost)/gi)].map((m) => m[1].toLowerCase());
 
-const source = [...files('src'), ...files('tinier')];
+const source = [...files('src'), ...files('backends')];
 
 test('every host the source reaches is on the list, or localhost, or a namespace', () => {
   const stray: string[] = [];
@@ -45,7 +47,7 @@ test('every host the source reaches is on the list, or localhost, or a namespace
 test('src/ names a host only through src/kit/core/network.ts', () => {
   const named: string[] = [];
   for (const path of files('src')) {
-    if (isTest(path) || path === 'src/kit/core/network.ts') continue;
+    if (isTest(path) || path === 'src/kit/core/network.ts' || path === WORDS) continue;
     for (const host of hosts(code(readFileSync(join(root, path), 'utf8')))) if (!LOCAL.includes(host) && !NAMESPACES.includes(host)) named.push(`${path}: ${host}`);
   }
   expect(named).toEqual([]);
@@ -83,7 +85,7 @@ const DENY = [
 ];
 
 test('no telemetry: no analytics, error-reporting, font-CDN or tag-manager host anywhere in the site', () => {
-  const everywhere = [...source, ...files('public'), 'index.html', 'vite.config.ts', 'wrangler.jsonc'];
+  const everywhere = [...source, ...files('public'), 'index.html', 'vite.config.ts', 'backends/cloudflare/site/wrangler.jsonc'];
   const found: string[] = [];
   for (const path of everywhere) {
     const text = readFileSync(join(root, path), 'utf8').toLowerCase();
@@ -100,12 +102,12 @@ test('no telemetry: no analytics, error-reporting, font-CDN or tag-manager host 
 test('the list: every entry says what, when, what it carries, what stops it and who asks; none is a picture, a frame or a film', () => {
   for (const r of reaches()) for (const k of ['host', 'what', 'carries', 'stops', 'by'] as const) expect(r[k], `${r.host} ${k}`).toMatch(/\S/);
   for (const r of reaches()) for (const d of r.csp ?? []) expect(['img', 'connect'], r.host).toContain(d);
-  // The one picture host is the map's: no host on the list serves a document's pictures.
+  // No host on the list serves pictures: a map's picture is drawn here (apps/trip/picture.ts), from what MapLibre fetches.
   expect(
     reaches()
       .filter((r) => r.csp?.includes('img'))
       .map((r) => r.host),
-  ).toEqual(['tile.openstreetmap.org']);
+  ).toEqual([]);
 });
 
 test('hostMatches: a "*." name, "*" and an exact name', () => {
@@ -116,9 +118,11 @@ test('hostMatches: a "*." name, "*" and an exact name', () => {
   expect(hostMatches('*.example.org', 'badexample.org')).toBe(false);
   // "*" names no host, and an exact name only itself.
   for (const h of ['*', 'example.org', '']) expect(hostMatches('*', h), h).toBe(false);
-  expect(hostMatches('tile.openstreetmap.org', 'TILE.openstreetmap.org')).toBe(true);
-  expect(hostMatches('tile.openstreetmap.org', 'x.tile.openstreetmap.org')).toBe(false);
-  expect(listed('tile.openstreetmap.org')).toBe(true);
+  expect(hostMatches('tiles.openfreemap.org', 'TILES.openfreemap.org')).toBe(true);
+  expect(hostMatches('tiles.openfreemap.org', 'x.tiles.openfreemap.org')).toBe(false);
+  expect(listed('tiles.openfreemap.org')).toBe(true);
+  // Nothing asks OpenStreetMap's tile servers, which are not for this (Paul, 2026-11-27).
+  expect(listed('tile.openstreetmap.org')).toBe(false);
   expect(listed('upload.wikimedia.org')).toBe(false);
 });
 

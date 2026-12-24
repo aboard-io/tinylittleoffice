@@ -31,22 +31,21 @@ import { appOf, handOff } from '../../kit/core/apps.ts';
 import { clipText, docToHtml, GENERATOR, htmlToBlocks, plainOf, pasted } from '../../kit/text/clipboard.ts';
 import type { ContextEntry } from '../../kit/ui/context.ts';
 import { lastCopied, Rows, type Clip, type RowItem, type RowRange, type RowSpan } from '../../kit/text/rows.ts';
-import { decodeDoc, encodeDoc, isSealed } from '../../kit/core/codec.ts';
-import { LOCKED_LANG, lockedFence, placedLink } from '../../kit/share/locked.ts';
+import { host } from '../../kit/core/host.ts';
+import { LOCKED_LANG } from '../../kit/share/locked.ts';
 import type { ToDialog } from '../../kit/ui/dialog.ts';
 import { highlights, rangesIn, type Found } from '../../kit/ui/find.ts';
 import { fold } from '../../kit/share/search.ts';
 import { reveal } from '../../kit/ui/scroll.ts';
 import { editFence, makeDoc } from '../../kit/ui/doc-dialog.ts';
 import { pageSvg } from '../../kit/draw/draw.ts';
-import { DocElement, firstAt, type Entry } from '../../kit/core/element.ts';
+import { DocElement, firstAt, type Entry, type Picked } from '../../kit/core/element.ts';
 import { icon, UI } from '../../kit/draw/icons.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { dateWords } from '../../kit/core/dates.ts';
 import { noteMarks, type NoteMark, type ToNotes } from '../../kit/draw/notes.ts';
 import { askDocLink } from '../../kit/ui/insert-dialogs.ts';
 import type { MenuItem, ToMenu } from '../../kit/ui/menu.ts';
-import { parseHash, routeHash } from '../../kit/core/route.ts';
 import type { NoteAt, Sel, TextOps, ToText } from '../../kit/text/text.ts';
 import { caret } from '../../kit/text/textops.ts';
 import {
@@ -148,16 +147,10 @@ const DIR_NAME: Record<Dir, () => string> = {
 };
 const DIR_ICON: Record<Dir, typeof ArrowRight | null> = { '--': null, '->': ArrowRight, '<-': ArrowLeft, '<->': ArrowLeftRight };
 
-/** A Tiny Little Office link as a ref ("<app>\n<text>"), or null when the words are not one. */
+/** A document's link as a ref ("<app>\n<text>"), or null when the words are not one (the host reads it: kit/core/host.ts). */
 function refOfLink(words: string): string | null {
-  const s = words.trim();
-  if (!/^https?:\/\/\S+#\/v\d+\//.test(s)) return null;
-  const { app, payload } = parseHash(s.slice(s.indexOf('#')));
-  if (!app) return null;
-  // A link locked with a password goes in as itself (kit/share/locked.ts).
-  if (isSealed(payload)) return fenceRef(lockedFence(app, payload) as { lang: string; body: string });
-  const text = decodeDoc(payload);
-  return payload && !text ? null : `${app}\n${text}`;
+  const placed = host.read(words);
+  return placed ? fenceRef(placed) : null;
 }
 
 /** Where the selection was before an edit: rows chosen whole, or the caret in a row's words. What an undo puts back (the entry's mark). */
@@ -182,10 +175,17 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     byStatus: { state: true },
     showing: { state: true },
   };
-  /** Items folded shut, by block index: the document's own (`{.shut}`, model.ts SHUT), so the link carries the folds and an undo brings them back. */
+  /**
+   * Items folded shut, by block index: the document's own (`{.shut}`, model.ts SHUT), so the link carries the folds and
+   * an undo brings them back. Read-only, a reader's own folds over them (`viewFolds`), which write nothing.
+   */
   get folded(): Set<number> {
-    return new Set(this.items.flatMap((it) => (it.shut ? [it.at] : [])));
+    const shut = new Set(this.items.flatMap((it) => (it.shut ? [it.at] : [])));
+    if (this.readOnly) for (const [at, s] of this.viewFolds) s ? shut.add(at) : shut.delete(at);
+    return shut;
   }
+  /** Read-only, the items a reader folded or opened by their arrows, by block index: the view's, never the document's (a new document starts without them). */
+  private viewFolds = new Map<number, boolean>();
   /** The item zoomed in on, by block index; -1 for the whole outline. */
   declare zoom: number;
   /** The chosen row, by block index; -1 for none. */
@@ -261,6 +261,8 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     return readOutline(doc);
   }
   protected willUpdate(changed: Map<string, unknown>) {
+    // A new document (not this editor's own text, nor another's ops on it) is read with its own folds alone.
+    if (changed.has('value') && !this.ours(this.value)) this.viewFolds.clear();
     super.willUpdate(changed);
     // Loose words (headings, paragraphs) arriving are made an outline: one splice, undoable like any edit (a document
     // arriving has no history yet; one undone back to loose words is left as the undo left it).
@@ -296,6 +298,12 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
   /** The zoom is a block index: moved with its block, dropped with it (the folds are the blocks' own). */
   private remap(ops: Op[]) {
     if (this.zoom >= 0) this.zoom = mapAt(ops, this.zoom);
+  }
+  /** Another's ops: a reader's own folds follow the items they belong to. */
+  protected followed(ops: Op[]) {
+    if (!this.viewFolds.size) return;
+    const was = [...this.viewFolds];
+    this.viewFolds = new Map(was.map(([at, s]) => [mapAt(ops, at), s] as const).filter(([at]) => at >= 0));
   }
   connectedCallback() {
     super.connectedCallback();
@@ -600,11 +608,33 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const move = ops.find((o) => o.op === 'move');
     return move && move.op === 'move' ? move.to : at;
   }
+  /**
+   * Read-only, an item activated (its row, anything on it) is picked (kit/core/element.ts): its block, and its place
+   * among the items, from 0. Its fold arrow is picked too, and says so (`part: 'fold'`, with `shut`, 1 where the arrow
+   * folds it and 0 where it opens it), so a page tells a fold from a pick; the arrow folds it as well (`chose`), in the
+   * view alone.
+   */
+  protected pickOf(el: Element): Picked | null {
+    const row = el.closest<HTMLElement>('.ol-row[data-at]');
+    const at = Number(row?.dataset.at ?? -1);
+    if (!row || at < 0 || !this.contains(row)) return null;
+    const item = indexAt(this.view, at);
+    return el.closest('.ol-fold') ? { at, item, part: 'fold', shut: this.folded.has(at) ? 0 : 1 } : { at, item };
+  }
+  /** Read-only, a fold arrow picked folds or opens its item in the view. */
+  protected chose(pick: Picked) {
+    if (pick.part === 'fold') this.fold(pick.at, pick.shut === 1);
+  }
+  /** An item folded or opened: written in the document (`{.shut}`); read-only, in the view alone, nothing written. */
   fold(at: number, shut = !this.folded.has(at)) {
-    this.edit(setShut(this.doc, at, shut));
+    if (!this.readOnly) return this.edit(setShut(this.doc, at, shut));
+    this.viewFolds.set(at, shut);
+    this.requestUpdate();
   }
   foldAll(shut: boolean) {
-    this.edit(setShutAll(this.doc, this.view, shut));
+    if (!this.readOnly) return this.edit(setShutAll(this.doc, this.view, shut));
+    this.view.items.forEach((it, i) => (hasChildren(this.view.items, i) || !shut) && this.viewFolds.set(it.at, shut));
+    this.requestUpdate();
   }
   zoomTo(at: number) {
     this.zoom = at;
@@ -860,7 +890,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
 
   /** The outline opened as another kind of document, in that app, in a new tab. */
   openAs(h: Handoff) {
-    window.open(location.pathname + routeHash(h.to, encodeDoc(handOff(h, write(this.doc)))), '_blank', 'noopener');
+    window.open(host.link(h.to, handOff(h, write(this.doc))), '_blank', 'noopener');
   }
   showPage() {
     this.showing = true;
@@ -1082,7 +1112,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const { app, gist } = docGist(it.doc!);
     const body = it.doc!.slice(it.doc!.indexOf('\n') + 1);
     const locked = app === LOCKED_LANG;
-    const href = placedLink(app, body, encodeDoc, location.pathname);
+    const href = host.link(app, body);
     return html`<div class="ol-doc" tabindex="0" role="group" aria-label=${appOf(app) ? t('common-noun', { noun: appOf(app)!.noun }) : t('common-app-document', { app: appName(app) })} @paste=${(e: ClipboardEvent) => this.onDocPaste(it.at, e)}>
       <span class="ol-doc-kind">${locked ? icon(UI.lock, 16) : appOf(app) ? icon(appOf(app)!.icon, 16) : nothing}<b>${appName(app)}</b></span>
       <span class="ol-doc-gist">${locked ? t('common-with-password') : gist || t('outline-empty')}</span>
@@ -1184,7 +1214,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const numbers = this.doc.blocks.map((b) => count(b));
     const s = this.rows.range ? this.rows.span() : null;
     const rows = items.length ? vis : [{ at: -1, depth: this.base, runs: [] } as Item];
-    return html`${this.renderBar()}
+    return html`${this.readOnly ? nothing : this.renderBar()}
       ${c ? html`<p class="ol-hint to-hint" role="status">${c.from < 0 ? t('outline-tap-item-to-connect-from') : t('outline-tap-item-to-connect-words', { words: plainText(this.itemAt(c.from)?.runs ?? []).trim() })}</p>` : nothing}
       ${this.crumbs()}
       <div class="ol ${c ? 'connecting' : ''}" role="tree" tabindex="-1" aria-multiselectable="true" aria-label=${t('common-outline')}>

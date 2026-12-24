@@ -20,8 +20,11 @@ parsed by its view and written by the code (`writeInline`), never typed; an `opt
 those the column already holds or a new one.
 
 There is no embed kind: another document is a `fence` named for its app (`isInnerDoc`). There is no picture kind
-and no thing from the web: a web address, or a link, alone on a line is a `p` of words, and `![alt](address)` reads
-as the words `!` and a link. A table's lock and chart are not fields of the block: they
+and no picture from the web, ever: a web address, or a link, alone on a line is a `p` of words, and `![alt](address)`
+reads as the words `!` and a link. A picture a host keeps, where the host keeps bytes, is a fence named `image` whose
+body is the host's reference and whose attributes hold `alt`, `w` and `h` (image.ts: `IMAGE_LANG`, `imageOf`,
+`imageBlock`, and `imageRefs`, every reference a document names, for a server's collection and its ACLs; Paul,
+2026-10-19). A table's lock and chart are not fields of the block: they
 ride on the head for a sheet document (its first table) and on the table's attributes anywhere else (`tableAt`,
 `withTable`), and `chart-at: top` beside the chart draws it above the table (a chart put in goes there; one without
 it stays below).
@@ -39,7 +42,10 @@ the examples of the apps at the tag `v0-before-rebuild`). For any runs,
 `parseInline(writeInline(runs))` keeps every letter and every mark on it, and `writeInline` is idempotent on its own
 output. The inline writer keeps canonical text stable by escaping as little as reads back right: it writes the words
 with only a backslash escaped, reads them back, and falls to full escaping only when they would read as other runs
-(so `5 * 3` and `snake_case` stay as written, and `a *b* c` as plain words becomes `a \*b\* c`).
+(so `5 * 3` and `snake_case` stay as written, and `a *b* c` as plain words becomes `a \*b\* c`). A mark never holds
+a space at its ends (`**a** b`, as Markdown has it): `sayableRuns` gives a block's runs as reading their writing gives
+them back, and for a document whose words are so `parse(write(d))` is `d`; the editor keeps its words so as it edits
+(docs/kernel.md §2, point 5).
 
 ## As JSON (`json.ts`)
 
@@ -63,9 +69,19 @@ An op that cannot apply (a `text` op on a table, a column past Z, a table left w
 rectangle is clipped to the table — `putCells` gives the table the rows it needs first.
 
 Composed edits return `Op[]`, so undo and tests see primitives only: `splitBlock` (Enter), `joinBlocks` (Backspace
-at a start), `replaceSpan`, and the family helpers for lists — `family`, `shiftFamily`, `moveFamily`, `placeFamily`,
+at a start; a heading, one line, takes a block's first line and the block keeps the rest: `joined`), `replaceSpan`,
+and the family helpers for lists — `family`, `shiftFamily`, `moveFamily`, `placeFamily`,
 `removeItem`. An item's family is the list items deeper than it (and a fence that says `{depth=N}`); a lines app that
 counts heading levels passes its own `depths`.
+
+## Shared editing (`sync.ts`)
+
+Several people edit one document through a server that puts their ops in one order. `transform(a, b, side)` is op `a`
+as it applies once `b` has (`side`: `a`'s place in the order; null when `b` took away what `a` acts on);
+`rebase(pending, over)` is a client's pending ops over the server's; `applyEdits` applies the ordered edits (`Edit`,
+`Ordered`) to a snapshot. Where index transformation cannot reach (spans that cross, a table's last column, the head's
+lock) the server refuses the op, and `transform` throws `Conflict`. The cases and the rules are the file's header;
+docs/kernel.md §12 says why.
 
 ## An app is a view
 
@@ -79,5 +95,5 @@ the view's padding, and `evaluate(doc, at)` (`formula.ts`) works out any table b
 text as much as in a sheet. Footnotes, numbered lists and links in plain words are drawn with `notes.ts`
 (`notesOf`, `markNotes`, `noteNumbers`, `listNumbers`, `runLinks`), the same way everywhere.
 
-Tests: `test/doc/*.test.ts`, node only (`npm run test:unit`). The corpus is fixed: a document is added to it by hand,
-and never rewritten to match the code.
+Tests: `test/doc/*.test.ts`, node only (`npm run test:unit`); `test/doc/sync.test.ts` holds TP1 for every pair of ops.
+The corpus is fixed: a document is added to it by hand, and never rewritten to match the code.

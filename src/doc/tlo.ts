@@ -29,6 +29,7 @@
  * escaping as little as it can and reading its own words back to check.
  */
 import { normalRuns, type Attrs, type Block, type ColType, type Column, type Dir, type Doc, type FenceBlock, type Head, type Run } from './model.ts';
+import { shortcodeEmoji } from './shortcodes.ts';
 
 /* ---------- attributes ---------- */
 
@@ -503,6 +504,7 @@ const MARKS: [string, 'b' | 'i' | 'u' | 's' | 'h'][] = [
 ];
 const LINK = /^\[((?:\\.|[^\]\\\n])+)\]\(\s*<?((?:https?:\/\/|mailto:|tel:|#)(?:[^()\s>]|\([^()\s>]*\))*)>?\s*\)/;
 const ICON = /^:([a-z][a-z0-9-]*):/;
+const SHORTCODE = /^:([a-z0-9][a-z0-9_]*):/;
 /** A web or mail address, as far as it can go without taking in a mark that follows it (read at a line's start, after a space, a "(" or a link's "["). */
 const URL = '(?:https?:\\/\\/|mailto:)(?:(?!\\*\\*|~~|==|\\+\\+|__|:[a-z][a-z0-9-]*:)[^\\s<`\\\\[\\]*])+';
 
@@ -605,6 +607,16 @@ export function parseInline(s: string, kept?: string[]): Run[] {
       }
     }
     if (c === ':') {
+      // An emoji's shortcode (`:raising_hand:`, src/doc/shortcodes.ts) is the emoji, words like any other: at a line's
+      // start, after a space, a bracket, a quote or a mark, never inside a word, a time or an address ("a:tada:",
+      // "10:100:", "/:tada:/"). No shortcode is an icon's name, so an icon is still read below.
+      const code = i && !/[\s(["'*_~=+]/.test(s[i - 1]) ? null : SHORTCODE.exec(s.slice(i));
+      const emoji = code && shortcodeEmoji(code[1]);
+      if (emoji) {
+        buf += emoji;
+        i += code[0].length;
+        continue;
+      }
       const m = ICON.exec(s.slice(i));
       if (m) {
         flush();
@@ -709,7 +721,7 @@ function escapePlain(t: string): string {
   return out
     .replace(/\[(?=(?:\\.|[^\]\\\n])*\]\()|\[(?![^\]]*\])/g, '\\[')
     .replace(/\^(?=\[|$)/g, '\\^')
-    .replace(/:(?=[a-z][a-z0-9-]*:)/g, '\\:')
+    .replace(/:(?=(?:[a-z][a-z0-9-]*|\d[a-z0-9]*):)/g, '\\:')
     .replace(/<(?=\/?u>)/g, '\\<');
 }
 
@@ -790,6 +802,31 @@ const sayable = (runs: Run[]): Run[] =>
       .flatMap((r): Run[] => (r.ic ? [{ t: '', ic: r.ic, ...(r.href ? { href: r.href } : {}) }] : r.fn !== undefined ? [{ t: '', fn: balanceNote(r.fn) }] : r.c ? uncoded(r) : [r]))
       .flatMap(unspaced),
   );
+
+/**
+ * A block's runs as reading their writing gives them back: what the writer lets go of taken off first, a line at a
+ * time, so `parse(write(d))` is `d` for a document whose blocks are so. A mark never holds a space at its ends: it
+ * ends before the spaces after it and begins after the ones before it (`**a** b`, as Markdown has it: `**a **` is
+ * no bold), and a line break carries none; a link's spaces at a line's ends go outside it (in a quote, `quote`, only
+ * at its end); an icon carries no mark, a note's words are balanced, and out of code goes what a backtick span cannot
+ * hold. The editor keeps its words so as it edits (kit/text/textops.ts `settle`), so what it holds is what the text
+ * says. Runs already so are given back as they are, the same array.
+ */
+export function sayableRuns(runs: Run[], quote = false): Run[] {
+  const lines: Run[][] = [[]];
+  for (const r of runs) {
+    if (r.ic || r.fn !== undefined || !r.t.includes('\n')) {
+      lines[lines.length - 1].push(r);
+      continue;
+    }
+    r.t.split('\n').forEach((t, i) => {
+      if (i) lines.push([]);
+      if (t) lines[lines.length - 1].push({ ...r, t });
+    });
+  }
+  const out = normalRuns(lines.flatMap((l, i): Run[] => [...(i ? [{ t: '\n' }] : []), ...unlinkEnds(sayable(l), !quote)]));
+  return same(out, runs) ? runs : out;
+}
 
 /** A code run split where its words hold what a backtick span cannot: those characters are plain words. */
 function uncoded(r: Run): Run[] {

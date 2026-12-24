@@ -10,6 +10,7 @@
 import { ArrowDown, ArrowUp, ClipboardPaste, Copy, CopyPlus, Palette, Pilcrow, Ruler, Scissors, SeparatorHorizontal, CornerDownLeft, Minus } from 'lucide';
 import { rule } from '../../doc/index.ts';
 import { apps } from '../../kit/core/apps.ts';
+import { imagesKept } from '../../kit/draw/image-picture.ts';
 import { register, type Command, commandsOf } from '../../kit/core/commands.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { UI } from '../../kit/draw/icons.ts';
@@ -44,6 +45,8 @@ const INSERTS: Command<W>[] = [
   cmd('insert.table', 'common-table', { icon: UI.table, where: ['menu:insert'], does: (w) => w.insertTable() }),
   cmd('insert.doc', 'common-tiny-little-office-doc-ellipsis', { icon: UI.insert, where: ['menu:insert'], does: (w) => w.insertDocument() }),
   cmd('insert.qr', 'common-qr-code-of-this-document', { icon: UI.qr, where: ['menu:insert'], does: (w) => w.insertQr() }),
+  // A picture only where the host keeps one (kit/core/host.ts `images`): the site keeps no bytes, so its Insert ▾ never lists it.
+  cmd('insert.image', 'common-picture-ellipsis', { icon: UI.image, where: ['menu:insert'], when: () => imagesKept(), does: (w) => void w.insertImage() }),
   cmd('insert.date', 'common-date', { icon: UI.calendar, where: ['menu:insert'], does: (w) => w.text.exec('date') }),
   cmd('insert.rule', 'write-horizontal-rule', { icon: Minus, where: ['menu:insert'], does: (w) => w.insertBlock(rule()) }),
   cmd('insert.break', 'write-page-break', {
@@ -69,6 +72,18 @@ export const CARD: Command<W>[] = [
     when: (w) => heldCard(w) && !!w.editLabel(w.cardAt),
     does: (w) => w.editHeld(),
   }),
+  // A picture in hand set against a side at its own size, or centred; its own alignment pressed again is the column's width.
+  ...(['left', 'center', 'right'] as const).map((side) =>
+    cmd(`card.align.${side}`, side === 'center' ? 'write-center' : `write-align-${side}`, {
+      at: 'card',
+      icon: ALIGN_ICON[side],
+      where: ['context'],
+      group: 'align',
+      when: (w) => heldCard(w) && w.pictureAlign(w.cardAt) !== undefined,
+      pressed: (w) => w.pictureAlign(w.cardAt) === side,
+      does: (w) => w.alignPicture(w.cardAt, side),
+    }),
+  ),
   cmd('card.open', 'common-open-in-new-tab', { icon: UI.open, where: ['context'], group: 'edit', when: (w) => heldCard(w) && w.opensIn(w.cardAt), does: (w) => w.openHeld() }),
   cmd('card.up', 'common-move-up', {
     at: 'card',

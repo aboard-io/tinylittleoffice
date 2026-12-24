@@ -8,12 +8,15 @@ the site can make is listed in `docs/network.md`.
 ## The shape of it
 
 A document is its link. The whole of it, compressed, sits after the `#` of
-`https://tinylittleoffice.com/<app>/#/v1/<app>/<payload>`, and a browser never sends the part after `#` to
+`https://tinylittleoffice.com/<app>/#/v2/<app>/<payload>`, and a browser never sends the part after `#` to
 any server. The site is static files on Cloudflare; there is no account, no database of documents in the
-clear and no server code that receives one. One service exists besides the files: the short-link service
-(`tinier/`), and nothing else of ours; it holds a document only when someone makes a short link, encrypted
-under a key it never receives, until the link expires. The site's own small Worker (`site/`) keeps one thing more,
-only when a person asks: a preview card, below. Everything else the site can reach belongs to someone else and is reached only
+clear and no server code that receives one. Two services exist besides the files, and nothing else of ours: the
+short-link service (`backends/tinier/`), which holds a document only when someone makes a short link, encrypted under a
+key it never receives, until the link expires; and the journal (`backends/journal/`), which holds a document several
+people edit at once, or a person's own store of documents kept in sync across their devices, as sealed entries under
+keys it never receives, for a page built on the library (`docs/crypto/journal.md`; the site itself makes no journal
+yet). The site's own small Worker (`backends/cards/`) keeps one thing more, only when a person asks: a preview card,
+below. Everything else the site can reach belongs to someone else and is reached only
 while a person uses it or after they ask (the map, a share), as `docs/network.md` lists.
 
 Two consequences follow, and the rest of this page is mostly their detail:
@@ -43,14 +46,17 @@ Mastodon, X, LinkedIn or the device's share sheet) with "Show a preview of the f
 turned off, sends a picture of the document's first page, its title and its first 200 characters to the site's
 `/card`, and the link shared carries the card's id in its path (`/c/<id>`, before the `#`): the one page the site's
 Worker serves, the app's page with the card's tags, which the shell moves to the app's own address as it opens. The
-card is not encrypted, because the network must read it: it is kept readable for a month, to anyone with its id,
+card is not encrypted, because the network must read it: it is kept readable for a month, to anyone with its id (twelve
+letters and digits, about sixty bits: nobody types one, so nobody can guess one),
 then deleted. (Until 2026-10-15 the id rode as `?c=` on the app's page and the Worker ran for every page, past the
 free plan's requests a day on launch day; such a link still opens, the shell reading the hash, and previews as the
 app's card.) The document itself and its link are never sent. Edit link, Present link and Email make no card, nor does a
 document with a password. A link with no card previews as its app's generic card, whose page is gray shapes.
 
-There is no shared document: every link is a copy. Whoever opens one has their own, and what they change is in
-their link, never in the sender's; Share says so under the link, in every language.
+On the site there is no shared document: every link is a copy. Whoever opens one has their own, and what they change
+is in their link, never in the sender's; Share says so under the link, in every language. A page built on the library
+may share a document through the journal instead: then whoever has its writer's address writes it, whoever has its
+reader's address follows it, and the server holds what neither it nor anyone without an address can read.
 
 ## What it protects against
 
@@ -87,7 +93,10 @@ whether the place is honest.
 
 **A tracking picture inside a document.** A document fetches nothing from any other site but a trip's map tiles
 (by the Map switch; The map's provider, below): there are no pictures from the web and no embeds, so it cannot hold a tracking pixel. Markdown's picture line reads as a
-link, which asks before it opens (above).
+link, which asks before it opens (above). A host-kept picture (an `image` fence, src/doc/image.ts) names the host's
+own reference, never an address: the site keeps no pictures and draws one as a card with its words, fetching
+nothing, and a page of a host that keeps them fetches it from that host alone (the host's `images.url`, which its
+own Content-Security-Policy's `img-src` allows). A body that is a web address or a data URL is no picture at all.
 
 **A lost phone with Save in browser on.** Off is the default and writes nothing to the device but two preferences
 that say nothing of a document: the size of everything (`tinyoffice.size`) and the theme (`to-theme`), both
@@ -118,11 +127,12 @@ address bar.
 clipboard manager, a note-taking app: each holds the document if it holds the link. A password is the
 answer, and only if the password is not sent the same way.
 
-**The browser's own history and sync.** The address bar holds the document, so the browser's history does,
+**The browser's own history and sync, and its password manager.** The address bar holds the document, so the browser's history does,
 and so does its sync service if that is on. Save in browser, on or off, does not change what the browser itself records.
 The address is written when typing stops for fifteen seconds and whenever the page is hidden or the link is read, so a
 browser that records each address holds a state of the document per pause and not per keystroke; a password is still
-the only thing that keeps the content from history.
+the only thing that keeps the content from history. The field a sealed document's password is typed into asks the
+browser to keep nothing of it; a browser that offers to anyway keeps it where it keeps passwords, and syncs it with them.
 
 **A compromised device, browser or extension.** An extension allowed to read the site's pages reads the
 document as it is shown, and the password as it is typed. So does malware on
@@ -140,8 +150,13 @@ sent in the same message as its link protects nothing, which the Password dialog
 link's are as long as the compressed document plus a fixed overhead.
 
 **Which app a document is.** The app's name is in the path (`/text/`), which the host sees, and in the
-route (`#/v1/text/…`). A password's tag does not cover it: someone who changes a sealed
+route (`#/v2/text/…`). A password's tag does not cover it: someone who changes a sealed
 link's app name changes what opens it, not what it says.
+
+**The cards, to a stranger.** A card is a picture of up to 400 KB (a PNG whole, read chunk by chunk with its checksums
+before it is kept), a title and 300 characters, readable for a month to whoever has its id, served from the site's own
+address, a hundred a day from one address: only a page of the site itself may post one (another site's page, or a
+form, is refused before it is read), so the hundred are the poster's own and never a reader's.
 
 **The shortener, to a stranger.** It is a store of up to 16 KB of opaque bytes per link, a hundred links a
 day per address, kept up to a month, readable by whoever has the id, and never opened anywhere but the site:
@@ -155,11 +170,11 @@ Turning Save in browser off (from the phone) removes all of it.
 
 **The map's provider.** The Trip Planner's map is OpenFreeMap's (its style, vector tiles, sprites and fonts, drawn
 here by MapLibre, which is fetched with the first map and is never part of the app file; since 2026-10-15, on issue
-#4), asked directly while the map is shown, with no referrer; place search goes to OpenStreetMap's Nominatim when a
-search is tapped, and a trip drawn anywhere else (a slide, a page, a card, an export) is drawn on OpenStreetMap's
-tiles, each naming the site as its referrer, the origin alone, as OpenStreetMap's usage policies ask (never the page's
-path or anything of the document; `docs/network.md` says why), all by the Trip Planner's Map switch. Those requests
-carry the reader's address to OpenFreeMap or OpenStreetMap, and which squares of the world the map shows.
+#4), asked directly while the map is shown, with no referrer, and a trip drawn anywhere else (a slide, a page, a card,
+an export) is drawn here from the same tiles, as a picture (since 2026-11-27); place search goes to OpenStreetMap's
+Nominatim when a search is tapped, naming the site as its referrer, the origin alone, as its usage policy asks (never
+the page's path or anything of the document; `docs/network.md` says why), all by the Trip Planner's Map switch. Those
+requests carry the reader's address to OpenFreeMap or OpenStreetMap, and which squares of the world the map shows.
 
 **The operator and the platform themselves.** See "What the host can see"; and above, the code.
 
@@ -178,10 +193,13 @@ carry the reader's address to OpenFreeMap or OpenStreetMap, and which squares of
 | Short links cannot be changed or recalled: no update, no delete, no key that could do either | A short link replaced under the people it was sent to; a key to replace it copied out of an address bar |
 | Short links expire (an hour to a month) and are swept hourly | Ciphertext kept indefinitely by a service |
 | A hundred links a day per address, counted under a keyed hash kept two days | The shortener used as free storage by a stranger; a record of who made links |
+| A journal's entries sealed under a key derived from a secret the server never has, each bound to its journal, place and kind, padded to 256 bytes; the write token's hash the only thing the server keeps of it, compared whole | The journal service reading a shared document, moving an entry, forging one, or telling a keystroke from a word by its size; a leak of its storage giving anyone a way to write |
+| A journal appends only at the next seq, and every replica applies one order with one kernel | Two people's edits leaving two documents; one bad entry parting the people on a document |
+| A hundred journals a day per address, each at most 32 MB, forgotten a year after its last use | The journal used as free storage by a stranger |
 | No logs in the site or the shortener (observability off, no console calls, tests hold both) | A record of who asked for what |
 | The link guard before every link that leaves | A scam link disguised by its words |
 | No app draws a document as a web page of its own: a document never runs code | A phishing page served from our own domain |
-| A document fetches nothing from any other site but a trip's map tiles (by the Map switch): no pictures from the web, no embeds | Tracking pixels; a picture's or an embed's site learning who reads |
+| A document fetches nothing from any other site but a trip's map tiles (by the Map switch): no pictures from the web, no embeds; a host-kept picture only from its host, never on the site | Tracking pixels; a picture's or an embed's site learning who reads |
 | Content-Security-Policy listing every host; no third-party scripts or fonts | Telemetry, and code injected through a document running at all |
 | WebCrypto, no crypto library | A dependency's bug or compromise in the part that matters most; and code a reader can check in an hour |
 
@@ -193,7 +211,7 @@ whatever reaches any of them, Cloudflare and the account's operator could see.
 - **The site.** Requests for the static files: the reader's IP address, the time, the user agent, the
   path (which names the app: `/sheet/`), and the files the page then loads. Not the fragment, so never the document, its title or its password.
   Cloudflare keeps its own aggregate traffic counts for the account, as for any site it serves; per-request
-  Worker logs are off (`wrangler.jsonc`, held by `test/tinier.test.ts`).
+  Worker logs are off (`backends/cloudflare/site/wrangler.jsonc`, held by `test/tinier.test.ts`).
 - **The cards.** For each preview a person chose to send: the picture, the title, the first words and the app, in
   the shortener's D1 database for a month, readable at `/card/<id>.png` and in the tags of the shared link's page,
   `/c/<id>`; counted against the same hundred a day from one address, under the site Worker's own `BRAKE_KEY`.
@@ -206,6 +224,12 @@ whatever reaches any of them, Cloudflare and the account's operator could see.
   history of the database for a limited window (Cloudflare's Time Travel); a row deleted from the table can
   be restored from that history by the account's operator until the window passes. Details:
   `docs/crypto/short-links.md`.
+
+- **The journal.** For each journal a page built on the library makes: its id, the hash of its write token, its
+  entries' ciphertext with their IVs, seqs and kinds, and when it was last used, in a Durable Object's own SQLite
+  database until a year after that; the daily counts of journals made, under the shortener's keyed hash, in D1 for
+  two days. The address of each request is seen for its length and not written down. Never a key, so never a word, an
+  author or the app. Details: `docs/crypto/journal.md`.
 
 What none of them can see: a document's words, a password, who a link was sent to, or that a
 given person opened a given document, beyond the timing and address of requests that a person could try to
@@ -224,12 +248,12 @@ makes the rest checkable by a stranger, and a test holds each.
   `scripts/network-doc.ts` (`npm run docs:network`, run first by `npm run build`) writes the two pages, and
   `scripts/headers.ts` writes `connect-src` and `img-src` from the list (`test/csp.test.ts`: every host in its
   directive and nothing else). Builds are not run in tests, so `test/network.test.ts` reads the source (`src/`,
-  `tinier/`) instead of the built site: every host must be on the list (or localhost, or an XML namespace), `src/`
+  `backends/tinier/`) instead of the built site: every host must be on the list (or localhost, or an XML namespace), `src/`
   names hosts only through the list, and the committed page must be what the list says.
 - **No telemetry, asserted.** No analytics, no error reporting, no fonts from a CDN, no fetch the person did not
   cause: `test/network.test.ts` fails on any analytics, error-reporting, font-CDN, tag-manager or
-  session-recording host (a deny-list of 22) anywhere in `src/`, `tinier/`, `public/`, `index.html`,
-  `vite.config.ts` and `wrangler.jsonc`.
+  session-recording host (a deny-list of 22) anywhere in `src/`, `backends/tinier/`, `public/`, `index.html`,
+  `vite.config.ts` and `backends/cloudflare/site/wrangler.jsonc`.
 - **Reproducible, attested builds.** Two builds of one commit are the same bytes: `scripts/reproducible.ts`
   (`npm run build:verify`) builds it twice in fresh checkouts at different paths and depths (`scripts/builds.ts`),
   hashes every file and prints the first difference, and compares this checkout's `dist/` too when it is that
@@ -256,7 +280,7 @@ makes the rest checkable by a stranger, and a test holds each.
   hand. "Logs nothing" for tinier is held by `test/tinier.test.ts`.
 - **A copy of your own.** `docs/self-host.md` deploys the same code to anyone's Cloudflare account, the shortener
   included, and About names the commit a copy runs, so a self-hoster's copy is distinguishable. Or it runs the same
-  code on one machine, as one Node process over one SQLite file (`selfhost/`), where whoever runs the machine sees
+  code on one machine, as one Node process over one SQLite file (`backends/node/`), where whoever runs the machine sees
   what Cloudflare would: the file holds what D1 holds, and a swept row is overwritten in it (`secure_delete`).
 
 Later: an independent audit of the crypto and the shortener, published in full; a public test dashboard; a signed

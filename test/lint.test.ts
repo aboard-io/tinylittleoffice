@@ -15,6 +15,12 @@ import { layout } from '../src/apps/diagram/view.ts';
 import { fitLabel, shapeSvg } from '../src/apps/draw/view.ts';
 import { layoutSlide } from '../src/apps/deck/view.ts';
 import { slidesOf } from '../src/apps/deck/model.ts';
+import { host } from '../src/kit/core/host.ts';
+
+// The fixtures are linted as a page that keeps pictures lints them (kit/core/host.ts `images`): under node there is
+// none, and every picture would be a finding of its own kind, which the last test below asks for on its own.
+const images = { put: async () => ({ ref: 'asset:x' }), url: (ref: string) => `https://pictures.test/${ref}` };
+Object.assign(host, { images });
 
 const FIX = join(import.meta.dirname, 'fixtures/lint');
 const fixture = (name: string) => {
@@ -39,6 +45,8 @@ describe('each finding: a document that trips it, and one that does not', () => 
     ['body', 'body-over'],
     ['sheet-circ', 'formula-error'],
     ['doc-link', 'doc-link'],
+    ['image-no-alt', 'image-no-alt'],
+    ['icon', 'icon'],
   ])('%s', (name, kind) => {
     expect(kinds(name)).toContain(kind);
     expect(kinds(`${name}.ok`)).toStrictEqual([]);
@@ -50,7 +58,38 @@ describe('each finding: a document that trips it, and one that does not', () => 
   });
 });
 
+describe('a host-kept picture', () => {
+  test('with no words is a finding; on a page that keeps no pictures, the site above all, it is a finding too, never an error', () => {
+    const { app, text } = fixture('image-no-alt');
+    expect(lint(app, text).map((f) => [f.kind, f.at])).toStrictEqual([['image-no-alt', 'block 3']]);
+    expect(lint(app, text)[0].fix).toContain('alt=');
+    delete (host as { images?: unknown }).images;
+    try {
+      expect(lint(app, text).map((f) => f.kind)).toStrictEqual(['image-no-alt', 'image-not-kept']);
+      expect(lint(app, fixture('image-no-alt.ok').text).map((f) => f.kind)).toStrictEqual(['image-not-kept']);
+      // A body that is no reference a host keeps (an address of the web, the bytes) is named as such.
+      expect(lint('write', '```image {alt=cat}\nhttps://pictures.example/cat.png\n```\n').map((f) => f.kind)).toStrictEqual(['image-ref']);
+      expect(lint('write', '```image {alt=cat}\ndata:image/png;base64,AAAA\n```\n').map((f) => f.kind)).toStrictEqual(['image-ref']);
+    } finally {
+      Object.assign(host, { images });
+    }
+  });
+});
+
 describe('what each finding says', () => {
+  test('a :name: that names no icon and no emoji, as Atlas wrote a deck’s (2026-11-23): named, in a deck and in a text, the API waiting for the whole of Lucide', async () => {
+    const deck = await apiLint('deck', '## :no-such-icon: Hello\n\n- Raise a hand :raised_hand_with_fingers:\n\n---\n\n## :paw-print: Fine :tada:\n');
+    expect(deck.map((f) => [f.kind, f.at, f.words])).toStrictEqual([
+      ['icon', 'slide 1', ':no-such-icon: names no icon and no emoji: it shows as the words ":no-such-icon:"'],
+      ['icon', 'slide 1', ':raised_hand_with_fingers: names no icon and no emoji: it shows as the words ":raised_hand_with_fingers:"'],
+    ]);
+    expect(deck[0].fix).toBe('Name a Lucide icon (:zap:, :hand:, :users:) or write the emoji itself.');
+    const text = await apiLint('write', '# Notes :no-such-icon:\n\nAt 10:30: see https://example.com/:x_y: and `:in_code:` :rocket: :raising_hand:\n');
+    expect(text.map((f) => [f.kind, f.at])).toStrictEqual([['icon', 'block 1']]);
+    // A deck fenced in a text is read as a deck.
+    expect((await apiLint('write', 'Words\n\n```deck\n## :no_such_code: Hi\n```\n')).map((f) => [f.app, f.kind])).toStrictEqual([['deck', 'icon']]);
+  });
+
   test('a slide of companion links, as an agent wrote one on 2026-10-12: each link to a document is named, at its slide, the same from the API', async () => {
     const { app, text } = fixture('doc-link');
     const found = lint(app, text);

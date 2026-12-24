@@ -1,0 +1,999 @@
+/* The elements a host's own pages are made of (docs/library.md): the typed table (<to-table>, kit/ui/table.ts, its
+   classes to-dt-), the search box (<to-search>, kit/ui/search-box.ts, to-sb-), the page's header (<to-header>,
+   kit/ui/header.ts, to-ph-), the template picker (<to-template-picker>, kit/ui/template-picker.ts, which wears the
+   home page's templates dialog: kit.css), the kit's small pieces (<to-segmented>, <to-field>, the record picker
+   kit/ui/record-pick.ts, to-rp-) and a page's parts (<to-section>, to-sec-; <to-tabs>, to-tab; <to-avatar>, to-av).
+   Only the editors' stylesheet (editors.css) has this sheet: the site's pages draw none of them. The table is
+   document, in rem; its bar, the search box, the header, a section's head and the tabs are nav, in em, at the nav's
+   size (kit.css's list, said again here for these). */
+/* A cell's own line height, kept as a registered length so that `1lh` is worked out on the cell (the words' line) and
+   not on the smaller chip that reads it (below, a chip on a row that grew). */
+@property --to-dt-lh {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0;
+}
+@layer kit {
+  :is(.to-dt-bar, to-search, to-header, .to-tp-dialog, to-segmented, to-field, .to-sec-head, to-tabs) {
+    font-size: var(--to-nav-font);
+    --to-scale: var(--to-nav-font);
+    --to-touch: calc(2.75 * var(--to-nav-font));
+    --to-gutter: calc(var(--to-gutter-k) * var(--to-nav-font));
+  }
+
+  /* ---- the table: a bar over a box that scrolls, its headings stuck to the top, its first column to the start ---- */
+  to-table {
+    display: block;
+    min-width: 0;
+    --to-dt-row-h: 2.75rem;
+    /* How wide the first column is once the box has scrolled sideways (below): eleven rem, or two fifths of the box where
+       that is less, so in a narrow window or on a phone the columns to its right keep the room (Paul, 2026-10-22: "When
+       I narrow the window, the fixed left column should also narrow and truncate"). The cqw are the box's (to-dt). */
+    --to-dt-pin-w: min(11rem, 40cqw);
+  }
+  .to-dt-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+    padding-block-end: 0.5em;
+  }
+  .to-dt-filter {
+    flex: 1 1 12em;
+    display: flex;
+    align-items: center;
+    gap: 0.375em;
+    min-height: var(--to-touch);
+    padding: 0 0.625em;
+    color: var(--to-ink-3);
+    background: var(--to-input-bg);
+    border: 1px solid var(--to-input-border);
+    border-radius: var(--to-radius);
+  }
+  .to-dt-filter input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    color: var(--to-ink);
+    font: inherit;
+    background: transparent;
+    border: 0;
+  }
+  .to-dt-filter input:focus {
+    outline: none;
+  }
+  .to-dt-filter:focus-within {
+    outline: 0.125em solid var(--to-accent);
+    outline-offset: 0.125em;
+  }
+  .to-dt-add {
+    margin-inline-start: auto;
+  }
+  /* The box neither hands a scroll on to the page nor bounces past its own ends: on a phone a drag past the start
+     drew the grid pushed down and to the right of the box, blank before it (Paul, 2026-10-20: "Lock the grid a little,
+     this state shouldn't be possible"). */
+  .to-dt-box {
+    position: relative;
+    container: to-dt / inline-size;
+    overflow: auto;
+    overscroll-behavior: none;
+    max-height: var(--to-dt-h, min(36rem, 75vh));
+    background: var(--to-surface);
+    border: 1px solid var(--to-border);
+    border-radius: var(--to-radius-sm);
+  }
+  .to-dt-grid {
+    min-width: max(100%, var(--to-dt-least));
+  }
+  .to-dt-head,
+  .to-dt-row {
+    display: grid;
+    grid-template-columns: var(--to-dt-cols);
+    min-width: 100%;
+  }
+  .to-dt-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    color: var(--to-ink-3);
+    font-size: 0.8125rem;
+    background: var(--to-surface-2);
+    border-bottom: 1px solid var(--to-border);
+  }
+  .to-dt-body {
+    position: relative;
+    height: calc(var(--to-dt-n) * var(--to-dt-row-h));
+  }
+  .to-dt-row {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(var(--i) * var(--to-dt-row-h));
+    height: var(--to-dt-row-h);
+  }
+  .to-dt-row:hover > .to-dt-cell,
+  .to-dt-row[aria-selected='true'] > .to-dt-cell {
+    background: var(--to-surface-2);
+  }
+  .to-dt-row[aria-selected='true'] > .to-dt-cell {
+    background: color-mix(in oklab, var(--to-accent-soft) 60%, var(--to-surface));
+  }
+  /* A cell's words, boxes and links start at its top, in line with the first line of a row that grows, never halfway
+     down it (Paul, 2026-10-20: "Checkboxes should be top aligned in table cells. Top align should always be default");
+     a one-line row sees no difference, its one line centred by the padding. */
+  .to-dt-cell {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.25rem;
+    min-width: 0;
+    height: var(--to-dt-row-h);
+    padding: calc((var(--to-dt-row-h) - 1lh) / 2) 0.625rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    background: var(--to-surface);
+    --to-dt-lh: 1lh;
+  }
+  /* A chip (a status, a tag) sits on the row's first line, centred on it as the words beside it are, never halfway down
+     a row that grew to wrap another cell's words (Paul, 2026-10-24: "Status should be vertically aligned"); the kit's
+     chip centres itself in whatever holds it (kit.css), which in a stretched cell is the whole row. Its height is its
+     own line and a hairline of padding above and below (kit.css). */
+  .to-dt-cell > .to-chip {
+    align-self: flex-start;
+    margin-block-start: calc((var(--to-dt-lh) - 1lh) / 2 - 1px);
+  }
+  /* A line under each row, drawn by its cells, whose grounds would cover the row's own; and a line between each column
+     and the next, the heads' and the rows' alike, the last column's end the box's own (Paul, 2026-10-22: "Columns
+     should all have vertical borders, it's too complex to follow"). */
+  .to-dt-row > .to-dt-cell {
+    border-bottom: 1px solid var(--to-border);
+  }
+  .to-dt-cell {
+    border-inline-end: 1px solid var(--to-border);
+  }
+  .to-dt-cell:last-child,
+  .to-dt-cell:has(+ .to-dt-acts) {
+    border-inline-end: 0;
+  }
+  .to-dt-head > .to-dt-cell {
+    background: var(--to-surface-2);
+  }
+  .to-dt-cell:focus-visible {
+    outline: 0.125rem solid var(--to-accent);
+    outline-offset: -0.125rem;
+  }
+  .to-dt-num {
+    justify-content: flex-end;
+    font-variant-numeric: tabular-nums;
+  }
+  /* The boxes and the first column stay at the start as the rest scrolls under them, at every width: once the box is
+     off its start the first column is no wider than --to-dt-pin-w, two fifths of a narrow box, so on a phone the rest
+     has most of it (Paul, 2026-10-20: "the column that is scrollable is maybe 7% of the screen", when it was stuck at
+     its whole width; 2026-10-22: "the fixed left column should also narrow and truncate"). */
+  .to-dt-pin {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+  }
+  .to-dt-box-cell {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .to-dt-box-cell + .to-dt-pin {
+    inset-inline-start: 2.75rem;
+  }
+  /* Once the box has scrolled sideways (`scrolled`, kit/ui/table.ts) the first column gives way to the rest: it narrows
+     to --to-dt-pin-w, about twenty characters, its words cut at the last whole word that fits (they wrap, and only the
+     first line is drawn; a word longer than the line ends in an ellipsis), the whole in the cell's title and read
+     whole; at the start it is as wide as its words again (Paul, 2026-10-20: "In tables, the left column must truncate
+     as I move to the right. Something like 'Young Center for Immigrant Children's Rights' should become 'Young
+     Center'"; 2026-10-21: "The fixed left column stays too wide when I scroll. shrink it and truncate text to about 20
+     characters"). A column that wraps gives way like any other, its one line drawn while the box is off its start, the
+     row as tall as its other cells. */
+  .to-dt-gives {
+    width: 100%;
+  }
+  .to-dt-words {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .to-dt-gives {
+      transition: width 0.15s ease-out;
+    }
+  }
+  .to-dt-box[scrolled] .to-dt-gives {
+    width: min(100%, var(--to-dt-pin-w));
+  }
+  .to-dt-box[scrolled] .to-dt-gives :is(.to-dt-words, .to-dt-link > span:last-child, .to-dt-sort > span) {
+    /* A block, so the line's height holds: a wrapping cell's link is inline. */
+    display: block;
+    min-width: 0;
+    max-height: 1lh;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  .to-dt-check {
+    /* The cell's font, so the 1lh below is the cell's line and not the control's own (Paul, 2026-10-21: "the checkboxes
+       are aligned a few pixels too high"; a form control's line is its own font's, 15px or so, which put the box above
+       the words). */
+    font: inherit;
+    width: 1.125rem;
+    height: 1.125rem;
+    /* In line with the first line of words beside it. */
+    margin: calc((1lh - 1.125rem) / 2) 0 0;
+    accent-color: var(--to-accent);
+  }
+  .to-dt-t-boolean {
+    justify-content: center;
+  }
+  /* The whole heading sorts, not only its words (Paul, 2026-10-23: "Let me click on the full column head to sort"): the
+     button fills the cell, its words where the cell puts them (a number's at the end), and the cell's padding hears a
+     click too (table.ts). */
+  .to-dt-head > .to-dt-cell:has(> .to-dt-sort) {
+    cursor: pointer;
+  }
+  .to-dt-sort {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: inherit;
+    gap: 0.25rem;
+    min-width: 0;
+    max-width: 100%;
+    height: 100%;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .to-dt-sort > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .to-dt-head > .to-dt-cell:hover > .to-dt-sort {
+    color: var(--to-ink);
+  }
+  .to-dt-sort small {
+    font-size: 0.6875rem;
+  }
+  .to-dt-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    color: var(--to-accent);
+    font: inherit;
+    text-align: start;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .to-dt-link > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .to-dt-link:hover > span:last-child {
+    text-decoration: underline;
+  }
+  /* A person's initials in a disc of their own hue: the avatar's look (below), a table's size. */
+  .to-dt-initial {
+    --to-av-size: 1.5rem;
+  }
+  /* A cell being edited holds its field inside its lines, the field's halo drawn inside the field (Paul, 2026-10-22:
+     "The halo when I click on a stage and get the dropdown bumps into the borders of the cell"); a <to-field> the
+     page draws in a cell the same. */
+  .to-dt-editing {
+    padding: 0.1875rem;
+    overflow: visible;
+  }
+  .to-dt-cell :is(.to-dt-editor, to-field :is(input, select, textarea, button)):is(:focus, :focus-visible) {
+    outline: 0.125rem solid var(--to-accent);
+    outline-offset: -0.125rem;
+  }
+  /* By the cell, so it outweighs the kit's own fields' rule (kit.css: a text input, a select and a textarea are a touch
+     tall), which otherwise made the editor the row's whole height inside the cell's padding, its last lines under the
+     row below (Paul, 2026-10-23: "The border cuts off below the bottom of the cell"). */
+  .to-dt-cell > .to-dt-editor {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    /* The cell's height, not a field's touch height, which ran past the row's line. */
+    min-height: 0;
+    padding: 0 0.5rem;
+    color: var(--to-ink);
+    font: inherit;
+    background: var(--to-input-bg);
+    border: 1px solid var(--to-accent);
+    border-radius: var(--to-radius-sm);
+  }
+  .to-dt-editor[aria-invalid='true'] {
+    border-color: var(--to-danger);
+  }
+  .to-dt-empty {
+    margin: 0;
+    padding: 1.5rem 1rem;
+    color: var(--to-ink-3);
+    text-align: center;
+  }
+  /* Rows that grow: a column that wraps holds its words on as many lines as they take, and its row grows with them. */
+  .to-dt-grow .to-dt-row,
+  .to-dt-grow .to-dt-cell {
+    height: auto;
+    min-height: var(--to-dt-row-h);
+  }
+  .to-dt-wrap {
+    /* Its first line centred where a one-line cell's is, whatever its line-height, so the boxes and words beside it sit
+       on the same line. */
+    padding-block: calc((var(--to-dt-row-h) - 1lh) / 2);
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .to-dt-wrap .to-dt-link {
+    display: inline;
+  }
+  /* A row's actions: a button at its end, stuck there as the rest scrolls under it. */
+  .to-dt-acts {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+    justify-content: center;
+    padding: 0;
+    border-inline-start: 1px solid var(--to-border);
+  }
+  .to-dt-acts-btn {
+    width: 2.25rem;
+    min-width: 0;
+    height: 2.25rem;
+    min-height: 0;
+    padding: 0;
+    color: var(--to-ink-2);
+    background: none;
+    border-color: transparent;
+  }
+  .to-dt-acts-btn:hover,
+  .to-dt-acts-btn[aria-expanded='true'] {
+    background: var(--to-surface-2);
+    border-color: var(--to-border);
+  }
+  /* A record's picker (kit/ui/record-pick.ts): the records found, in a popover under the cell or the field (menu.ts place). */
+  .to-rp-pop {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0.25em;
+    width: max(var(--to-rp-w, 16em), 16em);
+    max-width: calc(100vw - 1em);
+    max-height: 60vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: var(--to-ink);
+    font-size: var(--to-nav-font);
+    background: var(--to-surface);
+    border: 1px solid var(--to-border);
+    border-radius: var(--to-radius);
+    box-shadow: var(--to-shadow-pop);
+    --to-touch: calc(2.75 * var(--to-nav-font));
+  }
+  /* What destroys (Delete): a menu's item and a button, in the danger color. */
+  .to-menu-item.to-danger {
+    color: var(--to-danger);
+  }
+
+  /* ---- the search box: a field with its results under it, or a button that opens them in a dialog ---- */
+  to-search {
+    display: block;
+    position: relative;
+    min-width: 0;
+  }
+  .to-sb-field,
+  .to-sb-open {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    width: 100%;
+    min-height: var(--to-touch);
+    padding: 0 0.75em;
+    color: var(--to-ink-3);
+    font: inherit;
+    text-align: start;
+    background: var(--to-input-bg);
+    border: 1px solid var(--to-input-border);
+    border-radius: var(--to-radius);
+  }
+  .to-sb-open {
+    cursor: pointer;
+  }
+  .to-sb-open > span {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .to-sb-open kbd {
+    padding: 0 0.375em;
+    font-size: 0.8125em;
+    border: 1px solid var(--to-border);
+    border-radius: var(--to-radius-sm);
+  }
+  .to-sb-field:focus-within {
+    outline: 0.125em solid var(--to-accent);
+    outline-offset: 0.125em;
+  }
+  .to-sb-field input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    color: var(--to-ink);
+    font: inherit;
+    font-size: calc(0.9375 * var(--to-scale));
+    background: transparent;
+    border: 0;
+  }
+  .to-sb-field input:focus {
+    outline: none;
+  }
+  /* The results under an inline field: a popover, placed beside the field (menu.ts place). */
+  .to-sb-pop {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0.25em;
+    width: max(var(--to-sb-w, 20em), 20em);
+    max-width: calc(100vw - 1em);
+    max-height: 70vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: var(--to-ink);
+    background: var(--to-surface);
+    border: 1px solid var(--to-border);
+    border-radius: var(--to-radius);
+    box-shadow: var(--to-shadow-pop);
+  }
+  .to-sb-dialog .to-dialog-inner {
+    width: min(40em, calc(100vw - 2em));
+  }
+  .to-sb-dialog .to-sb-list {
+    max-height: min(60vh, 30em);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-top: 0.5em;
+  }
+  .to-sb-list {
+    margin: 0;
+    padding: 0;
+  }
+  .to-sb-group {
+    padding-block-end: 0.25em;
+  }
+  .to-sb-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5em;
+    margin: 0;
+    padding: 0.5em 0.625em 0.25em;
+    color: var(--to-ink-3);
+    font-size: 0.8125em;
+    font-weight: 600;
+  }
+  .to-sb-head small {
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .to-sb-hit {
+    display: flex;
+    align-items: center;
+    gap: 0.625em;
+    min-height: var(--to-touch);
+    padding: 0.25em 0.625em;
+    color: var(--to-ink);
+    text-decoration: none;
+    border-radius: var(--to-radius-sm);
+    cursor: pointer;
+  }
+  .to-sb-hit[aria-selected='true'] {
+    background: var(--to-accent-soft);
+  }
+  .to-sb-hit:not([aria-selected='true']):hover {
+    background: var(--to-surface-2);
+  }
+  .to-sb-mark {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75em;
+    height: 1.75em;
+    color: var(--to-ink-2);
+  }
+  .to-sb-words {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .to-sb-words > span,
+  .to-sb-words > small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .to-sb-words > small {
+    color: var(--to-ink-3);
+  }
+  /* A hit listed but not chosen: quiet, no pointer, no highlight. */
+  .to-sb-off {
+    color: var(--to-ink-3);
+    cursor: default;
+  }
+  .to-sb-hit.to-sb-off:hover {
+    background: none;
+  }
+  .to-sb-off .to-sb-mark {
+    color: var(--to-ink-3);
+  }
+  .to-sb-create {
+    color: var(--to-accent);
+    border-top: 1px solid var(--to-border);
+    border-radius: 0;
+  }
+  .to-sb-said {
+    margin: 0;
+    padding: 0.75em 0.625em;
+    color: var(--to-ink-3);
+  }
+  .to-sb-said:empty {
+    display: none;
+  }
+  .to-sb-quiet {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* ---- the page's header: the way back and the title, then the search, then the page's actions ---- */
+  to-header {
+    display: block;
+    container: to-ph / inline-size;
+  }
+  .to-ph {
+    display: flex;
+    align-items: center;
+    gap: 0.5em 1em;
+    min-height: var(--to-header-h);
+    padding: 0.5em var(--to-gutter);
+    background: var(--to-surface);
+    border-bottom: 1px solid var(--to-border);
+  }
+  /* The title takes the room its words want and the search gives way first (it shrinks a hundred times faster), down to
+     its least; then the title wraps, or, a field, is drawn smaller. */
+  .to-ph-main {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    min-width: 0;
+  }
+  .to-ph-titles {
+    flex: 1;
+    min-width: 0;
+  }
+  .to-ph-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--to-ink-3);
+    font-size: 0.8125em;
+  }
+  .to-ph-crumbs li {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .to-ph-crumbs li + li::before {
+    content: '/';
+    padding: 0 0.375em;
+    color: var(--to-border-strong);
+  }
+  .to-ph-crumbs a,
+  .to-ph-crumbs button {
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .to-ph-crumbs a:hover,
+  .to-ph-crumbs button:hover {
+    color: var(--to-ink);
+    text-decoration: underline;
+  }
+  .to-ph-title {
+    margin: 0;
+    overflow: hidden;
+    font-size: calc(1.25 * var(--to-scale));
+    font-weight: 600;
+    line-height: var(--to-line-label);
+  }
+  .to-ph-words {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+  .to-ph-title input {
+    width: 100%;
+    max-width: 100%;
+    margin-inline-start: -0.25em;
+    padding: 0 0.25em;
+    color: var(--to-ink);
+    font: inherit;
+    font-size: calc(1em * var(--to-ph-k, 1));
+    text-overflow: ellipsis;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--to-radius-sm);
+  }
+  .to-ph-title input:hover,
+  .to-ph-title input:focus {
+    background: var(--to-input-bg);
+    border-color: var(--to-border);
+  }
+  .to-ph-search {
+    flex: 0 100 22em;
+    min-width: 12em;
+  }
+  .to-ph-actions {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.375em;
+  }
+  .to-ph-search:empty,
+  .to-ph-actions:empty {
+    display: none;
+  }
+  /* Narrow, the search takes a row of its own under the title and the actions. */
+  @container to-ph (width < 40em) {
+    .to-ph {
+      flex-wrap: wrap;
+    }
+    .to-ph-main {
+      flex: 1 1 0;
+    }
+    .to-ph-search {
+      order: 1;
+      flex: 1 1 100%;
+    }
+  }
+
+  /* ---- the kit's small pieces: a choice of a few, a destructive button, a question asked first, a field edited in place ---- */
+  to-segmented {
+    display: inline-block;
+    max-width: 100%;
+  }
+  /* Where the row is too narrow for every segment's words, each is cut short rather than spilling into the next. */
+  to-segmented .to-seg > .to-btn {
+    overflow: hidden;
+  }
+  to-segmented .to-seg > .to-btn > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  to-segmented .to-seg > .to-btn > svg {
+    flex: none;
+  }
+  .to-seg > .to-btn[aria-checked='true'] {
+    position: relative;
+    font-weight: 600;
+    background: var(--to-accent-soft);
+    border-color: var(--to-accent);
+  }
+  .to-seg > .to-btn:focus-visible {
+    position: relative;
+    z-index: 1;
+  }
+  .to-btn.to-danger {
+    color: var(--to-on-accent);
+    background: var(--to-danger);
+    border-color: var(--to-danger);
+  }
+  .to-btn.to-danger:hover {
+    background: color-mix(in oklab, var(--to-danger) 88%, var(--to-ink));
+  }
+  .to-confirm {
+    width: min(26.25em, calc(100vw - 2em));
+  }
+  .to-confirm-acts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5em;
+    margin: 1em 0 0;
+  }
+  to-field {
+    display: block;
+    min-width: 0;
+  }
+  .to-fd {
+    display: flex;
+    align-items: center;
+    gap: 0.25em;
+    min-width: 0;
+    min-height: var(--to-touch);
+  }
+  /* The words are the control: typed over by a click, Enter or Space; a quiet ground under them on hover and the
+     focus ring when the keyboard reaches them. */
+  .to-fd-words {
+    display: block;
+    min-width: 0;
+    margin: 0 -0.25em;
+    padding: 0 0.25em;
+    border-radius: var(--to-radius-sm);
+    cursor: text;
+  }
+  .to-fd-words:hover {
+    background: var(--to-surface-2);
+  }
+  .to-fd-words:focus-visible {
+    outline: 0.125rem solid var(--to-accent);
+    outline-offset: 0;
+  }
+  .to-fd-text,
+  .to-fd-link,
+  .to-fd-empty {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .to-fd-lines {
+    white-space: pre-line;
+  }
+  .to-fd-empty {
+    color: var(--to-ink-3);
+  }
+  .to-fd-edit {
+    flex: none;
+    color: var(--to-ink-3);
+    background: none;
+    border-color: transparent;
+    opacity: 0.6;
+  }
+  .to-fd:hover .to-fd-edit,
+  .to-fd-edit:focus-visible {
+    color: var(--to-ink-2);
+    opacity: 1;
+  }
+  .to-fd-input {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--to-touch);
+    padding: 0 0.5em;
+    color: var(--to-ink);
+    font: inherit;
+    background: var(--to-input-bg);
+    border: 1px solid var(--to-accent);
+    border-radius: var(--to-radius-sm);
+  }
+  textarea.to-fd-input {
+    padding-block: 0.375em;
+    resize: vertical;
+  }
+  /* A field's dropdown is exactly its text input's height in WebKit too, which ignores a select's min-height (kit.css, select). */
+  select.to-fd-input {
+    box-sizing: border-box;
+    height: var(--to-touch);
+  }
+  .to-fd-input[aria-invalid='true'] {
+    border-color: var(--to-danger);
+  }
+
+  /* ---- a page's parts: a section with its heading, count and actions; a row of tabs; a person drawn small ---- */
+  to-section {
+    display: block;
+    min-width: 0;
+  }
+  .to-sec-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5em 1em;
+    min-height: var(--to-touch);
+    margin-block-end: 0.75em;
+    border-bottom: 1px solid var(--to-border);
+  }
+  .to-sec-title {
+    flex: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+    min-width: 0;
+    margin: 0;
+    font-size: calc(1.0625 * var(--to-scale));
+    font-weight: 600;
+    line-height: var(--to-line-label);
+  }
+  .to-sec-words {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .to-sec-count {
+    color: var(--to-ink-3);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .to-sec-actions {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.375em;
+  }
+  .to-sec-actions:empty {
+    display: none;
+  }
+  /* The empty words take .to-empty's room (kit.css) and a quieter ink. */
+  .to-sec-empty {
+    margin: 0;
+    color: var(--to-ink-3);
+  }
+  to-tabs {
+    display: block;
+    min-width: 0;
+  }
+  .to-tabs-list {
+    display: flex;
+    gap: 0.25em;
+    margin: 0;
+    padding: 0;
+    overflow-x: auto;
+    list-style: none;
+    border-bottom: 1px solid var(--to-border);
+  }
+  .to-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375em;
+    min-height: var(--to-touch);
+    margin-block-end: -1px;
+    padding: 0 0.75em;
+    color: var(--to-ink-2);
+    font: inherit;
+    white-space: nowrap;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    border-bottom: 0.125em solid transparent;
+    cursor: pointer;
+  }
+  .to-tab:hover {
+    color: var(--to-ink);
+  }
+  .to-tab[aria-current] {
+    color: var(--to-ink);
+    font-weight: 600;
+    border-bottom-color: var(--to-accent);
+  }
+  .to-tab:focus-visible {
+    outline: 0.125em solid var(--to-accent);
+    outline-offset: -0.125em;
+  }
+  .to-tab-count {
+    color: var(--to-ink-3);
+    font-size: 0.8125em;
+    font-variant-numeric: tabular-nums;
+  }
+  /* A person's initials in a disc of a hue of their own (kit/ui/initials.ts), the same on a Board's card: 1.75rem
+     unless the page sets --to-av-size, or the element its size (s, m, l). */
+  to-avatar {
+    display: inline-block;
+    vertical-align: middle;
+    line-height: 0;
+  }
+  to-avatar[size='s'] {
+    --to-av-size: 1.5rem;
+  }
+  to-avatar[size='l'] {
+    --to-av-size: 2.5rem;
+  }
+  .to-av,
+  .to-dt-initial {
+    --to-av-bg: hsl(var(--to-av-hue, 210) 70% 90%);
+    --to-av-ink: hsl(var(--to-av-hue, 210) 55% 26%);
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--to-av-size, 1.75rem);
+    height: var(--to-av-size, 1.75rem);
+    color: var(--to-av-ink);
+    font-size: calc(0.4 * var(--to-av-size, 1.75rem));
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    background: var(--to-av-bg);
+    border-radius: 50%;
+  }
+  :root[data-theme='dark'] :is(.to-av, .to-dt-initial) {
+    --to-av-bg: hsl(var(--to-av-hue, 210) 35% 30%);
+    --to-av-ink: hsl(var(--to-av-hue, 210) 80% 90%);
+  }
+  a.to-av:hover,
+  a.to-av:focus-visible {
+    outline: 0.125rem solid var(--to-accent);
+    outline-offset: 0.0625rem;
+  }
+  /* A few in a row, each overlapping the one before it a little. */
+  .to-avatars {
+    display: inline-flex;
+    align-items: center;
+  }
+  .to-avatars .to-av {
+    box-shadow: 0 0 0 0.125rem var(--to-surface);
+  }
+  .to-avatars > to-avatar + to-avatar {
+    margin-inline-start: -0.375rem;
+  }
+
+  /* ---- the template picker: the home page's templates dialog, each app's templates under its name ---- */
+  .to-tp-dialog .to-listbox {
+    display: block;
+  }
+  .to-tp-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18.75em, 1fr));
+    gap: 0.25em;
+    padding-block-end: 0.5em;
+  }
+  .to-tp-group > h3 {
+    grid-column: 1 / -1;
+    margin: 0.5em 0.5em 0;
+    color: var(--to-ink-3);
+    font-size: 0.875em;
+    font-weight: 600;
+  }
+  .to-tp-group > .to-option {
+    min-width: 0;
+    align-items: start;
+    padding-inline: 0.5em;
+  }
+  /* A few apps offered first: each its icon, its name and its line. */
+  .to-tp-app {
+    align-items: center;
+  }
+  .to-tp-icon {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75em;
+    height: 2.75em;
+    color: var(--to-accent);
+    background: var(--to-accent-soft);
+    border-radius: var(--to-radius);
+  }
+  .to-tp-back {
+    margin-inline-end: auto;
+  }
+  .to-tp-back + h2 {
+    flex: 1;
+  }
+  .to-tp-dialog to-preview {
+    width: 6em;
+    height: 4.5em;
+  }
+}

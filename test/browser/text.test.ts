@@ -5,7 +5,7 @@
 // the visual viewport).
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
-import { applyAll, parse, write, type Doc } from '../../src/doc/index.ts';
+import { apply, applyAll, parse, write, type Doc, type Op } from '../../src/doc/index.ts';
 import { htmlToBlocks } from '../../src/kit/text/clipboard.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
 import { History } from '../../src/kit/text/history.ts';
@@ -200,6 +200,73 @@ test('a heading pulled up into an empty line stays a heading: one <h1> left, not
   expect(below.el.tx.children).toHaveLength(1);
   expect(below.el.tx.firstElementChild!.tagName).toBe('H1');
   expect(below.el.sel).toEqual(caret(0, 5));
+});
+
+/** The text a server holds that applies each op it is told to what its text reads back, from `tlo`. */
+const told = (tlo: string, ops: Op[]): string => ops.reduce((t, op) => write(apply(parse(t), op)), tlo);
+/** The ops of each change the editor tells, from now on. */
+function heard(h: Host): Op[][] {
+  const all: Op[][] = [];
+  h.el.addEventListener('text-ops', (e) => all.push((e as CustomEvent<TextOps>).detail.ops));
+  return all;
+}
+const tags = (h: Host) => [...h.el.tx.children].map((c) => c.tagName);
+
+test('a heading is one line: Backspace before a paragraph of lines gives it the first line, and lines pasted into it leave a paragraph after it', async () => {
+  // Backspace at the start of a paragraph of two lines after a heading: the heading takes the first line, the
+  // paragraph keeps the second, the caret where the two met; one op, which a server keeping the text holds alike.
+  const start = '## A\n\nB\nC {.right}\n\nD\n';
+  const h = await mount(start, 'doc', caret(1, 0));
+  const ops = heard(h);
+  await key(h, 'Backspace');
+  await tick();
+  expect(h.tlo).toBe('## AB\n\nC {.right}\n\nD\n');
+  expect(tags(h)).toEqual(['H2', 'P', 'P']);
+  expect(h.el.tx.querySelector('h2')!.textContent).toBe('AB');
+  expect(h.el.sel).toEqual(caret(0, 1));
+  expect(domSel().node && h.el.tx.querySelector('h2')!.contains(domSel().node!)).toBe(true);
+  expect(ops).toHaveLength(1);
+  expect(told(start, ops[0])).toBe(h.tlo);
+  expect(parse(h.tlo).blocks).toStrictEqual(h.doc.blocks);
+  // Undo puts the paragraph back whole; Delete at the heading's end then does the same as Backspace did.
+  h.step('undo');
+  await h.el.updateComplete;
+  expect(h.tlo).toBe(start);
+  h.el.sel = caret(0, 1);
+  await h.el.updateComplete;
+  await key(h, 'Delete');
+  expect(h.tlo).toBe('## AB\n\nC {.right}\n\nD\n');
+  expect(h.el.sel).toEqual(caret(0, 1));
+
+  // Two lines pasted into a heading as words: the heading keeps the first, the second and the heading's words after
+  // the caret are a paragraph after it, the caret at the end of the pasted words.
+  const p = await mount('## Head\n\nAfter\n', 'doc', caret(0, 2));
+  const pasted = heard(p);
+  await paste(p, { 'text/plain': 'x\ny' });
+  await tick();
+  expect(p.tlo).toBe('## Hex\n\nyad\n\nAfter\n');
+  expect(tags(p)).toEqual(['H2', 'P', 'P']);
+  expect(p.el.sel).toEqual(caret(1, 1));
+  expect(told('## Head\n\nAfter\n', pasted[0])).toBe(p.tlo);
+  expect(parse(p.tlo).blocks).toStrictEqual(p.doc.blocks);
+  // A heading of two lines from a page (<h2>a<br>b</h2>) is a heading and a paragraph, pasted or read.
+  expect(htmlToBlocks('<h2>a<br>b</h2>')).toEqual([
+    { k: 'h', level: 2, runs: [{ t: 'a' }] },
+    { k: 'p', runs: [{ t: 'b' }] },
+  ]);
+  const q = await mount('## Head\n\nAfter\n', 'doc', caret(0, 4));
+  await paste(q, { 'text/html': '<p>x<br>y</p>', 'text/plain': 'x\ny' });
+  await tick();
+  expect(q.tlo).toBe('## Headx\n\ny\n\nAfter\n');
+  expect(q.el.sel).toEqual(caret(1, 1));
+  // An item and a quote hold lines: pasted into one, the lines stay in it.
+  const li = await mount('- ab\n\n> cd\n', 'doc', caret(0, 1));
+  await paste(li, { 'text/plain': 'x\ny' });
+  li.el.sel = caret(1, 1);
+  await li.el.updateComplete;
+  await paste(li, { 'text/plain': 'x\ny' });
+  expect(li.tlo).toBe('- ax\n  yb\n\n> cx\n> yd\n');
+  expect(parse(li.tlo).blocks).toStrictEqual(li.doc.blocks);
 });
 
 test('marks over a selection: one op, the <b> drawn, the selection kept on the same words', async () => {
@@ -431,6 +498,95 @@ test('an IME composition: the browser writes into the block, compositionend read
   p2.dispatchEvent(new CompositionEvent('compositionend', { data: '', bubbles: true }));
   await h.el.updateComplete;
   expect(h.tlo).toBe('hello  world\n');
+});
+
+test('a space typed after a bold word is plain, as the text says it (2026-10-17): the editor holds what its writing reads back as', async () => {
+  // Bold, a word, a space, bold off, a plain word: the space is not bold, in the model as in "**a** b".
+  const h = await mount('');
+  h.el.exec('b');
+  await typeIn(h, 'a ');
+  h.el.exec('b');
+  await typeIn(h, 'b');
+  expect(h.tlo).toBe('**a** b\n');
+  expect(h.doc.blocks).toStrictEqual([{ k: 'p', runs: [{ t: 'a', b: true }, { t: ' b' }] }]);
+  expect(parse(h.tlo).blocks).toStrictEqual(h.doc.blocks);
+  // The same in italic, code and underline.
+  for (const m of ['i', 'c', 'u'] as const) {
+    const k = await mount('');
+    k.el.exec(m);
+    await typeIn(k, 'a ');
+    k.el.exec(m);
+    await typeIn(k, 'b');
+    expect(k.doc.blocks, m).toStrictEqual([{ k: 'p', runs: [{ t: 'a', [m]: true }, { t: ' b' }] }]);
+    expect(parse(k.tlo).blocks).toStrictEqual(k.doc.blocks);
+  }
+});
+
+test('a space typed at the end of a bold word: plain, the caret after it, the bold still in force; a bold word after it is one bold; Backspace returns into the bold', async () => {
+  const h = await mount('');
+  h.el.exec('b');
+  await typeIn(h, 'a ');
+  await tick();
+  expect(h.doc.blocks).toStrictEqual([{ k: 'p', runs: [{ t: 'a', b: true }, { t: ' ' }] }]);
+  expect(h.el.sel).toEqual(caret(0, 2));
+  expect(h.el.readSel()).toEqual(caret(0, 2));
+  expect(h.el.marks).toEqual({ b: true });
+  expect(h.el.tx.querySelector('b')!.textContent).toBe('a');
+  // A bold word after the space: one bold, the space in it.
+  await typeIn(h, 'b c');
+  expect(h.tlo).toBe('**a b c**\n');
+  expect(h.el.tx.querySelector('b')!.textContent).toBe('a b c');
+  expect(parse(h.tlo).blocks).toStrictEqual(h.doc.blocks);
+  // Backspace over a space typed after it: back in the bold, and what is typed next is bold.
+  await typeIn(h, ' ');
+  await key(h, 'Backspace');
+  expect(h.doc.blocks).toStrictEqual([{ k: 'p', runs: [{ t: 'a b c', b: true }] }]);
+  expect(h.el.marks).toEqual({ b: true });
+  await typeIn(h, 'd');
+  expect(h.tlo).toBe('**a b cd**\n');
+  // Words taken out after a bold space leave it plain, the bold in force: what is typed next is bold, the space too.
+  await key(h, 'Backspace');
+  await key(h, 'Backspace');
+  expect(h.doc.blocks).toStrictEqual([{ k: 'p', runs: [{ t: 'a b', b: true }, { t: ' ' }] }]);
+  expect(h.el.marks).toEqual({ b: true });
+  await typeIn(h, 'e');
+  expect(h.tlo).toBe('**a b e**\n');
+  // The caret moved away and back by the person: the marks there are the space's own.
+  await typeIn(h, ' ');
+  await tick();
+  const para = h.el.tx.querySelector('p')!;
+  document.getSelection()!.collapse(
+    [...para.querySelector('b')!.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && (n as Text).data)!,
+    1,
+  );
+  await until(() => h.el.sel?.anchor.offset === 1);
+  expect(h.el.marks).toEqual({ b: true });
+  const space = [...para.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && (n as Text).data).pop() as Text;
+  document.getSelection()!.collapse(space, 1);
+  await until(() => h.el.sel?.anchor.offset === 6);
+  expect(h.el.marks).toEqual({});
+});
+
+test('an IME composition after a bold word and a space: the composed word is bold, and so is the space before it', async () => {
+  const h = await mount('');
+  h.el.exec('b');
+  await typeIn(h, 'a ');
+  await tick();
+  const p = h.el.tx.querySelector('p')!;
+  const textNode = [...p.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && (n as Text).data).pop() as Text;
+  expect(textNode.data).toBe(' ');
+  document.getSelection()!.collapse(textNode, 1);
+  p.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+  // The browser writes the composed word where the caret is: after the plain space, plain.
+  textNode.data = ' 日本';
+  p.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertCompositionText', data: '日本', bubbles: true, cancelable: true }));
+  document.getSelection()!.collapse(textNode, 3);
+  p.dispatchEvent(new CompositionEvent('compositionend', { data: '日本', bubbles: true }));
+  await h.el.updateComplete;
+  expect(h.tlo).toBe('**a 日本**\n');
+  expect(h.el.sel).toEqual(caret(0, 4));
+  expect(h.el.tx.querySelector('b')!.textContent).toBe('a 日本');
+  expect(parse(h.tlo).blocks).toStrictEqual(h.doc.blocks);
 });
 
 test('undo and redo through the op log: a typing burst is one step, the caret comes back with it', async () => {
@@ -909,7 +1065,8 @@ test('Mod+E marks the words selected as code, drawn in Plex Mono the size of its
   await h.el.updateComplete;
   press(h.el.tx, { key: 'e', ctrlKey: true });
   await typeIn(h, ' ok');
-  expect(h.doc.blocks[0]).toMatchObject({ runs: [{ t: 'run npx tlo now' }, { t: ' ok', c: true }] });
+  // (The space typed first is at the code's edge: plain, as the text says it.)
+  expect(h.doc.blocks[0]).toMatchObject({ runs: [{ t: 'run npx tlo now ' }, { t: 'ok', c: true }] });
   expect(h.tlo).toBe('run npx tlo now `ok`\n');
 });
 
@@ -1082,4 +1239,18 @@ test("an empty box's caret sits before its placeholder <br>, never after it: Saf
   const sel = document.getSelection()!;
   expect(sel.anchorNode).toBe(p);
   expect(sel.anchorOffset).toBeLessThanOrEqual(Array.prototype.indexOf.call(p.childNodes, br));
+});
+
+test('Cut from a button after the words were given anew cuts what is selected in them, never a range they no longer hold', async () => {
+  const h = await mount('Rename me', 'line', { anchor: { block: 0, offset: 0 }, focus: { block: 0, offset: 8 } });
+  // The Diagram Maker closes a thing's words this way: the same element, hidden, its blocks emptied, its selection kept.
+  const empty = parse('');
+  h.doc = empty;
+  h.el.blocks = empty.blocks;
+  await h.el.updateComplete;
+  const ops = heard(h);
+  expect(() => h.el.copyOut(true)).not.toThrow();
+  await tick();
+  expect(ops).toStrictEqual([]);
+  expect(h.tlo).toBe(write(empty));
 });

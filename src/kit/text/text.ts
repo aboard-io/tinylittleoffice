@@ -1,7 +1,9 @@
 /**
  * <to-text>: the one rich-text editor (docs/kernel.md §4). It is given a
  * span of blocks and draws them; every `beforeinput` is prevented and
- * turned into operations (textops.ts), fired as `text-ops` for the host to
+ * turned into operations (textops.ts), kept as the format keeps what they
+ * make (`settle`: no mark on a space at its edge, the marks typed with such a
+ * space still in force after it) and fired as `text-ops` for the host to
  * apply; the host hands the new blocks back and only the blocks whose
  * identity changed are drawn again (Lit's repeat, keyed by the block
  * object). The selection lives in the model as a Pos pair and is written to
@@ -74,14 +76,31 @@
  * emoji are offered. While it is open the editor is a combobox's box: `aria-autocomplete="list"`, its
  * `aria-activedescendant` the highlighted row.
  *
+ * A host that gives `mentions` (the people sharing its document) has "@" do the same: typed at the start of a block,
+ * after a space or after an opening bracket or quote, it offers the people whose name or line under it has a word
+ * beginning with what follows, and the one picked is put in by name in place of the "@word". With none (the default),
+ * "@" is a letter like any other.
+ *
+ * A host may show words among the words that are not the document's (`showGhosts`, Ghost): the words someone took out,
+ * and brackets and initials saying who did what (kit/text/redline.ts draws them so). They are drawn at their offsets,
+ * not editable and passed over as a task's state is (data-said), and the caret is written back where it was in the
+ * words. A ghost the caret cannot stop on is reached by the keys: Alt+Enter names the edit the caret is in, or the
+ * nearest in its block, before the caret first (a lozenge `covers` its edit's words), in "text-ghost" ({ id, block,
+ * el }: GhostAt), for the host to open; in a block that shows none the key goes on. With none (the default) a block is
+ * drawn as its words and nothing else.
+ *
+ * Inside a read-only editor (kit/core/element.ts) the words are shown and not edited: not contenteditable, but still a
+ * stop in the focus order (aria-readonly), and its keys are not answered here but Escape, which lets the bubble go.
+ * Where its host takes comments (`data-comments`), words a reader selects bring up the bubble with Comment alone.
+ *
  * Nothing here calls execCommand, sets innerHTML, or reads it.
  */
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { applyAll, hasClass, isAtomic, listNumbers, normalRuns, runLength, type Block, type Op, type Run } from '../../doc/index.ts';
+import { applyAll, hasClass, isAtomic, linkable, linkTarget, listNumbers, normalRuns, runLength, type Block, type Op, type Run } from '../../doc/index.ts';
 import { copyData, pasteFrom, readClip, writeClip, pasted } from './clipboard.ts';
 import { contextOf, runKey } from '../core/commands.ts';
-import { TEXT_COMMANDS } from './text-commands.ts';
+import { CHANGE_KEYS, COMMENT, TEXT_COMMANDS } from './text-commands.ts';
 import type { ToContext } from '../ui/context.ts';
 import { lookup } from '../core/app.ts';
 import { t } from '../core/i18n.ts';
@@ -93,6 +112,7 @@ import {
   backspace,
   blockLength,
   caret,
+  carrySel,
   charAt,
   clampSel,
   collapsed,
@@ -113,12 +133,15 @@ import {
   shortcut,
   skipCard,
   smartQuote,
+  settle,
   splitAt,
   toggleMark,
+  typeRuns,
   runsDiff,
   wholeSel,
   type Command,
   type Fmt,
+  type Held,
   type Mark,
   type Pos,
   type Sel,
@@ -153,6 +176,8 @@ interface Trigger {
   start: number;
   end: number;
   query: string;
+  /** ":" for an icon or an emoji, "@" for one of the host's people (`mentions`). */
+  sigil: ':' | '@';
 }
 const keys = new WeakMap<Block, number>();
 let nextKey = 0;
@@ -229,8 +254,63 @@ const FORMATS: Record<string, Command> = {
 
 /** A run of items, drawn as one element: a list to a screen reader. Its items are blocks as the box's children are. */
 const LIST = 'tx-list';
-/** What is said and not written: a task's state, read before its words, which the caret, the copy and the IME pass over. */
+/** What is said and not written: a task's state, read before its words, which the caret, the copy and the IME pass over; and a host's ghosts. */
 const SAID = 'data-said';
+
+/**
+ * Words a host shows among a block's words that are not the block's (words someone took out, struck through where
+ * they were, and who did what: kit/text/redline.ts ghostsOf): drawn at an offset, never written, passed over by the
+ * caret, the copy and the IME as what is said is.
+ */
+export interface Ghost {
+  offset: number;
+  text: string;
+  cls?: string;
+  title?: string;
+  style?: string;
+  /** A name the host finds it by again (data-ghost). */
+  id?: string;
+  /** A whole block's worth: drawn as a line of its own before the block's words, or, `after`, after them all. */
+  block?: boolean;
+  after?: boolean;
+  /** Drawn as words taken out (`del`, the default) or as a mark of the host's own (`span`). */
+  tag?: 'del' | 'span';
+  /** Pieces drawn in place of `text`, each with its own class (and name): a line made of a mark and words. */
+  parts?: { text: string; cls?: string; id?: string; title?: string; style?: string; covers?: [number, number] }[];
+  /** Among ghosts at one offset, the order they are drawn in (as given, otherwise). */
+  order?: number;
+  /**
+   * The words a named ghost (or part) stands for, from and to in its block (an edit's lozenge: kit/text/redline.ts):
+   * Alt+Enter with the caret among them, or else nearest them, names it to the host ("text-ghost").
+   */
+  covers?: [number, number];
+}
+/** What a host hears when the keys reach a ghost it named (Alt+Enter): its name, its block, and its element as drawn, to open a panel beside. */
+export interface GhostAt {
+  id: string;
+  block: number;
+  el: HTMLElement | null;
+}
+
+/**
+ * Of a block's ghosts, the named one the caret at `offset` is in (the narrowest whose words hold it), or else the
+ * nearest: before the caret first, then after it. Null where none covers any words.
+ */
+function ghostNear(ghosts: readonly Ghost[], offset: number): { id: string; from: number; to: number } | null {
+  type Near = { id: string; from: number; to: number };
+  const named: Near[] = ghosts.flatMap((g) => [g, ...(g.parts ?? [])]).flatMap((g) => (g.id && g.covers ? [{ id: g.id, from: g.covers[0], to: g.covers[1] }] : []));
+  // The least by `far`, then the narrowest (an edit inside another before the one around it), then the first.
+  const best = (list: Near[], far: (x: Near) => number) => [...list].sort((a, b) => far(a) - far(b) || a.to - a.from - (b.to - b.from) || a.from - b.from)[0] ?? null;
+  const inside = named.filter((x) => x.from <= offset && offset <= x.to);
+  if (inside.length) return best(inside, () => 0);
+  const before = named.filter((x) => x.to <= offset);
+  return before.length ? best(before, (x) => offset - x.to) : best(named, (x) => x.from - offset);
+}
+/** One of the people "@" offers (ToText's `mentions`): the name put in the words, and a line under it (an email). */
+export interface Mention {
+  name: string;
+  detail?: string;
+}
 
 /**
  * A block's element read back as runs: text nodes with the marks of the
@@ -258,7 +338,7 @@ function domToRuns(el: HTMLElement): Run[] {
     if (e.tagName === 'S' || e.tagName === 'DEL') next.s = true;
     if (e.tagName === 'MARK') next.h = true;
     if (e.tagName === 'CODE') next.c = true;
-    if (e.tagName === 'A' && e.getAttribute('href')) next.href = e.getAttribute('href')!;
+    if (e.tagName === 'A' && e.getAttribute('href') && linkable(e.getAttribute('href')!)) next.href = linkTarget(e.getAttribute('href')!);
     for (const c of e.childNodes) walk(c, next);
   };
   for (const c of el.childNodes) walk(c, {});
@@ -316,6 +396,10 @@ export class ToText extends LitElement {
   private _sel: Sel | null = null;
   /** The marks the next letter typed will carry. */
   private fmt: Fmt = {};
+  /** Marks the format let go of on the spaces just before the caret (a space typed after a bold word): still in force there. */
+  private held: Held | null = null;
+  /** What was held where a composition began: the words it makes are typed as letters are. */
+  private composeHeld: Held | null = null;
   private composing = false;
   private composingEl: HTMLElement | null = null;
   /** Write the model selection to the DOM after the next draw; 'focus' takes the focus too. */
@@ -328,6 +412,23 @@ export class ToText extends LitElement {
   private fresh = -1;
   /** Select All in a doc: the selection is the whole document, cards included; an edit over it takes everything. */
   private whole = false;
+  /**
+   * The people "@" offers while typing, as a host gives them (the people sharing its document): a name to put
+   * in, and a line under it. None: "@" is a letter like any other.
+   */
+  mentions: Mention[] = [];
+  /** The ghosts a host shows in each block, by the block's index (Ghost); none by default. Given anew with showGhosts(). */
+  ghosts: ((block: number) => Ghost[]) | null = null;
+  /**
+   * New ghosts drawn: the blocks drawn again around them, and the caret (or the selection) written back where it was in
+   * the words, since the draw replaces the text it was in. A host calls this as often as its ghosts change, typing or not.
+   */
+  showGhosts(ghosts: ((block: number) => Ghost[]) | null) {
+    this.ghosts = ghosts;
+    if (this._sel && this.hasFocus()) this.pendingSel = 'focus';
+    this.requestUpdate();
+    return this.updateComplete;
+  }
   /** The ":word" being completed: its block, where its ":" is, where the caret is, the letters after the ":". */
   private completing: Trigger | null = null;
   /** The ":word" Escape closed the completion on: it stays closed while the caret stays in it. */
@@ -367,6 +468,10 @@ export class ToText extends LitElement {
   get model(): Block[] {
     return this.blocks.length ? this.blocks : [EMPTY];
   }
+  /** Inside a read-only editor: shown, not edited (the header). */
+  get locked(): boolean {
+    return !!this.closest('[readonly]');
+  }
   /** The editable box. */
   get tx(): HTMLElement {
     return this.querySelector<HTMLElement>(':scope > .tx')!;
@@ -390,15 +495,34 @@ export class ToText extends LitElement {
   /** Put the selection here (and the focus with it). */
   set sel(s: Sel | null) {
     this._sel = s ? clampSel(this.model, s) : null;
+    if (!this.heldAt(this._sel)) this.held = null;
     this.whole = false;
     if (!s) return;
     this.pendingSel = 'focus';
     // Drawn and nothing pending: written now; otherwise updated() writes it after the draw.
     if (this.hasUpdated && !this.isUpdatePending) this.flushSel();
   }
+  /**
+   * Ops someone else applied to the blocks (a shared document: DocElement's `applyRemote`): the selection carried over
+   * them and held within `blocks`, the blocks as they are after; written back once they are drawn, where the box has
+   * the focus, and never taking it.
+   */
+  carry(ops: Op[], blocks: Block[]) {
+    this.held = null;
+    if (!this._sel || this.whole) return;
+    this._sel = clampSel(blocks, carrySel(this._sel, ops));
+    this.pendingSel ??= 'keep';
+    // Drawn again after the host hands the blocks down (it asked first), so the selection is written over them.
+    this.requestUpdate();
+  }
   /** The marks at the caret (what a bar shows pressed). */
   get marks(): Fmt {
     return this.fmt;
+  }
+  /** The marks held at a caret (textops.ts Held): while the caret stays where they were let go of. */
+  private heldAt(s: Sel | null): Fmt | null {
+    const h = this.held;
+    return h && s && collapsed(s) && s.anchor.block === h.block && s.anchor.offset === h.to ? h.fmt : null;
   }
   /** The kind of block the caret is in. */
   get kind() {
@@ -433,9 +557,11 @@ export class ToText extends LitElement {
     return i < 0 ? this.model.length : i;
   }
 
-  /** A DOM point as a position: characters counted through the block's text nodes, chips and line breaks as one each. */
-  readPos(node: Node, offset: number): Pos | null {
-    const model = this.model;
+  /**
+   * A DOM point as a position: characters counted through the block's text nodes, chips and line breaks as one each,
+   * held within `model` (the blocks as drawn; at compositionend, with the composed block as the browser left it).
+   */
+  readPos(node: Node, offset: number, model: Block[] = this.model): Pos | null {
     const tx = this.tx;
     if (node === tx || (node as Element).classList?.contains(LIST)) {
       const n = model.length;
@@ -521,12 +647,12 @@ export class ToText extends LitElement {
     return anchor && focus ? { anchor, focus } : null;
   }
   /** The DOM selection as a model selection, when it sits in this editor. */
-  readSel(): Sel | null {
+  readSel(model: Block[] = this.model): Sel | null {
     const s = document.getSelection();
     if (!s?.anchorNode || !s.focusNode || !this.tx) return null;
     if (!this.tx.contains(s.anchorNode) || !this.tx.contains(s.focusNode)) return null;
-    const anchor = this.readPos(s.anchorNode, s.anchorOffset);
-    const focus = this.readPos(s.focusNode, s.focusOffset);
+    const anchor = this.readPos(s.anchorNode, s.anchorOffset, model);
+    const focus = this.readPos(s.focusNode, s.focusOffset, model);
     return anchor && focus ? { anchor, focus } : null;
   }
   private onSelectionChange = () => {
@@ -549,6 +675,7 @@ export class ToText extends LitElement {
     if (sameSel(s, this._sel)) return this.syncBubble();
     this.whole = false;
     this._sel = s;
+    this.held = null;
     this.fmt = marksOf(this.model, s);
     this.showLink();
     this.syncBubble();
@@ -605,6 +732,12 @@ export class ToText extends LitElement {
     if (!ops.length) return;
     const before = this._sel;
     if (first && !this.blocks.length) ops = [{ op: 'splice', at: 0, n: 0, blocks: [EMPTY] }, ...ops];
+    // What the ops make, as the format keeps it: the model is what its text reads back as (docs/kernel.md §2).
+    const kept = settle(this.blocks, ops, sel);
+    if (!kept.ops.length) return;
+    ops = kept.ops;
+    sel = kept.sel;
+    this.held = kept.held;
     this._sel = sel;
     this.whole = false;
     if (how) this.pendingSel = how;
@@ -717,7 +850,8 @@ export class ToText extends LitElement {
       const b = model[a.block];
       words = smartQuote(data, isWords(b) ? charAt(b.runs, a.offset - 1) : '');
     }
-    this.put(sel, [{ t: words, ...(marks ? this.fmt : {}) }]);
+    const e = typeRuns(model, sel, [{ t: words, ...(marks ? this.fmt : {}) }], marks ? this.held : null);
+    this.emit(e.ops, e.sel, 'type');
   }
   private put(sel: Sel, runs: Run[]) {
     const e = insertRuns(this.model, sel, runs);
@@ -729,7 +863,8 @@ export class ToText extends LitElement {
     this.emit(e.ops, e.sel);
   }
   private paste(data: { text: string; html: string }, sel: Sel) {
-    let got = pasteFrom(data, this.shape);
+    // (Words as they were marked: what they make where they go is settled whole, emit.)
+    let got = pasteFrom(data, this.shape, false);
     if (!got) return;
     if (this.marksOnly && 'runs' in got) got = { runs: got.runs.filter((r) => r.fn === undefined).map(({ href: _href, ...r }) => r) };
     const e = 'runs' in got ? insertRuns(this.model, sel, got.runs) : insertBlocks(this.model, sel, got.blocks);
@@ -738,6 +873,8 @@ export class ToText extends LitElement {
 
   private onKeyDown = (e: KeyboardEvent) => {
     if (this.ownEvent(e) || e.isComposing || this.composing) return;
+    // Read-only: no key is the words', but Escape, which lets the bubble (a reader's Comment) go, and a host's changes'.
+    if (this.locked) return void (e.key === 'Escape' ? this.escape(e) : runKey(e, CHANGE_KEYS, this));
     const chip = (e.target as HTMLElement).closest?.('.fn');
     if (chip && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
@@ -762,8 +899,9 @@ export class ToText extends LitElement {
         return void this.dispatchEvent(new CustomEvent<{ dir: 'back' | 'forward' }>('text-exit', { detail: { dir }, bubbles: true }));
       }
     }
-    // The words' commands (kit/text/text-commands.ts): the marks, Link, Tab and Shift+Tab on an item, Alt+Up/Down, Mod+Enter, Mod+A.
-    runKey(e, TEXT_COMMANDS, this);
+    // The words' commands (kit/text/text-commands.ts): the marks, Link, Tab and Shift+Tab on an item, Alt+Up/Down, Mod+Enter, Mod+A;
+    // and, where a host shows who did what, Alt+Enter.
+    if (!runKey(e, TEXT_COMMANDS, this)) runKey(e, CHANGE_KEYS, this);
   };
 
   /* ---------- what the words' commands do (kit/text/text-commands.ts) ---------- */
@@ -781,6 +919,19 @@ export class ToText extends LitElement {
     const r = model[ordered(sel)[0].block].k === 'li' ? shiftItems(model, sel, by) : null;
     if (r) this.emit(r.ops, r.sel, undefined, 'focus');
     return !!r;
+  }
+  /**
+   * Alt+Enter where a host shows who did what (`showGhosts`): the edit the caret is in, or else the nearest in its
+   * block, before the caret first (ghostNear, by the words each lozenge `covers`), named to the host in "text-ghost"
+   * (GhostAt) for it to open; false where the block shows none, and the key goes on.
+   */
+  openChange(): boolean {
+    const at = this._sel?.focus;
+    const found = at && this.ghosts ? ghostNear(this.ghosts(at.block), at.offset) : null;
+    if (!at || !found) return false;
+    const el = [...(this.blockEls()[at.block]?.querySelectorAll<HTMLElement>('[data-ghost]') ?? [])].find((x) => x.dataset.ghost === found.id) ?? null;
+    this.dispatchEvent(new CustomEvent<GhostAt>('text-ghost', { detail: { id: found.id, block: at.block, el }, bubbles: true }));
+    return true;
   }
   /** Mod+Enter on a task item ticks it (Docs' checklist key); anywhere else it is the host's (false). */
   tick(e?: Event): boolean {
@@ -804,7 +955,9 @@ export class ToText extends LitElement {
   }
   /** Copy or Cut from a button (a phone's row): the words selected onto the clipboard as the keys put them, our TLO and our HTML. */
   copyOut(cut: boolean) {
-    const sel = this.whole ? wholeSel(this.model) : this._sel;
+    // The selection as the words now are: a host that gives the element new blocks (the Diagram Maker closing a thing's
+    // words) leaves the old one behind, and a cut of a range they no longer hold is an op the kernel refuses.
+    const sel = this.whole ? wholeSel(this.model) : this._sel && clampSel(this.model, this._sel);
     if (!sel || collapsed(sel)) return;
     void writeClip(copyData(this.model, sel));
     if (cut) {
@@ -832,6 +985,7 @@ export class ToText extends LitElement {
     const m = this.model;
     this._sel = clampSel(m, wholeSel(m));
     this.whole = true;
+    this.held = null;
     this.fmt = marksOf(m, this._sel);
     this.pendingSel = 'focus';
     if (this.hasUpdated && !this.isUpdatePending) this.flushSel();
@@ -910,6 +1064,7 @@ export class ToText extends LitElement {
   };
   private onCompositionStart = () => {
     this.composing = true;
+    this.composeHeld = this.heldAt(this._sel) ? this.held : null;
     this.composingEl = this.blockElOf(document.getSelection()?.anchorNode ?? null);
     this.closePops();
   };
@@ -923,8 +1078,17 @@ export class ToText extends LitElement {
     const b = this.model[i];
     if (i < 0 || !b || !isWords(b)) return;
     const runs = domToRuns(el);
-    const op = runsDiff(i, b.runs, runs);
-    const sel = this.readSel() ?? caret(i, runLength(runs));
+    let op = runsDiff(i, b.runs, runs);
+    // (The caret is read against the block as composed: words composed at its end are past what the model had.)
+    const sel = this.readSel(this.model.map((x, k) => (k === i ? { ...b, runs } : x))) ?? caret(i, runLength(runs));
+    const held = this.composeHeld;
+    this.composeHeld = null;
+    // Words composed just after spaces whose marks the format let go of (a bold word and a space) are typed as letters
+    // are: with the marks in force, and the spaces take them back (typeRuns).
+    if (op?.op === 'text' && held?.block === i && op.from === held.to && op.to === held.to) {
+      const marked = op.runs.map((r): Run => (isAtomic(r) ? r : { ...r, ...this.fmt }));
+      op = typeRuns(this.model, caret(i, held.to), marked, held).ops[0] ?? op;
+    }
     this.fresh = i;
     this.armed = !!op;
     if (op) this.emit([op], sel, 'type');
@@ -1058,8 +1222,11 @@ export class ToText extends LitElement {
     const dom = !this.writing && !this.pendingSel ? document.getSelection() : null;
     const inCard = (n: Node | null | undefined) => !!(n && (n instanceof Element ? n : n.parentElement)?.closest('.tx-card'));
     if (this.noBubble || this.composing || !sel || collapsed(sel) || !focused || this.linkPop?.shown || inCard(dom?.anchorNode) || inCard(dom?.focusNode)) return bub.hide();
-    const items = contextOf(TEXT_COMMANDS, this);
+    // Read-only, the bubble is a reader's: Comment alone, where the host takes comments, and else none.
+    const items = contextOf(this.locked ? [COMMENT] : TEXT_COMMANDS, this);
+    if (!items.length) return bub.hide();
     bub.items = items;
+    bub.reads = this.locked;
     bub.show(() => (this._sel && !collapsed(this._sel) && this.isConnected ? this.selRect(this._sel) : null));
   }
   /** Where a selection is on the screen, for a bubble. */
@@ -1109,7 +1276,10 @@ export class ToText extends LitElement {
   private get iconsHere(): boolean {
     return !this.marksOnly && !this.noBubble;
   }
-  /** The ":word" just before a caret: a ":" at the start of the block or after a space, then letters, digits or hyphens. */
+  /**
+   * The ":word" just before a caret: a ":" at the start of the block or after a space, then letters, digits or hyphens;
+   * or, where the host offers people (`mentions`), an "@" there or after an opening bracket or quote, then a name's letters.
+   */
   private trigger(sel: Sel | null): Trigger | null {
     if (!sel || !collapsed(sel)) return null;
     const { block, offset } = sel.focus;
@@ -1119,8 +1289,10 @@ export class ToText extends LitElement {
       .map((r) => (isAtomic(r) ? '\uFFFC' : r.t))
       .join('')
       .slice(0, offset);
-    const m = /(?:^|\s):([A-Za-z0-9][A-Za-z0-9-]*)$/.exec(before);
-    return m ? { block, start: offset - m[1].length - 1, end: offset, query: m[1].toLowerCase() } : null;
+    const m = /(?:^|\s):([A-Za-z0-9][A-Za-z0-9_-]*)$/.exec(before);
+    if (m) return { block, start: offset - m[1].length - 1, end: offset, query: m[1].toLowerCase(), sigil: ':' };
+    const at = this.mentions.length ? /(?:^|[\s(“"'])@([\p{L}\p{N}.'’-]*)$/u.exec(before) : null;
+    return at ? { block, start: offset - at[1].length - 1, end: offset, query: at[1].toLowerCase(), sigil: '@' } : null;
   }
   private completeOpen(): boolean {
     return !!this.completing && !!this.completePop?.shown;
@@ -1143,7 +1315,19 @@ export class ToText extends LitElement {
     const pop = this.completePop;
     const tr = this.completing;
     if (!pop || !tr) return;
-    const items = completions(tr.query, this.iconsHere);
+    const items: Completion[] =
+      tr.sigil === '@'
+        ? this.mentions
+            .filter(
+              (p) =>
+                !tr.query ||
+                `${p.name} ${p.detail ?? ''}`
+                  .toLowerCase()
+                  .split(/[\s@.]+/)
+                  .some((w) => w.startsWith(tr.query)),
+            )
+            .map((p) => ({ kind: 'mention' as const, value: p.name, name: p.name, ...(p.detail ? { detail: p.detail } : {}) }))
+        : completions(tr.query, this.iconsHere);
     if (!items.length) return this.ariaComplete(false);
     void pop.show(this.selRect({ anchor: { block: tr.block, offset: tr.start }, focus: { block: tr.block, offset: tr.end } }), items).then(() => this.ariaComplete(this.completeOpen()));
   }
@@ -1187,7 +1371,7 @@ export class ToText extends LitElement {
     e.preventDefault();
     e.stopPropagation();
   };
-  /** What a pick puts in: an icon run, or the emoji as words with the marks in force. */
+  /** What a pick puts in: an icon run, or words with the marks in force (an emoji, a person's name). */
   private completed(c: Completion): Run {
     return c.kind === 'icon' ? { t: '', ic: c.value } : { t: c.value, ...this.fmt };
   }
@@ -1221,7 +1405,7 @@ export class ToText extends LitElement {
     this.flushSel();
     // New blocks under the same selection: the marks there may have changed (Bold over a range); the host's bar is told.
     if (changed.has('blocks') && this._sel && this.hasUpdated && changed.get('blocks') !== undefined) {
-      this.fmt = marksOf(this.model, this._sel);
+      this.fmt = this.heldAt(this._sel) ?? marksOf(this.model, this._sel);
       this.dispatchEvent(new CustomEvent<Sel | null>('text-select', { detail: this._sel, bubbles: true }));
     }
     this.syncBubble();
@@ -1235,35 +1419,88 @@ export class ToText extends LitElement {
     });
     return out;
   }
-  private renderRuns(runs: Run[], notes: () => number): unknown[] {
+  private renderRuns(runs: Run[], notes: () => number, ghosts: Ghost[] = []): unknown[] {
+    if (ghosts.length) return this.withGhosts(runs, notes, ghosts);
     if (!runs.length) return [html`<br />`];
-    const out: unknown[] = runs.map((r) => {
-      if (r.ic) {
-        // The icon itself; a name outside the starter set brings the rest of Lucide (drawn again when it joins); a name nothing has stays its name, small.
-        const node = iconNamed(r.ic);
-        if (!node && !iconsComplete()) void loadIcons();
-        return html`<span class="ic ${node ? '' : 'ic-name'}" data-icon=${r.ic} data-atomic contenteditable="false" role="img" aria-label=${r.ic}>${node ? icon(node, 16) : r.ic}</span>`;
-      }
-      if (r.fn !== undefined) {
-        const n = notes();
-        return html`<sup class="fn" data-fn=${r.fn} data-atomic contenteditable="false" tabindex="0" role="button" aria-label=${t('common-footnote-n', { n })}>${n}</sup>`;
-      }
-      let node: unknown = this.words(r.t);
-      if (r.c) node = html`<code>${node}</code>`;
-      if (r.h) node = html`<mark>${node}</mark>`;
-      if (r.s) node = html`<s>${node}</s>`;
-      if (r.u) node = html`<u>${node}</u>`;
-      if (r.i) node = html`<i>${node}</i>`;
-      if (r.b) node = html`<b>${node}</b>`;
-      if (r.href) node = html`<a href=${r.href} rel="noopener">${node}</a>`;
-      return node;
-    });
+    const out: unknown[] = runs.map((r) => this.renderRun(r, notes));
     const last = runs[runs.length - 1];
     if (!isAtomic(last) && last.t.endsWith('\n')) out.push(html`<br />`);
     return out;
   }
+  /** One run as drawn: an icon, a footnote's mark, or words with their marks. */
+  private renderRun(r: Run, notes: () => number): unknown {
+    if (r.ic) {
+      // The icon itself; a name outside the starter set brings the rest of Lucide (drawn again when it joins); a name nothing has stays its name, small.
+      const node = iconNamed(r.ic);
+      if (!node && !iconsComplete()) void loadIcons();
+      return html`<span class="ic ${node ? '' : 'ic-name'}" data-icon=${r.ic} data-atomic contenteditable="false" role="img" aria-label=${r.ic}>${node ? icon(node, 16) : r.ic}</span>`;
+    }
+    if (r.fn !== undefined) {
+      const n = notes();
+      return html`<sup class="fn" data-fn=${r.fn} data-atomic contenteditable="false" tabindex="0" role="button" aria-label=${t('common-footnote-n', { n })}>${n}</sup>`;
+    }
+    let node: unknown = this.words(r.t);
+    if (r.c) node = html`<code>${node}</code>`;
+    if (r.h) node = html`<mark>${node}</mark>`;
+    if (r.s) node = html`<s>${node}</s>`;
+    if (r.u) node = html`<u>${node}</u>`;
+    if (r.i) node = html`<i>${node}</i>`;
+    if (r.b) node = html`<b>${node}</b>`;
+    if (r.href) node = html`<a href=${r.href} rel="noopener">${node}</a>`;
+    return node;
+  }
+  /** A ghost as drawn: the host's words, not editable, passed over (SAID). */
+  private ghost(g: Ghost): TemplateResult {
+    const inner = g.parts ? g.parts.map((p) => html`<span class=${p.cls ?? nothing} data-ghost=${p.id ?? nothing} title=${p.title ?? nothing} style=${p.style ?? nothing}>${p.text}</span>`) : g.text;
+    if (g.block)
+      return html`<span class="tx-ghost tx-ghost-block ${g.cls ?? ''}" data-said contenteditable="false" data-ghost=${g.id ?? nothing} title=${g.title ?? nothing} style=${g.style ?? nothing}>${inner}</span>`;
+    return g.tag === 'span'
+      ? html`<span class="tx-ghost ${g.cls ?? ''}" data-said contenteditable="false" data-ghost=${g.id ?? nothing} title=${g.title ?? nothing} style=${g.style ?? nothing}>${inner}</span>`
+      : html`<del class="tx-ghost ${g.cls ?? ''}" data-said contenteditable="false" data-ghost=${g.id ?? nothing} title=${g.title ?? nothing} style=${g.style ?? nothing}>${inner}</del>`;
+  }
+  /** Runs with a host's ghosts among them, each at its offset (a run split where one falls inside it). */
+  private withGhosts(runs: Run[], notes: () => number, ghosts: Ghost[]): unknown[] {
+    const sorted = ghosts
+      .filter((g) => !(g.block && g.after))
+      .map((g, i) => [g, i] as const)
+      .sort(([a, i], [b, j]) => a.offset - b.offset || Number(!!b.block) - Number(!!a.block) || (a.order ?? i) - (b.order ?? j))
+      .map(([g]) => g);
+    const out: unknown[] = [];
+    let g = 0;
+    let at = 0;
+    const flush = (upTo: number) => {
+      while (g < sorted.length && sorted[g].offset <= upTo) out.push(this.ghost(sorted[g++]));
+    };
+    for (const r of runs) {
+      if (isAtomic(r)) {
+        flush(at);
+        out.push(this.renderRun(r, notes));
+        at += 1;
+        continue;
+      }
+      let rest = r.t;
+      let from = at;
+      while (g < sorted.length && sorted[g].offset < from + rest.length) {
+        const cut = Math.max(0, sorted[g].offset - from);
+        if (cut) out.push(this.renderRun({ ...r, t: rest.slice(0, cut) }, notes));
+        rest = rest.slice(cut);
+        from += cut;
+        flush(from);
+      }
+      if (rest) out.push(this.renderRun({ ...r, t: rest }, notes));
+      at = from + rest.length;
+    }
+    flush(Infinity);
+    const last = runs.at(-1);
+    if (!last || (!isAtomic(last) && last.t.endsWith('\n'))) out.push(html`<br />`);
+    for (const g of ghosts) if (g.block && g.after) out.push(this.ghost(g));
+    return out;
+  }
   private renderCard(b: Block, at: number): TemplateResult {
     const own = this.card?.(b, at);
+    // A host's ghosts on a card are drawn at its head: a card holds no words for them to sit among.
+    const ghosts = this.ghosts?.(at) ?? [];
+    if (own && ghosts.length) return html`<div class="tx-card tx-card-own" data-k=${b.k} contenteditable="false" tabindex="0">${ghosts.map((g) => this.ghost(g))}${own}</div>`;
     if (own) return html`<div class="tx-card tx-card-own" data-k=${b.k} contenteditable="false" tabindex="0">${own}</div>`;
     switch (b.k) {
       case 'hr':
@@ -1286,7 +1523,7 @@ export class ToText extends LitElement {
   private renderBlock(b: Block, at: number, n: number | undefined, notes: () => number, place?: { pos: number; size: number }): TemplateResult {
     if (!isWords(b)) return this.renderCard(b, at);
     const cls = (b.a?.cls ?? []).filter((c) => c === 'center' || c === 'right' || c === 'justify' || c === 'title').join(' ');
-    const inner = this.renderRuns(b.runs, notes);
+    const inner = this.renderRuns(b.runs, notes, this.ghosts?.(at) ?? []);
     switch (b.k) {
       case 'h':
         if (b.level === 1) return hasClass(b, 'title') ? html`<h1 class="title ${cls}">${inner}</h1>` : html`<h1 class=${cls}>${inner}</h1>`;
@@ -1316,6 +1553,7 @@ export class ToText extends LitElement {
     let notes = this.noteStart;
     const next = () => ++notes;
     const blank = model.length === 1 && isWords(model[0]) && !model[0].runs.length;
+    const locked = this.locked;
     // A line is one block whose host says what is round it (a task's row has its own box): no list there.
     const places = this.shape === 'line' ? [] : listPlaces(model);
     // Each block drawn in order (the numbers and the notes count as they go), then placed: a run of items is one list.
@@ -1333,7 +1571,9 @@ export class ToText extends LitElement {
     // Nothing but the blocks inside the box: it keeps white space as typed, so a newline of this template would be a line.
     return html`<div
         class="tx ${blank ? 'blank' : ''}"
-        contenteditable="true"
+        contenteditable=${locked ? 'false' : 'true'}
+        tabindex=${locked ? '0' : nothing}
+        aria-readonly=${locked ? 'true' : nothing}
         role="textbox"
         aria-multiline=${this.shape === 'line' ? 'false' : 'true'}
         aria-label=${this.label || nothing}
