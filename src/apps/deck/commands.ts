@@ -1,11 +1,7 @@
 /**
- * The Presentation Builder's commands (kit/core/commands.ts), its editor the context: the bar (Insert ▾ with the kinds of
- * slide, Present or the sheets to print, the marks, Link and Footnote and the lists' Indent and Bring out, which are
- * the words' own with the box in hand as their context, Icon, the menus Layout, Look, Transition and Format, the
- * closing QR code, Move slide up and down, Delete slide), the keys of the slide being edited (docs/editing.md §8:
- * Mod+Shift+Enter a new slide, Mod+Alt+Enter present, Mod+Enter in the headline on to the words, Mod+D the slide
- * again, Alt+Up/Down in the headline the slide past its neighbour, PageUp and PageDown on the rail) and the keys of
- * the show (Space, Enter and the right arrow on, the left arrow back, End the whole slide, N the notes, Escape out).
+ * The Presentation Builder's commands (kit/core/commands.ts): the bar, the keys of the slide being edited and the
+ * keys of the show. docs/editing.md, section 8, describes the keys. The marks, links and lists belong to the
+ * <to-text> with the focus.
  */
 import { ChevronDown, ChevronUp, LayoutTemplate, Palette, Play, Printer, Scroll, Shuffle } from 'lucide';
 import { apps } from '../../kit/core/apps.ts';
@@ -29,7 +25,7 @@ const LAYOUT_NAMES: Record<Layout, [string, string]> = {
   '2': ['deck-two-column-page', 'deck-two-column-slide'],
   i: ['deck-big-icon-page', 'deck-big-icon-slide'],
 };
-/** A printed format that grows by sheets: Insert ▾ offers four more pages rather than a kind of slide. */
+/** A printed format that grows by whole sheets offers four more pages instead of a new slide. */
 const bySheet = (d: D) => {
   const g = geometryOf(d.settings.format);
   return !!g?.grow && (g.by ?? 4) > 1;
@@ -59,7 +55,7 @@ const INSERTS: Command<D>[] = [
   cmd('insert.table', 'common-table', { icon: UI.table, heading: onSlide, where: ['menu:insert'], does: (d) => d.insertTable() }),
   cmd('insert.doc', 'common-tiny-little-office-doc-ellipsis', { icon: UI.insert, heading: onSlide, where: ['menu:insert'], does: (d) => d.insertDocument() }),
   cmd('insert.qr', 'common-qr-code-of-this-document', { icon: UI.qr, heading: onSlide, where: ['menu:insert'], does: (d) => d.insertQr() }),
-  // A picture only where the host keeps one (kit/core/host.ts `images`): the site keeps no bytes, so its Insert ▾ never lists it.
+  // Only where a host keeps images. The site keeps none.
   cmd('insert.image', 'common-picture-ellipsis', { icon: UI.image, heading: onSlide, where: ['menu:insert'], when: () => imagesKept(), does: (d) => void d.insertImage() }),
   ...apps()
     .filter((a) => a.id !== 'deck')
@@ -224,7 +220,7 @@ const DECK: Command<D>[] = [
   cmd('show.stop', 'common-stop-presenting', { at: 'show', icon: UI.close, keys: 'Escape', where: ['keys-only'], when: showing, does: (d) => d.show(-1) }),
 ];
 
-/** The show's keys (while presenting, heard on the window), and the rest. */
+/** The show's keys, and the others. */
 export const SHOW = DECK.filter((c) => c.id.startsWith('deck.show.'));
 export const EDIT = DECK.filter((c) => !c.id.startsWith('deck.show.'));
 

@@ -1,25 +1,25 @@
 /**
- * The Deck's reading of a document, with no DOM in it. A deck is TLO, a slide between each "---" and the
- * next (docs/kernel.md §1, §3):
+ * The Presentation Builder's model. A deck is a document with "---" between slides:
  *
- *   ## :rocket: Headline {.title}    the icon, the headline, and the layout: .title, .two or .icon
- *   - A bullet                       the words: items are bullets, paragraphs are prose
+ *   ## :rocket: Headline {.title}    the icon, the headline and the layout: .title, .two or .icon
+ *   - A bullet                       items are bullets, paragraphs are prose
  *     - Under it
- *   |                                on a two-column slide, where the right column starts
+ *   |                                where the right column starts
  *   ```sheet                         another document shown on the slide (or a table)
- *   > Say this first                 speaker notes, never on the slide
+ *   > Say this first                 speaker notes, not shown on the slide
  *
- * The header holds the deck's settings: "theme: midnight", "transition: cut", "color: red" (every icon),
- * "qr: no" (no closing QR slide), and "format: zine" — a printed thing (zine, booklet, brochure, comic,
- * poster, badges) is a deck whose pages have another geometry (view.ts); its header may add "sides: 2"
- * and "pages: 12". A slide records its block span, so the editor puts <to-text> straight over the blocks
- * and every command here is a list of the kernel's operations.
+ * The head holds the settings: "theme: midnight", "transition: cut", "color: red" (icons), "qr: no" (no closing QR
+ * slide) and "format: zine". A format is a printed thing, whose pages have another shape (view.ts); it may add
+ * "sides: 2" and "pages: 12".
+ *
+ * A slide records its span of blocks, so that the editor can put a <to-text> over them. Every command returns the
+ * operations that make the change.
  */
 import { isInnerDoc, isText, notesOf, pages, plainText, type Attrs, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { ICON_COLORS, THEMES, themeOf } from './theme.ts';
 
-/** '' bullets (words as written: items dotted, paragraphs plain), 't' title, '2' two columns, 'i' big icon. */
+/** '' bullets, 't' title, '2' two columns, 'i' large icon. */
 export type Layout = '' | 't' | '2' | 'i';
 export const LAYOUTS: { id: Layout; name: () => string }[] = [
   { id: '', name: () => t('deck-bullets') },
@@ -27,11 +27,11 @@ export const LAYOUTS: { id: Layout; name: () => string }[] = [
   { id: '2', name: () => t('deck-two-columns') },
   { id: 'i', name: () => t('deck-big-icon') },
 ];
-/** A layout as the class on the headline that says it. */
+/** The headline's class for each layout. */
 const CLASS_OF: Record<Layout, string> = { '': '', t: 'title', '2': 'two', i: 'icon' };
 const LAYOUT_OF: Record<string, Layout> = { title: 't', two: '2', icon: 'i' };
 
-/** How one slide gives way to the next. '' is the default, a fade. */
+/** '' is the default, a fade. */
 export type Transition = '' | 'cut' | 'slide' | 'zoom';
 export const TRANSITIONS: { id: Transition; name: () => string }[] = [
   { id: '', name: () => t('deck-fade') },
@@ -40,7 +40,7 @@ export const TRANSITIONS: { id: Transition; name: () => string }[] = [
   { id: 'zoom', name: () => t('deck-zoom') },
 ];
 
-/** The printed things a deck can be: the head's "format:"; '' is a deck of slides. */
+/** '' is a deck of slides, and the others are printed. */
 export type Format = '' | 'zine' | 'booklet' | 'brochure' | 'comic' | 'poster' | 'badges';
 export const FORMATS: { id: Format; name: () => string }[] = [
   { id: '', name: () => t('deck-slides') },
@@ -52,43 +52,43 @@ export const FORMATS: { id: Format; name: () => string }[] = [
   { id: 'badges', name: () => t('deck-name-badges') },
 ];
 
-/** One line of words on a slide: a bullet at a depth (numbered when its list is), or a paragraph. */
+/** One line of words on a slide. */
 export interface Item {
   runs: Run[];
   depth: number;
-  /** Its number in an ordered list. */
+  /** Its number, in a numbered list. */
   n?: number;
-  /** A paragraph: drawn without a dot. */
+  /** A paragraph, drawn without a bullet. */
   para?: boolean;
 }
 
-/** A slide as read from its blocks: what to draw, and where each part sits in the document. */
+/** A slide read from its blocks, with where each part is in the document. */
 export interface Slide {
-  /** The slide's blocks, [from, to) in the document (the rules are not in it). */
+  /** The slide's blocks are [from, to), without the rules. */
   from: number;
   to: number;
-  /** The headline block, -1 when the slide has none. */
+  /** The headline's block, or -1. */
   head: number;
   layout: Layout;
-  /** The headline's icon, by name ('' for none): a leading icon run of the headline. */
+  /** The icon at the start of the headline, or ''. */
   icon: string;
-  /** The headline's words, the icon left off. */
+  /** The headline without its icon. */
   title: Run[];
-  /** The blocks the words editor owns: from the headline to the notes or the end. */
+  /** The blocks of the words, between the headline and the notes. */
   words: [number, number];
-  /** The "|" paragraph that starts the right column, -1 when there is none. */
+  /** The "|" paragraph that starts the right column, or -1. */
   pipe: number;
   items: Item[];
   right: Item[];
-  /** The block that is a document shown on the slide (a fence named for an app, a table), -1 for none. */
+  /** The block of the document or table the slide shows, or -1. */
   sub: number;
-  /** The speaker notes: the quote blocks at the slide's end, [from, to). */
+  /** The speaker notes: the quote blocks at the end, [from, to). */
   notes: [number, number];
-  /** The notes' lines, plain. */
+  /** The notes as plain lines. */
   noteLines: string[];
 }
 
-/** The settings a deck keeps in its header. */
+/** The settings in the head. */
 export interface Settings {
   theme: string;
   transition: Transition;
@@ -96,24 +96,24 @@ export interface Settings {
   color: string;
   qr: boolean;
   format: Format;
-  /** Two-sided printing, where the format offers it. */
+  /** Printed on both sides. */
   two: boolean;
-  /** How many pages the header asks for, 0 for the format's own count. */
+  /** The pages the head asks for, or 0. */
   pages: number;
 }
 
 const PIPE = (b: Block) => b.k === 'p' && b.runs.length === 1 && b.runs[0].t === '|';
-/** A block that is another document on the slide: a fence named for an app, or a table. */
+/** Whether a block is a document or a table. */
 const isSub = (b: Block) => b.k === 'table' || isInnerDoc(b);
 
-/** The headline's runs as the icon and the words: ":rocket: Headline" is the icon rocket, the words "Headline". */
+/** A headline's icon and words. */
 function splitHeadline(runs: Run[]): { icon: string; title: Run[] } {
   const [first, ...rest] = runs;
   if (!first?.ic) return { icon: '', title: runs };
   const title = rest.length && !rest[0].ic && rest[0].fn === undefined ? [{ ...rest[0], t: rest[0].t.replace(/^ /, '') }, ...rest.slice(1)] : rest;
   return { icon: first.ic, title: title.filter((r) => r.t || r.ic || r.fn !== undefined) };
 }
-/** The headline's runs from an icon and words. */
+/** The reverse of `splitHeadline`. */
 export const joinHeadline = (icon: string, title: Run[]): Run[] => {
   if (!icon) return title;
   if (!title.length) return [{ t: '', ic: icon }];
@@ -135,7 +135,7 @@ function itemsOf(blocks: Block[], from: number, to: number): Item[] {
   return out;
 }
 
-/** One slide from the blocks [from, to) of the document. */
+/** Reads a slide from blocks [from, to). */
 function slideOf(blocks: Block[], from: number, to: number): Slide {
   let head = -1;
   for (let i = from; i < to && head < 0; i++) if (blocks[i].k === 'h') head = i;
@@ -151,7 +151,7 @@ function slideOf(blocks: Block[], from: number, to: number): Slide {
   const h = head >= 0 ? blocks[head] : null;
   const { icon, title } = h && isText(h) ? splitHeadline(h.runs) : { icon: '', title: [] };
   let layout: Layout = (h?.a?.cls ?? []).map((c) => LAYOUT_OF[c]).find(Boolean) ?? '';
-  // A column break on a slide with no layout makes it two columns; on one with another layout, the columns run together.
+  // A "|" makes a slide without a layout two columns. With another layout the columns are joined.
   if (pipe >= 0 && !layout) layout = '2';
   const items = itemsOf(blocks, start, pipe >= 0 && layout === '2' ? pipe : notesFrom);
   const right = pipe >= 0 && layout === '2' ? itemsOf(blocks, pipe + 1, notesFrom) : [];
@@ -163,7 +163,7 @@ function slideOf(blocks: Block[], from: number, to: number): Slide {
   return { from, to, head, layout, icon, title, words: [start, notesFrom], pipe, items, right, sub, notes: [notesFrom, to], noteLines };
 }
 
-/** The slides a document's blocks make, a slide between rules, each with its span. A document with no blocks is one blank slide. */
+/** The slides of a document. An empty document has one blank slide. */
 export function slidesOf(doc: Doc): Slide[] {
   const out: Slide[] = [];
   let from = 0;
@@ -174,7 +174,7 @@ export function slidesOf(doc: Doc): Slide[] {
   return out;
 }
 
-/** Nothing written on it, nothing shown on it. */
+/** Whether a slide has no words and no document. */
 export const isBlank = (s: Slide): boolean =>
   !s.icon &&
   !plainText(s.title).trim() &&
@@ -183,13 +183,13 @@ export const isBlank = (s: Slide): boolean =>
   !s.right.some((it) => plainText(it.runs).trim()) &&
   !s.noteLines.length;
 
-/** The footnotes a slide holds, in the order their marks are drawn: the headline's, then the words', column by column. */
+/** A slide's footnotes in the order their marks are drawn. */
 export const slideNotes = (s: Slide): string[] => (s.sub >= 0 ? notesOf([{ runs: s.title }]) : notesOf([{ runs: s.title }, ...s.items, ...s.right]));
 
-/** How a slide's words are spoken or listed: the headline, then each line. */
+/** A slide's words as plain lines. */
 export const slideText = (s: Slide): string[] => [plainText(s.title), ...[...s.items, ...s.right].map((it) => plainText(it.runs))].map((l) => l.trim()).filter(Boolean);
 
-/* ---------- the header ---------- */
+/* ---------- the head ---------- */
 
 export function settingsOf(doc: Doc): Settings {
   const h = doc.head;
@@ -207,19 +207,19 @@ export function settingsOf(doc: Doc): Settings {
     pages: Math.max(0, parseInt(h.pages ?? '0', 10) || 0),
   };
 }
-/** The colour icons are drawn: the one chosen, or the theme's accent. */
+/** The icons' color as hex. */
 export const iconHex = (s: Pick<Settings, 'theme' | 'color'>): string => ICON_COLORS[s.color]?.hex ?? themeOf(s.theme).accent;
 
-/** A header field set, or removed when the value is the default (so an untouched deck costs nothing). */
+/** Sets a head field. A default value ('') removes it. */
 export const setHead = (key: string, value: string): Op[] => [{ op: 'head', key, value: value || undefined }];
 
 /* ---------- commands, as operations ---------- */
 
-/** The blocks a new slide is born with: nothing for the default layout; a headline that carries the layout otherwise, and for two columns the "|" between them. */
+/** The blocks of a new slide. The default layout has none; the others need a headline for their class. */
 const blankSlideBlocks = (layout: Layout = ''): Block[] =>
   layout ? [{ k: 'h', level: 2, runs: [], a: { cls: [CLASS_OF[layout]] } }, ...(layout === '2' ? [{ k: 'p', runs: [{ t: '|' }] } as Block] : [])] : [];
 
-/** A new slide after slide `after` (-1: before the first), of a layout; the index it will have. */
+/** Adds a slide after slide `after` (-1 for the start), and returns its index. */
 export function addSlide(doc: Doc, after: number, layout: Layout = '', blocks: Block[] = blankSlideBlocks(layout)): { ops: Op[]; at: number } {
   const slides = slidesOf(doc);
   if (after < 0) return { ops: [{ op: 'splice', at: 0, n: 0, blocks: [...blocks, { k: 'hr' }] }], at: 0 };
@@ -227,31 +227,31 @@ export function addSlide(doc: Doc, after: number, layout: Layout = '', blocks: B
   return { ops: [{ op: 'splice', at: s.to, n: 0, blocks: [{ k: 'hr' }, ...blocks] }], at: Math.min(after, slides.length - 1) + 1 };
 }
 
-/** Slides i to j taken out, with the rules beside them; every slide taken is all of them emptied instead. */
+/** Removes slides i to j with a rule. When that is every slide, it empties the document. */
 export function removeSlide(doc: Doc, i: number, j = i): Op[] {
   const slides = slidesOf(doc);
   const a = slides[i];
   const b = slides[j];
   if (!a || !b || j < i) return [];
   if (i === 0 && j === slides.length - 1) return b.to > a.from ? [{ op: 'splice', at: a.from, n: b.to - a.from, blocks: [] }] : [];
-  // The rule before them goes with them (from the first slide, the rule after).
+  // With the rule before them, or for the first slide the rule after.
   return i > 0 ? [{ op: 'splice', at: a.from - 1, n: b.to - a.from + 1, blocks: [] }] : [{ op: 'splice', at: a.from, n: b.to - a.from + 1, blocks: [] }];
 }
 
-/** The blocks of slides i to j, the rules between them kept: what a copy of them holds. */
+/** The blocks of slides i to j, with the rules between them. */
 export const slideBlocks = (doc: Doc, i: number, j = i): Block[] => {
   const slides = slidesOf(doc);
   return slides[i] && slides[j] ? doc.blocks.slice(slides[i].from, slides[j].to) : [];
 };
 
-/** Slides i to j again, right after j; the index the first copy will have. */
+/** Copies slides i to j after j, and returns the first copy's index. */
 export function duplicateSlides(doc: Doc, i: number, j = i): { ops: Op[]; at: number } {
   const slides = slidesOf(doc);
   if (!slides[i] || !slides[j] || j < i) return { ops: [], at: -1 };
   return { ops: [{ op: 'splice', at: slides[j].to, n: 0, blocks: [{ k: 'hr' }, ...slideBlocks(doc, i, j)] }], at: j + 1 };
 }
 
-/** Slide i moved to be slide j: the slides between re-laid, every block the same object (the editor redraws nothing). */
+/** Moves slide i to place j. The blocks are the same objects, so the editor does not draw them again. */
 export function moveSlide(doc: Doc, i: number, j: number): Op[] {
   const slides = slidesOf(doc);
   if (i === j || !slides[i] || !slides[j]) return [];
@@ -263,7 +263,7 @@ export function moveSlide(doc: Doc, i: number, j: number): Op[] {
   return [{ op: 'splice', at: slides[lo].from, n: slides[hi].to - slides[lo].from, blocks }];
 }
 
-/** The headline block with these runs and this layout, put in place (or born at the slide's start). */
+/** Writes the headline's words and layout. Adds the headline if there is none. */
 function headlineOps(doc: Doc, s: Slide, runs: Run[], layout: Layout): Op[] {
   const was = s.head >= 0 ? doc.blocks[s.head] : null;
   const cls = [...(was?.a?.cls ?? []).filter((c) => !LAYOUT_OF[c]), ...(CLASS_OF[layout] ? [CLASS_OF[layout]] : [])];
@@ -272,28 +272,28 @@ function headlineOps(doc: Doc, s: Slide, runs: Run[], layout: Layout): Op[] {
   return s.head >= 0 ? [{ op: 'splice', at: s.head, n: 1, blocks: [h] }] : [{ op: 'splice', at: s.from, n: 0, blocks: [h] }];
 }
 
-/** The slide given a layout: the class on its headline; two columns puts a "|" among the words (and leaving them takes it out). */
+/** Sets a slide's layout. Two columns adds a "|" to the words, and any other layout removes it. */
 export function setLayout(doc: Doc, s: Slide, layout: Layout): Op[] {
   const ops = headlineOps(doc, s, joinHeadline(s.icon, s.title), layout);
-  // The words' indices shift by one when a headline is born.
+  // A new headline moves the words by one block.
   const shift = s.head < 0 ? 1 : 0;
   if (layout === '2' && s.pipe < 0) ops.push({ op: 'splice', at: s.words[1] + shift, n: 0, blocks: [{ k: 'p', runs: [{ t: '|' }] }] });
   if (layout !== '2' && s.pipe >= 0) ops.push({ op: 'splice', at: s.pipe + shift, n: 1, blocks: [] });
   return ops;
 }
 
-/** The slide's icon: the headline's leading icon run, set or taken away. */
+/** Sets or removes a slide's icon. */
 export const setIcon = (doc: Doc, s: Slide, icon: string): Op[] => (icon === s.icon ? [] : headlineOps(doc, s, joinHeadline(icon, s.title), s.layout));
 
-/** Another document on the slide: the block put in place of the one there, or after the words. */
+/** Puts a document on a slide, or replaces the one there. */
 export function setSub(s: Slide, block: Block | null): Op[] {
   if (s.sub >= 0) return [{ op: 'splice', at: s.sub, n: 1, blocks: block ? [block] : [] }];
   return block ? [{ op: 'splice', at: s.words[1], n: 0, blocks: [block] }] : [];
 }
 
 /**
- * Markdown as a person or a model loosely writes it: with no rules between them, each heading starts a
- * slide. A "# Title" above "##" headings is the title slide.
+ * Adds rules to Markdown without any, so that each heading starts a slide. A "# Title" above "##" headings becomes
+ * the title slide.
  */
 export function loosen(doc: Doc): Doc {
   const heads = doc.blocks.filter((b): b is Extract<Block, { k: 'h' }> => b.k === 'h');
@@ -309,7 +309,9 @@ export function loosen(doc: Doc): Doc {
 
 /* ---------- a comic's panels ---------- */
 
-/** A comic's panel: its picture, what is said, and the caption, written as a bullet ":dog: Walk? | Monday, noon." */
+/**
+ * A comic's panel, written as a bullet: ":dog: Walk? | Monday, noon." is its picture, what is said and the caption.
+ */
 export interface Panel {
   glyph: string;
   said: string;

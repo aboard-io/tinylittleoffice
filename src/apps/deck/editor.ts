@@ -1,26 +1,10 @@
 /**
- * <to-deck-editor>: the Deck app. One bar (Insert ▾, Present, the marks, link, footnote, the slide's icon,
- * indent, Layout, Look, Transition, Format, the QR toggle, move, delete, then undoTools()) over the current
- * slide, which fills the editor in its format's shape: the headline is a <to-text shape=line> over the
- * slide's heading block, the words a <to-text shape=lines> over its items and paragraphs (two of them for
- * two columns, either side of the "|"), the speaker notes a <to-text shape=lines> over its quote blocks.
- * Every op from an editor is offset by its span's start and applied through DocElement's edit(), with a mark
- * of the slide and the caret (or the slides chosen) that undone() puts back. The footnotes are at the slide's
- * foot (<to-notes>, kit/draw/notes.ts), their words typed there: a mark tapped, or Footnote, puts the caret in its
- * note; Enter or Escape come back to the mark. A slide that shows another
- * document (a fence, a table) shows it as a card with a menu.
- * A link in a slide's words, in the show, is followed through the link guard (kit/ui/link-guard.ts) and turns no slide.
+ * <to-deck-editor>: the Presentation Builder. The current slide is drawn at its real shape, with a <to-text> for each
+ * part: the headline, the words (two for two columns) and the speaker notes. Each <to-text> holds a span of the
+ * document's blocks, so its operations are moved by the span's start before they are applied (`offset`).
  *
- * The rail's thumbnails are the slides as rows (kit/text/rows.ts, docs/editing.md §6): a tap chooses one (Shift
- * extends), its grip drags it, and chosen slides have the contextual bar and the keys (Delete, Alt+Up/Down,
- * Mod+D, Shift+arrows, Mod+A, Mod+C/X/V as TLO with our HTML). Escape in a box chooses its slide; Select All
- * with a box whole takes every slide; Enter or a double tap on a thumbnail edits it. The keys of §8: a new
- * slide is Mod+Shift+Enter, Present Mod+Alt+Enter, PageUp/PageDown on the rail only. A printed format shows
- * its sheets on request; presenting takes the focus and shows one slide at a time with the transition the
- * header names, and ends on the QR code of the deck. Two fingers on the slide in the show zoom it in place, as in a
- * spatial canvas (kit/ui/pinch.ts pinchZoom): the show is its frame, scrolled to the rest; a pinch never turns a slide.
- * Where the host keeps pictures (kit/core/host.ts `images`), a picture file pasted or dropped on the editor goes to the
- * host and is on the slide as Insert ▾ Picture puts it; where it keeps none, a paste and a drop are as they were.
+ * The thumbnails are rows of the kit's rows controller (kit/text/rows.ts). The show, its own keys and the presenter's
+ * window are here too. docs/editing.md, sections 6 and 8, describes the keys.
  */
 import { html, nothing, type PropertyValues } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
@@ -86,21 +70,21 @@ import { chooseImageFile, imagesKept, putImage } from '../../kit/draw/image-pict
 
 export const tag = 'to-deck-editor';
 
-/** Which box the bar's text buttons work on. */
+/** The parts of a slide that can be typed in. */
 type Field = 'title' | 'words' | 'right' | 'notes';
-/** Where the selection was when an edit began, handed back to undone(): the slide, and the slides chosen or the caret in a box. */
+/** The selection before an edit, for undo: the slide, and the slides chosen or the caret in a part. */
 interface Mark {
   slide: number;
   range?: RowRange<number>;
   field?: Field;
   sel?: Sel | null;
-  /** The footnote whose words were typed: an undo puts the caret back in it. */
+  /** The footnote that was typed in, so that undo returns to it. */
   note?: number;
 }
-/** Two clicks closer together than this are a double click: show the whole slide. */
+/** Two clicks within this many ms show the whole slide at once. */
 const FAST = 350;
 
-/** Ops from an editor over a span, moved to where the span sits in the document. */
+/** Moves operations on a span to the span's place in the document. */
 export function offset(ops: Op[], by: number): Op[] {
   return ops.map((op) => {
     if (op.op === 'head') return op;
@@ -119,52 +103,52 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     sheets: { state: true },
     subMenu: { state: true },
   };
-  /** The slide open for editing. */
+  /** The slide being edited. */
   declare cur: number;
-  /** The slide being presented, -1 when not presenting. */
+  /** The slide being presented, or -1. */
   declare showing: number;
-  /** Reveals made on the slide being presented. */
+  /** How many steps of it have been revealed. */
   declare shown: number;
-  /** The slide being left, while the next one arrives over it; -1 otherwise. */
+  /** The slide being left during a transition, or -1. */
   declare leaving: number;
-  /** Speaker notes showing while presenting (N toggles). */
+  /** Whether the show has its speaker notes open. */
   declare noting: boolean;
-  /** A printed format showing the sheets to print rather than its pages. */
+  /** Whether a printed format shows its sheets instead of its pages. */
   declare sheets: boolean;
-  /** The sub-document's menu is open. */
+  /** Whether the menu of the slide's document is open. */
   declare subMenu: boolean;
   /** The speaker's own window while presenting. */
   private presenter: Presenter | null = null;
-  /** Presenting began with the deck's show link ("?show"): the way out says "Edit this deck". */
+  /** Set when a show link ("?show") started the show. The exit button then says "Edit this deck". */
   private fromLink = false;
-  /** The selection the editor last reported, and which box it was in. */
+  /** The last selection reported, and its part of the slide. */
   private sel: Sel | null = null;
   private field: Field = 'title';
   private forwards = true;
   private settle = 0;
   private lastClick = 0;
-  /** The slide's width in the show over its whole-screen width, 1 to 4: what two fingers set (--deck-zoom). */
+  /** The show's zoom, 1 to 4, set by a pinch (--deck-zoom). */
   private showZoom = 1;
-  /** When two fingers last lifted from the show: the tap a pinch may leave behind turns no slide. */
+  /** When a pinch in the show last ended, to ignore the tap that may follow. */
   private pinched = 0;
   private unpinch: (() => void) | null = null;
   private unTheme: (() => void) | null = null;
-  /** Where one finger came down on the show (a swipe's start), and when a swipe last turned a slide. */
+  /** Where a finger went down on the show, and when a swipe last turned a slide. */
   private swipe: { x: number; y: number } | null = null;
   private swiped = 0;
-  /** Focus asked for after the next draw: the box, and the caret's place in it (or a selection to put back). */
+  /** What to focus after the next draw. */
   private focusNext: { field: Field; at: 'start' | 'end' | Sel } | null = null;
-  /** A document has been read: a value after it is either ours, the head edited, or another document. */
+  /** Whether a document has been read yet. */
   private loaded = false;
 
-  /** The slides chosen whole on the rail (kit/text/rows.ts): a tap on a thumbnail, its grip, Shift+arrows, Select All twice. */
+  /** Slides chosen whole, on the rail. */
   readonly rows = new Rows<number>(this, {
     rows: () => this.rowItems(),
     box: () => this.querySelector<HTMLElement>('.deck-rail'),
     handle: '.deck-grip',
     fromWords: false,
     current: () => (this.cur < this.slides.length ? this.cur : null),
-    // A chosen slide's span runs to the rule after it, so an empty slide (no blocks) is still inside it.
+    // Includes the rule after the last slide, so that an empty slide is inside the span.
     span: (rows) => ({ from: this.slides[rows[0].id].from, to: this.slides[rows[rows.length - 1].id].to + 1 }),
     edit: (id, offset) => {
       this.go(id);
@@ -190,7 +174,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.showing = -1;
     this.shown = 0;
     this.leaving = -1;
-    // Under a finger the notes start hidden: a phone's screen is the slide's (Paul, 2026-10-10: the notes superimposed); the show's Notes button and N show them.
+    // On a phone the notes would cover the slide, so they start hidden. The Notes button and N show them.
     this.noting = !coarse();
     this.sheets = false;
     this.subMenu = false;
@@ -200,25 +184,24 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   }
   connectedCallback() {
     super.connectedCallback();
-    // After the rows controller's own (added as the element connects): what it answers is not answered again.
+    // Added after the rows controller's listener, so that a key it handles is not handled twice.
     this.addEventListener('keydown', this.onEditKey);
     this.addEventListener('text-escape', this.onTextEscape);
     this.addEventListener('text-selectall', this.onSelectAll);
-    // Capturing: a picture file is the slide's before the words or the rail hear the paste.
+    // Captured, so that a pasted picture goes to the slide before the words or the rail handle it.
     this.addEventListener('paste', this.onPicturePaste, true);
     this.addEventListener('dragover', this.onPictureOver);
     this.addEventListener('drop', this.onPictureDrop);
     window.addEventListener('keydown', this.onShowKey);
     window.addEventListener(OPENED_EVENT, this.onOpened);
-    // The rail's thumbnails follow the page's theme (renderRail).
+    // The thumbnails follow the page's theme.
     this.unTheme = onTheme(() => this.requestUpdate());
-    // The show is a picture to two fingers (Paul, 2026-10-11: "I should be able to pinch zoom where appropriate in view
-    // modes too"): the slide zooms in place about the fingers, kept in quarters when they lift, and the show scrolls.
+    // Two fingers zoom the show in place, and the zoom snaps to quarters when they lift.
     const zoomTo = (z: number) => {
       this.showZoom = Math.min(4, Math.max(1, z));
       const show = this.querySelector<HTMLElement>('.deck-show');
       show?.style.setProperty('--deck-zoom', String(this.showZoom));
-      // Zoomed, a finger pans the slide every way; whole, sideways is a swipe (style.css).
+      // When zoomed, a finger pans in every direction. Otherwise a sideways drag is a swipe (style.css).
       show?.toggleAttribute('data-zoomed', this.showZoom > 1);
     };
     this.unpinch = pinchZoom(this, {
@@ -263,22 +246,25 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   get settings(): Settings {
     return settingsOf(this.doc);
   }
-  /** How many pages there are to edit: the slides written, or the format's count. */
+  /** The number of pages to edit. A printed format can have more than are written. */
   get count(): number {
     return Math.max(1, pageCount(this.doc, this.settings, this.slides.length));
   }
-  /** The current slide; past what is written, an empty one at the document's end. */
+  /** The current slide, or an empty one for a page not written yet. */
   get slide(): Slide {
     return this.slides[this.cur] ?? emptySlide(this.doc.blocks.length);
   }
   text(field: Field): ToText | null {
     return this.querySelector<ToText>(`to-text.deck-${field}`);
   }
-  /** The box last typed in, for the bar's buttons. */
+  /** The part last typed in, for the bar's buttons. */
   get current(): ToText | null {
     return this.text(this.field) ?? this.text('words') ?? this.text('title');
   }
-  /** The spans of blocks each box owns, cut once per document and slide: the same arrays on every draw, so <to-text> redraws only what changed. */
+  /**
+   * The blocks of each part, cached per document and slide, so that <to-text> gets the same arrays and draws only
+   * what changed.
+   */
   private spans: { doc: Doc; cur: number; title: Block[]; words: Block[]; right: Block[]; notes: Block[] } | null = null;
   private boxes(s: Slide): { title: Block[]; words: Block[]; right: Block[]; notes: Block[] } {
     if (this.spans && this.spans.doc === this.doc && this.spans.cur === this.cur) return this.spans;
@@ -287,7 +273,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.spans = {
       doc: this.doc,
       cur: this.cur,
-      // The headline box owns the words alone: the icon is the button beside it (the ops come back joined, see onOps).
+      // The headline without its icon, which is a button beside it. `onOps` puts the icon back.
       title: written && s.head >= 0 ? [{ ...(b[s.head] as Extract<Block, { k: 'h' }>), runs: s.title }] : [],
       words: written ? b.slice(s.words[0], s.layout === '2' && s.pipe >= 0 ? s.pipe : s.words[1]) : [],
       right: written && s.layout === '2' && s.pipe >= 0 ? b.slice(s.pipe + 1, s.words[1]) : [],
@@ -301,17 +287,17 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     super.willUpdate(changed);
     this.arrive(loosened);
     if (this.cur >= this.count) this.cur = this.count - 1;
-    // The slide on show follows the slides chosen.
+    // The current slide follows the slides chosen.
     const r = this.rows.range;
     if (r && r.focus !== this.seenFocus && r.focus < this.count) this.cur = r.focus;
     this.seenFocus = r?.focus ?? null;
   }
-  /** The slide the range last reached: the slide on show follows it when it moves, and is free while it stays. */
+  /** The slide the selection last reached, so that the current slide follows only when it moves. */
   private seenFocus: number | null = null;
   /**
-   * A value from outside: ours is nothing new; the same blocks with another head is the head edited (undoable); anything
-   * else is another document, loosened if written loosely: the ops that loosen it, which DocElement applies (`arrive`)
-   * once it has read the document (told as an edit is, and no step to undo).
+   * Takes a value from outside. The same blocks with another head are recorded as an edit. Another document may be
+   * written loosely, without rules between slides; then this returns the operations that fix it, which are not an
+   * undo step.
    */
   private take(text: string): Op[] {
     if (this.loaded && (this.ours(text) || text === write(this.doc))) return [];
@@ -326,16 +312,16 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const next = loosen(parsed);
     return next === parsed ? [] : [{ op: 'splice', at: 0, n: parsed.blocks.length, blocks: next.blocks }];
   }
-  /** Where the selection is now, for an edit to carry to its undo. */
+  /** The selection now, to record with an edit. */
   private mark(): Mark {
     const r = this.rows.range;
     return r ? { slide: this.cur, range: { ...r } } : { slide: this.cur, field: this.field, sel: this.sel };
   }
-  /** Ops from anywhere: applied, recorded with where the selection was, the shell told. */
+  /** Makes an edit and records the selection for undo. */
   change(ops: Op[], key?: string, mark: Mark = this.mark()) {
     this.edit(ops, key, mark);
   }
-  /** After an undo or a redo: the slide it changed shown, and the slides chosen or the caret put back as they were. */
+  /** After undo, shows the slide that changed and restores the selection. */
   protected undone(entry: Entry) {
     const m = entry.mark as Mark | undefined;
     const at = firstAt(entry);
@@ -351,30 +337,30 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     else this.focusNext = { field: 'title', at: 'end' };
     this.requestUpdate();
   }
-  /** The slide holding block `at`. */
   private slideAt(at: number): number {
     const i = this.slides.findIndex((s) => at <= s.to);
     return i < 0 ? this.slides.length - 1 : i;
   }
-  /** The rules that make slide i exist, when it is a page past what is written: the ops, and where its (empty) span will sit. */
+  /** The operations that write slide i when the document does not have it yet, and where it then starts. */
   private ensure(i: number): { ops: Op[]; start: number } {
     const n = this.slides.length;
     if (i < n) return { ops: [], start: -1 };
     const hrs = Array.from({ length: i - n + 1 }, () => ({ k: 'hr' }) as Block);
     return { ops: [{ op: 'splice', at: this.doc.blocks.length, n: 0, blocks: hrs }], start: this.doc.blocks.length + hrs.length };
   }
-  /** Ops from one of the boxes: offset to its span, the first block of an empty span given the kind the box is for. */
+  /** Operations from one of the slide's parts. */
   private onOps(field: Field, e: CustomEvent<TextOps>) {
     e.stopPropagation();
     const { ops, before, kind } = e.detail;
     this.boxOps(field, ops, kind ? `type:${this.cur}:${field}` : undefined, { slide: this.cur, field, sel: before });
   }
-  /** Ops over one of the boxes' blocks, as the box would send them. */
+  /** Applies operations on a part of the slide. */
   private boxOps(field: Field, ops: Op[], key: string | undefined, mark: Mark) {
     const s = this.slide;
     const made = this.ensure(this.cur);
     if (field === 'title') {
-      // The headline: the ops are applied to the words alone, and the block put back whole with its icon in front.
+      // The headline's editor does not have the icon, so apply its operations to the words and write the block with
+      // the icon in front.
       const was = s.head >= 0 ? (this.doc.blocks[s.head] as Extract<Block, { k: 'h' }>) : null;
       const next = applyAll({ head: {}, blocks: this.boxes(s).title }, ops).blocks[0];
       const runs = next && 'runs' in next ? next.runs : [];
@@ -386,7 +372,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const start = made.start >= 0 ? made.start : field === 'words' ? s.words[0] : field === 'right' ? s.pipe + 1 : s.notes[0];
     let moved = offset(ops, start);
     const first = moved[0];
-    // The editor over an empty span puts a paragraph in first: here it is the block the box is for.
+    // An empty part first inserts a paragraph. Make it the kind of block this part needs.
     if (first?.op === 'splice' && first.n === 0 && first.blocks.length === 1 && first.blocks[0].k === 'p' && !first.blocks[0].runs.length)
       moved = [{ ...first, blocks: [this.born(field, s)] }, ...moved.slice(1)];
     this.change([...made.ops, ...moved], key, mark);
@@ -394,7 +380,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
 
   /* ---------- the footnotes, at the slide's foot ---------- */
 
-  /** The slide's footnote marks in order (the headline's, then the words', then the right column's), each with its box. */
+  /** The slide's footnote marks in order, each with its part. */
   private marks(s: Slide = this.slide): { field: Field; m: NoteMark }[] {
     const b = this.boxes(s);
     const fields: Field[] = s.sub >= 0 ? ['title'] : ['title', 'words', 'right'];
@@ -403,7 +389,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   get notesEl(): ToNotes | null {
     return this.querySelector<ToNotes>('to-notes.deck-fn');
   }
-  /** A mark tapped in a box, or a footnote just put in: the caret in its note's words at the foot. */
+  /** Moves the caret to a footnote's words. */
   private onNote(field: Field, e: CustomEvent<NoteAt>) {
     e.stopPropagation();
     const first = this.marks().findIndex((x) => x.field === field && x.m.block === e.detail.block);
@@ -417,12 +403,12 @@ export class ToDeckEditor extends DocElement<Slide[]> {
       note: e.detail.nth,
     });
   };
-  /** Back from a note to its box, the caret after the mark. */
+  /** Returns the caret to just after the footnote's mark. */
   private onNoteBack = (e: CustomEvent<{ nth: number }>) => {
     const x = this.marks()[e.detail.nth];
     if (x) this.focusBox(x.field, { anchor: { block: x.m.block, offset: x.m.offset + 1 }, focus: { block: x.m.block, offset: x.m.offset + 1 } });
   };
-  /** A note left empty: its mark goes (the caret where it was, when the note was left for the words). */
+  /** Removes the mark of a footnote left empty. */
   private onNoteRemove = (e: CustomEvent<{ nth: number; back: boolean }>) => {
     const x = this.marks()[e.detail.nth];
     if (!x) return;
@@ -430,14 +416,14 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.boxOps(x.field, [{ op: 'text', at: x.m.block, from: x.m.offset, to: x.m.offset + 1, runs: [] }], undefined, { slide: this.cur, field: x.field, sel: { anchor: at, focus: at } });
     if (e.detail.back) this.focusBox(x.field, { anchor: at, focus: at });
   };
-  /** The block an empty box's first words make: a headline, a bullet (prose on a printed page), a note. */
+  /** The block that the first words in an empty part make. */
   private born(field: Field, s: Slide): Block {
     if (field === 'title') return { k: 'h', level: 2, runs: [] };
     if (field === 'notes') return { k: 'quote', runs: [] };
     const prose = !!this.settings.format && this.settings.format !== 'comic' && !s.layout;
     return prose ? { k: 'p', runs: [] } : { k: 'li', depth: 0, runs: [] };
   }
-  /** A box's selection, for the bar's pressed states (the box itself is known from its focus). */
+  /** Records a part's selection, for the bar's pressed states. */
   private onSelect(field: Field, e: CustomEvent<Sel | null>) {
     e.stopPropagation();
     if (e.detail) this.field = field;
@@ -445,12 +431,12 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const box = this.sel ? this.current : null;
     if (this.selectionMoved(`${this.field} ${!!box} ${box?.kind} ${JSON.stringify(box?.marks ?? {})}`)) this.requestUpdate();
   }
-  /** Where a person starts: the first slide, the caret at the end of its headline. */
+  /** Focuses the end of the first slide's headline. */
   focusFirst() {
     this.go(0);
     this.focusBox('title', 'end');
   }
-  /** The caret into a box: at its start, its end, or a selection. */
+  /** Focuses a part of the slide. */
   focusBox(field: Field, at: 'start' | 'end' | Sel = 'end') {
     this.focusNext = { field, at };
     this.requestUpdate();
@@ -478,18 +464,18 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.cur = Math.max(0, Math.min(this.count - 1, i));
     this.sheets = false;
   }
-  /** Read-only, a slide's thumbnail activated is picked (kit/core/element.ts): its first block, and its number, from 1. */
+  /** The detail of "docpick" on a read-only deck: the slide's first block and its number, from 1. */
   protected pickOf(el: Element): Picked | null {
     const thumb = el.closest<HTMLElement>('.deck-thumb[data-i]');
     if (!thumb || !this.contains(thumb)) return null;
     const i = Number(thumb.dataset.i);
     return { at: this.slides[i]?.from ?? this.doc.blocks.length, slide: i + 1 };
   }
-  /** …and shown, as a tap on it shows it to the one who edits. */
+  /** It is shown too. */
   protected chose(pick: Picked) {
     this.go(Number(pick.slide) - 1);
   }
-  /** A new slide after this one, of a layout, opened with the caret in its headline. */
+  /** Adds a slide after this one and focuses its headline. */
   newSlide(layout: Layout = '', blocks?: Block[]) {
     const g = geometryOf(this.settings.format);
     if (g?.grow && this.count >= g.grow) return;
@@ -508,7 +494,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   move(by: 1 | -1) {
     const j = this.cur + by;
     if (j < 0 || j >= this.count) return;
-    // Moving against a page not yet written: the rules are written first, so that both exist.
+    // Write the missing pages first, so that both slides exist.
     const made = this.ensure(Math.max(j, this.cur));
     const doc = applyAll(this.doc, made.ops);
     this.change([...made.ops, ...moveSlide(doc, this.cur, j)]);
@@ -516,38 +502,38 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   }
   /* ---------- slides chosen whole (kit/text/rows.ts) ---------- */
 
-  /** The thumbnails of the slides written, as the rows controller takes them: each with the blocks of its slide. */
+  /** The thumbnails of the written slides, for the rows controller. */
   private rowItems(): RowItem<number>[] {
     const els = this.querySelectorAll<HTMLElement>('.deck-slot');
     const out: RowItem<number>[] = [];
     this.slides.forEach((s, i) => els[i] && out.push({ id: i, el: els[i], span: { from: s.from, to: s.to } }));
     return out;
   }
-  /** The first and last slides a span covers. */
+  /** The first and last slide in a span. */
   private idsOf(span: RowSpan): [number, number] {
     const ids = this.slides.flatMap((s, i) => (s.from >= span.from && s.from < span.to ? [i] : []));
     return [ids[0] ?? this.cur, ids[ids.length - 1] ?? this.cur];
   }
-  /** The chosen slides taken out; the focus on the thumbnail of the slide now in their place. */
+  /** Removes the chosen slides and focuses the thumbnail in their place. */
   private removeRange(span: RowSpan) {
     const [lo, hi] = this.idsOf(span);
     this.change(removeSlide(this.doc, lo, hi));
     this.cur = Math.max(0, Math.min(lo, this.count - 1));
     void this.updateComplete.then(() => this.querySelectorAll<HTMLElement>('.deck-thumb')[this.cur]?.focus({ preventScroll: true }));
   }
-  /** The chosen slides past the slide before them or after them; they stay chosen. */
+  /** Moves the chosen slides past a neighbor. */
   private moveRange(span: RowSpan, by: 1 | -1): RowRange<number> | null {
     const [lo, hi] = this.idsOf(span);
     const r = this.rows.range;
     if (by < 0 ? lo === 0 : hi + 1 >= this.count) return null;
-    // Moving against a page not yet written: the rules are written first, so that both exist.
+    // Write the missing pages first, so that both slides exist.
     const made = this.ensure(hi + 1);
     const doc = applyAll(this.doc, made.ops);
     this.change([...made.ops, ...(by < 0 ? moveSlide(doc, lo - 1, hi) : moveSlide(doc, hi + 1, lo))]);
     this.cur += by;
     return r ? { anchor: r.anchor + by, focus: r.focus + by } : { anchor: lo + by, focus: hi + by };
   }
-  /** The chosen slides again, right after them; the copies are chosen. */
+  /** Duplicates the chosen slides and chooses the copies. */
   private duplicateRange(span: RowSpan): RowRange<number> | null {
     const [lo, hi] = this.idsOf(span);
     const d = duplicateSlides(this.doc, lo, hi);
@@ -555,7 +541,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.change(d.ops);
     return { anchor: d.at, focus: d.at + hi - lo };
   }
-  /** Mod+D with the caret in a slide's words: the slide again after it, the caret in the copy's headline. */
+  /** Mod+D in a slide's words: duplicates the slide and focuses the copy's headline. */
   duplicateSlide() {
     if (this.cur >= this.slides.length) return;
     const d = duplicateSlides(this.doc, this.cur);
@@ -563,13 +549,13 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.cur = d.at;
     this.focusBox('title');
   }
-  /** What chosen slides put on the clipboard: their words, a rule between slides, and our HTML with the exact TLO in it. */
+  /** The chosen slides for the clipboard, with rules between them, as TLO and as the suite's HTML. */
   private copyRange(span: RowSpan): Clip {
     const [lo, hi] = this.idsOf(span);
     const blocks = slideBlocks(this.doc, lo, hi);
     return { text: plainOf(blocks), html: docToHtml(blocks) };
   }
-  /** Slides pasted after slide `after`: our own copy comes back as the slides it was; anything else is read as a slide's blocks (a line of words, its headline). */
+  /** Pastes slides after slide `after`. Anything that is not a copy of slides becomes one slide. */
   private pasteSlides(data: Clip, after: number) {
     const got = pasteFrom(data, 'doc');
     if (!got) return;
@@ -581,7 +567,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.change([...made.ops, ...added.ops]);
     this.cur = added.at;
   }
-  /** A slide dragged by its grip and let go over another: it comes after that one. */
+  /** Moves a dragged slide to after the one it was dropped on. */
   private dropSlide(id: number, to: number) {
     const j = id < to ? to : to + 1;
     if (j === id) return;
@@ -589,7 +575,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.cur = j;
   }
 
-  /** The current slide, made to exist first: the ops that make it, and the slide as it then is. */
+  /** The current slide, with the operations that write it if it does not exist yet. */
   private existing(): { ops: Op[]; doc: Doc; s: Slide } {
     const made = this.ensure(this.cur);
     const doc = applyAll(this.doc, made.ops);
@@ -599,7 +585,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const { ops, doc, s } = this.existing();
     this.change([...ops, ...setLayout(doc, s, layout)]);
   }
-  /** The slide's icon, from the library, its own words suggesting; the deck's icon colour is in the Look menu. */
+  /** Opens the icon picker, which suggests icons from the slide's words. */
   async pickIcon() {
     const s = this.slide;
     const { chooseIcon } = await import('../../kit/ui/icons-picker.ts');
@@ -617,14 +603,14 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const made = this.existing();
     this.change([...made.ops, ...setIcon(made.doc, made.s, name)]);
   }
-  /** Another document on the slide: under the headline where there are no words yet (a cover keeps its own), else on a new slide after it. */
+  /** Puts a document on this slide if it has no words, else on a new slide after it. */
   private putSub(block: Block) {
     const s = this.slide;
     const words = [...s.items, ...s.right].some((it) => it.runs.some((r) => r.t.trim() || r.ic || r.fn !== undefined));
     const cover = s.layout === 't' && !!plainText(s.title).trim();
     if (this.cur < this.slides.length && (s.sub >= 0 || words || cover)) return this.newSlide('', [block]);
     const made = this.existing();
-    // Empty bullets and an empty column go.
+    // Remove empty bullets and an empty column.
     const [from, to] = made.s.words;
     const kept = made.doc.blocks.slice(from, to).filter((b) => !(b.k === 'li' || b.k === 'p') || !/^\|?$/.test(plainText(b.runs).trim()));
     this.change([...made.ops, { op: 'splice', at: from, n: to - from, blocks: [...kept, block] }]);
@@ -646,7 +632,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     if (b.k === 'table') return [{ label: t('common-edit'), icon: UI.pen, does: () => void this.editSub() }, remove];
     return [remove];
   }
-  /** The document or table on the slide, edited in its app in the dialog: Done writes it back as one step. */
+  /** Edits the slide's document or table in its app, in a dialog. Done is one undo step. */
   private async editSub() {
     const s = this.slide;
     const b = s.sub >= 0 ? this.doc.blocks[s.sub] : null;
@@ -656,10 +642,10 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     if (next && this.doc.blocks[s.sub] === b) this.change(setSub(this.slide, next));
     void this.updateComplete.then(() => this.querySelector<HTMLElement>('.deck-sub')?.focus({ preventScroll: true }));
   }
-  /** A locked document opened (here or in another card): the slide draws it. */
+  /** A locked document was opened, so draw the slide again. */
   private onOpened = () => this.requestUpdate();
   private openSubMenu = (e: Event) => {
-    // A locked document not yet opened: a tap asks for its password (kit/ui/locked-doc.ts); opened, the menu.
+    // A locked document asks for its password first (kit/ui/locked-doc.ts).
     const b = this.slide.sub >= 0 ? this.doc.blocks[this.slide.sub] : null;
     if (b?.k === 'fence' && b.lang === LOCKED_LANG && !isOpened(b.body)) return void openPlaced(b.body);
     this.subMenu = true;
@@ -678,36 +664,36 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const fence = await askDocLink();
     if (fence) this.putSub(fence);
   }
-  /** A table, three by three, made in the Spreadsheet in the dialog; Cancel puts it on blank. */
+  /** Inserts a table, opened in the Spreadsheet first. Cancel inserts it empty. */
   async insertTable() {
     const blank = newTable();
     this.putSub((await editTable(blank)) ?? blank);
   }
-  /** A new document of another app, made in its own editor in the dialog: Done puts it on the slide, Cancel puts nothing. */
+  /** Makes a document in another app's editor, in a dialog, and inserts it on Done. */
   async insertApp(id: string) {
     const fence = await makeDoc(id);
     if (fence) this.putSub(fence);
   }
-  /** Insert ▾'s QR code of this document, on the slide. */
+  /** Insert ▾ QR code: a code of this document's link. */
   insertQr() {
     this.putSub(qrBlock());
   }
-  /** Insert ▾'s Picture, on the slide: a file from the device, put to the host that keeps pictures (offered only where one does: commands.ts). */
+  /** Insert ▾ Picture. The host stores the file, so this is offered only where a host keeps images. */
   async insertImage() {
     const file = await chooseImageFile();
     if (file) await this.putPicture(file);
   }
-  /** A picture file put to the host, and its fence on the slide (on this one if it has nothing on it, else on a new one after it). */
+  /** Stores a picture with the host and puts it on this slide if it is empty, else on a new one. */
   private async putPicture(file: File) {
     const b = await putImage(file, file.name);
     if (b) this.putSub(b);
   }
-  /** The picture among what was pasted or dropped, where the host keeps pictures, the deck is edited and not shown; null otherwise. */
+  /** The picture file in a paste or a drop, if the host keeps images and the deck is being edited. */
   private pictureIn(e: Event, dt: DataTransfer | null): File | null {
     if (!dt || !imagesKept() || this.readOnly || this.showing >= 0 || (e.target as Element | null)?.closest?.('.deck-show')) return null;
     return [...(dt.files ?? [])].find((f) => f.type.startsWith('image/')) ?? null;
   }
-  /** A picture file pasted anywhere in the editor (the words, the rail, a slide chosen): on the slide, not in the words. */
+  /** A picture pasted anywhere in the editor goes on the slide. */
   private onPicturePaste = (e: ClipboardEvent) => {
     const file = this.pictureIn(e, e.clipboardData);
     if (!file) return;
@@ -715,7 +701,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     e.stopPropagation();
     void this.putPicture(file);
   };
-  /** A picture dragged over the editor may be dropped, where the host keeps pictures; anything else is the browser's. */
+  /** Allows a picture to be dropped on the editor. */
   private onPictureOver = (e: DragEvent) => {
     if (imagesKept() && !this.readOnly && [...(e.dataTransfer?.items ?? [])].some((i) => i.kind === 'file' && i.type.startsWith('image/'))) e.preventDefault();
   };
@@ -726,7 +712,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     e.stopPropagation();
     void this.putPicture(file);
   };
-  /** Four more pages, in a format that grows by sheets. */
+  /** Adds four pages, one folded sheet. */
   morePages() {
     const g = geometryOf(this.settings.format);
     if (g?.grow) this.change(setHead('pages', String(Math.min(g.grow, this.count + (g.by ?? 4)))));
@@ -741,7 +727,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
 
   /* ---------- presenting ---------- */
 
-  /** The closing code, drawn from the deck as it stands. */
+  /** The closing QR slide. */
   private get end() {
     return closingPage(this.value || write(this.doc), this.doc, this.settings);
   }
@@ -758,31 +744,30 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     if (this.leaving >= 0) this.settle = window.setTimeout(() => (this.leaving = -1), 650);
     const was = this.showing;
     if (i < 0) this.fromLink = false;
-    // Leaving the show lands on the slide that was being shown (Paul, 2026-10-12: "When presenting a deck and I hit
-    // escape, take me to an edit view of that particular slide"); past the last slide, on the last.
+    // Leaving the show opens the slide that was being shown.
     if (i < 0 && was >= 0) this.go(was);
     this.showing = i;
     this.shown = shown;
-    // Each slide arrives whole: a zoom is the slide's it was set on.
+    // A new slide starts without a zoom.
     if (i !== was) {
       this.showZoom = 1;
       this.querySelector<HTMLElement>('.deck-show')?.style.removeProperty('--deck-zoom');
       this.querySelector<HTMLElement>('.deck-show')?.removeAttribute('data-zoomed');
     }
-    // Into the show, the focus goes with it: no key reaches the box behind.
+    // Move the focus into the show, so that keys do not reach the editor behind it.
     if (i >= 0 && was < 0) {
       this.rows.release();
       void this.updateComplete.then(() => this.querySelector<HTMLElement>('.deck-show')?.focus({ preventScroll: true }));
     }
-    // Out of the show, the focus comes back to the button that began it.
+    // Return the focus to the Present button.
     if (i < 0 && was >= 0) void this.updateComplete.then(() => this.querySelector<HTMLButtonElement>('button.cmd-deck-present')?.focus({ preventScroll: true }));
   }
-  /** Present from the first slide: what a show link ("…?show", kit/core/route.ts) asks of the deck on arrival. */
+  /** Presents from the first slide. A show link ("…?show", kit/core/route.ts) calls it. */
   present(fromLink = false) {
     this.fromLink = fromLink;
     if (this.slides.length) this.show(0);
   }
-  /** The presenter's window opened, or closed again (presenter.ts); a browser that will not open one is said so. */
+  /** Opens or closes the presenter's window (presenter.ts), and says so when the browser blocks it. */
   togglePresenter() {
     const was = this.presenter;
     was?.close();
@@ -803,7 +788,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
       controls: this.turns(),
     });
   }
-  /** The show's Previous and Next. */
+  /** The show's Previous and Next buttons. */
   private turns = () =>
     html`${tool({ label: t('common-previous'), icon: ChevronUp, disabled: this.showing === 0 && this.shown === 0, does: () => this.back() })}
     ${tool({ label: t('common-next'), icon: ChevronDown, does: () => this.forward() })}`;
@@ -818,17 +803,16 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   }
   private onShowClick = () => {
     const now = performance.now();
-    // Two fingers zoom; they never turn a slide, nor does a tap they leave as they lift, nor one a swipe leaves.
+    // Ignore the click that follows a pinch or a swipe.
     if (now - this.pinched < 300 || now - this.swiped < 300) return;
-    // A fast second click means "just show me the slide".
+    // A fast second click shows the whole slide.
     if (now - this.lastClick < FAST) this.shown = this.steps();
     else this.forward();
     this.lastClick = now;
   };
   /**
-   * A finger drawn sideways across the whole slide turns it, as a book's page: to the left the next, to the right the
-   * one before (mirrored right to left). More than 40px, and more across than down; never a mouse, never on the
-   * controls, the notes or a live card, never while zoomed (a finger pans then) or as a pinch ends.
+   * A finger dragged sideways turns the slide: more than 40px, and more across than down. Mirrored right to left. Not
+   * on the controls, the notes or a live document, and not while zoomed, when a finger pans.
    */
   private onShowDown = (e: PointerEvent) => {
     const off = e.pointerType === 'mouse' || !e.isPrimary || (e.target as Element).closest?.('.ctl, .notes, .deck-live');
@@ -844,20 +828,15 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     if (dx < 0 !== (getComputedStyle(this).direction === 'rtl')) this.forward();
     else this.back();
   };
-  /** While presenting, the keys are the show's (commands.ts SHOW): nothing reaches the boxes behind it. */
+  /** The show's keys (commands.ts SHOW). They do not reach the editor behind it. */
   private onShowKey = (e: KeyboardEvent) => {
     if (!this.isConnected || this.showing < 0) return;
-    // Enter or Space on the live card's button loads the thing; the arrows still turn the slide.
+    // Enter or Space on a live document's button loads it.
     if ((e.key === 'Enter' || e.key === ' ') && (e.target as Element).closest?.('.deck-live')) return;
     if (runKey(e, SHOW, this)) return;
     if (e.key.length === 1 && !(e.metaKey || e.ctrlKey)) e.preventDefault();
   };
-  /**
-   * The editor's own keys, after the boxes and the rows controller have had theirs: Mod+Shift+Enter a new slide
-   * (in every format), Mod+Alt+Enter present, Mod+Enter in the headline on to the words (a line's "done"), Mod+D
-   * the slide again, Alt+Up/Down in the headline the slide past its neighbour (the caret stays). Never from a
-   * dialog, a popover, a field or a bar button.
-   */
+  /** The editor's own keys, after the words and the rows controller have handled theirs. */
   private onEditKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || this.showing >= 0) return;
     const el = e.target as HTMLElement;
@@ -865,11 +844,10 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     if (this.rows.range && !el.closest?.('to-text')) return;
     runKey(e, EDIT, this);
   };
-  /** Whether a key was typed in the headline. */
   private inTitle(e?: Event): boolean {
     return !!(e?.target as HTMLElement | null)?.closest?.('to-text')?.classList.contains('deck-title');
   }
-  /** Move slide up or down: from the bar; from the keys only in the headline (the slide past its neighbour, the caret staying). */
+  /** Moves the slide up or down. From a key, only in the headline. */
   moveKey(by: 1 | -1, e?: Event): boolean | void {
     if (!(e instanceof KeyboardEvent)) return this.move(by);
     if (!this.inTitle(e)) return false;
@@ -878,43 +856,40 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.move(by);
     this.focusNext = { field: 'title', at: sel ?? 'end' };
   }
-  /** Mod+Enter in the headline: on to the words (a line's "done"). */
+  /** Mod+Enter in the headline: moves to the words. */
   ontoWords(e?: Event): boolean | void {
     if (!this.inTitle(e)) return false;
     this.focusBox(this.slide.sub >= 0 ? 'notes' : 'words', 'start');
   }
-  /** Mod+D in the words or on the slide: the slide again. */
+  /** Mod+D: duplicates the slide. */
   duplicateKey(e?: Event): boolean | void {
     const el = e?.target as HTMLElement | null;
     if (!el?.closest?.('to-text') && !el?.closest?.('.deck-canvas')) return false;
     this.duplicateSlide();
   }
-  /** PageUp and PageDown on the rail (not in a box): the slide before or after. */
+  /** PageUp and PageDown on the rail: the slide before or after. */
   railStep(e?: Event): boolean | void {
     if (!(e instanceof KeyboardEvent) || !(e.target as HTMLElement).closest?.('.deck-rail')) return false;
     this.rows.release();
     this.go(this.cur + (e.key === 'PageDown' ? 1 : -1));
     void this.updateComplete.then(() => this.querySelectorAll<HTMLElement>('.deck-thumb')[this.cur]?.focus({ preventScroll: true }));
   }
-  /** Escape in a box, once it has closed its boxes and collapsed its words: out of the words, the slide chosen on the rail. */
+  /** Escape in the words, after <to-text> has used it for its own boxes and selection: chooses the slide. */
   private onTextEscape = (e: Event) => {
     if (e.defaultPrevented || this.cur >= this.slides.length) return;
     e.preventDefault();
     this.rows.choose(this.cur);
   };
-  /** Select All with a box already whole: every slide. */
+  /** Select All when everything in the words is already selected: chooses every slide. */
   private onSelectAll = (e: Event) => {
     e.stopPropagation();
     this.rows.selectAll();
   };
-  /** A thumbnail tapped: its slide on show, and chosen (Shift extends). */
+  /** A tap on a thumbnail shows its slide and chooses it. */
   /**
-   * A finger pressed on a thumbnail while a box on the stage has the focus: the box keeps it (the press's default, a
-   * blur, is not taken, so the keyboard stays up), and when the finger lifts where it pressed the tap goes to that
-   * slide with the caret in the same box (Paul, 2026-10-13: "When I'm editing a slide I need a quick way to jump to
-   * other slides without leaving edit mode"). It is answered at the lift: WebKit sends no click after a press whose
-   * default was refused, and the click Chromium still sends is let go. A finger that moves on is scrolling the rail.
-   * With no box focused, a tap chooses the slide, as a tap on any handle does (docs/editing.md).
+   * Going to another slide by its thumbnail while a part of the slide has the focus. The press's default is prevented
+   * so that the focus and a phone's keyboard stay, and the tap is handled when the finger lifts, because WebKit then
+   * sends no click. Chromium still sends one, which is ignored. A finger that moves is scrolling the rail.
    */
   private jumping: { field: Field; x: number; y: number } | null = null;
   private jumped = false;
@@ -945,7 +920,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.go(i);
     if (i < this.slides.length) this.rows.choose(i, e.shiftKey);
   }
-  /** Keys on the rail: PageUp/PageDown change slides; on a thumbnail, Enter edits its words, and the keys that act on a chosen slide choose it first (the rows controller then answers them). */
+  /** Keys on the rail. The rows controller handles the ones for a chosen slide, so choose the slide first. */
   private onRailKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented) return;
     const mod = e.metaKey || e.ctrlKey;
@@ -972,7 +947,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const takes = e.key === 'Delete' || e.key === 'Backspace' || (vertical && (e.altKey || e.shiftKey) && !mod) || (mod && !e.altKey && ['a', 'c', 'd', 'v', 'x'].includes(k));
     if (takes) this.rows.choose(i);
   };
-  /** The headline's edges: Backspace at the start of an empty slide takes the slide away (the caret to the end of the one before); Delete at its end goes on to the words. */
+  /** Backspace at the start of an empty slide removes it. Delete at the headline's end moves to the words. */
   private onTitleExit(e: CustomEvent<{ dir: 'back' | 'forward' }>) {
     e.stopPropagation();
     const s = this.slide;
@@ -982,7 +957,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     this.go(this.cur - 1);
     this.focusBox(this.slide.sub >= 0 ? 'title' : 'words', 'end');
   }
-  /** A Tiny Little Office link pasted alone into empty words: its document on the slide, as Insert ▾ would put it. */
+  /** A Tiny Little Office link pasted into empty words puts its document on the slide. */
   private onWordsPaste = {
     capture: true,
     handleEvent: (e: ClipboardEvent) => {
@@ -996,7 +971,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
       this.change([...made.ops, ...setSub(made.s, fence)]);
     },
   };
-  /** Delete or Backspace on the document on the slide takes it off; Enter or Space opens its menu. */
+  /** Delete removes the slide's document, and Enter or Space opens its menu. */
   private onSubKey = (e: KeyboardEvent) => {
     if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
@@ -1012,9 +987,8 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   /* ---------- drawing ---------- */
 
   /**
-   * The theme as the canvas wears it: its colours, the sizes the layout chose (in the canvas's own width, so the canvas
-   * is the slide scaled, its shape kept at every width: on a phone the type is small, never cut; Paul, 2026-10-13:
-   * "the same aspect ratio forever and shrink the text when in edit mode"), and its decoration as the background.
+   * The canvas's style: the theme's colors and decoration, and the layout's sizes in units of the canvas's width. The
+   * slide keeps its shape at any width, so on a phone the type is small and nothing is cut.
    */
   private canvasStyle(s: Slide, look: Look, size: { w: number; h: number }): string {
     const loud = this.settings.format === 'poster' ? 2 : this.settings.format && s.layout === 't' ? 1.6 : 1;
@@ -1050,7 +1024,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
             : t('deck-one-bullet-line-tab-steps');
     const foot = g ? g.name(this.cur, n) : t('deck-n-total', { n: this.cur + 1, total: n });
     const pickLabel = s.icon ? t('common-change-icon') : t('deck-add-icon');
-    // An empty slot shows a plus in a dashed box, never a stand-in icon that reads as the slide's (Paul, 2026-10-13: "Add icon").
+    // Without an icon the button is a plus in a dashed box. An example icon would look like the slide's own.
     const pick = html`<button type="button" class="deck-pick ${s.icon ? '' : 'empty'}" aria-label=${pickLabel} title=${pickLabel} @click=${() => void this.pickIcon()}>${s.icon && iconNamed(s.icon) ? icon(iconNamed(s.icon)!, 32) : icon(UI.plus, 20)}</button>`;
     return html`<div class="deck-canvas lay-${s.layout || 'b'} ${look.themed ? 'themed' : ''} ${look.theme.dark ? 'dark' : ''} ${sub ? 'has-sub' : ''} ${prose ? 'prose' : ''}" style=${this.canvasStyle(s, look, size)} data-format=${st.format || 'deck'}>
         <div class="deck-head">
@@ -1090,8 +1064,8 @@ export class ToDeckEditor extends DocElement<Slide[]> {
     const slides = this.slides;
     const end = g ? null : this.end;
     const d = this.rows.drag;
-    // The rail's thumbnails stand still (a deck of ten animations runs no clocks on the side) and are thumbnails: a trip on one asks OpenStreetMap for nothing.
-    // A plain deck on a dark page is drawn as the stage shows it, light words on the page's dark (#25).
+    // The thumbnails do not animate, and a map on one does not load tiles from OpenStreetMap. A deck without a theme
+    // on a dark page is drawn in the dark colors, like the slide itself.
     const still: Look = { ...look, ...(!look.themed && drawnDark() ? { theme: PLAIN_ON_DARK } : {}), still: true, thumb: true };
     return html`<nav class="deck-rail" tabindex="-1" aria-label=${g ? t('common-pages') : t('deck-slides')} data-covers @keydown=${this.onRailKey}>
       ${Array.from({ length: n }, (_, i) => {
@@ -1174,8 +1148,8 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   protected updated(changed: PropertyValues<this>) {
     this.drawPresenter();
     if (this.focusNext) void this.updateComplete.then(() => this.placeFocus());
-    // A slide that comes on in the show starts its animations from the beginning; the one leaving is paused.
-    // With reduced motion, every animation here rests where it ends (kit/draw/motion.ts).
+    // Starts the animations of the slide that arrives and pauses the one that leaves. With reduced motion they rest
+    // at their end (kit/draw/motion.ts).
     const show = this.querySelector('.deck-show');
     if (show && changed.has('showing')) {
       const was = show.querySelector('.was');
