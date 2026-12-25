@@ -80,7 +80,8 @@
     border-spacing: 0;
     width: 100%;
     table-layout: fixed;
-    min-width: 26.25rem;
+    /* Each column has room for a number such as 97,750.00, and the table scrolls when they do not all fit. */
+    min-width: calc(var(--sheet-row-w) + var(--sheet-add-w) + var(--cols, 4) * 5.5rem);
   }
   table.sheet th,
   table.sheet td {

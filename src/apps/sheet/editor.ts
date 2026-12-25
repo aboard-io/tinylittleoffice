@@ -1271,7 +1271,7 @@ export class ToSheetEditor extends DocElement<SheetView> {
         />
       </div>
       <div class="sheet-scroll">
-        <table class="sheet ${w ? 'sized' : ''} ${picking ? 'picking' : ''} ${this.many ? 'selecting' : ''}" @copy=${{ handleEvent: this.onCopy, capture: true }} @cut=${{ handleEvent: this.onCopy, capture: true }} @paste=${{ handleEvent: this.onPaste, capture: true }} style=${gutter + (w ? `width: calc(var(--sheet-row-w) + var(--sheet-add-w) + ${w.slice(0, n).reduce((a, b) => a + b, 0) / 16}rem)` : '')}>
+        <table class="sheet ${w ? 'sized' : ''} ${picking ? 'picking' : ''} ${this.many ? 'selecting' : ''}" @copy=${{ handleEvent: this.onCopy, capture: true }} @cut=${{ handleEvent: this.onCopy, capture: true }} @paste=${{ handleEvent: this.onPaste, capture: true }} style=${gutter + (w ? `width: calc(var(--sheet-row-w) + var(--sheet-add-w) + ${w.slice(0, n).reduce((a, b) => a + b, 0) / 16}rem)` : `--cols: ${n}`)}>
           <colgroup>
             <col class="gutter" />
             ${cols.map((_, c) => html`<col style=${w ? `width:${(w[c] ?? NEW_COL) / 16}rem` : ''} />`)}

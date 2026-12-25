@@ -28,6 +28,7 @@ import {
   dropLine,
   hasEngine,
   isNote,
+  saysIt,
   live,
   moveLines,
   pastedLines,
@@ -520,7 +521,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
           ${graph && colour >= 0 ? html`<span class="calc-swatch" style=${`--c:${SERIES[colour % SERIES.length]}`} aria-hidden="true"></span>` : nothing}
           <input class="calc-line" aria-label=${t('calc-line-n', { n })} .value=${l} ?readonly=${this.readOnly} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"
             @focus=${(e: Event) => this.settled.delete(e.target as HTMLInputElement)} @change=${(e: Event) => this.onLineChange(e, i)} @keydown=${(e: KeyboardEvent) => this.onLineKey(e, i)} @paste=${(e: ClipboardEvent) => this.onBoxPaste(e, i)} />
-          ${graph || note ? nothing : all[i].text ? html`<button type="button" class="calc-ans" aria-label=${t('calc-put-answer-in-line', { answer: all[i].text })} @mousedown=${keep} @click=${() => this.put(all[i].text.replace(/−/g, '-'))}>= ${all[i].text}</button>` : html`<span class="calc-why">${whyNot(all[i])}</span>`}
+          ${graph || note || saysIt(l, all[i]) ? nothing : all[i].text ? html`<button type="button" class="calc-ans" aria-label=${t('calc-put-answer-in-line', { answer: all[i].text })} @mousedown=${keep} @click=${() => this.put(all[i].text.replace(/−/g, '-'))}>= ${all[i].text}</button>` : html`<span class="calc-why">${whyNot(all[i])}</span>`}
           ${tool({ label: t('calc-take-away-line-n', { n }), icon: UI.close, cls: 'calc-drop', does: () => this.run((w) => removeLine(w, i)) })}
         </li>`;
       })}

@@ -1653,8 +1653,10 @@ draw-drag-to-move-corner-handle = سرکانے کے لیے کھینچیں۔ کو
 draw-drag-end-onto-shape = کسی سرے کو شکل پر کھینچ کر لے جائیں تو وہ اس سے جڑ جائے گا۔
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = ڈرائنگ کینوس۔ V چنتا ہے؛ R، E، D، L، A، T بناتے ہیں؛ تیر تھوڑا سرکاتے ہیں؛ [ اور ] گھماتے ہیں؛ Enter متن میں ترمیم کرتا ہے؛ Delete ہٹاتا ہے۔
-# en: 4421c5912fa5d727f23883b0a69028e195e3717b
-draw-tap-shape-to-select-it = کسی شکل کو چننے کے لیے اس پر ٹیپ کریں، یا کئی کے گرد کھینچیں۔ ڈرا کرنے کے لیے کوئی ٹول لیں۔
+# en: d0eccbafa9a5b071200d74ff93c9ad63b47cc933
+draw-tap-shape-to-select-it = کسی شکل کو چننے کے لیے اس پر ٹیپ کریں، یا کئی کے گرد کھینچیں۔
+# en: 0898fc5161d34486a5f5d1e6d9f3150e5126741a
+draw-pick-a-tool = ڈرا کرنے کے لیے کوئی ٹول لیں۔
 # en: 6f72f3cd1255e9bb344a1f9adb5fc64770f07cd5
 draw-rotate-left = بائیں گھمائیں
 # en: b75f23d1d0e44603289911e22ad5efd66157913a

@@ -100,6 +100,7 @@
     background: none;
     font: 1rem var(--to-font-mono);
     color: var(--to-ink-2);
+    text-overflow: ellipsis;
   }
   /* A note, which spans the tape. */
   .calc-note .calc-line {

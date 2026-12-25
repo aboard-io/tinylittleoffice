@@ -59,7 +59,8 @@ test('draws each line of the tape with its answer, and a hint when empty', async
   expect(lines(el)).toEqual(['a = 6', 'a * 7', 'nope']);
   await until(() => hasEngine());
   await settle(el);
-  expect(answers(el)).toEqual(['= 6', '= 42']);
+  // "a = 6" already shows its answer.
+  expect(answers(el)).toEqual(['= 42']);
   expect(whys(el)).toEqual(['Unknown: nope']);
   expect(bar(el, 'Calculator').getAttribute('aria-pressed')).toBe('true');
   expect(bar(el, 'Graph').getAttribute('aria-pressed')).toBe('false');
@@ -77,7 +78,7 @@ test('a sentence is a note with no answer, and a typo says what is unknown', asy
   expect(rows[0].querySelector('.calc-ans')).toBeNull();
   await until(() => hasEngine());
   await settle(el);
-  expect(answers(el)).toEqual(['= 18', '= 270']);
+  expect(answers(el)).toEqual(['= 270']);
   expect(whys(el)).toEqual(['Unknown: cmm']);
   expect(getComputedStyle(rows[0].querySelector('.calc-line')!).fontFamily).not.toBe(getComputedStyle(rows[1].querySelector('.calc-line')!).fontFamily);
 });
@@ -214,7 +215,10 @@ test('a tape line can be edited or deleted, and an answer inserted in the line',
   second.dispatchEvent(new Event('change', { bubbles: true }));
   await settle(el);
   expect(last()).toBe('a = 5\na + 1\na * 10\n');
-  expect(answers(el)).toEqual(['= 5', '= 6', '= 50']);
+  expect(answers(el)).toEqual(['= 6', '= 50']);
+  el.querySelector<HTMLButtonElement>('.calc-ans')!.click();
+  await settle(el);
+  expect(display(el).value).toBe('6');
   el.querySelector<HTMLButtonElement>('button[aria-label="Delete line 2"]')!.click();
   await settle(el);
   expect(last()).toBe('a = 5\na * 10\n');
@@ -223,9 +227,6 @@ test('a tape line can be edited or deleted, and an answer inserted in the line',
   now.dispatchEvent(new Event('change', { bubbles: true }));
   await settle(el);
   expect(last()).toBe('a = 5\n');
-  el.querySelector<HTMLButtonElement>('.calc-ans')!.click();
-  await settle(el);
-  expect(display(el).value).toBe('5');
   // Undo reverts each step, and Clear the tape removes all lines.
   bar(el, 'Undo').click();
   await settle(el);

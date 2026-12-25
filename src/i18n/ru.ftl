@@ -1701,8 +1701,10 @@ draw-drag-to-move-corner-handle = Потяните, чтобы двигать. �
 draw-drag-end-onto-shape = Перетащите конец на фигуру, чтобы прикрепить его.
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = Холст для рисования. V выбирает; R, E, D, L, A, T рисуют; стрелки сдвигают; [ и ] вращают; Enter правит текст; Delete убирает.
-# en: 4421c5912fa5d727f23883b0a69028e195e3717b
-draw-tap-shape-to-select-it = Нажмите на фигуру, чтобы выбрать её, или обведите несколько. Чтобы рисовать, выберите инструмент.
+# en: d0eccbafa9a5b071200d74ff93c9ad63b47cc933
+draw-tap-shape-to-select-it = Нажмите на фигуру, чтобы выбрать её, или обведите несколько.
+# en: 0898fc5161d34486a5f5d1e6d9f3150e5126741a
+draw-pick-a-tool = Чтобы рисовать, выберите инструмент.
 # en: 6f72f3cd1255e9bb344a1f9adb5fc64770f07cd5
 draw-rotate-left = Повернуть влево
 # en: b75f23d1d0e44603289911e22ad5efd66157913a

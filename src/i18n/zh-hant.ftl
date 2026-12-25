@@ -1633,8 +1633,10 @@ draw-drag-to-move-corner-handle = 拖曳移動。角落的控點調整大小，�
 draw-drag-end-onto-shape = 把一端拖曳到圖形上即可連接。
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = 繪圖畫布。V 選取；R、E、D、L、A、T 繪製；方向鍵微移；[ 和 ] 旋轉；Enter 編輯文字；Delete 移除。
-# en: 4421c5912fa5d727f23883b0a69028e195e3717b
-draw-tap-shape-to-select-it = 點一下圖形即可選取，或拖曳框住多個圖形。要繪圖，請選一個工具。
+# en: d0eccbafa9a5b071200d74ff93c9ad63b47cc933
+draw-tap-shape-to-select-it = 點一下圖形即可選取，或拖曳框住多個圖形。
+# en: 0898fc5161d34486a5f5d1e6d9f3150e5126741a
+draw-pick-a-tool = 要繪圖，請選一個工具。
 # en: 6f72f3cd1255e9bb344a1f9adb5fc64770f07cd5
 draw-rotate-left = 向左旋轉
 # en: b75f23d1d0e44603289911e22ad5efd66157913a

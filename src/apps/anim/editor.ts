@@ -159,6 +159,8 @@ export class ToAnimEditor extends DocElement<AnimView> {
   }
   protected updated(changed: PropertyValues) {
     super.updated(changed);
+    // An empty animation needs its drawing tools at once, as the Drawing Tool does.
+    this.dataset.bar = this.view.shapes.length ? '' : 'always';
     const draw = this.drawEl;
     if (draw && this.handOver) {
       const list = this.handOver;

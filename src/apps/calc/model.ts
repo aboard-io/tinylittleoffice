@@ -245,6 +245,9 @@ function withoutAnswer(line: string, scope: Record<string, unknown>): string {
  */
 export const isNote = (line: string, answer: string): boolean => !answer && /[.:!]$/.test(line) && (line.match(/\p{L}{2,}/gu) ?? []).length >= 2;
 
+/** Whether a line already shows its answer: "58" and "drinks = 58" do. */
+export const saysIt = (line: string, r: Result): boolean => Number(line.slice(line.indexOf('=') + 1).trim() || NaN) === r.number;
+
 /** The answer to show for the line being typed. In "a = …", the words before "=" are a name. */
 export function live(entry: string, lines: string[], mode: Mode): string {
   if (!entry.trim()) return '';

@@ -54,6 +54,17 @@ async function pick(el: ToDrawEditor, opener: HTMLElement | string, words: strin
 }
 const key = (el: HTMLElement, k: string, more: KeyboardEventInit = {}) => el.querySelector<HTMLElement>('.draw-wrap')!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...more }));
 
+test('an empty drawing asks for a tool, and keeps its bar on a phone until there is a shape', async () => {
+  const { el } = await editor();
+  const hint = () => el.querySelector('.draw-hint')!.textContent!.trim();
+  expect(hint()).toBe('Pick a tool to draw.');
+  expect(el.dataset.bar).toBe('always');
+  el.value = 'kind | x | y | w | h\n--- | --- | --- | --- | ---\nrect | 1 | 1 | 4 | 3\n';
+  await el.updateComplete;
+  expect(hint()).toBe('Tap a shape to select it, or drag around several.');
+  expect(el.dataset.bar).toBe('');
+});
+
 test('a tool and a tap or a drag draws a shape, and keys nudge and delete it', async () => {
   const { el, last, changes } = await editor();
   expect(button(el, 'Select').getAttribute('aria-pressed')).toBe('true');

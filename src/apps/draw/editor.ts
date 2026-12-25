@@ -291,6 +291,8 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const at = document.activeElement;
     if (this.hadFocus && this.drawnGrid !== grid && (!at || at === document.body || !at.isConnected)) this.focusCanvas();
     this.drawnGrid = grid;
+    // On a phone the bar is hidden until a tap in the document, but an empty drawing needs its tools at once.
+    this.dataset.bar = this.shapes.length || grid ? '' : 'always';
     if (this.editing >= 0) this.placeWords();
     const bar = this.querySelector<ToContext>('.draw-context');
     if (!bar) return;
@@ -1043,7 +1045,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     if (this.editing >= 0) return t('draw-type-words-enter-is-done');
     if (this.chosen.length > 1) return t('draw-drag-to-move-them-together');
     if (this.selected) return isLine(this.selected.k) ? t('draw-drag-end-onto-shape') : t('draw-drag-to-move-corner-handle');
-    return t('draw-tap-shape-to-select-it');
+    return this.shapes.length ? t('draw-tap-shape-to-select-it') : t('draw-pick-a-tool');
   }
 
   render() {

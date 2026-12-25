@@ -1660,8 +1660,10 @@ draw-drag-to-move-corner-handle = Rale pou deplase. Manch nan kwen an chanje gwo
 draw-drag-end-onto-shape = Rale yon bout sou yon fòm pou tache l.
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = Twal desen. V chwazi; R, E, D, L, A, T desine; flèch yo pouse; [ ak ] vire; Enter edite tèks; Delete retire.
-# en: 4421c5912fa5d727f23883b0a69028e195e3717b
-draw-tap-shape-to-select-it = Tape yon fòm pou chwazi l, oswa rale otou plizyè. Pran yon zouti pou desine.
+# en: d0eccbafa9a5b071200d74ff93c9ad63b47cc933
+draw-tap-shape-to-select-it = Tape yon fòm pou chwazi l, oswa rale otou plizyè.
+# en: 0898fc5161d34486a5f5d1e6d9f3150e5126741a
+draw-pick-a-tool = Pran yon zouti pou desine.
 # en: 6f72f3cd1255e9bb344a1f9adb5fc64770f07cd5
 draw-rotate-left = Vire agòch
 # en: b75f23d1d0e44603289911e22ad5efd66157913a

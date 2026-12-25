@@ -1626,8 +1626,10 @@ draw-drag-to-move-corner-handle = ドラッグで移動。角のハンドルで�
 draw-drag-end-onto-shape = 端を図形にドラッグすると、つながります。
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = 描画キャンバス。Vで選択、R・E・D・L・A・Tで描画、矢印で少し移動、[ と ] で回転、Enterでテキストを編集、Deleteで削除します。
-# en: 4421c5912fa5d727f23883b0a69028e195e3717b
-draw-tap-shape-to-select-it = 図形をタップして選択するか、複数を囲むようにドラッグします。描くにはツールを選びます。
+# en: d0eccbafa9a5b071200d74ff93c9ad63b47cc933
+draw-tap-shape-to-select-it = 図形をタップして選択するか、複数を囲むようにドラッグします。
+# en: 0898fc5161d34486a5f5d1e6d9f3150e5126741a
+draw-pick-a-tool = 描くにはツールを選びます。
 # en: 6f72f3cd1255e9bb344a1f9adb5fc64770f07cd5
 draw-rotate-left = 左に回転
 # en: b75f23d1d0e44603289911e22ad5efd66157913a

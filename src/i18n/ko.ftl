@@ -1600,8 +1600,10 @@ draw-drag-to-move-corner-handle = 끌면 이동합니다. 모서리 핸들은 �
 draw-drag-end-onto-shape = 끝점을 도형으로 끌면 연결됩니다.
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = 그리기 캔버스. V는 선택, R, E, D, L, A, T는 그리기, 화살표는 조금씩 이동, [와 ]는 회전, Enter는 텍스트 편집, Delete는 삭제입니다.
-# en: 4421c5912fa5d727f23883b0a69028e195e3717b
-draw-tap-shape-to-select-it = 도형을 탭해서 선택하거나, 끌어서 여러 개를 둘러싸세요. 그리려면 도구를 고르세요.
+# en: d0eccbafa9a5b071200d74ff93c9ad63b47cc933
+draw-tap-shape-to-select-it = 도형을 탭해서 선택하거나, 끌어서 여러 개를 둘러싸세요.
+# en: 0898fc5161d34486a5f5d1e6d9f3150e5126741a
+draw-pick-a-tool = 그리려면 도구를 고르세요.
 # en: 6f72f3cd1255e9bb344a1f9adb5fc64770f07cd5
 draw-rotate-left = 왼쪽으로 회전
 # en: b75f23d1d0e44603289911e22ad5efd66157913a

@@ -1690,8 +1690,10 @@ draw-drag-to-move-corner-handle = גרירה להזזה. הידית בפינה �
 draw-drag-end-onto-shape = גרירת קצה אל צורה מחברת אותו אליה.
 # en: 9cacab39109399036915a6b67336853e622472cd
 draw-drawing-canvas-v-selects-r = משטח ציור. V בוחר; R, E, D, L, A, T מציירים; החצים מזיזים מעט; [ ו־] מסובבים; Enter עורך טקסט; Delete מסיר.
-# en: 4421c5912fa5d727f23883b0a69028e195e3717b
-draw-tap-shape-to-select-it = הקשה על צורה בוחרת אותה, וגרירה סביב כמה צורות בוחרת את כולן. לציור בוחרים כלי.
+# en: d0eccbafa9a5b071200d74ff93c9ad63b47cc933
+draw-tap-shape-to-select-it = הקשה על צורה בוחרת אותה, וגרירה סביב כמה צורות בוחרת את כולן.
+# en: 0898fc5161d34486a5f5d1e6d9f3150e5126741a
+draw-pick-a-tool = לציור בוחרים כלי.
 # en: 6f72f3cd1255e9bb344a1f9adb5fc64770f07cd5
 draw-rotate-left = סיבוב שמאלה
 # en: b75f23d1d0e44603289911e22ad5efd66157913a
