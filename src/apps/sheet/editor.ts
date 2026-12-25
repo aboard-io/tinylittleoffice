@@ -1373,8 +1373,8 @@ export class ToSheetEditor extends DocElement<SheetView> {
               this.pressed = false;
               const input = e.target as HTMLInputElement;
               input.select();
-              // WebKit on a phone puts its caret where the finger was just after the click: the words are selected again once it has.
-              setTimeout(() => document.activeElement === input && input.selectionStart === input.selectionEnd && input.select(), 0);
+              // WebKit on a phone puts its caret where the finger was just after the click: the words are selected again once it has, unless something is typed by then.
+              setTimeout(() => document.activeElement === input && !this.typingIn(r, c) && input.selectionStart === input.selectionEnd && input.select(), 0);
             }}
             @blur=${(e: FocusEvent) => {
               // A caret in the formula only while it is edited in place; a value's caret says nothing of where the formula's is.
