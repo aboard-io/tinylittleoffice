@@ -4,6 +4,7 @@ import { test, expect, afterEach, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { link, mount, openShare, tick, until } from './helpers.ts';
 import { apps } from '../../src/kit/core/apps.ts';
+import { editDoc } from '../../src/kit/ui/doc-dialog.ts';
 import { decodeDoc, isSealed } from '../../src/kit/core/codec.ts';
 import { forgetAll, keep, Keeper, library, localDay } from '../../src/kit/share/library.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
@@ -394,6 +395,31 @@ test('when a control with the focus is hidden or disabled, the focus goes to the
   await until(() => document.activeElement === shell.querySelector('dialog[open]'));
   close.disabled = false;
   shell.querySelector<HTMLDialogElement>('dialog[open]')!.close();
+});
+
+test('while a placed document is edited in its dialog, no key opens the menu, Share or another dialog over it', async () => {
+  const shell = await mount('#/b2/write');
+  await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
+  const done = editDoc({ app: 'diagram', text: '- Plan\n' });
+  await until(() => !!document.querySelector('.to-doc-dialog to-diagram-editor .dg-pic'));
+  const at = document.querySelector('.to-doc-dialog-body')!;
+  for (const [key, shiftKey] of [
+    ['k', false],
+    ['f', false],
+    ['/', false],
+    ['s', true],
+    ['d', true],
+  ] as const) {
+    const e = new KeyboardEvent('keydown', { key, shiftKey, ctrlKey: true, bubbles: true, cancelable: true });
+    at.dispatchEvent(e);
+    expect(e.defaultPrevented, key).toBe(true);
+  }
+  await tick(100);
+  expect([...document.querySelectorAll('dialog:modal')].map((d) => d.className)).toEqual(['to-doc-dialog']);
+  document.querySelector<HTMLButtonElement>('.to-doc-dialog-cancel')!.click();
+  await done;
+  shell.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+  await until(() => !!document.querySelector('dialog.to-drawer:modal'));
 });
 
 test('See more on a slide of a locked deck opens the document sealed', async () => {

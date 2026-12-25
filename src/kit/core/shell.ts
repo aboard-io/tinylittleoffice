@@ -655,15 +655,18 @@ export class ToShell extends LitElement {
   /** What the page's commands act on (kit/core/keys.ts). */
   get page(): Page {
     const shell = this;
+    // While a document placed in this one is edited in its dialog, nothing opens over it: what is not yet Done would
+    // be lost with the page. The key does nothing.
+    const opens = (open: () => unknown) => () => void (document.querySelector('.to-doc-dialog:modal') || open());
     return {
       flush: this.flushLink,
       print: () => void printDoc(this.current()),
-      shortcuts: this.showKeys,
-      find: () => this.showFind(),
+      shortcuts: opens(this.showKeys),
+      find: opens(() => this.showFind()),
       keep: () => this.keepNow(),
-      share: () => void (!this.sealed && this.openShare()),
-      download: () => void this.openDownload(),
-      search: () => void this.findAnything(),
+      share: opens(() => !this.sealed && this.openShare()),
+      download: opens(() => this.openDownload()),
+      search: opens(() => this.findAnything()),
       doc: !!this.def,
       editing: !!this.def && !this.display,
       // A getter, because the drawer may hold this object from before the editor was up.

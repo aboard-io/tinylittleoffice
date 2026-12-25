@@ -725,6 +725,7 @@ function stepsOf(family: string): fc.Arbitrary<Walk>[] {
 async function start(app: string, family: string, size: Size): Promise<{ model: Model; real: Real }> {
   stepSize(0);
   slowWord = '';
+  stacked.length = 0;
   let vv: FakeVV | null = null;
   if (size === 'phone') vv = fakeViewport();
   const shell = await mount(await templateLink(app));
