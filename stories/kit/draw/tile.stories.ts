@@ -6,8 +6,8 @@ import { parse } from '../../../src/doc/index.ts';
 import { parseTile, tileCss, tileSvg } from '../../../src/kit/draw/tile.ts';
 
 /**
- * A repeating background tile (kit/draw/tile.ts): a small grid of coloured squares in one head field, which a drawing,
- * a slide or a web page draws behind its content. The default is the Drawing Tool's birthday card's.
+ * A repeating background tile (kit/draw/tile.ts): a small grid of colored squares in one head field, which a drawing,
+ * a slide or a web page draws behind its content. The default is the one in the Drawing Tool's birthday card.
  */
 const OWN = templates()
   .map((t) => parse(t.doc).head.tile)

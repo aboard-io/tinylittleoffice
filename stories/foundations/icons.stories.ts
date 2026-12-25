@@ -7,14 +7,13 @@ import { chooseIcon, type IconChoice } from '../../src/kit/ui/icons-picker.ts';
 import type { ToDialog } from '../../src/kit/ui/dialog.ts';
 
 /**
- * The icons: the kit's own (kit/draw/icons.ts `UI`, what the bars and menus draw, Lucide's), the whole of Lucide that a
- * document may name (searched as the picker searches it), and the picker itself (kit/ui/icons-picker.ts `chooseIcon`),
- * with the Emoji set beside the icons.
+ * The icons: the interface's own (kit/draw/icons.ts `UI`, from Lucide), all of Lucide, which a document can use, with
+ * the picker's search, and the picker itself with its emoji (kit/ui/icons-picker.ts `chooseIcon`).
  */
 const meta = { title: 'Foundations/Icons' } satisfies Meta;
 export default meta;
 
-/** Every icon of `UI`, by its key, at the size a bar draws them (`icon(node)`, 20). */
+/** The icons of `UI` by key, at the size of a bar's (`icon(node)`, 20). */
 export const Interface: StoryObj = {
   render: () =>
     html`<div class="sb-icons">
@@ -22,7 +21,7 @@ export const Interface: StoryObj = {
     </div>`,
 };
 
-/** Lucide's icons, as a document names them: the words typed find them by name, tag and category, best first. */
+/** Lucide's icons under the names that a document uses. The search matches the name, tags and category, best first. */
 export const Library: StoryObj<{ query: string; size: number }> = {
   args: { query: 'calendar', size: 24 },
   argTypes: { query: { control: 'text' }, size: { control: { type: 'range', min: 12, max: 48, step: 4 } } },
@@ -40,7 +39,7 @@ export const Library: StoryObj<{ query: string; size: number }> = {
 
 type PickerArgs = Required<Pick<IconChoice, 'emoji' | 'none'>> & { current: string; suggested: string };
 
-/** The icon and emoji picker, opened as the story draws (and again by its button): what is picked is told to Actions. */
+/** The icon and emoji picker, open from the start and again with its button. The Actions panel shows what is picked. */
 export const Picker: StoryObj<PickerArgs> = {
   args: { emoji: true, none: false, current: 'heart', suggested: 'cake, gift, party-popper' },
   argTypes: {
@@ -49,7 +48,7 @@ export const Picker: StoryObj<PickerArgs> = {
     current: { description: 'The icon there now, shown pressed' },
     suggested: { description: 'Icons offered first, by name, comma-separated' },
   },
-  // The picker is a modal on the page's body: it goes with the story.
+  // The picker is a modal on the page's body, so it is closed when the story is.
   beforeEach: () => () => document.querySelectorAll<ToDialog>('to-dialog.to-icons').forEach((d) => d.close()),
   render: (args) => {
     const open = () =>

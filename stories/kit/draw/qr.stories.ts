@@ -8,8 +8,8 @@ import { utf8 } from '../../../src/kit/draw/draw.ts';
 import { QR_MAX_BYTES, qrSvg } from '../../../src/kit/draw/qr.ts';
 
 /**
- * A QR code from bytes (kit/draw/qr.ts): byte mode, level L, the smallest version that fits. The default is the link
- * of the Word Processor's letter template, as a document's own QR code holds its link; up to QR_MAX_BYTES bytes.
+ * A QR code from bytes (kit/draw/qr.ts): byte mode, level L, the smallest version that fits, up to QR_MAX_BYTES
+ * bytes. The default is the link to the Word Processor's letter template.
  */
 const LINK = `https://tinylittleoffice.com/write/${routeHash('write', encodeDoc(templates()[0].doc))}`;
 

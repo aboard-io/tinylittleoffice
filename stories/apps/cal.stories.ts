@@ -2,7 +2,7 @@ import type { Meta } from '@storybook/web-components-vite';
 import { templates as list } from '../../src/apps/cal/templates.ts';
 import { appMeta, blank, editable, readOnly, shared, templates, type AppArgs } from './app.ts';
 
-/** The Calendar: labelled spans of time on a month, a year or a schedule, or a Gantt chart. */
+/** The Calendar: labeled spans of time on a month, a year or a schedule, or a Gantt chart. */
 const meta = {
   title: 'Apps/Calendar',
   component: 'to-cal-editor',

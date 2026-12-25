@@ -1,8 +1,8 @@
 /**
- * <to-text>, the one editor of words (kit/text/text.ts), alone: given its blocks, it turns every edit into the kernel's
- * operations in "text-ops", and the host applies them and hands the blocks back, as every app does. Its three shapes:
- * `doc` (any block; Enter splits), `lines` (items and paragraphs: a slide's words) and `line` (one block: a title, a
- * cell, a shape's label; Enter says "text-enter"). The words are the Word Processor's meeting template's.
+ * <to-text> (kit/text/text.ts), the text editor of all apps, alone. It gets its blocks and fires "text-ops" with the
+ * kernel's operations for each edit. The host applies them and gives the blocks back. It has three shapes: `doc` (any
+ * block; Enter splits), `lines` (items and paragraphs, as on a slide) and `line` (one block, such as a title, a cell
+ * or a shape's label; Enter fires "text-enter"). The text is from the Word Processor's meeting template.
  */
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { action } from 'storybook/actions';
@@ -18,14 +18,14 @@ interface Args {
   marksOnly: boolean;
   noBubble: boolean;
   placeholder: string;
-  /** Offer the host's people after "@". */
+  /** Offers the host's people after "@". */
   mentions: boolean;
-  /** Given no words. */
+  /** Starts without text. */
   empty: boolean;
 }
 
 const MEETING = templates().find((t) => t.id === 'meeting')!.doc;
-/** The words each shape is given: the whole meeting for a doc, its agenda's items for lines, its title for a line. */
+/** The text for each shape: the whole meeting for a doc, its agenda's items for lines, its title for a line. */
 const blocksFor = (shape: Shape): Block[] => {
   const all = parse(MEETING).blocks;
   if (shape === 'doc') return all;
@@ -33,10 +33,10 @@ const blocksFor = (shape: Shape): Block[] => {
   return all.slice(0, 1);
 };
 
-/** A <to-text> over `blocks`, its ops applied by the story as a host applies them, the blocks handed back. */
+/** A <to-text> whose operations the story applies, as a host does, and gives the blocks back. */
 function textBox(args: Args): HTMLElement {
   const host = box();
-  // A read-only editor is one inside an element marked readonly (kit/core/element.ts), as an app's editor is.
+  // An editor is read-only inside an element marked readonly (kit/core/element.ts).
   if (args.readOnly) host.setAttribute('readonly', '');
   const el = new ToText();
   el.shape = args.shape;
@@ -75,17 +75,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<Args>;
 
-/** A document: headings, items, tasks; select words for the bubble, type ":" and a letter for an icon. */
+/** A document with headings, items and tasks. Select text for the bubble, or type ":" and a letter for an icon. */
 export const Doc: Story = {};
-/** Items and paragraphs, as a slide's words: Backspace at the start says "text-exit". */
+/** Items and paragraphs, as on a slide. Backspace at the start fires "text-exit". */
 export const Lines: Story = { args: { shape: 'lines' } };
-/** One block, as a title or a cell: Enter says "text-enter". */
+/** One block, as a title or a cell. Enter fires "text-enter". */
 export const Line: Story = { args: { shape: 'line' } };
-/** Nothing in it yet: the placeholder. */
+/** Without text: the placeholder. */
 export const Empty: Story = { args: { shape: 'line', placeholder: 'A title', empty: true } };
-/** Shown, not edited. */
+/** Read-only. */
 export const ReadOnly: Story = { args: { readOnly: true } };
-/** A shape's label: bold, italic and the rest, no links, no notes, no lists. */
+/** A shape's label: bold, italic and the like, without links, notes or lists. */
 export const MarksOnly: Story = { args: { shape: 'line', marksOnly: true } };
 /** "@" and a letter offers the host's people. */
 export const Mentions: Story = { args: { mentions: true } };

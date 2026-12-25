@@ -9,9 +9,9 @@ import { CHART_KINDS, chartPage, suggestChart, type ChartKind } from '../../../s
 import { pageSvg } from '../../../src/kit/draw/draw.ts';
 
 /**
- * Charts from a table with no setup (kit/draw/chart.ts): the first column the labels, every other column of numbers a
- * series, From | To | Amount a Sankey. Drawn as SVG, the same under node as in a page. The tables are the
- * Spreadsheet's templates that ask for a chart, read as the Spreadsheet reads them (`chartOfSheet`).
+ * Charts from a table with no setup (kit/draw/chart.ts): the first column has the labels, each other column of
+ * numbers is a series, and From | To | Amount is a Sankey. They are SVG, the same under node as in a page. The tables
+ * are from the Spreadsheet's templates that have a chart, read with `chartOfSheet`.
  */
 const charted = templates().filter((t) => readSheet(parse(t.doc)).table.chart);
 
@@ -44,7 +44,7 @@ const meta = {
 export default meta;
 
 export const Chart: StoryObj<ChartArgs> = {};
-/** Every kind over the same table. */
+/** Each kind over the same table. */
 export const EveryKind: StoryObj<ChartArgs> = {
   render: (args) => {
     const data = chartOfSheet(readSheet(parse(charted.find((t) => t.id === args.template)!.doc)));

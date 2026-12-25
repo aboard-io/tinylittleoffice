@@ -14,9 +14,9 @@ interface DocArgs {
 }
 
 /**
- * <to-doc-dialog>: another document held in this one, edited where it is, in that app's own editor in a modal (the
- * whole screen on a phone). Done hands back the text, Cancel null. `editDoc({ app, text })` opens one;
- * `editTable(table)` opens the Spreadsheet over one table block, with its size in the dialog's bar.
+ * <to-doc-dialog>: edits an embedded document in its own app's editor, in a modal (the whole screen on a phone). Done
+ * returns the text, and Cancel null. `editDoc({ app, text })` opens one. `editTable(table)` opens the Spreadsheet
+ * over one table block, with its size in the dialog's bar.
  */
 const meta = {
   title: 'Kit/UI/Doc dialog',
@@ -28,7 +28,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<DocArgs>;
 
-/** A document of another app, from its first template: Done's text is told to the Actions panel. */
+/** A document of another app, from its first template. The Actions panel shows the text from Done. */
 export const EditDoc: Story = {
   render: ({ app }, ctx) => {
     const text = (ctx as unknown as Loaded).loaded.templates[0]?.doc ?? '';
@@ -36,7 +36,7 @@ export const EditDoc: Story = {
   },
 };
 
-/** A table block, from the Spreadsheet's first template, with Rows and Columns: Done's block is told. */
+/** A table block from the Spreadsheet's first template, with Rows and Columns. The Actions panel shows the block from Done. */
 export const EditTable: Story = {
   args: { app: 'sheet' },
   argTypes: { app: { table: { disable: true } } },

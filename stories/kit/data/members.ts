@@ -1,8 +1,7 @@
 /**
- * The rows the table's stories show: the Spreadsheet's membership roll (its `members` template, src/apps/sheet/
- * templates.ts), read with the kernel and worked out (its renewals are formulas), each column typed as the sheet types
- * it. A host's records are rows like these; none is made up here. `many` repeats the roll to the length asked, each
- * copy's rows their own ids, for the story that shows how a long table scrolls.
+ * The rows for the table's stories: the Spreadsheet's `members` template (src/apps/sheet/templates.ts), read and
+ * evaluated with the kernel, since its renewal dates are formulas, with each column typed as in the sheet. `many`
+ * repeats the rows, with new ids, for the story about a long table.
  */
 import { evaluate, firstTable, parse, serialToIso, tableAt } from '../../../src/doc/index.ts';
 import type { EnumOption, RecordOption, TableColumn, TableRow } from '../../../src/editors.ts';
@@ -21,10 +20,10 @@ export interface Member extends TableRow {
   role: string;
 }
 
-/** The roles' colors: the kit's chips, each a color of the kit's charts. */
+/** The colors of the roles, from the kit's charts. */
 const COLORS = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#e69f00', '#56b4e9'];
 
-/** The roll's rows and its columns, as the sheet holds them. */
+/** The template's rows and columns. */
 export async function members(): Promise<{ rows: Member[]; columns: TableColumn<Member>[]; title: string }> {
   const tpl = (await templatesOf('sheet')).find((x) => x.id === 'members')!;
   const doc = parse(tpl.doc);
@@ -61,7 +60,7 @@ export async function members(): Promise<{ rows: Member[]; columns: TableColumn<
   return { rows, columns, title: tpl.name };
 }
 
-/** The roll repeated to `n` rows, each its own id. */
+/** The rows repeated to `n`, each with its own id. */
 export function many(rows: Member[], n: number): Member[] {
   return Array.from({ length: n }, (_, i) => ({ ...rows[i % rows.length], id: `r${i}`, plot: `${rows[i % rows.length].plot}-${Math.floor(i / rows.length) + 1}` }));
 }
@@ -76,9 +75,8 @@ export interface Lead extends TableRow {
 }
 
 /**
- * The Board's sales pipeline (its `pipeline` template, src/apps/board/templates.ts) as a CRM's leads: a deal a row, its
- * company one of the companies the pipeline names (the host's records a record column picks from, each its id), its
- * stages the lanes in their order.
+ * The Board's `pipeline` template (src/apps/board/templates.ts) as a CRM's leads: a row per deal, whose company is
+ * one of the host's records, with its id, and whose stages are the lanes in their order.
  */
 export async function pipeline(): Promise<{ rows: Lead[]; companies: RecordOption[]; stages: EnumOption[] }> {
   const tpl = boardTemplates().find((x) => x.id === 'pipeline')!;

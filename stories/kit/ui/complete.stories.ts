@@ -9,10 +9,10 @@ interface CompleteArgs {
 }
 
 /**
- * <to-complete>: the list under the caret while ":" and letters are typed in a <to-text> (":ca"), icons and emoji
- * whose names begin with the letters, the best eight. Its editor says what was typed (`show(rect, items)`), moves the
- * highlight (`move`) and picks (`current`); a tap on a row says "complete-pick". Here a field stands in for the words:
- * type in it, the arrows move the highlight and Enter picks.
+ * <to-complete>: the list under the caret while ":" and letters are typed in a <to-text> (":ca"), with the best eight
+ * matches among icons and emoji. The editor calls `show(rect, items)`, moves the highlight (`move`) and picks
+ * (`current`). A tap on a row fires "complete-pick". Here a field takes the place of the text: type in it, move the
+ * highlight with the arrow keys, and pick with Enter.
  */
 const meta = {
   title: 'Kit/UI/Complete',
@@ -47,5 +47,5 @@ const meta = {
 export default meta;
 
 export const Icons: StoryObj<CompleteArgs> = {};
-/** Where the words hold no icons (a shape's label), emoji alone. */
+/** Only emoji, for text without icons (a shape's label). */
 export const EmojiOnly: StoryObj<CompleteArgs> = { args: { query: 'heart', icons: false } };

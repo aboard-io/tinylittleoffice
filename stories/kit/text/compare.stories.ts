@@ -1,9 +1,8 @@
 /**
- * <to-compare> (kit/ui/compare.ts): two documents side by side, block by block, what the second changed marked; for a
- * person reviewing what an agent or a colleague did. Given its two sides as `a` and `b` (an app and a payload, as a
- * link holds them), here the contract template and Carol's version of it (contract.ts). It is drawn by the site's
- * page.css, so the story asks for it. Swap and a link pasted say "compare-change", which the story takes (preventDefault),
- * so the Storybook's address stays its own.
+ * <to-compare> (kit/ui/compare.ts): two documents side by side, block by block, with what the second changed marked.
+ * Its sides `a` and `b` are an app and a payload, as in a link. Here they are the contract template and Carol's
+ * version of it (contract.ts). The site's page.css draws it, so the story loads that. Swap and a pasted link fire
+ * "compare-change", which the story prevents, so that the Storybook's address does not change.
  */
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
@@ -41,9 +40,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<Args>;
 
-/** The template, and the contract after three people's edits: blocks taken out on the left, put in on the right. */
+/** The template, and the contract after three people's edits: deleted blocks on the left, added ones on the right. */
 export const TwoVersions: Story = {};
-/** One side given: the second link is asked for. */
+/** One side is given, and it asks for the second link. */
 export const OneSide: Story = { args: { sides: 'first' } };
-/** Neither given, as "#/compare" opens. */
+/** Neither side is given, as when "#/compare" opens. */
 export const Empty: Story = { args: { sides: 'none' } };

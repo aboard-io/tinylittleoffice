@@ -5,9 +5,9 @@ import { apps, appOf, type Template } from '../../../src/editors.ts';
 import { cardSvg, RIGHT, WHOLE } from '../../../src/kit/draw/card.ts';
 
 /**
- * The picture a link previews with, 1200 by 630 (kit/draw/card.ts): a page on a neutral ground at the largest size
- * that fits its box. `WHOLE` is a document's card (Share, with the preview on); `RIGHT` an app's, the page at the right.
- * The page is the first of an app's first template.
+ * The 1200 by 630 image of a link preview (kit/draw/card.ts): a page on a neutral ground, as large as fits its box.
+ * `WHOLE` is a document's card (Share, with the preview on) and `RIGHT` an app's, with the page at the right. The
+ * page is the first page of an app's first template.
  */
 const meta = {
   title: 'Kit/Draw/Cards',

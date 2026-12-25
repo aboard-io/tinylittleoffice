@@ -5,11 +5,11 @@ import { parse, plainText, write, type Doc } from '../../../src/kernel.ts';
 import { editorBox } from '../../support.ts';
 
 /**
- * An app built outside the suite (docs/library.md, An app built outside), made here with `tinylittleoffice/kit` and the
- * kernel alone, as test/browser/kit.test.ts makes one: a tally of marks, its editor a DocElement of a few lines (`read`
- * gives the view, `edit` the ops, `pickOf` the item picked read-only, `undoTools` the bar's last two buttons), its own
- * command and words, registered beside the suite's apps and mounted as they are. Its marks are any list's items: the
- * story opens over the Outliner's first template.
+ * An app built outside the suite (docs/library.md, An app built outside), made with only `tinylittleoffice/kit` and
+ * the kernel, as in test/browser/kit.test.ts. It counts marks. Its editor is a short DocElement: `read` gives the
+ * view, `edit` the operations, `pickOf` the item picked when read-only, and `undoTools` the bar's last two buttons.
+ * It has its own command and strings, and is registered and mounted as the suite's apps are. The marks are the items
+ * of a list, here the Outliner's first template.
  */
 interface Mark {
   at: number;
@@ -62,7 +62,7 @@ class TallyEditor extends DocElement<Mark[]> {
 const ADD = commandsOf<TallyEditor>(ID)('add', 'sbtally-add', { icon: UI.plus, keys: 'Alt+Shift+A', where: ['bar'], does: (ed) => ed.add() });
 const TALLY = [ADD];
 
-// Once a page: an element and an app are each registered once, whatever story draws them again.
+// An element and an app can be registered only once per page, and several stories load this.
 if (!customElements.get(TAG)) customElements.define(TAG, TallyEditor);
 if (!appOf(ID)) {
   addStrings('en', `sbtally-tally = Tally\nsbtally-tally-lowercase = tally\nsbtally-marks = Marks counted, one a line.\nsbtally-add = Add a mark\nsbtally-mark-n = Mark { $n }\n`);
@@ -103,7 +103,7 @@ const meta = {
 } satisfies Meta<{ readOnly: boolean }>;
 export default meta;
 
-/** The tally mounted: type in a mark, add one from the bar or with Alt+Shift+A, undo it; Actions shows the ops. */
+/** The mounted app. Type in a mark, add one from the bar or with Alt+Shift+A, and undo it. The Actions panel shows the operations. */
 export const AnAppOfItsOwn: StoryObj<{ readOnly: boolean }> = {};
-/** Read-only: no bar, and a mark activated is a "docpick" with the app's own key, `mark`. */
+/** Read-only: without a bar. Choosing a mark fires "docpick" with the app's own key, `mark`. */
 export const ReadOnly: StoryObj<{ readOnly: boolean }> = { args: { readOnly: true } };

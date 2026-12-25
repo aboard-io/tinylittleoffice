@@ -1,14 +1,14 @@
 /**
- * <to-comments> (kit/ui/comments.ts), the margin: the comments of a document several people write beside its words
- * (docs/library.md, Tracked changes and comments for a host). Each thread is a note at the height of the words it
- * quotes (`pinComments`), the notes kept from meeting, placed again as the words move (an edit, a scroll, a width, who
- * did what drawn again); on a phone a sheet, opened by the button at the foot. A note opens its thread: every comment,
- * a reply (with "@" for the host's people), Resolve. Words selected bring up the bubble's Comment, which opens a box
- * beside them (kit/text/quote.ts `quoteAt`). The comments are the host's, kept here in memory as a host's server keeps
- * them (kit/text/review.ts Comment): the margin says what was asked ("comment-send", "comment-resolve",
- * "comment-delete") and the host keeps it, then hands the comments back. Asking the host's assistant is the next to
- * last story: a comment that asks it is answered in the thread, with a tracked change the assistant made in answer.
- * The last is a record's thread (`plain`): no words, no quotes, the box at the foot.
+ * <to-comments> (kit/ui/comments.ts), the margin: comments beside the text they are about (docs/library.md, Tracked
+ * changes and comments for a host). Each thread is a note at the height of the words it quotes (`pinComments`). The
+ * notes do not overlap, and are placed again when the text moves. On a phone the margin is a sheet, opened by the
+ * button at the foot. A note opens its thread, with the comments, a reply (with "@" for the host's people) and
+ * Resolve. When text is selected, Comment in the bubble opens a box beside it (kit/text/quote.ts `quoteAt`).
+ *
+ * The host stores the comments, here in memory (kit/text/review.ts Comment). The margin fires "comment-send",
+ * "comment-resolve" and "comment-delete", and the host saves the change and gives the comments back. In
+ * AskTheAssistant, a comment that asks the host's assistant gets a reply in the thread and a tracked change. Record
+ * is a thread for something without text (`plain`).
  */
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { action } from 'storybook/actions';
@@ -36,11 +36,11 @@ import { box, editorBox } from '../../support.ts';
 import { ALICE, BOB, CAROL, CAST, LATEST, ORDER, PEOPLE, VERSIONS, drawingOf, redline } from './contract.ts';
 
 interface Args {
-  /** A reader who comments and does not edit: the bubble is Comment alone. */
+  /** A reader who can comment but not edit: the bubble has only Comment. */
   readOnly: boolean;
-  /** Who did what (Kit/Text/Changes) drawn under the comments too. */
+  /** Draws tracked changes (Kit/Text/Changes) under the comments too. */
   redline: boolean;
-  /** Whoever reads may comment. */
+  /** Whether the reader can comment. */
   canComment: boolean;
 }
 
@@ -59,7 +59,7 @@ export default meta;
 type Story = StoryObj<Args>;
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 9, 18, 14, minutes)).toISOString();
-/** The comments the host keeps on the contract, as its server gives them: the fifth one's words were taken out by Carol. */
+/** The host's comments on the contract. Carol deleted the words of the fifth. */
 const NOTES: Comment[] = [
   { id: 'c1', quote: 'from 1 November 2026', by: CAROL, text: 'Can we start on the 15th instead?', created_at: at(1) },
   { id: 'c2', parent_id: 'c1', by: BOB, text: 'Fine by us.', created_at: at(5) },
@@ -73,8 +73,9 @@ const NOTES: Comment[] = [
 const ASSISTANT: Person = { id: 'assistant', name: 'Assistant' };
 
 /**
- * The contract in a Word Processor with the margin beside it, the host keeping its comments: a comment sent is kept
- * (`done`), a thread resolved or opened again, a comment of the reader's deleted. `onSend` is the host's own besides.
+ * The contract in a Word Processor with the margin beside it. The story stores the comments as a host does: it saves
+ * one that is sent (`done`), resolves or reopens a thread, and deletes the reader's own. `onSend` runs after a
+ * comment is saved.
  */
 function commented(args: Args, given: Comment[] = NOTES, o: { ask?: Person; onSend?: (sent: CommentSend, kept: Comment, m: Mounted, margin: ToComments) => void } = {}) {
   unpaint();
@@ -131,27 +132,26 @@ function commented(args: Args, given: Comment[] = NOTES, o: { ask?: Person; onSe
   return frame;
 }
 
-/** The threads pinned by their quotes beside the words; the one whose words were taken out under them, and one resolved, folded. */
+/** The threads beside the words they quote. The one whose words were deleted is under them, and a resolved one is folded. */
 export const Pinned: Story = { render: (args) => commented(args) };
 
-/** The same over who did what: the comments' yellow over each person's color, the notes placed after the ghosts are drawn. */
+/** The same over tracked changes: the comments' yellow is over each person's color, and the notes are placed after the ghosts are drawn. */
 export const OverChanges: Story = { args: { redline: true }, render: (args) => commented(args) };
 
-/** A reader who comments and does not edit: selecting words brings up the bubble with Comment alone. */
+/** A reader who can comment but not edit: selecting text shows the bubble with only Comment. */
 export const Reader: Story = { args: { readOnly: true }, render: (args) => commented(args) };
 
-/** No comments yet: select some words and choose Comment in the bubble to add one. */
+/** Without comments: select some text and choose Comment in the bubble to add one. */
 export const FromTheBubble: Story = { render: (args) => commented(args, []) };
 
-/** A reader who may not comment: the threads to read, no box, no Resolve, no Comment in the bubble. */
+/** A reader who cannot comment: the threads, without a box, Resolve or Comment in the bubble. */
 export const ReadOnlyThreads: Story = { args: { canComment: false, readOnly: true }, render: (args) => commented(args) };
 
 /**
- * Asking the host's assistant: "@Assistant" in a comment, or Ask Assistant beside Comment, asks it; the thread says it
- * is answering, and its answer comes in the thread with the change it made, tracked as its own (a version of the
- * assistant's), to accept or reject there (a rejection the reader's edit, `rejectOps`). Here the story stands in for the
- * host's assistant: a comment that asks gets, a moment later, the quoted words in capitals and a reply saying so. The
- * change accepted or rejected says by whom ("Accepted by Alice Adams"), and the asker may delete the assistant's reply
+ * Asking the host's assistant, with "@Assistant" in a comment or Ask Assistant beside Comment. The thread says that
+ * it is answering, and then has its reply and the change it made, tracked as its own version, to accept or reject
+ * there (`rejectOps`). Here the story acts as the assistant: after a moment it puts the quoted words in capitals and
+ * replies. A reviewed change says by whom ("Accepted by Alice Adams"), and the person who asked can delete the reply
  * (`canDelete`).
  */
 export const AskTheAssistant: Story = {
@@ -203,7 +203,7 @@ export const AskTheAssistant: Story = {
     });
     const margin = frame.querySelector('to-comments')!;
     margin.canReview = true;
-    // Whoever asked may take the assistant's answer away, as well as their own comments (`canDelete`).
+    // The person who asked can delete the assistant's reply, as well as their own comments.
     margin.canDelete = (c) => c.by === ALICE || c.by === ASSISTANT.id;
     for (const verdict of ['accept', 'reject'] as const)
       margin.addEventListener(`review-${verdict}`, (e) => {
@@ -211,7 +211,7 @@ export const AskTheAssistant: Story = {
         action(`review-${verdict}`)(ids);
         const m = held;
         if (!m) return;
-        // A rejection is the reader's edit: the words the assistant changed put back as they were (rejectOps), a version of Alice's.
+        // A rejection is an edit by the reader, which puts back the words that the assistant changed (rejectOps).
         const r = reviewsOf(reviews);
         const ops =
           verdict === 'reject'
@@ -233,7 +233,7 @@ export const AskTheAssistant: Story = {
   },
 };
 
-/** "@" offers the host's people (`mentions`) in the words too, the one picked put in by name: type "@" and a letter. */
+/** "@" offers the host's people (`mentions`) in the document too. Type "@" and a letter, and the name of the one picked is inserted. */
 export const Mentions: Story = {
   argTypes: { redline: { table: { disable: true } } },
   render: (args) =>
@@ -246,8 +246,9 @@ export const Mentions: Story = {
 };
 
 /**
- * The margin in a frame narrower than 760px on a wide screen: a sheet by the width it and the words share, not the
- * screen's, its button at the foot's start (`anchor="start"`), clear of a host's own button at the end.
+ * The margin in a frame narrower than 760px on a wide screen. It is a sheet, because that depends on the width of the
+ * frame and not the screen's. Its button is at the foot's start (`anchor="start"`), to leave the end for a host's own
+ * button.
  */
 export const SheetAtTheStart: Story = {
   render: (args) => {
@@ -259,9 +260,9 @@ export const SheetAtTheStart: Story = {
 };
 
 /**
- * A record's thread (`plain`): comments on what has no words to pin to, a lead or a row of a model, in a box of the
- * same kind. No quotes and never a sheet: the threads in a column, each a note that opens to its replies, and the box
- * to write a new one at the foot. The host keeps the comments as in the other stories.
+ * A record's thread (`plain`), for something without text to pin to, such as a lead or a row. The threads are in a
+ * column, without quotes, each opening to its replies, with a box for a new one at the foot. It does not become a
+ * sheet. The story stores the comments as in the other stories.
  */
 export const Record: Story = {
   render: (args) => {

@@ -1,8 +1,8 @@
 /**
- * The stories every app has, made the same way for each (stories/apps/<id>.stories.ts): its editor over one of its
- * own templates, editable and read-only; blank; two people sharing one document; and every template drawn small, as
- * the home page draws them. The templates are the app's (src/apps/<id>/templates.ts), asked for in the language in
- * use; the template control lists their ids.
+ * The stories that each app has (stories/apps/<id>.stories.ts): its editor over one of its templates, editable and
+ * read-only; blank; two people sharing one document; and small previews of its templates, as on the home page. The
+ * templates are the app's own (src/apps/<id>/templates.ts), in the current language, and the template control lists
+ * their ids.
  */
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
@@ -12,21 +12,20 @@ import { CROPPED, pageSvg } from '../../src/kit/draw/draw.ts';
 import { editorBox, sharedBoxes, templatesOf } from '../support.ts';
 
 export interface AppArgs {
-  /** The template the editor opens over: its id, from the app's templates. */
+  /** The id of the template to open. */
   template: string;
   readOnly: boolean;
 }
 type Loaded = { loaded: { templates: Template[] } };
 export type AppStory = StoryObj<AppArgs>;
 
-/** The story's document: the template named, or the first, or the app's blank. */
+/** The story's document: the named template, or the first, or the app's blank. */
 const docOf = (app: string, id: string, list: Template[]) => (list.find((t) => t.id === id) ?? list[0])?.doc ?? appOf(app)!.blank();
 
 /**
- * What an app's meta carries beside its title and component: the template control, over the ids of the app's
- * templates (`ids`, read from its templates module as the file loads, in English, which their ids are not), the
- * templates themselves loaded in the language in use, and the editor drawn over the one chosen, `start` at first (an app
- * whose templates begin with its blanks starts at one with something in it).
+ * The parts of an app's meta besides its title and component: the template control over `ids`, a loader for the
+ * templates in the current language, and the editor over the chosen one. `start` is the first shown, for an app whose
+ * list begins with its blanks. The ids are read when the file loads, and are the same in every language.
  */
 export const appMeta = (app: string, ids: string[], start = ids[0] ?? ''): Partial<Meta<AppArgs>> => ({
   args: { template: start, readOnly: false },
@@ -40,19 +39,19 @@ export const appMeta = (app: string, ids: string[], start = ids[0] ?? ''): Parti
 
 /** The editor over a template, editable. */
 export const editable = (): AppStory => ({});
-/** The same, read-only: shown, not edited (docs/library.md, Read-only). */
+/** Read-only (docs/library.md, Read-only). */
 export const readOnly = (): AppStory => ({ args: { readOnly: true } });
 /** A new document: the app's blank. */
 export const blank = (app: string): AppStory => ({
   argTypes: { template: { table: { disable: true } } },
   render: (args) => editorBox(app, appOf(app)!.blank(), { readOnly: args.readOnly }),
 });
-/** Two people editing one document, each one's ops applied to the other's editor (docops and applyRemote). */
+/** Two people editing one document. Each one's operations are applied to the other's editor (docops and applyRemote). */
 export const shared = (app: string): AppStory => ({
   argTypes: { readOnly: { table: { disable: true } } },
   render: (args, ctx) => sharedBoxes(app, docOf(app, args.template, (ctx as unknown as Loaded).loaded.templates)),
 });
-/** Every template, drawn small from its own document by the app's `view`, in the one 4:3 box every preview has (kit/draw/draw.ts CROPPED). */
+/** Small previews of the templates, drawn by the app's `view` in the 4:3 preview box (kit/draw/draw.ts CROPPED). */
 export const templates = (app: string): AppStory => ({
   argTypes: { template: { table: { disable: true } }, readOnly: { table: { disable: true } } },
   render: (_args, ctx) => {

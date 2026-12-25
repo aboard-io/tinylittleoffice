@@ -2,7 +2,7 @@ import type { Meta } from '@storybook/web-components-vite';
 import { templates as list } from '../../src/apps/outline/templates.ts';
 import { appMeta, blank, editable, readOnly, shared, templates, type AppArgs } from './app.ts';
 
-/** The Outliner: ideas under ideas, a nested list with lines to parents, documents under items and joins between any two. */
+/** The Outliner: a nested list with lines to parents, documents under items, and connections between any two items. */
 const meta = {
   title: 'Apps/Outliner',
   component: 'to-outline-editor',

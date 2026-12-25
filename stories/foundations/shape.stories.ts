@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { tokens } from './tokens.ts';
 
-/** The shapes: the radii and the shadows, in em, so they are as round and as deep as the words they hold are large. */
+/** The radii and shadows. They are in em, so they scale with the text inside. */
 const meta = { title: 'Foundations/Shape' } satisfies Meta;
 export default meta;
 
-/** Each radius and each shadow on a panel of --to-surface. */
+/** Each radius and shadow on a panel of --to-surface. */
 export const Shape: StoryObj = {
   render: () =>
     html`<div class="sb-row">
@@ -21,7 +21,7 @@ export const Shape: StoryObj = {
     </div>`,
 };
 
-/** The room: the gutter, the measure of a column, a finger's target. */
+/** Spacing: the gutter, the width of a column, and a touch target. */
 export const Room: StoryObj = {
   render: () =>
     html`${['--to-gutter', '--to-touch', '--to-max-w'].map(

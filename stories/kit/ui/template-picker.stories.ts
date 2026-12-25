@@ -6,7 +6,7 @@ import '../../../src/kit/ui/template-picker.ts';
 import type { ToTemplatePicker } from '../../../src/kit/ui/template-picker.ts';
 import { registerBoard } from '../../../src/board.ts';
 
-/** A host's few apps, as a host might keep documents of them: the Board among them, registered as a page registers it. */
+/** The apps of a host that uses only a few, the Board among them, which a page must register. */
 registerBoard();
 const FEW = ['write', 'deck', 'sheet', 'outline', 'board'];
 
@@ -15,10 +15,10 @@ interface PickerArgs {
 }
 
 /**
- * `pickTemplate(app?)` and <to-template-picker>: a template chosen and handed back, never opened (docs/library.md, A
- * template picker). Each template drawn small from its own document (<to-preview>), Blank first; the one chosen comes
- * back as `{ app, id, title, text }`, shown here and told to the Actions panel ("templatepick"). Without an app, every
- * app's templates under its name.
+ * `pickTemplate(app?)` and <to-template-picker>: choose a template, which is returned and not opened
+ * (docs/library.md, A template picker). Each has a small preview (<to-preview>), with Blank first. The result is `{
+ * app, id, title, text }`, shown here and in the Actions panel ("templatepick"). Without an app, it lists each app's
+ * templates under its name.
  */
 const meta = {
   title: 'Kit/UI/Template picker',
@@ -40,7 +40,7 @@ export default meta;
 
 export const OneApp: StoryObj<PickerArgs> = {};
 export const EveryApp: StoryObj<PickerArgs> = { args: { app: '' } };
-/** The element placed by the page, open as the story is shown. */
+/** The element placed in the page and open from the start. */
 export const Open: StoryObj<PickerArgs> = {
   args: { app: 'sheet' },
   render: ({ app }) => {
@@ -52,8 +52,8 @@ export const Open: StoryObj<PickerArgs> = {
   },
 };
 /**
- * A host that keeps documents of a few apps (`pickTemplate(['write', 'deck', 'sheet', 'outline', 'board'])`): a menu
- * of them first, each its icon, name and line; one chosen, its templates, with a way back to the apps.
+ * For a host with a few apps (`pickTemplate(['write', 'deck', 'sheet', 'outline', 'board'])`): first a menu of the
+ * apps with their icons, names and descriptions, then the chosen one's templates, with a way back.
  */
 export const FewApps: StoryObj<PickerArgs> = {
   argTypes: { app: { table: { disable: true } } },
@@ -68,7 +68,7 @@ export const FewApps: StoryObj<PickerArgs> = {
     return html`<button type="button" class="to-btn" @click=${pick}><span>New document</span></button>${shown}`;
   },
 };
-/** The few apps' menu, open as the story is shown. */
+/** The menu of a few apps, open from the start. */
 export const FewAppsOpen: StoryObj<PickerArgs> = {
   argTypes: { app: { table: { disable: true } } },
   render: () => {

@@ -3,13 +3,13 @@ import { html } from 'lit';
 import { isColor, tokens } from './tokens.ts';
 
 /**
- * Every colour token of src/styles/tokens.css (docs/library.md, Theming), drawn with the theme in force: the toolbar's
- * Theme shows the dark values under :root[data-theme='dark']. A page themes the editors by setting these.
+ * The color tokens of src/styles/tokens.css (docs/library.md, Theming), in the current theme. Theme in the toolbar
+ * shows the dark values, from :root[data-theme='dark']. A page themes the editors by setting these.
  */
 const meta = { title: 'Foundations/Colors' } satisfies Meta;
 export default meta;
 
-/** The interface's colours and the paper's: each a swatch, its name and its light value as tokens.css writes it. */
+/** The colors of the interface and the paper: a swatch, the name, and the light value as tokens.css has it. */
 export const Colors: StoryObj = {
   render: () =>
     html`<div class="sb-swatches">
@@ -22,7 +22,7 @@ export const Colors: StoryObj = {
     </div>`,
 };
 
-/** The pairs that carry words, each drawn as words on its ground (test/contrast.test.ts holds the site's to their contrast). */
+/** The pairs of text and background colors, shown as text. test/contrast.test.ts checks their contrast. */
 export const Pairs: StoryObj = {
   render: () => {
     const pairs = [

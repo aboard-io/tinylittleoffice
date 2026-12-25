@@ -8,17 +8,17 @@ import { members } from '../data/members.ts';
 
 type Loaded = { loaded: Awaited<ReturnType<typeof members>> };
 interface SectionArgs {
-  /** The section given nothing: its empty words, and Add beside the heading. */
+  /** An empty section: its message, with Add beside the heading. */
   empty: boolean;
-  /** How many it says it holds. */
+  /** Whether it shows its count. */
   count: boolean;
 }
 
 /**
- * <to-section>: one part of a host's page (docs/library.md, The kit's small pieces): a heading with how many things it
- * holds, the page's actions beside it (here Add, in the `actions` slot), and the page's own things under them, here
- * the Spreadsheet's membership roll as a typed table. Given nothing, it says what the page tells it to ("No members
- * yet"), in the kit's `.to-empty`.
+ * <to-section>: one part of a host's page (docs/library.md, The kit's small pieces): a heading with a count, the
+ * page's actions beside it (here Add, in the `actions` slot), and the page's content, here the Spreadsheet's
+ * membership template as a typed table. Without content it shows the page's message ("No members yet") with the kit's
+ * `.to-empty`.
  */
 const meta = {
   title: 'Kit/UI/Section',
@@ -37,7 +37,7 @@ const meta = {
 export default meta;
 
 export const WithTable: StoryObj<SectionArgs> = {};
-/** Nothing in it: the words the page gave for that, under the heading and its Add. */
+/** Without content: the page's message under the heading and Add. */
 export const Empty: StoryObj<SectionArgs> = { args: { empty: true } };
-/** No count said: the heading alone. */
+/** Without a count: only the heading. */
 export const Uncounted: StoryObj<SectionArgs> = { args: { count: false } };

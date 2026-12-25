@@ -1,6 +1,6 @@
 /**
- * The Storybook (docs/library.md, The Storybook): every element and editor on a page that is not the site. The stories are
- * in stories/. It has its own Vite config, so that none of the site's build runs.
+ * The Storybook (docs/library.md, The Storybook): the elements and editors on a page that is not the site. The
+ * stories are in stories/. It has its own Vite config, so none of the site's build runs.
  */
 import type { StorybookConfig } from '@storybook/web-components-vite';
 

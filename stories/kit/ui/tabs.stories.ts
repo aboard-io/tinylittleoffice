@@ -9,7 +9,7 @@ interface TabsArgs {
   value: string;
 }
 
-/** A project's views, each with an address of its own, the model saying how many rows it holds. */
+/** A project's views, each with its own address. Two of them show a count. */
 const VIEWS: Tab[] = [
   { value: 'overview', label: 'Overview', href: '#overview', icon: LayoutGrid },
   { value: 'graph', label: 'Graph', href: '#graph', icon: Waypoints },
@@ -18,9 +18,9 @@ const VIEWS: Tab[] = [
 ];
 
 /**
- * <to-tabs>: a page's views along a row, one current (docs/library.md, The kit's small pieces): a project's Overview,
- * Graph, Model and Documents, each a link to its view's address, the current one marked `aria-current`. A tab taken
- * is told in "tabpick", which a page that routes itself prevents (as here, so the Storybook's address stays).
+ * <to-tabs>: a row of a page's views (docs/library.md, The kit's small pieces), each a link, with the current one
+ * marked `aria-current`. "tabpick" fires when one is chosen. A page with its own routing prevents it, as here, so
+ * that the Storybook's address does not change.
  */
 const meta = {
   title: 'Kit/UI/Tabs',
@@ -40,12 +40,12 @@ const meta = {
 export default meta;
 
 export const Views: StoryObj<TabsArgs> = {};
-/** Tabs with no address: buttons, the current one `aria-current="true"`. */
+/** Tabs without addresses are buttons, with `aria-current="true"` on the current one. */
 export const Buttons: StoryObj<TabsArgs> = {
   args: { value: 'model' },
   render: ({ value }) => html`<to-tabs label="Views" .tabs=${VIEWS.map(({ href: _href, ...tab }) => tab)} .value=${value} @tabpick=${(e: CustomEvent) => action('tabpick')(e.detail.value)}></to-tabs>`,
 };
-/** At a phone's width the row scrolls sideways rather than wrapping. */
+/** At a phone's width the row scrolls sideways and does not wrap. */
 export const Narrow: StoryObj<TabsArgs> = {
   render: ({ value }) => html`<div style="max-width: 18rem"><to-tabs label="Views" .tabs=${VIEWS} .value=${value} @tabpick=${(e: CustomEvent) => e.preventDefault()}></to-tabs></div>`,
 };

@@ -10,10 +10,10 @@ interface ConfirmArgs {
 }
 
 /**
- * `confirm({ title, body, yes, no, danger })`: a question asked in the kit's dialog before something is done
- * (docs/library.md, The kit's small pieces), resolving true or false. Where yes destroys (`danger`), it is drawn in the
- * danger color (`.to-btn.to-danger`, a class any button may wear) and the focus starts on Cancel. The answer is told to
- * the Actions panel. Here it asks about the Word Processor's first template.
+ * `confirm({ title, body, yes, no, danger })`: asks a question in the kit's dialog and resolves to true or false
+ * (docs/library.md, The kit's small pieces). With `danger` the yes button has the danger color (`.to-btn.to-danger`,
+ * which any button can use) and the focus starts on Cancel. The Actions panel shows the answer. Here it asks about
+ * the Word Processor's first template.
  */
 const meta = {
   title: 'Kit/UI/Confirm',
@@ -40,7 +40,7 @@ export default meta;
 
 export const Danger: StoryObj<ConfirmArgs> = {};
 export const Plain: StoryObj<ConfirmArgs> = { args: { danger: false } };
-/** Asked as it opens, for a picture of the dialog itself. */
+/** The dialog, open from the start. */
 export const Open: StoryObj<ConfirmArgs> = {
   play: async ({ canvasElement }) => canvasElement.querySelector<HTMLButtonElement>('.sb-ask')?.click(),
 };

@@ -2,7 +2,7 @@ import type { Meta } from '@storybook/web-components-vite';
 import { templates as list } from '../../src/apps/draw/templates.ts';
 import { appMeta, blank, editable, readOnly, shared, templates, type AppArgs } from './app.ts';
 
-/** The Drawing Tool: boxes, lines, arrows, icons and labels on a grid, and pixel art as a grid mode. */
+/** The Drawing Tool: boxes, lines, arrows, icons and labels on a grid, and a pixel art mode. */
 const meta = {
   title: 'Apps/Drawing Tool',
   component: 'to-draw-editor',

@@ -1,9 +1,9 @@
 /**
- * Who did what in a document several people write (docs/library.md, Tracked changes and comments for a host): three
- * people's versions of the contract template (contract.ts) tracked (`track`), and drawn over a mounted Word Processor's
- * words with nothing written into them (`drawChanges`): the words taken out struck through in place, each edit
- * bracketed in its author's color with a lozenge of initials (`ghostsOf`, `showGhosts`), each person's words put in
- * painted in their color (`paint`). The list of changes beside them, with Accept and Reject, is Kit/Text/Review panel.
+ * Tracked changes in a document that several people write (docs/library.md, Tracked changes and comments for a host).
+ * Three people's versions of the contract template (contract.ts) are tracked (`track`) and drawn over a mounted Word
+ * Processor (`drawChanges`), without changing its document. Deleted words are struck through in place, each edit has
+ * brackets and a label of initials in its author's color (`ghostsOf`, `showGhosts`), and added words are painted in
+ * that color (`paint`). The list of changes with Accept and Reject is in Kit/Text/Review panel.
  */
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { action } from 'storybook/actions';
@@ -13,7 +13,7 @@ import { box, editorBox } from '../../support.ts';
 import { ALICE, LATEST, VERSIONS, redline } from './contract.ts';
 
 interface Args {
-  /** Whose changes this reader has accepted: drawn as plain words. */
+  /** The people whose changes this reader has accepted, which are drawn as plain text. */
   accepted: string[];
   readOnly: boolean;
 }
@@ -31,20 +31,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<Args>;
 
-/** The author of a change's id ("v1:0" is the version hashed "v1"'s first). */
+/** The author of a change. The id "v1:0" is the first change of the version whose hash is "v1". */
 const authorOf = (id: string, versions: Step[]) => versions.find((v) => id.startsWith(`${v.hash}:`))?.author ?? '';
 
 /**
- * A Word Processor over the last of `versions`, with who did what drawn over its words, drawn again whenever the words
- * change: what is typed is a version of the reader's (Alice's) too, the last tracking taken one version further
- * (`trackOn`). Alt+Enter in an edit's words tells the host which edit it is ("text-ghost"). `panel` is drawn beside it.
+ * A Word Processor over the last of `versions`, with the changes drawn over it and drawn again after each edit. What
+ * is typed counts as a new version by the reader (Alice), tracked from the last result (`trackOn`). Alt+Enter in an
+ * edit fires "text-ghost" with its ids. `panel` is drawn beside it.
  */
 function review(
   given: Step[] | (() => Step[]),
   opts: { readOnly?: boolean; settled?: (id: string) => boolean; rejectedBy?: (id: string, seq: number) => boolean; panel?: (m: Mounted, words: ToText) => HTMLElement },
 ) {
   const versions = typeof given === 'function' ? given : () => given;
-  // The highlights are the page's, not the editor's: another story's go first.
+  // Highlights belong to the page, so remove another story's first.
   unpaint();
   unpin();
   const frame = box('sb-review');
@@ -72,43 +72,43 @@ function review(
   return frame;
 }
 
-/** Three people's versions of the contract, every change drawn: Bob's in his color, Carol's in hers, the line she took out struck through. */
+/** Three people's versions of the contract with each change drawn: Bob's in his color, Carol's in hers, and the line she deleted struck through. */
 export const Redline: Story = {
   render: (args) => review(VERSIONS, { readOnly: args.readOnly, settled: (id) => args.accepted.includes(authorOf(id, VERSIONS)) }),
 };
 
-/** Bob's changes accepted by this reader: drawn as plain words, Carol's still waiting. */
+/** This reader has accepted Bob's changes, which are drawn as plain text. Carol's are still open. */
 export const Accepted: Story = {
   args: { accepted: [VERSIONS[1].author] },
   render: Redline.render,
 };
 
-/** The ids of the changes whose words `has`, among the three versions' changes. */
+/** The ids of the changes in the three versions that satisfy `has`. */
 const changesWith = (has: (c: Change) => boolean) =>
   changesOf(track(VERSIONS))
     .filter(has)
     .map((c) => c.id);
-/** The versions with `ids` rejected by Alice: `rejectOps` against the last version's blocks, applied, a version of hers. */
+/** The versions with `ids` rejected by Alice: `rejectOps` applied to the last version, as a new version of hers. */
 const rejecting = (ids: string[]): Step[] => [...VERSIONS, { author: ALICE, text: write(applyAll(parse(LATEST), rejectOps(track(VERSIONS), parse(LATEST).blocks, ids) ?? [])), hash: 'v3', seq: 3 }];
-/** A story of `ids` rejected: the host says they were, from the fourth version on (`rejectedBy`). */
+/** A story with `ids` rejected, which the host reports from the fourth version on (`rejectedBy`). */
 const rejected = (ids: string[]): Story => ({
   argTypes: { accepted: { table: { disable: true } } },
   render: (args) => review(rejecting(ids), { readOnly: args.readOnly, rejectedBy: (id, seq) => ids.includes(id) && seq >= 3 }),
 });
 
-/** Alice rejects Bob's words on who it is between: his words are taken out again as rejected, the template's put back. */
+/** Alice rejects Bob's words about who the contract is between. They are deleted as rejected, and the template's return. */
 export const Rejected = rejected(changesWith((c) => c.put.includes('Bakery')));
 
-/** Alice rejects Carol's taking out of the line on what is paid: the line is back where it was, drawn as restored by Alice. */
+/** Alice rejects Carol's deletion of the line about payment. The line returns, marked as restored by Alice. */
 export const RejectedParagraph = rejected(changesWith((c) => c.took.includes('pays')));
 
-/** A reviewer who reads and does not edit: the same drawing over a read-only Word Processor; Alt+Enter still reaches an edit. */
+/** A reviewer who cannot edit: the same drawing over a read-only Word Processor. Alt+Enter still works on an edit. */
 export const Reviewer: Story = {
   args: { readOnly: true },
   render: Redline.render,
 };
 
-/** No versions but one: nothing drawn over the words, as on the site's pages, which give none. */
+/** A single version: nothing is drawn over the text, as on the site, which has no versions. */
 export const NothingTracked: Story = {
   argTypes: { accepted: { table: { disable: true } } },
   render: (args) => review([VERSIONS[2]], { readOnly: args.readOnly }),

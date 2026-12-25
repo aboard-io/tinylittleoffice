@@ -1,8 +1,7 @@
 /**
- * <to-chrome>: the site's header, banners and column round a document (kit/ui/chrome.ts), drawn here round a Word
- * Processor mounted as a page mounts one. The controls are what the shell hands it: the document's name, a new
- * document's automatic name, a lock, the short link it arrived by, another version kept here, a newer link. A host
- * draws its own header and gives the editor a column of its own; the editors need none of this.
+ * <to-chrome>: the site's header, banners and column around a document (kit/ui/chrome.ts), here around a mounted Word
+ * Processor. The controls are the values that the shell gives it. A host draws its own header and puts the editor in
+ * a column of its own.
  */
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html, nothing } from 'lit';
@@ -16,16 +15,16 @@ import '../../src/kit/ui/chrome.ts';
 import { defOf, sampleName, sampleOf, shown, siteMeta, type SiteArgs } from './site.ts';
 
 interface ChromeArgs extends SiteArgs {
-  /** No document: the home page's header. */
+  /** The home page's header, without a document. */
   home: boolean;
   title: string;
-  /** A new document's automatic name, chosen whole when the title is focused. */
+  /** A new document's automatic name, which is selected when the title gets the focus. */
   fresh: string;
-  /** A password on it: the lock beside the title. */
+  /** Whether the document has a password, which shows the lock beside the title. */
   locked: boolean;
-  /** Arrived by a short link that expires in this many hours (0: no banner). */
+  /** Hours until the short link it was opened from expires. 0 shows no banner. */
   expiresIn: number;
-  /** Another version of this document kept here: the quiet line under the header (a newer link's line takes its place). */
+  /** Shows the line under the header that says another version of this document is saved here. The line for a newer link takes its place. */
   other: boolean;
   /** The link was made by a newer Tiny Little Office. */
   newer: boolean;
@@ -57,7 +56,8 @@ const meta = {
     for (const name of ['to-drawer-open', 'to-rooms-open', 'to-arrival-close', 'to-other-close', 'to-copy-new']) chrome.addEventListener(name, action(name));
     chrome.addEventListener('to-retitle', (e) => action('to-retitle')((e as CustomEvent<string>).detail));
     if (args.home) return chrome;
-    // The editor goes straight into the column, as the shell puts it there (page.css places the bar by `main > .to-editor`).
+    // The editor must be a direct child of the column, as in the shell, because page-frame.css places the bar by
+    // `main > .to-editor`.
     chrome.dataset.app = args.app;
     return shown(chrome, (c) =>
       mount(args.app, doc, c.column!, action('docchange')).then(
@@ -70,13 +70,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<ChromeArgs>;
 
-/** A document open: its name in the header, the bar's place kept in the column. */
+/** An open document: its name in the header, and space for the bar in the column. */
 export const Document: Story = {};
-/** A new document, its automatic name in the title box. */
+/** A new document with its automatic name in the title box. */
 export const Fresh: Story = { args: { fresh: 'New Word Processor 2026-10-18 #1' } };
-/** The banners: a short link that expires, and another version kept here; and the lock. */
+/** The banners: a short link that expires, and another version saved here, with the lock. */
 export const Banners: Story = { args: { expiresIn: 30, other: true, locked: true } };
-/** A link made by a newer Tiny Little Office: its line in the other's place. */
+/** A link made by a newer Tiny Little Office, whose line takes the place of the other. */
 export const Newer: Story = { args: { newer: true } };
-/** The home page's header: no document. */
+/** The home page's header, without a document. */
 export const Home: Story = { args: { home: true } };

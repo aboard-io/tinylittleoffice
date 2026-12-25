@@ -12,19 +12,19 @@ interface TableArgs {
   addable: boolean;
   filterable: boolean;
   hideable: boolean;
-  /** What the page answers an edit with. */
+  /** How the page answers an edit. */
   answer: 'keep' | 'refuse' | 'refuse later';
-  /** How many rows: the roll, or the roll repeated. */
+  /** How many rows: the template's, or the template's repeated. */
   count: number;
 }
 
 /**
- * <to-table>: a host's records as a typed table (docs/library.md, A typed table). Here the Spreadsheet's membership
- * roll: a person, words, a link, dates, money, a box and a status in its color. A click on a heading sorts by it
- * (Shift: as well), the arrows walk the cells, Enter (or a double click) edits a cell of an editable column, and every
- * event is told to the Actions panel. The page answers each edit: it keeps it, refuses it at once, or refuses it a
- * moment later, as a server would (`wait`), and the cell goes back. The toolbar's My and All are the page's, given in
- * the `toolbar` slot.
+ * <to-table>: a host's records as a typed table (docs/library.md, A typed table). Here it is the Spreadsheet's
+ * membership template, with a person, text, a link, dates, money, a checkbox and a colored status. A click on a
+ * heading sorts by it (with Shift, as an additional key), the arrow keys move between cells, and Enter or a double
+ * click edits a cell in an editable column. The Actions panel shows the events. The page accepts an edit, refuses it
+ * at once, or refuses it later as a server would (`wait`), and the cell's old value then returns. My and All in the
+ * toolbar are the page's, in the `toolbar` slot.
  */
 const meta = {
   title: 'Kit/Data/Table',
@@ -68,24 +68,24 @@ const meta = {
 export default meta;
 
 export const Members: StoryObj<TableArgs> = {};
-/** The page refuses every edit a moment after it is made: the cell shows it, then goes back. */
+/** The page refuses each edit after a moment. The cell shows the new value, then the old one. */
 export const Refused: StoryObj<TableArgs> = { args: { answer: 'refuse later' } };
-/** 5,000 rows: only those in sight are drawn, so it sorts, scrolls and filters as quickly as the roll. */
+/** 5,000 rows. Only the visible ones are drawn, so sorting, scrolling and filtering stay fast. */
 export const FiveThousandRows: StoryObj<TableArgs> = { args: { count: 5000 } };
-/** Nothing yet: the page's words for it, else the kit's. */
+/** Without rows: the page's message, or else the kit's. */
 export const Empty: StoryObj<TableArgs> = {
   args: { count: 0 },
   render: (args, ctx) => html`<to-table .rows=${[]} .columns=${(ctx as unknown as Loaded).loaded.columns} ?addable=${args.addable}></to-table>`,
 };
-/** At a phone's width: the table scrolls sideways in its box, the boxes and the names stuck at the start. */
+/** At a phone's width the table scrolls sideways, with the checkboxes and the names fixed at the start. */
 export const Narrow: StoryObj<TableArgs> = { decorators: [(story) => html`<div style="max-width: 22rem">${story()}</div>`] };
 
 /**
- * A CRM's leads, the Board's sales pipeline as rows: the deal as wide as its widest words (`fit`), its company another
- * of the host's records (`type: 'record'`: a link, and edited by a picker that searches the host's companies, as a
- * server would, a moment after the last key, the id told in "rowchange"), wrapping where it is long (`wrap`, the row
- * grows), the value in whole dollars (`decimals: 0`). A deal won or lost is closed, and its row offers no field
- * (`editable(row)`); each row has its menu (`rowActions`: Open, and Delete in the danger color), told in "rowaction".
+ * A CRM's leads, from the Board's pipeline template. The deal's column is as wide as its longest value (`fit`). The
+ * company is another record of the host's (`type: 'record'`): a link, edited with a picker that searches the host's
+ * companies, whose id is in "rowchange". It wraps, and the row grows (`wrap`). The value is in whole dollars
+ * (`decimals: 0`). A deal that is won or lost cannot be edited (`editable(row)`). Each row has a menu with Open, and
+ * Delete in the danger color (`rowActions`), which fires "rowaction".
  */
 export const Leads: StoryObj<TableArgs> = {
   loaders: [async () => ({ leads: await pipeline() })],
@@ -128,5 +128,5 @@ export const Leads: StoryObj<TableArgs> = {
     ></to-table>`;
   },
 };
-/** The leads at a phone's width: the company's words wrap and the row grows, the actions stuck at the end. */
+/** The leads at a phone's width. The company wraps, the row grows, and the actions are fixed at the end. */
 export const LeadsNarrow: StoryObj<TableArgs> = { ...Leads, decorators: [(story) => html`<div style="max-width: 22rem">${story()}</div>`] };

@@ -2,7 +2,7 @@ import type { Meta } from '@storybook/web-components-vite';
 import { templates as list } from '../../src/apps/anim/templates.ts';
 import { appMeta, blank, editable, readOnly, shared, templates, type AppArgs } from './app.ts';
 
-/** The Animator: a drawing that moves, Draw's shapes keyed over time. */
+/** The Animator: a drawing that moves, made of the Drawing Tool's shapes with keyframes. */
 const meta = {
   title: 'Apps/Animator',
   component: 'to-anim-editor',

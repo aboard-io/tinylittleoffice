@@ -19,10 +19,10 @@ const align: MenuItem[] = [
 ];
 
 /**
- * <to-menu>: a button that opens a menu of items on the Popover API: light-dismissed, on top of everything, Escape
- * closes it and the focus comes back to the button. The arrows walk the items, letters jump to one, and with `filter`
- * letters narrow the list. An item may be a checkbox (`checked`), sit under a `group`, carry a `hint` and its `keys`,
- * show a `swatch`, or be a row of `actions`.
+ * <to-menu>: a button that opens a menu, on the Popover API. A click outside or Escape closes it, and the focus
+ * returns to the button. The arrow keys move through the items and letters jump to one, or with `filter` narrow the
+ * list. An item can be a checkbox (`checked`), be under a `group`, have a `hint`, its `keys` or a `swatch`, or be a
+ * row of `actions`.
  */
 const meta = {
   title: 'Kit/UI/Menu',
@@ -33,14 +33,14 @@ const meta = {
     filter: { description: 'Letters typed narrow the items' },
     keep: { description: 'Never takes the focus by a pointer (it acts on an editor’s selection)' },
   },
-  // Open as the story opens, as a click on its button opens it.
+  // Opens the menu with a click on its button.
   play: ({ canvasElement }) => canvasElement.querySelector<HTMLElement>('to-menu > button')!.click(),
   render: (a) => html`<to-menu .label=${a.label} .icon=${UI.alignLeft} ?caret=${a.caret} ?icon-only=${a.iconOnly} ?filter=${a.filter} ?keep=${a.keep} .items=${align}></to-menu>`,
 } satisfies Meta<MenuArgs>;
 export default meta;
 type Story = StoryObj<MenuArgs>;
 
-/** Checkbox items, keys at their ends, one disabled. */
+/** Checkbox items with their keys, one of them disabled. */
 export const Checked: Story = {};
 
 /** Items under headings, each with a second line. */
@@ -62,7 +62,7 @@ export const Groups: Story = {
     ></to-menu>`,
 };
 
-/** A menu of colours: the button shows the one chosen as a dot. */
+/** A menu of colors. The button shows the chosen one as a dot. */
 export const Swatches: Story = {
   args: { label: 'Color', iconOnly: true },
   render: (a) =>
@@ -80,7 +80,7 @@ export const Swatches: Story = {
     ></to-menu>`,
 };
 
-/** Rows with actions, as the Download menu has: Left and Right go between a row's buttons. */
+/** Rows with actions, as in the Download menu. Left and Right move between a row's buttons. */
 export const Rows: Story = {
   args: { label: 'Download' },
   render: (a) =>

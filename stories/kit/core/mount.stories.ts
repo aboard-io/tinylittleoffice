@@ -3,9 +3,9 @@ import { apps, appOf } from '../../../src/editors.ts';
 import { editorBox } from '../../support.ts';
 
 /**
- * `mount(app, text, into, onChange, own)` (kit/core/mount.ts), what a page that holds an editor calls: the app's
- * editor made ready, drawn over the text, its "docchange", "docops" and "docpick" told to the Actions panel, its undo
- * and redo answered inside it. Any app of the suite, blank or over its first template.
+ * `mount(app, text, into, onChange, own)` (kit/core/mount.ts): puts an app's editor in a page. Undo and redo work
+ * inside it, and the Actions panel shows its "docchange", "docops" and "docpick". Choose any app of the suite, blank
+ * or with its first template.
  */
 type MountArgs = { app: string; start: 'template' | 'blank'; readOnly: boolean };
 
@@ -26,5 +26,5 @@ const meta = {
 export default meta;
 
 export const Mount: StoryObj<MountArgs> = {};
-/** The same, read-only: the calendar keeps back, on and Today; the rest draw no bar. */
+/** Read-only. The Calendar keeps back, forward and Today, and the other apps have no bar. */
 export const ReadOnly: StoryObj<MountArgs> = { args: { app: 'cal', readOnly: true } };

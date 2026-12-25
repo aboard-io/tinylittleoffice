@@ -6,10 +6,10 @@ import { cmdBtn, cmdTool, command, keysText, mount, register, toast, UI } from '
 import { box } from '../../support.ts';
 
 /**
- * A page's own commands (docs/library.md, A page's own commands): declared as the kit's are, in a scope of the page's
- * own (`host`), drawn by the kit's functions in a <to-bar> of the page's, and given to `mount` with their context, so
- * their keys are answered inside the editor after the words', the app's and undo's. The context here is a record in
- * hand, as a CRM's would be.
+ * A page's own commands (docs/library.md, A page's own commands). They are declared as the kit's are, in the page's
+ * scope (`host`), and drawn by the kit's functions in the page's <to-bar>. They are also given to `mount` with their
+ * context, so their keys work inside the editor, after those of the text, the app and undo. The context here is a
+ * record, as in a CRM.
  */
 interface Pipeline {
   record: { name: string; stage: string };
@@ -41,14 +41,14 @@ register(COMMANDS);
 const meta = { title: 'Kit/Core/Commands' } satisfies Meta;
 export default meta;
 
-/** The page's bar over a mounted Word Processor (the contract template): its buttons and keys run the page's commands, the record changing as they do. */
+/** The page's bar over a mounted Word Processor (the contract template). Its buttons and keys run the page's commands, which change the record. */
 export const PagesOwnCommands: StoryObj = {
   render: () => {
     const root = box();
     const bar = box('');
     const main = box();
     main.dataset.app = 'write';
-    // The page's own voice, where the toast its command says is shown.
+    // The page's own <to-toast>, which shows the command's message.
     root.append(bar, main, document.createElement('to-toast'));
     const pipeline: Pipeline = {
       record: { name: 'Acme lease', stage: 'Lead' },

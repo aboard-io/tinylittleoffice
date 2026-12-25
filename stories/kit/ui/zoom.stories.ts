@@ -11,10 +11,10 @@ interface ZoomArgs {
 type Loaded = { loaded: { tpl: Template } };
 
 /**
- * The size of everything (kit/ui/zoom.ts): `keepSize(n)` sets it, 70% to 200%, and keeps it on the device; `size()` is
- * the size now. It is two numbers on the root, `--to-doc` and `--to-nav`, and every length in rem follows (this
- * Storybook sets `html { font-size: calc(100% * var(--to-doc)) }`, as docs/library.md, Theming, says a page may). The
- * story sets the size its control says each time it is drawn, so leaving it at 1 puts the size back.
+ * The size setting (kit/ui/zoom.ts): `keepSize(n)` sets it, from 70% to 200%, and stores it on the device, and
+ * `size()` returns it. It is two numbers on the root, `--to-doc` and `--to-nav`, which lengths in rem and em follow.
+ * This Storybook sets `html { font-size: calc(100% * var(--to-doc)) }`, as docs/library.md, Theming, describes. The
+ * story sets the size of its control each time it is drawn, so setting the control to 1 restores the normal size.
  */
 const meta = {
   title: 'Kit/UI/Zoom',

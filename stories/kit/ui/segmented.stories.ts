@@ -10,9 +10,9 @@ interface SegmentedArgs {
 }
 
 /**
- * <to-segmented>: a choice of a few as one row of segments (docs/library.md, The kit's small pieces), a radio group:
- * the chosen segment takes Tab, the arrows, Home and End move and choose, a click chooses, and each choice is told in
- * "change" (`{ value }`). A host's My and All, Table or Calendar, Board or Table.
+ * <to-segmented>: a choice of a few options as a row of segments (docs/library.md, The kit's small pieces). It is a
+ * radio group: Tab reaches the chosen segment, and the arrow keys, Home, End or a click choose another. "change" has
+ * the choice (`{ value }`).
  */
 const meta = {
   title: 'Kit/UI/Segmented',
@@ -44,7 +44,7 @@ export const Views: StoryObj<SegmentedArgs> = {
     return html`<to-segmented label="View" .options=${options} .value=${value} @change=${(e: CustomEvent) => action('change')(e.detail.value)}></to-segmented>`;
   },
 };
-/** The suite's apps, a long choice, at a phone's width: the segments share the row, their words cut short where they must be. */
+/** A long choice, the suite's apps, at a phone's width. The segments share the row, and their words are cut short where needed. */
 export const Many: StoryObj<SegmentedArgs> = {
   args: { value: 'write' },
   render: ({ value }) =>

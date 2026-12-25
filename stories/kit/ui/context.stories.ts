@@ -23,9 +23,9 @@ const items: ContextEntry[] = [
 ];
 
 /**
- * <to-context>: the small bar beside the thing in hand (a shape chosen, some words selected), with what can be done to
- * it there. The host sets `items` and calls `show(anchor)` and `hide()`; its buttons never take the focus. On a phone
- * it is a row of the bottom bar instead.
+ * <to-context>: a small bar beside the selected thing (a shape, some text) with what can be done to it. The host sets
+ * `items` and calls `show(anchor)` and `hide()`. Its buttons do not take the focus. On a phone it is a row of the
+ * bottom bar.
  */
 const meta = {
   title: 'Kit/UI/Context bar',
@@ -48,7 +48,7 @@ const meta = {
 } satisfies Meta<ContextArgs>;
 export default meta;
 
-/** Up under the shape as the story opens; click the shape to let it go and take it again. */
+/** Shown under the shape from the start. Click the shape to deselect it and select it again. */
 export const ContextBar: StoryObj<ContextArgs> = {
   play: ({ canvasElement }) => canvasElement.querySelector<HTMLElement>('.sb-shape')!.click(),
 };

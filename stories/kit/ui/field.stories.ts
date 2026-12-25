@@ -8,16 +8,16 @@ import { members, pipeline, type Member } from '../data/members.ts';
 type Loaded = { loaded: Awaited<ReturnType<typeof members>> & { leads: Awaited<ReturnType<typeof pipeline>> } };
 interface FieldArgs {
   readonly: boolean;
-  /** What the page answers an edit with. */
+  /** How the page answers an edit. */
   answer: 'keep' | 'refuse' | 'refuse later';
 }
 
 /**
- * <to-field>: one fact of a record changed where it is shown (docs/library.md, The kit's small pieces). Here a member
- * of the Spreadsheet's membership roll, a person's page as a host draws it: each fact its words (a link where it has
- * an address), and a click on them or the pencil makes it a field of its type; Enter or leaving keeps, Escape lets go,
- * and "fieldchange" is told, kept, refused at once, or refused a moment later as a server would, the words going back.
- * A record (a lead's company, in Record) is picked from the host's search rather than typed.
+ * <to-field>: one value of a record, edited where it is shown (docs/library.md, The kit's small pieces). Here it is a
+ * member from the Spreadsheet's membership template. A value is text, or a link when it has an address. A click on it
+ * or on the pencil turns it into a field of its type. Enter or leaving saves, and Escape cancels. The page gets
+ * "fieldchange" and can accept the edit, refuse it at once, or refuse it later as a server would, and the old value
+ * then returns. A record (a lead's company, in Record) is picked from the host's search.
  */
 const meta = {
   title: 'Kit/UI/Field',
@@ -48,13 +48,13 @@ const meta = {
 export default meta;
 
 export const Facts: StoryObj<FieldArgs> = {};
-/** The page refuses every edit a moment after it is made: the words show it, then go back. */
+/** The page refuses each edit after a moment. The new value shows, then the old one returns. */
 export const Refused: StoryObj<FieldArgs> = { args: { answer: 'refuse later' } };
-/** Read-only: the words alone, no pencil. */
+/** Read-only: only the text, without a pencil. */
 export const ReadOnly: StoryObj<FieldArgs> = { args: { readonly: true } };
 /**
- * A record: a lead's company, one of the Board's pipeline's, picked from the host's search as it is typed (Down and
- * Up, Enter; emptied, none; Escape or leaving lets it go) and told with its id and the record chosen.
+ * A record: a lead's company from the Board's pipeline template, picked from the host's search (Down, Up and Enter;
+ * clear the field for none; Escape or leaving cancels). The event has its id and the record.
  */
 export const Record: StoryObj<FieldArgs> = {
   render: (args, ctx) => {

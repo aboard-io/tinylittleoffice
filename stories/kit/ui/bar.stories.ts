@@ -4,7 +4,7 @@ import { html } from 'lit';
 import { btn, cmdTool, command, tool, UI } from '../../../src/editors.ts';
 import { dateNav } from '../../../src/kit/ui/bar.ts';
 
-/** What the bar's buttons act on in these stories: a word's look, as an editor's selection would have it. */
+/** What the bar's buttons act on in these stories: the formatting of a word. */
 interface Look {
   bold: boolean;
   italic: boolean;
@@ -15,9 +15,9 @@ const italic = command<Look>({ id: 'story.italic', scope: 'story', label: () => 
 const undo = command<Look>({ id: 'story.undo', scope: 'story', label: () => 'Undo', icon: UI.undo, keys: 'Mod+Z', where: ['bar'], pinned: true, disabled: () => true, does: action('story.undo') });
 
 /**
- * <to-bar>: the one bar an app has, a single row that scrolls sideways when it must, a fade at either edge saying
- * there is more. Left and Right walk its buttons. Its buttons are made with `tool()` (an icon, its name spoken and a
- * tooltip) and `btn()` (words), or drawn from a command with `cmdTool()` and `cmdBtn()`.
+ * <to-bar>: an app's bar, one row that scrolls sideways when it is too long, with a fade at an edge that has more.
+ * Left and Right move between its buttons. The buttons are made with `tool()` (an icon with a tooltip) and `btn()`
+ * (words), or from a command with `cmdTool()` and `cmdBtn()`.
  */
 const meta = {
   title: 'Kit/UI/Bar',
@@ -42,12 +42,12 @@ export const Tools: Story = {
     </to-bar>`,
 };
 
-/** Buttons drawn from commands of the registry in their context: their words, icons, keys and pressed state are the commands' own. */
+/** Buttons made from registered commands, which give them their words, icons, keys and pressed state. */
 export const Commands: Story = {
   render: ({ width }) => html`<to-bar style="width:${width}%">${cmdTool(bold, look)} ${cmdTool(italic, look)} ${cmdTool(undo, look)}</to-bar>`,
 };
 
-/** The group an app with dates has: back, what is on view, on, and Today. */
+/** The group in an app with dates: back, the current period, forward, and Today. */
 export const DateNav: Story = {
   render: ({ width }) =>
     html`<to-bar style="width:${width}%">${dateNav({ label: 'March 2027', prev: 'Previous month', next: 'Next month', onPrev: action('prev'), onNext: action('next'), onToday: action('today') })}</to-bar>`,

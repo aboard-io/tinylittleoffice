@@ -10,9 +10,9 @@ import { templatesOf } from '../../support.ts';
 type Loaded = { loaded: { tpl: Template } };
 
 /**
- * What Insert ▾ asks a link for: Tiny Little Office Doc, a <to-dialog> with one address field and, as soon as a link
- * is typed or pasted, the document it names drawn small. `askDocLink()` resolves to the fence that holds it, or null.
- * The link it reads is the host's to say (`host.read`); here the site's, so paste the link below.
+ * The dialog behind Insert ▾, Tiny Little Office Doc: a <to-dialog> with an address field and, once a link is typed
+ * or pasted, a small preview of its document. `askDocLink()` resolves to the fence that embeds it, or null. The host
+ * decides which links it reads (`host.read`); here they are the site's, so paste the link below.
  */
 const meta = {
   title: 'Kit/UI/Insert dialogs',

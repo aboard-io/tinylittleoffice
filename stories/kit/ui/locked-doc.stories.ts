@@ -13,10 +13,10 @@ interface LockedArgs {
 type Loaded = { loaded: { ref: string } };
 
 /**
- * <to-locked-doc>: a document locked with a password, placed in another, as an editor draws it: the locked card, a
- * tap asks for the password; opened, the document drawn small (kept for the visit, never written into the outer
- * document). `ref` is the locked fence's body, the sealed link. Here the Word Processor's letter, sealed with the
- * password in the controls.
+ * <to-locked-doc>: an embedded document that is locked with a password. It shows a locked card, and a tap asks for
+ * the password. Once opened, it shows a small preview, which is kept for the visit and not written into the outer
+ * document. `ref` is the locked fence's body, the sealed link. Here it is the Word Processor's letter, sealed with
+ * the password in the controls.
  */
 const meta = {
   title: 'Kit/UI/Locked doc',

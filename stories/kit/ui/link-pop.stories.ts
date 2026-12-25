@@ -9,9 +9,10 @@ interface LinkArgs {
 }
 
 /**
- * <to-link-pop>: the bubble under a link when the caret is in it: the address, Open, Edit, Remove; `ask()` opens it
- * with a box for the address. Its events: "link-set" (the address, '' to remove), "link-remove" and "link-cancel".
- * Its editor places it (`show(rect, href)`) and hides it; here the link below stands in for one in the words.
+ * <to-link-pop>: the popover under a link that the caret is in, with the address, Open, Edit and Remove. `ask()`
+ * opens it with a field for the address. Its events are "link-set" (the address, '' to remove), "link-remove" and
+ * "link-cancel". The editor places it (`show(rect, href)`) and hides it. The link below takes the place of one in the
+ * text.
  */
 const meta = {
   title: 'Kit/UI/Link pop',
@@ -28,14 +29,14 @@ type Story = StoryObj<LinkArgs>;
 
 const at = (root: HTMLElement) => ({ pop: root.querySelector<ToLinkPop>('to-link-pop')!, rect: root.querySelector('.sb-link')!.getBoundingClientRect() });
 
-/** The bubble for a link the caret is in. */
+/** The popover for a link that the caret is in. */
 export const Shown: Story = {
   play: ({ canvasElement, args }) => {
     const { pop, rect } = at(canvasElement);
     pop.show(rect, args.href);
   },
 };
-/** The bubble asking for an address, as Mod+K does. */
+/** The popover asking for an address, as for Mod+K. */
 export const Ask: Story = {
   play: ({ canvasElement, args }) => {
     const { pop, rect } = at(canvasElement);

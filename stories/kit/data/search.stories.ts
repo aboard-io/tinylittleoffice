@@ -8,7 +8,7 @@ import { fold } from '../../../src/kit/share/search.ts';
 import '../../../src/kit/ui/search-box.ts';
 import { templatesOf } from '../../support.ts';
 
-/** The apps a page opens, in the story where the rest have nowhere to open. */
+/** The apps that this page can open, in NowhereToOpen. */
 const OPENS = ['write', 'sheet', 'deck'];
 type Loaded = { loaded: { hits: SearchHit[]; kinds: Record<string, SearchKind> } };
 interface SearchArgs {
@@ -16,17 +16,17 @@ interface SearchArgs {
   hotkey: boolean;
   /** How the page's search answers. */
   answer: 'at once' | 'slowly' | 'failing';
-  /** Only the Word Processor's, the Spreadsheet's and the Presentation Builder's open: the rest listed, not chosen. */
+  /** Only the Word Processor, the Spreadsheet and the Presentation Builder can be opened. The rest are listed but cannot be chosen. */
   nowhere?: boolean;
 }
 
 /**
- * <to-search>: one search across every kind of thing a host keeps (docs/library.md, A search box). Here the kinds are
- * the suite's apps and the things their templates, each a link to the template on tinylittleoffice.com: type "plan"
- * or "week". The page's search is asked a moment after the last key, the question before it let go (its signal
- * aborted: the Actions panel says so); the hits come grouped by kind with their counts, and the page offers to start a
- * document of what was typed. Down and Up walk them, Enter chooses ("searchpick"), Escape closes and then clears.
- * Inline it is a header's field; as a dialog, a button that opens it, Mod+K from anywhere.
+ * <to-search>: one search over all of a host's things (docs/library.md, A search box). Here they are the suite's apps
+ * and their templates, each a link to the template on tinylittleoffice.com: type "plan" or "week". The page's search
+ * is called a moment after the last key, and the one before is aborted through its signal, which the Actions panel
+ * shows. The results are grouped by kind, with counts, and the page offers to start a document from the words typed.
+ * Down and Up move, Enter chooses ("searchpick"), and Escape closes and then clears. It is a field in a header, or a
+ * button that opens a dialog, with Mod+K.
  */
 const meta = {
   title: 'Kit/Data/Search',
@@ -74,15 +74,14 @@ const meta = {
 export default meta;
 
 export const Inline: StoryObj<SearchArgs> = {};
-/** A button that opens the search in a dialog over the page; Mod+K opens it from anywhere. */
+/** A button that opens the search in a dialog. Mod+K opens it too. */
 export const Dialog: StoryObj<SearchArgs> = { args: { dialog: true } };
-/** The page's search takes a while: the box says it is searching. */
+/** A slow search: the box says that it is searching. */
 export const Slow: StoryObj<SearchArgs> = { args: { answer: 'slowly' } };
-/** The page's search fails: the box says so. */
+/** A failed search: the box says so. */
 export const Failing: StoryObj<SearchArgs> = { args: { answer: 'failing' } };
 /**
- * A page that opens only some kinds: the Word Processor's, the Spreadsheet's and the Presentation Builder's templates.
- * The rest are found and listed, so a person sees they exist, but are not chosen (`disabled`): drawn quiet, passed
- * over by Down, Up and Enter, a click on one nothing. Type "plan".
+ * A page that can open only some kinds. The other templates are listed, so that a person sees they exist, but cannot
+ * be chosen (`disabled`): they are dimmed, and the keys and clicks skip them. Type "plan".
  */
 export const NowhereToOpen: StoryObj<SearchArgs> = { args: { nowhere: true } };

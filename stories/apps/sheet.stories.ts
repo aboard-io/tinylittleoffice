@@ -2,7 +2,7 @@ import type { Meta } from '@storybook/web-components-vite';
 import { templates as list } from '../../src/apps/sheet/templates.ts';
 import { appMeta, blank, editable, readOnly, shared, templates, type AppArgs } from './app.ts';
 
-/** The Spreadsheet: one table block, its header row the columns' names and types, formulas, a chart if asked for. */
+/** The Spreadsheet: one table block, whose header row has the columns' names and types, with formulas and an optional chart. */
 const meta = {
   title: 'Apps/Spreadsheet',
   component: 'to-sheet-editor',

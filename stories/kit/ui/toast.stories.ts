@@ -10,9 +10,9 @@ interface ToastArgs {
 }
 
 /**
- * <to-toast>: the one voice. Anything says something with `toast('Link copied')`, an event on the window, and the
- * page's one <to-toast> shows it long enough to read and says it to a screen reader. With an action
- * (`toast(words, { action: { label, does } })`) it draws a button after the words, and stays while it has the focus.
+ * <to-toast>: shows short messages. `toast('Link copied')` fires an event on the window, and the page's one
+ * <to-toast> shows the message for long enough to read and announces it to a screen reader. With an action
+ * (`toast(words, { action: { label, does } })`) it has a button, and stays while it has the focus.
  */
 const meta = {
   title: 'Kit/UI/Toast',

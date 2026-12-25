@@ -1,26 +1,26 @@
 /**
- * What the stories share: an app's editor mounted as a page mounts one (kit/core/mount.ts `mount`), its events told to
- * Storybook's Actions panel; two editors sharing one document, each one's ops handed to the other; an app's templates,
- * the sample documents every app story draws from (src/apps/<id>/templates.ts), never documents made up here.
+ * Helpers for the stories: an app's editor mounted as a page mounts one (kit/core/mount.ts `mount`), with its events
+ * in Storybook's Actions panel; two editors sharing a document; and an app's templates (src/apps/<id>/templates.ts),
+ * which are the sample documents of the stories.
  */
 import { action } from 'storybook/actions';
 import { appOf, mount, type DocPick, type Mounted, type Template } from '../src/editors.ts';
 import type { Op } from '../src/doc/index.ts';
 
-/** A story's box: a block element with a class the Storybook's page sheet sizes (.storybook/preview.css). */
+/** A story's box, sized by its class in .storybook/preview.css. */
 export function box(cls = 'sb-box'): HTMLDivElement {
   const el = document.createElement('div');
   el.className = cls;
   return el;
 }
 
-/** Said in the Actions panel and on the console, never thrown into nowhere: a mount that fails is a story that fails. */
+/** Logs a failed mount in the console, where scripts/check-stories.ts finds it. */
 const failed = (what: string) => (e: unknown) => console.error(`${what} failed`, e);
 
 /**
- * `app`'s editor over `text`, mounted into a box that is returned at once (a story renders synchronously, the editor
- * arrives when its module has): every "docchange", "docops" and "docpick" told to the Actions panel. `ready` is told
- * the mounted editor.
+ * `app`'s editor over `text`, in a box that is returned at once, because a story renders synchronously and the
+ * editor's module loads later. The Actions panel shows its "docchange", "docops" and "docpick". `ready` gets the
+ * mounted editor.
  */
 export function editorBox(app: string, text: string, opts: { readOnly?: boolean; ready?: (m: Mounted) => void } = {}): HTMLDivElement {
   const el = box();
@@ -36,10 +36,9 @@ export function editorBox(app: string, text: string, opts: { readOnly?: boolean;
 }
 
 /**
- * Two editors of `app` over one document, side by side, as two people on two pages share it: each change's ops, as
- * the editor tells them (`onOps`), handed to the other's `applyRemote` (docs/library.md, Shared editing from a page).
- * One page's change reaches the other before anything else can happen here, so nothing waits to be rebased, as it
- * would on a server between two browsers. Type in either and the other follows, its own undo taking back only its own.
+ * Two editors of `app` over one document, side by side, as two people would share it: each one's operations (`onOps`)
+ * go to the other's `applyRemote` (docs/library.md, Shared editing from a page). They arrive at once, so nothing has
+ * to be rebased, as it would with a server between two browsers. Each editor's undo takes back only its own changes.
  */
 export function sharedBoxes(app: string, text: string): HTMLDivElement {
   const row = box('sb-row');
@@ -67,7 +66,7 @@ export function sharedBoxes(app: string, text: string): HTMLDivElement {
   return row;
 }
 
-/** An app's templates, in its language now: the sample documents its stories show. */
+/** An app's templates in the current language. */
 export async function templatesOf(app: string): Promise<Template[]> {
   const def = appOf(app);
   if (!def) throw new Error(`no app "${app}"`);

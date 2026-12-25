@@ -11,14 +11,14 @@ import { box, editorBox } from '../support.ts';
 import { appMeta, blank, editable, readOnly, shared, templates, type AppArgs, type AppStory } from './app.ts';
 
 /**
- * The Board: cards in lanes by their status, each card a row of a table. An app of the library's that the site does not
- * list (docs/library.md, The library's own apps), so a page registers it, as this file does, before anything draws it.
- * Every story tells the Actions panel what the board tells its page: its changes, its picks, and a lane's change before
- * it is made (LaneEvents: "lanerename", "laneadd", "lanemove", "lanedelete", "lanelook").
+ * The Board: cards in lanes by status, where each card is a row of a table. The site does not list this app
+ * (docs/library.md, The library's own apps), so a page must register it, as this file does. The Actions panel shows
+ * the board's changes and picks, and the changes to lanes before they are made (LaneEvents: "lanerename", "laneadd",
+ * "lanemove", "lanedelete", "lanelook").
  */
 registerBoard();
 const LANE_EVENTS = ['lanerename', 'laneadd', 'lanemove', 'lanedelete', 'lanelook'] as const;
-/** The board's lanes' changes, told to the Actions panel as a page hears them. */
+/** Shows the changes to the board's lanes in the Actions panel. */
 function told<T>(story: T): T {
   if (story instanceof HTMLElement) for (const type of LANE_EVENTS) story.addEventListener(type, (e) => action(type)((e as CustomEvent).detail));
   return story;
@@ -44,23 +44,22 @@ export const Shared = shared('board');
 export const Templates = templates('board');
 
 /**
- * A sales pipeline, as a CRM holds its leads: a deal a card, its stages the lanes. Each card its title, its company
- * under it, its value, its close date and its owner's initials, from the columns' types alone; each lane its count and
- * the sum of its values. Drag a card from anywhere on it; double-click a lane's name to rename it.
+ * A sales pipeline: a card per deal, with its stages as the lanes. A card shows its title, company, value, close date
+ * and owner's initials, chosen by the columns' types. A lane shows its count and the sum of its values. Drag a card
+ * from anywhere on it, or double-click a lane's name to rename it.
  */
 export const Pipeline: AppStory = {
   args: { template: 'pipeline' },
   render: (_args, ctx) => editorBox('board', pipeline(ctx), { ready: (m) => ((m.editor as unknown as ToBoardEditor).laneTone = toneOf) }),
 };
-/** A pipeline's stages by kind, as a CRM knows them: Won won, Lost lost (`laneTone`), each drawn so. */
+/** The kinds of a pipeline's stages (`laneTone`): Won is won and Lost is lost. */
 const toneOf = (name: string) => (name === 'Won' ? 'won' : name === 'Lost' ? 'lost' : null);
 
 /**
- * The same pipeline as a CRM's page shows it: its cards carried and nothing else changed (`carry-only`), picked to
- * open (`pickable`: "docpick"), its lanes the CRM's own records (`own-lanes`: renamed, moved, added and deleted only by
- * the page, which hears "lanerename" and the rest: Add lane, after the last, tells "laneadd" and adds nothing), its
- * stages' kinds (`laneTone`: Won and Lost), and its cards' faces said by the page (`cardFields`): the company, the
- * value, the close date and the owner as a quiet name and value.
+ * The same pipeline as on a CRM's page. Cards can be moved but not edited (`carry-only`) and can be opened
+ * (`pickable`: "docpick"). The lanes are the CRM's own records (`own-lanes`), so only the page renames, moves, adds
+ * or deletes them, when it hears "lanerename" and the others. The page also sets the stages' kinds (`laneTone`) and
+ * what a card shows (`cardFields`): the company, the value, the close date and the owner.
  */
 const CARD_FIELDS: CardField[] = [{ column: 'Company', as: 'line' }, { column: 'Value' }, { column: 'Close' }, { column: 'Owner', as: 'text' }];
 export const PipelineForAHost: AppStory = {
@@ -72,24 +71,26 @@ export const PipelineForAHost: AppStory = {
 };
 
 /**
- * The lanes' looks, from the document itself (the head's `lane-looks:`, model.ts): Inbound 11rem, Negotiating 24rem
- * and amber, Won green, and Lost collapsed to a strip of its name and its count, which a tap opens; a lane put in hand
- * (a double click or a tap on its head) changes them, its handles dragged to narrow, widen or fold it and its dots
- * coloring it, each told first as "lanelook" and written back into the head. A card's look is the page's (`cardLook`): the deals closing soonest, within a month of the first, are
- * tinted amber. The story's play drags the Won lane left by its head, past Negotiating and Proposal, so it opens
- * with a lane dragged left (a "lanemove" in the Actions panel) and the rest to try by hand; a page whose stages are
- * its own records gives the looks with `laneLook(name)` instead, and hears "lanelook" with `own-lanes`.
+ * The lanes' looks, from the document's head (`lane-looks:`, model.ts): Inbound is 11rem wide, Negotiating 24rem and
+ * amber, Won green, and Lost collapsed to a strip that a tap opens. A double click or a tap on a lane's head shows
+ * its handles, which make it narrower, wider or collapsed, and its color dots. Each change fires "lanelook" first and
+ * is then written in the head. A page whose stages are its own records gives the looks with `laneLook(name)`, and
+ * gets "lanelook" with `own-lanes`.
+ *
+ * The page sets a card's look (`cardLook`): here the deals that close within a month of the first are amber. The
+ * story's play drags the Won lane left past Negotiating and Proposal, so it starts with a "lanemove" in the Actions
+ * panel.
  */
 const LOOKS = 'Inbound=11, Negotiating=24 amber, Won=green, Lost=collapsed gray';
 const looked = (ctx: unknown): string => write(applyAll(parse(pipeline(ctx)), [{ op: 'head', key: 'lane-looks', value: LOOKS }]));
-/** The cards closing within a month of the one closing first, by the Close column's serial day: amber. */
+/** Colors the cards that close within 30 days of the first one, by the Close column's date. */
 function soonest(view: BoardView): (card: Card) => { tone: string } | null {
   const close = view.cols.findIndex((c) => c.name === 'Close');
   const days = view.cards.map((c) => c.values[close]).filter((x): x is number => typeof x === 'number');
   const soon = Math.min(...days) + 30;
   return (card) => (typeof card.values[close] === 'number' && card.values[close] <= soon ? { tone: 'amber' } : null);
 }
-/** Until `test` holds, a frame at a time; thrown after a while. */
+/** Waits, frame by frame, until `test` is true. Throws after `ms`. */
 async function until(test: () => boolean, ms = 10_000): Promise<void> {
   const end = Date.now() + ms;
   while (!test()) {
@@ -123,10 +124,13 @@ export const LaneLooks: AppStory = {
   },
 };
 
-/** A row of a table that is a card: its row in the board's table as its id, and each column's value by its place (`c0`, `c1`…). */
+/** A card as a table's row, with its row in the board's table as the id and each column's value under `c0`, `c1`… */
 type CardRow = TableRow & Record<string, unknown>;
 
-/** The board's columns as a typed table's (kit/ui/table.ts): the lane a status of the lanes, money in its currency, a day, a box, a person; every one editable. */
+/**
+ * The board's columns as those of a typed table (kit/ui/table.ts), all editable. The lane is a status, and the others
+ * are money, a date, a checkbox or a person.
+ */
 function columnsOf(v: BoardView, currency?: string): TableColumn<CardRow>[] {
   return v.cols.map((c, i): TableColumn<CardRow> => {
     const base = { key: `c${i}`, label: c.name, editable: true };
@@ -139,7 +143,7 @@ function columnsOf(v: BoardView, currency?: string): TableColumn<CardRow>[] {
     return { ...base, type: 'text' };
   });
 }
-/** The board's cards as the table's rows, lane by lane: each card's row worked out (`Card.values`), a day as "2026-12-15". */
+/** The board's cards as the table's rows, lane by lane, with their computed values (`Card.values`) and dates as "2026-12-15". */
 function rowsOf(v: BoardView): CardRow[] {
   return v.cards.map((card) => {
     const row: CardRow = { id: String(card.row) };
@@ -147,15 +151,15 @@ function rowsOf(v: BoardView): CardRow[] {
     return row;
   });
 }
-/** A value the table hands back, as the cell's words: an amount as its number, a box ticked "x", a day as the table gives it. */
+/** A value from the table as the cell's text: an amount as its number, a ticked box as "x", a date as the table gives it. */
 const cellOf = (value: unknown): string => (value === true ? 'x' : value === false || value === null || value === undefined ? '' : String(value));
 
 /**
- * One document, two views: the Board and, beside it, the same cards as a typed table (`<to-table>`, the host's own),
- * edited in either and in step. The board's model gives a table what it needs: `boardOf(doc)` its columns (`cols`,
- * with their types) and its cards (`cards`, each its row worked out in `values`), and `setCell(doc, row, col, words)`
- * the ops for a cell the table changed (a lane's, a move to that lane). The table's edit goes to the board as another's
- * ops go (`applyRemote`), and the board's every change ("docchange") gives the table its rows again.
+ * Two views of one document that stay in step: the Board, and the same cards in the host's own typed table
+ * (`<to-table>`). `boardOf(doc)` gives the table its columns (`cols`, with their types) and cards (`cards`, with
+ * computed `values`), and `setCell(doc, row, col, words)` returns the operations for a changed cell, which move the
+ * card when the cell is the lane's. The table's edits go to the board through `applyRemote`, and each "docchange"
+ * from the board updates the table's rows.
  */
 export const BoardAndTable: AppStory = {
   argTypes: { template: { table: { disable: true } }, readOnly: { table: { disable: true } } },
@@ -179,7 +183,7 @@ export const BoardAndTable: AppStory = {
       if (!ops.length) return void e.preventDefault();
       text = write(applyAll(parse(text), ops));
       board?.applyRemote(ops);
-      // The table's rows again, from the document as it now is (a card moved is a row in another place).
+      // Draw the table again from the current document, because a moved card is a row in another place.
       queueMicrotask(draw);
     });
     mount('board', text, left, (next) => {

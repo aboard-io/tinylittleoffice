@@ -10,15 +10,15 @@ type Loaded = { loaded: { tpl: Template } };
 interface HeaderArgs {
   editable: boolean;
   search: boolean;
-  /** A long title: the template's name and its blurb. */
+  /** A long title: the template's name and description. */
   long?: boolean;
 }
 
 /**
- * <to-header>: a page's header in the site's look, for a page with no <to-shell> (docs/library.md, A page's header):
- * the way back up, the title (here the Word Processor's first template's, editable: Enter keeps it, Escape puts it
- * back, "titlechange"), and the page's own search and actions, given in the `search` and `actions` slots. Narrow, the
- * search takes a row of its own.
+ * <to-header>: a page's header in the site's style, for a page without <to-shell> (docs/library.md, A page's header).
+ * It has the way back up, the title, and the page's own search and actions in the `search` and `actions` slots. The
+ * title is the Word Processor's first template's, and can be edited: Enter saves it ("titlechange") and Escape
+ * restores it. When narrow, the search has a row of its own.
  */
 const meta = {
   title: 'Kit/UI/Header',
@@ -56,14 +56,11 @@ const meta = {
 export default meta;
 
 export const Header: StoryObj<HeaderArgs> = {};
-/** The title as words, no search: a page that names itself and no more. */
+/** The title as plain text, without a search. */
 export const Plain: StoryObj<HeaderArgs> = { args: { editable: false, search: false } };
-/** At a phone's width: the search under the title and the actions. */
+/** At a phone's width: the search is under the title and the actions. */
 export const Narrow: StoryObj<HeaderArgs> = { decorators: [(story) => html`<div style="max-width: 22rem">${story()}</div>`] };
-/**
- * A long title at a wide page's width: it wraps to two lines before it is cut short, and the search beside it gives
- * way first, down to its least.
- */
+/** A long title on a wide page. The search beside it shrinks to its minimum first. Then the title wraps to two lines, and after that it is cut short. */
 export const LongTitle: StoryObj<HeaderArgs> = { args: { editable: false, long: true } };
-/** The long title as a field, one line: drawn smaller, to three quarters of its size, before it is cut short. */
+/** The long title as a one-line field. Its font shrinks to three quarters before the title is cut short. */
 export const LongTitleEditable: StoryObj<HeaderArgs> = { args: { editable: true, long: true } };

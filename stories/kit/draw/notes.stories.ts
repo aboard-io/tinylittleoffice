@@ -6,14 +6,14 @@ import { parse } from '../../../src/doc/index.ts';
 import { noteMarks } from '../../../src/kit/draw/notes.ts';
 
 /**
- * <to-notes> (kit/draw/notes.ts): a document's footnotes where they are listed, each note's words typed where they are
- * drawn. The host gives the notes' words in the order of their marks and answers what it hears ("note-change",
- * "note-back", "note-remove", told here to Actions). The notes are a Word Processor template's own.
+ * <to-notes> (kit/draw/notes.ts): the list of a document's footnotes, edited in place. The host gives the notes'
+ * words in the order of their marks and handles "note-change", "note-back" and "note-remove", which the Actions panel
+ * shows here. The notes are from the Word Processor's templates.
  */
 const each = templates()
   .map((t) => ({ id: t.id, notes: noteMarks(parse(t.doc).blocks).map((m) => m.fn) }))
   .filter((t) => t.notes.length);
-/** Every template's notes, one list: more than any one template has. */
+/** The notes of all templates in one list, which is longer than any one template's. */
 const withNotes = [{ id: 'every template', notes: each.flatMap((t) => t.notes) }, ...each];
 
 const meta = {

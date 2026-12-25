@@ -1,9 +1,9 @@
 /**
- * The sample the Kit/Text stories share: the Word Processor's contract template (src/apps/write/templates.ts), and three
- * people's versions of it as a host keeps them (`Step`s): Alice starts from the template, Bob fills in who it is between
- * and what is done, Carol takes out the line on what is paid, makes the heading smaller and puts in where it is signed. And a host's
- * drawing of who did what over a mounted Word Processor (docs/library.md, Tracked changes and comments for a host),
- * the kit's `drawChanges`: the ghosts first, awaited, then the paint.
+ * The sample shared by the Kit/Text stories: the Word Processor's contract template (src/apps/write/templates.ts) and
+ * three people's versions of it, as a host stores them (`Step`s). Alice starts from the template. Bob fills in the
+ * parties and the work. Carol deletes the line about payment, makes the heading smaller and adds a line to sign on.
+ * It also has a host's code for drawing the changes over a mounted Word Processor (docs/library.md, Tracked changes
+ * and comments for a host).
  */
 import { templates } from '../../../src/apps/write/templates.ts';
 import { colorOf, drawChanges, initialsOf, type Drawing, type Person, type Step, type ToText, type Tracked } from '../../../src/editors.ts';
@@ -13,24 +13,23 @@ export const PEOPLE = [
   { email: 'bob@ada.example', name: 'Bob Brown' },
   { email: 'carol@sunset.example', name: 'Carol Chen' },
 ];
-/** The order the host gives its people: a person's color is their place in it. */
+/** The order of the host's people, which gives each their color. */
 export const ORDER = PEOPLE.map((p) => p.email);
 export const [ALICE, BOB, CAROL] = ORDER;
-/** The people as the review panel and the margin take them (Person): by the id the versions name them with. */
+/** The people as the review panel and the margin take them (Person). The ids are those in the versions. */
 export const CAST: Person[] = PEOPLE.map((p) => ({ id: p.email, name: p.name }));
 const nameOf = (who: string) => PEOPLE.find((p) => p.email === who)?.name ?? who;
 const initials = initialsOf(PEOPLE);
 
 /** The template as the kernel writes it: Alice's first version. */
 export const CONTRACT = templates().find((t) => t.id === 'contract')!.doc;
-/** Bob's: the title, who it is between, and the first thing agreed, in place of their hints. */
+/** Bob's: the title, the parties and the first thing agreed, in place of their hints. */
 const BOBS = CONTRACT.replace('*What this agreement is about*', 'Design services agreement')
   .replace('*Between whom, and from when.*', 'Between Sunset Bakery and Ada Studio, from 1 November 2026.')
   .replace('*What one of you does, and when.*', 'Ada Studio designs the menus and the sign by 15 December.');
 /**
- * Carol's: the line on what is paid taken out (it goes in a schedule of its own), the heading one level smaller, and a
- * line put in at the foot. (A paragraph taken out is drawn before the block after it, or, the last, after the last one
- * standing.)
+ * Carol's: the line about payment deleted, the heading one level smaller, and a line added at the end. A deleted
+ * paragraph is drawn before the block after it, or after the last block if nothing follows.
  */
 const CAROLS = `${BOBS.replace('- *What the other pays or does in return.*\n', '').replace('## What is agreed', '### What is agreed')}\nSigned in Brooklyn on 20 October 2026.\n`;
 
@@ -39,10 +38,10 @@ export const VERSIONS: Step[] = [
   { author: BOB, text: BOBS, hash: 'v1', seq: 1 },
   { author: CAROL, text: CAROLS, hash: 'v2', seq: 2 },
 ];
-/** The document as it stands: the last version's text. */
+/** The current document: the last version's text. */
 export const LATEST = CAROLS;
 
-/** How the host names and draws its people, in its own words; `accepted` says which edits this reader has accepted. */
+/** The names and words that the host gives the drawing. `accepted` says which edits this reader has accepted. */
 export const drawingOf = (accepted: (ids: string[]) => boolean = () => false): Drawing => ({
   color: (who) => colorOf(who, ORDER),
   initials: (who) => initials.get(who) ?? '?',
@@ -54,7 +53,7 @@ export const drawingOf = (accepted: (ids: string[]) => boolean = () => false): D
   restored: 'restored',
 });
 
-/** Who did what, drawn over the words as a host draws it: the kit's drawChanges, which draws the ghosts first, then the paint. */
+/** Draws the changes over the text with the kit's drawChanges. */
 export const redline = (words: ToText, tracked: Tracked[], settled: (id: string) => boolean = () => false) =>
   drawChanges(words, tracked, { settled, drawing: drawingOf((ids) => ids.every(settled)), order: ORDER });
 

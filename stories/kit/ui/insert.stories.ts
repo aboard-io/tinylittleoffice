@@ -4,13 +4,13 @@ import { html } from 'lit';
 import { UI } from '../../../src/editors.ts';
 
 /**
- * <to-insert>: the Insert ▾ menu every bar has, a <to-menu> named Insert with a plus. The app gives it what can be
- * put in; letters typed narrow the list ("ta" to Table).
+ * <to-insert>: the Insert ▾ menu in an app's bar, a <to-menu> named Insert with a plus icon. The app gives it the
+ * items. Typed letters narrow the list ("ta" to Table).
  */
 const meta = {
   title: 'Kit/UI/Insert',
   component: 'to-insert',
-  // Open as the story opens, as a click on its button opens it.
+  // Opens the menu with a click on its button.
   play: ({ canvasElement }) => canvasElement.querySelector<HTMLElement>('to-insert > button')!.click(),
 } satisfies Meta;
 export default meta;

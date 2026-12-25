@@ -1,10 +1,9 @@
 /**
- * <to-review-panel> (kit/ui/review-panel.ts): who did what in a document several people write, listed beside its words
- * by author, each in their color, every change in words with where it stands for the reader, and Accept and Reject,
- * one change or all of one person's (docs/library.md, Tracked changes and comments for a host). The panel says what
- * was asked ("review-accept", "review-reject", "review-show") and changes nothing; the host keeps the reviews, here in
- * memory as a host's server would (kit/text/review.ts Review), and makes a rejection an edit of the reader's own
- * (`rejectOps`), applied through `applyRemote` as a server hands it in. The sample is the contract (contract.ts).
+ * <to-review-panel> (kit/ui/review-panel.ts): the tracked changes of a document, listed by author, each with its
+ * state for the reader and with Accept and Reject for one change or all of a person's (docs/library.md, Tracked
+ * changes and comments for a host). The panel only fires events ("review-accept", "review-reject", "review-show").
+ * The host stores the reviews, here in memory (kit/text/review.ts Review), and makes a rejection an edit by the
+ * reader (`rejectOps`), applied through `applyRemote` as from a server. The sample is the contract (contract.ts).
  */
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { action } from 'storybook/actions';
@@ -14,9 +13,9 @@ import { box, editorBox } from '../../support.ts';
 import { ALICE, CAST, ORDER, VERSIONS, drawingOf } from './contract.ts';
 
 interface Args {
-  /** Who reads: their changes are theirs, the others' wait for them. */
+  /** The reader. Their own changes are listed as theirs, and the others' wait for them. */
   me: string;
-  /** Whoever edits the document reviews it: Accept and Reject. */
+  /** Shows Accept and Reject, for a reader who can edit the document. */
   canReview: boolean;
 }
 
@@ -33,7 +32,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<Args>;
 
-/** The panel alone, over the contract's three versions, with no review given yet; what it asks said in Actions. */
+/** Only the panel, over the contract's three versions, without reviews. The Actions panel shows its events. */
 export const Alone: Story = {
   render: (args) => {
     const panel = document.createElement('to-review-panel');
@@ -43,10 +42,10 @@ export const Alone: Story = {
   },
 };
 
-/** A reader who may not review: where each change stands, and no Accept or Reject. */
+/** A reader who cannot review: the state of each change, without Accept and Reject. */
 export const Reader: Story = { args: { canReview: false }, render: Alone.render };
 
-/** Some reviewed already, as the host's server gives them: Bob's first change accepted, Carol's taking out rejected, each saying by whom (Alice). */
+/** With some reviews from the host's server: Bob's first change accepted and Carol's deletion rejected, each with who did it (Alice). */
 export const Reviewed: Story = {
   render: (args) => {
     const changes = changesOf(track(VERSIONS));
@@ -60,7 +59,7 @@ export const Reviewed: Story = {
   },
 };
 
-/** Twelve people, each a color of their own past the six, read on the paper of either theme (`colorAt`). */
+/** Twelve people, each with a different color, readable in both themes (`colorAt`). */
 export const ManyPeople: Story = {
   render: (args) => {
     const names = ['Alice Adams', 'Bob Brown', 'Carol Chen', 'Dana Diaz', 'Eli Evans', 'Fay Fox', 'Gus Grant', 'Hana Hill', 'Ivo Ito', 'Jun Jones', 'Kim Kerr', 'Lea Lund'];
@@ -78,10 +77,10 @@ export const ManyPeople: Story = {
 };
 
 /**
- * Beside the words, as a host holds it: the contract drawn with who did what (`drawChanges`), the panel beside it. Accept
- * keeps a review, and the change is drawn as plain words; Reject keeps one and makes the edit that takes the change back
- * (`rejectOps`), a version of the reader's, so the rejection is a change of its own. Alt+Enter in an edit's words, or
- * a lozenge, brings its change into view in the panel (`show`); a change chosen in the panel is said in Actions.
+ * The panel beside the contract with its changes drawn (`drawChanges`), as on a host's page. Accept stores a review,
+ * and the change is then drawn as plain text. Reject stores one and makes the edit that takes the change back
+ * (`rejectOps`), as a version of the reader's. Alt+Enter in an edit, or a tap on its label, scrolls to its change in
+ * the panel (`show`). The Actions panel shows a change chosen in the panel.
  */
 export const BesideTheWords: Story = {
   render: (args) => {

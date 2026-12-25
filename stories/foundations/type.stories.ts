@@ -2,13 +2,13 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import { tokens } from './tokens.ts';
 
-/** The type: IBM Plex (src/styles/fonts.css, the faces served at /fonts/…), its stacks, and the two lines. */
+/** The fonts: IBM Plex (src/styles/fonts.css, served at /fonts/…), with the fallbacks and the two line heights. */
 const meta = { title: 'Foundations/Type' } satisfies Meta;
 export default meta;
 
 const SAMPLE = 'The document is the link. Whoever has the link has the document. 0123456789';
 
-/** Each face token, its stack and a line set in it, regular, semibold and italic. */
+/** Each font token: its fallbacks, and a line in regular, semibold and italic. */
 export const Faces: StoryObj = {
   render: () =>
     html`${tokens
@@ -23,7 +23,7 @@ export const Faces: StoryObj = {
       )}`,
 };
 
-/** The scale a document's words are drawn at (rem, so the size of everything moves them), on --to-line and --to-line-label. */
+/** The text sizes of a document, in rem so that they follow the size setting, with --to-line and --to-line-label. */
 export const Sizes: StoryObj = {
   render: () =>
     html`${[2, 1.5, 1.25, 1, 0.875, 0.75].map(
@@ -33,7 +33,7 @@ export const Sizes: StoryObj = {
     )}`,
 };
 
-/** Words in the scripts Plex is shipped for, each in its own face through --to-font. */
+/** Text in the scripts that Plex is included for, each in its own font through --to-font. */
 export const Scripts: StoryObj = {
   render: () =>
     html`${[

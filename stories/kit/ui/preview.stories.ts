@@ -9,9 +9,8 @@ import { templatesOf } from '../../support.ts';
 type Loaded = { loaded: { firsts: { app: string; tpl: Template }[] } };
 
 /**
- * <to-preview hash="#/v1/write/…">: a document's first page, small, in the one 4:3 box every preview has, drawn from
- * its link alone (the payload decoded, the app's view), once it scrolls into sight. Here each app's first template,
- * by its link.
+ * <to-preview hash="#/v1/write/…">: a small 4:3 preview of a document's first page, drawn from its link when it
+ * scrolls into view. Here it shows each app's first template.
  */
 const meta = {
   title: 'Kit/UI/Preview',

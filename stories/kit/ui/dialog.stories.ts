@@ -9,9 +9,9 @@ interface DialogArgs {
 }
 
 /**
- * <to-dialog>: a native modal <dialog> with a heading and a close button. Escape closes it, and so does a click on
- * the backdrop; the focus goes back where it was. Give it `body`, a template, and call `show()`; the body is drawn
- * only while it is open, and "to-close" says it closed.
+ * <to-dialog>: a native modal <dialog> with a heading and a close button. Escape or a click on the backdrop closes
+ * it, and the focus returns to where it was. Set `body`, a template, and call `show()`. The body is drawn only while
+ * the dialog is open, and "to-close" fires when it closes.
  */
 const meta = {
   title: 'Kit/UI/Dialog',

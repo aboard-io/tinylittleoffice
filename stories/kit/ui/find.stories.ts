@@ -11,10 +11,10 @@ interface FindArgs {
 }
 
 /**
- * <to-find>: Find in this document (Mod+F on the site). A small bar beside the app's bar: the words to find, how many
- * there are and which is in hand, previous and next, Close. Its `target` is the element whose words it looks in
- * (here a Word Processor's box, over the meeting notes template); the words are marked with the browser's own
- * highlights, nothing in the page changed. An editor whose words are not text on the page finds them itself (`find`).
+ * <to-find>: Find in this document (Mod+F on the site). A small bar with the words to find, the number of matches and
+ * the current one, previous, next and Close. Its `target` is the element it searches, here the Word Processor's box
+ * over the meeting notes template. The matches are marked with CSS highlights, so the page is not changed. An editor
+ * whose text is not in the page does its own search (`find`).
  */
 const meta = {
   title: 'Kit/UI/Find',

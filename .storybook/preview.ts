@@ -1,7 +1,7 @@
 /**
- * What every story shares: the editors set up as a page that is not the site sets them up, with links that open on
- * tinylittleoffice.com. The toolbar changes the theme and the language. A story of the site's own page (stories/site/)
- * sets `parameters.page` to have the site's page.css as well.
+ * What all stories share. The editors are set up as on a page that is not the site, with links that open on
+ * tinylittleoffice.com, and the toolbar changes the theme and the language. A story of the site's own page
+ * (stories/site/) sets `parameters.page` to load the site's page.css too.
  */
 import type { Decorator, Loader, Preview } from '@storybook/web-components-vite';
 import { languages, setLanguage, setTheme, setup, type Theme } from '../src/editors.ts';
@@ -16,8 +16,8 @@ Object.assign(
 );
 
 /**
- * The site's page.css, on only while a story asks for it. It must come after the editors' sheet, so that its rules come
- * last in each layer, as in src/styles.css.
+ * The site's page.css, on only for a story that asks for it. It must come after the editors' stylesheet, so that its
+ * rules are last in each layer, as in src/styles.css.
  */
 const page = Object.assign(document.createElement('style'), { id: 'sb-page-css', textContent: `@layer tokens, kit, apps, responsive, a11y;\n${pageCss}` });
 
