@@ -19,9 +19,11 @@ import { geometryOf } from './view.ts';
 import type { ToDeckEditor } from './editor.ts';
 
 type D = ToDeckEditor;
-const cmd = commandsOf<D>('deck');
 const paged = (d?: D) => !!d && !!geometryOf(d.settings.format);
 const showing = (d: D) => d.showing >= 0;
+const ofDeck = commandsOf<D>('deck');
+/** While presenting, the show's commands alone are in force; else every other. */
+const cmd: typeof ofDeck = (id, label, o) => ofDeck(id, label, { ...o, when: (d) => showing(d) === id.startsWith('show.') && (o.when?.(d) ?? true) });
 const LAYOUT_ICONS: Record<Layout, Command['icon']> = { '': UI.list, t: UI.heading1, '2': LayoutTemplate, i: UI.icon };
 const LAYOUT_NAMES: Record<Layout, [string, string]> = {
   '': ['deck-page', 'deck-bullets-slide'],
@@ -76,7 +78,7 @@ const DECK: Command<D>[] = [
     where: ['bar'],
     document: true,
     takesFocus: true,
-    when: (d) => !paged(d) && !showing(d),
+    when: (d) => !paged(d),
     does: (d) => d.show(d.cur),
   }),
   cmd('sheets', (d) => (d?.sheets ? t('deck-back-to-pages') : t('deck-see-sheets-to-print')), {
@@ -212,16 +214,16 @@ const DECK: Command<D>[] = [
     does: (d) => d.deleteSlide(),
   }),
   cmd('icon', 'common-icon', { icon: UI.icon, where: ['bar'], more: true, heading: 'common-format', takesFocus: true, does: (d) => d.pickIcon() }),
-  cmd('new', 'deck-new-slide', { at: 'slide', keys: 'Mod+Shift+Enter', where: ['keys-only'], when: (d) => !showing(d), does: (d) => d.newSlide() }),
-  cmd('onto', 'common-done', { at: 'words', keys: 'Mod+Enter', where: ['keys-only'], when: (d) => !showing(d), does: (d, e) => d.ontoWords(e) }),
-  cmd('duplicate', 'common-duplicate', { at: 'slide', keys: 'Mod+D', where: ['keys-only'], when: (d) => !showing(d), does: (d, e) => d.duplicateKey(e) }),
-  cmd('rail', 'deck-slide-before-slide-after-on', { at: 'rail', keys: 'PageUp / PageDown', where: ['keys-only'], when: (d) => !showing(d), does: (d, e) => d.railStep(e) }),
-  cmd('show.next', 'deck-presenting-next-line-or-slide', { at: 'show', keys: 'ArrowRight / Space / PageDown / Enter', where: ['keys-only'], when: showing, does: (d) => d.forward() }),
-  cmd('show.back', 'deck-presenting-back', { at: 'show', keys: 'ArrowLeft / PageUp / Backspace', where: ['keys-only'], when: showing, does: (d) => d.back() }),
-  cmd('show.whole', 'deck-presenting-whole-slide', { at: 'show', keys: 'End', where: ['keys-only'], when: showing, does: (d) => (d.shown = d.steps()) }),
-  cmd('show.notes', 'common-notes', { at: 'show', keys: 'N / Shift+N', where: ['keys-only'], when: showing, does: (d) => (d.noting = !d.noting) }),
-  cmd('show.presenter', 'deck-presenter-window', { at: 'show', keys: 'P', where: ['keys-only'], when: showing, does: (d) => d.togglePresenter() }),
-  cmd('show.stop', 'common-stop-presenting', { at: 'show', icon: UI.close, keys: 'Escape', where: ['keys-only'], when: showing, does: (d) => d.show(-1) }),
+  cmd('new', 'deck-new-slide', { at: 'slide', keys: 'Mod+Shift+Enter', where: ['keys-only'], does: (d) => d.newSlide() }),
+  cmd('onto', 'common-done', { at: 'words', keys: 'Mod+Enter', where: ['keys-only'], does: (d, e) => d.ontoWords(e) }),
+  cmd('duplicate', 'common-duplicate', { at: 'slide', keys: 'Mod+D', where: ['keys-only'], does: (d, e) => d.duplicateKey(e) }),
+  cmd('rail', 'deck-slide-before-slide-after-on', { at: 'rail', keys: 'PageUp / PageDown', where: ['keys-only'], does: (d, e) => d.railStep(e) }),
+  cmd('show.next', 'deck-presenting-next-line-or-slide', { at: 'show', keys: 'ArrowRight / Space / PageDown / Enter', where: ['keys-only'], does: (d) => d.forward() }),
+  cmd('show.back', 'deck-presenting-back', { at: 'show', keys: 'ArrowLeft / PageUp / Backspace', where: ['keys-only'], does: (d) => d.back() }),
+  cmd('show.whole', 'deck-presenting-whole-slide', { at: 'show', keys: 'End', where: ['keys-only'], does: (d) => (d.shown = d.steps()) }),
+  cmd('show.notes', 'common-notes', { at: 'show', keys: 'N / Shift+N', where: ['keys-only'], does: (d) => (d.noting = !d.noting) }),
+  cmd('show.presenter', 'deck-presenter-window', { at: 'show', keys: 'P', where: ['keys-only'], does: (d) => d.togglePresenter() }),
+  cmd('show.stop', 'common-stop-presenting', { at: 'show', icon: UI.close, keys: 'Escape', where: ['keys-only'], does: (d) => d.show(-1) }),
 ];
 
 /** The show's keys (while presenting, heard on the window), and the rest. */
