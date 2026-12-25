@@ -1,20 +1,19 @@
-// The registry as a graph, for the lints (test/commands.test.ts) and the browser tests that walk it. Its nodes are the
-// scopes, the commands and the keys; its edges, a scope to what is inside it (the page holds the apps, an app the words
-// and the rows, each its commands), a menu's command to its items, and a key to the commands that bind it. `available`
-// evaluates it where a person stands: which commands can be done there now. `collisions` reads which pairs of commands
-// one key reaches at once.
+// The command registry as a graph, for the lints (test/commands.test.ts) and the browser walks. The nodes are scopes,
+// commands and keys. The edges go from a scope to what is inside it (the page has the apps, an app has the text and the
+// rows, and each has its commands), from a menu's command to its items, and from a key to its commands. `available`
+// gives the commands that can be run in a context, and `collisions` the pairs of commands with the same key.
 import { keyList, live, type Command } from '../src/kit/core/commands.ts';
 import { allCommands, scopes } from '../scripts/commands.ts';
 
 export { allCommands, scopes };
 
-/** Where a command's keys are heard: its scope, and its place in it ('' for everywhere in the scope). */
+/** Where a command's keys work: its scope, and its place in the scope ('' for all of it). */
 const placeOf = (c: Command): string => (c.scope === 'text' ? 'words' : c.scope === 'rows' ? 'rows' : (c.at ?? ''));
 
 /**
- * Whether one key can reach both commands: the same scope at the same place (or one of them everywhere in it); the
- * page's everywhere; an app's commands everywhere in the app, or at the place the words' or the rows' are heard.
- * Two commands whose key is the browser's (Copy, Cut, Paste) are the browser's to route, to whatever has the focus.
+ * Whether one key can reach both commands. That is so in the same scope at the same place (or if one works in all of
+ * it), for the page's commands everywhere, and for an app's commands together with those of the text or the rows inside
+ * it. Copy, Cut and Paste are left out, because the browser sends them to whatever has the focus.
  */
 export function overlap(a: Command, b: Command): boolean {
   if (a.native && b.native) return false;
@@ -28,7 +27,9 @@ export function overlap(a: Command, b: Command): boolean {
   return !at || at === placeOf(kit);
 }
 
-/** An edge: a scope's id to a scope or a command inside it, a menu's command to an item, a key to a command. */
+/**
+ * An edge from a scope to a scope or command inside it, from a menu's command to an item, or from a key to a command.
+ */
 export interface Edge {
   kind: 'scope' | 'menu' | 'key';
   from: string;
@@ -40,10 +41,10 @@ export interface Graph {
   edges: Edge[];
 }
 
-/** The scopes heard inside every app's: the words typed in it, and its rows. */
+/** The scopes inside all apps: the text and the rows. */
 const INNER = ['text', 'rows'];
 
-/** The graph of some commands, drawn from what each declares and nothing else. */
+/** Builds the graph of some commands from what each declares. */
 export function graphOf(cmds: readonly Command[] = allCommands()): Graph {
   const scopes = [...new Set(['kit', ...cmds.map((c) => c.scope)])];
   const apps = scopes.filter((s) => s !== 'kit' && !INNER.includes(s));
@@ -60,15 +61,16 @@ export function graphOf(cmds: readonly Command[] = allCommands()): Graph {
   return { scopes, commands: new Map(cmds.map((c) => [c.id, c])), edges };
 }
 
-/** The commands that open a menu a command is an item of. */
+/** The commands that open a menu with this command in it. */
 export const openersOf = (g: Graph, id: string): Command[] => g.edges.filter((e) => e.kind === 'menu' && e.to === id).map((e) => g.commands.get(e.from)!);
 
-/** Whether a person comes to a command by itself: its keys, or a place it is drawn that no menu holds. */
+/** Whether a command can be reached without a menu: by its keys, or because it is drawn outside menus. */
 export const onItsOwn = (c: Command): boolean => !!c.keys || c.where.some((w) => !w.startsWith('menu:') && w !== 'keys-only');
 
 /**
- * The commands that can be done now, where each scope a person stands in has its context (the shell for 'kit', the
- * editor for its app, the <to-text>): in force and not dimmed, and come to by itself or through a menu that opens now.
+ * The commands that can be run now, given a context for each current scope (the shell for 'kit', the editor for its
+ * app, the <to-text>). A command counts if it is live and enabled, and can be reached directly or through a menu that
+ * is available.
  */
 export function available(g: Graph, contexts: Record<string, unknown>): Set<string> {
   const can = (c: Command, seen: string[] = []): boolean =>
@@ -76,12 +78,12 @@ export function available(g: Graph, contexts: Record<string, unknown>): Set<stri
   return new Set([...g.commands.values()].filter((c) => can(c)).map((c) => c.id));
 }
 
-/** Every pair of commands one key reaches at once: `a ~ b`, the ids in order, with the key. */
+/** All pairs of commands that share a key at one place: `a ~ b`, with the ids in order, and the key. */
 export function collisions(cmds: Command[] = allCommands()): { id: string; key: string; a: Command; b: Command }[] {
   const g = graphOf(cmds);
   const bound = new Map<string, Command[]>();
   for (const e of g.edges) if (e.kind === 'key') bound.set(e.from, [...(bound.get(e.from) ?? []), g.commands.get(e.to)!]);
-  // Two apps never meet: each is in force only in its own editor.
+  // Two apps never share a context, since each works only in its own editor.
   const apps = new Set(
     scopes()
       .map((s) => s.id)

@@ -1,8 +1,8 @@
-// The build in dist/ within its budgets and of its shape (budgets.json, scripts/budgets.ts): one app file, one stylesheet,
-// a templates file per app and a file per language in assets/ and nothing else; the app file lazy only for those; the
-// API one file under api/ with no editor in it; every page naming the app file and the stylesheet in its head. Runs on the
-// build in dist/ when there is one (after `npm run build`, whose last step is the same check); with none it has nothing
-// to weigh. Not part of `npm run lint`, which the build runs before it builds: a build from before would be weighed.
+// Checks the build in dist/ against budgets.json and the expected set of files (scripts/budgets.ts): one app file, one
+// stylesheet, a templates file for each app and a file for each language in assets/, and one API file under api/ with
+// no editor in it. Each page names the app file and the stylesheet in its head. It needs a build: `npm run build` runs
+// the same check as its last step, and with no dist/ the test has nothing to check. It is not part of `npm run lint`,
+// because the build runs the lint first and an older build would be measured.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';

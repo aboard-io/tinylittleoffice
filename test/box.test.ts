@@ -1,7 +1,7 @@
-// The one place anything is encrypted (src/kit/share/box.ts), against published vectors, and each format on it
-// (a password's, a short link's, a journal's) held to its properties: what was sealed opens to itself, and nothing
-// else opens: not a bit changed anywhere, not a byte missing, not under another key, password or place. The short
-// link's is opened by its landing page's own script too, the one decryption that is not the module's.
+// The only module that encrypts (src/kit/share/box.ts). It is checked against published vectors. Each format built on
+// it (a password, a short link, a journal) must open to what was encrypted, and must not open with any bit changed, any
+// byte missing, or another key, password or place. The short link is also opened with the script in its landing page,
+// which has its own decryption.
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
 import { fromBase64Url, toBase64Url, unwrap, wrap } from '../src/kit/core/codec.ts';
@@ -16,20 +16,20 @@ const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '
 const unhex = (h: string) => Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
 const text = (b: Uint8Array) => new TextDecoder().decode(b);
 
-/** The bytes with each of their bits changed, one at a time. */
+/** The bytes with one bit changed, for each bit. */
 const flips = (b: Uint8Array): Uint8Array[] => Array.from({ length: b.length * 8 }, (_, i) => b.map((x, at) => (at === i >> 3 ? x ^ (1 << (i & 7)) : x)));
-/** The bytes cut short at every length. */
+/** The bytes cut to each shorter length. */
 const cuts = (b: Uint8Array): Uint8Array[] => Array.from(b, (_, n) => b.slice(0, n));
-/** How many of what was tried opened. */
+/** How many of the attempts opened. */
 const opened = async (tries: Promise<unknown>[]): Promise<number> => (await Promise.all(tries)).filter((r) => r !== null).length;
 
 describe('against published vectors', () => {
-  test('SHA-256 (FIPS 180-4, "abc") and HKDF-SHA-256 (RFC 5869, A.3: no salt, no info; the first 32 bytes)', async () => {
+  test('SHA-256 (FIPS 180-4, "abc") and HKDF-SHA-256 (RFC 5869, A.3)', async () => {
     expect(hex(await box.sha256(box.utf8('abc')))).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
     const [ikm, none] = [new Uint8Array(22).fill(0x0b), new Uint8Array(0)];
     const okm = '8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d';
     expect(hex(await box.hkdfBytes(ikm, none, ''))).toBe(okm);
-    // The key derived is the same 32 bytes: what one seals the other opens.
+    // The derived key is the same 32 bytes, because each opens what the other encrypts.
     const sealed = await box.seal(await box.hkdfKey(ikm, none, ''), box.utf8('x'));
     expect(text((await box.open(await box.keyOf(unhex(okm)), sealed))!)).toBe('x');
   });
@@ -57,7 +57,7 @@ describe('against published vectors', () => {
 });
 
 describe('the module', () => {
-  test('no key it makes gives up its bytes, and a key or an IV of another length is refused', async () => {
+  test('a key cannot be exported, and a key or IV of another length is refused', async () => {
     const [a, b] = [await box.keyOf(box.random(32)), await box.hkdfKey(box.random(32), box.random(16), 'x')];
     for (const key of [a, b]) {
       expect(key).toMatchObject({ extractable: false, algorithm: { name: 'AES-GCM', length: 256 } });
@@ -69,7 +69,7 @@ describe('the module', () => {
       expect(await box.open(a, { iv: new Uint8Array(n), c: new Uint8Array(40) })).toBeNull();
     }
   });
-  test('any bytes open to themselves, under their key and their context alone', async () => {
+  test('any bytes open only with their own key and context', async () => {
     const bytes = fc.uint8Array({ maxLength: 600 });
     await fc.assert(
       fc.asyncProperty(bytes, bytes, bytes, async (plain, context, other) => {
@@ -83,7 +83,7 @@ describe('the module', () => {
       { numRuns: 100, examples: [[new Uint8Array(0), new Uint8Array(0), new Uint8Array(1)]] },
     );
   });
-  test('a thousand seals of one thing under one key draw a thousand IVs, none of them zeros', async () => {
+  test('a thousand encryptions with one key use a thousand IVs, none of them zeros', async () => {
     const key = await box.keyOf(box.random(32));
     const sealed = await Promise.all(Array.from({ length: 1000 }, () => box.seal(key, box.utf8('x'))));
     expect(new Set([...sealed.map((s) => hex(s.iv)), '00'.repeat(12)]).size).toBe(1001);
@@ -91,21 +91,21 @@ describe('the module', () => {
   });
 });
 
-/** Words of every length and script, the empty document, one byte and a lone character past ASCII among them. */
+/** Text of many lengths and scripts, with the empty document, one byte and one character outside ASCII. */
 const words = fc.string({ unit: 'grapheme', maxLength: 200 });
 const SOME = ['', 'x', 'é', 'שלום 👩‍👩‍👧 नमस्ते'];
 
 describe('a document under a password', () => {
-  test('opens to what was sealed, every flag, under its password alone', async () => {
+  test('it opens to what was encrypted, with its flag, only with its password', async () => {
     await fc.assert(
       fc.asyncProperty(words, fc.constantFrom('r', 'z', 'y'), async (doc, flag) => {
         const password = generatePassword();
         const payload = await seal(await newLocker(password), flag, box.utf8(doc));
         const got = await unseal(password, payload);
         expect(got && [got.flag, text(got.bytes)]).toEqual([flag, doc]);
-        // Its own locker, given back by opening it, opens it too.
+        // The locker returned by opening it opens it too.
         expect(await unsealWith(got!.locker, payload)).toEqual({ flag, bytes: box.utf8(doc) });
-        // One character of the password another, its case changed, or none.
+        // The password with one character changed, or in another case, or none.
         const at = doc.length % 5;
         const near = [password.slice(0, at) + (password[at] === 'a' ? 'b' : 'a') + password.slice(at + 1), password.toLowerCase(), password.replaceAll('-', ''), ''];
         expect(await opened(near.filter((p) => p !== password).map((p) => unseal(p, payload)))).toBe(0);
@@ -113,11 +113,11 @@ describe('a document under a password', () => {
       { numRuns: 60, examples: SOME.map((s) => [s, 'r'] as [string, string]) },
     );
   });
-  test('any bit changed in the salt, the IV, the ciphertext or the tag, and any cut, opens to nothing, though its checksum is right', async () => {
+  test('any changed bit or cut fails to open, even with a correct checksum', async () => {
     const password = generatePassword();
     const bytes = unwrap(await seal(await newLocker(password), 'r', box.utf8('Hi'))).bytes;
     expect(bytes).toHaveLength(16 + 12 + 3 + 16);
-    // As v2 writes them, with a checksum of the changed bytes, and as v1 did.
+    // In the v2 format, with a checksum computed over the changed bytes, and in v1.
     for (const form of [(b: Uint8Array) => wrap('e', b), (b: Uint8Array) => 'E' + toBase64Url(b)]) {
       expect(await opened([unseal(password, form(bytes))])).toBe(1);
       expect(await opened(flips(bytes).map((b) => unseal(password, form(b))))).toBe(0);
@@ -126,9 +126,9 @@ describe('a document under a password', () => {
   });
 });
 
-describe('a journal’s entry', () => {
+describe("a journal's entry", () => {
   const place = fc.record({ seq: fc.integer({ min: 1, max: 2 ** 31 }), kind: fc.constantFrom<Kind>('ops', 'snapshot') });
-  test('opens to what was sealed, for a writer and a reader, at its journal, its place and its kind alone', async () => {
+  test('it opens for a writer and a reader, only at its journal, place and kind', async () => {
     await fc.assert(
       fc.asyncProperty(words, place, place, async (said, { seq, kind }, other) => {
         const w = await writerKeys(newSecret());
@@ -138,7 +138,8 @@ describe('a journal’s entry', () => {
         const away = [
           openEntry(w, { ...entry, kind: kind === 'ops' ? 'snapshot' : 'ops' }),
           openEntry(w, { ...entry, seq: seq + 1 }),
-          // The same key told it is another journal's: the id is in what was sealed, not only in the key.
+          // The same key with another journal's id fails, because the id is part of the authenticated data and not only
+          // of the key.
           openEntry({ ...w, id: w.id.slice(1) + 'A' }, entry),
           openEntry(await writerKeys(newSecret()), entry),
         ];
@@ -148,7 +149,7 @@ describe('a journal’s entry', () => {
       { numRuns: 60, examples: SOME.map((s) => [s, { seq: 1, kind: 'ops' }, { seq: 2, kind: 'ops' }] as [string, { seq: number; kind: Kind }, { seq: number; kind: Kind }]) },
     );
   });
-  test('any bit changed in the IV, the ciphertext or the tag, and any cut, opens to nothing', async () => {
+  test('any changed bit or cut fails to open', async () => {
     const keys = await writerKeys(newSecret());
     const entry = await sealEntry(keys, 1, 'ops', 'x');
     const [iv, c] = [fromBase64Url(entry.iv), fromBase64Url(entry.c)];
@@ -161,7 +162,7 @@ describe('a journal’s entry', () => {
 describe('a short link', () => {
   const SITE = 'https://tinylittleoffice.com/write/#/b2/write/';
   const NO = { went: '', said: 'The key does not fit this link.' };
-  test('what the kit seals the landing page’s own script opens, as the kit does, to the same link', async () => {
+  test("the landing page's script and the kit open it to the same link", async () => {
     const { store, service, short } = shortener();
     await fc.assert(
       fc.asyncProperty(words, async (said) => {
@@ -175,13 +176,13 @@ describe('a short link', () => {
       { numRuns: 40, examples: SOME.map((s) => [s] as [string]) },
     );
   });
-  test('text past ASCII comes out of both as it went in', async () => {
+  test('text outside ASCII comes out of both unchanged', async () => {
     const { store, short } = shortener();
     const link = await short(SITE + SOME[3]);
     const [row] = store.rows.values();
     expect(await unshorten(row.c, row.iv, link.split('#')[1])).toBe(SITE + SOME[3]);
   });
-  test('any bit changed in the key, the IV, the ciphertext or the tag, and any cut, opens in neither', async () => {
+  test('any changed bit or cut fails to open in both', async () => {
     const { store, service, short } = shortener();
     const link = await short(SITE);
     const [[id, row]] = store.rows;

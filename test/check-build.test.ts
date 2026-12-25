@@ -1,5 +1,5 @@
-// What a deploy checks of a build (scripts/check-build.ts): the policy's script hashes and version.json, on a
-// small build made here and on the build in dist/ when there is one.
+// What a deploy checks in a build (scripts/check-build.ts), such as the script hashes in the policy and version.json.
+// Tested on a small build made here, and on the one in dist/ if there is one.
 import { test, expect, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ const SCRIPT = 'document.title="cart"';
 const hash = (code: string) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`;
 let dist = '';
 
-/** A build as vite.config.ts leaves it: pages, a chunk, the headers with the hashes, version.json. */
+/** A build as vite.config.ts writes it: pages, a chunk, the headers with the hashes, version.json. */
 function build(opts: { inline?: string; scripts?: string[] } = {}) {
   const scripts = opts.scripts ?? [SCRIPT];
   const put = (p: string, s: string) => (mkdirSync(join(dist, p, '..'), { recursive: true }), writeFileSync(join(dist, p), s));
@@ -37,16 +37,16 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dist, { recursive: true, force: true }));
 
-test('a build as the build writes it may ship', () => {
+test('a normal build passes', () => {
   build();
   expect(checkBuild(dist, [SCRIPT])).toEqual([]);
 });
 
-test('no build at all is said so', () => {
+test('a missing build is reported', () => {
   expect(checkBuild(join(dist, 'nothing'))).toEqual([`No build in ${join(dist, 'nothing')}: run npm run build`]);
 });
 
-test('the policy: the placeholder left, a page script or an inline script without its hash', () => {
+test('policy: a placeholder left in, or a script without its hash, is reported', () => {
   build();
   writeFileSync(join(dist, '_headers'), "/*\n  Content-Security-Policy: script-src 'self' {{scripts}};\n");
   const problems = checkBuild(dist, [SCRIPT]);
@@ -58,7 +58,7 @@ test('the policy: the placeholder left, a page script or an inline script withou
   expect(checkBuild(dist, [SCRIPT])).toEqual([]);
 });
 
-test('the theme script in the shell (index.html), its hash in the policy and version.json, may ship', () => {
+test('a theme script whose hash is in the policy and version.json passes', () => {
   const [theme] = inlineScripts(readFileSync(join(import.meta.dirname, '../index.html'), 'utf8'));
   build({ inline: theme });
   expect(checkBuild(dist, [SCRIPT])).toEqual(['index.html has an inline script the policy does not allow']);
@@ -66,7 +66,7 @@ test('the theme script in the shell (index.html), its hash in the policy and ver
   expect(checkBuild(dist, [SCRIPT])).toEqual([]);
 });
 
-test('version.json: missing, the wrong shape, or hashes that are not the policy’s', () => {
+test('version.json: missing, wrong, or with other hashes than the policy is reported', () => {
   build();
   writeFileSync(join(dist, 'version.json'), JSON.stringify({ commit: 'a', tag: '', built: '', csp: { scripts: ['sha256-other'] } }));
   expect(checkBuild(dist, [SCRIPT])).toContain('version.json’s script hashes are not the policy’s');
@@ -76,7 +76,7 @@ test('version.json: missing, the wrong shape, or hashes that are not the policy�
   expect(checkBuild(dist, [SCRIPT])).toContain('version.json is missing or not JSON');
 });
 
-test('the guides for agents: both, the well-known copy the same, and each app’s examples beside its page', () => {
+test("the guides for agents: both must be there, with each app's examples", () => {
   build();
   rmSync(join(dist, 'llms-full.txt'));
   writeFileSync(join(dist, '.well-known/llms.txt'), 'old');
@@ -88,7 +88,7 @@ test('the guides for agents: both, the well-known copy the same, and each app’
   ]);
 });
 
-test('the type: a font a stylesheet names or a page preloads is in the build, its licence beside it', () => {
+test('fonts: each font that is named must be in the build with its license', () => {
   build();
   const put = (p: string, s: string) => (mkdirSync(join(dist, p, '..'), { recursive: true }), writeFileSync(join(dist, p), s));
   put('assets/main-abc.css', "@font-face{font-family:'IBM Plex Sans';src:url(../fonts/IBMPlexSans-Regular.woff2) format('woff2')}@font-face{src:url('/fonts/IBMPlexMono-Regular.woff2')}");
@@ -104,7 +104,7 @@ test('the type: a font a stylesheet names or a page preloads is in the build, it
   expect(checkBuild(dist, [SCRIPT])).toEqual([]);
 });
 
-test('a build whose pages carry their policy (the mirror: scripts/mirror.ts): every page, each its path’s from _headers less frame-ancestors', () => {
+test('the mirror: each page must have its policy from _headers, less frame-ancestors', () => {
   build();
   const meta = (policy: string) => `<meta http-equiv="Content-Security-Policy" content="${policy}" />`;
   const hashes = hash(SCRIPT);
@@ -114,15 +114,15 @@ test('a build whose pages carry their policy (the mirror: scripts/mirror.ts): ev
   writeFileSync(join(dist, 'write/index.html'), `<!doctype html>${meta(`default-src 'self'`)}<title>Word Processor</title>`);
   expect(checkBuild(dist, [SCRIPT])).toEqual(['write/index.html: the policy in its <meta> is not the one _headers gives /write/']);
   writeFileSync(join(dist, 'write/index.html'), `<!doctype html>${meta(`default-src 'self'; script-src 'self' ${hashes}; object-src 'none'`)}<title>Word Processor</title>`);
-  // The embed page's own policy, in place of the site's (as public/_headers writes it).
+  // The embed page has its own policy in place of the site's, as in public/_headers.
   writeFileSync(join(dist, '_headers'), readFileSync(join(dist, '_headers'), 'utf8').replace('/embed/\n', '/embed/\n  ! Content-Security-Policy\n'));
   mkdirSync(join(dist, 'embed'));
   writeFileSync(join(dist, 'embed/index.html'), `<!doctype html>${meta(`script-src 'self' ${hashes}`)}`);
   expect(checkBuild(dist, [SCRIPT])).toEqual([]);
 });
 
-// The build in dist/ (after `npm run build`): the policy and version.json both name the hash of the theme script the
-// pages carry, read from the built home page; no page names a theme file, and assets/ holds none.
+// The build in dist/, if there is one: the policy and version.json both have the hash of the theme script in the built
+// home page. The theme script is not a file, so no page names one and assets/ has none.
 const built = join(import.meta.dirname, '../dist');
 test.skipIf(!existsSync(join(built, 'version.json')))('the build in dist/: the theme script in the page, its hash in _headers and version.json', () => {
   const inline = inlineScripts(readFileSync(join(built, 'index.html'), 'utf8'));

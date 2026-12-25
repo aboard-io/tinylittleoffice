@@ -1,4 +1,4 @@
-// The command line (packages/doc/tinyoffice.ts): links from files and files from links, as Node 24 runs it.
+// The command line program (packages/doc/tinyoffice.ts), run by node.
 import { test, expect } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const CLI = fileURLToPath(new URL('../packages/doc/tinyoffice.ts', import.meta.url));
 const run = (args: string[], input = '') => execFileSync(process.execPath, [CLI, ...args], { input, encoding: 'utf8' });
 
-test('a link from a file, and the file back from the link', () => {
+test('a file becomes a link, and the link the same file', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tlo-'));
   writeFileSync(join(dir, 'chores.tlo'), '---\ntitle: Chores\napp: outline\n---\n- [ ] Sweep\n- [x] Shop\n');
   const url = run(['link', join(dir, 'chores.tlo')]).trim();
@@ -18,18 +18,18 @@ test('a link from a file, and the file back from the link', () => {
   const out = join(dir, 'back.tlo');
   expect(run(['file', url, '--out', out]).trim()).toBe(out);
   expect(readFileSync(out, 'utf8')).toBe('---\ntitle: Chores\napp: outline\n---\n- [ ] Sweep\n- [x] Shop\n');
-  // The app's own Markdown, where it has one (a list's is the list).
+  // The app's own Markdown, if it has one. The Outliner's is a list.
   expect(run(['file', url, '--as', 'md', '--out', '-'])).toContain('- [ ] Sweep\n- [x] Shop\n');
 });
 
-test('stdin, the plain form, a show link, and JSON', () => {
+test('it reads stdin, and makes plain links, show links and JSON', () => {
   expect(run(['link', 'deck', '--title', 'Talk', '--view', 'show'], '## One\n').trim()).toMatch(/\?show$/);
   expect(run(['link', 'write', '--lang', 'ht'], 'Bonjou\n').trim()).toMatch(/\?lang=ht$/);
   expect(run(['link', 'outline', '--plain', '--title', 'Shop'], '- [ ] Milk\n').trim()).toBe('https://tinylittleoffice.com/outline/#title=Shop&doc=-+%5B+%5D+Milk');
   expect(JSON.parse(run(['read', 'https://tinylittleoffice.com/outline/#title=Shop&doc=-+%5B+%5D+Milk', '--json']))).toMatchObject({ app: 'outline', title: 'Shop' });
 });
 
-test('json gives the document as JSON; read --json carries it; a link and a file come back from it; file --as json is the download', () => {
+test('a document can be written as JSON and read back from it', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tlo-'));
   const url = run(['link', 'outline', '--title', 'Chores'], '- [ ] Sweep \\ \n  - [x] Shop\n').trim();
   const json = run(['json', url]);
@@ -41,7 +41,7 @@ test('json gives the document as JSON; read --json carries it; a link and a file
     ],
   });
   expect(JSON.parse(run(['read', url, '--json']))).toMatchObject({ app: 'outline', title: 'Chores', json: JSON.parse(json) });
-  // Back from JSON: the same link, the app given or named in the head.
+  // Back from JSON: the same link, with the app given or named in the head.
   writeFileSync(join(dir, 'chores.json'), json);
   expect(run(['link', 'outline', '--json', join(dir, 'chores.json')]).trim()).toBe(url);
   expect(run(['link', 'outline', '--json'], json).trim()).toBe(url);
@@ -49,17 +49,17 @@ test('json gives the document as JSON; read --json carries it; a link and a file
   expect(run(['file', url, '--as', 'json', '--out', out]).trim()).toBe(out);
   expect(JSON.parse(readFileSync(out, 'utf8')).head).toStrictEqual({ title: 'Chores', app: 'outline' });
   expect(run(['link', '--json', out]).trim()).toBe(url);
-  // A .tlo file, or an app and stdin, as lint takes them.
+  // A .tlo file, or an app and stdin, as for lint.
   writeFileSync(join(dir, 'chores.tlo'), run(['file', url, '--out', '-']));
   expect(run(['json', join(dir, 'chores.tlo')])).toBe(json);
   expect(run(['json', 'outline'], run(['read', url]))).toBe(json);
-  // JSON that is not a document is said so, with where.
+  // JSON that is not a document gives an error with the place.
   const bad = spawnSync(process.execPath, [CLI, 'link', 'write', '--json'], { input: '{"head":{},"blocks":[{"k":"p","runs":[{}]}]}', encoding: 'utf8' });
   expect(bad.status).toBe(2);
   expect(bad.stderr).toContain('blocks[0].runs[0].t is missing');
 });
 
-test('diff says what changed and exits 1; the same document exits 0; a bad link is said so', () => {
+test('diff lists the changes and exits 1, or 0 if there are none', () => {
   const a = run(['link', 'outline'], '- [ ] Milk\n- [ ] Eggs\n').trim();
   const b = run(['link', 'outline'], '- [ ] Milk\n- [x] Eggs\n').trim();
   const d = spawnSync(process.execPath, [CLI, 'diff', a, b], { encoding: 'utf8' });
@@ -73,7 +73,7 @@ test('diff says what changed and exits 1; the same document exits 0; a bad link 
   expect(run(['apps'])).toContain('Spreadsheet');
 });
 
-test('lint says what the eye would have seen, a line a finding, and exits 1; a clean document exits 0', () => {
+test('lint prints one finding per line and exits 1, or 0 if there are none', () => {
   const FIX = fileURLToPath(new URL('./fixtures/lint/', import.meta.url));
   const bad = spawnSync(process.execPath, [CLI, 'lint', join(FIX, 'fence-bullets.tlo')], { encoding: 'utf8' });
   expect(bad.status).toBe(1);
@@ -85,13 +85,13 @@ test('lint says what the eye would have seen, a line a finding, and exits 1; a c
   expect(Object.keys(json.findings[0])).toEqual(expect.arrayContaining(['block', 'kind', 'words', 'fix']));
   const ok = spawnSync(process.execPath, [CLI, 'lint', join(FIX, 'fence-bullets.ok.tlo')], { encoding: 'utf8' });
   expect([ok.status, ok.stdout]).toStrictEqual([0, '']);
-  // A link, and an app with the document on stdin, as `link` takes them.
+  // It takes a link, or an app with the document on stdin, as `link` does.
   const url = run(['link', join(FIX, 'comma-number.tlo')]).trim();
   expect(spawnSync(process.execPath, [CLI, 'lint', url], { encoding: 'utf8' }).stdout).toContain('reads as two things');
   expect(spawnSync(process.execPath, [CLI, 'lint', 'deck'], { input: '## One\n\n```sheet\nA | B\n--- | ---\n1 | 2\n```\n\n- Hidden\n', encoding: 'utf8' }).status).toBe(1);
 });
 
-test('measure gives the sizes the layouts chose, as JSON', () => {
+test('measure prints the sizes that the layouts chose, as JSON', () => {
   const FIX = fileURLToPath(new URL('./fixtures/lint/', import.meta.url));
   const m = JSON.parse(run(['measure', join(FIX, 'body.tlo')]));
   expect(m).toMatchObject({ app: 'deck', short: { fits: true, over: 0 }, slides: [{ slide: 1, body: { px: 14, smallest: true } }] });
@@ -100,7 +100,7 @@ test('measure gives the sizes the layouts chose, as JSON', () => {
   expect(JSON.parse(run(['measure', join(FIX, 'sheet-circ.tlo')])).tables).toStrictEqual([{ block: 0, formulas: 1, errors: [{ cell: 'B8', formula: '=SUM(B2:B8)', error: '#CIRC' }] }]);
 });
 
-test('lint works out a table’s formulas: a total that takes in its own cell is a finding, with the range it meant', () => {
+test('lint finds a total that includes its own cell, and gives the right range', () => {
   const FIX = fileURLToPath(new URL('./fixtures/lint/', import.meta.url));
   const bad = spawnSync(process.execPath, [CLI, 'lint', join(FIX, 'sheet-circ.tlo')], { encoding: 'utf8' });
   expect([bad.status, bad.stdout]).toStrictEqual([
@@ -110,7 +110,7 @@ test('lint works out a table’s formulas: a total that takes in its own cell is
   expect(spawnSync(process.execPath, [CLI, 'lint', join(FIX, 'sheet-circ.ok.tlo')], { encoding: 'utf8' }).status).toBe(0);
 });
 
-test('read --text gives the document as what it says, in Markdown: a link, a .tlo file, or an app and stdin', () => {
+test('read --text prints Markdown from a link, a .tlo file or stdin', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tlo-'));
   writeFileSync(join(dir, 'net.tlo'), '---\ntitle: Supply\napp: diagram\nkind: net\n---\n- Shop\n- Warehouse\n~ Shop -> Warehouse: orders\n');
   const md = '# Supply\n\n## Shop\n\n## Warehouse\n\n## Connections\n\n- Shop → Warehouse: orders\n';
@@ -119,12 +119,12 @@ test('read --text gives the document as what it says, in Markdown: a link, a .tl
   expect(run(['read', '--text', 'sheet'], 'Item | Cost:money\n--- | ---\nRent | 1200\n')).toBe('Item | Cost\n--- | ---\nRent | $1,200.00\n');
 });
 
-test('measure counts the words a reader hears and the headings they move between', () => {
+test('measure counts the words and lists the headings for a screen reader', () => {
   const m = JSON.parse(run(['measure', 'write'], '# One two\n\nThree four.\n'));
   expect([m.words, m.headings]).toEqual([4, 1]);
 });
 
-test('link --seal prints the link and, on a second line, the password the app made; --password is refused', async () => {
+test('link --seal prints the link and its new password, and --password is refused', async () => {
   const { unseal } = await import('../src/kit/share/crypt.ts');
   const { unpackDoc } = await import('../src/kit/core/codec.ts');
   const { parseHash } = await import('../src/kit/core/route.ts');
@@ -140,7 +140,7 @@ test('link --seal prints the link and, on a second line, the password the app ma
   expect(r.stdout).toBe('');
 });
 
-test('shapes, example and try: what an app reads, the smallest document of each shape, and a draft in one call', () => {
+test('shapes, example and try show what an app reads and test a draft', () => {
   expect(run(['shapes', 'sheet']).split('\n')[0]).toMatch(/^money +a money column, /);
   const venn = run(['example', 'diagram', 'venn']);
   expect(venn).toMatch(/^## venn: a Venn diagram\n/);
@@ -161,7 +161,7 @@ test('shapes, example and try: what an app reads, the smallest document of each 
   expect(spawnSync(process.execPath, [CLI, 'try', 'write', '-'], { input: '# Hello\n', encoding: 'utf8' }).stdout).toMatch(/^The lint: clean\n\nThe measures:/);
 });
 
-test('example, run for every app and every shape, is clean every time', { timeout: 120_000 }, () => {
+test('example has no findings for any app and shape', { timeout: 120_000 }, () => {
   const ids = run(['apps'])
     .trim()
     .split('\n')
@@ -174,7 +174,7 @@ test('example, run for every app and every shape, is clean every time', { timeou
   }
 });
 
-test('file --as webm says the video is made in the browser and exits 2, and the help says so beside the format', () => {
+test('file --as webm exits 2 and says that only the browser makes video', () => {
   for (const [app, text] of [
     ['anim', ''],
     ['deck', '## One\n'],
@@ -188,11 +188,10 @@ test('file --as webm says the video is made in the browser and exits 2, and the 
   expect(run(['help'])).toMatch(/tinyoffice file <link>[^\n]*\n[^\n]*\n[^\n]*--as webm: made in the browser/);
 });
 
-// The skill an agent installs: the repository's skill/tinyoffice/ (npm run skill writes it), its SKILL.md printed as it
-// is, or the folder written where Claude Code reads a skills folder, <dir>/tinyoffice/ (SKILL.md and references/*.md),
-// never over one already there unless asked (Paul, 2026-10-12: "How are people supposed to install the skill or know
-// it's there?"; 2026-10-15: the skill as a folder, "make skills work like they are supposed to work").
-test('skill prints SKILL.md; --into writes the folder, refuses a second time, and replaces it whole with --force', () => {
+// The skill for agents, skill/tinyoffice/, which npm run skill writes. The command prints its SKILL.md, or writes the
+// folder (SKILL.md and references/*.md) into a skills folder such as Claude Code's. It does not replace an existing one
+// without --force.
+test('skill prints SKILL.md, and --into writes the folder, replacing it with --force', () => {
   const root = fileURLToPath(new URL('../skill/tinyoffice/', import.meta.url));
   const files = [
     'SKILL.md',
@@ -218,14 +217,14 @@ test('skill prints SKILL.md; --into writes the folder, refuses a second time, an
   expect(existsSync(join(folder, 'references', 'gone.md'))).toBe(false);
   const where = spawnSync(process.execPath, [CLI, 'skill', '--into'], { encoding: 'utf8' });
   expect(where.status).toBe(2);
-  // The help names it beside shapes, example and try, with the line that installs it for Claude Code.
+  // The help lists it beside shapes, example and try, with the line that installs it for Claude Code.
   const help = run(['help']);
   for (const cmd of ['shapes', 'example', 'try', 'skill']) expect(help).toContain(`tinyoffice ${cmd} `);
   expect(help.indexOf('tinyoffice skill ')).toBeGreaterThan(help.indexOf('tinyoffice try '));
   expect(help).toContain('npx tinylittleoffice skill --into ~/.claude/skills');
 });
 
-test('edit applies a list of operations and prints the new link; one that cannot be done says which and why, and prints none', () => {
+test('edit applies operations and prints the new link, or says which one failed', () => {
   const url = run(['link', 'sheet', '--title', 'Costs'], 'Item | Cost\n--- | ---\nRent | 1200\n').trim();
   const next = run(['edit', url], '[{"op":"cells","at":0,"r":0,"c":1,"values":[["1300"]]}]').trim();
   expect(run(['read', next])).toBe('---\ntitle: Costs\n---\nItem | Cost\n--- | ---\nRent | 1300\n');

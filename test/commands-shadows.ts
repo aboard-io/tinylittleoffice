@@ -1,7 +1,10 @@
-// The keys one press reaches two commands with, allowed, each with why (test/commands.test.ts fails on any other):
-// the words' commands inside an app's, an app's own at one place in turn, and the page's search (Mod+K) under Link.
+// The allowed cases of one key for two commands, each with the reason. test/commands.test.ts fails on any other.
 
-/** In a one-line box (an outline's row, a task, a stop, a headline) the words' Tab, Alt+Up/Down and Mod+Enter are off (they act on the items of a list in a document or a slide's words), so the row's own have the key; in a box of several lines the words' have it, and the row's let it go by. */
+/**
+ * In a one-line box (an outline's row, a task, a stop, a headline) the text's Tab, Alt+Up/Down and Mod+Enter are off,
+ * because they act on list items, so the row's commands get the key. In a box of several lines the text's commands get
+ * it, and the row's do not act.
+ */
 const LINE = 'in a one-line box the words leave Tab, Alt+Up/Down and Mod+Enter to the row they are in';
 
 export const SHADOWS: Record<string, string> = {

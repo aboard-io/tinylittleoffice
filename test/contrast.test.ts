@@ -1,11 +1,11 @@
-// The colour tokens, in the light and in the dark, read against each other: text at 4.5:1 or better, edges at
-// 3:1 in the dark (hairlines in the light). Read from src/styles/tokens.css as it is, var() chains followed.
+// The contrast between the color tokens in src/styles/tokens.css, in the light and dark themes: 4.5:1 for text, and for
+// edges 3:1 in the dark theme. The light theme has fainter lines. var() references are followed.
 import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 type Vars = Map<string, string>;
 
-/** Every "--name: value" in the blocks whose selector matches `where`. */
+/** All "--name: value" pairs in the blocks whose selector matches `where`. */
 function declarations(css: string, where: RegExp, into: Vars = new Map()): Vars {
   for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
     if (!where.test(m[1].trim())) continue;
@@ -42,14 +42,14 @@ function rgb(color: string): Rgb {
   throw new Error(`not a colour: ${color}`);
 }
 const luminance = (c: Rgb) => [0.2126, 0.7152, 0.0722].reduce((sum, w, i) => sum + w * (c[i] <= 0.03928 ? c[i] / 12.92 : ((c[i] + 0.055) / 1.055) ** 2.4), 0);
-/** WCAG contrast of two tokens (either may be the text). */
+/** The WCAG contrast of two tokens, in either order. */
 export function contrast(vars: Vars, a: string, b: string): number {
   const la = luminance(rgb(resolve(vars, `var(${a})`))),
     lb = luminance(rgb(resolve(vars, `var(${b})`)));
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-/** Text on what it sits on; the floors are the WCAG AA ones. */
+/** Text on its background, with the limits of WCAG AA. */
 const TEXT: [string, string][] = [
   ['--to-ink', '--to-bg'],
   ['--to-ink', '--to-surface'],
@@ -69,14 +69,15 @@ const TEXT: [string, string][] = [
   ['--to-bg', '--to-ink'],
   ['--to-danger', '--to-surface'],
   ['--to-danger', '--to-bg'],
-  // The link guard's two buttons: Cancel's words on red, Go's on green.
+  // The link guard's two buttons: Cancel's text on red and Go's on green.
   ['--to-on-accent', '--to-danger'],
   ['--to-on-accent', '--to-go'],
-  // The arrival banner, coloured by how long a short link has left.
+  // The banner for a short link, with a color for how long the link has left.
   ['--to-ok-ink', '--to-ok-bg'],
   ['--to-soon-ink', '--to-soon-bg'],
   ['--to-last-ink', '--to-last-bg'],
-  // Paper stays white in both themes: its ink, its quieter words and its accent must read on it and on its shading.
+  // Paper is white in both themes, so its text, its muted text and its accent color are checked on it and on its
+  // shading.
   ['--to-paper-ink', '--to-paper'],
   ['--to-paper-muted', '--to-paper'],
   ['--to-paper-accent', '--to-paper'],
@@ -86,7 +87,10 @@ const TEXT: [string, string][] = [
   ['--to-ink', '--to-input-bg'],
   ['--to-paper-ink', '--to-paper'],
 ];
-/** Edges and rings against what they are drawn on: 3:1 in the dark, where Paul found them faint; the light theme keeps its hairlines. */
+/**
+ * Edges and focus rings on their backgrounds: 3:1 in the dark theme, where fainter ones are hard to see. The light
+ * theme has thin, fainter lines.
+ */
 const EDGES: [string, string][] = [
   ['--to-border', '--to-surface'],
   ['--to-border', '--to-bg'],
@@ -101,19 +105,19 @@ for (const [name, vars, edge] of [
   ['light', light, 1.1],
   ['dark', dark, 3],
 ] as const) {
-  test(`${name}: every text token reads at 4.5:1 on what it sits on`, () => {
+  test(`${name}: text is at least 4.5:1 on its background`, () => {
     const low = TEXT.map(([a, b]) => [a, b, contrast(vars, a, b)] as const).filter(([, , c]) => c < 4.5);
     expect(low.map(([a, b, c]) => `${a} on ${b}: ${c.toFixed(2)}`)).toEqual([]);
   });
-  test(`${name}: edges and focus rings stand out at ${edge}:1`, () => {
+  test(`${name}: edges and focus rings are at least ${edge}:1`, () => {
     const low = EDGES.map(([a, b]) => [a, b, contrast(vars, a, b)] as const).filter(([, , c]) => c < edge);
     expect(low.map(([a, b, c]) => `${a} on ${b}: ${c.toFixed(2)}`)).toEqual([]);
   });
 }
-test('the dark page sits behind its panels, and a raised panel is lighter still', () => {
+test('in the dark theme the page is darker than panels, and raised panels are lighter', () => {
   const l = (v: string) => luminance(rgb(resolve(dark, `var(${v})`)));
   expect(l('--to-bg') < l('--to-surface') && l('--to-surface') < l('--to-surface-2')).toBe(true);
-  // Not pure white on pure black: the dark keeps its character.
+  // The dark theme is not pure white on pure black.
   expect(l('--to-ink')).toBeLessThan(0.95);
   expect(l('--to-bg')).toBeGreaterThan(0.003);
 });
