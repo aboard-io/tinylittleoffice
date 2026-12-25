@@ -404,7 +404,6 @@ const STALE_OK: Record<string, string> = {
   'test/fixtures/lints/stale-words.md': 'the fixture the lint must catch',
   'src/kit/draw/icons-meta.ts': 'Lucide’s own tags for its icons ("signature", "kanban"), generated from its release',
   'src/i18n/fr.ftl': '"une signature" is French for a byline',
-  'docs/self-host.md': '`npm audit signatures`, npm’s check of a package’s provenance',
 };
 
 /**
@@ -459,6 +458,8 @@ const CRYPTO_OK: Record<string, string> = {
   "backends/node/http.ts: 'node:crypto'": 'a served file’s ETag, a hash of its size and time',
   'backends/tinier/page.html: crypto.subtle.importKey': 'the landing page opens a short link in a page with no build; test/box.test.ts opens the box’s ciphertext with it',
   'backends/tinier/page.html: crypto.subtle.decrypt': 'the same',
+  'packages/doc/starter/documents.js: crypto.randomUUID': 'a document’s id and an edit’s, names for rows and no secret',
+  'packages/doc/starter/page.html: crypto.randomUUID': 'an edit’s id, so that one sent twice counts once',
 };
 
 describe('only src/kit/share/box.ts encrypts, and nothing uses Math.random', () => {

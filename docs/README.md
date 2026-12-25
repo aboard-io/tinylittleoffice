@@ -7,7 +7,7 @@ say how it works and how to run it.
 
 - [kernel.md](kernel.md): how documents are read, changed and written; formulas; the site's shell; and which of the kit's six folders a new file goes in.
 - [editing.md](editing.md): how editing works in every app, by keyboard, mouse and touch.
-- [library.md](library.md): a guide to putting the editors on your own page and using the kernel and commands on a server.
+- [library.md](library.md): a guide to building on it: a starter app, the editors on your own page, tools that let a model work on your documents, and the kernel and commands on a server.
 - [tlo.md](tlo.md): the document format.
 - [exports.md](exports.md): the files each app can save, and the apps its documents open in (generated).
 - [translation.md](translation.md): the twenty-one languages: how a string is written, translated and checked, and the fonts each language uses.

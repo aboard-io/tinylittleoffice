@@ -217,7 +217,7 @@ The head may carry `created` (when the document was first written, to the minute
 
 ## Without a browser
 
-The site serves its own API as a module, for programs and agents; in a browser, Deno or Bun it imports as it is:
+The site serves its own API as a module, for programs and agents; in a browser, Deno or Bun it imports as it is, and its links open there. The npm package's `link` belongs to no site: give it the address of the copy the link is for (`{ site }`, `--site`, or `TINYOFFICE_SITE` in the environment), or it returns a link relative to a copy's address. `plain` (`--plain`) needs no address, and tinylittleoffice.com opens it.
 
 ```js
 import { link, plain, read, text, compare, apps, templates } from 'https://tinylittleoffice.com/api.js';

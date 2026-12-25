@@ -41,7 +41,7 @@ test("the site's package is private, and the command line's is published with me
     const p = JSON.parse(read(path));
     expect(p.private, path).toBe(path === 'package.json' ? true : undefined);
     expect(p.license, path).toBe('MIT');
-    expect(p.homepage, path).toBe('https://tinylittleoffice.com');
+    expect(p.homepage, path).toBe(path === 'package.json' ? 'https://tinylittleoffice.com' : `${URL}/blob/main/docs/library.md`);
     expect(p.repository, path).toEqual({ type: 'git', url: URL, ...(path === 'package.json' ? {} : { directory: 'packages/doc' }) });
     expect(p.bugs, path).toEqual({ url: `${URL}/issues` });
   }

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Documents</title>
+    <link rel="stylesheet" href="/office/editors.css" />
+    <style>
+      body {
+        margin: 0;
+      }
+      header,
+      #list {
+        padding: 12px 16px;
+        font: 16px/1.5 'IBM Plex Sans', sans-serif;
+      }
+      #list li {
+        padding: 4px 0;
+      }
+    </style>
+    <!-- One Lit and one kernel for the page: both files come from the package. -->
+    <script type="module">
+      import { apps, mount } from '/office/editors.js';
+      import { cross } from '/office/doc.js';
+
+      const main = document.querySelector('main');
+      const status = document.querySelector('[role=status]');
+      const api = async (path, body) => {
+        const r = await fetch(`/api/documents${path}`, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        if (!r.ok) throw Object.assign(new Error((await r.json()).error), { refused: true });
+        return r.json();
+      };
+      const id = /^\/d\/([\w-]+)$/.exec(location.pathname)?.[1];
+      if (id) await edit(id);
+      else await list();
+
+      async function list() {
+        const documents = Object.assign(document.createElement('ul'), { id: 'list' });
+        for (const { id, title } of await api('')) {
+          const li = documents.appendChild(document.createElement('li'));
+          li.append(Object.assign(document.createElement('a'), { href: `/d/${id}`, textContent: title }));
+        }
+        const pick = document.querySelector('select');
+        pick.append(...apps().map((a) => new Option(a.name, a.id)));
+        const make = document.querySelector('button');
+        make.onclick = async () => {
+          const app = apps().find((a) => a.id === pick.value);
+          location.href = `/d/${(await api('', { app: app.id, text: app.blank() })).id}`;
+        };
+        document.querySelector('form').hidden = false;
+        main.append(documents);
+      }
+
+      /**
+       * One batch of this page's operations is on its way at a time. Every batch, this page's own too, comes back in the
+       * server's order, and what is unsent is carried over what others did (docs/library.md, "Shared editing from a page").
+       */
+      async function edit(id) {
+        const doc = await api(`/${id}`);
+        document.title = doc.title;
+        let seq = doc.version;
+        let sent = null; // { batch, ops }
+        let waiting = [];
+        const say = (words) => (status.textContent = words);
+
+        const { applyRemote } = await mount(doc.app, doc.text, main, () => {}, { onOps: (ops) => (waiting.push(...ops), send()) });
+
+        async function send() {
+          if (sent || !waiting.length) return;
+          sent = { batch: crypto.randomUUID(), ops: waiting };
+          waiting = [];
+          say('Saving…');
+          const { batch } = sent;
+          while (sent?.batch === batch) {
+            try {
+              return void (await api(`/${id}/changes`, { base: seq, ...sent }));
+            } catch (e) {
+              // Two changes that cannot be put together: start again from the server's.
+              if (e.refused) return void startAgain();
+              say('Not saved yet: no connection');
+              await new Promise((r) => setTimeout(r, 2000));
+            }
+          }
+        }
+        function startAgain() {
+          sent = null;
+          alert('Someone changed the same place, so your last change was not kept. The page shows the document as it is now.');
+          location.reload();
+        }
+
+        const changes = new EventSource(`/api/documents/${id}/changes?after=${doc.last}`);
+        changes.onmessage = ({ data }) => {
+          const change = JSON.parse(data);
+          try {
+            if (change.batch === sent?.batch) {
+              sent = null;
+              if (!waiting.length) say('Saved');
+            } else {
+              const [mine, over] = cross(sent?.ops ?? [], change.ops);
+              const [later, rest] = cross(waiting, over);
+              if (sent) sent.ops = mine;
+              waiting = later;
+              applyRemote(rest);
+            }
+            seq = change.version;
+            send();
+          } catch {
+            startAgain();
+          }
+        };
+        // What is not saved would be lost.
+        addEventListener('beforeunload', (e) => sent && e.preventDefault());
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a href="/">Documents</a> <span role="status"></span>
+      <form hidden onsubmit="return false">
+        <label>New <select></select></label> <button type="button">Make</button>
+      </form>
+    </header>
+    <main></main>
+  </body>
+</html>

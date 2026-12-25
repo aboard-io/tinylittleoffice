@@ -10,7 +10,7 @@
     "llm",
     "markdown"
   ],
-  "homepage": "https://tinylittleoffice.com",
+  "homepage": "https://github.com/aboard-io/tinylittleoffice/blob/main/docs/library.md",
   "repository": {
     "type": "git",
     "url": "https://github.com/aboard-io/tinylittleoffice",
@@ -92,6 +92,7 @@
     "dist/skill",
     "examples",
     "schema",
+    "starter",
     "README.md"
   ],
   "engines": {

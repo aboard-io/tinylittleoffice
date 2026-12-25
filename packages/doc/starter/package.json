@@ -1,0 +1,14 @@
+{
+  "name": "documents-starter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "tinylittleoffice": "2.0.0-beta.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

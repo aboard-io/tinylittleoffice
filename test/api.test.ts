@@ -12,7 +12,7 @@ test("encode and decode are the codec's, and parse and write the kernel's", () =
 
 test('link writes title and by in the head, and read returns them', () => {
   const url = link('sheet', 'Item | Cost:money\n--- | ---\nRent | 1200\n', { title: 'Budget', by: 'planner' });
-  expect(url).toMatch(/^https:\/\/tinylittleoffice\.com\/sheet\/#\/b2\/sheet\/[wv][A-Za-z0-9+]+$/);
+  expect(url).toMatch(/^sheet\/#\/b2\/sheet\/[wv][A-Za-z0-9+]+$/);
   const r = read(url);
   const said = '---\ntitle: Budget\nby: planner\n---\nItem | Cost:money\n--- | ---\nRent | 1200\n';
   expect(r).toEqual({ app: 'sheet', view: '', text: said, json: toJson(said), title: 'Budget', by: 'planner', display: false });
@@ -29,7 +29,7 @@ test('link writes title and by in the head, and read returns them', () => {
 
 test('a link can set its language, also with the Display Link or the show link', () => {
   const url = link('write', '# Bonjou\n', { lang: 'ht' });
-  expect(url).toMatch(/^https:\/\/tinylittleoffice\.com\/write\/#\/b2\/write\/[wv][A-Za-z0-9+]+\?lang=ht$/);
+  expect(url).toMatch(/^write\/#\/b2\/write\/[wv][A-Za-z0-9+]+\?lang=ht$/);
   expect(read(url)).toMatchObject({ app: 'write', text: '# Bonjou\n', lang: 'ht' });
   expect(read(link('write', 'x'))).not.toHaveProperty('lang');
   expect(link('deck', '## A', { show: true, display: true, lang: 'pt-br' })).toMatch(/\?d&lang=pt-br&show$/);
@@ -87,9 +87,9 @@ test('seal makes a password and returns it with a link that it opens', async () 
   const { parseHash } = await import('../src/kit/core/route.ts');
   const sealed = await link('write', 'Salaries are up.\n', { title: 'Pay', seal: true });
   expect(sealed.password).toMatch(/^[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}$/);
-  expect(sealed.url).toMatch(/^https:\/\/tinylittleoffice\.com\/write\/#\/b2\/write\/e[A-Za-z0-9+]+$/);
+  expect(sealed.url).toMatch(/^write\/#\/b2\/write\/e[A-Za-z0-9+]+$/);
   expect(sealed.url).not.toContain('Salaries');
-  const payload = parseHash(new URL(sealed.url).hash).payload;
+  const payload = parseHash(new URL(sealed.url, 'https://x').hash).payload;
   const opened = await unseal(sealed.password, payload);
   expect(unpackDoc(opened!.flag, opened!.bytes)).toBe('---\ntitle: Pay\n---\nSalaries are up.\n');
   expect(await unseal('Hq7wN-3mXkd-RtP9z-aVb4s', payload)).toBeNull();

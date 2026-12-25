@@ -3,12 +3,14 @@
 // node_modules, so this checks that the package has runnable code. Also checked: the type declarations, against a small
 // TypeScript program. The editors, the kit and the Board's page file need a browser, so here only their files and
 // exports are checked. The tests that run them are test/browser/editors.test.ts, kit.test.ts and board.test.ts.
-import { test, expect } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { request } from 'node:http';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { domNames, exportsOf, importsOf } from './lints.ts';
+import { runStarter, type Starter } from './starter-app.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const PKG = join(ROOT, 'packages/doc');
@@ -20,7 +22,7 @@ test("the package has the site's version, its name, both commands, no dependenci
   expect(pkg.version).toBe(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version);
   expect(pkg.bin).toStrictEqual({ tinylittleoffice: 'dist/tinyoffice.js', tinyoffice: 'dist/tinyoffice.js' });
   expect(pkg.dependencies).toBeUndefined();
-  expect(pkg.files).toEqual(expect.arrayContaining(['dist/tinyoffice.js', 'dist/api.js', 'dist/skill', 'examples', 'schema', 'README.md']));
+  expect(pkg.files).toEqual(expect.arrayContaining(['dist/tinyoffice.js', 'dist/api.js', 'dist/skill', 'examples', 'schema', 'starter', 'README.md']));
   // The license must be in the package, the same as the repository's. npm packs a LICENSE whatever `files` says.
   expect(readFileSync(join(PKG, 'LICENSE'), 'utf8')).toBe(readFileSync(join(ROOT, 'LICENSE'), 'utf8'));
 });
@@ -272,6 +274,11 @@ test('packed and installed elsewhere, its commands and entry points work', { tim
         "  return pinComments(words, frame, [{ id: 'c1', quote: 'Plans' }]);",
         '};',
         // What the text draws around itself, Find over a page's own editor, the dialogs, the icons and the charts.
+        // A model's tools over a host's own documents, as docs/library.md writes them.
+        "import { documentTools, type DocStore, type DocumentTools } from 'tinylittleoffice';",
+        "const rows: DocStore = { get: (id) => ({ app: 'write', text: '# Plan\\n', version: id }), set: async (id, text, version, ops) => (ops.length ? id + text + version : undefined) };",
+        'export const toolkit = async (): Promise<DocumentTools> => documentTools(rows);',
+        'export const given = async () => (await toolkit()).tools.map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema }));',
         "import { CHART_KINDS, ToComplete, ToContext, ToDocDialog, ToFind, ToLinkPop, ToLockedDoc, ToPreview, chartData, chartPage, chooseIcon, dateNav, editDoc, editTable, find, pageSvg, suggestChart } from 'tinylittleoffice/kit';",
         "import type { ChartData, ChartKind, Completion, ContextEntry, ContextItem, DateNavOpts, DocRemote, Findable, Flow, Found, IconChoice } from 'tinylittleoffice/kit';",
         "import { keepSizeAt, keepThemeAt } from 'tinylittleoffice/editors';",
@@ -454,4 +461,92 @@ test('packed and installed elsewhere, its commands and entry points work', { tim
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// Documents in SQLite that people and assistants edit at once. It runs on the package the test above built, because Vite
+// does not build one project twice at a time. e2e/starter.spec.ts covers its page.
+describe('the starter', () => {
+  let app: Starter;
+  beforeAll(async () => {
+    app = await runStarter();
+  });
+  afterAll(() => app?.close());
+
+  const post = (path: string, body: unknown, headers = {}) => fetch(app.url + path, { method: 'POST', headers, body: JSON.stringify(body) });
+  const make = async (text: string) => (await (await post('api/documents', { app: 'write', text })).json()) as { id: string; version: number; last: number };
+  const change = (id: string, base: number, batch: string, ops: unknown[]) => post(`api/documents/${id}/changes`, { base, batch, ops });
+  const textOf = (id: string): string => app.documents.get(id).text;
+  /** Runs an assistant's tool through /mcp. */
+  const tool = async (name: string, input: unknown) => (await (await post('mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } })).json()).result;
+  const typed = (at: number, words: string) => ({ op: 'text', at: 0, from: at, to: at, runs: [{ t: words }] });
+
+  test('its package.json asks for this version of the package', () => {
+    const read = (p: string) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
+    expect(read('packages/doc/starter/package.json').dependencies).toEqual({ tinylittleoffice: read('packages/doc/package.json').version });
+  });
+
+  test('two pages that type at once from the same version keep both their words, and a batch sent twice counts once', async () => {
+    const { id } = await make('Plan\n');
+    await change(id, 0, 'a1', [typed(4, ' A')]);
+    await change(id, 0, 'b1', [typed(0, 'The ')]);
+    await change(id, 0, 'b1', [typed(0, 'The ')]);
+    expect(textOf(id)).toBe('The Plan A\n');
+    // What does not fit is refused and changes nothing.
+    for (const [base, ops] of [
+      [0, [{ op: 'text', at: 9, from: 0, to: 0, runs: [] }]],
+      [99, [typed(0, 'x')]],
+      [2, [{ op: 'head', key: 'lock', value: 'A1' }]],
+      [2, [{ op: 'no' }]],
+    ] as const)
+      expect((await change(id, base, crypto.randomUUID(), [...ops])).status, JSON.stringify(ops)).toBe(409);
+    expect(textOf(id)).toBe('The Plan A\n');
+  });
+
+  test("an open page hears an assistant's edit, and one that lost the line gets what it missed", async () => {
+    const { id, last } = await make('Plan\n');
+    const read = await tool('doc_read', { id });
+    expect(read.structuredContent).toMatchObject({ version: '0', text: 'Plan\n' });
+    const hears = async (after: number, enough: number, headers = {}) => {
+      const stop = new AbortController();
+      const line = await fetch(`${app.url}api/documents/${id}/changes?after=${after}`, { signal: stop.signal, headers });
+      return async () => {
+        let got = '';
+        for await (const chunk of line.body!.pipeThrough(new TextDecoderStream()) as unknown as AsyncIterable<string>) if ((got += chunk).split('data: ').length > enough) break;
+        stop.abort();
+        return [...got.matchAll(/^data: (.*)$/gm)].map((m) => JSON.parse(m[1]));
+      };
+    };
+    const open = await hears(last, 1);
+    const edit = await tool('doc_edit', { id, version: '0', ops: [{ op: 'put', at: 1, text: 'Second.\n' }] });
+    expect(edit.structuredContent).toMatchObject({ version: '1', total: 2 });
+    const [first] = await open();
+    expect(first).toMatchObject({ base: 0, version: 1, ops: [{ op: 'splice', at: 1, n: 0 }] });
+    // A page types; then a page that had only the first change comes back.
+    await change(id, 1, 'c1', [typed(0, 'Our ')]);
+    const again = await hears(last, 1, { 'last-event-id': String(first.n) });
+    expect((await again()).map((c) => c.batch)).toEqual(['c1']);
+    // The assistant's version is old now, so its next edit is refused.
+    expect((await tool('doc_edit', { id, version: '1', ops: [{ op: 'put', at: 0, n: 1, text: 'Mine.\n' }] })).content[0].text).toMatch(/^Someone changed the document/);
+    expect(textOf(id)).toBe('Our Plan\n\nSecond.\n');
+  });
+
+  test('an assistant finds a document by its words, and a wildcard in them is only a character', async () => {
+    const { id } = await make('Discount 50% today\n');
+    const found = async (query: string) => (await tool('doc_list', { query })).structuredContent.documents.map((d: { id: string }) => d.id);
+    expect(await found('discount 50%')).toEqual([id]);
+    expect(await found('5%today')).toEqual([]);
+  });
+
+  test("another site's page is refused, by its origin or by a name that leads here", async () => {
+    const { port } = new URL(app.url);
+    const status = (headers: Record<string, string>, path = '/api/documents') =>
+      new Promise((done) => request({ host: '127.0.0.1', port, path, headers }, (r) => (r.resume(), done(r.statusCode))).end());
+    expect(await status({ host: `localhost:${port}` })).toBe(200);
+    for (const headers of [{ host: 'evil.example' }, { host: `localhost:${port}`, origin: 'https://evil.example' }, { host: `localhost:${port}`, origin: 'null' }] as Record<string, string>[])
+      expect(await status(headers), JSON.stringify(headers)).toBe(403);
+    // Only the package's built files are served.
+    for (const path of ['/office/../package.json', '/office/%2e%2e/package.json', '/office/..%2f..%2f..%2f..%2fetc/passwd', '/office/', '/server.js'])
+      expect(await status({ host: `localhost:${port}` }, path), path).toBe(404);
+    expect(await status({ host: `localhost:${port}` }, '/office/doc.js')).toBe(200);
+  });
 });

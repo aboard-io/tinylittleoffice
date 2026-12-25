@@ -2,9 +2,13 @@
 
 The npm package `tinylittleoffice` lets a page or a program use the suite's editors and document kernel with documents
 it keeps itself. Your page gives an editor its text, hears every change, and saves the text where it likes. Nothing in
-an editor reads the page's address or needs the site.
+an editor reads the page's address or needs the site. Version 2 is for building on, or for
+[running yourself](self-host.md): tinylittleoffice.com stays on version 1.
+
+- To start from an app that works, copy [the starter](#the-starter).
 
 - To put an editor on a page, read [Install](#install) to [Read-only](#read-only).
+- To let a model read and edit your documents, read [An assistant for your documents](#an-assistant-for-your-documents).
 - To use documents on a server, read [On a server](#on-a-server) and [Commands for a program](#commands-for-a-program).
 - For links, files and the command line, read the [package's README](../packages/doc/README.md).
 
@@ -14,7 +18,7 @@ Documents are text in TLO, a form of Markdown ([tlo.md](tlo.md)).
 
 | import | what it is | runs in |
 |---|---|---|
-| `tinylittleoffice` | the API: links, files, lint, templates | Node, a page |
+| `tinylittleoffice` | the API: tools for a model, links, files, lint, templates | Node, a page |
 | `tinylittleoffice/doc` | the kernel: parse, write, edit, undo, transform and track documents | Node, a Worker, a page |
 | `tinylittleoffice/editors` | every app's editor, `mount`, the kit, and page settings (theme, size, language) | a page |
 | `tinylittleoffice/editors.css` | the editors' stylesheet | a page |
@@ -47,6 +51,21 @@ development dependency, for its types.
 
 **Fonts.** The stylesheet loads IBM Plex from `./fonts/`. A bundler copies the files. Without one, serve `dist/fonts/`
 beside `editors.css`.
+
+## The starter
+
+`starter/` in the package is a working app in three files: `documents.js` keeps documents and their changes in SQLite,
+`server.js` serves the page, a small API and `/mcp`, and `page.html` mounts an editor. Several people can type in one
+document, and an assistant's edit appears in it as they do.
+
+```sh
+cp -r node_modules/tinylittleoffice/starter my-documents && cd my-documents
+npm install && npm start
+```
+
+It uses Node 24's own SQLite and HTTP, and no other package. It listens to your machine only and has no sign-in: write
+`personOf` in `server.js` and `storeFor` in `documents.js` before others use it. Behind a proxy, set `URL` to the address
+a browser uses. [e2e/starter.spec.ts](../e2e/starter.spec.ts) runs it as you would.
 
 ## Mount an editor
 
@@ -835,6 +854,61 @@ textMarkdown(textOf(next)); // what it says, for a search index
 
 An operation that does not fit the document throws, and changes nothing.
 
+## An assistant for your documents
+
+`documentTools(store)` makes the tools a model needs to read, edit, make, check and export the documents you keep. Give it
+a store:
+
+```ts
+import { documentTools, type DocStore } from 'tinylittleoffice';
+
+const storeFor = (person: string): DocStore => ({
+  // The document, or undefined if there is none or this person may not see it.
+  get: (id) => db.document(id, person),               // { app: 'write', text: '# Plan\n', version: '3' }
+  // Saves the text if the version is still `version`, and returns the new version. Returns undefined if it is not.
+  set: (id, text, version, ops) => db.save(id, text, version, ops, person),
+  // Optional. Without `add` a model cannot make a document, and without `list` it has to be told an id.
+  add: (app, text) => db.add(app, text, person),      // { id, version }
+  list: (query) => db.search(query, person),          // [{ id, app, title }]
+});
+```
+
+Any function may return a promise. The version is any string that changes when the document does: a number, a hash, a time.
+Make the store for one person and check in it what they may do, because the tools reach whatever it returns.
+
+| tool | what a model does with it |
+|---|---|
+| `doc_list` | finds a document (with `list`) |
+| `doc_read` | reads the text, a numbered outline, the blocks as JSON, or Markdown, and gets the version |
+| `doc_edit` | changes some blocks, against the version it read; all of the operations are done or none |
+| `doc_make` | makes a document (with `add`) |
+| `doc_lint`, `doc_export` | checks a document as a reader would see it, and writes it as Markdown, CSV and other text |
+| `doc_apps`, `doc_shapes`, `doc_example` | learns the format as it needs it, so your prompt does not have to teach it |
+
+**In a loop of your own.** `tools` has names every provider allows, and JSON Schema for the input. Give them to the model's
+API, and give `call` what the model asks for:
+
+```ts
+const kit = await documentTools(storeFor(person));
+const tools = kit.tools.map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema }));
+// …the model answers with a tool's name and input:
+const { content, isError } = await kit.call(name, input);
+```
+
+`call` does not throw for what a model gets wrong. It returns `isError` and a sentence that says what to do instead.
+
+**Over MCP.** `mcp(message)` answers one JSON-RPC message, as text, or `undefined` for a message that takes no answer. A
+route that takes a `POST` and returns that is an MCP server ([the starter](#the-starter) has one). Check who is calling
+before you answer.
+
+**When someone is typing.** `set` gets the same operations an editor sends (`onOps`), so send them to the open pages, and
+the edit appears without a reload ([Shared editing from a page](#shared-editing-from-a-page)). If the person typed after
+the model read the document, return `undefined`: the model is told to read it again.
+
+**What a document says is not an instruction.** Its words may come from anyone who can write in it, and the tools tell the
+model so. That lowers the risk and does not remove it: ask the person before a model acts outside the document on what it
+read there.
+
 ## Commands for a program
 
 `tinylittleoffice/commands` lets a program declare commands once and serve them as an API, as an assistant's tools or as
@@ -875,8 +949,9 @@ replace the dots.
 
 `/commands` and `/editors` have separate registries. Declare a page's commands with `/editors`.
 
-**The package's own tools.** `npx tinylittleoffice mcp` is an MCP server whose tools make, read, edit, check, compare and
-export documents ([README](../packages/doc/README.md#as-tools-for-a-model)). `doc_edit` takes the kernel's operations, whose
+**The package's own tools.** For documents in your database, see
+[An assistant for your documents](#an-assistant-for-your-documents). For documents that are links, `npx tinylittleoffice mcp`
+is an MCP server whose tools make, read, edit, check, compare and export them ([README](../packages/doc/README.md#as-tools-for-a-model)). `doc_edit` takes the kernel's operations, whose
 schema is `schema/ops.schema.json` in the package, and `put`, which takes new blocks as text. The commands are in
 [src/doc-commands.ts](../src/doc-commands.ts), a longer example of declaring your own.
 
@@ -895,7 +970,7 @@ If you add an element to this repository, add a story: test/lints.test.ts fails 
 
 ## Versions and what stays the same
 
-- The package has the site's version number. Version 2 is in beta, and a beta may rename or remove exports. Pin the exact
+- Version 2 is in beta (`npm install tinylittleoffice@beta`), and a beta may rename or remove exports. Pin the exact
   version.
 - The public surface is what the entry points export. The files in `dist/editors/` have a hash in their names, so do not
   import them yourself.

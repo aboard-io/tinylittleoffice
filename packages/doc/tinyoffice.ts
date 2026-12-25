@@ -11,7 +11,8 @@ import { checked } from '../../src/doc/json.ts';
 import { DOC_COMMANDS } from '../../src/doc-commands.ts';
 import { register, run } from '../../src/kit/core/commands.ts';
 import { slug } from '../../src/kit/draw/draw.ts';
-import { serve } from './mcp.ts';
+import { session, toolkit } from '../../src/mcp.ts';
+import { ABOUT_LINKS, serve } from './mcp.ts';
 import pkg from './package.json' with { type: 'json' };
 
 const USAGE = `tinyoffice (or tinylittleoffice, as npx runs it):
@@ -52,7 +53,10 @@ const USAGE = `tinyoffice (or tinylittleoffice, as npx runs it):
   tinyoffice mcp                                    serve documents to a model as tools, over the Model Context
                                                     Protocol on stdin and stdout: make, read, edit, check,
                                                     compare and export them. A client runs it as
-                                                    npx -y tinylittleoffice mcp
+                                                    npx -y tinylittleoffice mcp --site URL
+
+--site, or TINYOFFICE_SITE in the environment, is the address of your copy of Tiny Little Office (docs/self-host.md).
+Without it a link starts at the app's name (write/#/b2/…), and opens once a copy's address is put before it.
 `;
 
 // Stop quietly when the reader closes the pipe, as `head` does.
@@ -104,6 +108,7 @@ function documentOf(): { app: string; text: string } {
 }
 
 async function main() {
+  if (str('site')) process.env.TINYOFFICE_SITE = str('site');
   switch (cmd) {
     case 'apps':
       for (const a of await apps()) out(`${a.id.padEnd(9)} ${a.name.padEnd(22)} ${a.blurb}`);
@@ -170,7 +175,7 @@ async function main() {
       return out(url);
     }
     case 'mcp':
-      return serve(register(DOC_COMMANDS), 'assistant', pkg.version);
+      return serve(session(toolkit(register(DOC_COMMANDS), 'assistant', { links: [] }), { name: 'tinylittleoffice', title: 'Tiny Little Office', version: pkg.version, instructions: ABOUT_LINKS }));
     case 'lint': {
       const { app, text } = documentOf();
       const found = await lint(app, text);

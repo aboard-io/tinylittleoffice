@@ -1,10 +1,26 @@
 # Tiny Little Office from the command line, in code and as a library
 
-A Tiny Little Office document is a link. The whole document is packed into the part of the URL after `#`, which a browser
-never sends to a server. This package makes links from files and files from links. It also has the document kernel and the
-editors, for programs and pages that keep documents of their own.
+This package has editors for ten kinds of document, the kernel that reads and changes them, and tools that let a model work
+on them. Documents are text, and you keep them in your own database. It also makes links from files and files from links: a
+Tiny Little Office link holds the whole document in the part after `#`, which a browser never sends to a server.
 
-## Quick start
+Version 2 is for building on and for running yourself. No site runs it for you: https://tinylittleoffice.com is version 1.
+
+## Documents in your own app
+
+The starter is a small working app: documents in SQLite, an editor on a page, several people in one document, and an MCP
+server for an assistant. Copy it and change it. It needs Node 24 and no other package.
+
+```sh
+npm install tinylittleoffice@beta
+cp -r node_modules/tinylittleoffice/starter my-documents && cd my-documents
+npm install && npm start                     # http://localhost:3000, and http://localhost:3000/mcp for an assistant
+```
+
+[As a library](#as-a-library) says what is in the package, and
+[An assistant for your documents](#an-assistant-for-your-documents) how a model reads and edits them.
+
+## From the command line
 
 With Node 24 and nothing installed:
 
@@ -12,7 +28,7 @@ With Node 24 and nothing installed:
 npx tinylittleoffice shapes sheet            # what a sheet can hold: a money column, a formula, a bar chart…
 npx tinylittleoffice example sheet money     # the smallest sheet with a money column
 npx tinylittleoffice try deck draft.tlo      # check a draft: findings, sizes and JSON (- for stdin)
-npx tinylittleoffice link deck draft.tlo     # its link
+npx tinylittleoffice link deck draft.tlo --site https://office.example.org/    # its link
 ```
 
 Documents are written in TLO, a form of Markdown. An agent should start with https://tinylittleoffice.com/llms.txt, which is
@@ -48,6 +64,10 @@ tinyoffice mcp                               # serve documents to a model as too
 
 `mcp`, `edit` and the library below came with version 2.
 
+- **Which site.** A link opens on a copy of the site, [yours](https://github.com/aboard-io/tinylittleoffice/blob/main/docs/self-host.md)
+  for example. Name it with `--site`, or once in `TINYOFFICE_SITE`. Without either, `link` prints the part after the site's
+  address (`deck/#/b2/deck/…`). tinylittleoffice.com cannot open these links, but it opens the longer ones `--plain` makes.
+
 - **Checking.** `lint` and `measure` use the layout code that draws the pages, so you need no browser. They find a label too
   long for its box, a headline cut short, a diagram connection that names nothing, a formula in error, or a link too long to
   paste.
@@ -62,7 +82,7 @@ tinyoffice mcp                               # serve documents to a model as too
 ```js
 import { link, plain, read, text, compare, parse, write, toJson, fromJson, apps, templates, file, lint, measure, shapes, example, tryDraft } from 'tinylittleoffice';
 
-const url = link('sheet', 'Item | Cost:money\n--- | ---\nRent | 1200\n', { title: 'Budget', by: 'planner-agent' });
+const url = link('sheet', 'Item | Cost:money\n--- | ---\nRent | 1200\n', { title: 'Budget', by: 'planner-agent', site: 'https://office.example.org/' });
 read(url);                    // { app: 'sheet', view: '', text: '---\ntitle: Budget\n…', json, title, by, display }
 await text(url);              // '# Budget\n\nItem | Cost\n--- | ---\nRent | $1,200.00\n'
 compare(url, other);          // { same, removed, added, changes: [{ kind: ' ' | '-' | '+', line }…] }
@@ -76,14 +96,36 @@ await measure('deck', '# Hi\n'); // the sizes, slide by slide
 await example('sheet', 'money'); // [{ id, name, for, from, text, link, json, lint, measure }]
 ```
 
-A page can import the same functions from `https://tinylittleoffice.com/api.js`.
+Without `site`, or `TINYOFFICE_SITE` in the environment, a link is relative to a copy's address. A copy you run serves the
+same functions to a page at `/api.js`.
+
+## An assistant for your documents
+
+`documentTools` gives a model tools for documents in your database. You write two functions, `get` and `set`, and two
+optional ones, `add` and `list`. The tools see only what those return, so check there what the person may read and change.
+
+```js
+import { documentTools } from 'tinylittleoffice';
+
+const { tools, call, mcp } = await documentTools({
+  get: async (id) => rows.get(id),                          // { app, text, version }, or undefined
+  set: async (id, text, version, ops) => save(id, text, version, ops), // the new version, or undefined if it changed meanwhile
+});
+tools;                                                      // [{ name, description, inputSchema, … }] for a model's API
+await call('doc_edit', { id: 'plan', version: '3', ops });  // what the model asked for: { content, structuredContent, isError }
+await mcp(body);                                            // or answer one MCP message, for a /mcp route
+```
+
+An edit names the version it was written against and changes only the blocks it names. If someone typed meanwhile it is
+refused, and the model is told to read again. `set` also gets the edit's operations, so an open editor can show it at once.
+The [guide](https://github.com/aboard-io/tinylittleoffice/blob/main/docs/library.md#an-assistant-for-your-documents) has the rest.
 
 ## As tools for a model
 
-`tinyoffice mcp` is a server of the Model Context Protocol on stdin and stdout. It uses no network and stores nothing.
+For documents that are links, `tinyoffice mcp` is a server of the Model Context Protocol on stdin and stdout. It uses no network and stores nothing.
 
 ```json
-{ "mcpServers": { "tinylittleoffice": { "command": "npx", "args": ["-y", "tinylittleoffice", "mcp"] } } }
+{ "mcpServers": { "tinylittleoffice": { "command": "npx", "args": ["-y", "tinylittleoffice", "mcp", "--site", "https://office.example.org/"] } } }
 ```
 
 | Tool | What it does |

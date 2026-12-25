@@ -1,10 +1,11 @@
 // The commands for programs over documents (src/doc-commands.ts), as a model runs them: listed by tools(), called
-// through the MCP session (packages/doc/mcp.ts), and fuzzed from their schemas. A valid call gives output that matches
+// through the MCP session (src/mcp.ts), and fuzzed from their schemas. A valid call gives output that matches
 // its schema, or a refusal in words. A call that is nearly valid is refused with the place of the error. An edit
 // applies all of its operations or none.
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { session } from '../packages/doc/mcp.ts';
+import { ABOUT_LINKS } from '../packages/doc/mcp.ts';
+import { session, toolkit } from '../src/mcp.ts';
 import { example, shapes, link, read } from '../src/api.ts';
 import { DOC_COMMANDS } from '../src/doc-commands.ts';
 import { applyAll, parse, write, type Doc, type Op } from '../src/doc/index.ts';
@@ -19,7 +20,7 @@ const SHEET = 'Item | Cost:money\n--- | ---\nRent | 1200\nPower | 300\n';
 
 /** A session, and its calls: what a tool returned, or the text of its refusal. */
 function open() {
-  const { answer } = session(DOC_COMMANDS, 'assistant', '0');
+  const { answer } = session(toolkit(DOC_COMMANDS, 'assistant', { links: [] }), { name: 't', title: 'T', version: '0', instructions: ABOUT_LINKS });
   return async (name: string, args: unknown): Promise<{ gave?: any; refused?: string }> => {
     const { result } = JSON.parse((await answer(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })))!);
     expect(result.content).toHaveLength(1);

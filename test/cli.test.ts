@@ -16,7 +16,7 @@ test('a file becomes a link, and the link the same file', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tlo-'));
   writeFileSync(join(dir, 'chores.tlo'), '---\ntitle: Chores\napp: outline\n---\n- [ ] Sweep\n- [x] Shop\n');
   const url = run(['link', join(dir, 'chores.tlo')]).trim();
-  expect(url).toMatch(/^https:\/\/tinylittleoffice\.com\/outline\/#\/b2\/outline\/[wv]/);
+  expect(url).toMatch(/^outline\/#\/b2\/outline\/[wv]/);
   expect(run(['read', url])).toBe('---\ntitle: Chores\n---\n- [ ] Sweep\n- [x] Shop\n');
   const out = join(dir, 'back.tlo');
   expect(run(['file', url, '--out', out]).trim()).toBe(out);
@@ -133,9 +133,9 @@ test('link --seal prints the link and its new password, and --password is refuse
   const { parseHash } = await import('../src/kit/core/route.ts');
   const [url, password, ...more] = run(['link', 'write', '--seal', '--title', 'Pay'], 'Salaries are up.\n').trimEnd().split('\n');
   expect(more).toEqual([]);
-  expect(url).toMatch(/^https:\/\/tinylittleoffice\.com\/write\/#\/b2\/write\/e/);
+  expect(url).toMatch(/^write\/#\/b2\/write\/e/);
   expect(password).toMatch(/^[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}-[^-]{5}$/);
-  const opened = await unseal(password, parseHash(new URL(url).hash).payload);
+  const opened = await unseal(password, parseHash(new URL(url, 'https://x').hash).payload);
   expect(unpackDoc(opened!.flag, opened!.bytes)).toBe('---\ntitle: Pay\n---\nSalaries are up.\n');
   const r = spawnSync(process.execPath, [CLI, 'link', 'write', '--seal', '--password', 'tulip'], { input: 'x\n', encoding: 'utf8' });
   expect(r.status).toBe(2);

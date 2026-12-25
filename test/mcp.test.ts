@@ -1,11 +1,12 @@
-// `tinyoffice mcp` (packages/doc/mcp.ts): the protocol's messages, valid and not, the names of tools, and the server as
+// `tinyoffice mcp` (src/mcp.ts, packages/doc/mcp.ts): the protocol's messages, valid and not, the names of tools, and the server as
 // a client runs it over stdin and stdout, where only the protocol may be written. test/doc-commands.test.ts tests what
 // the tools do.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { session } from '../packages/doc/mcp.ts';
+import { ABOUT_LINKS } from '../packages/doc/mcp.ts';
+import { session, toolkit } from '../src/mcp.ts';
 import { DOC_COMMANDS } from '../src/doc-commands.ts';
 import { command, type Command } from '../src/kit/core/commands.ts';
 import { RUNS } from './doc/tlo-grammar.ts';
@@ -14,7 +15,7 @@ const at = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const own = (id: string, rest: Partial<Command> = {}): Command =>
   command({ id, scope: 'own', label: () => `Do ${id}`, where: [], who: ['assistant'], does: ({ input }) => ({ said: input }), ...rest });
 const open = (cmds: readonly Command[] = [own('own.echo')]) => {
-  const { answer } = session(cmds, 'assistant', '1.2.3');
+  const { answer } = session(toolkit(cmds, 'assistant', { links: [] }), { name: 'tinylittleoffice', title: 'Tiny Little Office', version: '1.2.3', instructions: ABOUT_LINKS });
   return async (message: unknown) => {
     const said = await answer(typeof message === 'string' ? message : JSON.stringify(message));
     return said === undefined ? undefined : JSON.parse(said);
@@ -127,7 +128,8 @@ describe('the server, as a client runs it', () => {
   test('messages are lines, however split, and stdout has nothing else', () => {
     const script = `
       import { serve } from ${JSON.stringify(at('packages/doc/mcp.ts'))};
-      await serve([{ id: 'own.log', scope: 'own', label: () => 'Log', where: [], who: ['assistant'], does: ({ input }) => (console.log('stray'), process.stdout.write('stray'), input) }], 'assistant', '1');`;
+      import { session, toolkit } from ${JSON.stringify(at('src/mcp.ts'))};
+      await serve(session(toolkit([{ id: 'own.log', scope: 'own', label: () => 'Log', where: [], who: ['assistant'], does: ({ input }) => (console.log('stray'), process.stdout.write('stray'), input) }], 'assistant'), { name: 't', title: 'T', version: '1', instructions: '' }));`;
     const call = (id: number, said: string) => JSON.stringify(ask('tools/call', { name: 'own_log', arguments: { said } }, id));
     const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
       input: `${call(1, 'a\u2028b')}\r\n\n${call(2, 'é'.repeat(70_000))}\n${call(3, 'last')}`,

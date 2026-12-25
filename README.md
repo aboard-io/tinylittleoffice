@@ -68,9 +68,12 @@ npm run build    # the site as it ships
 npm run storybook  # every element and editor alone, at http://localhost:6006 (docs/library.md)
 ```
 
+Version 2 is for building on and for running yourself. The [library guide](docs/library.md) puts the editors in your own app,
+with documents in your own database and tools for a model to read and edit them. tinylittleoffice.com stays on version 1.
+
 How it is made, what it protects against and how to run your own copy are in [docs/](docs/README.md): the
 [threat model](docs/threat-model.md), the [cryptography](docs/crypto/password.md), [self-hosting](docs/self-host.md).
-When tinylittleoffice.com is down, the same tag runs on GitHub Pages at https://aboard-io.github.io/tinylittleoffice/
+When tinylittleoffice.com is down, the same version runs on GitHub Pages at https://aboard-io.github.io/tinylittleoffice/
 (the [mirror](docs/mirror.md)): put that before the `<app>/#…` of a link and it opens there.
 
 A security problem should be reported privately, through the repository's Security tab, never as an issue.

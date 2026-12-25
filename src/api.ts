@@ -18,8 +18,11 @@ import { origin } from './kit/core/network.ts';
 export type { Change, Doc };
 export { diff, URL_LIMIT };
 
-/** Where links point by default. Any copy of the site works: the document is in the link, not on the server. */
-export const SITE = `${origin('site')}/`;
+/**
+ * The copy of the site that links open on, when a caller names none: TINYOFFICE_SITE in the environment, or ''. There is no
+ * other default, because this version's links do not open on tinylittleoffice.com, which runs version 1.
+ */
+const siteSet = (): string => (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.TINYOFFICE_SITE ?? '';
 
 /** A document's text as a link's payload. */
 export const encode = (text: string): string => encodeDoc(text);
@@ -50,7 +53,7 @@ export interface LinkOptions {
   show?: boolean;
   /** The language the link opens in, as src/i18n names it ('ht', 'pt-br'); the reader's browser's when absent. */
   lang?: string;
-  /** The language the link opens in, as src/i18n names it ('ht', 'pt-br'). Without it, the reader's browser's. */
+  /** The address of the copy of the site it opens on, 'https://office.example.org/'. Without it, TINYOFFICE_SITE's. */
   site?: string;
   /** Refused, so that nobody uses a weak one. `seal: true` makes a password. */
   password?: never;
@@ -73,7 +76,8 @@ export const PASSWORD_REFUSED = 'The app makes the password; ask for one with se
 const APP = /^[a-z][a-z0-9-]*$/;
 
 /**
- * The link for a document in an app: "<site><app>/#/b2/<app>/<payload>". With `seal: true` the document is encrypted
+ * The link for a document in an app: "<site><app>/#/b2/<app>/<payload>". With no site it starts at the app's name, for the
+ * caller to put an address before it; `read` takes it either way. With `seal: true` the document is encrypted
  * and the result is a promise of the link and its password (kit/share/crypt.ts).
  */
 export function link(app: string, text: string, opts: SealOptions): Promise<Sealed>;
@@ -86,7 +90,7 @@ export function link(app: string, text: string, opts: LinkOptions & { seal?: boo
   if (opts.by) head.by = opts.by.replace(/\s+/g, ' ').trim();
   const doc = Object.keys(head).length ? withHead(text, head) : text;
   if (opts.lang && !isLang(opts.lang)) throw new Error(`Not a language code: "${opts.lang}" (as src/i18n names them: ht, pt-br, zh-hant)`);
-  const site = (opts.site ?? SITE).replace(/\/?$/, '/');
+  const site = (opts.site ?? siteSet()).replace(/([^/])$/, '$1/');
   const at = (payload: string) => {
     const hash = routeHash(app, payload, opts.view ?? '', !!opts.display, null, opts.lang || null);
     return `${site}${app}/${hash}${opts.show ? (hash.includes('?') ? '&show' : '?show') : ''}`;
@@ -99,8 +103,11 @@ export function link(app: string, text: string, opts: LinkOptions & { seal?: boo
   })();
 }
 
-/** A link a person can read and write by hand, "<site><app>/#title=…&doc=…". It is longer than `link`'s. */
-export const plain = (app: string, text: string, opts: Pick<LinkOptions, 'title' | 'by' | 'view' | 'site'> = {}): string => plainLink(opts.site ?? SITE, app, text, opts);
+/**
+ * A link a person can read and write by hand, "<site><app>/#title=…&doc=…". It is longer than `link`'s. Every version of the
+ * site reads it, so with no site it opens on tinylittleoffice.com.
+ */
+export const plain = (app: string, text: string, opts: Pick<LinkOptions, 'title' | 'by' | 'view' | 'site'> = {}): string => plainLink(opts.site || siteSet() || `${origin('site')}/`, app, text, opts);
 
 export interface Read {
   app: string;
@@ -237,7 +244,8 @@ export async function file(
     return format.build(text, {
       def,
       title: ctx.title ?? def.title(text),
-      link: ctx.link ?? link(app, text),
+      // With no site there is no address to print in the file.
+      link: ctx.link ?? (siteSet() && link(app, text)),
       ...(ctx.image ? { image: ctx.image } : {}),
       ...(ctx.raster ? { raster: ctx.raster } : {}),
     });
@@ -288,4 +296,29 @@ export async function example(app: string, shape?: string): Promise<Example[]> {
 /** Checks a draft in one call: the lint, the measures and the JSON. */
 export async function tryDraft(app: string, text: string): Promise<{ lint: import('./lint.ts').Finding[]; measure: import('./lint.ts').Measure; json: Doc }> {
   return { lint: await lint(app, text), measure: await measure(app, text), json: parseText(text) };
+}
+
+export type { DocStore, Stored } from './doc-commands.ts';
+export type { Tool, ToolResult } from './mcp.ts';
+
+/** An assistant's tools over a host's own documents, from `documentTools`. */
+export interface DocumentTools {
+  /** The tools, for a model provider: a name, a description and the JSON Schema of the input. */
+  tools: import('./mcp.ts').Tool[];
+  /** Runs a call the model asked for. A call that does not fit is refused in the result, for the model to put right. */
+  call(name: string, input: unknown): Promise<import('./mcp.ts').ToolResult>;
+  /** Answers one message of the Model Context Protocol, as JSON text. Undefined when there is nothing to answer. */
+  mcp(message: string): Promise<string | undefined>;
+}
+
+/**
+ * Tools that let an assistant list, read, make, edit, check and export the documents in a host's store
+ * (docs/library.md, "An assistant for your documents"). The store answers for one person, so make one for each request.
+ * `about` names your system to a client of the Model Context Protocol.
+ */
+export async function documentTools(store: import('./doc-commands.ts').DocStore, about: { name?: string; title?: string; version?: string } = {}): Promise<DocumentTools> {
+  const [{ storeCommands }, { ABOUT_STORE, session, toolkit }] = await Promise.all([import('./doc-commands.ts'), import('./mcp.ts')]);
+  const kit = toolkit(storeCommands(store), 'assistant');
+  const { answer } = session(kit, { name: 'documents', title: 'Documents', version: '1', ...about, instructions: ABOUT_STORE });
+  return { tools: kit.tools, call: kit.call, mcp: answer };
 }
