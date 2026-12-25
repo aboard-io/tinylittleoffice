@@ -177,6 +177,7 @@ export class ToTripEditor extends DocElement<TripView> {
     if (this.view.loose) this.edit(tabulate(this.doc));
   }
   protected updated(changed: PropertyValues) {
+    super.updated(changed);
     void this.syncMap();
     if (changed.has('presenting')) this.hidePins();
     // Pan the map to a chosen stop that is out of view.

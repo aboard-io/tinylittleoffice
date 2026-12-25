@@ -1146,6 +1146,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
       <to-menu class="deck-submenu" .label=${t('common-this-document')} .items=${this.subMenu ? this.subItems() : []}></to-menu>`;
   }
   protected updated(changed: PropertyValues<this>) {
+    super.updated(changed);
     this.drawPresenter();
     if (this.focusNext) void this.updateComplete.then(() => this.placeFocus());
     // Starts the animations of the slide that arrives and pauses the one that leaves. With reduced motion they rest

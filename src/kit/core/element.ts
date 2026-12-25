@@ -197,8 +197,22 @@ export abstract class DocElement<V> extends LitElement {
   }
   private barSel = '';
 
+  /** Whether the focus was in here before this draw. */
+  private hadFocus = false;
+  protected updated(changed: PropertyValues) {
+    super.updated(changed);
+    const lost = () => this.isConnected && (!document.activeElement || document.activeElement === document.body);
+    // An app may move the focus itself once it has drawn, so this looks again a frame later.
+    if (this.hadFocus && lost()) requestAnimationFrame(() => lost() && this.focusLost());
+  }
+  /** Called when a draw removed what had the focus. The default puts it on the document's column. */
+  protected focusLost(): void {
+    this.closest<HTMLElement>('main.to-main')?.focus({ preventScroll: true });
+  }
+
   protected willUpdate(changed: PropertyValues) {
     super.willUpdate(changed);
+    this.hadFocus = this.contains(document.activeElement);
     // The inner <to-text>s read `readOnly` when they draw.
     if (changed.has('readOnly') && this.hasUpdated) for (const words of this.querySelectorAll<LitElement>('to-text')) words.requestUpdate();
     if (this.seen === null || (changed.has('value') && this.value !== this.seen)) {

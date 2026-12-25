@@ -234,8 +234,6 @@ export class ToDrawEditor extends DocElement<DrawView> {
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener('keydown', this.onKey);
-    this.addEventListener('focusin', this.onFocusIn);
-    this.addEventListener('focusout', this.onFocusOut);
     // On the document, because with nothing selected a browser may send the event to the body.
     for (const type of ['copy', 'cut', 'paste']) document.addEventListener(type, this.onClipboard as EventListener);
     // Two fingers zoom and pan the canvas.
@@ -264,8 +262,6 @@ export class ToDrawEditor extends DocElement<DrawView> {
   disconnectedCallback() {
     super.disconnectedCallback();
     this.removeEventListener('keydown', this.onKey);
-    this.removeEventListener('focusin', this.onFocusIn);
-    this.removeEventListener('focusout', this.onFocusOut);
     for (const type of ['copy', 'cut', 'paste']) document.removeEventListener(type, this.onClipboard as EventListener);
     this.unpinch?.();
     this.unpinch = null;
@@ -277,20 +273,13 @@ export class ToDrawEditor extends DocElement<DrawView> {
     // The document was replaced or is in pixel mode, so the open words no longer have a shape.
     if (this.editing >= 0 && (this.view.grid || !this.view.shapes[this.editing])) this.closeWords(false, false);
   }
-  /** The mode last drawn: 0 for shapes, else the grid's side. */
-  private drawnGrid?: number;
-  /** Whether the focus was here, or was lost to the body when a focused button was removed. */
-  private hadFocus = false;
-  private onFocusIn = () => (this.hadFocus = true);
-  private onFocusOut = (e: FocusEvent) => (this.hadFocus = !e.relatedTarget || this.contains(e.relatedTarget as Node));
+  /** Shapes and pixels have different bars, so a focused button can disappear. */
+  protected focusLost() {
+    this.focusCanvas();
+  }
   protected updated(changed: Map<string, unknown>) {
     super.updated(changed);
-    // The two modes have different bars, so a focused button can disappear. Move the focus to the new canvas, because
-    // on a phone the bar closes when the focus is on the body.
     const grid = this.view.grid;
-    const at = document.activeElement;
-    if (this.hadFocus && this.drawnGrid !== grid && (!at || at === document.body || !at.isConnected)) this.focusCanvas();
-    this.drawnGrid = grid;
     // On a phone the bar is hidden until a tap in the document, but an empty drawing needs its tools at once.
     this.dataset.bar = this.shapes.length || grid ? '' : 'always';
     if (this.editing >= 0) this.placeWords();

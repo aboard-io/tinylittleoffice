@@ -258,6 +258,10 @@ export class ToAnimEditor extends DocElement<AnimView> {
     if (this.mode === 'draw') this.drawEl?.querySelector<HTMLElement>('.draw-wrap')?.focus({ preventScroll: true });
     else this.focusStage();
   }
+  /** The other mode has another stage. */
+  protected focusLost() {
+    void this.focusFirst();
+  }
   private focusStage() {
     this.stageEl?.focus({ preventScroll: true });
   }

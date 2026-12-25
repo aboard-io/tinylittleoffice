@@ -353,6 +353,25 @@ test('a locked document opened as another kind is locked too', async () => {
   expect(document.title).toContain('Locked document');
 });
 
+test('when a redraw removes what had the focus, the focus stays in the document', async () => {
+  const shell = await mount(`#/b2/deck/${encodeDoc('---\nformat: brochure\n---\n# One\n\nWords\n')}`);
+  await until(() => !!shell.querySelector('.deck-stage button'));
+  shell.querySelector<HTMLElement>('.deck-stage button')!.focus();
+  (shell.editor as unknown as { sheets: boolean }).sheets = true;
+  await until(() => !!shell.querySelector('.deck-sheets'));
+  await until(() => document.activeElement === shell.querySelector('main.to-main'));
+
+  const anim = await mount('#/b2/anim');
+  await until(() => !!anim.querySelector('.draw-wrap'));
+  const editor = anim.editor as unknown as { setMode(m: string): void };
+  editor.setMode('move');
+  await until(() => !anim.querySelector('.draw-wrap') && !!anim.querySelector('.anim-wrap'));
+  anim.querySelector<HTMLElement>('.anim-wrap [tabindex="0"], .anim-wrap[tabindex="0"]')!.focus();
+  expect(anim.editor!.contains(document.activeElement)).toBe(true);
+  editor.setMode('draw');
+  await until(() => document.activeElement === anim.querySelector('.draw-wrap'));
+});
+
 test('See more on a slide of a locked deck opens the document sealed', async () => {
   const text = `# Long\n\n\`\`\`write\n${'A secret line of the letter.\n\n'.repeat(60)}\`\`\`\n`;
   const shell = await mount(`#/b2/deck/${await pack(text, await lockWith('pw'))}`);
