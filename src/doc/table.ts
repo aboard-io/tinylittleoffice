@@ -350,30 +350,62 @@ const ownRow = (raw: string, from: number, to: number): string =>
         return ends.some(own) && ends.every((k) => k.fixR || own(k)) ? refText(by(a), b && by(b)) : null;
       });
 
+/** The columns a formula in row `r` reads in its own row, and those it reads in other rows. A row held by a "$" is neither. */
+function readsOf(raw: string, r: number): { own: string; other: Set<number> } {
+  const own = new Set<number>();
+  const other = new Set<number>();
+  mapRefs(raw, (a, b = a) => {
+    const at = [a, b].some((k) => !k.fixR && k.r !== r) ? other : [a, b].some((k) => !k.fixR) ? own : null;
+    for (let c = Math.min(a.c, b.c); at && c <= Math.max(a.c, b.c); c++) at.add(c);
+    return null;
+  });
+  return { own: [...own].sort().join(), other };
+}
+
+/**
+ * The columns whose cells a sort leaves in place, and the first row it moves. Such a column is one formula copied down
+ * that reads other rows, as a balance does (=F1+D2-E2); its first cell may differ. A balance runs from its first cell,
+ * so the rows above that stay, and that row too unless its formula reads the same cells of its row as the ones below.
+ */
+function inPlace(t: { cols: Column[]; rows: string[][] }, used: number): { cols: Set<number>; from: number } {
+  const cols = new Set<number>();
+  let from = 0;
+  t.cols.forEach((_, c) => {
+    const [top, step, ...rest] = Array.from({ length: used }, (_, r) => r).filter((r) => cellAt(t, r, c) !== '');
+    if (step === undefined || !cellAt(t, step, c).startsWith('=')) return;
+    const as = (r: number) => shiftFormula(cellAt(t, step, c), r - step, 0) === cellAt(t, r, c);
+    const { own, other } = readsOf(cellAt(t, step, c), step);
+    if (!other.size || !rest.every(as) || (!rest.length && !as(top))) return;
+    cols.add(c);
+    if (other.has(c)) from = Math.max(from, readsOf(cellAt(t, top, c), top).own === own ? top : top + 1);
+  });
+  return { cols, from };
+}
+
 /**
  * The rows in order of column `c`, numbers before words, blanks last, as
  * the cells to write from the top. (The names above the columns are not a
  * row.) A cell goes by its value, where `values` (evaluateTable) gives them, and a formula
  * that reads cells of its own row reads them there still; what it names in
- * other rows, a sum's range above all, stays as it is. The rows from
+ * other rows, a sum's range above all, stays as it is. A column that runs
+ * down the rows, such as a balance, stays in place (inPlace). The rows from
  * `used` on (a total: formula.ts footRow) are left where they are.
  */
 export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, descending = false, values?: (string | number | null)[][], used = usedSize(t).rows): Cells {
   const key = (row: string[], i: number) => (values ? values[i]?.[c] : row[c]) ?? '';
-  const sorted =
-    used < 2
-      ? t.rows.slice(0, used)
-      : t.rows
-          .slice(0, used)
-          .map((row, i) => ({ row, i }))
-          .sort((a, b) => {
-            const x = key(a.row, a.i),
-              y = key(b.row, b.i);
-            if (x === '' || y === '') return x === '' ? (y === '' ? a.i - b.i : 1) : -1;
-            const d = compareCells(x, y);
-            return (descending && x !== '' && y !== '' ? -d : d) || a.i - b.i;
-          })
-          .map(({ row, i }, to) => row.map((v) => ownRow(v, i, to)));
+  const { cols, from } = inPlace(t, used);
+  const sorted = t.rows
+    .slice(0, used)
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => {
+      if (a.i < from || b.i < from) return a.i - b.i;
+      const x = key(a.row, a.i),
+        y = key(b.row, b.i);
+      if (x === '' || y === '') return x === '' ? (y === '' ? a.i - b.i : 1) : -1;
+      const d = compareCells(x, y);
+      return (descending && x !== '' && y !== '' ? -d : d) || a.i - b.i;
+    })
+    .map(({ row, i }, to) => row.map((v, k) => (cols.has(k) ? t.rows[to][k] : ownRow(v, i, to))));
   return { r: 0, c: 0, values: sorted };
 }
 

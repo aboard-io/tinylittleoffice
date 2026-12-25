@@ -83,6 +83,8 @@ test('an amount is read only where it is surely one: brackets are a minus, and w
   ]);
   const words = ['12k', '$1.5M', '5M€', 'K$ 5', 'Q1', '5 kg', 'Jan 5', '5 MIO', '~50', '<100', '#12', '3 for 2', '$5/hr', '(-5)', '-(5)', '-$-5', '$0,125', '1,2345', '1.2.3'];
   expect(words.map(money)).toStrictEqual(words);
+  // A code in lower case that is a word is that word.
+  expect(['all 5', '5 top', 'try 5', 'All 5', 'ALL 5', '5 eur'].map(money)).toStrictEqual(['all 5', '5 top', 'try 5', 'All 5', 5, 5]);
   // A dot may part thousands or decimals. Two parts, or a comma after it, say which; with one, a price for petrol in dollars still reads.
   expect(['1.200,50 €', '€1.200,50', '1.200.000 €', '12,50 €', '1.20 €', '$3.499', '3.499'].map(money)).toStrictEqual([1200.5, 1200.5, 1200000, 12.5, 1.2, 3.499, 3.499]);
   expect(['1.200 €', 'EUR 1.200', '1.200 kr'].map(money)).toStrictEqual(['1.200 €', 'EUR 1.200', '1.200 kr']);

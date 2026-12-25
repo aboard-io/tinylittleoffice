@@ -23,7 +23,6 @@ import {
   derivativeDependencies,
   divideDependencies,
   eDependencies,
-  evaluateDependencies,
   expDependencies,
   factorialDependencies,
   floorDependencies,
@@ -39,6 +38,7 @@ import {
   multiplyDependencies,
   nthRootDependencies,
   numberDependencies,
+  parseDependencies,
   phiDependencies,
   piDependencies,
   powDependencies,
@@ -53,7 +53,9 @@ import {
   tauDependencies,
   toDependencies,
   unitDependencies,
+  type MathNode,
   type MathType,
+  type SymbolNode,
 } from 'mathjs';
 import type { Engine, Result } from './model.ts';
 
@@ -73,7 +75,6 @@ const math = create(
     derivativeDependencies,
     divideDependencies,
     eDependencies,
-    evaluateDependencies,
     expDependencies,
     factorialDependencies,
     floorDependencies,
@@ -89,6 +90,7 @@ const math = create(
     multiplyDependencies,
     nthRootDependencies,
     numberDependencies,
+    parseDependencies,
     phiDependencies,
     piDependencies,
     powDependencies,
@@ -110,15 +112,38 @@ const math = create(
 // Units that mathjs does not know by these names, and the logs as the keys name them: ln is natural, and log has base
 // ten.
 math.createUnit({ mph: '1 mi/h', kph: '1 km/h', tbsp: '1 tablespoon', tsp: '1 teaspoon' });
-const { log: natural, log10, factorial, pow } = math;
+const { log: natural, log10, factorial, pow, sinh, cosh, tanh } = math;
 /** Past 10,000! (some 35,000 digits) a line would hold the page for seconds. */
 const LARGEST = 40_000;
 const within = (v: unknown): unknown => {
   if (math.isBigNumber(v) && !v.isNaN() && !(Math.abs(v.e) <= LARGEST)) throw new Error('Too large');
   return v;
 };
+/** A function that takes too long on a large number, held to smaller ones. */
+const small =
+  (f: (x: number) => unknown) =>
+  (x: MathType): unknown => {
+    if (Math.abs(Number(x)) > LARGEST) throw new Error('Too large');
+    return f(x as number);
+  };
+/** Past so many parts, an expression takes seconds to simplify. */
+const PARTS = 200;
+/** An expression, given as words or as another's answer, when it is short enough to work on. */
+const short = (e: string | MathNode): MathNode => {
+  const node = typeof e === 'string' ? math.parse(e) : e;
+  let parts = 0;
+  node.traverse(() => void parts++);
+  if (parts > PARTS) throw new Error('Too large');
+  return node;
+};
+const { simplify, derivative } = math;
 math.import(
   {
+    simplify: (e: string | MathNode) => simplify(short(e)),
+    derivative: (e: string | MathNode, x: string | SymbolNode) => simplify(short(derivative(short(e), x, { simplify: false }))),
+    sinh: small(sinh),
+    cosh: small(cosh),
+    tanh: small(tanh),
     ln: natural,
     log: (x: MathType, base?: MathType) => (base === undefined ? log10(x as number) : natural(x as number, base as number)),
     factorial: (n: MathType) => {
@@ -131,6 +156,26 @@ math.import(
 );
 // Names in any alphabet, as the hand parser reads them.
 (math.parse as unknown as { isAlpha: (c: string) => boolean }).isAlpha = (c) => /[\p{L}\p{M}_$]/u.test(c);
+
+/** The functions a line may use. mathjs brings others (matrices, words, its own settings), which could fill the memory or change the engine. */
+const USED = new Set(
+  'abs acos add asin atan atan2 cbrt ceil cos cosh derivative divide exp factorial floor gcd lcm ln log log10 log2 max min mod multiply nthRoot number pow round simplify sin sinh sqrt subtract tan tanh to unit'.split(
+    ' ',
+  ),
+);
+/** The kinds of part an expression may have. The others make lists, ranges, functions or several lines. */
+const KINDS = new Set(['AssignmentNode', 'ConditionalNode', 'ConstantNode', 'FunctionNode', 'OperatorNode', 'ParenthesisNode', 'RelationalNode', 'SymbolNode']);
+/** Throws for an expression with a part that a calculator has no use for, also inside the words given to `simplify`. */
+function plain(node: MathNode, scope: Record<string, unknown>): MathNode {
+  node.traverse((n) => {
+    if (!KINDS.has(n.type)) throw new Error(n.type);
+    const { name, value } = n as unknown as { name: string; value: unknown };
+    if (n.type === 'SymbolNode' && !Object.hasOwn(scope, name) && !USED.has(name) && typeof (math as unknown as Record<string, unknown>)[name] === 'function')
+      throw new Error(`Undefined symbol ${name}`);
+    if (typeof value === 'string') plain(math.parse(value), scope);
+  });
+  return node;
+}
 
 /** A result as text: a number as the calculator shows it, a quantity with its unit, or an expression. */
 const textOf = (v: unknown): string => {
@@ -176,7 +221,7 @@ function reason(message: string): Pick<Result, 'why' | 'word'> {
 export const engine: Engine = (src, scope) => {
   const none = { value: NaN, text: '', number: NaN };
   try {
-    const value: unknown = math.evaluate(inUnits(src), { π: math.pi, ...scope });
+    const value: unknown = plain(math.parse(inUnits(src)), scope).evaluate({ π: math.pi, ...scope });
     const text = textOf(value);
     if (/^−?Infinity|^NaN/.test(text)) return { ...none, ...(src.includes('/') && { why: 'zero' }) };
     return { value, text, number: numberOf(value) };

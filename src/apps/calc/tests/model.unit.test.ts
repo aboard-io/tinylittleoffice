@@ -136,6 +136,50 @@ test('reads units as people write them, and gives a reason when there is no answ
   expect(text('171! / 2')).toBe('6.205090351e+308');
 });
 
+test('round goes by the number as written in tens, a half away from zero, as in the sheet', () => {
+  expect(['round(1.005, 2)', 'round(2.675, 2)', 'round(-2.5)', 'round(1250, -2)', 'round(3.7)'].map((s) => evaluate(s))).toEqual([1.01, 2.68, -3, 1300, 4]);
+});
+
+test('percentages with a sign alone add up', () => {
+  expect(['-5% + 3%', '-5% - 3%', '+5% + 3%', '80 + -20%'].map((s) => evaluate(s))).toEqual([-0.05 + 0.03, -0.08, 0.08, 64]);
+});
+
+test('no line can fill the memory, hold the page or change the engine', () => {
+  setEngine(engine);
+  const why = (s: string) => {
+    const r = result(s);
+    expect([r.text, r.number], s).toEqual(['', NaN]);
+    return r.word ? `${r.why} ${r.word}` : r.why;
+  };
+  // Functions over matrices, words and settings are not a calculator's.
+  expect(['zeros(100000,100000)', 'ones(9)', 'identity(1e5)', 'zeros', 'concat("a", "b")', 'config({"number": "number"})', 'format(2, 1e9)'].map(why)).toEqual([
+    'unknown zeros',
+    'unknown ones',
+    'unknown identity',
+    'unknown zeros',
+    'unknown concat',
+    'unknown config',
+    'unknown format',
+  ]);
+  expect(['simplify("zeros(100000,100000)")', 'derivative("zeros(9)*x", "x")'].map(why)).toEqual(['unknown zeros', 'unknown zeros']);
+  // Nor are lists, ranges, functions of one's own or several lines in one.
+  for (const s of ['[1, 2]', '1:1e9', '{a: 1}', '1 == 1; f(n) = n < 1 ? 1 : f(n - 1) + f(n - 1); f(60)', '"a"[1]']) expect(why(s), s).toBeUndefined();
+  const nested = (n: number): string => (n ? `derivative(${nested(n - 1)}, "x")` : '"x^x^x"');
+  expect(['sinh(1e9)', 'cosh(1e9) m', '171! + tanh(1e9)', nested(6), `simplify("${Array(300).fill('x').join('+')}")`, `derivative("${Array(90).fill('x').join('^')}", "x")`].map(why)).toEqual(
+    Array(6).fill('large'),
+  );
+  // What is left still works, a name may be a function's that is not here, and later lines are sound.
+  expect(tape(['size = 3 cm', 'size * 2', 'config({"number": "number"})', '171! / 2', '5 cm > 3 cm ? 1 : 2', 'max(1 m, 20 cm)', 'sinh(800)']).texts).toEqual([
+    '3 cm',
+    '6 cm',
+    '',
+    '6.205090351e+308',
+    '1',
+    '1 m',
+    '1.363187286e+347',
+  ]);
+});
+
 test('names and ans carry to later lines, and a bad line gives nothing', () => {
   expect(tape(['a = 12', 'a * 3', 'ans + 1', 'unit price = 2.5', 'unit_price * a', 'nope']).results).toEqual([12, 36, 37, 2.5, 30, NaN]);
   // The names of functions and constants cannot be reassigned.

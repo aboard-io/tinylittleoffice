@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { createHash } from 'node:crypto';
 import { strFromU8, unzipSync } from 'fflate';
 import { pageSvg } from '../../../kit/draw/draw.ts';
-import { applyAll, invertAll, parse, tableAt, write, type Doc } from '../../../doc/index.ts';
+import { applyAll, evaluateTable, footRow, invertAll, isError, parse, tableAt, write, type Doc } from '../../../doc/index.ts';
 import { chartData, suggestChart } from '../../../kit/draw/chart.ts';
 import { csv } from '../../../kit/file/csv.ts';
 import { toExcelFormula } from '../../../kit/file/xlsx.ts';
@@ -605,4 +605,20 @@ test('the words of a CSV are read back by taking off the apostrophe', () => {
       expect(cell.replace(guarded, '')).toBe(words);
     }),
   );
+});
+
+test('a template sorted by any column has no new error, and its totals come to the same', () => {
+  // The cup's semifinals name the winners of certain rows, so its rows have one order.
+  for (const { id, doc: text } of templates().filter((x) => x.id !== 'bracket')) {
+    const doc = parse(text);
+    const t = tableAt(doc, 0)!;
+    const was = evaluateTable(t).values;
+    const totals = (v: typeof was) => v.slice(footRow(t)).map((r) => r.map((x) => (typeof x === 'number' ? +x.toFixed(6) : x)));
+    for (let c = 0; c < t.cols.length; c++)
+      for (const down of [false, true]) {
+        const now = evaluateTable(tableAt(applyAll(doc, sortBy(doc, c, down)), 0)!).values;
+        expect(now.flat().filter(isError), `${id} by ${t.cols[c].name}`).toStrictEqual(was.flat().filter(isError));
+        expect(totals(now), `${id} by ${t.cols[c].name}`).toStrictEqual(totals(was));
+      }
+  }
 });

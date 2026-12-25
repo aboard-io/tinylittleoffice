@@ -136,7 +136,7 @@ byte for byte.
   bulleted item resets the count.
 - **Rules**: three or more `-`, `*` or `_`, spaces allowed, written `---`. A rule ends the list's nesting.
 - **Tables**: a header row, a separator of `---` or `:---:` cells, optional outer pipes, `\|` and `\\` escapes. `<br>` is a
-  newline in a cell. Rows are padded to the header's width. Outer pipes are written when there is one column, when the
+  newline in a cell, and `\<br>` is those words. Rows are padded to the header's width. Outer pipes are written when there is one column, when the
   first heading would read as another block (`# of units`), when the last heading is empty, or for a row whose first cell
   is empty.
 - **Fences**: three or more `` ` `` or `~`, closed by at least as many. Written with one more backtick than the longest run
@@ -147,7 +147,7 @@ byte for byte.
 - **Quotes**: consecutive `> ` lines are one block, written a line each.
 - **Paragraphs**: consecutive lines are one block, and a blank line separates blocks. A line that would read as another
   block gets a leading `\` (`guard`). A lone `|` is written as it is (the deck's column break). An empty paragraph is
-  `<br>`.
+  `<br>`, and one of only those words is `\<br>`.
 - **Marks**: `**` and `__` (b), `*` and `_` (i; `_` not inside a word), `++` and `<u>` (u), `~~` (s), `==` (h). No space
   just inside a mark.
 - **Code**: a single-backtick span is one run with `c`. Its words are verbatim: no mark is read in it, and only its closing
@@ -416,7 +416,7 @@ a sum passes over it.
 
 - Commas are read between thousands: `1,200`. `0,125` is words.
 - A money cell takes a currency's symbol or code before the amount, after it or both. Brackets are a minus: `(500)` is
-  -500. `12k`, `$1.5M` and `Q1` are words.
+  -500. `12k`, `$1.5M` and `Q1` are words. A code may be in lower case unless it is a word: `5 eur` is 5, `all 5` is words.
 - `1.200,50 €`, `1.200.000 €` and `12,50 €` are read as written in Europe. `1.200 €` could be 1200 or 1.2, so it is words.
 - A date is `2027-03-01`, `3/1/2027` or `today`. The day comes first where the first number is over 12: `25/12/2026`. A day
   that does not exist, such as `2027-02-31`, is words.
@@ -445,7 +445,11 @@ there after rows or columns are inserted or deleted.
   them, so `SUM` does too.
 - `SUMIF` and `COUNTIF` read the value they look for as a cell of the tested column: `">=2027-03-01"`, `"50%"`, `"1,000"`,
   `"x"` in a checkbox column. A plain number is itself, so `">0.5"` in a percent column is over 50%.
-- `ROUND` rounds a half away from zero, by the number as written in tens: `ROUND(1.005, 2)` is 1.01.
+- `ROUND` rounds a half away from zero, by the number as written in tens: `ROUND(1.005, 2)` is 1.01. `ROUNDUP` and
+  `ROUNDDOWN` read it to 15 digits too.
+- In `SUM`, `AVG`, `COUNT` and the like, a cell named alone counts as a range of one cell: `AVG(A1, A2)` passes over an
+  empty `A2`. In `AND` and `OR` an empty cell named alone is false, so that a box without a tick is.
+- A function given more arguments than it takes is `#VALUE`.
 - `XLOOKUP(what, look in, give back, if none, near)` and `VLOOKUP(what, range, column, near)` find an exact match by
   default. In Excel, VLOOKUP's default is the nearest; the .xlsx export writes the setting out so Excel agrees.
 - `near` is -1 for the nearest below or 1 for the nearest above in XLOOKUP, and `TRUE` for the nearest below in VLOOKUP.
@@ -458,8 +462,13 @@ place, charts leave them out, and a row inserted just above them is included in 
 
 **Sorting.** `sortRows` orders rows by the values in a column: numbers, then words, then blanks. It leaves in place the
 total rows and also (`footRow(t, true)`) the last rows with a formula that reads other rows of its own column, such as
-`=B1+B2`, because moved, it could read itself. A formula copied down from the row above, such as a running total, sorts.
-Charts still draw those rows.
+`=B1+B2`, because moved, it could read itself. Charts still draw those rows.
+
+A formula moves with its row, and what it reads in that row moves with it. A column that is one formula copied down over
+other rows, such as a balance (`=F1+D2-E2`), stays in place while the other columns sort, so it runs in the new order. Its
+first cell may differ, as an opening amount does. For a column that reads itself, that first row is sorted too only if
+its formula reads the same cells of its row as the ones below (`=D1-E1`, or both none, as in line numbers). Otherwise it
+stays at the top.
 
 ---
 
