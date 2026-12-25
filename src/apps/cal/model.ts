@@ -145,7 +145,8 @@ export function clockLength(s: Span, zone: string): number {
 }
 /** The minutes from `start` to `long` minutes later by the clock. An end in the hour a clock skips is `long` minutes on. */
 export function lengthFrom(start: number, long: number, zone: string): number {
-  const dur = long + offsetAt(start, zone) - offsetAt(start + long, zone);
+  const p = utcToParts(start * 60000, zone);
+  const dur = clockMinutes(ymdToDay(p.y, p.m, p.d), p.h, p.min + long, zone) - start;
   return dur > 0 ? dur : long;
 }
 export const spanStartMs = (s: Span): number => (s.kind === 'd' ? s.start * DAY_MS : s.start * 60000);
