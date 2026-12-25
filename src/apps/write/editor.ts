@@ -64,7 +64,7 @@ import {
 } from './model.ts';
 import COMMANDS, { CARD, alignIcon } from './commands.ts';
 import { lookOf, type LookId } from './look.ts';
-import { fenceLink } from './view.ts';
+import { opener } from '../../kit/core/open-doc.ts';
 import { LOCKED_LANG } from '../../kit/share/locked.ts';
 import '../../kit/ui/locked-doc.ts';
 import type { TableCmd, ToWriteTable } from './table.ts';
@@ -450,8 +450,8 @@ export class ToWriteEditor extends DocElement<Doc> {
   private openOf(at: number): ContextEntry[] {
     const b = this.doc.blocks[at];
     if (b?.k !== 'fence' || !b.lang) return [];
-    const link = fenceLink(b.lang, b.body, `${location.origin}${location.pathname}`);
-    return [{ label: t('common-open-in-new-tab'), icon: UI.open, does: () => void window.open(link, '_blank', 'noopener') }];
+    const { lang, body } = b;
+    return [{ label: t('common-open-in-new-tab'), icon: UI.open, does: () => opener.open(lang, body) }];
   }
   moveCard(at: number, by: 1 | -1) {
     const ops = moveBlock(this.doc, at, by);

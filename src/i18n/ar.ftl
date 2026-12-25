@@ -80,6 +80,8 @@ shell-nothing-to-keep-yet = لا شيء للحفظ بعد
 shell-open-it = فتح
 # en: ef6e207cc7cea57220ad9a73fc6040b0085bf63e
 shell-save-in-browser-is-off = «الحفظ في المتصفح» متوقف، لذا لا يُحفظ شيء. شغّله من القائمة.
+# en: d623bd339b8ae0d991941d94a2231761afcac817
+shell-storage-is-full = مساحة التخزين في هذا المتصفح ممتلئة، لذا لم يُحفظ هذا المستند. انسخ رابطه، أو احذف مستندًا محفوظًا.
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = الانتقال إلى التطبيقات
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

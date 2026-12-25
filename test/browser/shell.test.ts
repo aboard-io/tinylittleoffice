@@ -5,8 +5,8 @@ import { test, expect, afterEach, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { link, mount, openShare, tick, until } from './helpers.ts';
 import { apps } from '../../src/kit/core/apps.ts';
-import { decodeDoc } from '../../src/kit/core/codec.ts';
-import { forgetAll, keep, library, localDay } from '../../src/kit/share/library.ts';
+import { decodeDoc, isSealed } from '../../src/kit/core/codec.ts';
+import { forgetAll, keep, Keeper, library, localDay } from '../../src/kit/share/library.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
 import { keeping, setKeeping, store } from '../../src/kit/core/store.ts';
 import { lockWith, pack } from '../../src/kit/share/privacy.ts';
@@ -165,7 +165,7 @@ test('under Saved a document typed in Write is kept, listed under Write, opened 
     const first = library()[0];
     // A new document is named at once, and kept by that name.
     expect(first).toMatchObject({ app: 'write', title: fresh(), hash: location.hash });
-    expect(history.state).toEqual({ kept: first.id });
+    expect(history.state).toMatchObject({ kept: first.id });
     // The home page lists it under Write, with its time.
     shell = await mount('');
     const write = shell.querySelector('.to-app')!;
@@ -282,6 +282,8 @@ test('the link is written fifteen seconds after the typing stops, once; at once 
   };
   const body = () => unstamped(decodeDoc(location.hash.split('/')[3] ?? '')).replace(/^---\n[^]*?\n---\n/, '');
   const written = vi.spyOn(history, 'replaceState');
+  /** The writes of the address; the first key also puts the document's id in history.state. */
+  const links = () => written.mock.calls.filter(([, , url]) => url);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
     // Two keys ten seconds apart: nothing in the address until fifteen seconds after the second, then once.
@@ -290,10 +292,10 @@ test('the link is written fifteen seconds after the typing stops, once; at once 
     await key('b');
     vi.advanceTimersByTime(14999);
     expect(location.hash).toBe('#/v1/write');
-    expect(written).not.toHaveBeenCalled();
+    expect(links()).toHaveLength(0);
     vi.advanceTimersByTime(1);
     expect(body()).toBe('ab\n');
-    expect(written).toHaveBeenCalledTimes(1);
+    expect(links()).toHaveLength(1);
     // A key, then the window's blur: at once.
     await key('c');
     expect(body()).toBe('ab\n');
@@ -312,7 +314,7 @@ test('the link is written fifteen seconds after the typing stops, once; at once 
     await key('e');
     expect(body()).toBe('abcd\n');
     expect(decodeDoc(currentHash().split('/')[3])).toMatch(/\nabcde\n$/);
-    expect(written).toHaveBeenCalledTimes(4);
+    expect(links()).toHaveLength(4);
   } finally {
     vi.useRealTimers();
     written.mockRestore();
@@ -682,4 +684,163 @@ test('the copies line and Share’s sentence follow the language: Haitian Creole
     set.mockRestore();
     remove.mockRestore();
   }
+});
+
+/** A document's body: its head names it and says when it was begun. */
+const bodyOf = (text: string) => unstamped(text).replace(/^---\n[^]*?\n---\n/, '');
+const words = (i = 0) => bodyOf(decodeDoc(library()[i].hash.split('/')[3]));
+/** The page left by the browser's Back, to the address before. */
+async function back(shell: ToShell) {
+  history.back();
+  await until(() => !shell.querySelector('to-write-editor'));
+}
+
+test('a reload shows the words kept last, though the address is older', () =>
+  saved(async () => {
+    const shell = await mount('#/v1/write');
+    await type(shell, 'One.');
+    const older = link();
+    await type(shell, ' Two.', 4);
+    link();
+    await until(() => library().length === 1 && words() === 'One. Two.\n');
+    // A browser reloads the address as it was before the page's last write.
+    history.replaceState(history.state, '', older);
+    document.body.innerHTML = '';
+    const again = document.body.appendChild(document.createElement('to-shell') as ToShell);
+    await until(() => again.querySelector('to-text .tx p')?.textContent === 'One. Two.');
+    await type(again, ' Three.', 9);
+    link();
+    await until(() => words() === 'One. Two. Three.\n');
+    expect(library()).toHaveLength(1);
+  }));
+
+test('Back in the middle of typing keeps the words, and Forward shows them, with Save in browser on or off', async () => {
+  const there = async () => {
+    const shell = await mount('');
+    location.hash = '#/v1/write';
+    await type(shell, 'Not yet in the link');
+    await back(shell);
+    if (keeping()) expect(words()).toBe('Not yet in the link\n');
+    history.forward();
+    await until(() => shell.querySelector('to-text .tx p')?.textContent === 'Not yet in the link');
+    expect(bodyOf(decodeDoc(location.hash.split('/')[3]))).toBe('Not yet in the link\n');
+  };
+  await there();
+  await saved(there);
+});
+
+test('going back and forward twice shows the last words, not those of the first time', async () => {
+  const shell = await mount('');
+  location.hash = '#/v1/write';
+  await type(shell, 'First');
+  await back(shell);
+  history.forward();
+  await until(() => shell.querySelector('to-text .tx p')?.textContent === 'First');
+  await type(shell, ' second', 5);
+  link();
+  await back(shell);
+  history.forward();
+  await until(() => !!shell.querySelector('to-text .tx p')?.textContent);
+  expect(shell.querySelector('to-text .tx p')!.textContent).toBe('First second');
+});
+
+test('with storage full, a reload shows the link’s newer words, and a new password leaves no unlocked copy', () =>
+  saved(async () => {
+    const shell = await mount('#/v1/write');
+    await type(shell, 'Saved.');
+    link();
+    await until(() => library().length === 1);
+    const real = Storage.prototype.setItem;
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+      if (localStorage.getItem('tinyoffice.library') !== null || v.length > 2000) throw new DOMException('full', 'QuotaExceededError');
+      real.call(this, k, v);
+    });
+    try {
+      await type(shell, ' Later.', 6);
+      const newer = link();
+      await until(() => shell.querySelector('to-toast')!.textContent!.includes('full'));
+      history.replaceState(history.state, '', newer);
+      document.body.innerHTML = '';
+      const again = document.body.appendChild(document.createElement('to-shell') as ToShell);
+      await until(() => !!again.querySelector('to-text .tx p'));
+      expect(again.querySelector('to-text .tx p')!.textContent).toBe('Saved. Later.');
+      const keeper = new Keeper();
+      keeper.adopt('');
+      keeper.soon({ app: 'write', title: '', hash: `#/v1/write/${await pack('Secret', await lockWith('pw'))}` });
+      keeper.flush();
+      expect(library().map((k) => isSealed(k.hash.split('/')[3]))).toEqual([true]);
+    } finally {
+      set.mockRestore();
+    }
+  }));
+
+test('an edit to a document opened by its saved link survives an immediate reload', () =>
+  saved(async () => {
+    const hash = `#/v1/write/${encodeDoc('Base.\n')}`;
+    keep({ id: 'k1', app: 'write', title: 'Base.', hash, at: Date.now() - 5000 });
+    const shell = await mount(hash);
+    await type(shell, ' More.', 5);
+    expect(history.state).toMatchObject({ kept: 'k1' });
+  }));
+
+test('one saved document changed in two tabs becomes two, and neither is lost', () =>
+  saved(async () => {
+    const shell = await mount('#/v1/write');
+    await type(shell, 'Base.');
+    link();
+    await until(() => library().length === 1);
+    // The other tab's change.
+    keep({ ...library()[0], hash: `#/v1/write/${encodeDoc('Theirs.\n')}`, at: Date.now() });
+    await type(shell, ' Ours.', 5);
+    link();
+    await until(() => library().length === 2);
+    expect(words()).toBe('Base. Ours.\n');
+    expect(decodeDoc(library()[1].hash.split('/')[3])).toBe('Theirs.\n');
+    expect(history.state).toMatchObject({ kept: library()[0].id });
+  }));
+
+test('with the browser’s storage full the link is still written, and closing asks', () =>
+  saved(async () => {
+    const shell = await mount('#/v1/write');
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      await type(shell, 'No room');
+      expect(bodyOf(decodeDoc(link().split('/')[3]))).toBe('No room\n');
+      await until(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+    } finally {
+      set.mockRestore();
+    }
+  }));
+
+test('a locked document opened as another kind is locked too', async () => {
+  const shell = await mount(`#/v1/write/${await pack('# Terms\n\n- Ana\n', await lockWith('pw'))}`);
+  await until(() => !!document.querySelector('to-dialog.to-unlock-dialog dialog[open]'));
+  const field = shell.querySelector<HTMLInputElement>('.to-unlock-field')!;
+  field.value = 'pw';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  shell.querySelector<HTMLButtonElement>('.to-unlock-go')!.click();
+  await until(() => !!shell.querySelector('to-write-editor to-text'));
+  const drawer = shell.querySelector<HTMLElement & { downloads: { group?: string; does(): void }[] }>('to-drawer')!;
+  drawer.downloads.find((x) => x.group)!.does();
+  await until(() => !location.hash.startsWith('#/v1/write'));
+  expect(location.hash).toMatch(/^#\/v1\/\w+\/E/);
+  await until(() => !!shell.editor);
+  expect(document.title).toContain('Locked document');
+});
+
+test('See more on a slide of a locked deck opens the document sealed', async () => {
+  const text = `# Long\n\n\`\`\`write\n${'A secret line of the letter.\n\n'.repeat(60)}\`\`\`\n`;
+  const shell = await mount(`#/v1/deck/${await pack(text, await lockWith('pw'))}`);
+  await until(() => !!document.querySelector('to-dialog.to-unlock-dialog dialog[open]'));
+  const field = shell.querySelector<HTMLInputElement>('.to-unlock-field')!;
+  field.value = 'pw';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  shell.querySelector<HTMLButtonElement>('.to-unlock-go')!.click();
+  await until(() => !!shell.querySelector('a.see-more'));
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+  shell.querySelector('a.see-more text, a.see-more')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  await until(() => opened.mock.calls.length > 0);
+  expect(opened.mock.calls[0][0]).toMatch(/#\/v1\/write\/E/);
 });
