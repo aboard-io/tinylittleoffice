@@ -76,6 +76,8 @@ export class ToDocDialog extends LitElement {
     this.measure();
     await this.updateComplete;
     const { tag } = await def.editor();
+    // The page went away while the editor loaded: a dialog out of the document cannot open.
+    if (!this.isConnected) return null;
     const ed = document.createElement(tag) as Editor;
     ed.value = text;
     ed.addEventListener('docchange', this.onChange);

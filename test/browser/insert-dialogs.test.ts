@@ -190,3 +190,10 @@ test("<to-doc-dialog>: typing goes to the document at once, in a table's first c
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   expect(await got).toBeNull();
 });
+
+test('a dialog whose page goes away while its editor loads is a Cancel, not an error', async () => {
+  const into = document.body.appendChild(document.createElement('div'));
+  const out = editDoc({ app: 'sheet', text: 'A | B\n--- | ---\n1 | 2\n', into });
+  into.remove();
+  expect(await out).toBeNull();
+});
