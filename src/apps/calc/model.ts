@@ -6,6 +6,7 @@
  * Expressions are parsed here and never run as code. What this parser does not read (units, very large numbers,
  * algebra) goes to a second engine, math.ts, which the editor passes to `setEngine`.
  */
+import { round } from '../../doc/formula.ts';
 import { isAtomic, writeInline, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
 
 export type Mode = 'calc' | 'graph';
@@ -29,7 +30,7 @@ const FN: Record<string, (a: number, b?: number) => number> = {
   exp: Math.exp,
   floor: Math.floor,
   ceil: Math.ceil,
-  round: (a, b = 0) => Math.round(a * 10 ** b) / 10 ** b,
+  round,
   min: (a, b = a) => Math.min(a, b),
   max: (a, b = a) => Math.max(a, b),
   pow: (a, b = 2) => Math.pow(a, b),
@@ -62,8 +63,8 @@ function plainly(src: string, graph = false): string {
 const SPLIT = /[\d.]\s+[\d.]/;
 /** A name: letters of any alphabet, with digits and "_" after the first. */
 const WORD = /^[\p{L}_][\p{L}\p{M}\p{Nd}_]*/u;
-/** A percentage that is a whole term: "20%" in "80 + 20%", but not in "80 + 20% * 5". */
-const PERCENT = /^(\d+(?:\.\d*)?|\.\d+)%(?=[-+),]|$)/;
+/** A percentage that is a whole term: "20%" in "80 + 20%" or "-20%", but not in "80 + 20% * 5". */
+const PERCENT = /^[-+]?(\d+(?:\.\d*)?|\.\d+)%(?=[-+),]|$)/;
 
 /**
  * The value of an expression, or NaN when it does not parse. `names` holds earlier lines' answers. sin takes radians.

@@ -414,6 +414,8 @@ function toPlaces(v: number, places: number, whole: (x: number) => number): numb
   const f = Math.pow(10, Math.abs(places));
   return Math.sign(v) * (places < 0 ? whole(Math.abs(v) / f) * f : whole(Math.abs(v) * f) / f);
 }
+/** A number to so many decimal places, a half away from zero. */
+export const round = (v: number, places = 0): number => toPlaces(v, places, halfUp);
 
 /** Marks a cell being worked out: read then, it is a cycle. */
 const BUSY = Symbol();
@@ -791,7 +793,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
           case 'INT':
             return Math.floor(num(evalNode(n.args[0])));
           case 'ROUND':
-            return toPlaces(num(evalNode(n.args[0])), arg(1, 0), halfUp);
+            return round(num(evalNode(n.args[0])), arg(1, 0));
           case 'MOD': {
             const a = num(evalNode(n.args[0]));
             const b = num(evalNode(n.args[1]));
