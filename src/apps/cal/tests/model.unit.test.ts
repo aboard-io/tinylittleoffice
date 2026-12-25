@@ -118,6 +118,50 @@ test('an item written from its draft is the same text', () => {
   expect(v.items[4]).toMatchObject({ done: 50, depth: 1 });
 });
 
+test('a time after a dash is the start, and an end that cannot be one stays in the words', () => {
+  const read = (s: string) => {
+    const doc = parse(`---\nzone: UTC\n---\n- ${s}\n`);
+    const v = readCal(doc);
+    return write(applyAll(doc, moveItem(v, v.items[0], 1))).split('\n')[3];
+  };
+  expect(read('2027-03-01 - 10:30 dentist')).toBe('- 2027-03-02 10:30: dentist');
+  expect(read('2027-03-01 – 10:30-11:15 dentist')).toBe('- 2027-03-02 10:30-11:15: dentist');
+  expect(read('2027-03-01 to 10:30 dentist')).toBe('- 2027-03-02: to 10:30 dentist');
+  expect(read('2027-03-01 to 2027-03-03 10:30 fair')).toBe('- 2027-03-02 to 2027-03-04: 10:30 fair');
+  expect(read('2027-03-02 to 2027-03-01: Backwards')).toBe('- 2027-03-03: to 2027-03-01: Backwards');
+  expect(read('2027-03-02 10:00 to 2027-03-01 11:00: Backwards')).toBe('- 2027-03-03 10:00: to 2027-03-01 11:00: Backwards');
+  expect(read('2027-03-01 25:30 flight')).toBe('- 2027-03-02: 25:30 flight');
+  expect(read('2027-03-01 22:00-24:00 party')).toBe('- 2027-03-02 22:00 to 2027-03-03 00:00: party');
+  expect(read('2027-03-01: one\n  two')).toBe('- 2027-03-02: one two');
+  // An attribute that the Calendar cannot read stays as it is typed.
+  expect(read('2027-03-01: odd {color=mauve every=fortnight times=3}')).toBe('- 2027-03-02: odd {color=mauve every=fortnight times=3}');
+  expect(read('2027-03-01: odd {color=green every=week times=many done=half}')).toBe('- 2027-03-02: odd {color=green every=week times=many done=half}');
+});
+
+test('no word, date, time or attribute of a line is lost when its event moves a day and back', () => {
+  const two = (n: number) => String(n).padStart(2, '0');
+  // Without 24:00, which is written as 00:00 of the day after.
+  const time = fc.tuple(fc.constantFrom(0, 1, 9, 10, 13, 22, 23, 25, 99), fc.integer({ min: 0, max: 70 })).map(([h, m]) => `${h}:${two(m)}`);
+  const date = fc.integer({ min: 1, max: 28 }).map((d) => `2027-03-${two(d)}`);
+  const gap = fc.constantFrom(' ', ' - ', '-', ' – ', ' to ', ': ', ':', ' : ', '  ');
+  const word = fc.constantFrom('dentist', '*soft*', '**loud**', '3', '[link](https://a.example)', 'x^2', 'a\n  b', 'tomorrow');
+  const extra = fc.constantFrom('', ' {color=mauve}', ' {color=r every=week times=2}', ' {every=fortnight until=soon}', ' {every=week times=many}', ' {done=half .big}', ' {until=2027-06-01}');
+  const pad = (s: string) => s.replace(/(?<!\d)(\d):/g, '0$1:');
+  const known = (s: string) => pad(s).match(/\d{4}-\d\d-\d\d|\d+:\d+|[a-zA-Z=^.]{2,}|\d+/g) ?? [];
+  fc.assert(
+    fc.property(date, fc.array(fc.tuple(gap, fc.oneof(time, date, word)), { maxLength: 5 }), extra, (first, rest, a) => {
+      const line = first + rest.map((x) => x.join('')).join('') + a;
+      const doc = parse(`---\nzone: UTC\n---\n- ${line}\n`);
+      let now = doc;
+      for (const by of [1, -1]) now = applyAll(now, moveItem(readCal(now), readCal(now).items[0], by));
+      const after = known(write(now));
+      // A "to" between two dates may be written as a dash.
+      for (const w of known(write(doc))) if (w !== 'to') expect(after, line).toContain(w);
+    }),
+    { numRuns: 1000 },
+  );
+});
+
 test('a repeat skips months with no such day and keeps its local time', () => {
   const d = (date: [number, number, number], dur: number, repeat: Span['repeat']): Span => ({ kind: 'd', start: day(...date), dur, color: '', repeat });
   const starts = (s: Span, from: [number, number, number], to: [number, number, number], zone = 'UTC') =>
@@ -442,6 +486,11 @@ test("a time is read only at the start or end of an event's words", () => {
   expect(read('Party 10pm–1am')).toBe('22:00-1:00 Party');
   expect(read('Tea at 3:30')).toBe('15:30-16:30 Tea');
   expect(read('Tea @ 3:30', false)).toBe('3:30-4:30 Tea');
+  // An hour over 12 means a 24-hour clock, so the other hour is not in the afternoon.
+  expect(read('Night shift 20:00-09:00')).toBe('20:00-9:00 Night shift');
+  expect(read('Night shift 20:00-09:00', false)).toBe('20:00-9:00 Night shift');
+  expect(read('Shift 6:00-14:00')).toBe('6:00-14:00 Shift');
+  expect(read('Walk 1:30-2:30')).toBe('13:30-14:30 Walk');
   // Alone, "3:16" may be a verse or a score: the time is set and the words stay.
   expect(read('Standup 10:30')).toBe('10:30-11:30 Standup 10:30');
   expect(read('Bible study John 3:16', false)).toBe('3:16-4:16 Bible study John 3:16');

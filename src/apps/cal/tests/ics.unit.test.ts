@@ -182,7 +182,7 @@ test('text is escaped, and folded at 75 octets without splitting a character', (
       expect(folded.replace(/\r\n /g, '')).toBe(line);
       for (const l of folded.split('\r\n')) {
         expect(enc.encode(l).length).toBeLessThanOrEqual(75);
-        expect(l.isWellFormed()).toBe(true);
+        expect(l).not.toMatch(/\p{Cs}/u);
       }
     }
 });
