@@ -422,7 +422,8 @@ a percentage in its column is one. To keep such a cell as words, write an apostr
 
 **References.** Filling, copying, pasting or sorting a formula moves its references with it. A `$` holds the part after
 it: `$A1`, `A$1`, `$A$1`. Inserting, deleting or moving rows and columns updates every reference, with or without a `$`.
-All of this goes through `mapRefs`, which leaves quoted words alone.
+All of this goes through `mapRefs`, which leaves quoted words alone. A range that ends at row 1000 or column Z still ends
+there after rows or columns are inserted or deleted.
 
 **Joining, comparing and looking up.**
 

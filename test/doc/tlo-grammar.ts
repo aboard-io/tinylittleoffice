@@ -139,7 +139,7 @@ export const POOLS: Record<string, string[]> = {
   ident: ['a', 'id', 'big', 'x-y', 'due', 'depth', 'chart', 'lock', '2', 'alt', 'w', 'class'],
   name: ['Name', 'Qty', 'Price', '# of units', 'Time', '', '🚀 Launch', 'שם', 'a|b', 'Note'],
   currency: ['£', 'GBP', 'R$', 'eur'],
-  cell: ['1', '2.5', 'words', '=A1+B1', '=SUM(A1:B3)', 'a \\| b', 'x\\\\y', '1<br>2', '🚀', 'שלום', '| lead', '-', '#'],
+  cell: ['1', '2.5', 'words', '=A1+B1', '=SUM(A1:B3)', '=SUM(A1:A1000)', '=SUM(A2:Z2)', 'a \\| b', 'x\\\\y', '1<br>2', '🚀', 'שלום', '| lead', '-', '#'],
   lang: ['sheet', 'Draw', 'js', 'qr', 'notes', 'image'],
   // (A host-kept picture's body is its reference, one word: doc/image.ts.)
   body: ['a | b', '--- | ---', '```', '~~~', 'x', '', '# not a heading', '  indented', 'asset:abc', 'atlas:img_7Hq'],
@@ -360,6 +360,8 @@ const arbitraryCell = pick([
   'words',
   '=A1+B1',
   '=SUM(A1:B3)',
+  '=SUM(A1:A1000)',
+  '=SUM(A2:Z2)',
   'a | b',
   'x\\y',
   'two\nlines',
@@ -500,7 +502,7 @@ export function arbitraryOp(doc: Doc): fc.Arbitrary<Op> {
       }),
     );
   if (tables.length) {
-    const cell = pick(['', '9', '=A1', '=SUM(A1:C9)', 'w', '=B2*2', '=$B2+SUM(A$1:$C$3)']);
+    const cell = pick(['', '9', '=A1', '=SUM(A1:C9)', 'w', '=B2*2', '=$B2+SUM(A$1:$C$3)', '=SUM(A1:A1000)', '=SUM(A2:Z2)']);
     ops.push(
       pick(tables).chain((at) => {
         const t = doc.blocks[at] as Extract<Block, { k: 'table' }>;

@@ -251,7 +251,7 @@ export function insertRows(doc: Doc, r: number, n: number): Op[] {
     row.forEach((v, c) => {
       const wider = mapRefs(v, (p, q) => {
         if (!q || p.r !== (r === top ? r + n : top) || q.r !== foot - 1 + (r === top ? n : 0) || (q.r === i && !q.fixR)) return null;
-        return r === top ? refText({ ...p, r }, q) : refText(p, { ...q, r: q.r + n });
+        return r === top ? refText({ ...p, r }, q) : refText(p, { ...q, r: Math.min(ROWS - 1, q.r + n) });
       });
       if (wider !== v) b.push({ op: 'cells', at: b.at, r: i, c, values: [[wider]], force: true });
     }),

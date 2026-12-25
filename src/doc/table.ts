@@ -153,19 +153,25 @@ export function shiftFormula(raw: string, dr: number, dc: number): string {
 
 /**
  * A formula's references after rows or columns move: `rows(r)` is where row r is now, `cols(c)` where column c is,
- * null if taken out. A range grows over rows put in inside it and shrinks over rows taken out. A reference to a row
- * or column that was taken out becomes #REF. Quoted words stay as they are.
+ * null if taken out. A range grows over rows put in inside it and shrinks over rows taken out. One that ends at the
+ * last row or column a reference may name still ends there. A reference to a row or column that was taken out becomes
+ * #REF. Quoted words stay as they are.
  * A "$" makes no difference here, since the cell itself has moved.
  */
 export function remapRefs(raw: string, rows: Moved, cols: Moved, gone: { rows?: [number, number]; cols?: [number, number] } = {}): string {
   /** One end of a range: where its row or column went, or the nearest one left. */
   const end = (to: Moved, at: number, taken: [number, number] | undefined, first: boolean) => to(at) ?? (taken ? taken[0] - (first ? 0 : 1) : at);
+  /** The far end, held at the grid's last line, unless the whole range from `near` was taken out. */
+  const far = (to: Moved, near: number, at: number, taken: [number, number] | undefined, last: number) => {
+    const now = end(to, at, taken, false);
+    return at === last && !(taken && near >= taken[0] && at <= taken[1]) ? last : Math.min(now, last);
+  };
   return mapRefs(raw, (a, b) => {
     if (!b) return refText({ ...a, r: rows(a.r) ?? -1, c: cols(a.c) ?? -1 });
     const [top, foot] = a.r > b.r ? [b, a] : [a, b];
     const [left, right] = a.c > b.c ? [b, a] : [a, b];
     const p = { r: end(rows, top.r, gone.rows, true), fixR: top.fixR, c: end(cols, left.c, gone.cols, true), fixC: left.fixC };
-    const q = { r: end(rows, foot.r, gone.rows, false), fixR: foot.fixR, c: end(cols, right.c, gone.cols, false), fixC: right.fixC };
+    const q = { r: far(rows, top.r, foot.r, gone.rows, ROWS - 1), fixR: foot.fixR, c: far(cols, left.c, right.c, gone.cols, MAX_COLS - 1), fixC: right.fixC };
     return q.r < p.r || q.c < p.c ? '#REF' : refText(p, q);
   });
 }

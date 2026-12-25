@@ -259,3 +259,13 @@ test('the lock stays where it was written as rows and columns come and go at the
     expect(lockOf(apply(doc, { op: 'rows', at, r: 1, n: 1, rows: [[]] }), at)).toBe('B1:B5');
   }
 });
+
+test('a range to the last row or column stays inside the sheet when lines are put in, and still ends there', () => {
+  const doc = parse('A:number | B:number | C:number\n--- | --- | ---\n1 | 2 | =SUM(A1:A1000)\n3 | 4 | =SUM(A2:Z2)\n5 | 6 | =SUM(A2:A999)\n7 | 8 | =SUM($A$1000:$A$1)\n9 | 10 | =A1000\n');
+  const col = (d: Doc) => tableAt(d, 0)!.rows.map((r) => r.at(-1));
+  expect(col(apply(doc, { op: 'rows', at: 0, r: 1, n: 2, rows: [[], []] }))).toStrictEqual(['=SUM(A1:A1000)', '', '', '=SUM(A4:Z4)', '=SUM(A4:A1000)', '=SUM($A$1:$A$1000)', '=#REF']);
+  expect(col(apply(doc, { op: 'rows', at: 0, r: 0, n: 1, rows: [[]] }))).toStrictEqual(['', '=SUM(A2:A1000)', '=SUM(A3:Z3)', '=SUM(A3:A1000)', '=SUM($A$2:$A$1000)', '=#REF']);
+  expect(col(apply(doc, { op: 'cols', at: 0, c: 1, n: 1, cols: [{ name: 'New', type: 'number' }] }))[1]).toBe('=SUM(A2:Z2)');
+  expect(col(apply(doc, { op: 'rows', at: 0, r: 2, n: 1 }))).toStrictEqual(['=SUM(A1:A1000)', '=SUM(A2:Z2)', '=SUM($A$1:$A$1000)', '=A999']);
+  expect(col(apply(parse('A | B\n--- | ---\n1 | =SUM(B1:Z1)\n'), { op: 'cols', at: 0, c: 0, n: 1 }))).toStrictEqual(['=SUM(A1:Z1)']);
+});
