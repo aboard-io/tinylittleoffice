@@ -86,6 +86,9 @@ test('tables: optional outer pipes, escapes, <br> for a newline, and padded rows
   });
   same('What | Qty:number\n--- | ---\na \\| b | 1<br>2\nshort |\n');
   same('| Words |\n| --- |\n| a |\n| b \\\\ c |\n');
+  // The word "<br>" is escaped. After an escaped backslash it is a line break.
+  expect(parse('A | B | C\n--- | --- | ---\na\\<br>b | c\\\\<br>d | <BR />\\<b>\n').blocks[0]).toMatchObject({ rows: [['a<br>b', 'c\\\nd', '\n\\<b>']] });
+  same('| Words |\n| --- |\n| a\\<br>b |\n| c\\\\<br>d |\n');
   same('| # of units | Cost |\n| --- | --- |\n| 3 | x\\|y |\n');
   same('From | To\n--- | ---\n| | x\na | b\n');
   // Lenient column types are written in canonical form.
@@ -142,6 +145,8 @@ test('paragraphs: consecutive lines join, and text that looks like a block is es
   same('<br>\n');
   // The model has the empty paragraph itself, which the editor draws. The text has <br>.
   expect(parse('<br>\n').blocks).toStrictEqual([{ k: 'p', runs: [] }]);
+  expect(parse('\\<br> {.x}\n').blocks).toStrictEqual([{ k: 'p', runs: [{ t: '<br>' }], a: { cls: ['x'] } }]);
+  same('\\<br>\n\n\\<br> {.x}\n\nA <br> in a line\n');
 });
 
 test('inline: marks, code, links, icons, notes, escapes and web addresses', () => {

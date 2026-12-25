@@ -161,8 +161,7 @@ describe('keptDoc: the document as the text keeps it, checked after a whole edit
       { k: 'li', depth: 1, runs: [{ t: 'x' }] },
     ])
       expect(() => keptDoc({ head: {}, blocks: [block as never] }), JSON.stringify(block)).toThrow(/does not read back/);
-    // A cell with "<br>" reads back as a line break, which is written as "<br>" again. The text is the same, so it is
-    // not refused.
+    // A cell with the word "<br>" keeps it.
     expect(() => keptDoc(apply(DOC, { op: 'cells', at: 2, r: 0, c: 0, values: [['<br>']] }))).not.toThrow();
     expect(() => keptDoc(apply(DOC, { op: 'cells', at: 2, r: 0, c: 0, values: [['a|b', 'c\\d', ' lead']] }))).not.toThrow();
   });

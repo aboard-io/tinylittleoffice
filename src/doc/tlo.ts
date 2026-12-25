@@ -134,12 +134,8 @@ export function cells(line: string): string[] {
     else cur += s[i];
   }
   out.push(cur);
-  // In a cell, "\\ " is a space no trimming takes, "\\|" a pipe and "\\\\" a backslash.
-  return out.map((c) =>
-    trimRaw(c)
-      .replace(/\\([|\\]|[^\S\n])/g, '$1')
-      .replace(/<br\s*\/?>/gi, '\n'),
-  );
+  // In a cell, "\\ " is a space no trimming takes, "\\|" a pipe, "\\\\" a backslash and "\\<br>" the word "<br>".
+  return out.map((c) => trimRaw(c).replace(/\\([|\\\s]|<br\s*\/?>)|<br(?:\\?\s)*\/?>/gi, (_, kept?: string) => kept ?? '\n'));
 }
 
 /** The header, if the text starts with one, and the index of the line after it. */
@@ -434,8 +430,15 @@ function writeHead(head: Head): string {
   return ['---', ...keys.map((k) => `${k}: ${value(oneLine(String(head[k])))}`), '---', ''].join('\n');
 }
 
-/** A cell as written: "\\|" for a pipe, "\\\\" for a backslash, "<br>" for a line break, "\\ " for a space at either end. */
-const cell = (s: string) => ((c) => edges(c, /\s$/.test(c), /^\s/.test(c)))(s.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, '<br>'));
+/** A cell as written: "\\|" for a pipe, "\\\\" for a backslash, "<br>" for a line break, "\\<br>" for the word "<br>", "\\ " for a space at either end. */
+const cell = (s: string) =>
+  ((c) => edges(c, /\s$/.test(c), /^\s/.test(c)))(
+    s
+      .replace(/\\/g, '\\\\')
+      .replace(/\|/g, '\\|')
+      .replace(/<br[^\S\n]*\/?>/gi, '\\$&')
+      .replace(/\n/g, '<br>'),
+  );
 
 /** Escapes the space at the words' end (`tail`) and at their start (`head`), so trimming leaves them. */
 const edges = (s: string, tail: boolean, head: boolean): string => {
@@ -471,8 +474,11 @@ export function writeBlock(b: Block, n = 1): string {
     case 'h':
       // A "#" at the end is escaped, or it would read as the heading's closing hashes.
       return trimEnd(`${'#'.repeat(b.level)} ${guardEnd(writeLines(b.runs).replace(/#+$/, (m) => m.replace(/#/g, '\\#')))}${at}`);
-    case 'p':
-      return (b.runs.length ? guardEnd(unTable(writeLines(b.runs).split('\n').map(guard)).join('\n')) : '<br>') + at;
+    case 'p': {
+      const words = guardEnd(unTable(writeLines(b.runs).split('\n').map(guard)).join('\n'));
+      // "<br>" alone is an empty paragraph, so those words are written "\\<br>".
+      return (!b.runs.length ? '<br>' : words === '<br>' ? '\\<br>' : words) + at;
+    }
     case 'quote':
       return (
         guardEnd(writeLines(b.runs, true))

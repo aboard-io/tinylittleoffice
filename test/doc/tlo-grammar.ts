@@ -34,7 +34,7 @@ field      = ? key ? , ": " , ? value ? , "\n" ;
 
 block      = paragraph | heading | items | quote | rule | table | fence | edges ;
 
-paragraph  = [ "\\" ] , line , { "\n" , bline } , [ attrs ] , "\n" | "<br>\n" | "|\n" ;
+paragraph  = [ "\\" ] , line , { "\n" , bline } , [ attrs ] , "\n" | "<br>\n" | "\\<br>\n" | "|\n" ;
 bline      = line | "\\" ;
 heading    = hashes , " " , line , [ attrs ] , [ " " , hashes ] , "\n" ;
 hashes     = "#" | "##" | "###" | "####" | "#####" | "######" ;
@@ -107,6 +107,7 @@ export const POOLS: Record<string, string[]> = {
     ':',
     ':x',
     '<u>',
+    '<br>',
     'شكرا',
     'שלום עולם',
     '🚀',
@@ -125,7 +126,7 @@ export const POOLS: Record<string, string[]> = {
   ident: ['a', 'id', 'big', 'x-y', 'due', 'depth', 'chart', 'lock', '2', 'alt', 'w', 'class'],
   name: ['Name', 'Qty', 'Price', '# of units', 'Time', '', '🚀 Launch', 'שם', 'a|b', 'Note'],
   currency: ['£', 'GBP', 'R$', 'eur'],
-  cell: ['1', '2.5', 'words', '=A1+B1', '=SUM(A1:B3)', '=SUM(A1:A1000)', '=SUM(A2:Z2)', 'a \\| b', 'x\\\\y', '1<br>2', '🚀', 'שלום', '| lead', '-', '#'],
+  cell: ['1', '2.5', 'words', '=A1+B1', '=SUM(A1:B3)', '=SUM(A1:A1000)', '=SUM(A2:Z2)', 'a \\| b', 'x\\\\y', '1<br>2', 'a\\<br>b', 'x\\\\<br>', '\\<BR />', '🚀', 'שלום', '| lead', '-', '#'],
   lang: ['sheet', 'Draw', 'js', 'qr', 'notes', 'image'],
   // The body of a host's picture is its reference, one word (doc/image.ts).
   body: ['a | b', '--- | ---', '```', '~~~', 'x', '', '# not a heading', '  indented', 'asset:abc', 'atlas:img_7Hq'],
@@ -348,6 +349,10 @@ const arbitraryCell = pick([
   'a | b',
   'x\\y',
   'two\nlines',
+  'a<br>b',
+  '<BR />',
+  'x\\<br>',
+  '<br\n>',
   '🚀',
   'שלום',
   '-',
