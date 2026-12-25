@@ -782,3 +782,15 @@ test('setLaneLook: a lane’s look whole, in lane-looks:, taken away by null or 
   expect(boardOf(doc).looks).toStrictEqual({ Won: { color: 'green' } });
   expect(boardDoc(['Inbound'], boardColumns()).head).toStrictEqual({ lanes: 'Inbound' });
 });
+
+test('a lane named with "=" keeps its name when a card before it goes', () => {
+  let doc = parse('');
+  doc = applyAll(doc, addCard(doc, 'To do', 'One'));
+  doc = applyAll(doc, addCard(doc, '=B1', 'Two'));
+  expect(boardOf(doc).lanes.map((l) => l.name)).toEqual(['To do', '=B1']);
+  doc = applyAll(doc, removeCard(doc, 0));
+  expect(boardOf(doc).lanes.map((l) => [l.name, l.cards.length])).toEqual([
+    ['To do', 0],
+    ['=B1', 1],
+  ]);
+});

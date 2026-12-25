@@ -295,6 +295,10 @@ function shownCell(value: CellValue, col: Column | undefined, currency: string |
   return flat(words);
 }
 
+/** A lane's name as its cards' cells hold it: one that begins with "=" is written as words, never a formula. */
+const laneCell = (name: string): string => (/^'*=/.test(name) ? asWords(name) : name);
+const laneName = (raw: string): string => flat(/^'+=/.test(raw) ? raw.slice(1) : raw);
+
 /** The board a document is: its first table read as lanes and cards; a document with none is an empty board, with the head's lanes. */
 export function boardOf(doc: Doc): BoardView {
   const at = firstTable(doc);
@@ -309,7 +313,7 @@ export function boardOf(doc: Doc): BoardView {
   const values = evaluateTable(tableAt(doc, at)!).values;
   const shown = (row: number, col: number) => shownCell(values[row]?.[col] ?? null, b.cols[col], doc.head.currency);
   b.rows.forEach((cells, row) => {
-    const name = flat(cells[laneCol]);
+    const name = laneName(cells[laneCol]);
     let lane = lanes.findIndex((l) => l.name === name);
     if (lane < 0) lane = lanes.push({ name, cards: [] }) - 1;
     const fields = b.cols.flatMap((c, col) =>
@@ -383,12 +387,12 @@ export function addCard(doc: Doc, lane: string, title = '', at?: number, names: 
   const name = flat(lane);
   if (v.at < 0) {
     const cols = boardColumns(names);
-    const table: TableBlock = { k: 'table', cols, rows: [[titleCell(title, cols[0].type), name]] };
+    const table: TableBlock = { k: 'table', cols, rows: [[titleCell(title, cols[0].type), laneCell(name)]] };
     return keeping(doc, [{ op: 'splice', at: doc.blocks.length, n: 0, blocks: [table] }], addName(named(v), name));
   }
   const b = doc.blocks[v.at] as TableBlock;
   const row = b.cols.map(() => '');
-  row[v.laneCol] = name;
+  row[v.laneCol] = laneCell(name);
   if (v.titleCol >= 0) row[v.titleCol] = titleCell(title, b.cols[v.titleCol].type);
   const cards = v.lanes.find((l) => l.name === name)?.cards ?? [];
   const r = rowFor(cards, Math.max(0, Math.min(at ?? cards.length, cards.length)), b.rows.length);
@@ -428,12 +432,12 @@ export function moveCard(doc: Doc, row: number, lane: string, to: number): Op[] 
   // Let go where it was: nothing moves, and no row of another lane is passed over.
   if (v.lanes[card.lane].name === name && v.lanes[card.lane].cards.indexOf(card) === i) return [];
   const ops: Op[] = [];
-  if (flat(b.rows[row][v.laneCol]) !== name) ops.push({ op: 'cells', at: v.at, r: row, c: v.laneCol, values: [[name]] });
+  if (laneName(b.rows[row][v.laneCol]) !== name) ops.push({ op: 'cells', at: v.at, r: row, c: v.laneCol, values: [[laneCell(name)]] });
   // Into an empty lane the row stays where it is; else beside the card it lands by.
   const r = others.length ? rowFor(others, i, b.rows.length, row) : row;
   if (r !== row) {
     // The row as it is, but for its lane cell where that was written: put in again as it was taken out.
-    const cells = b.rows[row].map((x, c) => (c === v.laneCol && ops.length ? name : x));
+    const cells = b.rows[row].map((x, c) => (c === v.laneCol && ops.length ? laneCell(name) : x));
     ops.push({ op: 'rows', at: v.at, r: row, n: 1 }, { op: 'rows', at: v.at, r, n: 1, rows: [cells] });
     if (lock.length) {
       // Written where the lock is kept: the head, or the table's own `{lock=…}`.
@@ -575,7 +579,7 @@ export function renameLane(doc: Doc, from: string, to: string): Op[] {
   const want = named(v)
     .map((n) => (n === lane.name ? name : n))
     .filter((n, i, all) => all.indexOf(n) === i);
-  const cells = lane.cards.map((c): Op => ({ op: 'cells', at: v.at, r: c.row, c: v.laneCol, values: [[name]] }));
+  const cells = lane.cards.map((c): Op => ({ op: 'cells', at: v.at, r: c.row, c: v.laneCol, values: [[laneCell(name)]] }));
   // The nameless lane named: a lane like the others, where its cards put it.
   if (!lane.name) return cells;
   const head: Op[] = lanesOf(doc.head.lanes).includes(lane.name) ? [{ op: 'head', key: 'lanes', value: lanesText(want) }] : [];
@@ -667,7 +671,7 @@ export function pasteCards(doc: Doc, lane: string, at: number, text: string, nam
   const name = flat(lane);
   if (v.at < 0) {
     const cols = boardColumns(names);
-    const rows = titles.map((x) => [titleCell(x, cols[0].type), name]);
+    const rows = titles.map((x) => [titleCell(x, cols[0].type), laneCell(name)]);
     const table: TableBlock = { k: 'table', cols, rows };
     return { ops: keeping(doc, [{ op: 'splice', at: doc.blocks.length, n: 0, blocks: [table] }], addName(named(v), name)), n: rows.length };
   }
@@ -676,13 +680,13 @@ export function pasteCards(doc: Doc, lane: string, at: number, text: string, nam
   const rows = src
     ? src.rows.map((cells, r) =>
         b.cols.map((c, i) => {
-          if (i === v.laneCol) return name;
+          if (i === v.laneCol) return laneCell(name);
           const k = src.cols.findIndex((s) => s.name.toLowerCase() === c.name.toLowerCase());
           if (k >= 0) return cells[k] ?? '';
           return i === v.titleCol ? title(titles[r]) : '';
         }),
       )
-    : titles.map((x) => b.cols.map((_, i) => (i === v.laneCol ? name : i === v.titleCol ? title(x) : '')));
+    : titles.map((x) => b.cols.map((_, i) => (i === v.laneCol ? laneCell(name) : i === v.titleCol ? title(x) : '')));
   if (!rows.length) return { ops: [], n: 0 };
   const cards = v.lanes.find((l) => l.name === name)?.cards ?? [];
   const r = rowFor(cards, Math.max(0, Math.min(at, cards.length)), b.rows.length);

@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import { createHash } from 'node:crypto';
 import { pageSvg } from '../../../kit/draw/draw.ts';
-import { applyAll, parse, write, type Doc, type Op } from '../../../doc/index.ts';
+import { applyAll, invertAll, parse, write, type Doc, type Op } from '../../../doc/index.ts';
 import { blankTile, parseTile, tileCss, tilePattern, tileRef, tileSvg } from '../../../kit/draw/tile.ts';
 import {
   addShape,
@@ -671,4 +671,22 @@ test('a half-free arrow on the clipboard: with its shape its free end goes along
   // The marquee takes it when its shape and its free end are inside.
   expect(shapesWithin(all, -1, -1, 100, 100)).toEqual([0]);
   expect(shapesWithin(all, -1, -1, 200, 304)).toEqual([0, 1]);
+});
+
+test('a label that begins with "=" stays the words it is when shapes are taken out or restacked', () => {
+  const words = ['One', 'Two', '=A2 + B3', "'=B1*2", "'90s", '=B1*2'];
+  let doc = parse('');
+  for (const text of words) doc = applyAll(doc, addShape(doc, { k: 'r', x: 8, y: 8, w: 80, h: 40, f: 0, text }));
+  const labels = (d: Doc) => readDrawing(parse(write(d))).shapes.map((s) => s.text);
+  expect(labels(doc)).toEqual(words);
+  expect(labels(applyAll(doc, removeShape(doc, 1)))).toEqual(words.filter((w) => w !== 'Two'));
+  expect(labels(applyAll(doc, restackTo(doc, 2, 0)))).toEqual(['=A2 + B3', 'One', 'Two', ...words.slice(3)]);
+  expect(readDrawing(applyAll(doc, patchShape(doc, 0, { text: '=A3' }))).shapes[0].text).toBe('=A3');
+  expect(shapesFromText(shapesToTlo(readDrawing(doc).shapes)).map((s) => s.text)).toEqual(words);
+  // Written bare by hand, or before this.
+  const bare = parse('Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\nr | 1 | 1 | 9 | 5 | 0 | One\nr | 1 | 1 | 9 | 5 | 0 | =A1+A3\nr | 1 | 1 | 9 | 5 | 0 | Three\n');
+  expect(labels(bare)).toEqual(['One', '=A1+A3', 'Three']);
+  const ops = removeShape(bare, 0);
+  expect(labels(applyAll(bare, ops))).toEqual(['=A1+A3', 'Three']);
+  expect(applyAll(applyAll(bare, ops), invertAll(bare, ops))).toEqual(bare);
 });
