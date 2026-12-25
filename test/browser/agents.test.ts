@@ -114,12 +114,18 @@ test('a dropped .tlo opens in its own app, and a dropped .md in the current one'
   await until(() => docNow().includes('Tent'));
   expect(parseHash(location.hash).app).toBe('outline');
   expect(docNow()).toBe('---\ntitle: camping\n---\n- [ ] Tent\n');
-  // A file that is not text does not open.
+  // Neither a picture nor any other file that is not text opens, and each gets its own message.
   const before = location.hash;
-  const bad = new DataTransfer();
-  bad.items.add(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 1, 2])], 'cat.png', { type: 'image/png' }));
-  shell.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: bad }));
-  await until(() => said() === 'Tiny Little Office can’t read that file.');
+  const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 1, 2]);
+  for (const [file, words] of [
+    [new File([bytes], 'cat.png', { type: 'image/png' }), 'Pictures can’t go in: the whole document is kept in its link, and a picture is too big for that.'],
+    [new File([bytes], 'cat.bin'), 'Tiny Little Office can’t read that file.'],
+  ] as const) {
+    const bad = new DataTransfer();
+    bad.items.add(file);
+    shell.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: bad }));
+    await until(() => said() === words);
+  }
   expect(location.hash).toBe(before);
 });
 
