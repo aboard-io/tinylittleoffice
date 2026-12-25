@@ -13,7 +13,24 @@
  * The result is then fitted to the editor's shape. What it cannot show (a table, a connection, an unknown fence)
  * becomes text.
  */
-import { column, isAtomic, isText, linkable, linkTarget, normalRuns, parse, plainText, refFence, runLength, sliceRuns, write, type Block, type Column, type Run } from '../../doc/index.ts';
+import {
+  column,
+  isAtomic,
+  isText,
+  linkable,
+  linkTarget,
+  listNumbers,
+  normalRuns,
+  parse,
+  plainText,
+  refFence,
+  runLength,
+  sliceRuns,
+  write,
+  type Block,
+  type Column,
+  type Run,
+} from '../../doc/index.ts';
 import { lineEnd } from '../../doc/ops.ts';
 import { lookup } from '../core/app.ts';
 import { decodeDoc } from '../core/codec.ts';
@@ -47,12 +64,12 @@ const ARROW: Record<string, string> = { '->': '→', '<-': '←', '<->': '↔', 
  */
 export function plainOf(blocks: Block[]): string {
   const out: string[] = [];
-  const counts: number[] = [];
+  const number = listNumbers();
   let prevItem = false;
   for (const b of blocks) {
     const item = b.k === 'li';
     if (out.length) out.push(item && prevItem ? '\n' : '\n\n');
-    if (!item) counts.length = 0;
+    const n = number(b);
     switch (b.k) {
       case 'h':
       case 'p':
@@ -60,9 +77,7 @@ export function plainOf(blocks: Block[]): string {
         out.push(plainRuns(b.runs));
         break;
       case 'li': {
-        counts.length = b.depth + 1;
-        counts[b.depth] = b.ord && prevItem ? (counts[b.depth] ?? 0) + 1 : 1;
-        out.push(`${'  '.repeat(b.depth)}${b.ord ? `${counts[b.depth]}. ` : '- '}${b.done === undefined ? '' : b.done ? '[x] ' : '[ ] '}${plainRuns(b.runs)}`);
+        out.push(`${'  '.repeat(b.depth)}${b.ord ? `${n}. ` : '- '}${b.done === undefined ? '' : b.done ? '[x] ' : '[ ] '}${plainRuns(b.runs)}`);
         break;
       }
       case 'hr':

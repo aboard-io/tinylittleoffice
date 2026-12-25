@@ -15,7 +15,7 @@
  * A slide records its span of blocks, so that the editor can put a <to-text> over them. Every command returns the
  * operations that make the change.
  */
-import { isInnerDoc, isText, notesOf, pages, plainText, type Attrs, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
+import { isInnerDoc, isText, listNumbers, notesOf, pages, plainText, type Attrs, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { ICON_COLORS, THEMES, themeOf } from './theme.ts';
 
@@ -123,11 +123,11 @@ export const joinHeadline = (icon: string, title: Run[]): Run[] => {
 
 function itemsOf(blocks: Block[], from: number, to: number): Item[] {
   const out: Item[] = [];
-  let n = 0;
+  const number = listNumbers();
   for (let i = from; i < to; i++) {
     const b = blocks[i];
-    n = b.k === 'li' && b.ord ? n + 1 : 0;
-    if (b.k === 'li') out.push({ runs: b.runs, depth: Math.min(3, b.depth), ...(b.ord ? { n } : {}) });
+    const n = number(b);
+    if (b.k === 'li') out.push({ runs: b.runs, depth: Math.min(3, b.depth), ...(n ? { n } : {}) });
     else if (b.k === 'p' && !PIPE(b)) out.push({ runs: b.runs, depth: 0, para: true });
     else if (b.k === 'h') out.push({ runs: b.runs, depth: 0, para: true });
     else if (b.k === 'fence' && !b.lang) out.push(...b.body.split('\n').map((l) => ({ runs: [{ t: l }], depth: 0, para: true })));

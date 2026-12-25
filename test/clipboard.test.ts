@@ -33,6 +33,11 @@ test('copy writes the selection as text, and as HTML with a marker and the TLO',
   expect(clipText(two)).toBe('- See [`https://x.y/llms.txt`](https://x.y/llms.txt) first\n\nThen.\n');
 });
 
+test('plainOf numbers a list as the text does', () => {
+  const text = '1. a\n  - b\n2. c\n- d\n1. e\n';
+  expect(plainOf(parse(text).blocks)).toBe(text);
+});
+
 test('plainOf writes items with markers, cells with tabs and connections with an arrow', () => {
   const blocks = parse(
     '# Head :star:\n\nSome **bold** [words](https://x.y) and^[a note] more.\n\n- [ ] a\n  1. b\n  2. c\n- [x] d\n\n---\n\nA | N:number\n--- | ---\na | 1\n\n~ A -> B: likes\n\n```sheet\nX | Y\n```\n',
