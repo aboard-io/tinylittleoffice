@@ -228,7 +228,7 @@ export function putRect(doc: Doc, cells: Cells, force?: true): Op[] {
 /** The rows in order of column c, a total row and what is under it left at the foot. */
 export function sortBy(doc: Doc, c: number, descending = false): Op[] {
   const b = ensure(new Builder(doc), c + 1);
-  return b.push(...putRect(b.doc, sortRows(b.table, c, descending, evaluateTable(b.table).values, footRow(b.table)), true)).ops;
+  return b.push(...putRect(b.doc, sortRows(b.table, c, descending, evaluateTable(b.table).values, footRow(b.table, true)), true)).ops;
 }
 
 /**

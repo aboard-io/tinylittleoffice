@@ -307,18 +307,31 @@ export function pasteCells(t: { cols: Column[] }, r: number, c: number, text: st
   return { r: g.r0, c: g.c0, values, range: g };
 }
 
-/** A cell a sort treats as a number, percentages included, else NaN. */
-const numberIn = (s: string) => (/^[+-]?(\d+\.?\d*|\.\d+)%?$/.test(s.trim()) ? parseFloat(s) : NaN);
+/** An amount as typed without its "$" and the commas between its thousands. Other commas stay, so "0,125" is no number. */
+export const bareNumber = (s: string): string => s.replace(/^([+-]?)\$/, '$1').replace(/^[+-]?[1-9]\d*(,\d{3})+(?![\d,])/, (n) => n.replace(/,/g, ''));
+
+/** A value a sort treats as a number: one worked out, or words that write one ("$1,200", "6%"). Else NaN. */
+const numberIn = (v: string | number) => {
+  if (typeof v === 'number') return v;
+  const n = bareNumber(v.trim());
+  return /^[+-]?(\d+\.?\d*|\.\d+)%?$/.test(n) ? parseFloat(n) / (n.endsWith('%') ? 100 : 1) : NaN;
+};
 
 /**
  * The sort order of two non-empty cells: numbers by value, before words; words as a reader orders them, ignoring case
  * and accents, "Item 2" before "Item 10". The caller places blanks. Used by sortRows and a host's table
  * (kit/ui/table-model.ts).
  */
-export function compareCells(x: string, y: string): number {
+export function compareCells(x: string | number, y: string | number): number {
   const nx = numberIn(x),
     ny = numberIn(y);
-  return !isNaN(nx) && !isNaN(ny) ? nx - ny : isNaN(nx) === isNaN(ny) ? (words ??= new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })).compare(x, y) : isNaN(nx) ? 1 : -1;
+  return !isNaN(nx) && !isNaN(ny)
+    ? nx - ny
+    : isNaN(nx) === isNaN(ny)
+      ? (words ??= new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })).compare(String(x), String(y))
+      : isNaN(nx)
+        ? 1
+        : -1;
 }
 /** Made once: `localeCompare` with options builds a collator on each call, which is slow over thousands of rows. */
 let words: Intl.Collator | null = null;
@@ -340,13 +353,13 @@ const ownRow = (raw: string, from: number, to: number): string =>
 /**
  * The rows in order of column `c`, numbers before words, blanks last, as
  * the cells to write from the top. (The names above the columns are not a
- * row.) A formula goes by what it comes to, where `values` says it, and one
+ * row.) A cell goes by its value, where `values` (evaluateTable) gives them, and a formula
  * that reads cells of its own row reads them there still; what it names in
  * other rows, a sum's range above all, stays as it is. The rows from
  * `used` on (a total: formula.ts footRow) are left where they are.
  */
-export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, descending = false, values?: unknown[][], used = usedSize(t).rows): Cells {
-  const key = (row: string[], i: number) => (values && row[c]?.startsWith('=') ? String(values[i]?.[c] ?? '') : (row[c] ?? ''));
+export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, descending = false, values?: (string | number | null)[][], used = usedSize(t).rows): Cells {
+  const key = (row: string[], i: number) => (values ? values[i]?.[c] : row[c]) ?? '';
   const sorted =
     used < 2
       ? t.rows.slice(0, used)

@@ -227,3 +227,79 @@ test("evaluate(doc, at): a table inside a Write document is worked out in place,
   expect(evaluate(doc, 0)).toBeNull();
   expect(evaluate(parse('# No table\n'))).toBeNull();
 });
+
+test('a date is one only where that day exists, the day first where the first number is no month', () => {
+  const date = (s: string) => formatCell(parseLiteral(s, 'date'), 'date');
+  expect(['25/12/2026', '12/25/2026', '3/1/2027', '13/1/2027', '2028-02-29', '2027-3-1'].map(date)).toStrictEqual(['2026-12-25', '2026-12-25', '2027-03-01', '2027-01-13', '2028-02-29', '2027-03-01']);
+  const words = ['2027-02-31', '2027-02-29', '2027-13-01', '2/30/2027', '31/4/2027', '13/13/2027', '0/1/2027', '0050-01-01'];
+  expect(words.map((s) => parseLiteral(s, 'date'))).toStrictEqual(words);
+});
+
+test("SUMIF and COUNTIF read what they look for as the tested column's cells are read", () => {
+  const rows = [
+    ['2027-01-01', '50%', '1,200', 'x', '5', '6%'],
+    ['2/1/2027', '20%', '5', '', 'five', '$1,000'],
+    ['2027-03-01', '60%', '7', 'x', '', ''],
+  ];
+  const types = ['date', 'percent', 'number', 'check', 'text', 'text', 'number'];
+  const on = (f: string) => values(grid([[...rows[0], f], ...rows.slice(1).map((r) => [...r, ''])], types))[0][6];
+  expect(
+    [
+      '=COUNTIF(A1:A3, "2027-03-01")',
+      '=COUNTIF(A1:A3, "3/1/2027")',
+      '=COUNTIF(A1:A3, ">=2027-02-01")',
+      '=COUNTIF(A1:A3, ">"&A1)',
+      '=SUMIF(A1:A3, ">=2/1/2027", C1:C3)',
+      '=COUNTIF(A1:A3, "<>2027-03-01")',
+    ].map(on),
+  ).toStrictEqual([1, 1, 2, 2, 12, 2]);
+  expect(
+    ['=COUNTIF(B1:B3, "50%")', '=COUNTIF(B1:B3, ">=50%")', '=COUNTIF(B1:B3, ">0.2")', '=COUNTIF(C1:C3, "5")', '=COUNTIF(C1:C3, "=5")', '=COUNTIF(C1:C3, ">=1,000")', '=COUNTIF(C1:C3, "<$1,000")'].map(
+      on,
+    ),
+  ).toStrictEqual([1, 2, 2, 1, 1, 1, 2]);
+  expect(
+    ['=COUNTIF(D1:D3, "x")', '=COUNTIF(D1:D3, "yes")', '=COUNTIF(E1:E3, "5")', '=COUNTIF(E1:E3, "FIVE")', '=COUNTIF(F1:F3, "6%")', '=COUNTIF(E1:E3, "<>")', '=COUNTIF(E1:E3, "")'].map(on),
+  ).toStrictEqual([2, 2, 1, 1, 1, 2, 1]);
+  // Words are more or less than words, and never than a number.
+  expect(['=COUNTIF(E1:E3, ">a")', '=COUNTIF(E1:E3, "<a")', '=COUNTIF(E1:E3, ">4")'].map(on)).toStrictEqual([1, 0, 1]);
+});
+
+test('ROUND goes by the number as written in tens, a half away from zero', () => {
+  const v = values(
+    grid([
+      [
+        '=ROUND(-2.5,0)',
+        '=ROUND(1.005,2)',
+        '=ROUND(2.675,2)',
+        '=ROUND(-1.005,2)',
+        '=ROUND(5.55*1.5,2)',
+        '=ROUND(25,-1)',
+        '=ROUND(-0.4,0)+1',
+        '=ROUND(1.4999,0)',
+        '=ROUND(123456789.125,2)',
+        '=ROUND(9007199254740991,0)',
+      ],
+    ]),
+  )[0];
+  expect(v).toStrictEqual([-3, 1.01, 2.68, -1.01, 8.33, 30, 1, 1, 123456789.13, 9007199254740991]);
+  expect(values(grid([['=ROUNDUP(1.1*3,1)', '=ROUNDUP(-2.01,0)', '=ROUNDDOWN(2.99,1)', '=ROUNDUP(21,-1)', '=ROUNDDOWN(-29,-1)']]))[0]).toStrictEqual([3.3, -3, 2.9, 30, -20]);
+});
+
+test('a chain of formulas as long as a sheet comes to its end whichever way it runs', () => {
+  const col = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const long = (f: (r: number, c: number) => string, w = 26) =>
+    values(
+      grid(
+        Array.from({ length: 1000 }, (_, r) => Array.from({ length: w }, (_, c) => f(r + 1, c))),
+        Array(w).fill('number'),
+      ),
+    );
+  // Up each column, up a balance with a function round it, and through every cell of the sheet, one ending in a ring.
+  expect(long((r, c) => (r < 1000 ? `=${col[c]}${r + 1}+1` : '1'))[0]).toStrictEqual(Array(26).fill(1000));
+  expect(long((r, c) => (c ? (r < 1000 ? `=IF(A${r}="","",ROUND(B${r + 1}+A${r},2))` : '0') : '1'), 2)[0][1]).toBe(999);
+  const snake = (end: string) => long((r, c) => (c < 25 ? `=${col[c + 1]}${r}+1` : r < 1000 ? `=A${r + 1}+1` : end));
+  expect(snake('1')[0][0]).toBe(26000);
+  expect(new Set(snake('=A1').flat())).toStrictEqual(new Set(['#CIRC']));
+  expect(long((r, c) => (r < 1000 ? `=SUM(${col[c]}${r + 1}:${col[c]}1000)` : '1'), 2)[990][0]).toBe(256);
+});

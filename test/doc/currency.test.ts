@@ -74,3 +74,18 @@ test("the workbook gives each money column its own sign, the document's where it
   expect(sheet).toContain('<c r="C2" s="4"><v>90</v></c>');
   expect(sheet).toContain('<c r="D2" s="5"><v>3</v></c>');
 });
+
+test('an amount is read only where it is surely one: brackets are a minus, and words beside a number leave it words', () => {
+  const money = (s: string) => parseLiteral(s, 'money');
+  expect(['(500)', '($1,200.50)', '$(500)', '(500) USD', '( 45 )', '(0)'].map(money)).toStrictEqual([-500, -1200.5, -500, -500, -45, 0]);
+  expect(['US$5', '5 $US', 'kr 50', '50 kr.', 'Rs.500', '1200 gbp', '$5 USD', '$.50', '- $5', '-$5', '100円', '12 zł', '0.5 BTC', '1e3'].map(money)).toStrictEqual([
+    5, 5, 50, 50, 500, 1200, 5, 0.5, -5, -5, 100, 12, 0.5, 1000,
+  ]);
+  const words = ['12k', '$1.5M', '5M€', 'K$ 5', 'Q1', '5 kg', 'Jan 5', '5 MIO', '~50', '<100', '#12', '3 for 2', '$5/hr', '(-5)', '-(5)', '-$-5', '$0,125', '1,2345', '1.2.3'];
+  expect(words.map(money)).toStrictEqual(words);
+  // A dot may part thousands or decimals. Two parts, or a comma after it, say which; with one, a price for petrol in dollars still reads.
+  expect(['1.200,50 €', '€1.200,50', '1.200.000 €', '12,50 €', '1.20 €', '$3.499', '3.499'].map(money)).toStrictEqual([1200.5, 1200.5, 1200000, 12.5, 1.2, 3.499, 3.499]);
+  expect(['1.200 €', 'EUR 1.200', '1.200 kr'].map(money)).toStrictEqual(['1.200 €', 'EUR 1.200', '1.200 kr']);
+  // A number column takes no currency but the dollar sign, and only commas between thousands.
+  expect(['(500)', '1,200', '$1,200', '0,125', '1,2345', '3,5'].map((s) => parseLiteral(s, 'number'))).toStrictEqual(['(500)', 1200, 1200, '0,125', '1,2345', '3,5']);
+});

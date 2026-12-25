@@ -269,3 +269,100 @@ test('a range to the last row or column stays inside the sheet when lines are pu
   expect(col(apply(doc, { op: 'rows', at: 0, r: 2, n: 1 }))).toStrictEqual(['=SUM(A1:A1000)', '=SUM(A2:Z2)', '=SUM($A$1:$A$1000)', '=A999']);
   expect(col(apply(parse('A | B\n--- | ---\n1 | =SUM(B1:Z1)\n'), { op: 'cols', at: 0, c: 0, n: 1 }))).toStrictEqual(['=SUM(A1:Z1)']);
 });
+
+test('a sort goes by what each cell comes to, not by its digits', () => {
+  const order = (type: ColType, cells: string[], descending = false) => {
+    const t = grid(
+      cells.map((x) => [x]),
+      [type],
+    );
+    return sortRows(t, 0, descending, values(t)).values.map((r) => r[0]);
+  };
+  expect(order('money', ['$1,200', '-$5', '$300', '', '(60)', '$45', '-$50'])).toStrictEqual(['(60)', '-$50', '-$5', '$45', '$300', '$1,200', '']);
+  expect(order('money', ['$1,200', '$45', '', '$300'], true)).toStrictEqual(['$1,200', '$300', '$45', '']);
+  expect(order('date', ['3/1/2027', '12/1/2026', '=DATE(2027,1,5)', 'soon', '2026-11-05'])).toStrictEqual(['2026-11-05', '12/1/2026', '=DATE(2027,1,5)', '3/1/2027', 'soon']);
+  expect(order('percent', ['50%', '=1/4', '9', '10%'])).toStrictEqual(['9', '10%', '=1/4', '50%']);
+  expect(order('number', ['2,000,000', '300', '1,200', '45'])).toStrictEqual(['45', '300', '1,200', '2,000,000']);
+  // In a column of words, words that write an amount go by it too.
+  expect(order('text', ['$1,200', 'b', '$45', '$300', 'a'])).toStrictEqual(['$45', '$300', '$1,200', 'a', 'b']);
+});
+
+test('a sort leaves last rows that read their own column where they are; a formula copied down sorts', () => {
+  const foot = (...rows: string[]) => [false, true].map((sorting) => footRow(grid(rows.map((r) => r.split('|'))), sorting));
+  // The chart still draws these rows (the first number), and a sort leaves them at the foot (the second).
+  expect(foot('b|5', 'a|3', 'Total|=B1+B2')).toStrictEqual([3, 2]);
+  expect(foot('b|5', 'a|3', 'Total|=SUM(B1,B2)')).toStrictEqual([3, 2]);
+  expect(foot('b|5|1', 'a|3|2', 'Total|=SUM(B1:B2)|3')).toStrictEqual([3, 2]);
+  expect(foot('b|5', 'a|3', '|', 'Subtotal|=B1+B2', 'Tax|=B4*8%', '|', 'Total|=B4+B5')).toStrictEqual([7, 3]);
+  expect(foot('b|5', 'a|3', 'Tax|=B1*0.1', 'Total|=SUM(B1:B3)')).toStrictEqual([3, 2]);
+  expect(foot('b|5', 'a|3', 'Total|=SUM(B1:B2)')).toStrictEqual([2, 2]);
+  // A running total, a balance and a share of the whole are data.
+  expect(foot('a|1|=SUM(B$1:B1)', 'b|2|=SUM(B$1:B2)', 'c|3|=SUM(B$1:B3)')).toStrictEqual([3, 3]);
+  expect(foot('a|1|=B1', 'b|2|=C1+B2', 'c|3|=C2+B3')).toStrictEqual([3, 3]);
+  expect(foot('a|1|=B1*2', 'b|2|=B2*2')).toStrictEqual([2, 2]);
+});
+
+test('property: sorted by any column, typed cells are in the order of their values, blanks last, and a total at the foot comes to the same', () => {
+  const typed: [ColType, fc.Arbitrary<string>][] = [
+    ['money', fc.tuple(fc.integer({ min: -5000, max: 5000 }), fc.nat(3)).map(([n, k]) => [String(n), `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US')}`, `(${Math.abs(n)})`, `${n} EUR`][k])],
+    [
+      'date',
+      fc
+        .tuple(fc.integer({ min: 2020, max: 2030 }), fc.integer({ min: 1, max: 12 }), fc.integer({ min: 1, max: 31 }), fc.nat(3))
+        .map(([y, m, d, k]) => [`${m}/${d}/${y}`, `${y}-${m}-${d}`, `=DATE(${y},${m},${d})`, `${d}/${m}/${y}`][k]),
+    ],
+    ['percent', fc.tuple(fc.integer({ min: -200, max: 200 }), fc.nat(2)).map(([n, k]) => [`${n}%`, String(n), `=${n}/100`][k])],
+    ['number', fc.integer({ min: -1e7, max: 1e7 }).map((n) => n.toLocaleString('en-US'))],
+  ];
+  const totals = ['=B1+B2', '=SUM(B1,B2)', '=SUM(B1:Bn)'];
+  holds(
+    fc.constantFrom(...typed).chain(([type, cell]) =>
+      fc.record({
+        type: fc.constant(type),
+        cells: fc.array(fc.oneof({ weight: 5, arbitrary: cell }, fc.constant('')), { minLength: 2, maxLength: 9 }),
+        total: fc.constantFrom(...totals),
+        more: fc.boolean(),
+        down: fc.boolean(),
+      }),
+    ),
+    ({ type, cells, total, more, down }) => {
+      const n = cells.length;
+      const t = grid([...cells.map((x, i) => [String(i), x, String(i)]), ['Total', total.replace('n', String(n)), more ? '3' : '']], ['text', type, 'number']);
+      expect(footRow(t, true)).toBe(n);
+      const was = values(t);
+      const rows = [...sortRows(t, 1, down, was, footRow(t, true)).values, t.rows[n]];
+      const now = values({ ...t, rows });
+      const keys = now.slice(0, n).map((r) => r[1]);
+      const filled = keys.filter((v) => v !== null);
+      expect(keys.slice(0, filled.length)).toStrictEqual(filled);
+      const nums = filled.filter((v) => typeof v === 'number');
+      expect(nums).toStrictEqual([...nums].sort((a, b) => (down ? b - a : a - b)));
+      expect(now.map((r) => r[0]).sort()).toStrictEqual(was.map((r) => r[0]).sort());
+      if (total === totals[2]) expect(now[n][1]).toBeCloseTo(was[n][1] as number, 6);
+      else expect(now[n][1]).not.toBe('#CIRC');
+    },
+  );
+});
+
+test('property: COUNTIF finds every typed cell by the words typed in it', () => {
+  const cells: [ColType, fc.Arbitrary<string>][] = [
+    [
+      'date',
+      fc.tuple(fc.integer({ min: 2020, max: 2030 }), fc.integer({ min: 1, max: 12 }), fc.integer({ min: 1, max: 31 }), fc.boolean()).map(([y, m, d, us]) => (us ? `${m}/${d}/${y}` : `${y}-${m}-${d}`)),
+    ],
+    ['percent', fc.integer({ min: 0, max: 200 }).map((n) => `${n}%`)],
+    ['money', fc.nat(9999).map((n) => `$${n.toLocaleString('en-US')}`)],
+    ['money', fc.integer({ min: 1, max: 9999 }).map((n) => `(${n}) GBP`)],
+    ['number', fc.nat(1e6).map((n) => n.toLocaleString('en-US'))],
+    ['text', fc.constantFrom('Run', 'Q1', '12k', '6%', '$5', '7')],
+  ];
+  holds(
+    fc.constantFrom(...cells).chain(([type, cell]) => fc.tuple(fc.constant(type), fc.array(cell, { minLength: 1, maxLength: 6 }), fc.nat(5))),
+    ([type, col, k]) => {
+      const x = col[k % col.length];
+      const t = grid([...col.map((v) => [v, '']), ['', `=COUNTIF(A1:A${col.length}, "${x}")`]], [type, 'number']);
+      const v = values(t);
+      expect(v[col.length][1]).toBe(v.slice(0, col.length).filter((r) => r[0] === v[k % col.length][0]).length);
+    },
+  );
+});
