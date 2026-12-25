@@ -145,27 +145,30 @@ test('the brake: a hundred cards a day from one address, the 101st refused until
 const content = (page: string, name: string) => new RegExp(`<meta (?:property|name)="${name.replace(/[.:]/g, '\\$&')}" content="([^"]*)"`).exec(page)?.[1];
 
 // The page a shared link opens (2026-10-15): the card's app's page, tagged, at /c/<id>; the one page the Worker runs for.
-test('/c/<id> is the card’s app’s page with the card in its tags, cached an hour; unknown, expired or malformed goes home, keeping the hash', async () => {
+test('/c/<id> is the card’s app’s page with the card in its tags, asked for each time; unknown, expired or malformed goes home, keeping the hash', async () => {
   const store = new MemStore();
   const edge = new MemEdge();
   const ask = site(store, edge);
   const { id } = (await (await ask(post(body({ title: 'Trip "plans"', text: 'Day one.', app: 'trip' })))).json()) as { id: string };
   const res = await ask(get(`/c/${id}`));
   expect(res.status).toBe(200);
-  expect(res.headers.get('cache-control')).toBe('public, max-age=3600, no-transform');
+  expect(res.headers.get('cache-control')).toBe('no-cache, no-transform');
   expect(res.headers.get('content-type')).toMatch(/^text\/html/);
   const page = await res.text();
   expect(content(page, 'og:title')).toBe('Trip &quot;plans&quot;');
   expect(content(page, 'og:description')).toBe('Day one.');
   expect(content(page, 'og:image')).toBe(`${SITE}/card/${id}.png`);
   for (const tag of CARD_TAGS) expect(tagCount(page, tag), tag).toBe(1);
-  // Read once, kept at the edge.
+  // The card is read once and kept at the edge; the page is the build's own.
   let reads = 0;
   const card = store.card.bind(store);
   store.card = (i) => (reads++, card(i));
-  await ask(get(`/c/${id}`));
+  const deployed = { fetch: async () => new Response(SHELL.replace('</head>', '<script src="/assets/app-new.js"></script></head>'), { headers: { 'content-type': 'text/html' } }) };
+  const after = await (await handleSite(get(`/c/${id}`), { assets: deployed, store, key: KEY, edge, now: NOW })).text();
   expect(reads).toBe(0);
-  expect(edge.kept.get(`${SITE}/c/${id}`)!.headers.get('cache-control')).toBe('public, max-age=3600, no-transform');
+  expect(after).toContain('app-new.js');
+  expect(content(after, 'og:description')).toBe('Day one.');
+  expect([...edge.kept.keys()]).not.toContain(`${SITE}/c/${id}`);
   // Gone, or never there: the home page, by a redirect that keeps the hash.
   for (const [path, now] of [
     ['/c/zzzzzzz', NOW],
@@ -219,7 +222,9 @@ test('the edge: a card and a page with it are read from the database once, howev
   }
   expect(reads).toBe(2);
   expect(edge.kept.get(`${SITE}/card/${id}.png`)!.headers.get('cache-control')).toBe(`public, max-age=${30 * 86400}`);
-  expect(edge.kept.get(`${SITE}/c/${id}`)!.headers.get('cache-control')).toBe('public, max-age=3600, no-transform');
+  expect(edge.kept.get(`${SITE}/card/${id}.json`)!.headers.get('cache-control')).toBe(`public, max-age=${30 * 86400}`);
+  // The kept words have no address of their own.
+  expect((await ask(get(`/card/${id}.json`))).status).toBe(404);
 });
 
 test("the shortener's landing page carries the site's own card, each tag once, whatever its query", async () => {
