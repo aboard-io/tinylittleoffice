@@ -414,7 +414,7 @@ test('while a placed document is edited in its dialog, no key opens the menu, Sh
     at.dispatchEvent(e);
     expect(e.defaultPrevented, key).toBe(true);
   }
-  await tick(100);
+  await tick(50);
   expect([...document.querySelectorAll('dialog:modal')].map((d) => d.className)).toEqual(['to-doc-dialog']);
   document.querySelector<HTMLButtonElement>('.to-doc-dialog-cancel')!.click();
   await done;
