@@ -145,19 +145,36 @@ export interface Placement extends Mounted {
  */
 export async function place<C>(opened: Opened, into: Element, moved?: (address: string) => void, own?: Own<C>): Promise<Placement> {
   let at = opened.address;
+  /** The changes the editor makes while it is mounted (a loosely written deck is settled), kept once it is there. */
+  let early: Op[] | null = [];
+  /** How many changes were made, and the latest whose address was told: an earlier one's may be ready after it. */
+  let made = 0;
+  let told = 0;
+  const keep = (ops: Op[]) => {
+    const turn = ++made;
+    void opened.changed(ops, mounted.editor.value).then(
+      (address) => {
+        if (turn < told) return;
+        told = turn;
+        if (address !== at) moved?.((at = address));
+      },
+      () => {},
+    );
+  };
   const mounted = await mount(opened.app, opened.text, into, () => {}, {
     ...own,
     readOnly: own?.readOnly || opened.readOnly,
     onOps: (ops, base) => {
       own?.onOps?.(ops, base);
-      void opened.changed(ops, mounted.editor.value).then(
-        (address) => void (address !== at && moved?.((at = address))),
-        () => {},
-      );
+      if (early) early.push(...ops);
+      else keep(ops);
     },
   });
   const offRemote = opened.remote?.(mounted.applyRemote) ?? (() => {});
   const offReset = opened.reset?.((text) => void (mounted.editor.value = text)) ?? (() => {});
+  const settled = early;
+  early = null;
+  if (settled.length) keep(settled);
   return {
     ...mounted,
     close() {

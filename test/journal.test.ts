@@ -485,6 +485,7 @@ test('a snapshot every SNAPSHOT_EVERY entries, by the writer that gets there; a 
     a.changed([bad]);
     await until(() => own.length > 0, 3000, 'the writer was never reset');
     expect(own[0]).toBe('x'.repeat(SNAPSHOT_EVERY) + '.\n');
+    expect(a.status).toBe('dropped');
     expect(store.journals.get(id)!.last).toBe(SNAPSHOT_EVERY + 3);
     a.close();
     b.close();
@@ -523,6 +524,151 @@ test('a person’s store: made on one device, opened on another by its address, 
     phone.close();
     laptop.close();
     expect(await SyncStore.open('https://journal.test/j/nope#wx', 'ann')).toBeNull();
+  } finally {
+    done();
+  }
+});
+
+test('a full journal drops what its latest snapshot covers, and goes on; its history then starts at that snapshot', async () => {
+  const store = new MemStore();
+  const done = served(store);
+  try {
+    const { address } = await newShared(SERVICE, 'write', '.\n', 'ann');
+    const late = (await openShared(address, 'late'))!;
+    const a = (await openShared(address, 'ann'))!;
+    const id = store.journals.keys().next().value!;
+    a.changed([insert(0, 0, 'a')]);
+    await until(() => a.seq === 2 && a.status === 'saved');
+    // Full, with no snapshot but the first: the writer appends one, and its change after it.
+    store.journals.get(id)!.bytes = MAX_BYTES;
+    a.changed([insert(0, 0, 'b')]);
+    await until(() => a.seq === 4 && a.status === 'saved', 3000, 'never taken');
+    expect(store.entries.get(id)!.map((e) => [e.seq, e.kind])).toEqual([
+      [3, 'snapshot'],
+      [4, 'ops'],
+    ]);
+    // A page that had read up to an entry now gone takes the document again; the history says nothing of what is gone.
+    const reset: string[] = [];
+    late.onReset((t) => reset.push(t));
+    await until(() => reset.length > 0);
+    expect(reset).toEqual(['ba.\n']);
+    expect((await versions(address))!.map((v) => v.seq)).toEqual([3, 4]);
+    expect(await textAt(address, 2)).toBeNull();
+    expect(await textAt(address, 3)).toBe('a.\n');
+    expect(await textAt(address, 4)).toBe('ba.\n');
+    await a.close();
+    await late.close();
+  } finally {
+    done();
+  }
+});
+
+test('a person’s store never fills: its older indexes go when the journal has no more room', async () => {
+  const store = new MemStore();
+  const done = served(store);
+  try {
+    const mine = await SyncStore.make(SERVICE, 'ann');
+    for (let i = 0; i < 150; i++) await mine.add({ id: String(i), address: 'x'.repeat(1600), app: 'write', title: `Note ${i}` });
+    const id = store.journals.keys().next().value!;
+    for (let i = 0; i < 40; i++) await mine.rename('0', `Name ${i}`);
+    // The real limit, a little ahead.
+    store.journals.get(id)!.bytes += MAX_BYTES;
+    const there = store.entries.get(id)!.length;
+    await mine.rename('0', 'Last name');
+    await mine.remove('1');
+    expect(store.entries.get(id)!.length).toBeLessThan(there);
+    expect((await SyncStore.open(mine.address, 'ann'))!.list().map((d) => d.title)).toEqual(expect.arrayContaining(['Last name', 'Note 149']));
+    expect(mine.list()).toHaveLength(149);
+  } finally {
+    done();
+  }
+}, 30_000);
+
+test('others’ changes that come before anyone listens are told to the first who does, in order; a reset too', async () => {
+  const store = new MemStore();
+  const done = served(store);
+  try {
+    const { address } = await newShared(SERVICE, 'write', '.\n', 'ann');
+    const a = (await openShared(address, 'ann'))!;
+    const b = (await openShared(address, 'bob'))!;
+    for (const [i, c] of ['x', 'y', 'z'].entries()) {
+      b.changed([insert(0, i, c)]);
+      await until(() => b.seq === i + 2);
+    }
+    await new Promise((r) => setTimeout(r, 30));
+    let doc = parse(a.text);
+    a.onRemote((ops) => (doc = applyAll(doc, ops)));
+    await until(() => write(doc) === 'xyz.\n', 1000, `never told: ${write(doc)}`);
+    const c = (await openShared(address, 'cy'))!;
+    const w = new Journal(SERVICE, (await parseAddress(address))!.keys);
+    await w.append(5, 'snapshot', { by: 'mallory', at: 0, app: 'write', text: 'Other.\n' });
+    await new Promise((r) => setTimeout(r, 30));
+    const resets: string[] = [];
+    c.onReset((t) => resets.push(t));
+    await until(() => resets.length > 0);
+    expect(resets).toEqual(['Other.\n']);
+    for (const s of [a, b, c]) await s.close();
+  } finally {
+    done();
+  }
+});
+
+test('one change past what an entry holds goes in several that make the same document, in any script, and what follows it goes too', async () => {
+  const store = new MemStore();
+  const done = served(store);
+  try {
+    const { address } = await newShared(SERVICE, 'write', '.\n', 'ann');
+    const a = (await openShared(address, 'ann'))!;
+    let doc = parse(a.text);
+    const change = async (op: Op) => {
+      doc = applyAll(doc, [op]);
+      a.changed([op]);
+      await until(() => a.status !== 'saving', 30_000);
+      expect(a.status).toBe('saved');
+    };
+    const paste = 'word '.repeat(60_000).trim();
+    await change({ op: 'splice', at: 1, n: 0, blocks: [{ k: 'p', runs: [{ t: paste }] }] });
+    await change({ op: 'splice', at: 0, n: 1, blocks: [{ k: 'h', level: 1, runs: [{ t: 'Small' }] }] });
+    // Three bytes a character, and marks across the cuts.
+    const han = [{ t: '漢字かな'.repeat(20_000), b: true as const }, { t: '😀 '.repeat(20_000) + 'end' }];
+    await change({ op: 'text', at: 1, from: 4, to: 9, runs: han });
+    await change({ op: 'splice', at: 0, n: 2, blocks: Array.from({ length: 300 }, (_, i) => ({ k: 'p', runs: [{ t: `${i} ${'é'.repeat(400)}` }] })) });
+    expect((await textAt(address, a.seq)) === write(doc)).toBe(true);
+    // A sheet's rows, with a formula and a lock.
+    const rows = Array.from({ length: 5000 }, (_, i) => [`Row ${i} of a long table of them`, i ? String(i) : '=SUM(B2:B5000)']);
+    const cols = [
+      { name: 'A', type: 'text' as const },
+      { name: 'B', type: 'number' as const },
+    ];
+    await change({ op: 'splice', at: 0, n: 300, blocks: [{ k: 'table', cols, rows, a: { kv: { lock: 'A1:A9' } } }] });
+    await change({ op: 'cells', at: 0, r: 0, c: 0, values: rows.map((r) => [`${r[0]} again`]) });
+    expect((await openShared(address, 'bob'))!.text === write(doc)).toBe(true);
+    for (const e of [...store.entries.values()][0]) expect(e.c.length).toBeLessThanOrEqual(MAX_ENTRY);
+    await a.close();
+  } finally {
+    done();
+  }
+}, 60_000);
+
+test('a change no entry can hold is dropped and said so: the status, the document as the journal has it; the next change is taken', async () => {
+  const store = new MemStore();
+  const done = served(store);
+  try {
+    const { address } = await newShared(SERVICE, 'write', '.\n', 'ann');
+    const a = (await openShared(address, 'ann'))!;
+    const told: string[] = [];
+    a.onStatus((s) => told.push(s));
+    const resets: string[] = [];
+    a.onReset((t) => resets.push(t));
+    a.changed([{ op: 'splice', at: 0, n: 0, blocks: [{ k: 'fence', lang: '', body: 'x'.repeat(400_000) }] }]);
+    await until(() => resets.length > 0);
+    expect(resets).toEqual(['.\n']);
+    await until(() => told.length === 2);
+    expect(told).toEqual(['saving', 'dropped']);
+    a.changed([insert(0, 0, 'on')]);
+    await until(() => a.status === 'saved');
+    expect(await textAt(address, a.seq)).toBe('on.\n');
+    await a.close();
   } finally {
     done();
   }

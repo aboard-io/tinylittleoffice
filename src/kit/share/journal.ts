@@ -30,6 +30,8 @@ export interface Keys {
 const NAME = 'tinylittleoffice journal';
 /** An entry's plaintext is padded to a multiple of this many bytes, to hide its length. */
 export const PAD = 256;
+/** The longest ciphertext the service takes in an entry, in characters (MAX_ENTRY in backends/journal/journal.ts). */
+export const MAX_ENTRY = 350_000;
 const SECRET = /^[A-Za-z0-9_~-]{43}$/;
 
 const derive = (secret: Uint8Array, use: 'read' | 'write') => box.hkdfBytes(secret, new Uint8Array(0), `${NAME} ${use} v1`);
@@ -109,7 +111,7 @@ export interface Read {
 /** The answer to an append: the seq it took, or the newer entries when the seq was stale. */
 export type Appended = { seq: number } | { entries: Entry[] };
 
-class JournalError extends Error {
+export class JournalError extends Error {
   status: number;
   constructor(status: number, message: string) {
     super(message);
@@ -141,17 +143,23 @@ export class Journal {
   private headers(json: boolean): Record<string, string> {
     return { ...(json ? { 'content-type': 'application/json' } : {}), ...(this.keys.token ? { authorization: `Bearer ${this.keys.token}` } : {}) };
   }
+  /** Seals an entry. One too long for the service is refused here as the service would refuse it. */
+  private async seal(seq: number, kind: Kind, content: unknown): Promise<Entry> {
+    const entry = await sealEntry(this.keys, seq, kind, content);
+    if (entry.c.length > MAX_ENTRY) throw new JournalError(400, 'too much for one entry of a journal');
+    return entry;
+  }
   /** Makes the journal with a snapshot as its first entry. */
   async make(content: unknown): Promise<void> {
     if (!this.keys.token) throw new JournalError(401, 'a reader cannot make a journal');
-    const entry = await sealEntry(this.keys, 1, 'snapshot', content);
+    const entry = await this.seal(1, 'snapshot', content);
     const res = await fetch(this.url, { method: 'PUT', headers: this.headers(true), body: JSON.stringify({ verifier: await verifierOf(this.keys.token), entry }) });
     if (res.status !== 201) await failed(res);
   }
   /** Appends `content` at `seq`, or returns the newer entries when `seq` was not the next. */
   async append(seq: number, kind: Kind, content: unknown): Promise<Appended> {
     if (!this.keys.token) throw new JournalError(401, 'a reader cannot write');
-    const entry = await sealEntry(this.keys, seq, kind, content);
+    const entry = await this.seal(seq, kind, content);
     const res = await fetch(this.url, { method: 'POST', headers: this.headers(true), body: JSON.stringify(entry) });
     if (res.status === 201 || res.status === 409) return (await res.json()) as Appended;
     return failed(res);

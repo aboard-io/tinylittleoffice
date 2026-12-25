@@ -289,10 +289,10 @@ const { address, reader } = await newShared('https://journal.example.org/', 'wri
 const shared = await open(address, { by: 'Ann' }); // the name on this person's changes
 if (shared) {
   await place(shared, main);
-  shared.status?.((s) => show(s)); // 'saving', 'saved' or 'failed'
+  shared.status?.((s) => show(s)); // 'saving', 'saved', 'failed' or 'dropped'
 }
 
-await versions(address);  // every entry: seq, by, at, kind
+await versions(address);  // every entry the journal keeps: seq, by, at, kind
 await textAt(address, 3); // the document as it was after entry 3
 
 // A person's own list of documents, the same on each device that has the store's address.
@@ -302,7 +302,13 @@ store.watch((documents) => draw(documents));
 ```
 
 Show the status to the person. When the server cannot be reached the status is `failed`; the changes are kept in the page
-and sent again until they are taken, so a page closed before `saved` loses them.
+and sent again until they are taken, so a page closed before `saved` loses them. `dropped` means the last changes were
+given up and the editor shows the journal's document again. This happens when a change could not be combined with someone
+else's, or when one thing in it is too big for the journal: a picture or a block of code over about 256 KB. Longer text and
+tables go in parts.
+
+A journal holds 32 MB. When it is full it drops the entries that its latest snapshot covers, so `versions` then starts at
+that snapshot, and `textAt` gives `null` for an entry that is gone.
 
 `SyncStore.open(address, by)` opens the store on another device. `readerAddressOf(address)` gives the read-only address
 for a writer's. [backends/README.md](../backends/README.md) describes the service.
