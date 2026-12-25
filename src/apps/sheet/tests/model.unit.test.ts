@@ -348,6 +348,28 @@ test('words kept words (an apostrophe, a rich cell’s \\=) are words in the CSV
   expect([...sheet.matchAll(/<f>([^<]*)<\/f>/g)].map((m) => m[1])).toStrictEqual(['1+1']);
 });
 
+test('the workbook holds what Excel can read: check boxes as numbers, a broken formula as its text, the arguments Excel needs, and the last row', () => {
+  const text = 'Task | Done:check | N:number\n--- | --- | ---\na | x | 1.5\nb | no | =ROUND(C1)\n=SUM(B1:B1000) | | =SUM(C$1:C$1000)+C1000\n=garbage(( | | =A4&"!"\n=ABS(1,2) | | =IF(C1)\n';
+  const book = def.exports!.find((x) => x.ext === 'xlsx')!.build(text, { def, title: '', link: '' }) as Uint8Array;
+  const files = unzipSync(book);
+  const sheet = strFromU8(files['xl/worksheets/sheet1.xml']);
+  expect(sheet).toMatch(/<c r="B2" s="4"><v>1<\/v><\/c>/);
+  expect(sheet).toMatch(/<c r="B3" s="4"><v>0<\/v><\/c>/);
+  expect(strFromU8(files['xl/styles.xml'])).toContain('formatCode="[=1]&quot;☑&quot;;[=0]&quot;☐&quot;;General"');
+  expect([...sheet.matchAll(/<f>([^<]*)<\/f>/g)].map((m) => m[1])).toEqual(['ROUND(C2,0)', 'SUM(B2:B1001)', 'SUM(C$2:C$1001)+C1001', 'A5&amp;&quot;!&quot;', 'IF(C2,1,0)']);
+  expect([...sheet.matchAll(/<t xml:space="preserve">([^<]*)<\/t>/g)].map((m) => m[1])).toEqual(['Task', 'Done', 'N', 'a', 'b', '=garbage((', '=ABS(1,2)']);
+  expect(['=ROUNDUP(A1)', '=rounddown( A1 )', '=ROUND(ABS(A1),2)', '=ROUND()', '=TODAY()', '=IF(A1>5,"a,b")', '=COUNT()', '=ROUND (A1, 1)'].map((f) => toExcelFormula(f))).toEqual([
+    'ROUNDUP(A1,0)',
+    'ROUNDDOWN( A1 ,0)',
+    'ROUND(ABS(A1),2)',
+    null,
+    'TODAY()',
+    'IF(A1>5,"a,b",0)',
+    null,
+    'ROUND (A1, 1)',
+  ]);
+});
+
 test('charts: labels from the first column, a series a column of numbers, flows from From | To | Amount; the suggestion', () => {
   const v = readSheet(parse('Month | Sales:number | Costs:number\n--- | --- | ---\nJan | 10 | 4\nFeb | 12 | 5\nMar | 15 | 6\nApr | 11 | 4\n'));
   const d = chartOfSheet(v);
