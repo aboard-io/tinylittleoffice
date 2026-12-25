@@ -12,7 +12,7 @@ const PREFIX = 'tlo-';
 const here = import.meta.url;
 const workerUrl = (): string => new URL('../sw.js', here).href;
 
-/** Registers the worker, or removes it and its caches. Never throws. */
+/** Registers the worker, or removes it and its caches. Another project's worker on the same host (a mirror's, docs/mirror.md) stays. Never throws. */
 export async function keepOffline(on: boolean): Promise<void> {
   const workers = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
   try {
@@ -20,7 +20,8 @@ export async function keepOffline(on: boolean): Promise<void> {
       await workers?.register(workerUrl());
       return;
     }
-    for (const r of (await workers?.getRegistrations()) ?? []) await r.unregister();
+    const scope = new URL('.', workerUrl()).href;
+    for (const r of (await workers?.getRegistrations()) ?? []) if (r.scope === scope) await r.unregister();
     if (typeof caches !== 'undefined') for (const k of await caches.keys()) if (k.startsWith(PREFIX)) await caches.delete(k);
   } catch {
     // No worker is possible here (some private windows): the site works online only.
