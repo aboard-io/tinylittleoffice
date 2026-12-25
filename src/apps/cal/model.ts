@@ -1,29 +1,26 @@
 /**
- * Calendar's document, read and edited (docs/kernel.md §3). A span of time is a list item: when it is, then
- * what, the words rich text:
+ * The Calendar's model. A span is a list item that starts with its dates:
  *
  *   ---
  *   zone: America/New_York
  *   green: Sam
  *   ---
- *   - 2027-03-01: Launch                                a day: a floating date, the same everywhere
+ *   - 2027-03-01: Launch                                a day, the same date everywhere
  *   - 2027-03-01 to 2027-03-03: Offsite {color=green}   several days
- *   - 2027-03-10 09:00-10:30: Retro {every=week}        a time, in the head's zone (the reader's without one)
+ *   - 2027-03-10 09:00-10:30: Retro {every=week}        a time, in the head's zone
  *   - 2027-03-10 22:00 to 2027-03-11 01:00: Party       a time that runs past midnight
  *
- * A timed span is an instant: written as the clock reads in the document's zone, read back to the same
- * instant, shown in whichever zone the viewer picks. A document that names no zone is read in its reader's: a
- * template's 17:30 is half past five in the evening wherever it is opened. A span may have a colour (`color=green`; the head says
- * what a colour stands for, "green: Sam", "indigo: Paul" for the default) and may repeat: `every=day`,
- * `week`, `month` or `year`, with `times=9` or `until=2027-06-01`, else for ever. A timed repeat keeps its
- * time of day in the document's zone across a clock change.
+ * A timed span is an instant, written in the document's zone. A document without a zone is read in its reader's, so a
+ * template's 17:30 is 17:30 everywhere. The head names what a color stands for ("green: Sam").
  *
- * The same items are a schedule (`view: gantt` in the head): an item's depth nests it under the task above,
- * `{done=40%}` says how far along it is and `- [x]` that it is done; a task with parts under it spans them.
+ * A span repeats with `every=day`, `week`, `month` or `year`, limited by `times=9` or `until=2027-06-01`. A timed
+ * repeat keeps its time of day across a clock change.
  *
- * `readCal` is the view, a pure function of the document; every command gives operations (`Op[]`), so undo
- * sees primitives only. Days are counted from 1970-01-01, as the kernel counts them; a timed span's start is
- * minutes since 1970 UTC. Nothing here touches the DOM.
+ * With `view: gantt` in the head the items are a schedule: depth nests a task, `{done=40%}` is its progress, `- [x]`
+ * means done, and a task with subtasks covers them.
+ *
+ * Days are counted from 1970-01-01, and a timed start is minutes since 1970 UTC. Every command returns the operations
+ * that make the change.
  */
 import {
   applyAll,
@@ -53,27 +50,27 @@ export type Every = 'd' | 'w' | 'm' | 'y';
 
 export interface Repeat {
   every: Every;
-  /** How many times in all, the first included. */
+  /** The number of occurrences, including the first. */
   count?: number;
-  /** The last day a time of it may start on. Neither this nor `count`: for ever. */
+  /** The last day an occurrence may start on. Without this or `count`, it repeats forever. */
   until?: number;
 }
 
 export interface Span {
   kind: 'd' | 't';
-  /** 'd': a day counted from 1970. 't': minutes since 1970 UTC. */
+  /** For 'd', a day counted from 1970. For 't', minutes since 1970 UTC. */
   start: number;
-  /** 'd': whole days, at least 1. 't': minutes, at least 0. */
+  /** For 'd', whole days, at least 1. For 't', minutes, at least 0. */
   dur: number;
-  /** A key of CAL_COLORS; '' for the default. */
+  /** A key of CAL_COLORS, or '' for the default. */
   color: string;
   repeat?: Repeat;
 }
 
-/** A span as the dialog holds it: what an item is made of. */
+/** A span as the dialog edits it. */
 export interface Draft extends Span {
   label: Run[];
-  /** How far along, 0 to 100. */
+  /** Progress, 0 to 100. */
   done: number;
 }
 
@@ -82,23 +79,23 @@ export interface Item extends Draft {
   at: number;
   block: Li;
   depth: number;
-  /** The label in plain words. */
+  /** The label as plain text. */
   words: string;
 }
 
 export interface CalView {
-  /** The document's zone, '' when it has none. */
+  /** The document's zone, or ''. */
   zone: string;
-  /** The zone its times are read and written in: the document's own, else its reader's. */
+  /** The zone its times are read and written in: the document's, else the reader's. */
   tz: string;
-  /** What each colour stands for, by key. */
+  /** What each color stands for, by key. */
   legend: Record<string, string>;
   items: Item[];
   /** Drawn as a schedule: `view: gantt`. */
   gantt: boolean;
 }
 
-/** The colours a span may take: the key a span carries in the view, the word the document writes. */
+/** The colors of a span. The key is used in the view, and `word` in the document. */
 export const CAL_COLORS: Record<string, { word: string; name: () => string; hex: string }> = {
   '': { word: 'indigo', name: () => t('common-indigo'), hex: ACCENT },
   r: { word: 'red', name: () => t('common-red'), hex: '#b3261e' },
@@ -124,7 +121,7 @@ export const MAX_DEPTH = 3;
 const MANAGED = ['color', 'every', 'times', 'until', 'done'];
 const DAY_MS = 86400000;
 
-/** A colour's key from its word ("green") or its letter ("g"); undefined for one that is not a calendar colour. */
+/** A color's key from its word ("green") or letter ("g"). Undefined for any other color. */
 function colorKey(v: string | undefined): string | undefined {
   const s = v?.trim().toLowerCase() ?? '';
   if (!s) return undefined;
@@ -135,7 +132,7 @@ export function dayOf(s: string | undefined): number | null {
   const m = /^(\d{4})-(\d\d?)-(\d\d?)$/.exec(s?.trim() ?? '');
   return m ? ymdToDay(+m[1], +m[2], +m[3]) : null;
 }
-/** The minute (since 1970 UTC) a clock in `zone` reads h:min on a day. */
+/** The minute since 1970 UTC at which a clock in `zone` reads h:min on a day. */
 export function clockMinutes(day: number, h: number, min: number, zone: string): number {
   const { y, m, d } = dayToYmd(day);
   return Math.round(partsToUtc(y, m, d, h, min, zone) / 60000);
@@ -143,7 +140,7 @@ export function clockMinutes(day: number, h: number, min: number, zone: string):
 export const spanStartMs = (s: Span): number => (s.kind === 'd' ? s.start * DAY_MS : s.start * 60000);
 export const spanEndMs = (s: Span): number => (s.kind === 'd' ? (s.start + s.dur) * DAY_MS : (s.start + s.dur) * 60000);
 
-/** The first and last civil days a span covers; a timed span's are taken in `zone`. */
+/** The first and last days a span covers. For a timed span, in `zone`. */
 export function spanDays(s: Span, zone: string): [number, number] {
   if (s.kind === 'd') return [s.start, s.start + s.dur - 1];
   const a = utcToParts(spanStartMs(s), zone);
@@ -152,9 +149,9 @@ export function spanDays(s: Span, zone: string): [number, number] {
 }
 
 /**
- * When a span is, as written at the start of its item, and how many characters that took (the ": " after it
- * included): "2027-03-01", "2027-03-01 to 2027-03-03", "2027-03-10 09:00", "2027-03-10 09:00-10:30",
- * "2027-03-10 22:00 to 2027-03-11 01:00". A time that ends before it starts ends the next day.
+ * Reads the dates at the start of an item, and the number of characters they take, with the ": " after them:
+ * "2027-03-01", "2027-03-01 to 2027-03-03", "2027-03-10 09:00", "2027-03-10 09:00-10:30", "2027-03-10 22:00 to
+ * 2027-03-11 01:00". An end time before the start time is on the next day.
  */
 export function readWhen(text: string, zone: string): { kind: 'd' | 't'; start: number; dur: number; used: number } | null {
   const date = /^(\d{4})-(\d\d?)-(\d\d?)/.exec(text);
@@ -163,7 +160,7 @@ export function readWhen(text: string, zone: string): { kind: 'd' | 't'; start: 
   let rest = text.slice(date[0].length);
   const t0 = /^\s+(\d\d?):(\d\d)/.exec(rest);
   if (t0) rest = rest.slice(t0[0].length);
-  // The end: "to" or a dash, then a day, a time, or both.
+  // The end: "to" or a dash, then a day, a time or both.
   const end = /^\s*(?:to|–|-)\s*(?:(\d{4})-(\d\d?)-(\d\d?)(?:\s+(\d\d?):(\d\d))?|(\d\d?):(\d\d))/.exec(rest);
   if (end) rest = rest.slice(end[0].length);
   const sep = /^\s*:?\s*/.exec(rest)![0];
@@ -177,14 +174,14 @@ export function readWhen(text: string, zone: string): { kind: 'd' | 't'; start: 
   return { kind: 't', start: from, dur: Math.max(0, to - from), used };
 }
 
-/** A time as people type one: "10am", "10:30", "12:30-1:30 pm", "9 to 11am", with "at" or "@" before it. */
+/** A typed time: "10am", "10:30", "12:30-1:30 pm", "9 to 11am", with an optional "at" or "@" before it. */
 const HOUR = String.raw`(\d\d?)(?::([0-5]\d))?(?:\s?(am|pm|a\.m\.|p\.m\.))?`;
 const SPOKEN = new RegExp(String.raw`(?:^|\s)(?:(?:at|@)\s*)?${HOUR}(?:\s?(?:-|–|to)\s?${HOUR})?`, 'gi');
 
 /**
- * The time typed at the start or the end of an event's words, in minutes from midnight, and where in them it is; null
- * when they hold none. A number alone is no time: it takes minutes or am/pm. `half` is a reader whose clock has twelve
- * hours: with no am or pm, 1:00 to 6:59 is the afternoon.
+ * The time at the start or the end of an event's words, in minutes from midnight, and its place in them. Null when
+ * there is none; a number alone is not a time. With `half`, for a twelve-hour clock, 1:00 to 6:59 without am or pm is
+ * the afternoon.
  */
 export function timeIn(words: string, half: boolean): { from: number; dur: number; at: number; end: number } | null {
   for (const m of words.matchAll(SPOKEN)) {
@@ -197,13 +194,13 @@ export function timeIn(words: string, half: boolean): { from: number; dur: numbe
       if (p ? +h < 1 || +h > 12 : +h > 23) return NaN;
       return (p ? (+h % 12) + (/^p/i.test(p) ? 12 : 0) : +h) * 60 + +(min ?? 0);
     };
-    // "9-5pm", "11-1pm": the end's am or pm is the start's too, unless that puts it after the end.
+    // In "9-5pm" and "11-1pm" the start takes the end's am or pm, unless that puts it after the end.
     let from = minutes(h1, m1, p1 ?? (h2 ? p2 : undefined));
     let to = h2 ? minutes(h2, m2, p2) : 0;
     if (h2 && p2 && !p1 && from > to) from = (from + 720) % 1440;
     if (!p1 && !p2 && half && /^[1-6]$/.test(h1)) from += 720;
     if (!h2) to = from + 60;
-    // "12:30-1:30", "10am-1": the end's next time round the clock.
+    // In "12:30-1:30" and "10am-1" the end is the next such time after the start.
     if (h2 && !p2 && +h2 <= 12 && to <= from && to + 720 > from) to += 720;
     if (Number.isNaN(from + to)) continue;
     return { from, dur: to < from ? to + 1440 - from : to - from, at: before.trimEnd().length, end: before.trim() ? words.length : end + after.search(/\S/) };
@@ -211,7 +208,7 @@ export function timeIn(words: string, half: boolean): { from: number; dur: numbe
   return null;
 }
 
-/** When a span is, as its item starts: dates as they are, times as the clock reads in `zone`. */
+/** A span's dates as its item writes them, with times in `zone`. */
 function whenText(s: Span, zone: string): string {
   if (s.kind === 'd') return dayString(s.start) + (s.dur > 1 ? ` to ${dayString(s.start + s.dur - 1)}` : '');
   const a = utcToParts(spanStartMs(s), zone);
@@ -221,7 +218,7 @@ function whenText(s: Span, zone: string): string {
   return !s.dur ? `${da} ${ta}` : da === db ? `${da} ${ta}-${tb}` : `${da} ${ta} to ${db} ${tb}`;
 }
 
-/** The words at an item's start, up to the first icon or footnote: where its "when" is written. */
+/** The words at an item's start, up to the first icon or footnote. */
 function leadOf(runs: Run[]): string {
   let s = '';
   for (const r of runs) {
@@ -250,8 +247,8 @@ function readItem(b: Li, at: number, zone: string): Item | null {
 }
 
 /**
- * The spans of a document: its list items that start with a date, in order; every other block is left alone. A
- * document with no zone of its own is read in `reader`'s, this device's unless another is named.
+ * The spans of a document: its list items that start with a date, in order. Other blocks are ignored. `reader` is the
+ * zone for a document that names none.
  */
 export function readCal(doc: Doc, reader = localZone()): CalView {
   const named = doc.head.zone?.trim() ?? '';
@@ -274,8 +271,8 @@ export function readCal(doc: Doc, reader = localZone()): CalView {
 /* ---------- repeats ---------- */
 
 /**
- * Every time a span happens between two days (both included): the span itself, or, when it repeats, the
- * copies its rule makes, each starting on its own day. A timed span repeats at the same time of day in `zone`.
+ * A span's occurrences from one day to another, both included, each starting on its own day. Without a repeat, the
+ * span itself. A timed span keeps its time of day in `zone`.
  */
 export function occurrences<S extends Span>(s: S, fromDay: number, toDay: number, zone: string): S[] {
   const r = s.repeat;
@@ -285,8 +282,8 @@ export function occurrences<S extends Span>(s: S, fromDay: number, toDay: number
   const clock = s.kind === 't' ? utcToParts(spanStartMs(s), zone) : null;
   const p = clock ?? dayToYmd(a);
   const step = r.every === 'd' ? 1 : r.every === 'w' ? 7 : 0;
-  // Days and weeks are regular, so the times over before `fromDay` are skipped unvisited. Months and years are
-  // walked from the start: a 31st skips the short months, and only the times that happen count.
+  // Days and weeks are regular, so skip the ones before `fromDay`. Months and years are counted from the start,
+  // because a 31st skips the short months and only real occurrences count toward `count`.
   let n = step ? Math.max(0, Math.floor((fromDay - b) / step)) : 0;
   for (let seen = n; r.count === undefined || seen < r.count; n++) {
     const day = step ? a + n * step : ymdToDay(r.every === 'y' ? p.y + n : p.y, r.every === 'm' ? p.m + n : p.m, p.d);
@@ -304,7 +301,7 @@ export function today(now = new Date()): number {
   return ymdToDay(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-/** The day whose month a calendar opens on: the next thing still to come (a repeat's next time), else the last, else today. */
+/** The day whose month a calendar opens on: the next event's, else the last one's, else today. */
 export function openingDay(v: CalView, zone: string, nowMs = Date.now()): number {
   const now = utcToParts(nowMs, zone);
   const day = ymdToDay(now.y, now.m, now.d);
@@ -313,11 +310,11 @@ export function openingDay(v: CalView, zone: string, nowMs = Date.now()): number
   return s ? spanDays(s, zone)[0] : day;
 }
 
-/* ---------- commands, as operations ---------- */
+/* ---------- commands: each returns operations ---------- */
 
 /**
- * The zone an edit writes its times in: the document's; else, when nothing in it is timed yet, the viewer's (and the
- * head says so); else, its times being its reader's, the reader's.
+ * The zone an edit writes its times in. In a document without a zone and without other timed items, it is the
+ * viewer's, and the head records it. With timed items, it stays the reader's.
  */
 export function writeZone(v: CalView, viewer: string, except?: Item): { zone: string; ops: Op[] } {
   if (v.zone) return { zone: v.zone, ops: [] };
@@ -326,7 +323,7 @@ export function writeZone(v: CalView, viewer: string, except?: Item): { zone: st
   return { zone: viewer, ops: [{ op: 'head', key: 'zone', value: viewer }] };
 }
 
-/** An item's block from a draft: the "when" first, then the label; the attributes this app does not own kept. */
+/** The item's block for a draft. Attributes that this app does not manage are kept. */
 export function itemBlock(d: Draft, zone: string, base?: Li, depth = base?.depth ?? 0): Li {
   const kv: Record<string, string> = {};
   if (d.color && CAL_COLORS[d.color]) kv.color = CAL_COLORS[d.color].word;
@@ -347,41 +344,38 @@ export function itemBlock(d: Draft, zone: string, base?: Li, depth = base?.depth
   return li;
 }
 
-/** The draft an item is, for the dialog. */
+/** An item as a draft. */
 export const draftOf = (i: Item): Draft => ({ kind: i.kind, start: i.start, dur: i.dur, color: i.color, ...(i.repeat ? { repeat: { ...i.repeat } } : {}), label: i.label, done: i.done });
 
-/** A new span over some days, in a colour. */
+/** A new all-day span. */
 export const newDraft = (from: number, to = from, color = ''): Draft => ({ kind: 'd', start: Math.min(from, to), dur: Math.abs(to - from) + 1, color, label: [], done: 0 });
 
-/** Where a new item goes: on a calendar, in date order among the items at the top level; else at the end. */
+/** Where a new item goes: in date order among the top-level items, else at the end. */
 function placeOf(doc: Doc, v: CalView, d: Draft): number {
   const later = v.items.find((i) => i.depth === 0 && spanStartMs(i) > spanStartMs(d));
   return later ? later.at : doc.blocks.length;
 }
 
-/**
- * The draft written into the document: over `item`, or as a new item — after the family of `after` (a
- * schedule's task added under another), else in date order.
- */
+/** Writes a draft: over `item`, or as a new item after `after` and its subtasks, or else in date order. */
 export function putItem(doc: Doc, v: CalView, item: Item | null, d: Draft, viewer: string, after?: Item): Op[] {
-  // A span of days is the same everywhere: only a time needs a zone.
+  // Only a timed span needs a zone.
   const w = d.kind === 't' ? writeZone(v, viewer, item ?? undefined) : { zone: v.tz, ops: [] };
   if (item) return [...w.ops, { op: 'splice', at: item.at, n: 1, blocks: [itemBlock(d, w.zone, item.block)] }];
   const at = after ? family(doc, after.at) : placeOf(doc, v, d);
   return [...w.ops, { op: 'splice', at, n: 0, blocks: [itemBlock(d, w.zone, undefined, after?.depth ?? 0)] }];
 }
 
-/** A span moved by whole days; a timed one keeps its clock in the zone it is written in. */
+/** A span moved by whole days. A timed one keeps its time of day in `zone`. */
 function shiftDraft(i: Draft, days: number, zone: string): Draft {
   if (!days) return i;
   if (i.kind === 'd') return { ...i, start: i.start + days };
   const p = utcToParts(spanStartMs(i), zone);
   return { ...i, start: clockMinutes(ymdToDay(p.y, p.m, p.d) + days, p.h, p.min, zone) };
 }
-/** A span of days made so many days long. */
+/** An all-day span with a new length in days. */
 const resizeDraft = (i: Draft, days: number): Draft => (i.kind === 'd' ? { ...i, dur: Math.max(1, Math.round(days)) } : i);
 
-/** An item moved by days (dragged on the schedule), or made a number of days long. */
+/** Moves an item by days. */
 export function moveItem(v: CalView, i: Item, days: number): Op[] {
   if (!days) return [];
   const zone = v.tz;
@@ -392,13 +386,13 @@ export function resizeItem(v: CalView, i: Item, days: number): Op[] {
   return [{ op: 'splice', at: i.at, n: 1, blocks: [itemBlock(resizeDraft(draftOf(i), days), v.tz, i.block)] }];
 }
 
-/** An item taken out; the parts under it (on a schedule) come out a level. */
+/** Removes an item. Its subtasks move out a level. */
 export const removeSpan = (doc: Doc, i: Item): Op[] => removeItem(doc, i.at);
 
-/** Say what a colour stands for ("Sam"), or nothing. */
+/** Names what a color stands for. '' removes the name. */
 export const nameColor = (key: string, name: string): Op[] => (CAL_COLORS[key] ? [{ op: 'head', key: CAL_COLORS[key].word, value: name.replace(/\n/g, ' ').trim() || undefined }] : []);
 
-/** Drawn as a schedule, or as a calendar. */
+/** Switches between a schedule and a calendar. */
 export const setGantt = (v: CalView, on: boolean): Op[] => (v.gantt === on ? [] : [{ op: 'head', key: 'view', value: on ? 'gantt' : undefined }]);
 
 /* ---------- the schedule ---------- */
@@ -409,11 +403,11 @@ export interface Bar {
   start: number;
   days: number;
   done: number;
-  /** Has parts under it: spans them, and is as done as they are. */
+  /** It has subtasks: it covers their days, and its progress comes from theirs. */
   parent: boolean;
 }
 
-/** Each task's bar as drawn: a task with parts under it covers them all, and counts as done as far as they are. */
+/** Each task's bar. A task with subtasks covers them all and takes its progress from them. */
 export function ganttBars(v: CalView): Bar[] {
   const zone = v.tz;
   const own = v.items.map((i) => {
@@ -431,21 +425,21 @@ export function ganttBars(v: CalView): Bar[] {
   });
 }
 
-/** The first day and one past the last that the bars cover, or null when there are none. */
+/** The first day of the bars and the day after the last, or null when there are none. */
 export function ganttRange(bars: Bar[]): { from: number; to: number } | null {
   if (!bars.length) return null;
   return { from: Math.min(...bars.map((b) => b.start)), to: Math.max(...bars.map((b) => b.start + b.days)) };
 }
 
-/* ---------- tasks as rows, events as things: spans of blocks moved, nested, copied ---------- */
+/* ---------- tasks as rows ---------- */
 
-/** Blocks [from, to): a task with its family, or a run of them. */
+/** Blocks [from, to): one or more tasks with their subtasks. */
 export interface BlockSpan {
   from: number;
   to: number;
 }
 
-/** Where block i is after these operations, or -1 when they took it away. */
+/** Where block i is after the operations, or -1 when they removed it. */
 export function mapAt(ops: Op[], i: number): number {
   for (const o of ops) {
     if (i < 0) return -1;
@@ -466,7 +460,7 @@ export function mapAt(ops: Op[], i: number): number {
 const liDepth = (b: Block | undefined): number => (b?.k === 'li' ? b.depth : -1);
 const withDepth = (b: Block, by: number): Block => (b.k === 'li' ? { ...b, depth: Math.max(0, Math.min(MAX_DEPTH, b.depth + by)) } : b);
 
-/** The span moved past the task (with its family) before it (-1) or after it (1) at its first task's level: one move; null when there is none. */
+/** Moves the span before the previous task (-1) or after the next one (1) at its level. Null when there is none. */
 export function moveTasks(doc: Doc, s: BlockSpan, by: 1 | -1): Op[] | null {
   const d = liDepth(doc.blocks[s.from]);
   const n = s.to - s.from;
@@ -480,7 +474,10 @@ export function moveTasks(doc: Doc, s: BlockSpan, by: 1 | -1): Op[] | null {
   return [{ op: 'move', at: s.from, n, to: family(doc, s.to) - n }];
 }
 
-/** The span indented under the task before it (1) or brought out a level (-1), at most MAX_DEPTH deep; null when it cannot go. */
+/**
+ * Nests the span under the task before it (1) or moves it out a level (-1), at most MAX_DEPTH deep. Null when it
+ * cannot move.
+ */
 export function shiftTasks(doc: Doc, s: BlockSpan, by: 1 | -1): Op[] | null {
   const blocks = doc.blocks.slice(s.from, s.to);
   const depths = blocks.map(liDepth).filter((d) => d >= 0);
@@ -494,13 +491,13 @@ export function shiftTasks(doc: Doc, s: BlockSpan, by: 1 | -1): Op[] | null {
   return [{ op: 'splice', at: s.from, n: s.to - s.from, blocks: blocks.map((b) => withDepth(b, by)) }];
 }
 
-/** The span's blocks again right after it; the copy starts at `at`. */
+/** Copies the span's blocks right after it. The copy starts at `at`. */
 export const duplicateTasks = (doc: Doc, s: BlockSpan): { ops: Op[]; at: number } => ({
   ops: [{ op: 'splice', at: s.to, n: 0, blocks: doc.blocks.slice(s.from, s.to).map((b) => ({ ...b })) }],
   at: s.to,
 });
 
-/** The span's blocks as a clipboard holds them: the shallowest task at the margin. */
+/** The span's blocks for the clipboard, with the shallowest task at depth 0. */
 export function copyTasks(doc: Doc, s: BlockSpan): Block[] {
   const blocks = doc.blocks.slice(s.from, s.to);
   const ds = blocks.map(liDepth).filter((d) => d >= 0);
@@ -508,20 +505,20 @@ export function copyTasks(doc: Doc, s: BlockSpan): Block[] {
   return blocks.map((b) => withDepth(b, -low));
 }
 
-/** An item's words replaced (typed in place), its "when" and attributes kept. */
+/** Replaces an item's words and keeps its dates and attributes. */
 export function setLabel(v: CalView, i: Item, label: Run[]): Op[] {
   return [{ op: 'splice', at: i.at, n: 1, blocks: [itemBlock({ ...draftOf(i), label }, v.tz, i.block)] }];
 }
 
-/** Ticked when it is not done, else not done at all: Mod+Enter and the tick on the row. */
+/** Marks a task done, or not started when it was done. */
 export const toggleDone = (v: CalView, i: Item): Op[] => [{ op: 'splice', at: i.at, n: 1, blocks: [itemBlock({ ...draftOf(i), done: i.done >= 100 ? 0 : 100 }, v.tz, i.block)] }];
 
-/** A task over the same days as `i`, with these words and nothing done. */
+/** A task over the same days as `i`, with these words and no progress. */
 const sibling = (v: CalView, i: Item, label: Run[], depth: number): Li => itemBlock({ ...draftOf(i), repeat: undefined, done: 0, label }, v.tz, undefined, depth);
 
 /**
- * Enter in a task's words (§3): at the start a new empty task above (the task is pushed down); at the end the next task
- * (the first part of it when it has parts); in the middle the words split. Says where the caret goes.
+ * Enter in a task's words. At the start it adds an empty task above. At the end it adds the next task, as the first
+ * subtask when there are some. In the middle it splits the words. Returns the caret's new place.
  */
 export function enterTask(doc: Doc, v: CalView, i: Item, offset: number): { ops: Op[]; at: number; offset: number } {
   const len = runLength(i.label);
@@ -536,9 +533,9 @@ export function enterTask(doc: Doc, v: CalView, i: Item, offset: number): { ops:
 }
 
 /**
- * Backspace at the start of a task's words ('back') or Delete at their end ('forward'): an empty task goes (its parts
- * come out a level); else its words join the task before it, or the next task's words join it (its parts staying where
- * they are). Null at either end.
+ * Backspace at the start of a task's words ('back') or Delete at their end ('forward'). An empty task is removed and
+ * its subtasks move out a level. Otherwise the words join those of the task before, or the next task's words join
+ * these. Null at either end.
  */
 export function joinTask(doc: Doc, v: CalView, i: Item, dir: 'back' | 'forward'): { ops: Op[]; at: number; offset: number } | null {
   const k = v.items.findIndex((x) => x.at === i.at);
@@ -546,7 +543,7 @@ export function joinTask(doc: Doc, v: CalView, i: Item, dir: 'back' | 'forward')
     const ops = removeItem(doc, i.at);
     const to = dir === 'back' ? (v.items[k - 1] ?? v.items[k + 1]) : (v.items[k + 1] ?? v.items[k - 1]);
     if (!to) return { ops, at: -1, offset: 0 };
-    // A part of the task that went is one block nearer the top; anything else is where the splice put it.
+    // A subtask of the removed task moves up by one block. Any other task is where the operations put it.
     const end = family(doc, i.at);
     const at = to.at > i.at && to.at < end ? to.at - 1 : mapAt(ops, to.at);
     return { ops, at, offset: to.at > i.at ? 0 : runLength(to.label) };
@@ -556,13 +553,13 @@ export function joinTask(doc: Doc, v: CalView, i: Item, dir: 'back' | 'forward')
   const zone = v.tz;
   const offset = runLength(a.label);
   const first: Op[] = [{ op: 'splice', at: a.at, n: 1, blocks: [itemBlock({ ...draftOf(a), label: normalRuns([...a.label, ...b.label]) }, zone, a.block)] }];
-  // The joined task's parts stay where they are, under the task the words went into.
+  // The joined task's subtasks stay in place, now under the task it joined.
   const ops: Op[] = [...first, { op: 'splice', at: b.at, n: 1, blocks: [] }];
   return { ops, at: a.at, offset };
 }
 
 type Texty = Extract<Block, { runs: Run[] }>;
-/** A block cut at its line breaks, a block a line. */
+/** Splits a block at its line breaks. */
 function linesOf(b: Texty): Texty[] {
   const text = plainText(b.runs);
   if (!text.includes('\n')) return [b];
@@ -576,13 +573,13 @@ function linesOf(b: Texty): Texty[] {
 }
 
 /**
- * Pasted blocks as items: a dated item keeps its "when" (moved to start on `day` with the rest of the paste when a day
- * is given), any other words become an item on `day` (else the first pasted date, else `fallback`). On a schedule
- * (`target` given) they go in place of the span at its depth (or `depth`), in their order; on a calendar each goes in date order.
+ * Pastes blocks as items. Dated items keep their dates, or move together so that the first starts on `day`. Other
+ * words go on `day`, else on the first pasted date, else on `fallback`. On a schedule they replace `target` in their
+ * own order, at its depth or `depth`. On a calendar each goes in date order.
  */
 export function pasteItems(doc: Doc, v: CalView, blocks: Block[], target: BlockSpan | null, fallback: number, day?: number, depth?: number): { ops: Op[]; from: number; to: number } | null {
   const zone = v.tz;
-  // A paragraph's lines are a line each (plain text pasted is one paragraph of lines).
+  // Pasted plain text is one paragraph, so each of its lines is an item.
   const lines = blocks.flatMap((b) => ('runs' in b ? linesOf(b) : [])).filter((b) => plainText(b.runs).trim() || b.k === 'li');
   if (!lines.length) return null;
   const read = lines.map((b) => readItem(b.k === 'li' ? b : { k: 'li', depth: 0, runs: b.runs }, 0, zone));

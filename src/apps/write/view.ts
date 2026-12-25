@@ -1,12 +1,9 @@
 /**
- * A text drawn and exported, with no DOM: its pages on paper (letter or A4, the margin an inch), with the
- * title large, the document's own head fields under it, headings, paragraphs, lists, quotes, a table block
- * drawn by the sheet's renderer and worked out in place, another document as a picture of its first page,
- * and the footnotes small at the end; and the same text as a web page, as
- * Word (.docx), as RTF and as Markdown. A rule (`hr`) is a page break: the next page on paper, in print and
- * in .docx and .rtf; `---` in Markdown. A rule marked `{.rule}` is a horizontal rule: a light line with a
- * little room above and below in every one of them, never a new page. The look (look.ts) sets the type in
- * each: its faces, justified lines, indented paragraphs, small capitals, two columns on paper.
+ * Draws and exports a text without a DOM: pages on paper, a web page, Word (.docx), RTF and Markdown. Tables show
+ * their computed values, and other documents appear as a picture of their first page.
+ *
+ * `hr` is a page break in every format that has pages. `hr` with the class `rule` is a horizontal line. The look
+ * (look.ts) sets the type.
  */
 import { encodeDoc } from '../../kit/core/codec.ts';
 import { siteOf } from '../../kit/core/route.ts';
@@ -48,7 +45,7 @@ import { lookOf, NAMED, STACKS, WIDTH, type Look } from './look.ts';
 
 /* ---------- words on a page ---------- */
 
-/** A piece of a line: words with their marks, a link, a raised number (a footnote's mark), monospace, or an icon by name (its words a space the glyph is drawn over). */
+/** Part of a line with one style. An icon's text is a space, and the glyph is drawn over it. */
 interface Span {
   t: string;
   ic?: string;
@@ -64,13 +61,13 @@ interface Span {
 
 const same = (a: Span, b: Span) => !a.ic && !b.ic && a.b === b.b && a.i === b.i && a.u === b.u && a.s === b.s && a.h === b.h && a.link === b.link && a.sup === b.sup && a.mono === b.mono;
 /**
- * How wide a span's words are set, in the sans's measure: monospace (code, a fence's lines) at Plex Mono's advance,
- * over `scale`, how wide the line's face sets beside the sans (look.ts WIDTH), which the measure it is wrapped to is over too.
+ * A span's width as measured in the sans. `scale` is how wide the line's face sets compared with the sans (look.ts
+ * WIDTH). Monospace is divided by it, because the width a line wraps to is divided by it too.
  */
 const wordsWidth = (sp: Span, t: string, px: number, bold: boolean, scale = 1) => (sp.mono ? monoWidth(t, px) / scale : textWidth(t, px, bold || !!sp.b));
 const spanWidth = (sp: Span, px: number, bold: boolean, scale = 1) => wordsWidth(sp, sp.t, sp.sup ? px * 0.65 : px, bold, scale);
 
-/** Runs as spans: footnote marks as raised numbers, links (and web addresses in plain words) marked; an icon has no words on paper. */
+/** Runs as spans. Footnote marks become raised numbers, and web addresses in plain text become links. */
 function spansOf(runs: Run[], next: () => number): Span[] {
   const out: Span[] = [];
   for (const run of markNotes(runs, next)) {
@@ -97,7 +94,7 @@ function spansOf(runs: Run[], next: () => number): Span[] {
   return out;
 }
 
-/** Spans wrapped to a width: words kept whole, a line break in the words a new line, marks kept on every piece. */
+/** Wraps spans to a width, at spaces and line breaks. */
 function wrapSpans(spans: Span[], max: number, px: number, bold = false, scale = 1): Span[][] {
   const lines: Span[][] = [[]];
   let w = 0;
@@ -140,12 +137,12 @@ function wrapSpans(spans: Span[], max: number, px: number, bold = false, scale =
   });
 }
 
-/** One line of spans as SVG text at a baseline. */
+/** One line of spans as SVG text. */
 function lineSvg(x: number, y: number, line: Span[], px: number, o: { bold?: boolean; anchor?: 'start' | 'middle' | 'end'; fill?: string; font?: string; caps?: boolean; fit?: number } = {}): string {
   const { bold = false, anchor = 'start', fill = INK } = o;
-  // The look's face, small capitals, and a justified line stretched to its measure.
+  // The face, small capitals, and the width a justified line is stretched to.
   const type = (o.font ? ` font-family="${xml(o.font)}"` : '') + (o.caps ? ' font-variant="small-caps" letter-spacing="0.6"' : '') + (o.fit ? ` textLength="${r(o.fit)}" lengthAdjust="spacing"` : '');
-  // Icons are drawn as glyphs over the space their span leaves, at the x the words before them reach (left-aligned lines).
+  // Icons go over the space their span leaves. Works only for left-aligned lines.
   let glyphs = '';
   let at = x;
   const inner = line
@@ -166,18 +163,18 @@ function lineSvg(x: number, y: number, line: Span[], px: number, o: { bold?: boo
   return `<text x="${r(x)}" y="${r(y)}" font-size="${px}"${type}${bold ? ' font-weight="600"' : ''}${anchor !== 'start' ? ` text-anchor="${anchor}"` : ''} fill="${fill}" xml:space="preserve">${inner}</text>${glyphs}`;
 }
 
-/** A page placed inside another at x, y, within w by h, keeping its shape. */
+/** A page drawn inside another, scaled to fit w by h. */
 export function place(page: Page, x: number, y: number, w: number, h: number): string {
   return `<svg x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" viewBox="0 0 ${page.w} ${page.h}" preserveAspectRatio="xMinYMin meet"><rect width="${page.w}" height="${page.h}" fill="#fff"/>${page.svg}</svg>`;
 }
 
-/** The address a document held in a fence opens at: on the site the text was shared from, else the fragment alone. */
+/** The address of a placed document: on the site this text is shared from, else only the fragment. */
 export function fenceLink(lang: string, body: string, site = ''): string {
   return placedLink(lang, body, encodeDoc, site);
 }
-/** A placed document's own name: none for a locked one, whose title is sealed with it (kit/share/locked.ts). */
+/** A placed document's name. A locked one has none, because its title is encrypted (kit/share/locked.ts). */
 const placedTitle = (lang: string, body: string): string => (lang === LOCKED_LANG ? '' : nameOf(parse(body)));
-/** The site a link is on ("https://tinylittleoffice.com/", or the mirror's "https://aboard-io.github.io/tinylittleoffice/"), or '' when there is none. */
+/** The site a link is on, such as "https://tinylittleoffice.com/", or ''. */
 const siteAt = (link: string): string => {
   try {
     return link ? siteOf(link, (id) => !!lookup.appOf(id)) : '';
@@ -188,15 +185,15 @@ const siteAt = (link: string): string => {
 
 /* ---------- the pages ---------- */
 
-/** A block as a strip of a page: its height, how to draw it at a y, whether it stays with the strip after it (a heading), its first line's height. */
+/** A block as a strip of a page. `keep` keeps it with the next strip, for a heading. */
 interface Bit {
   h: number;
   svg: (y: number) => string;
   keep?: boolean;
   first: number;
-  /** A page break: what follows starts the next page. */
+  /** A page break. */
   brk?: true;
-  /** Across the page when the look sets the body in columns (the title, the fields). */
+  /** Drawn across all columns: the title and the fields. */
   wide?: true;
 }
 
@@ -210,7 +207,7 @@ const SIZE: Record<string, [number, boolean, number]> = {
   quote: [16, false, 12],
 };
 
-/** The document's own head fields as a block under the title: each a small label over its value, two to a row. */
+/** The document's own head fields, two to a row, under the title. */
 function fieldBits(doc: Doc, M: number, W: number, font?: string): Bit[] {
   const fields = fieldsOf(doc);
   if (!fields.length) return [];
@@ -237,13 +234,16 @@ function fieldBits(doc: Doc, M: number, W: number, font?: string): Bit[] {
   return bits.map((b) => ({ ...b, wide: true }));
 }
 
-/** The text laid out on pages of its paper, in its look's type. `still`: drawn where nothing can move (print, a picture, a thumbnail), so a document placed in it is too. */
+/**
+ * Lays the text out on pages. `small` is for a slide or a thumbnail; `still` is for output that cannot move, such as
+ * print.
+ */
 export function pages(textOrDoc: string | Doc, small = false, still = false): Page[] {
   const doc = typeof textOrDoc === 'string' ? parse(textOrDoc) : textOrDoc;
   const { w: W, h: PAGE_H, m: M } = PAPERS[paperOf(doc)];
   const look: Look = lookOf(doc);
   const inner = W - 2 * M;
-  // Two columns when the look asks for them: everything but the title and the fields is set to a column's width.
+  // With two columns, everything but the title and fields is as wide as one column.
   const cols = look.columns ?? 1;
   const GUTTER = 24;
   const colW = cols > 1 ? (inner - GUTTER * (cols - 1)) / cols : inner;
@@ -253,7 +253,7 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
   const next = noteNumbers();
   const title = titleBlock(doc);
   const fields = fieldBits(doc, M, W, font('body'));
-  // The head's fields sit under the title; with no title, at the top.
+  // Without a title the fields go at the top.
   if (!title) bits.push(...fields);
   let fieldsPlaced = !title;
   let prev: Block | undefined;
@@ -271,7 +271,7 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
       bits.push({ h: h + 16, first: h + 16, svg: (y) => place(page, M, y, page.w * scale, h) });
       continue;
     }
-    // A host-kept picture: drawn whole at the column's width, from the bytes the export fetched first or the host's address; a card with its words where none keeps it.
+    // A picture the host keeps: drawn from its bytes or its address, else a card with its description.
     if (isImage(b) && imageOf(b)) {
       const im = imageOf(b)!;
       const page = imagePage(im);
@@ -282,7 +282,7 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
     if (b.k === 'fence') {
       const lang = b.lang;
       if (lang) {
-        // Another document: its own app draws it small; an app not here yet shows its first lines.
+        // Another document is drawn by its app, or shown as its first lines when that app is not loaded.
         const def = appOfLazy(lang);
         const page = def ? def.view(b.body, { small: true, ...(still ? { still } : {}) })[0] : null;
         const caption = (def ? placedTitle(b.lang, b.body) || def.name : lang) + (def && placedTitle(b.lang, b.body) ? ` · ${def.name}` : '');
@@ -332,9 +332,10 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
     const kind = b.k === 'h' ? (b === title ? 'title' : b.level === 1 ? 'h1' : b.level === 2 ? 'h2' : 'h3') : b.k;
     const [size, bold, gap0] = SIZE[kind];
     const face = b.k === 'h' ? look.head : look.body;
-    // A newspaper's headline is larger and its columns' words smaller; a typewriter's page a little smaller, as its letters are wider.
+    // A newspaper has a larger title and smaller columns. A typewriter's page is a little smaller, because its
+    // letters are wider.
     const px = kind === 'title' && cols > 1 ? 46 : cols > 1 && b.k !== 'h' ? 14 : look.body === 'mono' && kind !== 'title' ? size - 1 : size;
-    // A book's paragraphs run on with no gap, each after the first indented; its headings in small capitals, centred.
+    // In a book, paragraphs have no gap and all but the first are indented. Its headings are centered small capitals.
     const run = look.indent && b.k === 'p' && doc.blocks[doc.blocks.indexOf(b) + 1]?.k === 'p';
     const gap = run ? 0 : gap0;
     const indent = look.indent && b.k === 'p' && before?.k === 'p';
@@ -346,8 +347,8 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
     const cls = b.a?.cls ?? [];
     const centred = cls.includes('center') || (caps && !cls.includes('right')) || (look.indent && b === title);
     const justify = !centred && !cls.includes('right') && (cls.includes('justify') || (look.justify && (b.k === 'p' || b.k === 'quote')));
-    // Wrapped as the sans is estimated, the measure narrowed by how much wider the look's face sets; a justified
-    // line is filled a little fuller, as it is fitted to its measure (squeezed a little rather than spaced out).
+    // Text is measured as sans, so divide the width by how much wider the face sets. Justified lines are filled
+    // slightly over, because squeezing them looks better than stretching.
     const scale = justify ? 0.92 : WIDTH[face];
     const lines = wrapSpans([...lead, ...(spans.length ? spans : [{ t: '' }])], (M + cw - left) / scale, px, bold, scale);
     const lh = px * 1.45;
@@ -382,7 +383,7 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
       fieldsPlaced = true;
     }
   }
-  // The notes at the end, small, under a thin rule.
+  // The footnotes, small, under a thin rule.
   const notes = notesOf(doc.blocks);
   if (notes.length) {
     const px = 11;
@@ -397,7 +398,8 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
   const out: Page[] = [];
   let svg = '';
   let y: number = M;
-  // The column being filled, where the columns begin on this page (under the title), and the lowest any column reaches.
+  // `col` is the column being filled, `top` is where the columns begin on this page, and `low` is the lowest point
+  // any column reaches.
   let col = 0;
   let top: number = M;
   let low: number = M;
@@ -409,17 +411,17 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
     col = 0;
   };
   bits.forEach((b, i) => {
-    // A page break: the next page, unless this one has nothing on it yet.
+    // Skip a page break when the page is still empty.
     if (b.brk) {
       if (low > M || y > M) turn();
       return;
     }
-    // A heading goes to the next column or page rather than sit alone at the foot of this one.
-    // (A strip is not split across pages, so it is the next strip whole, when that is short.)
+    // Move a heading to the next column or page with what follows it. Strips are not split, so this looks at the
+    // whole next strip when it is short.
     const after = bits[i + 1];
     const need = b.keep ? b.h + (after ? (after.h <= (PAGE_H - 2 * M) / 4 ? after.h : after.first) : 0) : b.h;
     if (b.wide || cols === 1) {
-      // Across the page: under everything on it so far.
+      // Full width: start below every column.
       y = Math.max(y, low);
       if (y + need > PAGE_H - M && y > M) turn();
       svg += b.svg(y);
@@ -440,21 +442,19 @@ export function pages(textOrDoc: string | Doc, small = false, still = false): Pa
     low = Math.max(low, y);
   });
   out.push({ w: W, h: PAGE_H, svg, alt });
-  // Drawn small (on a slide, a page, an item, a thumbnail): the first page, cut to what is on it, with the margin
-  // under it, so a short letter is a wide card whose words are read at the size the slide allows rather than a
-  // whole portrait page shrunk to the slide's height (Paul, 2026-10-13: "the inserted word processor diagram is
-  // incredibly tiny"). A page that is full stays a page; never less than a third of one.
+  // Drawn small, the first page is cropped to its content, down to a third of its height, so that a short letter can
+  // be read on a slide.
   if (small) return [out.length > 1 ? out[0] : { ...out[0], h: Math.min(PAGE_H, Math.max(PAGE_H / 3, Math.max(y, low) + M)) }];
-  // More than one page: each numbered at its foot, in the margin.
+  // Page numbers, when there is more than one page.
   return out.length > 1 ? out.map((p, i) => ({ ...p, svg: p.svg + svgText(W / 2, PAGE_H - M / 2 + 4, String(i + 1), { px: 11, fill: MUTED, anchor: 'middle' }) })) : out;
 }
 
-/** Another app's definition, through the kit (the registry imports this app, so this app does not import the registry). */
+/** Another app's definition, looked up through the kit, because the registry imports this app. */
 const appOfLazy = (id: string) => lookup.appOf(id);
 
 /* ---------- HTML ---------- */
 
-/** A run's words as HTML, with their marks and links; a web address in plain words is a link too. */
+/** A run as HTML. Web addresses in plain text become links. */
 function markedHtml(run: Run, bold = 'strong', italic = 'em'): string {
   let s = runLinks(run)
     .map((p) => (p.url && linkable(p.url) ? `<a href="${xml(linkTarget(p.url))}" rel="noopener noreferrer">${xml(p.t)}</a>` : xml(p.t).replace(/\n/g, '<br>')))
@@ -469,15 +469,17 @@ function markedHtml(run: Run, bold = 'strong', italic = 'em'): string {
 }
 const htmlRun = (run: Run): string => (run.ic ? `<span class="ic" data-icon="${xml(run.ic)}" role="img" aria-label="${xml(run.ic)}"></span>` : markedHtml(run));
 
-/** A footnote's mark in HTML: its number, raised, a link to the note. `stem` names the ids and keeps two documents on one page apart. */
+/**
+ * A footnote's mark: a raised number that links to the note. `stem` keeps the ids of two documents on one page apart.
+ */
 const noteMarkHtml = (n: number, stem = 'fn') => `<sup class="fn" role="doc-noteref"><a href="#${stem}-${n}" id="${stem}ref-${n}">${n}</a></sup>`;
-/** The notes themselves, at the end: a thin rule, small type, each with a way back to its mark. Nothing when there are none. */
+/** The footnotes, each with a link back to its mark. '' when there are none. */
 function endnotesHtml(notes: string[], stem = 'fn'): string {
   if (!notes.length) return '';
   return `<section class="fn-notes" role="doc-endnotes" aria-label="Footnotes"><hr><ol>${notes.map((fn, i) => `<li id="${stem}-${i + 1}">${noteRuns(fn).map(htmlRun).join('')} <a href="#${stem}ref-${i + 1}" role="doc-backlink" aria-label="Back to the text">↩</a></li>`).join('')}</ol></section>`;
 }
 
-/** Blocks as pieces of HTML, the list items properly nested: item(b) is what a list item holds, other(b) the whole of any other block. */
+/** Blocks as HTML, with nested lists. `item` gives the inside of a list item and `other` any other block. */
 function blocksHtml(blocks: Block[], item: (b: Extract<Block, { k: 'li' }>) => string, other: (b: Block) => string): string[] {
   const out: string[] = [];
   const open: string[] = [];
@@ -512,7 +514,7 @@ const alignStyle = (b: Block) => {
   return how ? ` style="text-align:${how}"` : '';
 };
 
-/** A table block as an HTML table: the names over the columns, the values worked out, numbers to the right, a Link column's addresses links. */
+/** A table as HTML, with computed values. */
 function tableHtml(doc: Doc, at: number): string {
   const v = tableView(doc, at);
   if (!v) return '';
@@ -524,7 +526,7 @@ function tableHtml(doc: Doc, at: number): string {
         .map((_, c) => {
           const val = v.values[ri]?.[c] ?? null;
           const words = xml(formatCell(val, v.cols[c]?.type, currencyAt(v, c)));
-          // A Link column's address is a link here as it is in the editor.
+          // A Link column's address is a link, as in the editor.
           const link = v.cols[c]?.type === 'url' ? cellLink(val) : '';
           return `<td${typeof val === 'number' ? ' class="n"' : ''}>${link ? `<a href="${xml(link)}">${words}</a>` : words}</td>`;
         })
@@ -533,7 +535,7 @@ function tableHtml(doc: Doc, at: number): string {
   return `<table>${named ? `<thead><tr>${head.map((h) => `<th scope="col">${xml(h)}</th>`).join('')}</tr></thead>` : ''}<tbody>${rows.join('')}</tbody></table>`;
 }
 
-/** The body of the text as HTML: headings, paragraphs, nested lists, tables, documents held in it as figures, the footnotes at the end. */
+/** The body of the text as HTML. */
 function bodyHtml(doc: Doc, site = '', stem = 'fn', ctx?: Pick<ExportContext, 'image'>): string {
   const next = noteNumbers();
   const inner = (b: { runs: Run[] }) => b.runs.map((run) => (run.fn === undefined ? htmlRun(run) : noteMarkHtml(next(), stem))).join('');
@@ -569,7 +571,7 @@ function bodyHtml(doc: Doc, site = '', stem = 'fn', ctx?: Pick<ExportContext, 'i
           return `<p>${xml(`${b.from} ${b.dir} ${b.to}${b.label ? `: ${b.label}` : ''}`)}</p>`;
         case 'fence': {
           if (!b.lang) return `<pre>${xml(b.body)}</pre>`;
-          // A host-kept picture: the picture from the host's address with its words; the words alone where none keeps it.
+          // A picture the host keeps, or its description where no host does.
           if (isImage(b) && imageOf(b)) {
             const im = imageOf(b)!;
             const href = imageHref(im.ref, ctx);
@@ -591,7 +593,7 @@ function bodyHtml(doc: Doc, site = '', stem = 'fn', ctx?: Pick<ExportContext, 'i
   return [...parts, ...(notes ? [notes] : [])].join('\n');
 }
 
-/** The look as CSS over the page's own: its faces, and a book's or a newspaper's setting (look.ts). */
+/** The CSS a look adds. */
 function lookCss(look: Look): string {
   const css: string[] = [];
   if (look.body !== 'sans') css.push(`body{font-family:${STACKS[look.body]}}`);
@@ -607,7 +609,7 @@ function lookCss(look: Look): string {
   return css.join('\n');
 }
 
-/** The text as a standalone web page, the words still words. */
+/** The text as a standalone web page. */
 export function docToHtml(doc: Doc, ctx: ExportContext): string {
   const title = ctx.title || (titleBlock(doc) ? plainText(titleBlock(doc)!.runs) : '') || 'Document';
   const paper = PAPERS[paperOf(doc)];
@@ -650,8 +652,8 @@ ${bodyHtml(doc, siteAt(ctx.link), 'fn', ctx)}
 /* ---------- Markdown ---------- */
 
 /**
- * The text as Markdown anyone reads: its footnotes in the reference form, [^1] with "[^1]: the note" at the end; a
- * host-kept picture as Markdown's own picture line at the host's address, or its words alone where none keeps it.
+ * The text as Markdown. Footnotes use the reference form, [^1]. A picture is an image at the host's address, or its
+ * description.
  */
 export const docToMarkdown = (doc: Doc, ctx?: Pick<ExportContext, 'image'>): string => {
   const md = referenceNotes(doc);
@@ -661,7 +663,7 @@ export const docToMarkdown = (doc: Doc, ctx?: Pick<ExportContext, 'image'>): str
     const href = imageHref(im.ref, ctx);
     return { k: 'p', runs: href ? [{ t: '!' }, { t: im.alt || t('common-picture'), href }] : im.alt ? [{ t: im.alt }] : [] };
   };
-  // A horizontal rule is Markdown's own rule, written plain: the class is ours, and the `---` reads as a rule anywhere.
+  // A rule loses its class, because `---` is a rule in any Markdown.
   return write({ ...md, blocks: md.blocks.map((b) => (isRule(b) ? { k: 'hr' } : isImage(b) ? picture(b) : b)) });
 };
 
@@ -677,7 +679,7 @@ function rtfText(s: string): string {
     else if (ch === '\n') out += '\\line ';
     else if (code < 32) continue;
     else if (code < 128) out += ch;
-    // \uN takes a 16-bit number, negative past 32767; astral characters go out as two surrogates.
+    // \uN takes a signed 16-bit number. Other characters are written as two surrogates.
     else out += `\\u${code > 32767 ? code - 65536 : code}?`;
   }
   return out;
@@ -693,9 +695,9 @@ function rtfRun(run: Run, next: () => number = noteNumbers()): string {
   return on ? `{${on} ${inner}}` : inner;
 }
 
-/** The widest a picture is set in a file of pages: the column of Letter with an inch each side, 6.5in at 96 pixels an inch. */
+/** The widest a picture may be: 6.5in at 96 px per inch, the text width of a Letter page. */
 const PICTURE_MAX_PX = 624;
-/** A picture's size on paper in pixels: its own, narrowed to the column; 4:3 where it says none. */
+/** A picture's size in px, at most the column's width. 4:3 when its size is unknown. */
 function pictureSize(d: ImageData): { w: number; h: number } {
   const w = d.w || 480;
   const h = d.h || Math.round((w * 3) / 4);
@@ -703,23 +705,23 @@ function pictureSize(d: ImageData): { w: number; h: number } {
   return { w: Math.round(w * k), h: Math.round(h * k) };
 }
 
-/** A picture as RTF's \pict, its bytes in hexadecimal: a PNG or a JPEG, the two RTF readers draw; null for another kind or none. */
+/** A picture as \pict in hexadecimal. RTF readers draw only PNG and JPEG, so null for others. */
 function rtfPict(d: ImageData | null): string | null {
   const blip = d?.mime === 'image/png' ? '\\pngblip' : d?.mime === 'image/jpeg' ? '\\jpegblip' : '';
   if (!d || !blip) return null;
   const { w, h } = pictureSize(d);
   let hex = '';
   for (let i = 0; i < d.bytes.length; i++) hex += (i && i % 64 === 0 ? '\n' : '') + d.bytes[i].toString(16).padStart(2, '0');
-  // Its own size in pixels, and the size it is set at in twentieths of a point (15 to a pixel at 96 an inch).
+  // \picw is in px. \picwgoal is in twentieths of a point, 15 per px.
   return `{\\pict${blip}\\picw${d.w || w}\\pich${d.h || h}\\picwgoal${w * 15}\\pichgoal${h * 15}\n${hex}}`;
 }
 
-/** The text as RTF: paragraphs, headings, lists, a table as a table, links, a host-kept picture (its bytes where the host gives them, else its words), footnotes as marks with the notes at the end. */
+/** The text as RTF, with the footnotes at the end. */
 export function docToRtf(doc: Doc, ctx: ExportContext): string {
   const look = lookOf(doc);
-  // The look's faces: f0 the body, f1 the headings (Helvetica for the sans, as RTF readers have it).
+  // f0 is the body's font and f1 the headings'. RTF readers use Helvetica for sans.
   const named = (f: Look['body']) => (f === 'sans' ? { name: 'Helvetica', rtf: 'fswiss' } : NAMED[f]);
-  // f2 is code's, the monospace.
+  // f2 is for code.
   const fonts = [named(look.body), named(look.head), NAMED.mono].map((f, i) => `{\\f${i}\\${f.rtf}\\fcharset0 ${f.name};}`).join('');
   const out: string[] = [
     `{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1{\\fonttbl${fonts}}{\\colortbl;\\red79\\green70\\blue229;\\red82\\green82\\blue91;\\red253\\green230\\blue138;\\red212\\green212\\blue216;}`,
@@ -737,14 +739,15 @@ export function docToRtf(doc: Doc, ctx: ExportContext): string {
           .map((l, i) => (i ? rtfText(l) : `{\\b ${rtfText(l)}}`))
           .join('\\line ')}\\par}`,
     );
-  // Two columns after the title and its fields, a section of their own that does not start a page.
+  // A section break without a new page, so that the columns start after the title and fields.
   const columns = look.columns ? `\\sect\\sectd\\sbknone\\cols${look.columns}\\colsx360` : '';
   if (!title) out.push(...fields(), ...(columns ? [columns] : []));
   const blocks = doc.blocks;
   for (const [at, b] of blocks.entries()) {
     const n = number(b);
     const own = b.a?.cls?.includes('center') ? '\\qc' : b.a?.cls?.includes('right') ? '\\qr' : b.a?.cls?.includes('justify') ? '\\qj' : '';
-    // A book's paragraphs: justified, run on with no gap, each after the first indented; its headings centred in small capitals.
+    // In a book, paragraphs are justified, without gaps, and all but the first are indented. Its headings are
+    // centered small capitals.
     const para = b.k === 'p';
     const jc = own || (look.justify && para ? '\\qj' : '') || (look.caps && b.k === 'h' && b !== title ? '\\qc' : '');
     const book = look.indent && para ? `${blocks[at - 1]?.k === 'p' ? '\\fi360' : ''}${blocks[at + 1]?.k === 'p' ? '\\sa0' : ''}` : '';
@@ -765,8 +768,7 @@ export function docToRtf(doc: Doc, ctx: ExportContext): string {
         out.push(`{\\pard\\sa160\\f0\\fs20 ${b.body.split('\n').map(rtfText).join('\\line ')}\\par}`);
         continue;
       }
-      // A host-kept picture: the picture itself where its bytes are in hand (a PNG or a JPEG, which RTF holds), its
-      // words under it; its words alone, set apart, where they are not.
+      // A picture with its description under it, or the description alone where RTF cannot hold the picture.
       if (isImage(b)) {
         const im = imageOf(b);
         const pict = im && rtfPict(imageData(im, ctx));
@@ -806,7 +808,7 @@ export function docToRtf(doc: Doc, ctx: ExportContext): string {
     else if (b.k === 'quote') out.push(`{\\pard\\li360\\sa160${jc}\\cf2 ${runs}\\par}`);
     else out.push(`{\\pard\\sa160${book}${jc} ${runs}\\par}`);
   }
-  // The notes at the end, small, under a rule.
+  // The footnotes, small, under a rule.
   notesOf(doc.blocks).forEach((fn, i) =>
     out.push(
       `{\\pard${i ? '' : '\\brdrt\\brdrs\\brdrw10\\brsp120'}\\sa60\\fs18 {\\super ${i + 1}} ${noteRuns(fn)
@@ -820,14 +822,14 @@ export function docToRtf(doc: Doc, ctx: ExportContext): string {
 /* ---------- Word ---------- */
 
 const W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-/** The document's own: a picture drawn in it is DrawingML, inline in a run. */
+/** The picture's own namespace, for DrawingML inline in a run. */
 const PIC_NS = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
 const DOC_NS = `${W_NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="${PIC_NS}"`;
 const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-/** Paper in twentieths of a point, and the margin: Letter with an inch, A4 with 25 mm. */
+/** Paper sizes and margins in twentieths of a point: Letter with 1in, A4 with 25 mm. */
 const TWIPS: Record<string, { w: number; h: number; m: number }> = { letter: { w: 12240, h: 15840, m: 1440 }, a4: { w: 11906, h: 16838, m: 1417 } };
 
-/** A run as WordprocessingML: its marks as run properties; a link a hyperlink, through a relationship the caller gives out; a footnote's mark its number, raised. `small` for the notes themselves. */
+/** A run as WordprocessingML. `rel` returns the id of a link's relationship. `small` is for the footnotes. */
 function docxRun(run: Run, rel: (url: string) => string, next: () => number = noteNumbers(), small = false): string {
   if (run.ic) return '';
   const size = small ? '<w:sz w:val="18"/>' : '';
@@ -846,22 +848,18 @@ function docxRun(run: Run, rel: (url: string) => string, next: () => number = no
 }
 
 /**
- * The text as a Word document (.docx): the smallest WordprocessingML that Word, LibreOffice and Pages all
- * open. Paragraphs, the title and headings as styles, the marks, lists bulleted or numbered to three
- * levels (each numbered list starting at 1), links, alignment, the paper from the header, a table block as
- * a table of its worked-out values, another document as a link to it, a host-kept picture as the picture (its
- * bytes, where the host gives them, in word/media) or its words. Footnotes are marks in the text and the notes as small
- * paragraphs at the end (Word's own notes are deep).
+ * The text as a Word document, with the smallest WordprocessingML that Word, LibreOffice and Pages all open.
+ * Footnotes are small paragraphs at the end, because Word's own footnotes need several more files.
  */
 export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
-  // The document's relationships after the styles' and the numbering's (rId1, rId2): its links, and its pictures' media.
+  // The document's relationships. rId1 and rId2 are the styles and the numbering.
   const rels: { type: 'hyperlink' | 'image'; target: string }[] = [];
   const relOf = (type: 'hyperlink' | 'image', target: string) => {
     const i = rels.findIndex((r) => r.type === type && r.target === target);
     return `rId${(i < 0 ? rels.push({ type, target }) : i + 1) + 2}`;
   };
   const rel = (url: string) => relOf('hyperlink', url);
-  // A host-kept picture's bytes, once each, as word/media/imageN.(png|jpeg|gif), the kinds Word, LibreOffice and Pages all draw.
+  // Each picture's bytes once, as word/media/imageN. PNG, JPEG and GIF work in Word, LibreOffice and Pages.
   const media = new Map<string, { path: string; data: ImageData }>();
   let drawings = 0;
   const picture = (ref: string, d: ImageData | null, alt: string): string | null => {
@@ -871,14 +869,14 @@ export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
     if (!m) media.set(ref, (m = { path: `media/image${media.size + 1}.${ext}`, data: d }));
     const id = relOf('image', m.path);
     const n = ++drawings;
-    // Pixels at 96 an inch, in English Metric Units (9525 to a pixel).
+    // English Metric Units: 9525 per px at 96 per inch.
     const { w, h } = pictureSize(d);
     const [cx, cy] = [w * 9525, h * 9525];
     const said = xml(alt);
     return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Picture ${n}" descr="${said}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="${PIC_NS}"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${m.path.slice(6)}" descr="${said}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   };
   const site = siteAt(ctx.link);
-  // Every numbered list is a numbering instance of its own, so each starts again at 1.
+  // Each numbered list has its own numbering, so that each starts at 1.
   const nums: string[] = [];
   let numbered = 0;
   let prev = '';
@@ -889,7 +887,7 @@ export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
   const look = lookOf(doc);
   const paper = TWIPS[paperOf(doc)];
   const page = `<w:pgSz w:w="${paper.w}" w:h="${paper.h}"/><w:pgMar w:top="${paper.m}" w:right="${paper.m}" w:bottom="${paper.m}" w:left="${paper.m}" w:header="720" w:footer="720" w:gutter="0"/>`;
-  // Two columns (a newspaper): the title and the fields a section of one column, the rest a section of two that does not start a page.
+  // A one-column section for the title and fields, then a two-column section on the same page.
   const oneColumn = look.columns ? `<w:p><w:pPr><w:sectPr><w:type w:val="continuous"/>${page}<w:cols w:space="720"/></w:sectPr></w:pPr></w:p>` : '';
   const fields = () =>
     fieldsOf(doc).map(
@@ -904,7 +902,7 @@ export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
   for (const [at, b] of blocks.entries()) {
     const cls = b.a?.cls ?? [];
     const para = b.k === 'p';
-    // A book's paragraphs justified, run on with no gap, each after the first indented (its headings are their styles').
+    // In a book, paragraphs are justified, without gaps, and all but the first are indented.
     const how = cls.includes('center') ? 'center' : cls.includes('right') ? 'right' : cls.includes('justify') || (look.justify && para) ? 'both' : '';
     const jc =
       (look.indent && para ? `${blocks[at + 1]?.k === 'p' ? '<w:spacing w:after="0"/>' : ''}${blocks[at - 1]?.k === 'p' ? '<w:ind w:firstLine="360"/>' : ''}` : '') +
@@ -939,8 +937,7 @@ export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
         );
         continue;
       }
-      // A host-kept picture: the picture itself where its bytes are in hand (word/media, a relationship, a <w:drawing>),
-      // its words under it in italics; its words alone, set in, where they are not.
+      // A picture with its description under it, or the description alone when there are no bytes.
       if (isImage(b)) {
         const im = imageOf(b);
         const drawn = im && picture(im.ref, imageData(im, ctx), im.alt);
@@ -997,7 +994,7 @@ export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
   const level = (i: number, kind: 'bullet' | 'decimal') =>
     `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${kind}"/><w:lvlText w:val="${kind === 'bullet' ? bullets[i] : `%${i + 1}.`}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr>${kind === 'bullet' ? '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/></w:rPr>' : ''}</w:lvl>`;
   const levels = (kind: 'bullet' | 'decimal') => [0, 1, 2].map((i) => level(i, kind)).join('');
-  // The look's faces by name: the body the default, the headings their styles'; a book's headings centred in small capitals.
+  // The look's fonts, for the default text and the heading styles.
   const face = (f: Look['body']) => `<w:rFonts w:ascii="${NAMED[f].name}" w:hAnsi="${NAMED[f].name}" w:cs="${NAMED[f].name}"/>`;
   const heading = (id: string, name: string, size: number, before: number) => {
     const caps = look.caps && id !== 'Title';

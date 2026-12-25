@@ -1,30 +1,12 @@
 /**
- * <to-trip-editor>: the Trip app. A map (MapLibre on OpenFreeMap, imported lazily) above the stops, beside them when
- * there is room. A tap on the map adds a stop there (after the stop in hand); a pin dragged moves its stop, and a
- * focused pin is nudged by the arrows; Insert ▾ finds a place by name (OpenStreetMap's Nominatim, asked only when
- * Search is tapped) or puts a stop at the map's middle. Each stop is a row: its number (the handle: a tap chooses
- * the stop, a drag carries it), its name and note (one-line <to-text>s over the table's plain cells).
+ * <to-trip-editor>: the Trip Planner, a map (MapLibre with OpenFreeMap's tiles, loaded lazily) and a list of the
+ * stops. docs/editing.md, sections 6 and 8, describes the keys.
  *
- * The words follow docs/editing.md §6: Enter in the name goes to the note, Enter in the note asks for the next
- * stop by name; Backspace in an empty stop takes it away; Up/Down go from stop to stop, Alt+Up/Down move the stop
- * and Mod+D duplicates it, the caret kept where it was. Stops are rows of the kit's rows.ts: a tap on the number,
- * Escape or Shift+Up/Down in the words choose them whole, and chosen stops are moved, duplicated, copied (TLO and
- * our HTML), cut, pasted and deleted from the keys or the bar under them. The map keeps its own wheel and pinch
- * (§8), and a double tap on it zooms without adding a stop. Every edit carries where the caret or the chosen stops
- * were, so an undo puts them back. The bar holds Insert ▾, the units, whether the stops are a route or dots, the
- * whole route in view, the map on or off, and ends with undo and redo.
+ * This app uses the network by itself. While the map is on, its tiles come from OpenFreeMap. A search for a place
+ * asks OpenStreetMap's Nominatim, and only when Search is tapped. "Where I am" asks the browser for the position
+ * once, to center the map; the position is never stored or written in the document.
  *
- * Present (Mod+Alt+Enter, or the bar's button) gives the map the whole screen and flies it from stop to stop,
- * one a click (Space, the right arrow), each named with its note and the leg to it; Escape ends (as a slide
- * that holds a trip builds a stop a step: AppDef.steps).
- *
- * This is the one app that talks to the network by itself: while the map is on view its tiles come from OpenFreeMap
- * (maplibre.ts; and, by the same Map switch, under a trip drawn anywhere: view.ts, picture.ts). The route itself lives only in the link. A trip with no stops opens on the country of the
- * site's language (home.ts: the browser's own region overriding it, New York City where neither says), never on the
- * whole world. Where I am, in the bar, asks the browser where the device is (once a tap, no watching, 5 s at most)
- * and centers the map there at a city's zoom; refused or unknown, the map goes to that country. The position is used
- * for that and nothing else: it is never written into the document or kept anywhere. Every change is operations on
- * the document's table (model.ts).
+ * An empty trip opens on the country of the site's language (home.ts).
  */
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit';
 import type * as ML from 'maplibre-gl';
@@ -75,9 +57,9 @@ import { reveal } from '../../kit/ui/scroll.ts';
 export const tag = 'to-trip-editor';
 
 const SEARCH = `${origin('placeSearch')}/search`;
-/** How long a tap on the map waits to be sure it is not the first of a double tap (which zooms). */
+/** How long a tap on the map waits, in ms, in case it is the first of a double tap, which zooms. */
 const DOUBLE = 300;
-/** A focused pin's nudge, in screen pixels (Shift: five times). */
+/** How far an arrow key moves a focused pin, in screen px. Shift moves it five times as far. */
 const NUDGE = 10;
 
 export interface Place {
@@ -87,7 +69,7 @@ export interface Place {
   lon: number;
 }
 type Field = 'name' | 'note';
-/** Where the selection was when an edit began (the entry's mark): stops chosen whole, or the caret in a stop's words. */
+/** The selection before an edit, for undo: chosen stops, or the caret in a stop's words. */
 type Mark = { range: RowRange<number> } | { i: number; field: Field; offset: number };
 const words = (b: Block[]): string =>
   b
@@ -106,37 +88,37 @@ export class ToTripEditor extends DocElement<TripView> {
     searching: { state: true },
     presenting: { state: true },
   };
-  /** The map's style, by its address (MAP_STYLE); '' draws an empty map (a test, or a map with no network). */
+  /** The address of the map's style. '' draws an empty map, for tests. */
   declare mapStyle: string;
-  /** The stop in hand (the caret's, or the last picked), by its place in the route; -1 for none. */
+  /** The current stop, by its place in the route, or -1. It has the caret or was picked last. */
   declare cur: number;
   declare showMap: boolean;
   declare query: string;
-  /** What a search found; null before one, 'failed' where it got no answer. */
+  /** The search's results: null before one, 'failed' when it got no answer. */
   declare found: Place[] | 'failed' | null;
   declare searching: boolean;
-  /** Presenting (Present in the bar): the stop the map has flown to, by its place in the route; -1 when not presenting. */
+  /** While presenting, the stop the map shows, by its place in the route. Otherwise -1. */
   declare presenting: number;
   private map: ML.Map | null = null;
-  /** The stops' pins on the map, in the stops' order. */
+  /** The stops' pins, in the stops' order. */
   private pins: ML.Marker[] = [];
   private mapEl: HTMLElement | null = null;
-  /** What the pins were last drawn from, so a render that changed nothing else leaves the map alone. */
+  /** What the pins were last drawn from, so that other renders leave the map alone. */
   private drawn: { view: TripView; sel: string } | null = null;
-  /** Fit the map to the stops at the next drawing: a new document, or a new map. */
+  /** Fit the map to the stops at the next drawing, for a new document or a new map. */
   private refit = true;
-  /** A tap on the map waiting out a double tap. */
+  /** The timer of a tap that may be the first of a double tap. */
   private tapping = 0;
-  /** The pin to give the focus back to once the pins are drawn again (a nudge, by the keys). */
+  /** The pin to focus after the pins are drawn again. */
   private pinFocus = -1;
-  /** The stop the map last showed for a choice, so it pans once per choice. */
+  /** The stop the map last panned to, so that it pans once per choice. */
   private panned = -1;
-  /** Where a stop found by name goes: after this one (null: the route's end). */
+  /** The stop that a found place goes after. Null for the route's end. */
   private findAfter: number | null = null;
-  /** The words of each name and note as their editor holds them (a space typed at the end the table does not keep). */
+  /** Each name and note as its editor holds it. The table drops a space typed at the end. */
   private drafts = new Map<string, Block>();
   private ones = new WeakMap<Block, Block[]>();
-  /** Stops chosen whole: the kit's one implementation (keys, the handle, drag, clipboard, the bar under them). */
+  /** Chosen stops (kit/text/rows.ts). */
   readonly rows = new Rows<number>(this, {
     rows: () => this.rowItems(),
     box: () => this.querySelector<HTMLElement>('.trip-stops'),
@@ -168,7 +150,7 @@ export class ToTripEditor extends DocElement<TripView> {
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener('keydown', this.onKey);
-    // Capturing: before a stop's own editor hears a paste.
+    // Captured, before a stop's own editor handles a paste.
     this.addEventListener('paste', this.onPaste, true);
     this.addEventListener('focusout', this.onFocusOut);
   }
@@ -189,7 +171,7 @@ export class ToTripEditor extends DocElement<TripView> {
     const before = this.doc;
     super.willUpdate(changed);
     if (this.doc === before) return;
-    // A new document: fit the map to it; and words that say where are made the table, one splice, undoable.
+    // A new document: fit the map to it, and turn loose words with coordinates into the table.
     this.refit = true;
     this.cur = -1;
     if (this.view.loose) this.edit(tabulate(this.doc));
@@ -197,7 +179,7 @@ export class ToTripEditor extends DocElement<TripView> {
   protected updated(changed: PropertyValues) {
     void this.syncMap();
     if (changed.has('presenting')) this.hidePins();
-    // A stop chosen whole is shown on the map, when it is off the map's view.
+    // Pan the map to a chosen stop that is out of view.
     const f = this.rows.range?.focus ?? -1;
     if (f !== this.panned) {
       this.panned = f;
@@ -206,7 +188,7 @@ export class ToTripEditor extends DocElement<TripView> {
     }
   }
 
-  /* ---------- undo: the caret or the chosen stops come back ---------- */
+  /* ---------- undo ---------- */
 
   private mark(): Mark | undefined {
     const r = this.rows.range;
@@ -214,11 +196,14 @@ export class ToTripEditor extends DocElement<TripView> {
     const field = this.fieldOf(document.activeElement);
     return this.view.stops[this.cur] ? { i: this.cur, field: field ?? 'name', offset: field ? this.caretIn(this.cur, field) : 0 } : undefined;
   }
-  /** Every edit carries where the selection was before it. */
+  /** Records the selection with every edit, for undo. */
   edit(ops: Op[], key?: string, mark?: unknown) {
     super.edit(ops, key, mark ?? this.mark());
   }
-  /** After an undo the caret or the chosen stops come back as they were before the edit; else (and after a redo) the stop the change touched first. */
+  /**
+   * After an undo, restores the caret or the chosen stops. Otherwise, and after a redo, focuses the first stop that
+   * changed.
+   */
   protected undone(entry: Entry, redo: boolean) {
     this.rows.release();
     const n = this.view.stops.length;
@@ -240,7 +225,7 @@ export class ToTripEditor extends DocElement<TripView> {
 
   /* ---------- the map ---------- */
 
-  /** The Map switch: the map shown or not, and with it whether a trip drawn anywhere (a slide, a page, a card) is on its map's picture. */
+  /** The Map switch. It also controls the map pictures of trips drawn elsewhere, such as on a slide. */
   toggleMap() {
     this.showMap = !this.showMap;
     setMapOn(this.showMap);
@@ -259,7 +244,7 @@ export class ToTripEditor extends DocElement<TripView> {
   private async makeMap(el: HTMLElement) {
     const ml = await maplibre();
     if (this.mapEl !== el || !el.isConnected) return;
-    // Where the person likely is, until the stops are fitted (a trip with stops never stays there).
+    // The reader's likely country, until the map is fitted to the stops.
     const home = homeView(language(), navigator.languages ?? []);
     let map: ML.Map;
     try {
@@ -272,19 +257,19 @@ export class ToTripEditor extends DocElement<TripView> {
         attributionControl: { compact: false },
       });
     } catch {
-      // No WebGL here (a browser without it, a device that lost it): the map stays a blank box, the stops are the list's.
+      // No WebGL. The map stays blank, and the list still works.
       return;
     }
-    // A tap adds a stop once it is sure not to be the first of a double tap, which zooms (§8): never two stops.
+    // Wait, because a double tap zooms and must not add stops.
     map.on('click', (e) => {
-      // A pin is inside the map's own box, so its tap is heard here too: that one picks the stop.
+      // A click on a pin also arrives here. The pin's own listener handles it.
       if ((e.originalEvent.target as Element).closest('.trip-pin')) return;
       clearTimeout(this.tapping);
       const p = e.lngLat.wrap();
       this.tapping = window.setTimeout(() => this.add(p.lat, p.lng), DOUBLE);
     });
     map.on('dblclick', () => clearTimeout(this.tapping));
-    // The pins move with the map; one that moves out of its box is out of reach (hidePins), checked as the map moves.
+    // Update which pins are out of view as the map moves.
     map.on('move', () => this.hidePins());
     map.on('resize', () => this.hidePins());
     this.map = map;
@@ -293,9 +278,8 @@ export class ToTripEditor extends DocElement<TripView> {
     this.dispatchEvent(new Event('trip-map'));
   }
   /**
-   * Where I am: the browser asked where the device is, once a tap, and the map centered there at a city's zoom if the map
-   * is still this one. Refused, too slow, unknown, or a browser that will not ask: the map goes to the country it opened
-   * on (home.ts). The position is never written anywhere.
+   * Where I am: asks the browser for the position once and centers the map there. If that fails, the map goes to the
+   * reader's country (home.ts). The position is not stored.
    */
   locate() {
     const map = this.map;
@@ -314,7 +298,7 @@ export class ToTripEditor extends DocElement<TripView> {
         enableHighAccuracy: false,
       });
     } catch {
-      // An insecure page, where the browser will not even ask.
+      // An insecure page, where some browsers throw.
       home();
     }
   }
@@ -324,26 +308,26 @@ export class ToTripEditor extends DocElement<TripView> {
     this.pins = [];
     this.drawn = null;
   }
-  /** Whether a stop is in hand (the caret's) or chosen: its pin is drawn picked. */
+  /** Whether a stop's pin is drawn as picked. */
   private isSel(i: number): boolean {
     return i === this.cur || this.rows.has(i);
   }
   private selKey(): string {
     return this.view.stops.map((_, i) => (this.isSel(i) ? 1 : 0)).join('');
   }
-  /** The pins and the line between them, drawn again. */
+  /** Draws the pins and the line between them again. */
   private async drawPins() {
     const ml = await maplibre();
     const { map } = this;
     if (!map) return;
     const v = this.view;
     this.drawn = { view: v, sel: this.selKey() };
-    // A pin that has the focus has it again once drawn anew.
+    // Remember which pin has the focus, to focus it again.
     const had = [...(this.mapEl?.querySelectorAll('.trip-pin') ?? [])].indexOf(document.activeElement as Element);
     if (had >= 0) this.pinFocus = had;
     for (const pin of this.pins) pin.remove();
     this.pins = v.stops.map((s, i) => {
-      // The pin is a finger wide to hit (44px, style.css), its dot drawn smaller inside; a tab stop, with its name.
+      // The pin is 44px to a finger, with a smaller dot inside (style.css). It is a tab stop with the stop's name.
       const el = document.createElement('div');
       el.className = `trip-pin${this.isSel(i) ? ' sel' : ''}`;
       el.setAttribute('role', 'button');
@@ -358,7 +342,7 @@ export class ToTripEditor extends DocElement<TripView> {
         this.edit(setPlace(this.view, this.view.stops[i], p.lat, p.lng));
         this.cur = i;
       });
-      // A tap picks the stop; the tap that ends a drag does not.
+      // Ignore the click that ends a drag.
       el.addEventListener('click', () => (dragged ? (dragged = false) : this.pick(i, false)));
       el.addEventListener('keydown', (e) => this.onPinKey(e, i));
       if (this.pinFocus === i) el.focus({ preventScroll: true });
@@ -372,7 +356,7 @@ export class ToTripEditor extends DocElement<TripView> {
     }
     this.hidePins();
   }
-  /** The line between the stops, in order: a GeoJSON source and a line layer, added once the style has loaded. */
+  /** The line between the stops, added once the style has loaded. */
   private drawRoute(v: TripView) {
     const map = this.map;
     if (!map) return;
@@ -394,9 +378,8 @@ export class ToTripEditor extends DocElement<TripView> {
     });
   }
   /**
-   * A pin the map has panned out of its own box is out of reach, as it is out of sight: inert, so neither Tab nor a
-   * screen reader's swipe finds it (every pin is a tab stop). The pin with the focus keeps it. While the trip is
-   * presented every pin is (the map is a show then, and the keys are the show's).
+   * Makes pins outside the map's view inert, so that Tab and screen readers skip them. The focused pin stays
+   * reachable. While presenting, every pin is inert.
    */
   private hidePins() {
     const map = this.map;
@@ -411,7 +394,7 @@ export class ToTripEditor extends DocElement<TripView> {
       el.inert = this.presenting >= 0 || (out && el !== document.activeElement);
     }
   }
-  /** The whole route in view. */
+  /** Fits the map to the whole route. */
   fit(animate = true) {
     const map = this.map;
     const s = this.view.stops;
@@ -420,25 +403,28 @@ export class ToTripEditor extends DocElement<TripView> {
     const bounds = s.reduce((b, p) => b.extend([p.lon, p.lat]), new (this.ml()!.LngLatBounds)());
     map.fitBounds(bounds, { padding: 36, maxZoom: Z(16), animate });
   }
-  /** The map library, once it has loaded (every call that draws comes after the map, which needed it). */
+  /** The map library. It is loaded whenever there is a map. */
   private ml(): L | null {
     return loaded;
   }
-  /* ---------- presenting: the map flies stop to stop ---------- */
+  /* ---------- presenting ---------- */
 
-  /** Present: the map the whole screen, flown to the first stop; a click, Space or the right arrow on to the next, Escape ends. */
+  /**
+   * Present: the map fills the screen and moves from stop to stop. A click, Space or the right arrow goes on, and
+   * Escape ends.
+   */
   async present() {
     if (!this.view.stops.length) return;
     this.showMap = true;
     this.presenting = 0;
     await this.updateComplete;
-    // The map may still be on its way (MapLibre is imported lazily, and made after the next frame).
+    // Wait for the map, which may still be loading.
     for (let n = 0; !this.map && this.mapEl && n < 100; n++) await new Promise((r) => setTimeout(r, 20));
     this.map?.resize();
     this.goStop(0);
     this.querySelector<HTMLElement>('.trip-present')?.focus({ preventScroll: true });
   }
-  /** The `i`th stop, flown to and named (round neither end: the first and the last stay put). */
+  /** Moves to a stop and names it. It stops at the first and the last. */
   goStop(i: number) {
     const stops = this.view.stops;
     if (this.presenting < 0 || !stops.length) return;
@@ -481,7 +467,7 @@ export class ToTripEditor extends DocElement<TripView> {
     </div>`;
   }
 
-  /** A stop shown on the map (from the list's bar), or picked on it (a pin: the stop chosen, its row in view). */
+  /** Makes a stop current. `toMap` pans the map to it; otherwise its row is scrolled into view. */
   private pick(i: number, toMap = true) {
     const s = this.view.stops[i];
     if (!s) return;
@@ -493,14 +479,14 @@ export class ToTripEditor extends DocElement<TripView> {
       void this.updateComplete.then(() => reveal(this.querySelector(`.trip-stop[data-i="${i}"]`)));
     }
   }
-  /** The pin with the focus, while its keys are answered (commands.ts). */
+  /** The focused pin, while its key's command runs. */
   pinAt = -1;
-  /** A focused pin: the arrows nudge its stop (a burst is one undo), Delete takes it away, Escape gives the focus back to the map. */
+  /** The keys on a focused pin. Several nudges in a row are one undo step. */
   private onPinKey(e: KeyboardEvent, i: number) {
     if (!this.map || !this.view.stops[i]) return;
     this.pinAt = i;
     try {
-      // Not the map's own keys (the map pans on the arrows): the pin's.
+      // Stop the map from panning on the same arrow key.
       if (runKey(e, AT('pin'), this)) e.stopPropagation();
     } finally {
       this.pinAt = -1;
@@ -539,7 +525,7 @@ export class ToTripEditor extends DocElement<TripView> {
     const x = el?.closest?.('to-text');
     return x?.classList.contains('trip-name') ? 'name' : x?.classList.contains('trip-note') ? 'note' : null;
   }
-  /** A stop's name or note as its editor takes it: the words it holds (a draft kept while it says what the table says). */
+  /** A name or note as its editor takes it: the draft while it matches the table, else the table's text. */
   private blocksFor(s: Stop, field: Field): Block[] {
     const key = `${field}:${s.row}`;
     let b = this.drafts.get(key);
@@ -554,21 +540,21 @@ export class ToTripEditor extends DocElement<TripView> {
     if (!s) return;
     const { ops, kind, before } = e.detail;
     const key = `${field}:${s.row}`;
-    // The words are plain cells: whatever the ops made is read back as words (no marks, one line).
+    // The cells are plain text on one line, so read the edited words back without marks.
     const now = words(applyAll({ head: {}, blocks: this.blocksFor(s, field) }, ops).blocks);
     this.drafts.set(key, plainBlock(now));
     const mark: Mark = { i, field, offset: before ? before.focus.offset : 0 };
     this.edit(setText(this.doc, this.view, s, field, now), kind ? key : undefined, mark);
     this.requestUpdate();
   }
-  /** Where a person starts: the first stop's name, the caret at its end, else the map (the page held still). */
+  /** Focuses the first stop's name, or the map when there are no stops. */
   async focusFirst() {
     await this.updateComplete;
     const x = this.view.stops.length ? this.textOf(0, 'name') : null;
     if (!x) {
-      // The map takes the focus once MapLibre has made it (its import is lazy); with the map off, Insert (never the page).
+      // Wait for MapLibre to create the map. With the map off, focus Insert.
       if (this.showMap) await maplibre();
-      // (The map's canvas is its tab stop: MapLibre's keys listen there.)
+      // The canvas is the map's tab stop, and MapLibre listens for keys on it.
       return (this.querySelector<HTMLElement>('.trip-map .maplibregl-canvas') ?? this.querySelector<HTMLElement>('.trip-map') ?? this.querySelector<HTMLElement>('to-insert button'))?.focus({
         preventScroll: true,
       });
@@ -577,7 +563,7 @@ export class ToTripEditor extends DocElement<TripView> {
     await x.updateComplete;
     x.sel = caret(0, words(x.blocks).length);
   }
-  /** The words of a stop's name or note, once drawn, with the caret at `offset`. */
+  /** The caret in a stop's name or note, once drawn. */
   private async focusField(i: number, field: Field, offset: number | 'end' = 'end') {
     this.cur = i;
     await this.updateComplete;
@@ -588,21 +574,24 @@ export class ToTripEditor extends DocElement<TripView> {
     x.sel = caret(0, offset === 'end' ? len : Math.min(offset, len));
     reveal(this.stopEl(i));
   }
-  /** Where the caret is in a stop's name or note, or their end. */
+  /** The caret's offset in a stop's name or note, or their length. */
   private caretIn(i: number, field: Field): number {
     const x = this.textOf(i, field);
     return x?.sel ? x.sel.focus.offset : words(x?.blocks ?? []).length;
   }
-  /** A stop at a place, after stop `after` (by default the one in hand; null: the route's end). */
+  /** Adds a stop after stop `after`: by default the current one, and null for the route's end. */
   private add(lat: number, lon: number, name = '', after: number | null = this.view.stops[this.cur] ? this.cur : null) {
     const ops = addStop(this.doc, this.view, lat, lon, name, after);
     if (!ops.length) return;
     this.edit(ops);
     this.cur = after === null ? this.view.stops.length - 1 : after + 1;
-    // A stop found by name has one; one tapped on the map is named next.
+    // A stop tapped on the map has no name yet, so put the caret there.
     if (!name) void this.focusField(this.cur, 'name', 0);
   }
-  /** Enter: from the name to the note; from the note, the next stop, asked for by name (a stop needs a place). */
+  /**
+   * Enter in the name goes to the note. In the note it opens the search for the next stop, because a stop needs a
+   * place.
+   */
   private onEnter(i: number, field: Field) {
     if (field === 'name') return void this.focusField(i, 'note', 0);
     if (this.view.stops.length >= MAX_STOPS) return;
@@ -610,8 +599,8 @@ export class ToTripEditor extends DocElement<TripView> {
     void this.openSearch();
   }
   /**
-   * Backspace at the start of words, or Delete at their end (the line says which). A stop with no name and no note
-   * goes, the caret to the stop above (Delete: below); Backspace at the start of a note goes back to the name.
+   * Backspace at the start of the words or Delete at their end. Removes a stop without a name and a note. Backspace
+   * at the start of a note goes to the name.
    */
   private onExit(i: number, field: Field, dir: 'back' | 'forward') {
     const s = this.view.stops[i];
@@ -624,7 +613,7 @@ export class ToTripEditor extends DocElement<TripView> {
     if (dir === 'back' && i > 0) void this.focusField(i - 1, 'note', 'end');
     else void this.focusField(Math.min(i, n - 1), 'name', 0);
   }
-  /** Alt+Up/Down in the words: the stop past its neighbour, the caret where it was. */
+  /** Alt+Up and Alt+Down: moves the stop and keeps the caret. */
   moveOne(i: number, by: -1 | 1, field: Field) {
     const ops = moveStops(this.doc, this.view, i, i + 1, by);
     if (!ops.length) return;
@@ -632,7 +621,7 @@ export class ToTripEditor extends DocElement<TripView> {
     this.edit(ops);
     void this.focusField(i + by, field, offset);
   }
-  /** Mod+D in the words: the stop again after it, the caret in the copy where it was. */
+  /** Mod+D: copies the stop after itself, with the caret at the same place in the copy. */
   duplicateOne(i: number, field: Field) {
     const ops = duplicateStops(this.doc, this.view, i, i + 1);
     if (!ops.length) return;
@@ -640,11 +629,11 @@ export class ToTripEditor extends DocElement<TripView> {
     this.edit(ops);
     void this.focusField(i + 1, field, offset);
   }
-  /** The stop and the field a key is typed in, while the commands answer it (commands.ts). */
+  /** The stop and field a key was typed in, while its command runs. */
   here: { i: number; field: Field } | null = null;
   private onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented) return;
-    // Mod+Alt+Enter presents, from anywhere in the editor (as the Deck does).
+    // Mod+Alt+Enter presents, from anywhere in the editor.
     if (
       runKey(
         e,
@@ -654,7 +643,7 @@ export class ToTripEditor extends DocElement<TripView> {
     )
       return;
     const target = e.composedPath()[0] as HTMLElement;
-    // Only words being typed in a stop: never a bar button, a field, the list, a popover or a dialog.
+    // The other keys apply only in a stop's words.
     if (target.closest?.('[popover], dialog')) return;
     const row = target.closest?.<HTMLElement>('.trip-stop');
     const field = this.fieldOf(target);
@@ -668,25 +657,25 @@ export class ToTripEditor extends DocElement<TripView> {
       this.here = null;
     }
   };
-  /** Up and Down in a stop's words: the same field of the stop before or after. */
+  /** Up and Down: the same field of the stop before or after. */
   stepStop(by: -1 | 1): boolean {
     const { i, field } = this.here!;
     if (!this.view.stops[i + by]) return false;
     void this.focusField(i + by, field, this.caretIn(i, field));
     return true;
   }
-  /** The focus gone from the editor altogether: no stop is in hand. */
+  /** The focus left the editor, so no stop is current. */
   private onFocusOut = (e: FocusEvent) => {
     const to = e.relatedTarget as Node | null;
     if (!to || !this.contains(to)) this.cur = -1;
   };
-  /** With no stop left to hold the focus, it goes to Insert (never to the page). */
+  /** With no stops left, focus Insert. */
   private leave() {
     this.cur = -1;
     void this.updateComplete.then(() => this.querySelector<HTMLElement>('to-insert button')?.focus({ preventScroll: true }));
   }
 
-  /* ---------- stops chosen whole (kit/text/rows.ts) ---------- */
+  /* ---------- chosen stops (kit/text/rows.ts) ---------- */
 
   private rowItems(): RowItem<number>[] {
     const host = this;
@@ -698,7 +687,7 @@ export class ToTripEditor extends DocElement<TripView> {
       },
     }));
   }
-  /** Stops taken away (by their places); the caret into the stop before them (or the one after, as it is then). */
+  /** Removes stops, by their places in the route, and puts the caret in the one before or after. */
   deleteStops(ids: number[]) {
     if (!ids.length) return;
     const first = Math.min(...ids);
@@ -715,7 +704,7 @@ export class ToTripEditor extends DocElement<TripView> {
     this.edit(ops);
     return { anchor: r.anchor + by, focus: r.focus + by };
   }
-  /** The chosen stops again, right after them; the copies are chosen. */
+  /** Copies the chosen stops after themselves and chooses the copies. */
   private duplicateRange(from: number, to: number): RowRange<number> | null {
     const r = this.rows.range;
     const ops = duplicateStops(this.doc, this.view, from, to);
@@ -723,7 +712,7 @@ export class ToTripEditor extends DocElement<TripView> {
     this.edit(ops);
     return { anchor: r.anchor + to - from, focus: r.focus + to - from };
   }
-  /** A stop carried by its number, put after another; the caret follows it. */
+  /** Puts a dragged stop after another. The caret follows it. */
   private dropAfter(i: number, to: number) {
     const p = putAfter(this.doc, this.view, i, to);
     if (!p.ops.length) return;
@@ -733,18 +722,21 @@ export class ToTripEditor extends DocElement<TripView> {
 
   /* ---------- the clipboard ---------- */
 
-  /** What chosen stops put on the clipboard: a table of them as TLO, and as our HTML (a sheet takes it as a table). */
+  /** Stops for the clipboard, as a table in TLO and in the suite's HTML. */
   private clip(from: number, to: number): Clip {
     const table = stopsTable(this.view, from, to);
     return { text: write({ head: {}, blocks: [table] }), html: docToHtml([table]) };
   }
-  /** The places pasted data holds: ours (or plain text) read as TLO, HTML from elsewhere as blocks. */
+  /** The places in pasted data: the suite's HTML or plain text read as TLO, other HTML converted. */
   private placesOf(data: Clip) {
     const ours = data.html.includes(`content="${GENERATOR}"`);
     const fromHtml = !ours && data.html.trim() ? placesIn({ head: {}, blocks: htmlToBlocks(data.html) }) : [];
     return fromHtml.length ? fromHtml : placesIn(parse(clipText(data)));
   }
-  /** A paste into a stop's words (chosen stops are the rows controller's): places are stops after it; words alone are its own. */
+  /**
+   * A paste into a stop's words. Places become stops after it, and other words are left to the words' editor. The
+   * rows controller handles a paste onto chosen stops.
+   */
   private onPaste = (e: ClipboardEvent) => {
     const el = e.target as HTMLElement;
     const dt = e.clipboardData;
@@ -759,7 +751,7 @@ export class ToTripEditor extends DocElement<TripView> {
     e.stopPropagation();
     this.pasteData(data, { after: Number(row.dataset.i) });
   };
-  /** Pasted places put in as stops; the caret at the end of the last one's name. */
+  /** Adds pasted places as stops, with the caret at the end of the last one's name. */
   private pasteData(data: Clip, at: { replace: [number, number] } | { after: number | null }) {
     const r = pasteStops(this.doc, this.view, this.placesOf(data), at);
     if (!r) return;
@@ -783,8 +775,8 @@ export class ToTripEditor extends DocElement<TripView> {
     if (!q || this.searching) return;
     this.searching = true;
     try {
-      // Nominatim's usage policy asks that a request say which application makes it: the site's own name goes as the
-      // referrer, the origin alone (never the page's path or anything after its "#"), where the page sends none elsewhere.
+      // Nominatim's usage policy requires a request to identify the application. Send the site's origin as the
+      // referrer, never the page's path or its "#", which holds the document.
       const res = await fetch(`${SEARCH}?format=jsonv2&limit=6&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' }, referrerPolicy: 'strict-origin' });
       const rows = (await res.json()) as { name?: string; display_name: string; lat: string; lon: string }[];
       this.found = rows.map((r) => ({ name: r.name || r.display_name.split(',')[0], detail: r.display_name, lat: parseFloat(r.lat), lon: parseFloat(r.lon) }));
@@ -805,21 +797,21 @@ export class ToTripEditor extends DocElement<TripView> {
 
   /* ---------- the bar ---------- */
 
-  /** Whether the map is drawn (MapLibre loaded and shown). */
+  /** Whether the map is loaded and shown. */
   get hasMap(): boolean {
     return !!this.map;
   }
-  /** Insert ▾: a place found by name, after the stop in hand. */
+  /** Insert ▾: finds a place by name, to add after the current stop. */
   findPlace() {
     this.findAfter = this.view.stops[this.cur] ? this.cur : null;
     void this.openSearch();
   }
-  /** Insert ▾: a stop at the middle of the map, after the stop in hand. */
+  /** Insert ▾: adds a stop at the map's center, after the current one. */
   addAtMiddle() {
     const c = this.map?.getCenter().wrap();
     if (c) this.add(c.lat, c.lng, '', this.view.stops[this.cur] ? this.cur : null);
   }
-  /** The chosen stops' first, shown on the map. */
+  /** Shows the first chosen stop on the map. */
   showChosen() {
     const s = this.rows.span();
     if (s) this.pick(s.from);
@@ -849,10 +841,8 @@ export class ToTripEditor extends DocElement<TripView> {
     ></to-text>`;
   }
   /**
-   * A tap on a stop's row outside its words (the leg, the space around the boxes) chooses the stop, as a tap on its number
-   * does (Paul, 2026-10-15: "When I click outside of a text area in a location in the map view it should be the same as if I
-   * clicked on the location number. Otherwise it's confusing as to how to change or delete a location"): the bar with
-   * Delete and the rest comes. The number's own tap is the rows controller's; the words' is the caret's.
+   * A tap on a stop's row outside its words chooses the stop, as a tap on its number does. The rows controller
+   * handles the number.
    */
   private rowTap(i: number, e: MouseEvent) {
     const target = e.target as HTMLElement;

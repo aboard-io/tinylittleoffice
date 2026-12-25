@@ -1,25 +1,12 @@
 /**
- * <to-write-editor>: the Write app. One bar (Insert ▾, the kinds of block, the marks, link, footnote, icon,
- * lists, indent, align, the look (the type it is set in, look.ts), paper, undo and redo) over one <to-text shape=doc> that owns the whole document's
- * blocks and is drawn as paper. The editor's ops are applied here with the kernel, recorded in the op-log
- * history (src/kit/text/history.ts) and written back to the shell as TLO in "docchange"; the title the shell
- * edits is a head field, and comes back as a `head` op in the history like any other.
+ * <to-write-editor>: the Word Processor. One <to-text shape=doc> holds all of the document's blocks and is drawn as
+ * paper. This element applies its operations to the document and draws what is not words.
  *
- * What is not words is a card the editor asks this host to draw: a table block as a grid whose cells are
- * `cells` ops, worked out in place by the formula engine; another document as a picture of its first page;
- * a page break (the kernel's `hr`, from Insert ▾ or Mod+Shift+Enter) as a thin dashed rule with its name in
- * the middle; a horizontal rule (that `hr` marked `{.rule}`, from Insert ▾ or `---` and Space) as a light
- * line with a little room above and below. The document's own head fields (an invoice's from and to) are
- * inputs over the text; the footnotes are listed under it (<to-notes>, kit/draw/notes.ts), each note's words
- * typed there, where they are drawn (a mark tapped, or a new footnote, puts the caret in its note; Enter,
- * Escape or ↩ come back to the mark), and the words are counted at the foot.
+ * A block that is not words is a card: a table (<to-write-table>), another document, a picture, a page break or a
+ * rule. A page break and a rule are both the kernel's `hr`; the rule has the class `rule`. The document's own head
+ * fields, such as an invoice's from and to, are inputs over the text, and <to-notes> lists the footnotes under it.
  *
- * A card is a thing in hand when it has the focus (a tap, Tab, the table's corner handle, Escape from a
- * cell): the bar under it is Edit, Move up, Move down, Duplicate | Copy, Cut, Paste | Delete (§6's order),
- * and the keys are the same (Enter, Alt+Up/Down, Mod+D, Mod+C/X/V, Delete; Escape or an arrow back to the
- * words). Undo is DocElement's: each edit carries a mark of where the caret, the cell or the card was, and
- * an undo puts it back.
-
+ * A focused card has a context bar and its own keys (commands.ts CARD).
  */
 import { html, nothing, type PropertyDeclarations, type PropertyValues, type TemplateResult } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
@@ -84,36 +71,36 @@ import { chooseImageFile, IMAGE_LANG, imageBlock, imageOf, imagesKept, imageUrl,
 
 export const tag = 'to-write-editor';
 
-/** Where things were around an edit, handed back by an undo (the entry's mark): the caret before and after, a table's cell, a card in hand. */
+/** The caret, table cell or card before and after an edit, for undo and redo. */
 interface Mark {
   before: Sel | null;
   after: Sel | null;
   cell?: { at: number; r: number; c: number; end?: [number, number] | null };
-  /** The card in hand before the edit, and after it. */
+  /** The focused card before the edit and after it. */
   card?: number;
   cardAfter?: number;
-  /** The footnote whose words were typed: an undo puts the caret back in it. */
+  /** The footnote that was typed in, so that undo returns to it. */
   note?: number;
 }
-/** What a copy of a card holds. */
+/** A copied card. */
 interface Clip {
   text: string;
   html: string;
 }
-/** How long a burst of typing stays one step (DocElement's own). */
+/** How long typing stays one undo step, in ms, as in DocElement. */
 const BURST = 700;
 
 export class ToWriteEditor extends DocElement<Doc> {
   static properties: PropertyDeclarations = { ...DocElement.properties, cardAt: { state: true }, describing: { state: true } };
-  /** The card in hand (it has the focus): its block; -1 for none. */
+  /** The block of the focused card, or -1. */
   declare cardAt: number;
-  /** The picture whose words are a field, being described where it is drawn (its card's Edit); -1 for none. */
+  /** The block of the picture whose description is being edited, or -1. */
   declare describing: number;
-  /** The selection the editor last reported, for the bar's pressed states. */
+  /** The last selection the text reported. The bar's pressed states follow it. */
   sel: Sel | null = null;
-  /** The last edit's key, time and mark, so a burst's mark says where it ended (for a redo). */
+  /** The last edit. While a burst of typing goes on, its mark is updated with where it ends, for redo. */
   private last: { key?: string; at: number; mark: Mark } | null = null;
-  /** The card last copied here, for a paste when the system clipboard is refused. */
+  /** The last card copied here, for when the page may not read the system clipboard. */
   private clip: Clip | null = null;
 
   constructor() {
@@ -150,7 +137,9 @@ export class ToWriteEditor extends DocElement<Doc> {
 
   /* ---------- the document ---------- */
 
-  /** A value from outside with the same blocks and another head is the head edited (the title): an edit like any other, undoable. */
+  /**
+   * A value from outside that changes only the head, such as the title, is recorded as an edit, so it can be undone.
+   */
   protected willUpdate(changed: PropertyValues) {
     if (changed.has('value') && this.hasUpdated && !this.ours(this.value) && this.value !== write(this.doc)) {
       const next = parse(this.value);
@@ -163,7 +152,10 @@ export class ToWriteEditor extends DocElement<Doc> {
     }
     super.willUpdate(changed);
   }
-  /** Ops applied and recorded, with the mark an undo hands back; a burst under one key keeps its first mark and learns where it ended. */
+  /**
+   * Applies and records operations. Edits with the same `key` in a burst are one step, which keeps its first mark's
+   * start.
+   */
   private change(ops: Op[], mark: Mark, key?: string) {
     if (!ops.length) return;
     const now = Date.now();
@@ -174,16 +166,16 @@ export class ToWriteEditor extends DocElement<Doc> {
     } else l = this.last = { key, at: now, mark };
     this.edit(ops, key, l.mark);
   }
-  /** Ops from anywhere but the text (a head field, a block put in): recorded with the caret as it is. */
+  /** Applies operations that did not come from the text, with the caret as it is. */
   private apply(ops: Op[], after: Sel | null = this.text?.sel ?? null) {
     this.change(ops, { before: this.text?.sel ?? null, after });
   }
-  /** Ops from the words: a letter typed is a burst of its own block only, so typing here and then there is two steps. */
+  /** Operations from the text. Each block has its own burst, so typing in two places is two undo steps. */
   private onOps = (e: CustomEvent<TextOps>) => {
     const { ops, sel, before, kind } = e.detail;
     this.change(ops, { before, after: sel }, kind === 'type' ? `type:${(before ?? sel).focus.block}` : undefined);
   };
-  /** After an undo or a redo: the cell, the card or the caret where the change was. */
+  /** After undo or redo, returns to the cell, the card or the caret. */
   protected undone(entry: Entry, redo: boolean) {
     const m = entry.mark as Mark | undefined;
     void this.drawn().then(() => {
@@ -196,33 +188,32 @@ export class ToWriteEditor extends DocElement<Doc> {
       else this.text.sel = caret(Math.max(0, firstAt(entry)), 0);
     });
   }
-  /** Another's ops: the caret carried over them, and the card in hand with it (let go where it is gone). */
+  /** After someone else's operations, moves the caret and the focused card's index to match. */
   protected followed(ops: Op[]) {
     this.text?.carry(ops, this.doc.blocks);
     if (this.cardAt < 0) return;
     const at = carrySel(caret(this.cardAt, 0), ops).focus.block;
     this.cardAt = this.isCard(at) ? at : -1;
   }
-  /** An edit's mark carried in place (a burst's mark is the one it goes on writing): the caret before it and after it. */
+  /** The same for the mark of a burst that is still being written. */
   protected carryMark(mark: unknown, before: Op[], after: Op[]) {
     const m = mark as Mark;
     if (m.before) m.before = carrySel(m.before, before);
     if (m.after) m.after = carrySel(m.after, after);
   }
-  /** Once this and the text are drawn. */
+  /** Resolves once this element and the text are drawn. */
   private async drawn() {
     await this.updateComplete;
     await this.text.updateComplete;
   }
-  /** The caret moved (or the words were drawn under it): drawn again only when the bar would show something else. */
+  /** Draws the bar again only when the selection changes what it shows. */
   private onSelect = (e: CustomEvent<Sel | null>) => {
     this.sel = e.detail;
     if (this.barKey() !== this.barDrawn) this.requestUpdate();
   };
   /**
-   * Everything the bar shows, as one key: the block's kind, its alignment and the marks at the caret, the look, the
-   * paper, Undo and Redo, a phone's width, the language, and what the page's own tools show (`ownKey`). The bar is drawn again only when
-   * it changes (`guard`), so a letter typed into a paragraph draws the words and not the bar.
+   * Everything the bar shows, as one string. The bar is drawn again only when it changes, so typing does not redraw
+   * it.
    */
   private barKey(): string {
     const x = this.sel ? this.text : null;
@@ -249,14 +240,14 @@ export class ToWriteEditor extends DocElement<Doc> {
   }
   private barDrawn = '';
 
-  /* ---------- putting things in ---------- */
+  /* ---------- inserting ---------- */
 
-  /** Where the caret is, or the end of the text. */
+  /** The caret, or the end of the text. */
   private where(): Sel {
     const blocks = this.doc.blocks;
     return this.text?.sel ?? caret(Math.max(0, blocks.length - 1), 0);
   }
-  /** A block put in at the caret, or where it was (`at`, kept while a dialog was open): the editor's own rule for blocks (words join, cards stand alone), the caret after it. */
+  /** Inserts a block at the caret, or at the place saved before a dialog opened. */
   insertBlock(b: Block, at: Sel = this.where()) {
     const blocks = this.doc.blocks.length ? this.doc.blocks : [{ k: 'p', runs: [] } as Block];
     const prefix: Op[] = this.doc.blocks.length ? [] : [{ op: 'splice', at: 0, n: 0, blocks }];
@@ -264,25 +255,25 @@ export class ToWriteEditor extends DocElement<Doc> {
     this.change([...prefix, ...e.ops], { before: at, after: e.sel });
     void this.drawn().then(() => (this.text.sel = e.sel));
   }
-  /** Insert ▾'s Tiny Little Office Doc, asked for in the kit's dialog, then put in where the caret was. */
+  /** Insert ▾ Tiny Little Office Doc. */
   async insertDocument() {
     const at = this.where();
     const fence = await askDocLink();
     if (fence) this.insertBlock(fence, at);
   }
-  /** A table: three by three, opened in the Spreadsheet at once; Done (or Cancel, which keeps it blank) puts it in as one step. */
+  /** Inserts a table, opened in the Spreadsheet first. Cancel inserts it empty. */
   async insertTable() {
     const at = this.where();
     const blank = newTable();
     this.insertBlock((await editTable(blank)) ?? blank, at);
   }
-  /** A new document of another app, made in its own editor in the dialog; Done puts it in, Cancel puts nothing in. */
+  /** Makes a document in another app's editor, in a dialog, and inserts it on Done. */
   async insertApp(id: string) {
     const at = this.where();
     const fence = await makeDoc(id);
     if (fence) this.insertBlock(fence, at);
   }
-  /** The document or the table at `at` edited in its app, in the dialog: Done writes it back as one step, and it is in hand again. */
+  /** Edits a card's document or table in its app, in a dialog. Done is one undo step. */
   private async editCard(at: number) {
     const b = this.doc.blocks[at];
     let next: Block | null = null;
@@ -291,7 +282,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     if (next && this.doc.blocks[at] === b) this.change([{ op: 'splice', at, n: 1, blocks: [next] }], { before: null, after: null, card: at, cardAfter: at });
     this.holdCard(at);
   }
-  /** An icon from the kit's library (the whole of Lucide, imported lazily with the picker), put in at the caret. */
+  /** Inserts an icon from the kit's picker, which loads on first use. */
   async insertIcon() {
     const sel = this.text.sel;
     const { chooseIcon } = await import('../../kit/ui/icons-picker.ts');
@@ -300,11 +291,11 @@ export class ToWriteEditor extends DocElement<Doc> {
     if (sel) this.text.sel = sel;
     this.text.exec('icon', name);
   }
-  /** Insert ▾ QR code: a picture of this document's own link, drawn from the link as it is when it is shown. */
+  /** Inserts a QR code of this document's own link. It is drawn from the link at the time it is shown. */
   insertQr() {
     this.insertBlock(qrBlock());
   }
-  /** Insert ▾ Picture: a file from the device, put to the host that keeps pictures (offered only where one does: commands.ts), its fence at the caret. */
+  /** Inserts a picture file. The host stores it, so this is offered only where a host keeps images. */
   async insertImage() {
     const at = this.where();
     const file = await chooseImageFile();
@@ -312,7 +303,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     const b = await putImage(file, file.name);
     if (b) this.insertBlock(b, at);
   }
-  /** A picture file pasted or dropped, where the host keeps pictures: put to it, and its fence in at the caret, or after the card in hand. */
+  /** Stores a pasted or dropped picture with the host and inserts it at the caret or after the focused card. */
   private async putImageAt(file: File, at: number | Sel) {
     const b = await putImage(file, file.name);
     if (!b) return;
@@ -320,12 +311,12 @@ export class ToWriteEditor extends DocElement<Doc> {
     this.change(putAfter(at, [b]), { before: null, after: null, card: at, cardAfter: at + 1 });
     this.holdCard(at + 1);
   }
-  /** The picture among what was pasted or dropped, if the host keeps pictures and there is one. */
+  /** The picture file in a paste or a drop, if the host keeps images. */
   private imageIn(dt: DataTransfer | null): File | null {
     if (!dt || !imagesKept()) return null;
     return [...(dt.files ?? [])].find((f) => f.type.startsWith('image/')) ?? null;
   }
-  /** A picture dragged over the words may be dropped, where the host keeps pictures; anything else is the browser's. */
+  /** Allows a picture to be dropped on the text. */
   private onDragOver = (e: DragEvent) => {
     if (imagesKept() && [...(e.dataTransfer?.items ?? [])].some((i) => i.kind === 'file' && i.type.startsWith('image/'))) e.preventDefault();
   };
@@ -337,15 +328,17 @@ export class ToWriteEditor extends DocElement<Doc> {
     const held = this.heldIn(e.target);
     void this.putImageAt(file, held >= 0 ? held : this.where());
   };
-  /** Whether a key is the words' own: typed in them (not a card's, not a field's), so Mod+Shift+R reloads the page from anywhere else. */
+  /** Whether a key was typed in the words, not in a card or a field. Elsewhere Mod+Shift+R has to reload the page. */
   wordsHave(e: KeyboardEvent): boolean {
     const at = e.target as HTMLElement;
     return !!this.text?.tx.contains(at) && !at.closest?.('.tx-card');
   }
-  /** The Word Processor's keys (commands.ts: the alignments, the page break), after the words have answered theirs. */
+  /** The Word Processor's own keys, after the text has handled its keys. */
   private onKey = (e: KeyboardEvent) => runKey(e, COMMANDS, this);
 
-  /** The find box's Replace (kit/ui/find.ts): every `words` in the text, its notes, its tables and its fields put as `to`, or those at `hit`; one step. */
+  /**
+   * Replace in the find box: every match in the text, notes, tables and fields, or the one at `hit`. One undo step.
+   */
   replace(words: string, to: string, hit?: Hit): number {
     const field = hit instanceof Range ? '' : (/^write-field-(.*)/.exec(hit?.id ?? '')?.[1] ?? '');
     const only = hit && this.spotOf(hit);
@@ -362,7 +355,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     this.apply([...ops, ...heads]);
     return n + heads.length;
   }
-  /** Where a match on the page is in the document; null in a field, or in a document placed in this one. */
+  /** A match on the page as a place in the document. Null in a field or inside a placed document. */
   private spotOf(hit: Hit): Spot | null {
     const node = hit instanceof Range ? hit.startContainer.parentElement! : hit;
     const at = this.text.blockEls().findIndex((b) => b.contains(node));
@@ -378,7 +371,7 @@ export class ToWriteEditor extends DocElement<Doc> {
   setPaper(paper: Paper) {
     this.apply([{ op: 'head', key: 'paper', value: paper === defaultPaper() ? undefined : paper }]);
   }
-  /** The look: a head field, absent for sans; each item a sample in its own type (style.css sets each by its place). */
+  /** Sets the look. Sans is the default, so it is not written. */
   setLook(look: LookId) {
     this.apply([{ op: 'head', key: 'look', value: look === 'sans' ? undefined : look }]);
   }
@@ -406,18 +399,18 @@ export class ToWriteEditor extends DocElement<Doc> {
     </dl>`;
   }
 
-  /* ---------- the table ---------- */
+  /* ---------- cards ---------- */
 
-  /** What the editor shows for a block that is not words: a grid for a table, a picture of another document. */
+  /** Draws a block that is not words. */
   private card = (b: Block, at: number): TemplateResult | null => {
     if (b.k === 'table') {
       const v = tableView(this.doc, at);
       if (!v) return null;
       return html`<to-write-table commands .view=${v} @wt-cell=${(e: CustomEvent<{ r: number; c: number; raw: string }>) => this.onCell(at, e)} @wt-do=${(e: CustomEvent<TableCmd>) => (e.preventDefault(), void this.onTable(at, e.detail))} @wt-exit=${() => this.afterCard(at)}></to-write-table>`;
     }
-    // A document locked with a password: the locked card, which a tap opens for this visit (kit/ui/locked-doc.ts).
+    // A document locked with a password. Opening it lasts for this visit (kit/ui/locked-doc.ts).
     if (b.k === 'fence' && b.lang === LOCKED_LANG) return html`<figure class="write-doc"><to-locked-doc caption .ref=${b.body}></to-locked-doc></figure>`;
-    // A host-kept picture (kit/draw/image-picture.ts): the picture from the host's address, or a card saying it is not kept here; its words under it, a field while they are described.
+    // A picture the host keeps (kit/draw/image-picture.ts), with its description under it.
     if (b.k === 'fence' && b.lang === IMAGE_LANG && imageOf(b)) {
       const im = imageOf(b)!;
       const url = imageUrl(im.ref);
@@ -453,7 +446,7 @@ export class ToWriteEditor extends DocElement<Doc> {
   private tableEl(at: number): ToWriteTable | null {
     return this.text?.blockEls()[at]?.querySelector<ToWriteTable>('to-write-table') ?? null;
   }
-  /** The caret into a cell of the table at `at` (and a range from it), once drawn. */
+  /** Focuses a cell, with a range from it to `end`. */
   private async focusCell(at: number, r: number, c: number, end: [number, number] | null = null) {
     await this.drawn();
     await this.tableEl(at)?.focusCell(r, c, end);
@@ -463,7 +456,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     const sel = this.text?.sel ?? null;
     this.change(setCellAt(this.doc, at, r, c, raw), { before: sel, after: sel, cell: { at, r, c } }, `cell:${at}:${r}:${c}`);
   }
-  /** What the grid asked for, as ops; then the cell it named takes the focus. */
+  /** Applies what a table asked for, then focuses the cell it named. */
   private async onTable(at: number, cmd: TableCmd) {
     let ops: Op[] = [];
     if (cmd.cmd === 'put') ops = tablePut(this.doc, at, cmd.cells);
@@ -481,7 +474,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     if (f) await this.focusCell(at, f[0], f[1], cmd.end ?? null);
   }
 
-  /* ---------- a card in hand ---------- */
+  /* ---------- the focused card ---------- */
 
   private cardEl(at: number): HTMLElement | null {
     const el = this.text?.blockEls()[at];
@@ -491,18 +484,18 @@ export class ToWriteEditor extends DocElement<Doc> {
     const b = this.doc.blocks[at];
     return !!b && !isWords(b);
   }
-  /** Where a person starts: the caret at the start of the first words (a card in hand when there are none). */
+  /** Focuses the start of the first words, or the first card when there are none. */
   async focusFirst() {
     await this.drawn();
     const at = this.doc.blocks.findIndex(isWords);
     if (at < 0 && this.doc.blocks.length) return this.holdCard(0);
     this.text.sel = caret(Math.max(0, at), 0);
   }
-  /** The card at `at` taken in hand: it has the focus, and the bar comes up under it. */
+  /** Focuses a card. */
   holdCard(at: number) {
     void this.drawn().then(() => this.cardEl(at)?.focus({ preventScroll: true }));
   }
-  /** Back to the words after the card (or before it, when there are none after). */
+  /** Moves the caret from a card to the words after it, or before it. */
   afterCard(at: number, dir: 1 | -1 = 1) {
     const blocks = this.doc.blocks;
     const find = (d: 1 | -1) => {
@@ -513,13 +506,13 @@ export class ToWriteEditor extends DocElement<Doc> {
     let d = dir;
     if (i < 0) [i, d] = [find(dir === 1 ? -1 : 1), dir === 1 ? -1 : 1];
     if (i < 0) {
-      // A card alone in the text: a paragraph is put in after it to write in.
+      // There are no words there, so add a paragraph to write in.
       this.apply([{ op: 'splice', at: at + 1, n: 0, blocks: [{ k: 'p', runs: [] }] }], caret(at + 1, 0));
       return void this.drawn().then(() => (this.text.sel = caret(at + 1, 0)));
     }
     this.text.sel = caret(i, d === 1 ? 0 : blockLength(blocks[i]));
   }
-  /** The card that has the focus, if it is one of the text's. */
+  /** The block of the card that holds the target, or -1. */
   private heldIn(target: EventTarget | null): number {
     const el = target as HTMLElement | null;
     if (!el?.classList?.contains('tx-card') || el.parentElement !== this.text?.tx) return -1;
@@ -535,11 +528,10 @@ export class ToWriteEditor extends DocElement<Doc> {
     if (to && this.querySelector('to-context.write-cardbar')?.contains(to)) return;
     this.cardAt = -1;
   };
-  /** A card tapped: taken in hand. */
   private onCardTap = (e: CustomEvent<{ block: number }>) => {
     if (this.isCard(e.detail.block)) this.holdCard(e.detail.block);
   };
-  /** What the card's Edit is: into the table's first cell, the document opened in its app. */
+  /** What Edit does for a card: focuses a table's first cell, opens a document, or edits a picture's description. */
   private editOf(at: number): ContextEntry | null {
     const b = this.doc.blocks[at];
     if (!b) return null;
@@ -547,12 +539,12 @@ export class ToWriteEditor extends DocElement<Doc> {
     if (b.k === 'table' || (b.k === 'fence' && b.lang && lookup.appOf(b.lang))) return { label: t('common-edit'), icon: SquarePen, keys: 'Enter', does: () => void this.editCard(at) };
     return null;
   }
-  /** The picture's words made a field in its caption, with the focus (docs/editing.md: edited where it is drawn, as a lane's name is). */
+  /** Turns a picture's description into a field. */
   private startDescribe(at: number) {
     this.describing = at;
     void this.drawn().then(() => this.querySelector<HTMLInputElement>('.write-alt')?.focus());
   }
-  /** Enter keeps the words (the field's blur does it); Escape lets them go. */
+  /** Enter keeps the description, through the field's blur. Escape drops the change. */
   private onAltKey(e: KeyboardEvent, at: number) {
     if (e.key === 'Enter' || e.key === 'Escape') {
       e.preventDefault();
@@ -562,7 +554,7 @@ export class ToWriteEditor extends DocElement<Doc> {
       if (e.key === 'Escape') this.holdCard(at);
     }
   }
-  /** The picture's words as described: the fence written again with them, one step; every other attribute it carries rides along. */
+  /** Writes a picture's description. Its other attributes stay. */
   private describe(at: number, words: string) {
     if (this.describing !== at) return;
     this.describing = -1;
@@ -572,12 +564,12 @@ export class ToWriteEditor extends DocElement<Doc> {
     if (im && alt !== im.alt && b.k === 'fence') this.change([{ op: 'splice', at, n: 1, blocks: [imageBlock(im.ref, alt, im.w, im.h, b.a)] }], { before: null, after: null, card: at, cardAfter: at });
     this.holdCard(at);
   }
-  /** The alignment of the picture at `at`: its side, null at the column's width, undefined where it is no picture. */
+  /** A picture's alignment: null at the column's width, undefined when the card is not a picture. */
   pictureAlign(at: number): Align | null | undefined {
     const im = imageOf(this.doc.blocks[at]);
     return im ? (im.align ?? null) : undefined;
   }
-  /** The picture at `at` set against `align`, one step; the alignment it has already puts it back to the column's width. */
+  /** Aligns a picture. The alignment it already has returns it to the column's width. */
   alignPicture(at: number, align: Align) {
     const b = this.doc.blocks[at];
     if (!b || b.k !== 'fence' || this.pictureAlign(at) === undefined) return;
@@ -585,7 +577,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     this.change([{ op: 'splice', at, n: 1, blocks: [withAlign(b, next)] }], { before: null, after: null, card: at, cardAfter: at });
     this.holdCard(at);
   }
-  /** The card's Edit, as its words say it ('' where it has none), and done: for the card's commands (commands.ts). */
+  /** The label of a card's Edit, or ''. `editHeld` runs it. */
   editLabel(at: number): string {
     const e = this.editOf(at);
     return e && e !== SEP ? e.label : '';
@@ -594,7 +586,7 @@ export class ToWriteEditor extends DocElement<Doc> {
     const e = this.editOf(this.cardAt);
     if (e && e !== SEP) void e.does();
   }
-  /** Whether the card is a document that opens in a new tab, and that done. */
+  /** Whether a card can open in a new tab. `openHeld` opens it. */
   opensIn(at: number): boolean {
     return this.openOf(at).length > 0;
   }
@@ -602,11 +594,10 @@ export class ToWriteEditor extends DocElement<Doc> {
     const o = this.openOf(this.cardAt)[0];
     if (o && o !== SEP) o.does();
   }
-  /** How many blocks the document has. */
   get blockCount(): number {
     return this.doc.blocks.length;
   }
-  /** A document held here, opened in its own app in a new tab: the lesser way, after Edit. */
+  /** Opens a document in its own app in a new tab. */
   private openOf(at: number): ContextEntry[] {
     const b = this.doc.blocks[at];
     if (b?.k !== 'fence' || !b.lang || b.lang === IMAGE_LANG) return [];
@@ -631,21 +622,21 @@ export class ToWriteEditor extends DocElement<Doc> {
     this.change(ops, { before: null, after, card: at });
     void this.drawn().then(() => {
       if (!this.doc.blocks.length) return this.text.focus();
-      // Where the card was: the words after it, else those before (or the card that is there now, in hand).
+      // Put the caret in the words after the removed card, or before it, or focus the card that is there now.
       if (isWords(this.doc.blocks[Math.min(at, this.doc.blocks.length - 1)])) this.text.sel = caret(Math.min(at, this.doc.blocks.length - 1), 0);
       else this.afterCard(Math.min(at, this.doc.blocks.length - 1) - 1);
     });
   }
-  /** The card as the clipboard holds it: its TLO, and our HTML. */
+  /** A card for the clipboard, as TLO and as the suite's HTML. */
   private copyOf(at: number): Clip {
     return (this.clip = copyData(this.doc.blocks, caret(at, 0)));
   }
-  /** The bar's Copy and Cut: the system clipboard as the page may write it, and this page's own memory of it. */
+  /** The bar's Copy and Cut. Also keeps the card in `clip`. */
   copyOut(at: number, cut: boolean) {
     void writeClip(this.copyOf(at));
     if (cut) this.removeCard(at);
   }
-  /** What is pasted onto a card in hand goes in after it: a card stays in hand, words get the caret at their end. */
+  /** Pastes after a focused card. */
   private pasteAfter(at: number, data: Clip) {
     const got = pasteFrom(data, 'doc');
     if (!got) return;
@@ -656,22 +647,22 @@ export class ToWriteEditor extends DocElement<Doc> {
     if (isWords(lastB)) void this.drawn().then(() => (this.text.sel = caret(end, blockLength(lastB))));
     else this.holdCard(end);
   }
-  /** The bar's Paste: the system clipboard's words if the page may read them, else what was last copied here. */
+  /** The bar's Paste: the system clipboard if the page may read it, else `clip`. */
   async pasteIn(at: number) {
     let text = '';
     try {
       text = (await navigator.clipboard.readText()).replace(/\r\n?/g, '\n');
     } catch {
-      // Refused: this page's own copy.
+      // Refused, so use `clip`.
     }
     const data = text ? { text, html: this.clip?.text === text ? this.clip.html : '' } : this.clip;
     if (data) this.pasteAfter(at, data);
   }
-  /** Mod+C, Mod+X, Mod+V with a card in hand. */
+  /** The browser's clipboard events while a card has the focus. */
   private onClipboard = (e: ClipboardEvent) => {
     const at = this.heldIn(document.activeElement);
     const dt = e.clipboardData;
-    // A picture file pasted anywhere in this editor, where the host keeps pictures: put to it, in at the caret or after the card.
+    // A pasted picture file goes to the host, also when the caret is in the text.
     const file = e.type === 'paste' && this.contains(e.target as Node) ? this.imageIn(dt) : null;
     if (file) {
       e.preventDefault();
@@ -687,12 +678,12 @@ export class ToWriteEditor extends DocElement<Doc> {
     dt.setData('text/html', c.html);
     if (e.type === 'cut') this.removeCard(at);
   };
-  /** The keys on a card in hand (commands.ts CARD, before the text hears them); anything else is left to the text. */
+  /** The keys on a focused card (commands.ts CARD). The text handles the others. */
   private onCardKey = (e: KeyboardEvent) => {
     if (this.heldIn(e.target) < 0 || e.isComposing) return;
     if (runKey(e, CARD, this)) return void e.stopPropagation();
     const mod = e.metaKey || e.ctrlKey;
-    // Typing on a card in hand does nothing to it, and nothing else: the text's own keys (Tab, Mod+B) are not the card's.
+    // Stops keys such as Mod+B and letters from reaching the text while a card has the focus.
     if (e.key !== 'Tab' && !(mod && ['z', 'y', 'c', 'x', 'v', 'p', 'k'].includes(e.key.toLowerCase()))) e.stopPropagation();
   };
   /* ---------- the notes ---------- */
@@ -700,23 +691,23 @@ export class ToWriteEditor extends DocElement<Doc> {
   get notesEl(): ToNotes | null {
     return this.querySelector<ToNotes>('to-notes.write-notes-list');
   }
-  /** A mark tapped, or a footnote just put in: the caret in its note's words, at the end of the page. */
+  /** Moves the caret to a footnote's words at the end of the page. */
   private onNote = (e: CustomEvent<NoteAt>) => {
     const i = noteIndex(noteMarks(this.doc.blocks), e.detail.block, e.detail.nth);
     void this.updateComplete.then(() => this.notesEl?.focusNote(i));
   };
-  /** A note's words typed: one `text` op on its mark, a burst of typing in one note one step. */
+  /** Writes a footnote's words, which are stored on its mark. */
   private onNoteChange = (e: CustomEvent<{ nth: number; fn: string }>) => {
     const m = noteMarks(this.doc.blocks)[e.detail.nth];
     if (!m || m.fn === e.detail.fn) return;
     this.change([{ op: 'text', at: m.block, from: m.offset, to: m.offset + 1, runs: [{ t: '', fn: e.detail.fn }] }], { before: null, after: null, note: e.detail.nth }, `note:${e.detail.nth}`);
   };
-  /** Back from a note to the words, the caret after its mark. */
+  /** Returns the caret to just after the footnote's mark. */
   private onNoteBack = (e: CustomEvent<{ nth: number }>) => {
     const m = noteMarks(this.doc.blocks)[e.detail.nth];
     if (m) this.text.sel = caret(m.block, m.offset + 1);
   };
-  /** A note left empty: its mark goes (the caret where it was, when the note was left for the words). */
+  /** Removes the mark of a footnote left empty. */
   private onNoteRemove = (e: CustomEvent<{ nth: number; back: boolean }>) => {
     const m = noteMarks(this.doc.blocks)[e.detail.nth];
     if (!m) return;
@@ -735,7 +726,7 @@ export class ToWriteEditor extends DocElement<Doc> {
 
   /* ---------- drawing ---------- */
 
-  /** The bar, drawn from what barKey() names: the registry's commands (commands.ts, kit/text/text-commands.ts), the words' with the text as their context. */
+  /** The bar. Commands for words get the <to-text> as their context. */
   private renderBar(): TemplateResult {
     return html`<to-bar class="write-bar">${cmdBar([
       [COMMANDS, this],
@@ -759,14 +750,13 @@ export class ToWriteEditor extends DocElement<Doc> {
   }
   protected updated(changed: PropertyValues) {
     super.updated(changed);
-    // A picture's words become a field, or a field words again: the cards are the words' to draw, and the blocks they
-    // hold are the same ones, so the words are asked to draw them again.
+    // The text draws the cards, and their blocks have not changed, so ask it to draw them again.
     if (changed.has('describing') && changed.get('describing') !== undefined) this.text?.requestUpdate();
     const bar = this.querySelector<ToContext>('to-context.write-cardbar');
     const card = this.cardAt >= 0 ? this.cardEl(this.cardAt) : null;
     if (bar && card) bar.show(card);
     else bar?.hide();
-    // The words drawn the first time: the bar, drawn before them, again with them as its context.
+    // The bar was drawn before the text existed. Draw it again with the text as its context.
     if (this.barKey() !== this.barDrawn) this.requestUpdate();
   }
 }

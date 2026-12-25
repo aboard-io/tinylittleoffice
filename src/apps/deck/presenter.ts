@@ -1,14 +1,13 @@
 /**
- * The presenter's window: beside the show, on the speaker's own screen, the slide as it stands, what the next click
- * brings, the notes, and the time since it opened. It is an empty window of this page's, drawn by it (editor.ts), with
- * copies of its stylesheets; its keys are the show's. Closed, or the show over, it is gone.
+ * The presenter's window: the current slide, the next one, the notes and a timer, on the speaker's own screen. It is
+ * an empty window that this page draws into, with copies of the page's stylesheets. Its keys are the show's.
  */
 import { html, render, type TemplateResult } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import type { Page } from '../../kit/core/app.ts';
 import { t } from '../../kit/core/i18n.ts';
 
-/** What the window shows: the slide now, what comes next (null at the end), the notes, where in the deck, and the buttons. */
+/** What the window shows. `next` is null at the end. */
 export interface Speaking {
   now: Page;
   next: Page | null;
@@ -40,7 +39,7 @@ export class Presenter {
     win.addEventListener('keydown', onKey);
     this.timer = window.setInterval(() => (win.closed ? (this.close(), gone()) : this.draw()), 500);
   }
-  /** The window, or null where the browser does not let the page open one. `gone` is said when the person closes it. */
+  /** Opens the window, or returns null when the browser blocks it. `gone` is called when the person closes it. */
   static open(onKey: (e: KeyboardEvent) => void, gone: () => void): Presenter | null {
     const win = window.open('', 'deck-presenter', 'popup,width=960,height=640');
     return win ? new Presenter(win, onKey, gone) : null;

@@ -1,10 +1,7 @@
 /**
- * Sheet's templates: Blank is the app's own page; these are the rest, each a real document written by the
- * kernel (so each is canonical and round-trips byte for byte, and the corpus test holds every one). The
- * everyday ones come first (money, habits, logs, lists), then the ones for work and groups, then the
- * calculators, and last the four models: flows of From | To | Amount drawn as a Sankey, the assumptions
- * beside them as named cells to play with, the formulas locked so a reader changes the numbers and not the
- * model, and a headline (`{big=…}`) drawn large. What each is for is in templates.md.
+ * The Spreadsheet's templates other than Blank: everyday ones, then work and groups, then calculators, then four
+ * models. A model is a table of From, To and Amount drawn as a Sankey, with its assumptions beside it as named cells.
+ * Its formulas are locked, so that a reader changes only the assumptions. templates.md says what each is for.
  */
 import type { Template } from '../../kit/core/app.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -17,20 +14,20 @@ const table = (head: string[], rows: string[][], big?: string): Block => ({
   ...(big ? { a: { kv: { big } } } : {}),
 });
 const doc = (head: Doc['head'], block: Block): string => write({ head, blocks: [block] });
-/** A sheet with a title, and a chart, a lock and a headline where it asks for them. */
+/** A sheet with a title and optional chart, lock and headline. */
 const sheet = (head: Doc['head'], cols: string[], rows: string[][], big?: string) => doc(head, table(cols, rows, big));
 
 const MODEL_HEAD = ['From', 'To', 'Amount:number', 'Assumption:name', 'Value:number'];
 const model = (title: string, lock: string, big: string, ...rows: string[][]) => doc({ title, chart: 'sankey', lock }, table(MODEL_HEAD, rows, big));
-/** A total named for a stock is what flows into it (SUMIF over the To column), which a formula may then use by name. */
+/** A named stock's total: everything that flows into it. Formulas use it by its name. */
 const into = (name: string) => `=SUMIF(B1:B20, "${name}", C1:C20)`;
 
-/** Rows written by their row's number (from 1), so each row's formulas can point at its own cells. */
+/** Rows made from their row number, from 1, so that formulas can refer to their own row. */
 const numbered = (rows: ((n: number) => string[])[]): string[][] => rows.map((row, i) => row(i + 1));
-/** A column's letter, A for 0. */
+/** A column's letter, from 0. */
 const L = (c: number) => String.fromCharCode(65 + c);
 
-/** Six months of a household, a column a month: each line totalled across, each month totalled down, and what is left of the pay. */
+/** Six months of household costs, with a column per month and totals both ways. */
 function household(): string {
   const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const lines: [string, number[]][] = [

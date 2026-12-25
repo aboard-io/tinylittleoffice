@@ -1,17 +1,15 @@
 /**
- * Write's looks: the type a document is set in, named in its head (`look: serif`) and worn everywhere it is
- * drawn: the editor (a data-look on the page, style.css), the pages (view.ts: print, PDF, pictures,
- * previews), the web page (CSS), Word (font names) and RTF (the font table). Absent means `sans`, the site's
- * own type. The sans, the serif and the mono are IBM Plex, the site's own files (src/styles/fonts.css), each with the
- * system's stack behind it for a page read without the site; the narrow face is the system's.
+ * The looks: the type a document is set in, named by `look:` in its head. Each output applies it: the editor and web
+ * page in CSS, the pages, Word and RTF. Sans, serif and mono are IBM Plex (src/styles/fonts.css), with system fonts
+ * as a fallback.
  *
- *   sans     the site's sans throughout
- *   serif    a serif throughout
- *   mono     a monospace throughout, ragged right, a typewriter's page
- *   mixed    serif headings over a sans body
- *   inverse  sans headings over a serif body
- *   book     serif, justified, each paragraph indented with no gap before it, headings in small caps
- *   news     a narrow serif headline over a sans body, set in two columns on paper
+ *   sans     the default
+ *   serif    serif
+ *   mono     monospace, like a typewriter's page
+ *   mixed    serif headings and a sans body
+ *   inverse  sans headings and a serif body
+ *   book     justified serif, paragraphs indented with no gap, small capital headings
+ *   news     a narrow serif title and a sans body in two columns on paper
  */
 import type { Doc } from '../../doc/index.ts';
 import { FONT, MONO } from '../../kit/draw/draw.ts';
@@ -20,16 +18,18 @@ import { t } from '../../kit/core/i18n.ts';
 export type Face = 'sans' | 'serif' | 'mono' | 'narrow';
 export type LookId = 'sans' | 'serif' | 'mono' | 'mixed' | 'inverse' | 'book' | 'news';
 
-/** The stacks, as CSS and SVG name them. */
+/** Font stacks for CSS and SVG. */
 export const STACKS: Record<Face, string> = {
   sans: FONT,
   serif: "'IBM Plex Serif', Charter, 'Bitstream Charter', 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Noto Serif', serif",
   mono: MONO,
   narrow: "'Bodoni 72', Didot, 'Times New Roman', Times, 'Noto Serif', serif",
 };
-/** How wide each face sets beside the sans the page's widths are estimated in (kit/draw/draw.ts textWidth): Plex Serif and Plex Mono beside Plex Sans, measured. */
+/**
+ * How wide each face sets compared with the sans, which text is measured in (kit/draw/draw.ts textWidth). Measured.
+ */
 export const WIDTH: Record<Face, number> = { sans: 1, serif: 1.06, mono: 1.23, narrow: 0.9 };
-/** The face a word processor names, for .docx and .rtf: one font each, the one most systems have. */
+/** One font name per face for .docx and .rtf, chosen because most systems have it. */
 export const NAMED: Record<Face, { name: string; rtf: 'fswiss' | 'froman' | 'fmodern' }> = {
   sans: { name: 'Calibri', rtf: 'fswiss' },
   serif: { name: 'Georgia', rtf: 'froman' },
@@ -40,17 +40,16 @@ export const NAMED: Record<Face, { name: string; rtf: 'fswiss' | 'froman' | 'fmo
 export interface Look {
   id: LookId;
   name: () => string;
-  /** The two lines the Look menu shows, in the look's own type. */
+  /** The two lines the Look menu shows in this look. */
   sample: () => string;
   head: Face;
   body: Face;
-  /** Lines set flush on both sides. */
   justify?: boolean;
-  /** Each paragraph after the first indented, no gap between them. */
+  /** Indents each paragraph after the first and removes the gaps. */
   indent?: boolean;
-  /** Headings (not the title) in small capitals. */
+  /** Sets headings, but not the title, in small capitals. */
   caps?: boolean;
-  /** The body in two columns on paper. */
+  /** Sets the body in two columns on paper. */
   columns?: 2;
 }
 
@@ -65,5 +64,4 @@ export const LOOKS: Record<LookId, Look> = {
 };
 export const LOOK_IDS = Object.keys(LOOKS) as LookId[];
 
-/** The look the head names, else sans. */
 export const lookOf = (doc: Doc): Look => (Object.hasOwn(LOOKS, doc.head.look ?? '') ? LOOKS[doc.head.look as LookId] : LOOKS.sans);

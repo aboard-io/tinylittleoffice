@@ -1,6 +1,3 @@
-/* Deck: the current slide as a canvas in its format's shape, the headline and words typed on it at the size
-   they will be (the layout's sizes in the canvas's own width), the theme's paper and decoration behind, the
-   speaker notes under it, the rail of thumbnails beside or below, the sheets to print, and the show. */
 @layer apps {
   to-deck-editor {
     display: flex;
@@ -15,8 +12,7 @@
     align-items: start;
     min-width: 0;
   }
-  /* The slide, its speaker notes under it, one width: the window's, but the slide never taller than what can be
-     seen under the bar (as wide as that allows, centred in the room beside the rail). */
+  /* The slide with its notes under it. The slide is no taller than the space under the bar. */
   .deck-stage {
     display: flex;
     flex-direction: column;
@@ -25,8 +21,7 @@
     width: 100%;
     max-width: max(20rem, (var(--to-col-h) - 4.25rem) * var(--deck-w) / var(--deck-h));
     margin-inline: auto;
-    /* Every length on the canvas in cqw (its margin --deck-m, the layout's type) is a part of the slide's width: the
-       stage is the container, as wide as the canvas, so 1cqw is a hundredth of the slide as the layout counts it. */
+    /* The stage is the container, as wide as the canvas, so 1cqw is a hundredth of the slide's width. */
     container-type: inline-size;
   }
   .deck-stage[data-format='zine'],
@@ -40,7 +35,7 @@
     max-width: 35rem;
   }
 
-  /* ---- the canvas: the slide in its own shape, white paper in either theme, the deck's theme over it ---- */
+  /* ---- the canvas: the slide, with the deck's theme over white paper ---- */
   .deck-canvas {
     --deck-paper: var(--to-paper);
     --deck-ink: var(--to-paper-ink);
@@ -53,7 +48,7 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    /* The layout's margins: 64 of 960 round the words, 40 of 960 under them (the foot's room, footnotes and all). */
+    /* The layout's margins: 64 of 960, and 40 at the foot. */
     padding: var(--deck-m) var(--deck-m) 4.17cqw;
     color: var(--deck-ink);
     background: var(--deck-paper) var(--deck-deco, none) center / 100% 100% no-repeat;
@@ -62,7 +57,7 @@
     box-shadow: var(--to-shadow);
     font-family: var(--to-font);
     overflow: hidden;
-    /* A double tap edits, it never zooms the page. */
+    /* Stops a double tap from zooming the page. */
     touch-action: manipulation;
   }
   .deck-canvas .tx {
@@ -101,9 +96,8 @@
   .deck-title .tx li::before {
     content: none;
   }
-  /* The words take the room under the headline. The canvas keeps the slide's shape at every width and its type is the
-     layout's, scaled with it: on a phone the words are small, as a slide held at arm's length is, never cut and never
-     a taller page (Paul, 2026-10-13: "the same aspect ratio forever and shrink the text when in edit mode"). */
+  /* The words fill the space under the headline. The slide keeps its shape and its type scales with it, so on a
+     phone the type is small and nothing is cut. */
   .deck-words-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -119,7 +113,7 @@
   .deck-canvas .tx-list > * {
     margin: 0 0 0.45em;
   }
-  /* Nothing under the last line: the words end where the layout's do (the app's rules outrank the kit's last-child reset). */
+  /* No margin under the last line, as in the layout. */
   .deck-canvas .tx > :last-child,
   .deck-canvas .tx-list > :last-child {
     margin-bottom: 0;
@@ -137,7 +131,7 @@
     color: var(--deck-muted);
     border-color: var(--deck-muted);
   }
-  /* A title slide: everything centred; the words under the title are the subtitle, in the muted ink. */
+  /* A title slide is centered, with a muted subtitle. */
   .lay-t .deck-head {
     flex-direction: column;
     justify-content: center;
@@ -160,11 +154,11 @@
   .lay-t .deck-words .tx li::before {
     content: none;
   }
-  /* Prose on a printed page: paragraphs, from the top, at reading size. */
+  /* Prose on a printed page. */
   .deck-canvas.prose .tx {
     line-height: 1.4;
   }
-  /* The slide's icon: a button that is the icon, or a quiet place for one. */
+  /* The button for the slide's icon. */
   .deck-pick {
     flex: none;
     display: inline-flex;
@@ -181,7 +175,7 @@
     position: relative;
   }
   @media (pointer: coarse) {
-    /* 44px to a finger, whatever size the icon is drawn. */
+    /* A 44px hit area at any icon size. */
     .deck-pick::before {
       content: '';
       position: absolute;
@@ -235,7 +229,7 @@
     border-color: color-mix(in srgb, var(--deck-muted) 40%, transparent);
     font-size: 1rem;
   }
-  /* A document shown on the slide: its picture, a card to tap for its menu. */
+  /* The document on the slide. */
   .deck-sub {
     flex: 1;
     min-height: 0;
@@ -257,8 +251,7 @@
     max-width: 100%;
     max-height: 100%;
   }
-  /* Footnotes at the slide's foot, numbered as their marks are, each typed where it is drawn (kit/draw/notes.ts), at the
-     layout's 15 of 960: every length on the canvas scales with it, so a phone's small slide keeps its shape. */
+  /* The footnotes, at the layout's 15 of 960 (kit/draw/notes.ts). */
   .deck-fn {
     margin: auto 0 0;
     padding: 0.6em 0 0;
@@ -282,14 +275,14 @@
     color: var(--deck-muted);
     pointer-events: none;
   }
-  /* The menu a document on the slide opens has no button of its own in the bar. */
+  /* This menu opens from the document, so its own button is hidden. */
   .deck-submenu > button {
     display: none;
   }
   .lay-t .deck-words .tx.blank::before {
     text-align: center;
   }
-  /* The speaker notes are labelled as such (Paul, 2026-10-10) and have room round them, as the slide's words do; the hint sits where the words will. */
+  /* The heading of the speaker notes. */
   .deck-notes-head {
     margin: 0.75rem 0 0.25rem;
     font-size: 0.75rem;
@@ -328,7 +321,7 @@
   .deck-rail:focus {
     outline: none;
   }
-  /* A thumbnail and its grip: the grip alone takes a drag (kit/text/rows.ts), so a finger on the rail still scrolls it. */
+  /* Only the grip starts a drag (kit/text/rows.ts), so a finger on the rail still scrolls it. */
   .deck-slot {
     position: relative;
     flex: none;
@@ -435,13 +428,13 @@
     height: auto;
   }
 
-  /* ---- the show: the slide is one picture, as large as the screen allows ---- */
-  /* The slide centred in one cell, the one being left under it. Two fingers zoom it (editor.ts pinchZoom):
-     --deck-zoom is its width over its whole-screen width, 1 to 4, and the show scrolls to the rest; a slide larger
-     than the show starts at its edge (auto margins take no room they lack), so all of it can be reached. */
+  /* ---- the show ---- */
+  /* The slide in the center, over the one being left. --deck-zoom is its zoom, 1 to 4, and the show scrolls.
+     Centering uses auto margins, because they become 0 when the slide is larger than the show, so its edges can
+     still be reached. */
   .deck-show {
     user-select: none;
-    /* Sideways, a finger swipes to the next slide (editor.ts); up and down it scrolls what is taller than the screen. */
+    /* The editor handles a sideways swipe. Up and down the browser scrolls. */
     touch-action: pan-y;
     position: fixed;
     inset: 0;
@@ -470,9 +463,8 @@
     width: 100%;
     height: 100%;
   }
-  /* The show's controls are nav (kit.css's list): a finger's size up to 120% and no further, so at 200% they stay on the
-     screen, wrapping before they would leave it. Light icons on the pill's dark backing in either theme: the buttons
-     themselves are clear (a white button had drawn white on white in the light theme). */
+  /* The show's controls grow with the text size only up to 120%, so that they stay on the screen at 200%. The
+     icons are light on a dark pill in either theme, and the buttons have no background of their own. */
   .deck-show .ctl {
     position: fixed;
     right: 0.75rem;
@@ -520,7 +512,7 @@
   .deck-show .notes p {
     margin: 0.3em 0;
   }
-  /* A short screen (a phone on its side): the controls small and off the slide's corner, the notes a strip at the foot. */
+  /* A phone on its side: small controls and a narrow strip of notes. */
   @media (max-height: 500px) {
     .deck-show .ctl {
       top: auto;
@@ -542,7 +534,7 @@
       padding: 0.5rem;
     }
   }
-  /* The presenter's window (presenter.ts): the timer and the buttons, the slide now and the next, the notes. */
+  /* The presenter's window (presenter.ts). */
   .deck-presenter {
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr);
@@ -593,8 +585,8 @@
   .deck-show .notes small {
     color: #a1a1aa;
   }
-  /* A new slide arrives over the one being left (.was), which stays put underneath: no flash of the
-     background between them. Each transition is its own motion, slow enough to follow. */
+  /* A new slide arrives over the old one (.was), which stays underneath, so that the background does not flash
+     between them. */
   .deck-show .frame.tr-fade {
     animation: deck-fade 0.6s ease-in-out both;
   }
@@ -659,7 +651,7 @@
     }
   }
 
-  /* ---- phones: the rail runs under the slide, a row that scrolls sideways; while typing, it is the bar's upper row ---- */
+  /* ---- phones: the rail is a row under the slide ---- */
   @media (max-width: 760px) {
     .deck-body {
       grid-template-columns: minmax(0, 1fr);
@@ -671,7 +663,7 @@
       overflow-y: hidden;
       padding-bottom: 0.25rem;
     }
-    /* (While a box is typed in on the site, the rail is the bar's upper row: the chrome's rule, page.css.) */
+    /* While typing, page.css puts the rail above the bar. */
     .deck-slot {
       width: 6rem;
     }

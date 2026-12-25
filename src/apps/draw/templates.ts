@@ -1,17 +1,9 @@
-/**
- * Draw's templates: Blank is the app's own page; these are the rest, each a real drawing written by the
- * kernel (so each is canonical and round-trips byte for byte). Shapes first, the everyday ones before the
- * special, then pixels. templates.md says what each is for.
- */
+/** The Drawing Tool's templates other than Blank: shapes first, then pixels. templates.md says what each is for. */
 import type { Template } from '../../kit/core/app.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { column, write, type Block, type Doc } from '../../doc/index.ts';
 
-/**
- * A row: Kind, X, Y, W, H, Style, Label, and, only where a shape needs them, its turn in degrees and its
- * corners. The table has a Rot column while some shape is turned and a Points column while some shape is
- * drawn by its corners, as the editor writes them.
- */
+/** A row. Rot and Points are written only where a shape needs them. */
 type Row = [kind: string, x: number, y: number, w: number, h: number, style: string, label: string, rot?: number, points?: string];
 function table(rows: Row[]): Block {
   const rot = rows.some((r) => r[7]);
@@ -36,7 +28,7 @@ function table(rows: Row[]): Block {
 const shapes = (head: Doc['head'], ...rows: Row[]): string => write({ head, blocks: [table(rows)] });
 const pixels = (head: Doc['head'], ...rows: string[]): string => write({ head, blocks: [{ k: 'p', runs: [{ t: rows.join('\n') }] }] });
 
-/** Pip the frog, 32 by 32. */
+/** A frog, 32 by 32. */
 const FROG = [
   '.',
   '.',
@@ -71,7 +63,7 @@ const FROG = [
   '........aaffaa....aaffaa',
   '..........aa........aa',
 ];
-/** Sun, cloud, rain and storm, each 16 by 16, on a 32 grid. */
+/** Sun, cloud, rain and storm, each 16 by 16, on a grid of 32. */
 const WEATHER = [
   '.',
   '........d',

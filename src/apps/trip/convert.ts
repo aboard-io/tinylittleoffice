@@ -1,6 +1,6 @@
 /**
- * A trip opened as a calendar (the Download menu's "Open in"): a day a stop, in the route's order, from
- * the day after `today`; each day named for its stop, the note after it.
+ * Turns a trip into a calendar, for "Open in": a day per stop in the route's order, from the day after `today`, with
+ * the note after the stop's name.
  */
 import { parse, write, type Block } from '../../doc/index.ts';
 import { itemBlock, newDraft, today as calToday } from '../cal/model.ts';

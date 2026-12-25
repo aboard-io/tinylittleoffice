@@ -1,9 +1,7 @@
 /**
- * The deck as PowerPoint: a slide for each, the headline and the words as real text in the theme's
- * colours, the icons, the theme's decoration and any document on a slide as pictures drawn in the browser
- * first (raster), each placed where the layout puts it. Keynote is stricter than PowerPoint about what a
- * presentation holds, so the parts PowerPoint always writes are written too. No DOM but the pictures,
- * which are asked for and may be none (under node they are).
+ * Exports a deck as PowerPoint. The headline and words are real text in the theme's colors. Icons, the theme's
+ * decoration and documents are pictures drawn in the browser first. Keynote refuses files that lack some parts
+ * PowerPoint always writes, so those are included.
  */
 import type { ExportContext } from '../../kit/core/app.ts';
 import { pageSvg, xml } from '../../kit/draw/draw.ts';
@@ -18,7 +16,7 @@ import { layoutSlide, lookOf, SH, subPage, SW, type Look } from './view.ts';
 
 const x = xml;
 const SLIDE_W = 12192000;
-const SLIDE_H = 7620000; // 16:10, the shape of a slide in the editor
+const SLIDE_H = 7620000; // 16:10
 const MARGIN = 838200;
 const ICON = 1143000;
 const P_NS =
@@ -31,12 +29,12 @@ const GROUP =
 const xfrm = (px: number, py: number, cx: number, cy: number) => `<a:xfrm><a:off x="${Math.round(px)}" y="${Math.round(py)}"/><a:ext cx="${Math.round(cx)}" cy="${Math.round(cy)}"/></a:xfrm>`;
 const RECT = '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
 
-/** A title or body placeholder. `frame` positions it; without one it inherits from the master. */
+/** A title or body placeholder. Without `frame` it takes its position from the master. */
 function placeholder(id: number, kind: 'title' | 'body', paragraphs: string, frame = ''): string {
   const ph = kind === 'title' ? '<p:ph type="title"/>' : '<p:ph type="body" idx="1"/>';
   return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${kind === 'title' ? 'Title' : 'Content'}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr>${frame ? frame + RECT : ''}</p:spPr><p:txBody><a:bodyPr${kind === 'title' ? ' anchor="ctr"' : ''}><a:normAutofit/></a:bodyPr><a:lstStyle/>${paragraphs}</p:txBody></p:sp>`;
 }
-/** A paragraph of runs: their marks as PowerPoint's, a footnote's mark raised, code in Courier New (the monospace every PowerPoint has). */
+/** A paragraph of runs. Code is in Courier New, which every PowerPoint has. */
 const para = (runs: Run[], pPr = '', size = 0, next = noteNumbers()) => {
   const rPr = `lang="en-US"${size ? ` sz="${size}"` : ''} dirty="0"`;
   const marked = markNotes(runs, next).filter((ru) => ru.t || ru.ic);
@@ -46,7 +44,7 @@ const para = (runs: Run[], pPr = '', size = 0, next = noteNumbers()) => {
 };
 const words = (s: string) => [{ t: s }];
 
-/** The deck's theme as PowerPoint's: its paper is the background (lt1), its ink the words (dk1), its accent the first accent. */
+/** The theme as PowerPoint's: lt1 is the paper, dk1 the ink, and the first accent the theme's. */
 const pptTheme = (T: DeckTheme) =>
   `${XML_HEAD}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Tiny Little Office"><a:themeElements><a:clrScheme name="Tiny Little Office"><a:dk1><a:srgbClr val="${T.ink.slice(1).toUpperCase()}"/></a:dk1><a:lt1><a:srgbClr val="${T.paper.slice(1).toUpperCase()}"/></a:lt1><a:dk2><a:srgbClr val="3F3F46"/></a:dk2><a:lt2><a:srgbClr val="F4F4F5"/></a:lt2><a:accent1><a:srgbClr val="${T.accent.slice(1).toUpperCase()}"/></a:accent1><a:accent2><a:srgbClr val="0EA5E9"/></a:accent2><a:accent3><a:srgbClr val="16A34A"/></a:accent3><a:accent4><a:srgbClr val="D97706"/></a:accent4><a:accent5><a:srgbClr val="DC2626"/></a:accent5><a:accent6><a:srgbClr val="9333EA"/></a:accent6><a:hlink><a:srgbClr val="${(T.link ?? T.accent).slice(1).toUpperCase()}"/></a:hlink><a:folHlink><a:srgbClr val="7C3AED"/></a:folHlink></a:clrScheme><a:fontScheme name="Tiny Little Office"><a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Tiny Little Office"><a:fillStyleLst>${'<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${'<a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>'.repeat(3)}</a:lnStyleLst><a:effectStyleLst>${'<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${'<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3)}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`;
 
@@ -61,7 +59,7 @@ const LAYOUT = `${XML_HEAD}<p:sldLayout ${P_NS} type="obj" preserve="1"><p:cSld 
 const pic = (id: number, rel: string, name: string, frame: string) =>
   `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${x(name)}" descr="${x(name)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rel}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${frame}${RECT}</p:spPr></p:pic>`;
 
-/** The pictures PowerPoint needs drawn: the theme's decoration, each icon used, and each document shown on a slide. */
+/** The pictures to draw: the theme's decoration, each icon, and each document on a slide. */
 export function pictures(doc: Doc, slides: Slide[], look: Look): Record<string, { svg: string; w: number; h: number }> {
   const out: Record<string, { svg: string; w: number; h: number }> = {};
   const deco = look.themed ? look.theme.deco?.(SW, SH) : '';
@@ -80,11 +78,10 @@ export function pictures(doc: Doc, slides: Slide[], look: Look): Record<string, 
   return out;
 }
 
-/** Every picture drawn as a PNG in the browser; none where there is no browser (the file is still a presentation). */
+/** Draws the pictures as PNG. Without a browser or a host that draws there are none, and the file still opens. */
 async function drawPictures(doc: Doc, slides: Slide[], look: Look, ctx?: Pick<ExportContext, 'raster'>): Promise<Record<string, Uint8Array>> {
   const out: Record<string, Uint8Array> = {};
-  // In a browser the page draws them; elsewhere the host's own drawing, where it gives one (ExportContext `raster`),
-  // and a host-kept picture on a slide is left to its own bytes (deckToPptx), since no page here fetches it.
+  // A picture the host keeps is left out when there is no browser, because `deckToPptx` uses its bytes.
   const browser = typeof document !== 'undefined';
   const host = browser ? null : ctx?.raster;
   if (!browser && !host) return out;
@@ -97,7 +94,7 @@ async function drawPictures(doc: Doc, slides: Slide[], look: Look, ctx?: Pick<Ex
   return out;
 }
 
-/** The deck as a .pptx. `png` holds the pictures by key (drawPictures); the slides' words are text either way. */
+/** The deck as a .pptx. `png` holds the pictures by key. */
 export function deckToPptx(text: string, ctx: ExportContext, png: Record<string, Uint8Array> = {}): Uint8Array {
   const doc = parse(text);
   const settings = settingsOf(doc);
@@ -105,7 +102,7 @@ export function deckToPptx(text: string, ctx: ExportContext, png: Record<string,
   const files: Record<string, string | Uint8Array> = {};
   const slideRels: [string, string, string][] = [];
   let types = '';
-  const E = (px: number) => Math.round((px / SW) * SLIDE_W); // slide px to EMU
+  const E = (px: number) => Math.round((px / SW) * SLIDE_W); // Slide px to EMU.
 
   slides.forEach((s, i) => {
     const n = i + 1;
@@ -120,30 +117,29 @@ export function deckToPptx(text: string, ctx: ExportContext, png: Record<string,
       links.push([rel, 'image', `../media/${key}.png`]);
       pics += pic(3 + links.length, rel, name, xfrm(E(box.x), E(box.y), E(box.w), E(box.h)));
     };
-    // The theme's decoration is a picture behind each slide (pictures go under the words).
+    // The theme's decoration goes behind each slide.
     addPicture('theme', { x: 0, y: 0, w: SW, h: SH }, '');
     if (L.icon) addPicture(`icon-${s.icon}`, L.icon, s.icon);
     const sub = L.sub ? subPage(doc, s, undefined, false, true) : null;
-    // A host-kept picture that is a PNG goes in as its own bytes where nothing drew it (a server, which has no browser
-    // to raster with), from the host's answer (`ctx.image`): a deck of pictures exported there keeps them.
+    // On a server nothing draws a picture the host keeps, so its own bytes are used when it is a PNG.
     const im = imageOf(s.sub >= 0 ? doc.blocks[s.sub] : null);
     const own = im && !png[`sub-${n}`] ? imageData(im, ctx) : null;
     if (own?.mime === 'image/png') png[`sub-${n}`] = own.bytes;
     if (L.sub && sub && own?.mime === 'image/png' && own.w && own.h) Object.assign(sub, { w: own.w, h: own.h });
     if (L.sub && sub) {
-      // Keep the picture's own shape inside the space the slide gives it.
+      // Keep the picture's proportions.
       const k = Math.min(L.sub.w / sub.w, L.sub.h / sub.h);
       addPicture(`sub-${n}`, { x: L.sub.x + (L.sub.w - sub.w * k) / 2, y: L.sub.y + (L.sub.h - sub.h * k) / 2, w: sub.w * k, h: sub.h * k }, (own?.mime === 'image/png' ? im?.alt : sub.alt) ?? '');
     }
     const items: Item[] = s.sub >= 0 ? [] : [...s.items, ...(s.layout === '2' ? s.right : [])];
     const centre = cover ? '<a:pPr marL="0" indent="0" algn="ctr"><a:buNone/></a:pPr>' : '';
-    // Footnotes are numbered as on the slide: the headline's first, then the words'; the notes follow the words, small.
+    // Footnotes are numbered as on the slide and come after the words.
     const next = noteNumbers();
     const headline = para(s.title, cover ? '<a:pPr algn="ctr"/>' : '', Math.round((L.titlePx || 20) * 75), next);
     const notes = slideNotes(s).map((fn, k) => para([{ t: `${k + 1} ` }, ...noteRuns(fn)], '<a:pPr marL="0" indent="0"><a:buNone/></a:pPr>', Math.round((L.notes?.px ?? 15) * 75)));
     const level = (it: Item) => (it.para ? '<a:pPr marL="0" indent="0"><a:buNone/></a:pPr>' : it.depth ? `<a:pPr lvl="${it.depth}" marL="${342900 * (it.depth + 1)}" indent="-342900"/>` : '');
     const paras = [...(items.length ? items : [{ runs: [], depth: 0 } as Item]).map((it) => para(it.runs, centre || level(it), Math.round((L.bodyPx || 20) * 75), next)), ...notes].join('');
-    // (A slide given over to a document keeps an empty body placeholder, tucked along the bottom edge.)
+    // A slide with a document keeps an empty body placeholder along its bottom edge.
     const col = L.cols[0] ?? { x: 64, y: SH - 40, w: SW - 2 * 64, h: 20 };
     const bodyW = L.cols.length > 1 ? L.cols[1].x + L.cols[1].w - col.x : col.w;
     const titleBox = s.sub >= 0 && !L.title.lines.length ? col : L.title;
@@ -188,7 +184,7 @@ export function deckToPptx(text: string, ctx: ExportContext, png: Record<string,
   });
 }
 
-/** The deck as a .pptx with its pictures drawn first (in a browser), as the Download menu asks. */
+/** Draws the pictures, then makes the .pptx. */
 export async function buildPptx(text: string, ctx: ExportContext): Promise<Uint8Array> {
   const doc = parse(text);
   const look = lookOf(settingsOf(doc));

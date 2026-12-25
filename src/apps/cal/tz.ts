@@ -1,7 +1,6 @@
 /**
- * Time zones on Intl, so no zone database ships with the app. An
- * instant is milliseconds UTC; "parts" are the civil date and clock in a named zone. Days are counted from
- * 1970-01-01, as the kernel counts them (ymdToDay, dayToYmd).
+ * Time zones through Intl, so that no zone database ships with the app. An instant is milliseconds since 1970 UTC,
+ * and "parts" are the date and clock in a zone. Days are counted from 1970-01-01.
  */
 import { dayToYmd, ymdString } from '../../doc/index.ts';
 
@@ -40,10 +39,10 @@ export function isValidZone(zone: string): boolean {
 
 export const localZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-/** Every zone this browser knows, the viewer's own and UTC among them, sorted. */
+/** The zones this browser knows, sorted. Includes the viewer's own and UTC, which some browsers leave out. */
 export const allZones = (): string[] => Array.from(new Set(['UTC', localZone(), ...Intl.supportedValuesOf('timeZone')])).sort();
 
-/** The civil date and clock of an instant in a zone. */
+/** The date and clock in a zone at an instant. */
 export function utcToParts(ms: number, zone: string): Parts {
   const out: Parts = { y: 0, m: 0, d: 0, h: 0, min: 0, wd: 0 };
   for (const p of fmt(zone).formatToParts(new Date(ms))) {
@@ -57,13 +56,16 @@ export function utcToParts(ms: number, zone: string): Parts {
   return out;
 }
 
-/** A zone's offset from UTC at an instant, in minutes (east positive). */
+/** A zone's offset from UTC at an instant, in minutes. East is positive. */
 export function offsetMinutes(ms: number, zone: string): number {
   const p = utcToParts(ms, zone);
   return Math.round((Date.UTC(p.y, p.m - 1, p.d, p.h, p.min) - Math.floor(ms / 60000) * 60000) / 60000);
 }
 
-/** The instant a clock in a zone reads this date and time; a time in a clock change's gap lands on a real one. */
+/**
+ * The instant at which a clock in a zone reads this date and time. A time skipped by a clock change gives a real one
+ * near it.
+ */
 export function partsToUtc(y: number, m: number, d: number, h: number, min: number, zone: string): number {
   const guess = Date.UTC(y, m - 1, d, h, min);
   const off = offsetMinutes(guess, zone);

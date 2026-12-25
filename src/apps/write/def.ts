@@ -1,8 +1,4 @@
-/**
- * Write: words on a page. Rich text (headings, marks, lists, links, footnotes, icons), a table block the
- * formula engine works out in place, other documents held in the text, printed on letter or A4. The view is the document itself (docs/kernel.md §3); the editor is editor.ts around
- * one <to-text shape=doc>, the drawing and the files view.ts, the reading model.ts.
- */
+/** The Word Processor's definition: rich text with tables and other documents in it, printed on Letter or A4. */
 import { PenLine } from 'lucide';
 import { parse } from '../../doc/index.ts';
 import { defineApp, isStill } from '../../kit/core/app.ts';
@@ -31,7 +27,7 @@ export default defineApp({
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),
   title: (doc) => nameOf(parse(doc)),
-  // A page of words: on a slide, what fits and "See more", never shrunk past reading (deck/view.ts).
+  // On a slide it shows what fits and "See more", because shrinking it would make it unreadable (deck/view.ts).
   long: true,
   retitle,
   view: (doc, opts) => pages(doc, opts?.small, isStill(opts)),
@@ -45,7 +41,7 @@ export default defineApp({
     },
     { ext: 'md', label: () => t('common-markdown'), mime: 'text/markdown;charset=utf-8', shows: 'text', build: (doc, ctx) => docToMarkdown(parse(doc), ctx) },
     { ext: 'rtf', label: () => t('write-rich-text-rtf'), mime: 'application/rtf', shows: null, build: async (doc, ctx) => utf8(docToRtf(parse(doc), ctx)) },
-    // In place of the kit's pictures of the pages: the words still words, in a page anyone can read.
+    // Replaces the kit's HTML export, which has pictures of the pages. This one keeps the text.
     { ext: 'html', label: () => t('common-web-page-html'), mime: 'text/html', shows: 'own', build: async (doc, ctx) => docToHtml(parse(doc), ctx) },
   ],
   handoffs: [

@@ -1,9 +1,6 @@
 /**
- * Deck: slides, and the printed things that are slides with another page (zine, booklet, brochure, comic,
- * poster, name badges), chosen by the head's "format:". The document is TLO, a slide between rules
- * (model.ts); the drawing, the layout, the folds and the player page are view.ts; PowerPoint is pptx.ts;
- * the editor editor.ts. Exports: .pptx, the deck as a web page that plays itself, a picture of every slide,
- * a film of the deck (a GIF, and a WebM where the browser can make one), and the kit's print (the sheets, for a fold) and text.
+ * The Presentation Builder's definition: slides, and printed things made of slides with other page shapes (zine,
+ * booklet, brochure, comic, poster, badges), chosen by `format:` in the head.
  */
 import { Presentation } from 'lucide';
 import { parse } from '../../doc/index.ts';
@@ -18,10 +15,10 @@ import { zip } from '../../kit/file/zip.ts';
 import { buildPptx } from './pptx.ts';
 import { deckFrames, deckPages, deckToHtml } from './view.ts';
 
-/** The film's width; its height is the slides' shape (an even number for the video, as its encoder wants). */
+/** The film's width. It is even, because the video encoder needs that. */
 const FILM_W = 960;
 
-/** The film of the deck as a video: the GIF's frames, each drawn on a canvas and held as long. */
+/** The film as a WebM: the GIF's frames, drawn on a canvas for the same times. */
 async function deckWebm(doc: string): Promise<Uint8Array | null> {
   const pages = deckFrames(doc);
   const h = 2 * Math.round((FILM_W * pages[0].h) / pages[0].w / 2);
@@ -57,7 +54,7 @@ export default defineApp({
   view: (doc, opts) => deckPages(doc, opts?.small, isStill(opts), !!opts?.thumb),
   exports: [
     { ext: 'pptx', label: () => t('deck-powerpoint-pptx'), mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', shows: null, build: (doc, ctx) => buildPptx(doc, ctx) },
-    // In place of the kit's pictures of the pages: a page that plays the deck, a slide at a time, with its transition.
+    // Replaces the kit's HTML export, which has pictures of the pages. This one plays the deck.
     {
       ext: 'html',
       label: () => t('common-web-page-html'),

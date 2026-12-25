@@ -1,9 +1,6 @@
 /**
- * A deck drawn, with no DOM: where everything on a slide goes and how big the type is so that it all fits
- * (the layout), the slide as a page in its theme, a printed page fitted the same way or as prose, a comic's
- * panels, and the pages laid on letter sheets so that folding puts them in order (the imposition). The
- * closing slide is a QR code of the deck's own link. The deck as a web page plays itself: one slide at a
- * time, with the transition the header names, by a fixed script the site's policy allows by hash.
+ * Draws a deck without a DOM: the layout of a slide, the slide as a page in its theme, printed pages and their order
+ * on folded sheets, the closing QR slide, a film, and a web page that plays the deck.
  */
 import { lookup, type Page } from '../../kit/core/app.ts';
 import { encodeDoc } from '../../kit/core/codec.ts';
@@ -25,7 +22,7 @@ export const LETTER = { w: 816, h: 1056 };
 
 /* ---------- words with their marks, wrapped and drawn ---------- */
 
-/** A piece of a line: words with their marks, code, a link, a raised number (a footnote's mark), or an icon by name. */
+/** Part of a line with one style. `icon` is an icon by name. */
 export interface Span {
   t: string;
   b?: true;
@@ -33,9 +30,9 @@ export interface Span {
   u?: true;
   s?: true;
   h?: true;
-  /** Code, in the monospace face. */
+  /** Code, in monospace. */
   c?: true;
-  /** Where these words link. */
+  /** A link's address. */
   link?: string;
   sup?: boolean;
   ic?: string;
@@ -43,12 +40,12 @@ export interface Span {
 const HIGHLIGHT = '#fef08a';
 const SUP = 0.62;
 const iconWidth = (px: number) => px * 1.25;
-/** How wide a span's words are set: code in the monospace face, the rest in the sans. */
+/** A span's width. */
 const wordsWidth = (sp: Span, t: string, px: number, bold: boolean) => (sp.c ? monoWidth(t, px) : textWidth(t, px, bold || !!sp.b));
 const spanWidth = (sp: Span, px: number, bold: boolean) => (sp.ic ? iconWidth(px) : wordsWidth(sp, sp.t, sp.sup ? px * SUP : px, bold));
 const same = (a: Span, b: Span) => !a.ic && !b.ic && !a.sup && !b.sup && a.b === b.b && a.i === b.i && a.u === b.u && a.s === b.s && a.h === b.h && a.c === b.c && a.link === b.link;
 
-/** Runs as spans: footnote marks as raised numbers, links (and web addresses in plain words) marked, icons by name. */
+/** Runs as spans. Footnote marks become raised numbers, and web addresses in plain text become links. */
 export function spansOf(runs: Run[], next: () => number = noteNumbers()): Span[] {
   const out: Span[] = [];
   for (const run of markNotes(runs, next)) {
@@ -73,7 +70,10 @@ export function spansOf(runs: Run[], next: () => number = noteNumbers()): Span[]
   return out;
 }
 
-/** A word too long for a line (a web address) in pieces that fit: broken after a "/", ".", "-", "?", "&", "=" or "_" near the end of a piece, else where the line runs out. */
+/**
+ * Breaks a word too long for a line, such as a web address, after a punctuation mark near the line's end or else at
+ * the line's end.
+ */
 function breakWord(word: string, max: number, width: (t: string) => number): string[] {
   if (max <= 0 || width(word.trimEnd()) <= max) return [word];
   const out: string[] = [];
@@ -90,7 +90,7 @@ function breakWord(word: string, max: number, width: (t: string) => number): str
   return out;
 }
 
-/** Spans wrapped to a width: words kept whole, marks kept on every piece, a note's mark staying with the word before it. */
+/** Wraps spans to a width, between words. A footnote's mark stays with the word before it. */
 export function wrap(spans: Span[], max: number, px: number, bold = false): Span[][] {
   const lines: Span[][] = [[]];
   let width = 0;
@@ -136,17 +136,17 @@ export interface LineStyle {
   px?: number;
   bold?: boolean;
   fill?: string;
-  /** Links, where the ink is not for them. */
+  /** The color of links, when it is not the text's. */
   link?: string;
   anchor?: 'start' | 'middle' | 'end';
 }
 
-/** The addresses a drawn link may go to: a web page, an email, a phone number. */
+/** The kinds of address a drawn link may open. */
 const OPENS = /^(?:https?:|mailto:|tel:)/i;
-/** An <a> opening in a new tab with nothing of this page sent along. */
+/** A link that opens in a new tab without a referrer or an opener. */
 const linkOpen = (url: string, more = '') => `<a href="${xml(url)}" target="_blank" rel="noopener noreferrer"${more}>`;
 
-/** One line of spans as SVG text at a baseline: highlights behind the words, icons drawn as glyphs where their span sits. */
+/** One line of spans as SVG. y is the baseline. */
 export function line(x: number, y: number, content: string | Span[], style: LineStyle = {}): string {
   const { px = 16, bold = false, fill = INK, link: linkFill = fill, anchor = 'start' } = style;
   const spans = typeof content === 'string' ? [{ t: content } as Span] : content;
@@ -169,7 +169,7 @@ export function line(x: number, y: number, content: string | Span[], style: Line
         (s.link ? ` fill="${linkFill}"` : s.h ? ` fill="${INK}"` : '') +
         (s.u || s.s || s.link ? ` text-decoration="${[(s.u || s.link) && 'underline', s.s && 'line-through'].filter(Boolean).join(' ')}"` : '');
       const words = a ? `<tspan${a}>${xml(s.t)}</tspan>` : xml(s.t);
-      // A link is a link: a tap in the reader or the show follows it (through the link guard), an export's reader opens it.
+      // The link guard handles a tap on it in the show.
       return s.link && OPENS.test(s.link) ? `${linkOpen(s.link)}${words}</a>` : words;
     })
     .join('');
@@ -179,7 +179,7 @@ export function line(x: number, y: number, content: string | Span[], style: Line
   );
 }
 
-/** A page placed inside a box on another page, scaled to fit and centred. */
+/** A page scaled to fit a box and centered in it. */
 export function place(p: Page, x: number, y: number, w: number, h: number): string {
   const k = Math.min(w / p.w, h / p.h);
   return `<svg x="${r(x + (w - p.w * k) / 2)}" y="${r(y + (h - p.h * k) / 2)}" width="${r(p.w * k)}" height="${r(p.h * k)}" viewBox="0 0 ${p.w} ${p.h}">${p.svg}</svg>`;
@@ -187,13 +187,16 @@ export function place(p: Page, x: number, y: number, w: number, h: number): stri
 
 /* ---------- the document a slide shows ---------- */
 
-/** The page another document makes on a slide: its own app draws it small; a table is a sheet. `open`: in the editor (a locked document opened this visit drawn open). `still`: drawn where nothing can move (an animation a frame). */
+/**
+ * A slide's document as a page, drawn by its app. A table is drawn as a sheet. `open` shows a locked document that
+ * was opened in this visit, and `still` is for output that cannot move.
+ */
 export function subPage(doc: Doc, s: Slide, upTo?: number, open = false, still = false, thumb = false, frame?: number): Page | null {
   const b = s.sub >= 0 ? doc.blocks[s.sub] : null;
   if (!b) return null;
   if (b.k === 'fence' && b.lang) {
     const def = lookup.appOf(b.lang);
-    // Presented, the document as far as it has built (its app's steps); else whole. A film's frame of its motion, where it asks for one.
+    // `upTo` is how many of the app's steps to draw.
     if (def)
       return def.view(b.body, {
         small: true,
@@ -226,10 +229,8 @@ export function subPage(doc: Doc, s: Slide, upTo?: number, open = false, still =
 }
 
 /**
- * The address the slide's document opens at in its own app, for "See more": on this site when there is one, else the
- * route alone. Only a document whose page is words that may run long (AppDef.long, the Word Processor's) has one: a
- * code, a map, a diagram, a month or a table is a picture, drawn whole however small (Paul, 2026-10-14: on a phone
- * "nearly all of the content cuts off at page bottom", a QR code cut in half).
+ * The address "See more" opens. Only for a document whose text can run long (AppDef.long); others are pictures and
+ * are drawn whole.
  */
 function moreLink(doc: Doc, s: Slide): string {
   const b = s.sub >= 0 ? doc.blocks[s.sub] : null;
@@ -246,16 +247,16 @@ interface Box {
   h: number;
 }
 export interface SlideLayout {
-  /** Font sizes chosen so everything fits: bigger when there is less to say. */
+  /** Font sizes, chosen so that everything fits. */
   titlePx: number;
   bodyPx: number;
   title: Box & { lines: Span[][]; center: boolean };
   cols: (Box & { items: { lines: Span[][]; depth: number; n?: number; para?: boolean }[] })[];
   icon?: Box;
   sub?: Box;
-  /** The slide's footnotes, at its foot: each note's lines, and the size of their type. */
+  /** The lines of each footnote, and their font size. */
   notes?: Box & { lines: Span[][][]; px: number };
-  /** What fitting cost (what the lint reads, src/lint.ts): a headline set at its smallest size, its lines cut off; words set at their smallest, and how far they still run past their box. */
+  /** What did not fit, for src/lint.ts. */
   fit: Fitting;
 }
 
@@ -264,23 +265,23 @@ export interface Fitting {
   body: { smallest: boolean; over: number };
 }
 
-/** How far a bullet steps in a level, in the size of the type. */
+/** The indent per level, in units of the font size. */
 const IN = 1.4;
 
-/** The page a slide is laid on: a slide's 960 by 600 unless told otherwise; `loud` makes the type bigger (a poster). */
+/** The size of the page to lay a slide on, 960 by 600 by default. `loud` makes the type larger. */
 export interface SlideSize {
   w?: number;
   h?: number;
   loud?: number;
-  /** A film's frame of the motion the slide holds (deckFrames). */
+  /** A frame of the slide's animation, for the film (deckFrames). */
   frame?: number;
 }
 
-/** Where everything on a slide goes, and how big the type is. */
+/** Places everything on a slide and chooses the font sizes. */
 export function layoutSlide(s: Slide, o: SlideSize = {}): SlideLayout {
   const W = o.w ?? SW;
   const H = o.h ?? SH;
-  // Type and margins scale with the page's width; a tall page gets more rows, not bigger type.
+  // Type and margins scale with the page's width. A taller page has more lines, not larger type.
   const k = (W / SW) * (o.loud ?? 1);
   const M = 64 * k;
   const PAD = 20 * k;
@@ -298,7 +299,7 @@ export function layoutSlide(s: Slide, o: SlideSize = {}): SlideLayout {
     const lines = wrap(titleSpans(), w, px, true);
     return { px, lines: lines.slice(0, maxLines), smallest: true, cut: lines.length - maxLines };
   };
-  // A document on the slide takes the room under the headline (the whole slide when there is none).
+  // A document fills the space under the headline.
   if (s.sub >= 0) {
     const tx = M + (s.icon ? 88 * k : 0);
     const tt = fitTitle(W - M - tx, sz([40, 34, 28]), 1);
@@ -315,12 +316,12 @@ export function layoutSlide(s: Slide, o: SlideSize = {}): SlideLayout {
     };
   }
   const kind = s.layout;
-  // Footnotes are numbered as their marks come: the headline's first, then the words'.
+  // Footnotes are numbered in order: the headline's, then the words'.
   const bodySpans = (cols: Item[][]) => {
     const next = noteNumbers(titleNotes);
     return cols.map((c) => c.map((it) => spansOf(it.runs, next)));
   };
-  // The notes themselves, at the foot, in small type; the words above make room for them.
+  // The footnotes take space from the words.
   const notes = slideNotes(s);
   const notePx = 15 * k;
   const noteLines = notes.map((fn, i) => wrap([{ t: `${i + 1}`, sup: true }, { t: ' ' }, ...spansOf(noteRuns(fn))], W - 2 * M, notePx));
@@ -338,7 +339,7 @@ export function layoutSlide(s: Slide, o: SlideSize = {}): SlideLayout {
         })),
       );
       const tall = (items: { lines: Span[][] }[]) => items.reduce((a, l) => a + l.lines.length * px * 1.3 + px * 0.45, 0);
-      // (What a sum of fractions leaves over is nothing.)
+      // Ignore rounding errors.
       const over = Math.max(0, ...laid.map((items, i) => tall(items) - cols[i].h).map((n) => (n > 1e-6 ? n : 0)));
       if (!over || px === sizes[sizes.length - 1])
         return { px, smallest: px === sizes[sizes.length - 1] && laid.some((items) => items.length), over, cols: cols.map((c, i) => ({ x: c.x, y: c.y, w: c.w, h: c.h, items: laid[i] })) };
@@ -391,19 +392,22 @@ export function layoutSlide(s: Slide, o: SlideSize = {}): SlideLayout {
   };
 }
 
-/** The steps a document on a slide builds up in, as its app counts them (AppDef.steps: a list an item, a trip a stop, a drawing a shape); 0 for one shown whole. */
+/** How many steps the slide's document appears in (AppDef.steps), or 0 when it appears at once. */
 function subSteps(doc: Doc, s: Slide): number {
   const b = s.sub >= 0 ? doc.blocks[s.sub] : null;
   if (b?.k !== 'fence' || !b.lang) return 0;
   return lookup.appOf(b.lang)?.steps?.(b.body) ?? 0;
 }
 
-/** What a slide reveals, a click at a time: its lines of words; a slide that shows a document, that document's steps (given `doc`). */
+/** How many clicks a slide takes: one per line, or its document's steps. */
 export const slideSteps = (s: Slide, doc?: Doc): number => (s.sub >= 0 ? (doc ? subSteps(doc, s) : 0) : s.layout === 't' ? 0 : s.items.length + (s.layout === '2' ? s.right.length : 0));
 
 const iconAt = (name: string, b: Box, color: string) => glyphNamed(name, b.x, b.y, b.w, color);
 
-/** The look a slide is drawn in: the theme, the colour of its icons, whether it is drawn where nothing can move (print, a picture, a thumbnail: a document on it is drawn still), and whether as a thumbnail (the rail, a kept deck's preview: a trip on it asks OpenStreetMap for nothing, as kit/core/app.ts ViewOpts says of `thumb`). */
+/**
+ * How a slide is drawn. `still` is for output that cannot move. `thumb` is for thumbnails, where a map does not load
+ * tiles (kit/core/app.ts ViewOpts).
+ */
 export interface Look {
   theme: DeckTheme;
   themed: boolean;
@@ -413,10 +417,7 @@ export interface Look {
 }
 export const lookOf = (s: Settings, still = false, thumb = false): Look => ({ theme: themeOf(s.theme), themed: !!s.theme, icon: iconHex(s), ...(still ? { still } : {}), ...(thumb ? { thumb } : {}) });
 
-/**
- * A slide as a page. `shown` says how many lines have been revealed (absent: everything); unrevealed
- * lines keep their place, so nothing moves as the slide builds. The sub-document is drawn by its own app.
- */
+/** A slide as a page. `shown` is how many lines are revealed. The others keep their place, so that nothing moves. */
 export function slidePage(doc: Doc, s: Slide, look: Look, shown = Infinity, o: SlideSize = {}): Page {
   const W = o.w ?? SW;
   const H = o.h ?? SH;
@@ -424,7 +425,7 @@ export function slidePage(doc: Doc, s: Slide, look: Look, shown = Infinity, o: S
   const cover = s.layout === 't' && s.sub < 0;
   const T = look.theme;
   const link = T.link ?? T.accent;
-  // The plain theme is the page's own white; any other brings its paper and what is drawn on it.
+  // The plain theme draws no background.
   let svg = look.themed ? rect(0, 0, W, H, T.paper) + (T.deco?.(W, H) ?? '') : '';
   if (L.icon) svg += iconAt(s.icon, L.icon, look.icon);
   L.title.lines.forEach(
@@ -439,7 +440,7 @@ export function slidePage(doc: Doc, s: Slide, look: Look, shown = Infinity, o: S
       const dot = !cover && !item.para;
       const x = col.x + (dot ? L.bodyPx * d * IN : 0);
       if (cover || n < shown) {
-        // A deeper bullet steps in, with a smaller, hollow dot; a numbered item carries its number.
+        // A nested bullet is smaller and hollow. A numbered item has its number.
         if (dot && item.n !== undefined) svg += line(x + L.bodyPx * 0.8, y + L.bodyPx, `${item.n}.`, { px: L.bodyPx, fill: T.accent, anchor: 'end' });
         else if (dot)
           svg += `<circle cx="${r(x + L.bodyPx * 0.35)}" cy="${r(y + L.bodyPx * 0.68)}" r="${r(L.bodyPx * (d ? 0.12 : 0.16))}" fill="${d ? 'none' : T.accent}"${d ? ` stroke="${T.accent}" stroke-width="2"` : ''}/>`;
@@ -457,7 +458,7 @@ export function slidePage(doc: Doc, s: Slide, look: Look, shown = Infinity, o: S
       y += item.lines.length * L.bodyPx * 1.3 + L.bodyPx * (cover ? 0 : 0.45);
     }
   }
-  // The footnotes at the foot, under a thin rule, in the theme's muted ink.
+  // The footnotes, under a thin rule.
   if (L.notes) {
     const N = L.notes;
     svg += `<line x1="${r(N.x)}" y1="${r(N.y - 8)}" x2="${r(N.x + 72)}" y2="${r(N.y - 8)}" stroke="${T.muted}" stroke-width="1"/>`;
@@ -465,14 +466,13 @@ export function slidePage(doc: Doc, s: Slide, look: Look, shown = Infinity, o: S
     for (const lines of N.lines) for (const ln of lines) ((svg += line(N.x, y + N.px, ln, { px: N.px, fill: T.muted, link })), (y += N.px * 1.3));
   }
   if (L.sub) {
-    // Presented, the document as far as the clicks have built it.
+    // `shown` counts the document's steps here.
     const sub = subPage(doc, s, Number.isFinite(shown) ? shown : undefined, false, look.still, look.thumb, o.frame);
     if (sub) {
-      // A document is drawn for white paper: on a dark slide it sits on a white card.
+      // Documents are drawn for white paper, so a dark slide puts a white card behind them.
       if (T.dark) svg += rect(L.sub.x, L.sub.y, L.sub.w, L.sub.h, '#ffffff', 'rx="12"');
-      // What fits, at a size the eye can read (Paul, 2026-10-13: "For decks, I think we should just embed what fits and
-      // then add a 'see more' link"): the page takes the box's width, and is shrunk to its height only where that costs
-      // under a fifth; a taller one is cut at the foot, and "See more" under it opens the document itself, in its own app.
+      // The document is as wide as its box. It is shrunk to the box's height only when that costs less than a fifth;
+      // otherwise it is cut and "See more" opens it, because a smaller one could not be read.
       const wide = L.sub.w / sub.w;
       const tall = L.sub.h / sub.h;
       const more = moreLink(doc, s);
@@ -491,22 +491,21 @@ export function slidePage(doc: Doc, s: Slide, look: Look, shown = Infinity, o: S
 /* ---------- a printed page ---------- */
 
 export interface Fit {
-  /** Centred and louder, as a cover is. */
+  /** Centered and larger. */
   cover?: boolean;
-  /** How much louder the type is than a slide's, for a page with a layout. */
+  /** The type's scale compared with a slide's, for a page with a layout. */
   loud?: number;
-  /** A line at the foot (a page number). */
+  /** A line at the foot, such as the page number. */
   foot?: string;
-  /** The largest the words may be, in px. */
+  /** The largest font size, in px. */
   max?: number;
-  /** The margin, in px. */
+  /** In px. */
   m?: number;
 }
 
 /**
- * A slide fitted to a printed page: the largest type at which everything is on it. A page with a layout
- * is a slide laid on paper by the deck's engine, louder on a cover; a page with none is prose, its
- * paragraphs and bullets from the top; a page that shows another document is given over to it.
+ * Fits a slide to a printed page at the largest size that holds everything. With a layout it is drawn like a slide;
+ * without one it is prose from the top. A document fills the page.
  */
 export function fitted(doc: Doc, s: Slide, look: Look, w: number, h: number, o: Fit = {}): Page {
   const footLine = (px: number) => (o.foot ? line(w / 2, h - (o.m ?? 20) * 0.55, o.foot, { px, fill: FAINT, anchor: 'middle' }) : '');
@@ -585,7 +584,7 @@ export function fitted(doc: Doc, s: Slide, look: Look, w: number, h: number, o: 
 export const MAX_PANELS = 6;
 const ZINE_PAGE = { w: 264, h: 408 };
 
-/** A page of panels: one to three in a column, more in two columns. A headline runs along the top. */
+/** A page of panels, in one column up to three and in two above that, with the headline at the top. */
 function panelsPage(s: Slide, look: Look): Page {
   const { w, h } = ZINE_PAGE;
   const items = s.items.filter((it) => plainText(it.runs).trim() || it.runs.some((r) => r.ic)).slice(0, MAX_PANELS);
@@ -605,7 +604,7 @@ function panelsPage(s: Slide, look: Look): Page {
     svg += rect(x, y, pw, ph, '#fff', `stroke="${INK}" stroke-width="1.5"`);
     if (iconNamed(glyph)) svg += iconAt(glyph, { x: x + (pw - size) / 2, y: y + top + (ph - top - bottom - size) / 2, w: size, h: size }, look.icon === themeOf('').accent ? INK : look.icon);
     if (speech.length) {
-      // What is said, in a bubble with a tail toward the picture.
+      // A speech bubble with a tail toward the picture.
       const bh = speech.length * 11 + 6;
       svg +=
         `<path d="M${r(x + pw / 2 - 5)} ${r(y + 4 + bh - 1)}l3 8 6-8z" fill="#fff" stroke="${INK}"/>` +
@@ -627,9 +626,8 @@ const guide = (x1: number, y1: number, x2: number, y2: number, cut = false) =>
   `<line x1="${r(x1)}" y1="${r(y1)}" x2="${r(x2)}" y2="${r(y2)}" stroke="${cut ? '#71717a' : '#d4d4d8'}" stroke-width="1" stroke-dasharray="${cut ? '8 5' : '2 6'}"/>`;
 
 /**
- * One side of a sheet: rows of page numbers (0 for an empty place), each page in its cell of an even
- * grid. Dotted lines are folds; `cut` adds a dashed line to cut along ([row, from column, to column],
- * below that row); `flip` lists the rows printed upside down.
+ * One side of a sheet: a grid of page numbers, 0 for an empty cell. Dotted lines are folds. `cut` is a dashed line
+ * below a row, as [row, from column, to column]. `flip` lists the rows printed upside down.
  */
 export function side(pages: Page[], rows: number[][], o: { flip?: number[]; cut?: [number, number, number]; note?: string } = {}): Page {
   const { w, h } = pages[0];
@@ -658,13 +656,13 @@ export function side(pages: Page[], rows: number[][], o: { flip?: number[]; cut?
   };
 }
 
-/** Sheets folded in half and nested, as a booklet is: page n beside page 1, and so on inward. */
+/** Sheets that are folded in half and nested as a booklet. */
 export function saddle(pages: Page[]): Page[] {
   const n = pages.length;
   return Array.from({ length: n / 4 }, (_, k) => [side(pages, [[n - 2 * k, 1 + 2 * k]]), side(pages, [[2 + 2 * k, n - 1 - 2 * k]])]).flat();
 }
 
-/** Cards cut from letter sheets: as many sheets as it takes, `cols` by `rows` on each, with lines to cut along. */
+/** Cards on letter sheets, `cols` by `rows`, with lines to cut along. */
 export function tile(cards: Page[], cols: number, rows: number, sheet = LETTER): Page[] {
   if (!cards.length) return [{ ...sheet, svg: '' }];
   const { w, h } = cards[0];
@@ -694,21 +692,21 @@ export function tile(cards: Page[], cols: number, rows: number, sheet = LETTER):
 /* ---------- the formats ---------- */
 
 export interface Geometry {
-  /** How many pages; with `grow`, how many to start with. */
+  /** The number of pages, or with `grow` the number to start with. */
   count: number;
-  /** The most pages it can grow to. */
+  /** The most pages it can have. */
   grow?: number;
-  /** How many pages it grows by: four (a sheet folded) unless said; one for cards. */
+  /** How many pages it grows by. The default is four, one folded sheet. */
   by?: number;
-  /** Offers one-sided and two-sided printing. */
+  /** Whether it can be printed one-sided or two-sided. */
   sides?: boolean;
-  /** A page, in px at 96 to the inch. */
+  /** In px, 96 per inch. */
   size(two: boolean): { w: number; h: number };
-  /** What page i of n is called. */
+  /** The name of page i of n. */
   name(i: number, n: number): string;
-  /** The pages laid on the sheets to print. */
+  /** The pages placed on sheets for printing. */
   sheets(pages: Page[], two: boolean): Page[];
-  /** Draws a page its own way; otherwise the words are fitted to it. */
+  /** Draws a page in its own way. Without it, `fitted` does. */
   page?(doc: Doc, s: Slide, look: Look, i: number, n: number): Page;
   /** How to print and fold it. */
   how(two: boolean): string;
@@ -778,7 +776,7 @@ export const COMIC: Geometry = {
   sides: false,
   sheets: (p) => ZINE.sheets(p, false),
   how: () => ZINE.how(false),
-  // A page with panels is drawn as panels; a title page, or one given to another document, as any zine page is.
+  // A title page, or one with a document, is drawn like a zine's.
   page: (doc, s, look) => (s.sub >= 0 || !s.items.length ? fitted(doc, s, look, ZINE_PAGE.w, ZINE_PAGE.h, { cover: true }) : panelsPage(s, look)),
 };
 
@@ -805,7 +803,7 @@ export const BADGES: Geometry = {
 const GEOMETRY: Record<Exclude<Format, ''>, Geometry> = { zine: ZINE, booklet: BOOKLET, brochure: BROCHURE, comic: COMIC, poster: POSTER, badges: BADGES };
 export const geometryOf = (format: Format): Geometry | null => (format ? GEOMETRY[format] : null);
 
-/** How many pages a printed thing has: the format's count, grown by sheets (or cards) to hold what is written or what the header asks. */
+/** The number of pages: the format's count, grown to hold what is written or what the head asks for. */
 export function pageCount(doc: Doc, s: Settings, written = slidesOf(doc).length): number {
   const g = geometryOf(s.format);
   if (!g) return written;
@@ -816,7 +814,7 @@ export function pageCount(doc: Doc, s: Settings, written = slidesOf(doc).length)
 /** The size of a page in the document's format, in px. */
 export const pageSize = (s: Settings): { w: number; h: number } => geometryOf(s.format)?.size(s.two) ?? { w: SW, h: SH };
 
-/** An empty slide past what is written, for a page the format has and the document has not filled yet. */
+/** An empty slide, for a page the document does not have yet. */
 export const emptySlide = (at: number): Slide => ({
   from: at,
   to: at,
@@ -833,7 +831,7 @@ export const emptySlide = (at: number): Slide => ({
   noteLines: [],
 });
 
-/** Page i of the document, drawn in its format: a slide, or a printed page (its cover first; inside pages numbered). */
+/** Page i of the document in its format. */
 export function pageOf(doc: Doc, i: number, s: Settings = settingsOf(doc), slides = slidesOf(doc), look: Look = lookOf(s)): Page {
   const n = pageCount(doc, s, slides.length);
   const sl = slides[i] ?? emptySlide(doc.blocks.length);
@@ -844,14 +842,14 @@ export function pageOf(doc: Doc, i: number, s: Settings = settingsOf(doc), slide
   return fitted(doc, sl, look, w, h, { cover: i === 0, foot: i === 0 || i === n - 1 ? '' : String(i + 1) });
 }
 
-/** Every page of the document in its format (blank pages included, where the format has them); `still` where nothing can move. */
+/** Every page in its format, including blank ones. */
 export function pagesOf(doc: Doc, s: Settings = settingsOf(doc), still = false): Page[] {
   const slides = slidesOf(doc);
   const look = lookOf(s, still);
   return Array.from({ length: pageCount(doc, s, slides.length) }, (_, i) => pageOf(doc, i, s, slides, look));
 }
 
-/** The sheets to print: the pages laid where the fold needs them; a deck's slides are their own sheets. */
+/** The sheets to print. A deck of slides prints one slide per sheet. */
 export function sheetsOf(doc: Doc, s: Settings = settingsOf(doc), still = false): Page[] {
   const g = geometryOf(s.format);
   const pages = pagesOf(doc, s, still);
@@ -861,9 +859,8 @@ export function sheetsOf(doc: Doc, s: Settings = settingsOf(doc), still = false)
 /* ---------- the closing slide ---------- */
 
 /**
- * The deck the room takes home: its slides as the Display Link, every speaker note cut (the quotes at each slide's
- * end are the speaker's, never the room's), where the host opens it (kit/core/host.ts: on the site it is shown from, else
- * the fragment alone), or on `site`; in the language the deck is shown in, when one was chosen.
+ * The link for the audience: the deck without its speaker notes, which are private to the speaker. In the language
+ * the reader chose, if any.
  */
 export function takeHomeLink(doc: Doc, site?: string, lang = chosenLanguage()): string {
   const notes = new Set(slidesOf(doc).flatMap((s) => Array.from({ length: s.notes[1] - s.notes[0] }, (_, i) => s.notes[0] + i)));
@@ -871,12 +868,12 @@ export function takeHomeLink(doc: Doc, site?: string, lang = chosenLanguage()): 
   return site === undefined ? host.link('deck', text, { display: true, lang }) : site + routeHash('deck', encodeDoc(text), '', true, null, lang);
 }
 
-/** Whether the deck ends with its code: not a printed thing, not an empty deck, not when the header says "qr: no". */
+/** Whether the deck ends with a QR code: not when printed, empty, or turned off with "qr: no". */
 export const wantsClosing = (doc: Doc, s: Settings): boolean => s.qr && !s.format && doc.blocks.length > 0;
 
 /**
- * The deck ends with a slide that is a QR code of its slides, its title beneath: whoever is in the room can take
- * them home. Drawn, not written. None unless wanted (wantsClosing), or when the slides are too long for a code.
+ * The closing slide: a QR code of the deck, with its title. Null when it is not wanted or the link is too long for a
+ * code.
  */
 export function closingPage(text: string, doc: Doc = parse(text), s: Settings = settingsOf(doc), look = lookOf(s)): Page | null {
   if (!wantsClosing(doc, s)) return null;
@@ -895,7 +892,7 @@ export function closingPage(text: string, doc: Doc = parse(text), s: Settings = 
   return { w: SW, h: SH, svg, alt: t('deck-a-qr-code-of-this-deck') };
 }
 
-/** The deck as shown and printed: every page in its format, then (for slides) the closing code. `still`: drawn where nothing can move (print, a picture, a thumbnail), so a document on a slide is too. */
+/** Every page, then the closing slide. */
 export function deckPages(text: string, small = false, still = false, thumb = false): Page[] {
   const doc = parse(text);
   const s = settingsOf(doc);
@@ -906,23 +903,17 @@ export function deckPages(text: string, small = false, still = false, thumb = fa
 }
 
 /**
- * How long a frame of the film holds, in milliseconds: a breath, then the words it brings at four a second, three
- * seconds at the least (a picture, a chart, a code take looking at) and ten at the most (Paul, 2026-10-14: "The GIF
- * export should be at a readable speed, it's very fast now"; it was a second and a half a frame).
+ * How long a frame of the film stays, in ms: long enough to read its words at four per second, between 3 and 10
+ * seconds.
  */
 export const frameMs = (words: number): number => Math.min(10000, Math.max(3000, 800 + Math.round(words * 250)));
 
-/** How long the film's last frame holds, the closing code or the last slide: time to scan it, or to get a phone out (Paul, 2026-10-14: "Hold the last QR code slide or last slide if no QR for 30 full seconds"). */
+/** The last frame stays 30 seconds, so that people can scan the code. */
 const LAST_MS = 30_000;
-/** How long a step of a document on a slide holds in the film: a shape, a stop, an item in a blink, three a second, the whole thing resting for its words once built (Paul, 2026-10-14: "you assemble the drawing at an excruciatingly slow speed"). */
+/** Ms per step while a document builds up. It then stays for as long as its words need. */
 const BUILD_MS = 300;
 
-/**
- * The slides as they play, for a film: every slide, every reveal, the closing code last; each a still picture, held
- * for as long as its words take to read. A slide that holds an animation plays it once through, a frame a frame of
- * the film at the motion's own rate, before resting (Paul, 2026-10-14: "export animations as part of deck export").
- * The last frame holds LAST_MS.
- */
+/** The frames of the film: every slide and step, then the closing slide. An animation plays once, at its own rate. */
 export function deckFrames(text: string): (Page & { ms: number })[] {
   const doc = parse(text);
   const s = settingsOf(doc);
@@ -932,8 +923,7 @@ export function deckFrames(text: string): (Page & { ms: number })[] {
     const steps = slideSteps(sl, doc);
     const b = sl.sub >= 0 ? doc.blocks[sl.sub] : null;
     const words = slideText(sl).join(' ').split(/\s+/).filter(Boolean).length;
-    // A slide of lines shares its words out over its reveals, each frame holding for the lines it brings; a slide
-    // that shows a document builds it a step a blink, and rests for its words once it is whole.
+    // Each step stays as long as its share of the slide's words needs. A document builds quickly and then rests.
     const stepMs = b ? BUILD_MS : frameMs(words / (steps + 1));
     const restMs = b ? frameMs(words) : stepMs;
     for (let shown = 0; shown < steps; shown++) out.push({ ...slidePage(doc, sl, look, shown), ms: stepMs });
@@ -950,9 +940,8 @@ export function deckFrames(text: string): (Page & { ms: number })[] {
 /* ---------- the deck as a web page ---------- */
 
 /**
- * The player's script: fixed, so the site's policy allows it by hash (kit/draw/page.ts). Tap the right of the page to
- * go on, the left to go back; the keys do the same; a tap on a link follows it and turns no slide. A slide that comes on starts its animations from the
- * beginning and the others are paused (kit/draw/motion.ts).
+ * The script of the exported page. It is fixed, because the site's content policy allows it by its hash
+ * (kit/draw/page.ts). A tap on the left third goes back, and elsewhere on.
  */
 const PLAYER = pageScript(`${MOTION_JS}
 var pages = [].slice.call(document.querySelectorAll('section')), at = 0, was = -1;
@@ -977,7 +966,7 @@ document.onkeydown = function (e) {
 go(0);
 `);
 
-/** The deck (or printed thing) as a page that plays itself: one page at a time, the transition the header names, the way home at the foot. */
+/** The deck as a web page that plays itself. */
 export function deckToHtml(text: string, title: string, link = ''): string {
   const doc = parse(text);
   const s = settingsOf(doc);

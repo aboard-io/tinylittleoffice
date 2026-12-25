@@ -1,13 +1,9 @@
 /**
- * <to-draw-editor>: a little diagram tool, and pixel art as a grid mode. Shapes are drawn on a 640 by 400
- * canvas by tools in the bar (a key each), moved and resized by hand, their words typed on the shape itself (a
- * double tap, or Enter) in a one-line <to-text> whose bubble has the marks (the label keeps them as inline Markdown);
- * a shape in hand has the contextual bar under it (inks, style, text size, a text's alignment, rotate, edit, duplicate, front/back, copy,
- * cut, paste, delete), a round handle above it that rotates it ([ and ] rotate it by 15°), and a drag on empty canvas
- * chooses every shape inside its box. The clipboard carries shapes as a drawing of their own (TLO and our HTML).
- * Every change is operations on the document's table (model.ts).
- * In pixel mode (the Shapes/Pixels menu) the canvas is a grid of squares, painted with a pencil or a fill in
- * one of eight inks, and Background makes the grid the drawing's repeating tile.
+ * <to-draw-editor>: the Drawing Tool, for shapes on a 640 by 400 canvas and, in pixel mode, pixel art on a grid. The
+ * document is a table of shapes (model.ts), and every change is operations on it.
+ *
+ * A shape's words are typed in a <to-text> laid over the shape. Opening it has to happen inside the tap's or key's
+ * own handler, or a phone does not show its keyboard. The Animator puts this editor on its page.
  */
 import { html, nothing, svg, type PropertyDeclarations } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
@@ -94,7 +90,7 @@ export const tag = 'to-draw-editor';
 const snap = (n: number) => Math.round(n / GRID) * GRID;
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
-/** The page's own colours, so a drawing looks right in the dark too. */
+/** The page's own colors, so a drawing follows the dark theme. */
 export const THEME: Theme = { ink: 'var(--to-ink)', paper: 'var(--to-surface)', shade: 'var(--to-surface-2)' };
 
 type Drag =
@@ -106,15 +102,18 @@ type Drag =
   | { mode: 'marquee'; from: [number, number]; to: [number, number]; base: number[] }
   | { mode: 'free'; pts: [number, number][] };
 
-/** How long a Mod+C, X or V waits for the browser's own clipboard event before doing it by hand (Safari's comes late, or never). */
+/**
+ * How long, in ms, Mod+C, X or V waits for the browser's clipboard event before the editor does the work itself.
+ * Safari's comes late or not at all.
+ */
 const CLIP_WAIT = 120;
 
-/** A label's lines of runs as the one block the words editor holds: a line break between lines. */
+/** A label as the one block its editor holds, with line breaks for " | ". */
 function wordsBlock(words: string): Block {
   const lines = labelLines(words);
   return { k: 'p', runs: lines.flatMap((runs, i) => (i ? [{ t: '\n' }, ...runs] : runs)).filter((r) => r.t || r.ic) };
 }
-/** The words editor's block back as a label's words: its line breaks are the label's " | ". */
+/** That block as a label again. */
 export function blockWords(b: Block | undefined): string {
   const runs: Run[] = b && 'runs' in b ? b.runs : [];
   const lines: Run[][] = [[]];
@@ -128,18 +127,18 @@ export function blockWords(b: Block | undefined): string {
   return labelText(lines.map((l) => l.filter((r) => r.t))).replace(/^( \| )+|( \| )+$/g, '');
 }
 
-/** What an edit remembers of the selection: the shapes chosen before it, and after (undo and redo choose them again). */
+/** The chosen shapes before and after an edit, for undo and redo. */
 interface Mark {
   before: number[];
   after: number[];
 }
-/** The size of the hit area round a handle, in CSS pixels: 44 under a finger. */
+/** The size of the hit area around a handle, in CSS px. It is 44 for a finger. */
 const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-/** The last shapes copied here, so a paste in this page finds them when the system clipboard is refused. */
+/** The last shapes copied here, for when the page may not read the system clipboard. */
 let copied: { text: string; html: string } | null = null;
 
-/** A shape of the default size, for a tap or an Insert. */
+/** A shape at the default size, for a tap or Insert. */
 function sized(s: Shape): Shape {
   return s.k === 'l' || s.k === 'a' ? { ...s, w: 96, h: 0 } : s.k === 't' ? { ...s, w: 96, h: 24 } : s.k === 'i' ? { ...s, w: 48, h: 48 } : { ...s, w: 96, h: 48 };
 }
@@ -160,47 +159,47 @@ export class ToDrawEditor extends DocElement<DrawView> {
     editing: { state: true },
   };
   declare tool: Tool;
-  /** The chosen shapes, in the order they were chosen (Shift+tap adds one; Mod+A takes them all). */
+  /** The chosen shapes, in the order they were chosen. */
   declare picked: number[];
-  /** The Join tool from the keys: the shape the join starts from, chosen with the arrows and Enter; -1 for none yet. */
+  /** The first shape of a join made with the keyboard, or -1. */
   declare joinFrom: number;
-  /** The pen's corners so far, in px; the shape is made when the pen is closed (Enter, a double tap, or the first corner again). */
+  /** The pen's corners so far, in px. */
   declare pen: [number, number][];
   declare drag: Drag | null;
-  /** The shapes as shown while one is being moved or resized; the document is written when the pointer lifts. */
+  /** The shapes as shown during a drag. The document is written when the pointer lifts. */
   declare live: Shape[] | null;
-  /** How large the canvas is shown: 1 fits the page's width. */
+  /** 1 fits the page's width. */
   declare zoom: number;
-  /** Pixel mode: the ink in hand ('.' is the eraser) and what a tap does. */
+  /** Pixel mode: the current ink ('.' is the eraser) and tool. */
   declare ink: string;
   declare pmode: 'pen' | 'fill';
-  /** Pixel mode: the square the keyboard is on. */
+  /** Pixel mode: the keyboard's square. */
   declare cursor: [number, number];
-  /** The alt text being written, while its dialog is open; null when it is closed. */
+  /** The alt text in its open dialog, or null. */
   declare altDraft: string | null;
-  /** The shape whose words are being typed on it, -1 for none. */
+  /** The shape whose words are being typed, or -1. */
   declare editing: number;
-  /** The shape as it was when its words were opened (Escape puts it back), and the icon kept out of the overlay. */
+  /** That shape as it was, for Escape, and its icon, which the words' editor does not show. */
   private wordsFrom: Shape | null = null;
   private wordsIcon = '';
-  /** Counts the times words are opened, so each time's typing is its own undo step. */
+  /** Counts the times words are opened, so that each is its own undo step. */
   private wordsTimes = 0;
   /**
-   * The last Mod+C, X or V on the canvas: done by the browser's own clipboard event when it comes, or by hand when
-   * it does not; whichever is first marks it done, so the other never does it again (a paste is one paste).
+   * The last Mod+C, X or V. Either the browser's clipboard event or the timer does the work, and `done` stops the
+   * other from doing it again.
    */
   press: { clip: 'copy' | 'cut' | 'paste'; done: boolean; at: number } | null = null;
-  /** The words being typed on a shape, as the one block <to-text> holds. */
+  /** The words being typed, as the one block <to-text> holds. */
   private wordsBlocks: Block[] = [];
-  /** The icon the next tap will place, when the icon tool is armed. */
+  /** The icon the next tap will place. */
   stamp = '';
   private svgEl: SVGSVGElement | null = null;
-  /** The last tap on a shape by a finger or a pen, so a second one soon after on the same shape edits its words. */
+  /** The last tap on a shape by a finger or pen. A second one soon after edits its words. */
   private lastTap = { idx: -1, at: 0 };
-  /** Two fingers are on the canvas: the pinch is kit/ui/pinch.ts's, and the pointers are not the tools'. */
+  /** Two fingers are down, so the tools ignore the pointer (kit/ui/pinch.ts zooms). */
   private pinching = false;
   private unpinch: (() => void) | null = null;
-  /** Counts the pixel strokes, so each stroke is one undo step. */
+  /** Counts the pixel strokes, so that each is its own undo step. */
   private strokes = 0;
   private painting = false;
 
@@ -222,7 +221,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
   protected read(doc: Doc): DrawView {
     return readDrawing(doc);
   }
-  /** After an undo or a redo: the shapes the change was made to are chosen again, and the canvas has the focus. */
+  /** Undo and redo choose the changed shapes again and focus the canvas. */
   protected undone(entry: Entry, redo: boolean) {
     if (this.editing >= 0) this.closeWords(false, false);
     this.live = null;
@@ -237,16 +236,16 @@ export class ToDrawEditor extends DocElement<DrawView> {
     this.addEventListener('keydown', this.onKey);
     this.addEventListener('focusin', this.onFocusIn);
     this.addEventListener('focusout', this.onFocusOut);
-    // On the document: with nothing selected a browser may send the event to the body rather than the canvas.
+    // On the document, because with nothing selected a browser may send the event to the body.
     for (const type of ['copy', 'cut', 'paste']) document.addEventListener(type, this.onClipboard as EventListener);
-    // Two fingers zoom the canvas about them and pan it, read as every spatial canvas reads them.
+    // Two fingers zoom and pan the canvas.
     this.unpinch = pinchZoom(this, {
       frame: () => this.querySelector<HTMLElement>('.draw-wrap[data-spatial]'),
       picture: () => this.querySelector('svg.draw-canvas'),
       zoom: () => this.zoom,
       held: () => !!this.drag && this.drag.mode !== 'marquee',
       start: () => {
-        // A second finger: whatever the first one began is let go.
+        // A second finger cancels what the first one began.
         this.pinching = true;
         this.drag = null;
         this.live = null;
@@ -275,19 +274,19 @@ export class ToDrawEditor extends DocElement<DrawView> {
   }
   protected willUpdate(changed: Map<string, unknown>) {
     super.willUpdate(changed);
-    // A new document from outside, or pixel mode: the words in hand are let go.
+    // The document was replaced or is in pixel mode, so the open words no longer have a shape.
     if (this.editing >= 0 && (this.view.grid || !this.view.shapes[this.editing])) this.closeWords(false, false);
   }
-  /** The mode last drawn (0 for shapes, else the grid's side). */
+  /** The mode last drawn: 0 for shapes, else the grid's side. */
   private drawnGrid?: number;
-  /** The focus is here, or left here for nowhere (the body). */
+  /** Whether the focus was here, or was lost to the body when a focused button was removed. */
   private hadFocus = false;
   private onFocusIn = () => (this.hadFocus = true);
   private onFocusOut = (e: FocusEvent) => (this.hadFocus = !e.relatedTarget || this.contains(e.relatedTarget as Node));
   protected updated(changed: Map<string, unknown>) {
     super.updated(changed);
-    // The other mode draws another bar and surface, so the focused button (the mode's menu, Background, Undo) went with
-    // the old bar: the focus goes to the new surface rather than to the body, where on a phone the bar would go with it.
+    // The two modes have different bars, so a focused button can disappear. Move the focus to the new canvas, because
+    // on a phone the bar closes when the focus is on the body.
     const grid = this.view.grid;
     const at = document.activeElement;
     if (this.hadFocus && this.drawnGrid !== grid && (!at || at === document.body || !at.isConnected)) this.focusCanvas();
@@ -296,21 +295,21 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const bar = this.querySelector<ToContext>('.draw-context');
     if (!bar) return;
     const s = this.shapes[this.editing >= 0 ? this.editing : this.sel];
-    // (A tool in hand draws on the canvas, so the bar is off it.)
+    // With a drawing tool chosen the bar would cover the canvas.
     if (!s || this.view.grid || this.drag || this.tool !== 'select') return void (bar.isOpen && bar.hide());
     const words = this.wordsEl;
     bar.show(this.editing >= 0 && words ? words : () => this.shapeRect());
   }
 
-  /** The shapes as drawn right now: the document's, or the ones in motion under the pointer. */
+  /** The shapes to draw: the document's, or the ones being dragged. */
   get shapes(): Shape[] {
     return this.live ?? this.view.shapes;
   }
-  /** The chosen shapes that are there. */
+  /** The chosen shapes that still exist. */
   get chosen(): number[] {
     return this.picked.filter((i) => i >= 0 && i < this.shapes.length);
   }
-  /** The one shape in hand: the last chosen; -1 for none. Set, it is the only one chosen. */
+  /** The last chosen shape, or -1. Setting it chooses that shape alone. */
   get sel(): number {
     const c = this.chosen;
     return c.length ? c[c.length - 1] : -1;
@@ -324,14 +323,14 @@ export class ToDrawEditor extends DocElement<DrawView> {
 
   /* ---------- commands ---------- */
 
-  /** An edit, with the shapes chosen before it and after it (the ones chosen now, unless said), so undo and redo choose them again. */
+  /** Makes an edit and records the chosen shapes before and after it. */
   private change(ops: Op[], after: number[] = this.chosen, key?: string) {
     if (!ops.length) return;
     const mark: Mark = { before: this.chosen, after };
     this.edit(ops, key, mark);
     this.picked = after;
   }
-  /** Every chosen shape changed the same way (a colour, a style, a size). */
+  /** Changes every chosen shape the same way. */
   patchSel(p: Partial<Shape>, key?: string) {
     const c = this.chosen;
     if (!c.length) return;
@@ -344,22 +343,22 @@ export class ToDrawEditor extends DocElement<DrawView> {
       key,
     );
   }
-  /** The texts in hand (or those given) set left, centred or right, as one step; false when none is a text. */
+  /** Aligns the chosen texts, in one step. False when none is a text. */
   alignSel(al: Align | '', which = this.chosen): boolean {
     if (!which.some((i) => this.shapes[i]?.k === 't')) return false;
     this.change(alignOp(this.doc, which, al), this.chosen);
     return true;
   }
-  /** A new shape, chosen, and the select tool back in hand. */
+  /** Adds a shape, chooses it and returns to the Select tool. */
   private add(s: Shape) {
     this.change(addShape(this.doc, s), [this.view.shapes.length]);
     this.tool = 'select';
   }
-  /** A shape of the default size in the middle of the canvas (a little along for each one already there), from Insert. */
+  /** Insert: a shape of the default size in the middle, offset from the ones already there. */
   insert(k: Kind, text = '') {
     const n = this.view.shapes.length;
     const s = sized({ k, x: 0, y: 0, w: 0, h: 0, f: 0, text });
-    // Words pasted on their own make the box as wide as they are.
+    // Pasted words set the width of their box.
     if (k === 't' && text) s.w = Math.max(s.w, Math.min(W - GRID * 2, Math.ceil((textWidth(text, TEXT_PX[2]) + 8) / GRID) * GRID));
     this.add({ ...s, x: snap(clamp(W / 2 - s.w / 2 + (n % 5) * GRID * 2, 0, W - s.w)), y: snap(clamp(H / 2 - s.h / 2 + (n % 5) * GRID * 2, 0, H - s.h)) });
     if (k === 't' && !text) this.openWords();
@@ -372,24 +371,27 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const { ops, sel } = duplicateShapes(this.doc, this.chosen);
     this.change(ops, sel);
   }
-  /** The chosen shapes to the front or the back, or a place forward or back (Alt+Up/Down), together. */
+  /** Moves the chosen shapes in the stack: front, back, or one place. */
   reorder(how: boolean | 1 | -1) {
     if (!this.chosen.length) return;
     const { ops, at } = restackShapes(this.doc, this.chosen, how === true ? 'front' : how === false ? 'back' : how);
     this.change(ops, at);
   }
-  /** A join from one shape to another (neither a join, not the same). */
+  /** Joins two shapes. Neither may be a join. */
   join(from: number, to: number) {
     const [a, b] = [this.view.shapes[from], this.view.shapes[to]];
     if (!a || !b || from === to || isLink(a.k) || isLink(b.k)) return;
     this.add({ k: 'k', x: from, y: to, w: 0, h: 0, f: 0, text: '' });
   }
-  /** The two chosen shapes, when exactly two shapes (no joins) are chosen. */
+  /** The two chosen shapes, when exactly two are chosen and neither is a join. */
   get pair(): [number, number] | null {
     const c = this.chosen;
     return c.length === 2 && c.every((i) => !isLink(this.shapes[i].k)) ? [c[0], c[1]] : null;
   }
-  /** The chosen shapes moved by the keys (by dx, dy) or resized (by dw, dh), never off the canvas; of a join, its free end. A run of presses is one undo step. */
+  /**
+   * Moves or resizes the chosen shapes from the keyboard, inside the canvas. Of a join, only the free end moves. A
+   * run of presses is one undo step.
+   */
   private nudge(dx: number, dy: number, resize: boolean): boolean {
     const c = this.chosen.filter((i) => !isLink(this.shapes[i].k) || endsOf(this.shapes[i]).some(Array.isArray));
     if (!c.length) return false;
@@ -409,7 +411,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     this.change(patchShapes(this.doc, patches), this.chosen, `${resize ? 'size' : 'nudge'}:${this.chosen.join(',')}`);
     return true;
   }
-  /** The chosen shapes turned by `deg` about their own centres (lines and joins stay as they are); a run of presses is one undo step. */
+  /** Turns the chosen shapes by `deg` about their own centers. A run of presses is one undo step. */
   turnBy(deg: number) {
     const c = this.chosen.filter((i) => canTurn(this.shapes[i].k));
     if (!c.length) return false;
@@ -423,11 +425,10 @@ export class ToDrawEditor extends DocElement<DrawView> {
     );
     return true;
   }
-  /** Whether any chosen shape can be turned. */
   get turnable(): boolean {
     return this.chosen.some((i) => canTurn(this.shapes[i].k));
   }
-  /** The pen's corners become a shape: its box is theirs, its points hundredths of it. */
+  /** Makes a shape from the pen's corners. */
   closePen() {
     const pts = this.pen;
     this.pen = [];
@@ -437,14 +438,14 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const s = strokeShape(pts, closed);
     if (s) this.add(s);
   }
-  /** Zoom in steps of a quarter, between half size and four times. */
+  /** Zooms by `d`, between half size and four times. */
   zoomBy(d: number) {
     this.zoomTo(this.zoom + d);
   }
   private zoomTo(z: number) {
     this.zoom = clamp(Math.round(z * 4) / 4, 0.5, 4);
   }
-  /** The Icon button: on a selected shape the icon goes before its label (or is the icon, for an icon shape); with none selected, the next tap places it on its own. */
+  /** The Icon button. A chosen shape gets the icon before its label; otherwise the next tap places the icon. */
   async pickIcon() {
     const { chooseIcon } = await import('../../kit/ui/icons-picker.ts');
     const s = this.selected;
@@ -462,27 +463,26 @@ export class ToDrawEditor extends DocElement<DrawView> {
 
   /* ---------- the pointer on the canvas ---------- */
 
-  /** The pointer on the canvas, held to its edges: nothing is drawn or dragged out of reach. */
+  /** The pointer's place on the canvas, kept inside its edges. */
   private point(e: PointerEvent): Place {
     const b = this.svgEl!.getBoundingClientRect();
     return [clamp(((e.clientX - b.left) * W) / b.width, 0, W), clamp(((e.clientY - b.top) * H) / b.height, 0, H)];
   }
-  /** Where a person starts: the canvas, with the select tool and nothing chosen. */
   async focusFirst() {
     await this.updateComplete;
     this.focusCanvas();
   }
   private focusCanvas() {
-    // (Without scrolling: the page must not jump under a drag that has just begun.)
+    // Do not scroll, because a drag may have just begun.
     this.querySelector<HTMLElement>('.draw-wrap')?.focus({ preventScroll: true });
   }
 
   private onDown(e: PointerEvent) {
     if (e.button !== 0 || this.readOnly) return;
-    // No mouse events after a touch: their mousedown would take the focus from words just opened by this tap.
+    // Stops the mouse events that follow a touch. Their mousedown would take the focus from words this tap opened.
     e.preventDefault();
     if (this.pinching) return;
-    // A tap away from words being typed is the end of them; if that took out an empty text, it is all the tap does.
+    // A tap elsewhere ends typing. If that removed an empty text, the tap does nothing more.
     if (this.editing >= 0 && this.closeWords(false)) return;
     this.svgEl = e.currentTarget as SVGSVGElement;
     const [x, y] = this.point(e);
@@ -491,7 +491,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     try {
       this.svgEl.setPointerCapture(e.pointerId);
     } catch {
-      // A pointer the browser no longer counts as down (a synthetic one, a finger already lifted): the drag goes on without the capture.
+      // The browser may no longer count this pointer as down. The drag works without the capture.
     }
     this.focusCanvas();
     if (this.tool === 'f') {
@@ -499,14 +499,14 @@ export class ToDrawEditor extends DocElement<DrawView> {
       return;
     }
     if (this.tool === 'v') {
-      // The pen: a corner a tap; tapping the first corner again closes it.
+      // The pen adds a corner per tap. Tapping the first corner closes the shape.
       const first = this.pen[0];
       if (first && this.pen.length > 2 && Math.hypot(first[0] - x, first[1] - y) < 10) return this.closePen();
       this.pen = [...this.pen, [snap(x), snap(y)]];
       return;
     }
     if (this.tool === 'k') {
-      // Joining: press on one shape, let go on another.
+      // Joining: press on one shape, release on another.
       const from = idxAttr ? parseInt(idxAttr, 10) : -1;
       if (from >= 0 && !isLink(this.shapes[from].k)) this.drag = { mode: 'draw', from: [x, y], shape: { k: 'k', x: from, y: -1, w: x, h: y, f: 0, text: '' } };
       return;
@@ -520,18 +520,18 @@ export class ToDrawEditor extends DocElement<DrawView> {
         const [idx, orig] = [this.sel, this.shapes[this.sel]];
         this.drag = end ? { mode: 'end', idx, end: end === '0' ? 0 : 1, orig } : { mode: 'resize', idx, orig };
       } else if (idx >= 0 && e.shiftKey) {
-        // Shift+tap: the shape added to the chosen ones, or taken away from them.
+        // Shift+tap adds the shape to the chosen ones, or removes it.
         this.picked = this.chosen.includes(idx) ? this.chosen.filter((i) => i !== idx) : [...this.chosen, idx];
       } else if (idx >= 0) {
-        // A second tap by a finger on the shape in hand edits its words (a touch screen may send no dblclick).
+        // A finger's second tap edits the words. A touch screen may not send dblclick.
         const twice = (e.pointerType === 'touch' || e.pointerType === 'pen') && this.lastTap.idx === idx && e.timeStamp - this.lastTap.at < 400 && this.sel === idx;
         this.lastTap = { idx, at: e.timeStamp };
-        // A shape among the chosen keeps them all in hand, so a drag moves them together.
+        // Keep the others chosen, so that a drag moves them together.
         if (!this.chosen.includes(idx)) this.sel = idx;
         const s = this.shapes[idx];
         this.drag = { mode: 'move', idx, from: [x, y], orig: s, twice };
       } else {
-        // On nothing: a tap lets the shapes go; a drag draws a box, and the shapes inside it are chosen (Shift adds them).
+        // On empty canvas a tap clears the choice and a drag draws a box that chooses the shapes inside it.
         const base = e.shiftKey ? this.chosen : [];
         if (!e.shiftKey) this.sel = -1;
         this.drag = { mode: 'marquee', from: [x, y], to: [x, y], base };
@@ -555,11 +555,11 @@ export class ToDrawEditor extends DocElement<DrawView> {
       let w = snap(x) - sx;
       let h = snap(y) - sy;
       if (isLine(s.k)) {
-        // Shift holds a line to an axis. An end on a shape attaches to it, unless Ctrl or ⌘ is down.
+        // Shift keeps a line horizontal or vertical. An end attaches to the shape under it, unless Ctrl or ⌘ is down.
         const to: Place = !e.shiftKey ? [x, y] : Math.abs(w) > Math.abs(h) ? [x, d.from[1]] : [d.from[0], y];
         this.drag = { ...d, shape: withEnds(s, attach(e.ctrlKey || e.metaKey ? [] : this.view.shapes, d.from, to)) };
       } else {
-        // Shift makes a box a square, an ellipse a circle.
+        // Shift makes a square or a circle.
         if (e.shiftKey) {
           const m = Math.max(Math.abs(w), Math.abs(h));
           [w, h] = [(w < 0 ? -1 : 1) * m, (h < 0 ? -1 : 1) * m];
@@ -567,7 +567,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
         this.drag = { ...d, shape: { ...s, x: Math.min(sx, sx + w), y: Math.min(sy, sy + h), w: Math.abs(w), h: Math.abs(h) } };
       }
     } else if (d.mode === 'move') {
-      // The shapes in hand go together, by whole grid steps. (A join goes where its shapes go; its free end is moved.)
+      // Move by whole grid steps. A join follows its shapes; only its free end moves.
       const [dx, dy] = [snap(x - d.from[0]), snap(y - d.from[1])];
       const moving = new Set(this.chosen.includes(d.idx) ? this.chosen : [d.idx]);
       this.live = dx || dy ? this.view.shapes.map((s, i) => (moving.has(i) ? shifted(s, dx, dy) : s)) : null;
@@ -575,7 +575,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
       this.drag = { ...d, to: [x, y] };
       if (Math.hypot(x - d.from[0], y - d.from[1]) >= 4) this.picked = [...new Set([...d.base, ...shapesWithin(this.view.shapes, d.from[0], d.from[1], x, y)])];
     } else if (d.mode === 'turn') {
-      // The angle from the shape's centre to the pointer, 0 straight up; Shift holds it to 15° steps.
+      // The angle from the shape's center to the pointer, 0 pointing up. Shift rounds it to 15°.
       const s = d.orig;
       const [cx, cy] = [s.x + s.w / 2, s.y + s.h / 2];
       let deg = (Math.atan2(x - cx, cy - y) * 180) / Math.PI;
@@ -584,12 +584,12 @@ export class ToDrawEditor extends DocElement<DrawView> {
       this.live = this.view.shapes.map((sh, i) => (i === d.idx ? { ...sh, rot } : sh));
     } else if (d.mode === 'resize') {
       const s = d.orig;
-      // A turned shape is resized in its own frame: the pointer turned back about its centre first.
+      // Turn the pointer back about the shape's center, to resize in the shape's own frame.
       const [px, py] = s.rot ? turnPoint(x, y, s.x + s.w / 2, s.y + s.h / 2, -s.rot) : [x, y];
       const [w, h] = [Math.max(GRID, snap(px) - s.x), Math.max(GRID, snap(py) - s.y)];
       this.live = this.view.shapes.map((sh, i) => (i === d.idx ? { ...sh, w, h } : sh));
     } else if (d.mode === 'end') {
-      // One end of a line: onto a shape it attaches, elsewhere it is let go there.
+      // An end of a line attaches to a shape, or stays where it is released.
       const all = this.view.shapes;
       const ends = endsOf(d.orig);
       const other = ends[1 - d.end];
@@ -609,17 +609,17 @@ export class ToDrawEditor extends DocElement<DrawView> {
     if (d.mode === 'marquee') return;
     if (d.mode === 'draw') {
       let s = d.shape;
-      // Join wants a shape at either end; let go elsewhere, it makes nothing.
+      // A join needs a shape at both ends.
       if (this.tool === 'k' && endsOf(s).some(Array.isArray)) return;
-      // A tap without a drag drops a default-sized shape.
+      // A tap without a drag makes a shape of the default size.
       if (!isLink(s.k) && Math.abs(s.w) < GRID && Math.abs(s.h) < GRID) s = sized(s);
       if (!isLine(s.k)) s = { ...s, x: Math.min(s.x, W - s.w), y: Math.min(s.y, H - s.h) };
       this.add(s);
-      // (Here, in the pointer's own handler, so a phone lets the focus go to the words and brings up its keyboard.)
+      // Here, because a phone shows its keyboard only when the focus moves in the pointer's own handler.
       if (s.k === 't') this.openWords();
       return;
     }
-    // A move or a resize: what was shown is written, as one step.
+    // Write the move or resize as one step.
     const live = this.live;
     this.live = null;
     if (d.mode === 'resize') {
@@ -638,24 +638,26 @@ export class ToDrawEditor extends DocElement<DrawView> {
       return was && s !== was ? [[i, s]] : [];
     });
     if (patches.length) this.change(patchShapes(this.doc, patches));
-    // (Here, in the pointer's own handler, so a phone lets the focus go to the words and brings up its keyboard.)
+    // Here, for the phone's keyboard, as above.
     else if (d.twice) this.openWords(d.idx);
   }
 
   /* ---------- keys ---------- */
 
-  /** The canvas's keys (commands.ts), for the canvas alone: never from a bar button, a field, a popover, a dialog or the words. */
+  /** The canvas's keys (commands.ts). Keys in a button, a field, a dialog or the words are not the canvas's. */
   private onKey = (e: KeyboardEvent) => {
     const at = e.composedPath()[0] as HTMLElement;
     if (e.defaultPrevented || !at.classList?.contains('draw-wrap')) return;
     if (this.view.grid) return void runKey(e, PIXEL_KEYS, this);
     const mod = e.metaKey || e.ctrlKey;
-    // A character typed with one shape in hand is its words'. They take the key itself, as the focus is in them before it types.
+    // Typing with one shape chosen edits its words. The first key goes into them because the focus moves before the
+    // browser inserts it.
     if (typesOn(e) && this.tool === 'select' && this.chosen.length === 1 && this.selected?.k !== 'i' && !this.readOnly) return this.openWords(this.sel, true);
     const lower = e.key.toLowerCase();
     const clip = mod && !e.altKey && !e.shiftKey ? ({ c: 'copy', x: 'cut', v: 'paste' } as const)[lower as 'c' | 'x' | 'v'] : undefined;
     if (clip && !this.pen.length && (this.chosen.length || clip === 'paste')) {
-      // Not prevented: the browser's own copy, cut or paste event follows and does it. If none comes, by hand; never both.
+      // The default is not prevented, so the browser's clipboard event normally follows. The timer does the work if
+      // it does not.
       const press = { clip, done: false, at: performance.now() };
       this.press = press;
       setTimeout(() => {
@@ -668,7 +670,10 @@ export class ToDrawEditor extends DocElement<DrawView> {
     }
     runKey(e, CANVAS_KEYS, this);
   };
-  /** Escape, one step out per press: a join begun, then the chosen shapes, then the tool back to Select; false with nothing to step out of. */
+  /**
+   * Escape undoes one thing per press: a join begun, then the choice, then the tool. False when there is nothing
+   * left.
+   */
   stepOut(): boolean {
     if (this.drag?.mode === 'draw') this.drag = null;
     else if (this.joinFrom >= 0) this.joinFrom = -1;
@@ -679,19 +684,20 @@ export class ToDrawEditor extends DocElement<DrawView> {
     } else return false;
     return true;
   }
-  /** A tool's letter (or its button): K with two shapes chosen joins them; otherwise the tool is in hand. */
+  /** Chooses a tool. K with two shapes chosen joins them instead. */
   pickTool(id: Tool, e?: Event) {
     const pair = this.pair;
     if (id === 'k' && pair && e instanceof KeyboardEvent) return this.join(pair[0], pair[1]);
     this.tool = id;
     if (e instanceof KeyboardEvent) this.joinFrom = -1;
   }
-  /** Mod+A: every shape chosen, the tool back to Select. */
   chooseAll() {
     this.tool = 'select';
     this.picked = this.shapes.map((_, i) => i);
   }
-  /** The arrows nudge the shapes in hand by a grid step, Shift+Arrows by five; Mod+Arrows resize by one. False where they cannot move. */
+  /**
+   * Arrows move by one grid step, Shift+arrows by five, and Mod+arrows resize by one. False when nothing could move.
+   */
   nudgeKey(e: KeyboardEvent): boolean {
     const arrow: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const step = arrow[e.key];
@@ -699,19 +705,19 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const by = GRID * (e.shiftKey && !mod ? 5 : 1);
     return !!step && this.nudge(step[0] * by, step[1] * by, mod);
   }
-  /** Shapes or a pixel grid of n squares. */
+  /** Pixel mode with n squares a side, or 0 for shapes. */
   setMode(n: number) {
     this.edit(setGrid(this.doc, n));
   }
   removeTile() {
     this.edit(setTile(this.doc, ''));
   }
-  /** The pencil or the fill, an ink in hand (the eraser gives way to black). */
+  /** Chooses the pencil or the fill. The eraser changes to black. */
   paintWith(mode: 'pen' | 'fill') {
     this.pmode = mode;
     if (this.ink === '.') this.ink = 'a';
   }
-  /** The Join tool from the keys: the arrows go from shape to shape, Enter takes the first end and then the other, which makes the join. */
+  /** The Join tool from the keyboard: arrows go from shape to shape, and Enter picks each end. */
   joinKey(e: KeyboardEvent): boolean {
     const ends = this.shapes.flatMap((s, i) => (isLink(s.k) ? [] : [i]));
     if (!ends.length) return false;
@@ -736,12 +742,12 @@ export class ToDrawEditor extends DocElement<DrawView> {
   private get wordsEl(): ToText | null {
     return this.querySelector<ToText>('to-text.draw-words');
   }
-  /** The canvas's scale: CSS pixels to a canvas unit. */
+  /** CSS px per canvas unit. */
   private scale(): number {
     const svg = this.querySelector<SVGSVGElement>('svg.draw-canvas');
     return svg ? svg.getBoundingClientRect().width / W : 1;
   }
-  /** The chosen shapes' box on the screen (as they show, turned), the handle with it: where the contextual bar goes under. */
+  /** The chosen shapes' box on the screen, turned, with the rotate handle. The context bar goes under it. */
   private shapeRect(): DOMRect | null {
     const c = this.chosen;
     const svg = this.querySelector<SVGSVGElement>('svg.draw-canvas');
@@ -754,9 +760,8 @@ export class ToDrawEditor extends DocElement<DrawView> {
     return new DOMRect(r.left + (x - 4) * k, r.top + (y - 4) * k, (x1 - x + 10) * k, (y1 - y + 10) * k);
   }
   /**
-   * The shape's words in the editor over it, focused and all selected (or, `add`, the caret after them), synchronously: called from the tap's,
-   * the key's or the button's own handler, so iOS lets the focus in and raises the keyboard. An icon shape
-   * opens the icon picker instead.
+   * Opens the editor over a shape's words, with all of them selected, or with the caret at the end for `add`. An icon
+   * shape opens the icon picker. Runs synchronously from the event's own handler, or iOS does not show the keyboard.
    */
   openWords(i = this.sel, add = false) {
     const s = this.view.shapes[i];
@@ -773,15 +778,12 @@ export class ToDrawEditor extends DocElement<DrawView> {
     el.blocks = this.wordsBlocks;
     el.hidden = false;
     this.placeWords();
-    // The focus now, in this handler (a phone's keyboard comes up only so); the selection once the words are drawn.
+    // The focus has to move now, for iOS. The selection waits until the words are drawn.
     el.tx?.focus({ preventScroll: true });
     const end = runLength(this.wordsBlocks[0].k === 'p' ? this.wordsBlocks[0].runs : []);
     el.sel = { anchor: { block: 0, offset: add ? end : 0 }, focus: { block: 0, offset: end } };
   }
-  /**
-   * The editor put exactly over the shape's words: the same font at the size the canvas shows it, centred in
-   * the shape (from the left, for a text), turned with it. Below 16px it is set at 16 and scaled down, so iOS does not zoom.
-   */
+  /** Lays the editor exactly over the shape's words (model.ts `wordsOver`). */
   private placeWords() {
     const el = this.wordsEl;
     const s = this.shapes[this.editing];
@@ -790,19 +792,19 @@ export class ToDrawEditor extends DocElement<DrawView> {
     if (!el || !s || !svg || !stage) return;
     const r = svg.getBoundingClientRect();
     const sr = stage.getBoundingClientRect();
-    // Measured on the screen, set in the stage's own lengths, which are the screen's.
+    // Measured on the screen. The stage's lengths are the same as the screen's.
     const w = wordsOver(s, this.shapes, r.width / W, r.left - sr.left, r.top - sr.top, THEME);
     Object.assign(el.style, w.style);
     el.classList.toggle('left', w.left);
     el.classList.toggle('wrap', w.wrap);
   }
-  /** The editor's words as the label writes them: lines joined by " | ", the marks as inline Markdown, the icon put back in front. */
+  /** The editor's words as a label, with the icon back in front. */
   private wordsText(): string {
     const words = blockWords(this.wordsBlocks[0]);
     const ic = this.wordsIcon;
     return ic ? (words ? `:${ic} ${words}` : `:${ic}`) : words;
   }
-  /** The words editor's ops: applied to its block, handed back, and the shape's label (and a text's box, grown to hold its words) written, so the picture follows. */
+  /** Applies the words editor's operations and writes the label. A text's box grows to hold its words. */
   private onWordsOps = (e: CustomEvent<TextOps>) => {
     e.stopPropagation();
     this.applyWords(e.detail.ops);
@@ -813,7 +815,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const s = this.view.shapes[i];
     if (!s || !el) return;
     const blocks = applyAll({ head: {}, blocks: this.wordsBlocks }, ops).blocks;
-    // One line of words: anything that came as more blocks is folded into the first, a line break between.
+    // A label is one block, so other blocks are joined to the first with line breaks.
     const runs = blocks.flatMap((b, n) => [...(n ? [{ t: '\n' }] : []), ...('runs' in b ? b.runs : [])]);
     this.wordsBlocks = [{ k: 'p', runs }];
     el.blocks = this.wordsBlocks;
@@ -833,7 +835,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     }
     this.change(patchShape(this.doc, i, patch), [i], `label:${i}:${this.wordsTimes}`);
   }
-  /** Enter is done; Shift+Enter a line break, which the label keeps as " | ". */
+  /** Enter ends typing. Shift+Enter breaks the line, which the label keeps as " | ". */
   private onWordsEnter = (e: CustomEvent<{ shift: boolean }>) => {
     e.stopPropagation();
     const el = this.wordsEl;
@@ -843,7 +845,10 @@ export class ToDrawEditor extends DocElement<DrawView> {
     this.applyWords(r.ops);
     el.sel = r.sel;
   };
-  /** Escape, once <to-text> has closed its boxes and let a range go: the words as they were when editing began, in the same undo step as the typing. */
+  /**
+   * Escape puts the old words back, in the same undo step as the typing. <to-text> uses Escape first, for its own
+   * boxes and selection.
+   */
   private onWordsKey = (e: KeyboardEvent) => {
     if (!e.isComposing && runKey(e, ALIGN_KEYS, this)) return void e.stopPropagation();
     if (e.isComposing || e.key !== 'Escape' || e.defaultPrevented) return;
@@ -854,13 +859,13 @@ export class ToDrawEditor extends DocElement<DrawView> {
     if (was && this.view.shapes[i]) this.change(patchShape(this.doc, i, { text: was.text, w: was.w, h: was.h }), [i], `label:${i}:${this.wordsTimes}`);
     this.closeWords(true, false);
   };
-  /** The focus gone from the words (not into their own bubble or link box): done with them. */
+  /** Ends typing when the focus leaves, except for the words' own bubble or link box. */
   private onWordsBlur = (e: FocusEvent) => {
     const to = e.relatedTarget as Node | null;
     if (this.editing < 0 || (to && this.wordsEl?.contains(to))) return;
     this.closeWords(false);
   };
-  /** Done with the words: the editor hidden, a text left with no words taken out (true then), the focus back on the canvas. */
+  /** Ends typing. Removes a text left empty, and then returns true. */
   private closeWords(back = true, tidy = true): boolean {
     const i = this.editing;
     if (i < 0) return false;
@@ -871,8 +876,8 @@ export class ToDrawEditor extends DocElement<DrawView> {
     if (el) {
       el.querySelector<ToContext>('to-context')?.hide();
       el.hidden = true;
-      // The caret goes with them: Safari keeps it in the hidden words, where the picture's next Backspace would delete
-      // what draws them, and nothing typed after shows (Paul, 2026-10-18).
+      // Safari leaves the caret in the hidden words, where the next Backspace would delete the elements that draw
+      // them. Remove it.
       if (el.contains(getSelection()?.anchorNode ?? null)) getSelection()?.removeAllRanges();
       el.blocks = this.wordsBlocks;
     }
@@ -885,14 +890,14 @@ export class ToDrawEditor extends DocElement<DrawView> {
 
   /* ---------- the clipboard ---------- */
 
-  /** What copy puts on the clipboard for the shape in hand: the drawing of it in TLO, and our HTML of that table. Null when nothing can be copied. */
+  /** The chosen shapes as a drawing in TLO and as the suite's HTML, or null. */
   private clip(): { text: string; html: string } | null {
     if (!this.chosen.length) return null;
     const shapes = pickShapes(this.view.shapes, this.chosen);
     if (!shapes.length) return null;
     return (copied = { text: shapesToTlo(shapes), html: docToHtml([shapesTable(shapes)]) });
   }
-  /** Pasted text into the drawing: shapes (a drawing's table) beside where they were, or a line of words as a text in the middle. */
+  /** Pastes shapes beside where they were, or other text as a text in the middle. */
   private pasteText(text: string) {
     const shapes = shapesFromText(text);
     if (shapes.length) {
@@ -908,11 +913,11 @@ export class ToDrawEditor extends DocElement<DrawView> {
       .join(' | ');
     if (words) this.insert('t', words);
   }
-  /** Copy, cut and paste from the keys, while the canvas has the focus (the overlay's words are the browser's own). */
+  /** The browser's clipboard events, while the canvas has the focus. */
   private onClipboard = (e: ClipboardEvent) => {
     const wrap = this.querySelector<HTMLElement>('.draw-wrap');
     if (!wrap || this.view.grid || this.editing >= 0 || document.activeElement !== wrap) return;
-    // The key's paste already done by hand (the browser's event came late): not again.
+    // The timer already pasted, because the event came late.
     const press = this.press;
     if (press && press.clip === e.type && performance.now() - press.at < 2000) {
       if (press.done && e.type === 'paste') return void e.preventDefault();
@@ -920,7 +925,8 @@ export class ToDrawEditor extends DocElement<DrawView> {
     }
     const dt = e.clipboardData;
     if (e.type === 'paste') {
-      // The text first (ours is the drawing in TLO); HTML alone is read as blocks, so a table pasted from elsewhere comes in too.
+      // Use the text first, because a copied drawing is TLO there. HTML alone is read as blocks, so a table from
+      // another program works.
       const got = pasted(dt);
       const html = got.html;
       let text = got.text;
@@ -936,7 +942,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     dt.setData('text/html', c.html);
     if (e.type === 'cut') this.removeSel();
   };
-  /** The bar's Copy and Cut: the system clipboard as the page may write it, and this page's own memory of it. */
+  /** The bar's Copy and Cut. Also keeps the shapes in `copied`. */
   copyOut(cut: boolean) {
     const c = this.clip();
     if (!c) return;
@@ -948,13 +954,13 @@ export class ToDrawEditor extends DocElement<DrawView> {
     }
     if (cut) this.removeSel();
   }
-  /** The bar's Paste: the system clipboard's words if the page may read them, else what was last copied here. */
+  /** The bar's Paste: the system clipboard if the page may read it, else `copied`. */
   async pasteIn() {
     let text = '';
     try {
       text = await navigator.clipboard.readText();
     } catch {
-      // Refused: this page's own copy.
+      // Refused, so use `copied`.
     }
     text ||= copied?.text ?? '';
     if (text) this.pasteText(text);
@@ -983,14 +989,14 @@ export class ToDrawEditor extends DocElement<DrawView> {
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
       this.focusCanvas();
       this.cursor = at;
-      // Each stroke is its own undo step, however long it takes and however soon the next one comes.
+      // Each stroke is its own undo step.
       this.strokes++;
       this.painting = true;
       this.paint(at[0], at[1], this.pmode === 'fill');
     } else if (e.type === 'pointermove' && e.buttons && at && this.pmode === 'pen') this.paint(at[0], at[1]);
     else if (e.type === 'pointerup' || e.type === 'pointercancel') this.painting = false;
   }
-  /** The pixel grid's cursor moved by an arrow. */
+  /** Moves the keyboard's square. */
   moveCursor(key: string): boolean {
     const n = this.view.pixels.n;
     const [x, y] = this.cursor;
@@ -999,7 +1005,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     this.cursor = [clamp(x + step[key][0], 0, n - 1), clamp(y + step[key][1], 0, n - 1)];
     return true;
   }
-  /** Enter or Space: the square under the cursor painted (filled, with the fill in hand). */
+  /** Paints or fills the keyboard's square. */
   paintHere() {
     const [x, y] = this.cursor;
     this.paint(x, y, this.pmode === 'fill');
@@ -1007,7 +1013,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
   clearPixels() {
     this.edit(setPixels(this.doc, { n: this.view.pixels.n, rows: this.view.pixels.rows.map((r) => '.'.repeat(r.length)) }));
   }
-  /** The grid becomes the drawing's background: written into the head as a tile, and the shapes are shown over it. */
+  /** Writes the grid into the head as a background tile and returns to shapes. */
   useAsBackground() {
     const p = this.view.pixels;
     if (!tileFilled(p)) return;
@@ -1017,7 +1023,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
 
   /* ---------- menus ---------- */
 
-  /** The bar under the shape in hand (commands.ts), or under its words while they are typed. */
+  /** The items of the context bar: for the chosen shapes, or for words being typed. */
   private contextItems(): ContextEntry[] {
     const s = this.shapes[this.editing >= 0 ? this.editing : this.sel];
     if (!s || this.view.grid) return [];
@@ -1026,7 +1032,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
 
   /* ---------- drawing ---------- */
 
-  /** One line under the bar saying what the hand in play does; always there, so nothing jumps. */
+  /** A line under the bar that says what the tool does. It is always there, so the layout does not move. */
   private hint(): string {
     if (this.view.grid) return t('draw-tap-or-drag-to-paint');
     if (this.tool === 'v' || this.pen.length) return t('draw-tap-each-corner-tap-first');
@@ -1050,7 +1056,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
   }
 
   private renderBar() {
-    // The active tool is always in the bar, even if it belongs under More. On a phone it replaces Freehand.
+    // The current tool stays in the bar even if it belongs under More. On a phone it replaces Freehand.
     const now = this.tool === 'i' ? 'draw.icon' : `draw.tool.${this.tool}`;
     const over: Record<string, () => unknown> = phone() && this.tool !== 'select' && this.tool !== 'f' ? { 'draw.tool.f': () => nothing } : {};
     return html`<to-bar class="draw-bar">${cmdBar([[COMMANDS, this]], over, now)}${this.undoTools()}</to-bar>`;
@@ -1063,13 +1069,13 @@ export class ToDrawEditor extends DocElement<DrawView> {
     return html`<to-bar class="draw-bar">${cmdBar([[COMMANDS, this]], over)}${this.undoTools()}</to-bar>`;
   }
 
-  /** Drawn by the same code that makes the picture everywhere else (view.ts). */
+  /** Draws a shape with the same code as every other output (view.ts). */
   private renderShape(s: Shape, i: number, ghost = false) {
-    // The shape whose words are being typed is drawn without them: the overlay holds them, nothing doubles.
+    // Leave out the words being typed, because the overlay shows them.
     const drawn = i >= 0 && i === this.editing ? { ...s, text: '' } : s;
     return svg`<g data-idx=${i} class=${ghost ? '' : 'shape'} opacity=${ghost ? 0.6 : 1}>${unsafeSVG(shapeSvg(drawn, this.shapes, THEME, true))}</g>`;
   }
-  /** Each chosen shape outlined; one alone has its handle (with a 44px hit area round it under a finger). */
+  /** Outlines the chosen shapes. A single one has handles. */
   private renderSelection() {
     const c = this.chosen;
     const marks = c.map((i) => {
@@ -1081,7 +1087,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
           : nothing;
       }
       const [x, y, w, h] = bounds(s, this.shapes);
-      // A turned shape's outline turns with it.
+      // The outline turns with its shape.
       return svg`<rect x=${x - 3} y=${y - 3} width=${w + 6} height=${h + 6} transform=${turnOf(s) || nothing} fill="none" stroke="var(--to-accent)" stroke-dasharray="4 3" pointer-events="none" />`;
     });
     const s = c.length === 1 ? this.shapes[c[0]] : null;
@@ -1095,19 +1101,19 @@ export class ToDrawEditor extends DocElement<DrawView> {
     ) => svg`${size > 12 ? svg`<rect class="handle handle-hit" data-end=${end ?? nothing} x=${x - size / 2} y=${y - size / 2} width=${size} height=${size} fill="transparent" />` : nothing}
       <rect class="handle" data-end=${end ?? nothing} x=${x - 6} y=${y - 6} width="12" height="12" fill="var(--to-surface)" stroke="var(--to-accent)" stroke-width="2" />`;
     if (isLine(s.k)) {
-      // A line has a handle at each end, their reach no more than half of it, so its middle still moves it.
+      // A line's handles reach at most half of its length, so its middle can still be dragged.
       const e = linkEnds(s, this.shapes);
       const reach = e ? Math.min(hit, Math.hypot(e[2] - e[0], e[3] - e[1]) / 2) : 0;
       return e ? svg`${marks}${handle(e[0], e[1], reach, 0)}${handle(e[2], e[3], reach, 1)}` : marks;
     }
-    // The handle is at the shape's far corner; the round one above its top's middle turns it.
+    // One handle resizes, at the far corner. The round one above the top rotates.
     const [rx, ry] = [s.x + s.w / 2, s.y - 22];
     return svg`${marks}<g transform=${turnOf(s) || nothing}>${handle(s.x + s.w, s.y + s.h)}
       <g class="rotor" role="presentation"><line x1=${rx} y1=${s.y - 3} x2=${rx} y2=${ry + 6} stroke="var(--to-accent)" stroke-width="1.5" pointer-events="none" />
           ${hit > 12 ? svg`<circle class="rotor-hit" cx=${rx} cy=${ry} r=${hit / 2} fill="transparent" />` : nothing}
           <circle cx=${rx} cy=${ry} r="6" fill="var(--to-surface)" stroke="var(--to-accent)" stroke-width="2" /></g></g>`;
   }
-  /** The shapes the line being drawn (or the end being dragged) is attached to, ringed while the pointer is down. */
+  /** Rings around the shapes a line being drawn or dragged will attach to. */
   private renderTargets() {
     const d = this.drag;
     const s = d?.mode === 'draw' ? d.shape : d?.mode === 'end' ? this.shapes[d.idx] : null;
@@ -1123,7 +1129,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     const d = this.drag;
     const tile = v.tile;
     return html`<div class="draw-wrap" data-spatial tabindex="0" role="application" aria-label=${t('draw-drawing-canvas-v-selects-r')} @wheel=${(e: WheelEvent) => {
-      // Ctrl (or a pinch on a trackpad) and the wheel zoom; the wheel alone scrolls as usual.
+      // Ctrl and the wheel zoom. A trackpad's pinch arrives as the same event.
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       this.zoomBy(-Math.sign(e.deltaY) * 0.25);
@@ -1194,7 +1200,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
     this.edit(setAlt(this.doc, this.altDraft));
     this.querySelector<ToDialog>('.draw-alt-dialog')?.close();
   }
-  /** The alt text dialog: what the drawing shows, written once, read wherever the drawing goes. */
+  /** The alt text dialog. */
   private renderAlt() {
     const draft = this.altDraft ?? '';
     const suggestion = describeDrawing(this.view.shapes);
@@ -1203,7 +1209,7 @@ export class ToDrawEditor extends DocElement<DrawView> {
         <textarea rows="3" .value=${draft} placeholder=${suggestion || t('draw-diagram-of')} @input=${(e: Event) => (this.altDraft = (e.target as HTMLTextAreaElement).value)} @keydown=${(
           e: KeyboardEvent,
         ) => {
-          // Enter is Done (the alt text is one paragraph); Shift+Enter is left to the field.
+          // Enter is Done. Shift+Enter is left to the field.
           if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
           e.preventDefault();
           this.saveAlt();

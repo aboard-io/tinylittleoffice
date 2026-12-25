@@ -1,9 +1,6 @@
-/* Trip: the map above the stops on a phone, beside them when there is room. A stop is a row a finger tall: its
-   number (the handle: a tap chooses the stop, a drag carries it), its name and note; the leg from the stop before
-   above it. A pin is a finger wide to hit, its dot drawn smaller inside. */
+/* The Trip Planner: the map above the stops on a phone, and beside them when there is room. */
 @layer apps {
-  /* Its words are typed in the stops' rows, beside or under the map, not at the column's end: no room below it for a
-     caret at the middle (page.css .to-main.to-wide). */
+  /* Removes the space page.css leaves below the column for the caret. */
   .to-main:has(> to-trip-editor) {
     padding-bottom: var(--to-gutter);
   }
@@ -65,7 +62,7 @@
     margin: 0;
     padding: 0;
     background: var(--to-surface);
-    /* A double tap selects a word; it never zooms the page. */
+    /* Stops a double tap from zooming the page. */
     touch-action: manipulation;
   }
   .trip-stops:focus {
@@ -204,7 +201,7 @@
     font-size: 0.8125rem;
     color: var(--to-ink-3);
   }
-  /* One column: the map and the stops run to the screen's edges on a phone (no frame round either, at any width). */
+  /* One column: the map and the stops reach the screen's edges on a phone. */
   @media (max-width: 899px) {
     .trip .trip-map,
     .trip-stops {
@@ -226,7 +223,7 @@
     }
   }
 
-  /* Presenting: the map the whole screen, the stop named in a band along its foot. */
+  /* Presenting: the map fills the screen, with the stop's name in a band at the foot. */
   .trip.presenting .trip-side {
     position: fixed;
     inset: 0;
@@ -261,7 +258,7 @@
   .trip-present:focus-visible {
     outline: 0.125rem solid var(--to-accent);
   }
-  /* The words wrap before they break: when they and the controls do not fit on one line, the controls go under them. */
+  /* When the words and the controls do not fit on one line, the controls go under the words. */
   .trip-present-words {
     flex: 1 1 8em;
     min-width: 0;
@@ -276,7 +273,7 @@
     color: var(--to-ink-2);
     font-size: 0.875rem;
   }
-  /* Nav (kit.css's list): a finger's size up to 120% and no further. The buttons are clear on the panel. */
+  /* These buttons grow with the text size up to 120%, like the navigation in kit.css. */
   .trip-present-ctl {
     display: flex;
     gap: 0.25em;

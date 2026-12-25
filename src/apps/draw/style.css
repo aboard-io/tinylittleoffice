@@ -1,6 +1,5 @@
-/* Draw: the canvas in a frame that scrolls when zoomed, the hint line under the bar, the words over their shape, the pixel grid. */
 @layer apps {
-  /* The canvas fills the column: no room below it for a caret at the middle (page.css .to-main.to-wide). */
+  /* Removes the space page.css leaves below the column for the caret, because the canvas fills it. */
   .to-main:has(> to-draw-editor) {
     padding-bottom: var(--to-gutter);
   }
@@ -8,15 +7,14 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    /* The frame is the column's height below the bar and the hint (and above a host's foot); the whole paper shows in it at zoom 1. */
+    /* The height a host needs below the editor. */
     --draw-foot: 0rem;
     --draw-over: calc(5.875rem + var(--draw-foot));
     --draw-h: max(12.5rem, calc(var(--to-col-h) - var(--draw-over)));
     --draw-room: var(--draw-h);
   }
-  /* The canvas is the page: no frame round it, to the screen's edges on a phone (the pixel grid keeps its frame). It
-     takes the column's height below the bar and the hint, whatever the zoom, so a zoomed drawing scrolls inside it and
-     two fingers keep their point of it under them (kit/ui/pinch.ts); the pixel grid is as tall as it is. */
+  /* The frame has a fixed height at any zoom, so that a zoomed drawing scrolls inside it and a pinch keeps its
+     point under the fingers (kit/ui/pinch.ts). The pixel grid is as tall as it is wide. */
   .draw-wrap {
     margin-left: var(--to-bleed-l);
     margin-right: var(--to-bleed-r);
@@ -27,8 +25,8 @@
   .draw-wrap[data-spatial] {
     height: var(--draw-h);
   }
-  /* The ring is on the paper: round the frame it would be under the paper, and would take in the room below it on a
-     screen taller than the paper. Zoomed, the paper's edges are out of sight, and the ring is the frame's. */
+  /* The focus ring is around the paper. Around the frame it would be hidden behind the paper. When zoomed, the
+     paper's edges may be out of sight, so then it is around the frame. */
   .draw-wrap:focus-visible {
     outline: 0.125rem solid var(--to-accent);
     outline-offset: -0.125rem;
@@ -40,7 +38,7 @@
       outline-offset: -0.125rem;
     }
   }
-  /* The canvas and the words over it share one box: at zoom 1 the paper is as large as the room lets it, in the middle. */
+  /* The canvas and the words over it share this box. */
   .draw-stage {
     --paper-w: calc(var(--zoom) * min(100%, var(--draw-room) * 1.6));
     position: relative;
@@ -53,14 +51,13 @@
     height: auto;
     margin: 0 auto;
     background: var(--to-surface);
-    /* A finger on empty canvas pans a zoomed drawing (or the page); a pinch is the canvas's zoom (kit/ui/pinch.ts), and a
-       double tap the editor's. */
+    /* One finger pans; the editor handles pinch and double tap. */
     touch-action: pan-x pan-y;
     user-select: none;
     -webkit-user-select: none;
   }
-  /* With a tool in hand, a drag on, or a finger on a shape or a handle, the canvas keeps the finger; and so it does
-     while the drawing fits the frame, where a finger's drag on nothing draws the box that chooses shapes (zoomed in, it pans). */
+  /* The canvas keeps the finger while a tool or a drag is active, or a shape is under it. It also does so while
+     the drawing fits the frame, where a drag chooses shapes. */
   svg.draw-canvas.tool,
   svg.draw-canvas.held,
   svg.draw-canvas.fit,
@@ -84,7 +81,7 @@
   svg.draw-canvas .handle[data-end] {
     cursor: crosshair;
   }
-  /* The shape a line's end will attach to when it is let go. */
+  /* The shape a line's end will attach to. */
   .draw-target {
     fill: var(--to-accent);
     fill-opacity: 0.12;
@@ -113,8 +110,8 @@
   .draw-alt-dialog .to-row {
     justify-content: flex-end;
   }
-  /* The words, typed on the shape itself: an overlay over the canvas, the shape's own font at the size it is shown
-     (set at 16px or more and scaled, so iOS does not zoom); the editor places it (placeWords). */
+  /* The editor over a shape's words, placed by `placeWords`. It is at least 16px and scaled down, because iOS
+     zooms into smaller fields. */
   .draw-words {
     position: absolute;
     display: block;
@@ -135,11 +132,11 @@
     user-select: text;
     -webkit-user-select: text;
   }
-  /* <to-text>'s boxes for a note and a link are popovers: they take no room over the shape. */
+  /* <to-text>'s boxes for notes and links are popovers and take no space. */
   .draw-words > :not(.tx) {
     position: absolute;
   }
-  /* <to-text>'s box inside: no room of its own, the shape's line height, one line unless the shape wraps. */
+  /* Matches the drawn label: no padding, the shape's line height, and one line unless the shape wraps. */
   .draw-words .tx {
     min-height: 0;
     font-size: inherit;
@@ -158,12 +155,12 @@
   .draw-words[hidden] {
     display: none;
   }
-  /* A colour in hand, in the pixel bar. */
+  /* The current ink in the pixel bar. */
   .draw-swatch .to-swatch {
     width: 1.375em;
     height: 1.375em;
   }
-  /* The pixel grid: one picture, square, as wide as the frame allows; its squares are hit by where the pointer is. */
+  /* The pixel grid is one picture. The square is found from the pointer's position. */
   .draw-pixel-wrap {
     margin: 0;
     padding: 0.75rem;
@@ -199,7 +196,8 @@
     background-size: 4rem 4rem;
     image-rendering: pixelated;
   }
-  /* On a phone the bars come and go with what is in hand. The paper keeps to the room between them, so it does not move. */
+  /* On a phone the bars open and close with the choice. The paper keeps to the space between them, so that it does
+     not move. */
   @media (pointer: coarse) {
     to-draw-editor {
       --draw-room: max(12.5rem, calc(100svh - var(--to-header-h) - var(--to-bar-h) - var(--draw-over)));

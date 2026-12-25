@@ -1,12 +1,9 @@
 /**
- * Trip drawn and written out, with no DOM: the page for print, PDF, PNG and thumbnails, and the two files a
- * map app or a GPS reads (GPX 1.1, GeoJSON). The page draws the route on a map at the zoom that fits the stops (Paul,
- * 2026-10-12: "The map shows the locations but not the map itself"), on a slide, a page, an item, a card and every
- * export alike, with the credit in the corner: the box is left for the map's picture (kit/draw/maps.ts), which
- * picture.ts draws from OpenFreeMap with MapLibre (named the drawer by the site's shell, so the API never carries it), as the Trip Planner's own map is (Paul, 2026-11-27: off
- * OpenStreetMap's tile servers, which are not for this); where none can be drawn (under node, with no network or no
- * WebGL) the box stays the plain ground. With the Map switch off, and on the home page's thumbnails, a plain map of its
- * own (Web Mercator, fitted to the stops, a graticule for scale) asks no one for anything.
+ * Draws a trip without a DOM: the page, and the GPX 1.1 and GeoJSON files.
+ *
+ * With the Map switch on, the page leaves a box for a picture of the map (kit/draw/maps.ts), which picture.ts draws.
+ * It stays blank when no picture can be drawn: under node, or without a network or WebGL. With the switch off, and in
+ * thumbnails, the stops are drawn on a plain grid and nothing is requested from the network.
  */
 import type { Page } from '../../kit/core/app.ts';
 import { origin } from '../../kit/core/network.ts';
@@ -15,31 +12,37 @@ import { ACCENT, clip, FAINT, LINE, MUTED, r, rect, SHADE, text, textWidth, xml 
 import { distanceKm, formatLeg, readTrip, routeKm, routeName, type TripView } from './model.ts';
 import type { Doc } from '../../doc/index.ts';
 
-/** The Map switch (the Trip Planner's bar): whether a map anywhere asks OpenFreeMap for its tiles. Kept as the other settings are (under Saved; for the visit under Private): '0' off, on by default. */
+/**
+ * The Map switch: whether maps may request tiles from OpenFreeMap. Stored like the other settings: '0' is off, and on
+ * is the default.
+ */
 const MAP_KEY = 'tinyoffice.map';
 export const mapOn = () => store.get(MAP_KEY) !== '0';
 export const setMapOn = (on: boolean) => store.set(MAP_KEY, on ? '1' : '0');
 
-/** Web Mercator, in units of the world's width: where a place falls. */
+/** Web Mercator, in units of the world's width. */
 const mx = (lon: number) => (lon + 180) / 360;
 const my = (lat: number) => {
   const s = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
   return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
 };
-/** The least span of a map of several stops, in world widths: about two kilometres across at the equator. */
+/** The smallest span of a map of several stops, in world widths: about 2 km at the equator. */
 const MIN_SPAN = 0.00005;
 const STEPS = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 45, 90];
-/** A tile's side, in pixels at its own zoom. */
+/** A tile's side, in px at its own zoom. */
 const TILE = 256;
-/** On the tiles, the share of the box's width and height the stops may span: an eighth of it kept clear each side, for the names. */
+/** The share of the map's width and height the stops may span. The rest leaves room for the names. */
 export const FIT = 0.75;
-/** The closest zoom a map is drawn at; one stop alone, a neighbourhood's. */
+/** The closest zoom for several stops. ONE_ZOOM is for one stop, and shows a neighborhood. */
 const MAX_ZOOM = 18;
-/** The farthest: stops across the world are drawn on a map of continents, never on one tile of the globe (Paul, 2026-10-13: "Zoom 2"). */
+/** The farthest zoom, at which continents still fill the map. */
 export const MIN_ZOOM = 2;
 export const ONE_ZOOM = 15;
 
-/** The greatest zoom at which the stops' extent (in world widths) fits `FIT` of a box w × h; one stop, ONE_ZOOM; MIN_ZOOM when none does. */
+/**
+ * The closest zoom at which the stops' extent (in world widths) fits within `FIT` of a w × h box. ONE_ZOOM for one
+ * stop.
+ */
 function fitZoom(dx: number, dy: number, w: number, h: number, one: boolean): number {
   if (one) return ONE_ZOOM;
   for (let z = MAX_ZOOM; z > MIN_ZOOM; z--) if (dx * TILE * 2 ** z <= w * FIT && dy * TILE * 2 ** z <= h * FIT) return z;
@@ -47,12 +50,12 @@ function fitZoom(dx: number, dy: number, w: number, h: number, one: boolean): nu
 }
 
 /**
- * The box a map's picture goes in (kit/draw/maps.ts): the ground at zoom `z` (Leaflet's 256-pixel tiles) whose top left
- * is (x0, y0) in pixels of that zoom, w × h. It has no picture until one is drawn; the ground under it shows till then.
+ * The box for a map's picture (kit/draw/maps.ts), for 256px tiles at zoom `z`. (x0, y0) is its top left in px of that
+ * zoom.
  */
 const mapBox = (z: number, x0: number, y0: number, w: number, h: number): string => `<image data-map="${z}/${r(x0)}/${r(y0)}/${w}/${h}" x="0" y="0" width="${w}" height="${h}"/>`;
 
-/** The map's credit in the box's corner, as OpenFreeMap asks it said, a link to OpenStreetMap's copyright page. */
+/** The credit OpenFreeMap asks for, with a link to OpenStreetMap's copyright page. */
 function credit(w: number, h: number): string {
   const words = 'OpenFreeMap © OpenMapTiles © OpenStreetMap';
   const tw = textWidth(words, 10) + 8;
@@ -60,8 +63,8 @@ function credit(w: number, h: number): string {
 }
 
 /**
- * The stops on a map `w` × `h`: the route and the numbered pins with their names, on the map's picture (`tiles`), or
- * on lines of latitude and longitude. Presented, the first `upTo` of them, on the map that fits them all.
+ * The stops on a map of `w` × `h`, over a map's picture (`tiles`) or a plain grid. `upTo` draws only the first stops,
+ * for presenting, on the map that fits them all.
  */
 export function mapSvg(v: TripView, w: number, h: number, upTo = Infinity, tiles = false): string {
   const s = v.stops;
@@ -71,15 +74,14 @@ export function mapSvg(v: TripView, w: number, h: number, upTo = Infinity, tiles
   const ys = s.map((p) => my(p.lat));
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
-  // On the tiles, a zoom of theirs; else as close as fits every stop with room for its name: one stop alone is a
-  // town's width; several, never closer than a few streets, so a walk or a food crawl fills the map as a road trip does.
+  // The grid is fitted closely to the stops: one stop gets a town's width, and several at least MIN_SPAN.
   const z = tiles ? fitZoom(x1 - x0, y1 - y0, w, h, s.length === 1) : 0;
   const scale = tiles ? TILE * 2 ** z : (w - 160) / Math.max(x1 - x0, ((y1 - y0) * w) / h, s.length > 1 ? MIN_SPAN : 0.0004);
   const px = (lon: number) => w / 2 + (mx(lon) - cx) * scale;
   const py = (lat: number) => h / 2 + (my(lat) - cy) * scale;
   if (tiles) out += mapBox(z, cx * scale - w / 2, cy * scale - h / 2, w, h);
   else {
-    // The graticule, at a step that draws a few lines each way.
+    // The grid lines, a few each way.
     const lonSpan = (w / scale) * 360;
     const step = STEPS.find((d) => lonSpan / d <= 6) ?? 90;
     const [west, east] = [cx * 360 - 180 - lonSpan / 2, cx * 360 - 180 + lonSpan / 2];
@@ -98,7 +100,7 @@ export function mapSvg(v: TripView, w: number, h: number, upTo = Infinity, tiles
   s.slice(0, shown).forEach((p, i) => {
     const [x, y] = at[i];
     out += `<circle cx="${r(x)}" cy="${r(y)}" r="13" fill="${ACCENT}" stroke="#fff" stroke-width="2"/>` + text(x, y + 4.5, String(i + 1), { px: 13, bold: true, fill: '#fff', anchor: 'middle' });
-    // The name beside its pin, on a white edge so the lines do not swallow it.
+    // The name beside its pin, with a white edge to stand out from the lines.
     const name = clip(p.name, 150, 13, true);
     if (name)
       out += `<text x="${r(x + 18)}" y="${r(y + 4.5)}" font-size="13" font-weight="600" fill="#18181b" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${xml(name)}</text>`;
@@ -106,7 +108,7 @@ export function mapSvg(v: TripView, w: number, h: number, upTo = Infinity, tiles
   return tiles ? out + credit(w, h) : out;
 }
 
-/** The route as a page: the map, then the stops in order with their notes and legs, and the total. Small: the map alone. `tiles`: on the map's picture. */
+/** A trip's page: the map, then the stops with their notes and legs, and the total. With `small`, only the map. */
 export function tripPage(doc: Doc, small = false, upTo = Infinity, tiles = false): Page {
   const v = readTrip(doc);
   const W = 720;
@@ -135,7 +137,7 @@ export function tripPage(doc: Doc, small = false, upTo = Infinity, tiles = false
   return { w: W, h: y + 28, svg, alt };
 }
 
-/** GPX 1.1: each stop a waypoint, and the stops in order a route. */
+/** GPX 1.1: a waypoint for each stop, and a route through them. */
 export function tripToGpx(doc: Doc): string {
   const v = readTrip(doc);
   const pt = (tag: string, s: TripView['stops'][number], i: number) =>
@@ -144,7 +146,7 @@ export function tripToGpx(doc: Doc): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="TinyLittleOffice" xmlns="http://www.topografix.com/GPX/1/1">\n${v.stops.map((s, i) => pt('wpt', s, i)).join('\n')}\n<rte><name>${xml(name)}</name>\n${v.stops.map((s, i) => pt('rtept', s, i)).join('\n')}\n</rte>\n</gpx>\n`;
 }
 
-/** GeoJSON (RFC 7946): a point a stop, and, for a route, the line through them first. */
+/** GeoJSON (RFC 7946): the route's line first, then a point for each stop. */
 export function tripToGeoJson(doc: Doc): string {
   const v = readTrip(doc);
   const features: unknown[] = v.stops.map((s, i) => ({

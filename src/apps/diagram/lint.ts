@@ -1,15 +1,13 @@
 /**
- * What the eye would see in a diagram, said in words and numbers, so an agent never opens a page to check one
- * (src/lint.ts runs it, for a diagram and for one fenced in another document). Every measure is the layout's
- * own: `layout()` places the shapes and Draw's `fitLabel` sets their words, as the page draws them, with the
- * fallback metrics the exports use (kit/draw/draw.ts `textWidth`); nothing here draws, and nothing needs a browser.
+ * Finds what would look wrong in a diagram, without drawing it, so that an agent does not need a browser to check one
+ * (src/lint.ts runs it). It measures the real layout with the same text metrics as the exports.
  *
- *   edge-end      a connection naming no thing in the list (a tree or swimlanes draws it not at all)
+ *   edge-end      a connection names a thing that does not exist
  *   edge-unused   a connection in a kind that draws none (timeline, venn, seating)
- *   net-colon     "- Name: description" in a network, where the whole line is the thing's name
- *   comma-number  a comma inside a number in a Venn's or a table's list ("2,000" is two things)
- *   label-long    a thing's words too long for its box: set smaller, or cut short with "…"
- *   label-over    a connection's label lying over another label or a thing
+ *   net-colon     "- Name: description" in a network, where the whole line is the name
+ *   comma-number  a comma inside a number in a list ("2,000" is two things)
+ *   label-long    words too long for their box, so they are made smaller or cut
+ *   label-over    a connection's label covers another label or a thing
  */
 import { parse, type Doc } from '../../doc/index.ts';
 import { isLink, linkEnds, paint, type Shape } from '../draw/model.ts';
@@ -19,7 +17,7 @@ import { edgesOf, isListed, isTree, kindOf, linesOf, nameOf, stepName, stepNamed
 import { layout, type DShape } from './view.ts';
 import type { Found } from '../../lint.ts';
 
-/** The smallest share of their size a shape's words are set at before they are cut (Draw's fitLabel). */
+/** Words set at this scale or less are nearly cut (Draw's `fitLabel` stops at 0.6). */
 const SMALLEST = 0.61;
 const KIND_NAME: Record<KindId, string> = {
   mind: 'a mind map',
@@ -34,7 +32,7 @@ const KIND_NAME: Record<KindId, string> = {
 const quote = (s: string, n = 48) => `"${s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s}"`;
 const plainLabel = (label: string) => label.replace(/^:[a-z0-9-]+\s*/, '').replace(/ \| /g, ' / ');
 
-/** The things a connection can name in this kind, by the name a connection uses. */
+/** The names a connection can use in this kind. */
 function thingNames(doc: Doc): string[] {
   const seen = new Set<string>();
   const lines = linesOf(doc);
@@ -42,7 +40,7 @@ function thingNames(doc: Doc): string[] {
   return lines.map(name).filter((n) => n && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
 }
 
-/** A label's words, the most of them that sit in the shape at their full size: the "few words" a thing of this box holds. */
+/** The most of a label's words that fit its shape at full size. */
 function wordsThatFit(s: Shape): number {
   const words = s.text.split(' ');
   let n = 0;
@@ -54,7 +52,7 @@ function wordsThatFit(s: Shape): number {
   return Math.max(1, n);
 }
 
-/** Where a thing's words sit, as Draw sets them: centred in its box, as wide as their widest line. */
+/** The box of a thing's words, centered in its shape. */
 function wordsBox(s: Shape): [number, number, number, number] | null {
   if (!s.text || s.k === 'i') return null;
   const f = fitLabel(s);
@@ -64,7 +62,7 @@ function wordsBox(s: Shape): [number, number, number, number] | null {
   return [left, s.y + (s.h - h) / 2, w, h];
 }
 
-/** Where a connection's label sits, as Draw sets it on the line's middle. */
+/** The box of a connection's label, centered on its line. */
 function labelBox(s: Shape, all: Shape[]): [number, number, number, number] | null {
   const ends = linkEnds(s, all);
   if (!ends || !s.text) return null;
@@ -73,7 +71,7 @@ function labelBox(s: Shape, all: Shape[]): [number, number, number, number] | nu
   const [x, y] = [(ends[0] + ends[2]) / 2, (ends[1] + ends[3]) / 2];
   return [x - w / 2, y - px * 0.6, w, px * 1.2];
 }
-/** Whether two boxes cross by more than a hair (TOUCH px each way): words that only touch read apart. */
+/** Boxes that overlap by less than this many px are treated as separate. */
 const TOUCH = 4;
 const overlap = (a: number[], b: number[]) => Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]) > TOUCH && Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]) > TOUCH;
 
@@ -84,10 +82,10 @@ export function lintDiagram(text: string): Found[] {
   const lines = linesOf(doc);
   const names = thingNames(doc);
   const known = new Set(names.map(who));
-  // A swimlane's step may be named by its words, or with its lane's.
+  // A step may be named with or without its lane.
   const named = (n: string) => (kind === 'lanes' ? !!stepNamed(lines, n) : known.has(who(n)));
 
-  // Connections: in a tree an end that names no thing is not drawn; in a list-like kind, none is.
+  // A tree does not draw a connection to an unknown name. Some kinds draw no connections.
   for (const e of edgesOf(doc)) {
     const what = `${kind === 'mind' ? 'A cross-link' : isTree(kind) ? 'A dotted line' : 'A connection'} from ${e.from} to ${e.to}`;
     if (!isTree(kind) && kind !== 'net' && kind !== 'lanes') {
@@ -104,7 +102,7 @@ export function lintDiagram(text: string): Found[] {
       });
   }
 
-  // A network's thing is its whole line: "- Name: description" makes a thing called all of that.
+  // In a network the whole line is the name, colon included.
   if (kind === 'net')
     for (const l of lines)
       if (l.key && l.words.words)
@@ -115,7 +113,7 @@ export function lintDiagram(text: string): Found[] {
           fix: `write "- ${l.key.words}" alone; its words go in a connection's label (~ ${l.key.words} -> …: ${l.words.words.split(/\s+/).slice(0, 4).join(' ')}…)`,
         });
 
-  // A Venn's or a table's things are cut at each comma, a comma in a number too.
+  // A list is split at every comma, also one in a number.
   if (isListed(kind))
     for (const l of lines)
       l.items.forEach((p, i) => {
@@ -129,13 +127,13 @@ export function lintDiagram(text: string): Found[] {
         });
       });
 
-  // Words the layout had to set smaller, or cut short, in their box.
+  // Words the layout made smaller or cut.
   const d = layout(doc);
   const solid = d.shapes.filter((s) => !isLink(s.k));
   for (const s of d.shapes) {
     if (!s.text || isLink(s.k) || !s.hit || s.hit.k === 'edge') continue;
     const f = fitLabel(s);
-    // A second line (a role, a date's event) is small print by design: only words cut, or one line set at the smallest size, are said.
+    // A second line is small by design, so report it only when it is cut.
     if (!f.cut && (f.scale >= SMALLEST || s.text.includes(' | '))) continue;
     const at = s.hit.k === 'line' ? s.hit.at : (lines.find((l) => who(l.all.words) === who(s.hit!.k === 'node' || s.hit!.k === 'lane' ? s.hit!.name : ''))?.at ?? -1);
     const words = plainLabel(s.text);
@@ -150,7 +148,7 @@ export function lintDiagram(text: string): Found[] {
     });
   }
 
-  // A connection's label on its line's middle: over another's, or over a thing.
+  // A connection's label over another label or a thing.
   const boxes = d.shapes.map((s) => (isLink(s.k) ? labelBox(s, d.shapes) : null));
   const said = new Set<number>();
   d.shapes.forEach((s, i) => {
@@ -163,7 +161,7 @@ export function lintDiagram(text: string): Found[] {
     });
     if (other < 0 && !under) return;
     said.add(s.hit.at);
-    // A pair of labels is said once, at the first.
+    // Report each pair once.
     const theirs = other >= 0 ? d.shapes[other].hit : undefined;
     if (theirs?.k === 'edge') said.add(theirs.at);
     out.push({
@@ -176,7 +174,7 @@ export function lintDiagram(text: string): Found[] {
   return out.sort((a, b) => a.block - b.block);
 }
 
-/** What the layout made of a diagram, in numbers: its things and connections, drawn and not, and how each thing's words were set. */
+/** Numbers about a diagram's layout: its things, its connections drawn and not drawn, and how the words fit. */
 export interface DiagramMeasure {
   kind: KindId;
   w: number;

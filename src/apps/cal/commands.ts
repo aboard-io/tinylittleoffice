@@ -1,13 +1,6 @@
 /**
- * The Calendar's commands (kit/core/commands.ts), its editor the context: the bar (back, Today, on; View ▾ month, year or
- * schedule; Insert ▾ an event or a task; the colour for new entries ▾; the time zone), the schedule's own items in the
- * bar under chosen tasks (a day earlier, a day later, Dates…), and the keys (docs/editing.md §6 and §8): in a task's
- * words Tab and Shift+Tab nest it, Alt+Up/Down move it, Up and Down go to the task before or after, Mod+D duplicates
- * it, Mod+Enter ticks it, Mod+Alt+Left/Right move it a day, Alt+Enter opens its dates; on a day of the month the
- * arrows walk by a day and a week, PageUp and PageDown by a month, Home and End to the week's ends, Shift with an
- * arrow sweeps and Enter makes an event over the sweep, Escape lets it go; on an entry Delete takes it out and Mod+D
- * makes another; chosen tasks move a day with Mod+Alt+Left/Right and open with Alt+Enter. What a key acts on is
- * `here` (the task's block, or the day, or the entry), which the editor sets as the key comes.
+ * The Calendar's commands (kit/core/commands.ts): the bar, the bar under chosen tasks, and the keys. docs/editing.md,
+ * sections 6 and 8, describes the keys. A key acts on `here`: a task's block, a day or an entry.
  */
 import { CalendarCheck, ArrowLeft, ArrowRight, CalendarDays, ChartGantt, ChevronLeft, ChevronRight, Globe, Grid3x3 } from 'lucide';
 import { register, type Command, commandsOf } from '../../kit/core/commands.ts';

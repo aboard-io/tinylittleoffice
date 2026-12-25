@@ -1,7 +1,5 @@
 /**
- * A trip as a view of the document, and its commands as operations (docs/kernel.md §3). The route is a table, a stop a row, its place in decimal degrees; the head says
- * how the legs are measured (`units: km` or `units: miles`; without it, hours of driving) and whether the
- * stops are a route at all (`route: dots`: places that stand alone, no line between them, no legs):
+ * The Trip Planner's model. The route is a table with a stop per row and its place in decimal degrees:
  *
  *   ---
  *   units: km
@@ -10,12 +8,11 @@
  *   --- | --- | --- | ---
  *   Lisbon | 38.7223 | -9.1393 | Pastel de nata first
  *
- * Columns are found by name in any order (Place, Name, Stop or Where; Lat; Lon, Lng or Long; Note), so a
- * table pasted from elsewhere is a trip as it is. A stop added is `rows` at the table's end (the table's
- * birth a `splice`); its name, note or place changed is `cells`; moved, `rows` out and `rows` back in; taken
- * away, `rows`; a Note column wanted and missing is `cols`. Units and dots are `head`. Words that are not a
- * table but say where (`38.7223, -9.1393, Lisbon | a note`, `Porto (41.1579, -8.6291)`) become the table in
- * one splice as they arrive (`tabulate`). Nothing here touches the DOM.
+ * `units` is km or miles; without it, legs are in hours of driving. `route: dots` draws places without a line or
+ * legs. Columns are found by name in any order (Place, Name, Stop or Where; Lat; Lon, Lng or Long; Note).
+ *
+ * Loose lines with coordinates, such as `38.7223, -9.1393, Lisbon | a note` or `Porto (41.1579, -8.6291)`, become the
+ * table when a document opens (`tabulate`). Every command returns the operations that make the change.
  */
 import { column, columnsOf, plainText, type Doc, type Op, type TableBlock } from '../../doc/index.ts';
 import { language } from '../../kit/core/i18n.ts';
@@ -29,7 +26,7 @@ export interface Stop {
   note: string;
 }
 export type Units = 'h' | 'm' | 'k';
-/** Where each field is in the table, -1 for one it has not got. */
+/** Each field's column in the table, or -1. */
 export interface Cols {
   name: number;
   lat: number;
@@ -37,22 +34,22 @@ export interface Cols {
   note: number;
 }
 export interface TripView {
-  /** The table's block index, -1 while there is none. */
+  /** The table's block index, or -1. */
   at: number;
   cols: Cols;
-  /** The rows that are places, in order; a row whose degrees are not a place is left out (and left alone). */
+  /** The stops, in order. A row without valid coordinates is skipped and stays in the table. */
   stops: Stop[];
   units: Units;
-  /** Joined in order (a route), or dots. */
+  /** Whether the stops are joined as a route. */
   linked: boolean;
-  /** No table, but words that say where: the editor makes them the table. */
+  /** There is no table, but there are lines with coordinates for `tabulate`. */
   loose: boolean;
 }
 
 export const MAX_STOPS = 40;
 export const TRIP_HEAD = ['Place', 'Lat:number', 'Lon:number', 'Note'];
 
-/** Degrees to five places, about a metre: as short as that allows. */
+/** Degrees to at most five decimals, about a meter. */
 export const deg = (n: number) => String(Math.round(n * 1e5) / 1e5);
 export const valid = (lat: number, lon: number) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 const flat = (s: string) => s.replace(/\n/g, ' ').trim();
@@ -61,7 +58,7 @@ const UNIT_WORD: Record<Units, string | undefined> = { h: undefined, m: 'miles',
 const unitsOf = (word: string | undefined): Units => (/^(miles|mi)$/i.test(word ?? '') ? 'm' : /^(km|kilometres|kilometers)$/i.test(word ?? '') ? 'k' : 'h');
 const linkedOf = (word: string | undefined): boolean => !/^(dots|no|none|off)$/i.test(word ?? '');
 
-/** The trip's table: the first whose columns say where. */
+/** The first table with coordinate columns. */
 function tripAt(doc: Doc): number {
   return doc.blocks.findIndex((b) => b.k === 'table' && colsOf(b).lat >= 0 && colsOf(b).lon >= 0);
 }
@@ -86,9 +83,9 @@ export function readTrip(doc: Doc): TripView {
   return { at, cols, stops: tableStops(b, cols), units, linked, loose: false };
 }
 
-/* ---------- loose words, made a table ---------- */
+/* ---------- loose lines ---------- */
 
-/** Stops as a person or a model writes them in words, and a line saying how the legs are measured. */
+/** The stops written as loose lines, and a line that gives the units. */
 function looseStops(doc: Doc): { stops: Omit<Stop, 'row'>[]; units?: Units } {
   const stops: Omit<Stop, 'row'>[] = [];
   let units: Units | undefined;
@@ -102,7 +99,7 @@ function looseStops(doc: Doc): { stops: Omit<Stop, 'row'>[]; units?: Units } {
       const n = /^(.*?)\s*\((-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)\)\s*(.*)$/.exec(line);
       const [lat, lon, name, note] = a ? [+a[1], +a[2], a[3] ?? '', a[4] ?? ''] : n ? [+n[2], +n[3], n[1], n[4]] : [NaN, NaN, '', ''];
       if (valid(lat, lon)) stops.push({ lat, lon, name: name.trim(), note: note.trim() });
-      // A line of words under a stop (in its item, or the paragraph's next line) is its note.
+      // Another line in the stop's item, or the paragraph's next line, is its note.
       else if ((b.k === 'li' ? i > 0 : true) && stops.length && !stops[stops.length - 1].note && line.trim()) stops[stops.length - 1].note = line.trim();
     });
   }
@@ -111,7 +108,7 @@ function looseStops(doc: Doc): { stops: Omit<Stop, 'row'>[]; units?: Units } {
 const stopRow = (s: Pick<Stop, 'lat' | 'lon' | 'name' | 'note'>): string[] => [flat(s.name), deg(s.lat), deg(s.lon), flat(s.note)];
 const tripTable = (rows: string[][]): TableBlock => ({ k: 'table', cols: TRIP_HEAD.map(column), rows });
 
-/** Loose words that say where, as the one table they mean: one splice of every block, and the units said. */
+/** Replaces loose lines with the table they describe. */
 export function tabulate(doc: Doc): Op[] {
   const { stops, units } = looseStops(doc);
   if (!stops.length || tripAt(doc) >= 0) return [];
@@ -120,9 +117,9 @@ export function tabulate(doc: Doc): Op[] {
   return ops;
 }
 
-/* ---------- the commands ---------- */
+/* ---------- commands: each returns operations ---------- */
 
-/** A row for a stop in the table's own columns ('' where it has none). */
+/** A stop as a row of the table's columns. */
 function rowIn(b: TableBlock, c: Cols, s: Pick<Stop, 'lat' | 'lon' | 'name' | 'note'>): string[] {
   const row = b.cols.map(() => '');
   const put = (i: number, value: string) => i >= 0 && (row[i] = value);
@@ -132,16 +129,13 @@ function rowIn(b: TableBlock, c: Cols, s: Pick<Stop, 'lat' | 'lon' | 'name' | 'n
   put(c.note, flat(s.note));
   return row;
 }
-/** The table row a stop put after stop `after` goes in at (the table's end when there is no such stop). */
+/** The table row for a new stop after stop `after`, or the table's end. */
 const rowAfter = (doc: Doc, v: TripView, after: number | null | undefined): number => {
   const s = after !== null && after !== undefined ? v.stops[after] : undefined;
   return s ? s.row + 1 : (doc.blocks[v.at] as TableBlock).rows.length;
 };
 
-/**
- * A stop after stop `after` (the route's end when none is given); the first is the table's birth, after whatever
- * else the document holds.
- */
+/** Adds a stop after stop `after`, or at the route's end. The first stop adds the table, after the other blocks. */
 export function addStop(doc: Doc, v: TripView, lat: number, lon: number, name = '', after: number | null = null): Op[] {
   if (v.stops.length >= MAX_STOPS || !valid(lat, lon)) return [];
   const s = { lat, lon, name, note: '' };
@@ -149,7 +143,7 @@ export function addStop(doc: Doc, v: TripView, lat: number, lon: number, name = 
   const b = doc.blocks[v.at] as TableBlock;
   const row = rowIn(b, v.cols, s);
   const r = rowAfter(doc, v, after);
-  // A name with no Place column to go in: the column comes first, at the start.
+  // A name needs a Place column: add one at the start.
   if (v.cols.name < 0 && name)
     return [
       { op: 'cols', at: v.at, c: 0, n: 1, cols: [column('Place')] },
@@ -158,7 +152,7 @@ export function addStop(doc: Doc, v: TripView, lat: number, lon: number, name = 
   return [{ op: 'rows', at: v.at, r, n: 1, rows: [row] }];
 }
 
-/** The stop's name or note as typed. A note with no Note column makes one, at the end. */
+/** Sets a stop's name or note. Adds a Note column when a note needs one. */
 export function setText(doc: Doc, v: TripView, s: Stop, field: 'name' | 'note', value: string): Op[] {
   const words = flat(value);
   if (words === s[field]) return [];
@@ -172,7 +166,7 @@ export function setText(doc: Doc, v: TripView, s: Stop, field: 'name' | 'note', 
   ];
 }
 
-/** The stop somewhere else (a pin dragged): its two cells. */
+/** Moves a stop to another place. */
 export function setPlace(v: TripView, s: Stop, lat: number, lon: number): Op[] {
   if (!valid(lat, lon)) return [];
   const ops: Op[] = [];
@@ -181,14 +175,14 @@ export function setPlace(v: TripView, s: Stop, lat: number, lon: number): Op[] {
   return ops;
 }
 
-/** Stops [from, to) moved one place earlier or later, past their neighbour: their rows out, and in again beside it. */
+/** Moves stops [from, to) past the one before (-1) or after (1). */
 export function moveStops(doc: Doc, v: TripView, from: number, to: number, by: -1 | 1): Op[] {
   const chosen = v.stops.slice(from, to);
   const over = v.stops[by < 0 ? from - 1 : to];
   if (!chosen.length || !over || from < 0) return [];
   const b = doc.blocks[v.at] as TableBlock;
   const rows = chosen.map((s) => b.rows[s.row]);
-  // Without the moved rows, the neighbour's row is where they go: before an earlier one, after a later one.
+  // The neighbor's row once the moved rows are gone: before an earlier one, after a later one.
   const r = by < 0 ? over.row : over.row - chosen.length + 1;
   return [
     ...removeStops(
@@ -199,7 +193,7 @@ export function moveStops(doc: Doc, v: TripView, from: number, to: number, by: -
   ];
 }
 
-/** Stop `i` carried to just after stop `to` (a drag by its number). Where it lands in the route: `to`'s place, or the one after. */
+/** Moves stop `i` to just after stop `to`. `at` is its new place in the route. */
 export function putAfter(doc: Doc, v: TripView, i: number, to: number): { ops: Op[]; at: number } {
   const s = v.stops[i];
   const over = v.stops[to];
@@ -215,13 +209,13 @@ export function putAfter(doc: Doc, v: TripView, i: number, to: number): { ops: O
   };
 }
 
-/** Some stops taken away (by their places in the route): their rows, from the last up, so each index holds. */
+/** Removes stops by their places in the route. The last goes first, so that the row numbers stay right. */
 export function removeStops(v: TripView, idx: number[]): Op[] {
   const rows = [...new Set(idx)].flatMap((i) => (v.stops[i] ? [v.stops[i].row] : [])).sort((a, b) => b - a);
   return rows.map((r): Op => ({ op: 'rows', at: v.at, r, n: 1 }));
 }
 
-/** Stops [from, to) again, right after the last of them (never past the most a route holds). */
+/** Copies stops [from, to) after themselves, up to the most a route holds. */
 export function duplicateStops(doc: Doc, v: TripView, from: number, to: number): Op[] {
   const chosen = v.stops.slice(Math.max(0, from), to);
   if (!chosen.length || v.stops.length + chosen.length > MAX_STOPS) return [];
@@ -229,18 +223,18 @@ export function duplicateStops(doc: Doc, v: TripView, from: number, to: number):
   return [{ op: 'rows', at: v.at, r: chosen[chosen.length - 1].row + 1, n: chosen.length, rows: chosen.map((s) => [...b.rows[s.row]]) }];
 }
 
-/** Stops [from, to) as a table of their own (the clipboard's): the trip's columns, whatever the document's were. */
+/** Stops [from, to) as a table with the standard columns, for the clipboard. */
 export const stopsTable = (v: TripView, from: number, to: number): TableBlock => tripTable(v.stops.slice(from, to).map(stopRow));
 
-/** The places some blocks hold: a trip's table (ours, or one pasted from elsewhere), else words that say where. */
+/** The places in some blocks: from a trip's table, else from loose lines. */
 export function placesIn(doc: Doc): Omit<Stop, 'row'>[] {
   const v = readTrip(doc);
   return v.at >= 0 ? v.stops.map(({ lat, lon, name, note }) => ({ lat, lon, name, note })) : looseStops(doc).stops;
 }
 
 /**
- * Places pasted in as stops: in place of stops [from, to) when some are chosen, else after stop `after` (the route's
- * end when none). Says where the first of them sits in the route, and how many there are (a route holds 40 at most).
+ * Pastes places as stops, replacing stops [from, to) or after stop `after` (null for the route's end). Returns the
+ * first new stop's place in the route and their number. A route holds at most 40.
  */
 export function pasteStops(doc: Doc, v: TripView, places: Omit<Stop, 'row'>[], at: { replace: [number, number] } | { after: number | null }): { ops: Op[]; at: number; n: number } | null {
   const gone = 'replace' in at ? v.stops.slice(at.replace[0], at.replace[1]) : [];
@@ -272,7 +266,7 @@ export function setLinked(doc: Doc, linked: boolean): Op[] {
 
 /* ---------- distances ---------- */
 
-/** Great-circle distance in kilometres. */
+/** The great-circle distance in kilometers. */
 export function distanceKm(a: Pick<Stop, 'lat' | 'lon'>, b: Pick<Stop, 'lat' | 'lon'>): number {
   const rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad;
@@ -286,16 +280,13 @@ export function routeKm(stops: Pick<Stop, 'lat' | 'lon'>[]): number {
   return km;
 }
 
-/** A number with its unit, in the reader's language (the browser's own words for "km", "mi", "hr"). */
+/** A number with its unit, in the reader's language. */
 const unit = (n: number, u: string, digits = 0) => new Intl.NumberFormat(language(), { style: 'unit', unit: u, unitDisplay: 'short', maximumFractionDigits: digits }).format(n);
 
-/**
- * Hours are a driving estimate, since stops are joined by straight lines: roads run about 1.3 times the
- * straight distance, at about 80 km/h.
- */
+/** Hours of driving are an estimate from the straight line: roads are about 1.3 times as long, at about 80 km/h. */
 const driveHours = (km: number) => (km * 1.3) / 80;
 
-/** A leg, or the whole route, in the trip's units. */
+/** A leg or the whole route, in the trip's units. */
 export function formatLeg(km: number, units: Units): string {
   if (units === 'k') return km < 1 ? unit(Math.round(km * 1000), 'meter') : unit(km < 100 ? Math.round(km * 10) / 10 : Math.round(km), 'kilometer', 1);
   if (units === 'm') {
@@ -306,7 +297,7 @@ export function formatLeg(km: number, units: Units): string {
   return min < 60 ? unit(Math.max(1, min), 'minute') : [unit(Math.floor(min / 60), 'hour'), ...(min % 60 ? [unit(min % 60, 'minute')] : [])].join(' ');
 }
 
-/** "Lisbon to Porto": the first and last named stops; the one name; or ''. */
+/** "Lisbon to Porto": the first and last named stops, the only name, or ''. */
 export function routeName(v: TripView): string {
   const named = v.stops.filter((s) => s.name);
   return named.length > 1 ? `${named[0].name} – ${named[named.length - 1].name}` : (named[0]?.name ?? '');

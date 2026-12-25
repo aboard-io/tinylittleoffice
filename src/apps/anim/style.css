@@ -1,23 +1,22 @@
-/* Motion: the stage, the filmstrip and the scrubber right under it, the chosen shape's sliders, and at the column's foot
-   the row with Draw/Move and the hint. Nothing in gray boxes, no gaps but the ones that part things (Paul, 2026-10-11). */
+/* The Animator: the stage, the filmstrip, the scrubber and the sliders, with the Draw and Move row at the column's
+   foot. */
 @layer apps {
-  /* The stage fills the column: no room below it for a caret at the middle (page.css .to-main.to-wide). */
+  /* Removes the space page.css leaves below the column for the caret. */
   .to-main:has(> to-anim-editor) {
     padding-bottom: var(--to-gutter);
   }
   to-anim-editor {
     display: flex;
     flex-direction: column;
-    /* As tall as the column, so the row sits at its foot, above the bar, however little is above it. */
+    /* As tall as the column, so that the row is at its foot. */
     min-height: 100%;
-    /* Its width, for the stage's frame (cqw). */
+    /* For the stage's frame, in cqw. */
     container-type: inline-size;
-    /* The row's height: a finger's control, and its padding. */
+    /* The row's height: a control and its padding. */
     --anim-row-h: calc(3.75 * var(--to-nav-font));
   }
-  /* The stage's frame is the height the stage has when it fits, whatever the zoom: a zoomed stage scrolls inside it,
-     two fingers keep their point of it under them (kit/ui/pinch.ts), and nothing under it moves. The stage's own border is
-     its edge: no gray frame round it. */
+  /* The frame keeps the height of the stage at zoom 1. A zoomed stage scrolls inside it (kit/ui/pinch.ts), and
+     nothing under it moves. */
   .anim-wrap {
     height: max(10rem, min(100cqw * 5 / 8, var(--to-col-h) - 12.75rem));
     overflow: auto;
@@ -27,7 +26,7 @@
     display: block;
     width: 100%;
     max-height: calc(var(--to-col-h) - 12.75rem);
-    /* As wide as that height allows in the stage's shape, centred in the window's width. */
+    /* As wide as the height allows for the stage's shape. */
     max-width: max(16rem, (var(--to-col-h) - 12.75rem) * 8 / 5);
     min-height: 10rem;
     height: auto;
@@ -36,8 +35,7 @@
     background: var(--to-surface);
     border: 1px solid var(--to-border);
     border-radius: var(--to-radius);
-    /* A finger on the empty stage scrolls its frame and two zoom it (kit/ui/pinch.ts); on a shape, a corner or the handle,
-       or while a drag is on, the stage keeps it. */
+    /* One finger scrolls the frame and two zoom it. The stage keeps a finger that is on a shape or drags. */
     touch-action: pan-x pan-y;
     user-select: none;
     -webkit-user-select: none;
@@ -68,7 +66,7 @@
     stroke-dasharray: 4 3;
     vector-effect: non-scaling-stroke;
   }
-  /* A pen shape's corners, draggable at the moment chosen, and the size handle; each reaches a finger's 44px (the transparent circle). */
+  /* A pen shape's corners and the size handle. A transparent circle makes each 44px under a finger. */
   .anim-stage .hit .corner,
   .anim-stage .hit .handle {
     pointer-events: all;
@@ -89,7 +87,7 @@
     stroke-dasharray: none;
     vector-effect: non-scaling-stroke;
   }
-  /* Draw mode: Draw's canvas leaves room for the row. */
+  /* Leave room for the row under Draw's canvas. */
   to-draw-editor.anim-draw {
     --draw-foot: var(--anim-row-h);
   }
@@ -122,7 +120,7 @@
     margin: 0;
   }
 
-  /* Under the stage, close: the filmstrip, then the scrubber. */
+  /* The filmstrip and the scrubber. */
   .anim-time {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -138,8 +136,8 @@
   .anim-strip .anim-frame-menu {
     flex: none;
   }
-  /* The row at the column's foot, above the bar (and above the shapes' row on a phone, kit/ui/context.ts docked): held there
-     while the column scrolls, the hint beside the control in full, wrapping rather than cut. */
+  /* The row stays above the bar while the column scrolls, and on a phone above the chosen shapes' bar
+     (kit/ui/context.ts). */
   .anim-row {
     position: sticky;
     bottom: 0;
@@ -166,7 +164,7 @@
     color: var(--to-ink-2);
     overflow-wrap: anywhere;
   }
-  /* Draw and Move: one control, two halves, the pressed one filled. */
+  /* Draw and Move, as one control. */
   .anim-modes {
     display: inline-flex;
     flex: none;
@@ -190,7 +188,7 @@
   .anim-modes .to-btn svg {
     display: none;
   }
-  /* The sheet behind Settings: a field a line, the seconds under them. */
+  /* The Settings sheet. */
   .anim-length {
     display: grid;
     gap: 0.5em;
@@ -206,7 +204,7 @@
     width: 5em;
     min-height: 2.25em;
     padding: 0.25em 0.5em;
-    /* 16px, so a phone does not zoom on it. */
+    /* At least 16px, because iOS zooms into smaller fields. */
     font: var(--to-scale) var(--to-font);
     font-variant-numeric: tabular-nums;
     color: var(--to-ink);
@@ -218,7 +216,7 @@
     margin: 0;
     font-variant-numeric: tabular-nums;
   }
-  /* The scrubber, tight, the time at its end. */
+  /* The scrubber, with the time at its end. */
   .anim-scrub {
     display: flex;
     align-items: start;
@@ -230,7 +228,7 @@
     min-width: 0;
     padding-bottom: 0.875em;
   }
-  /* On the slider's line: the slider's height, in the clock's smaller words. */
+  /* As tall as the slider, to line up with it. */
   .anim-clock {
     flex: none;
     font-size: 0.75em;
@@ -267,7 +265,7 @@
     inset: -0.25em;
   }
   @media (pointer: coarse) {
-    /* A key dot is drawn 14px and reached at 44. */
+    /* A key's dot is 14px, with a 44px hit area. */
     .anim-keys .key::before {
       inset: -0.9375em;
     }
@@ -292,11 +290,11 @@
   .anim-modes button {
     touch-action: manipulation;
   }
-  /* A frame: its picture, its number in the corner; the one in hand outlined. */
+  /* A frame: its picture, with its number in the corner. */
   .anim-frame {
     position: relative;
     flex: none;
-    /* Small enough that five or six show on a phone, and as tall as a finger needs (44px). */
+    /* Five or six fit on a phone, and each is 44px tall. */
     width: 3.6em;
     scroll-snap-align: start;
     padding: 0;

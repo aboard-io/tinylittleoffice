@@ -1,4 +1,3 @@
-/* Sheet: the grid of inputs in a scroll box of its own, the formula strip above it, the chart under it. */
 @layer apps {
   to-sheet-editor {
     display: flex;
@@ -6,7 +5,7 @@
     min-height: 0;
   }
 
-  /* The headline a model names ({big=…}): one figure, large, and what it is. */
+  /* The headline ({big=…}). */
   .sheet-big {
     display: flex;
     align-items: baseline;
@@ -22,7 +21,8 @@
     color: var(--to-ink-3);
   }
 
-  /* Under the bar, a strip of one height: the selected cells' reference and the raw formula, typed into here or in the cell. Nothing under it moves as the selection does. */
+  /* The strip under the bar with the selected reference and the formula. It has a fixed height, so that nothing
+     under it moves. */
   .sheet-fx {
     display: flex;
     align-items: center;
@@ -62,7 +62,7 @@
     outline-offset: -1px;
   }
 
-  /* The table scrolls in a box of its own, both ways, so the page under it holds still; the header rows and the row numbers are stuck to its edges. */
+  /* The table scrolls in this box, with sticky headers and row numbers. */
   .sheet-scroll {
     overflow: auto;
     max-height: calc(var(--to-col-h) - 8.375rem);
@@ -104,7 +104,8 @@
     top: 2rem;
     border-top: 1px solid var(--to-border);
   }
-  /* The letters over the columns, the numbers down the side and the corner are the sheet's own controls, not cells: no shading, no lines, muted type (opaque, as they are stuck over the cells scrolling under them). The side is as narrow as its widest number and 8px. */
+  /* The column letters and row numbers look different from cells. They are opaque because cells scroll under them.
+     The side is as wide as its widest number and 8px. */
   table.sheet thead tr:first-child th,
   table.sheet th.row,
   table.sheet td.corner {
@@ -120,7 +121,7 @@
     top: auto;
     left: 0;
   }
-  /* The cells' left edge, now the side draws none. */
+  /* The left edge of the cells, because the row numbers have no border. */
   table.sheet tbody td:nth-child(2),
   table.sheet tr.names th:nth-child(2) {
     border-left: 1px solid var(--to-border);
@@ -134,7 +135,7 @@
   table.sheet tr.names td.corner {
     top: 2rem;
   }
-  /* A column's letter is a button opening what can be done to it. */
+  /* A column's letter is a button that opens its menu. */
   table.sheet .col-head,
   table.sheet .row-num {
     display: inline-flex;
@@ -168,7 +169,7 @@
     outline: 0.125rem solid var(--to-accent);
     outline-offset: -0.125rem;
   }
-  /* The columns' names, a row of their own under the letters: typed over where they stand. */
+  /* The column names, which can be edited in place. */
   table.sheet .cn {
     width: 100%;
     height: 2rem;
@@ -183,7 +184,7 @@
     color: var(--to-placeholder);
     font-weight: 400;
   }
-  /* The + at the end of the header: one more column, a tap away; the height of a thumb on a phone. */
+  /* The + that adds a column. It is as tall as a finger needs on a phone. */
   table.sheet col.add {
     width: var(--sheet-add-w);
   }
@@ -215,7 +216,7 @@
     opacity: 0.4;
     cursor: default;
   }
-  /* Explicit column widths: the table is as wide as its columns and scrolls. */
+  /* With widths set by hand, the table is as wide as its columns and scrolls. */
   table.sheet.sized {
     min-width: 0;
   }
@@ -260,7 +261,7 @@
     color: var(--to-ink);
     font: 0.875rem var(--to-font-mono);
     text-overflow: ellipsis;
-    /* A double tap edits; it never zooms the page. */
+    /* Stops a double tap from zooming the page. */
     touch-action: manipulation;
   }
   table.sheet td input:focus-visible {
@@ -273,7 +274,7 @@
   table.sheet td input.err {
     color: var(--to-danger);
   }
-  /* A page's marks on a read-only sheet's row or cell (a count of comments): small pills at the cell's end, over its words. */
+  /* A page's badges on a read-only sheet. */
   table.sheet td .sheet-marks {
     position: absolute;
     inset-inline-end: 0.25rem;
@@ -292,7 +293,7 @@
     text-align: center;
     white-space: nowrap;
   }
-  /* A locked cell is the model's own: shaded, its words a little quieter; a name is a label. */
+  /* A locked cell. */
   table.sheet td input.locked {
     background: var(--to-surface-2);
     color: var(--to-ink-2);
@@ -301,7 +302,8 @@
     font-family: var(--to-font);
     font-weight: 600;
   }
-  /* A checkbox cell is one button to a tap or a click (the whole cell: 44px under a finger), drawn as a box: 24px, a 2px border in the ink, empty or holding a thick check in the accent. Its input, under it, takes the keys (Space ticks) and shows nothing. */
+  /* A checkbox cell. The whole cell is the button (44px under a finger). Its input is under the box and only takes
+     the keys. */
   table.sheet td input.tick {
     color: transparent;
     caret-color: transparent;
@@ -330,7 +332,7 @@
   table.sheet td .tick-btn .box svg {
     stroke-width: 4;
   }
-  /* An option cell: the words its column holds come up as it is typed in (the browser's own list), and its caret opens them; the browser's own arrow is hidden for ours. */
+  /* An option cell. Its own caret opens the list, so the browser's arrow is hidden. */
   table.sheet td input.option {
     padding-right: 1.75rem;
   }
@@ -358,7 +360,7 @@
     background: var(--to-border);
     color: var(--to-ink);
   }
-  /* A rich cell is its words' editor, one line high, in the cell's own type. */
+  /* A rich cell's editor, one line high. */
   table.sheet td to-text.rich .tx {
     min-height: 2rem;
     padding: 0 0.5rem;
@@ -378,7 +380,7 @@
     background: var(--to-surface-2);
     color: var(--to-ink-2);
   }
-  /* A link's cell: the address, and a small way to open it. */
+  /* A Link cell, with a small button that opens the address. */
   table.sheet td input.link {
     padding-right: 1.75rem;
     color: var(--to-accent);
@@ -406,7 +408,7 @@
     box-shadow: inset 0 0 0 1px var(--to-accent);
     background: color-mix(in srgb, var(--to-accent) 8%, transparent);
   }
-  /* The cell a formula was just pointed at, by the arrow keys or a tap: a soft tint and a dashed edge in the accent, gentler than the selected cell's solid one, gone when the caret moves on (editor.ts pointed). */
+  /* The cell a formula was just pointed at (`pointed` in editor.ts). */
   table.sheet td.pointed {
     outline: 0.125rem dashed var(--to-accent);
     outline-offset: -0.125rem;
@@ -415,7 +417,7 @@
   table.sheet td.sel input {
     background: transparent;
   }
-  /* The handle at the block's corner: dragged, it carries the cells on. */
+  /* The fill handle at the block's corner. */
   table.sheet td .fill {
     position: absolute;
     right: -0.3125rem;
@@ -429,13 +431,13 @@
     touch-action: none;
     z-index: 3;
   }
-  /* The dot stays small; under a finger it is a 44px thing to hold. */
+  /* A 44px hit area under a finger. */
   table.sheet td .fill::before {
     content: '';
     position: absolute;
     inset: 0;
   }
-  /* A column's name beside its letter: shown while the names' row is away (a phone with the keyboard up, below). */
+  /* A column's name beside its letter, shown when the row of names is hidden on a phone with the keyboard open. */
   table.sheet .col-head .nm {
     display: none;
     min-width: 0;
@@ -446,7 +448,7 @@
     font-weight: 600;
     margin-inline-start: 0.25rem;
   }
-  /* The menus a column head or a row number opens have no button of their own in the bar. */
+  /* These menus open from a column's letter or a row's number, so their own buttons are hidden. */
   .sheet-rowmenu > button,
   .sheet-colmenu > button {
     display: none;
@@ -470,7 +472,7 @@
   .sheet-chart {
     margin: 1rem 0 0;
   }
-  /* A chart put in goes above the table. */
+  /* A chart above the table. */
   .sheet-chart.above {
     margin: 0 0 0.75rem;
   }
@@ -483,7 +485,7 @@
     border-radius: var(--to-radius);
     background: var(--to-paper);
   }
-  /* A phone: every box a finger lands in is 16px, so Safari has no reason to zoom in. */
+  /* On a phone every field is at least 16px, because Safari zooms into smaller ones. */
   .sheet-fx .fx {
     touch-action: manipulation;
   }
@@ -493,7 +495,7 @@
     .sheet-fx .fx {
       font-size: 1rem;
     }
-    /* Under a finger, a row and a column's head are 44px: the row numbers and letters are buttons a thumb can hit. */
+    /* Under a finger the row numbers and column letters are 44px. */
     table.sheet th,
     table.sheet td,
     table.sheet td input,
@@ -526,10 +528,9 @@
     table.sheet td .fill::before {
       inset: -1.0625rem;
     }
-    /* (While a cell is typed in on the site, the heads are one line and the formula strip keeps the menu button's room:
-       the chrome's rules, page.css.) */
+    /* While a cell is typed in on the site, page.css makes the heads one line and leaves room for the menu button. */
   }
-  /* The bar's ABC is a phone keyboard's: nowhere else. */
+  /* ABC is only for on-screen keyboards. */
   @media not (pointer: coarse) {
     to-bar.sheet-bar .cmd-sheet-letters {
       display: none;
