@@ -312,7 +312,14 @@ export interface Version {
 async function history(address: string): Promise<{ entries: Entry[]; contents: (Ops | Snapshot)[] } | null> {
   const at = await parseAddress(address);
   if (!at) return null;
-  const { entries } = await new Journal(at.service, at.keys).read(1);
+  const read = await new Journal(at.service, at.keys).read(1);
+  // An entry from before the first snapshot was trimmed while it was written, and the document it changed is gone.
+  const entries = read.entries.slice(
+    Math.max(
+      0,
+      read.entries.findIndex((e) => e.kind === 'snapshot'),
+    ),
+  );
   const contents: (Ops | Snapshot)[] = [];
   for (const e of entries) {
     const c = e.kind === 'snapshot' ? snapshotOf(await openEntry(at.keys, e)) : opsOf(await openEntry(at.keys, e));

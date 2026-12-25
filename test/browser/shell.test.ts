@@ -291,16 +291,20 @@ test('an edit to a document opened by its saved link survives an immediate reloa
     expect(history.state).toMatchObject({ kept: 'k1' });
   }));
 
-test('a document too long for its link says so, and the link keeps the last text that fits', async () => {
-  const shell = await mount(`#/b2/write/${encodeDoc('Short.\n')}`);
-  await until(() => !!shell.querySelector('to-write-editor'));
-  const before = location.hash;
-  shell.querySelector('to-write-editor')!.dispatchEvent(new CustomEvent('docchange', { detail: 'long '.repeat(900_000), bubbles: true, composed: true }));
-  shell.flushLink();
-  expect(location.hash).toBe(before);
-  await until(() => shell.querySelector('to-toast')!.textContent!.includes('too long'));
-  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
-});
+test('a document too long for its link says so, and the link keeps the last text that fits; it is not kept', () =>
+  saved(async () => {
+    const shell = await mount(`#/b2/write/${encodeDoc('Short.\n')}`);
+    await until(() => !!shell.querySelector('to-write-editor'));
+    const before = location.hash;
+    shell.querySelector('to-write-editor')!.dispatchEvent(new CustomEvent('docchange', { detail: 'long '.repeat(900_000), bubbles: true, composed: true }));
+    shell.flushLink();
+    expect(location.hash).toBe(before);
+    await until(() => shell.querySelector('to-toast')!.textContent!.includes('too long'));
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+    shell.keepNow();
+    expect(library().filter((k) => k.hash.length > 1000)).toEqual([]);
+    expect(shell.querySelector('to-toast')!.textContent).toContain('too long');
+  }));
 
 test('one saved document changed in two tabs becomes two, and neither is lost', () =>
   saved(async () => {

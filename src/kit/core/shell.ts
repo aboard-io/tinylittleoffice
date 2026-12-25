@@ -593,6 +593,7 @@ export class ToShell extends LitElement {
     this.flushLink();
     if (!keeping()) return void toast(t('shell-save-in-browser-is-off'));
     if (!this.doc.trim() || this.doc === def.blank()) return void toast(t('shell-nothing-to-keep-yet'));
+    if (this.long) return void toast(t('shell-document-too-long'));
     const inLink = parseHash(location.hash).payload;
     // With a password the link holds the document only once it is sealed. Until then nothing is kept.
     if (!inLink && this.locker) return;

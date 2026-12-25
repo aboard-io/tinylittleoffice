@@ -655,6 +655,29 @@ test('one change past what an entry holds goes in several that make the same doc
   }
 }, 60_000);
 
+test('an entry left before the first snapshot does not hide the history', async () => {
+  const store = new MemStore();
+  const done = served(store);
+  try {
+    const { address } = await newShared(SERVICE, 'write', '.\n', 'ann');
+    const a = (await openShared(address, 'ann'))!;
+    for (let n = 0; n < SNAPSHOT_EVERY; n++) {
+      a.changed([insert(0, 0, 'x')]);
+      await until(() => a.status === 'saved' && a.seq >= n + 2);
+    }
+    await a.close();
+    const [entries] = store.entries.values();
+    const snapshot = entries.filter((e) => e.kind === 'snapshot').at(-1)!.seq;
+    expect(snapshot).toBeGreaterThan(2);
+    entries.splice(0, snapshot - 2);
+    expect(entries[0]).toMatchObject({ seq: snapshot - 1, kind: 'ops' });
+    expect((await versions(address))![0].seq).toBe(snapshot);
+    expect(await textAt(address, snapshot)).toBe(`${'x'.repeat(SNAPSHOT_EVERY)}.\n`);
+  } finally {
+    done();
+  }
+});
+
 test('changes wait while the journal is full and the document is too long for a snapshot', async () => {
   const store = new MemStore();
   const done = served(store);
