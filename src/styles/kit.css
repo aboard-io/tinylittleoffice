@@ -1139,7 +1139,6 @@
       opacity 0.15s,
       transform 0.15s;
     z-index: 10;
-    max-width: calc(100vw - 2em);
   }
   .to-toast.shown {
     opacity: 1;

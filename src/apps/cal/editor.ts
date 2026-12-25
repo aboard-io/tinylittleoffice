@@ -385,9 +385,11 @@ export class ToCalEditor extends DocElement<CalView> {
     const e = this.editing;
     this.editing = null;
     if (e?.item) {
-      // The item is gone, so focus its day, or the first task on a schedule.
+      // The item is gone, so focus its day, or on a schedule the task that takes its place.
       const day = spanDays(e.item, this.zone)[0];
-      this.opener = this.view.gantt ? () => this.querySelector<HTMLElement>('.cal-trow .cal-grip') : () => this.querySelector<HTMLElement>(`.cal-cell[data-day="${day}"] .cal-n`);
+      const grips = () => [...this.querySelectorAll<HTMLElement>('.cal-trow .cal-grip')];
+      const row = grips().findIndex((g) => g.closest<HTMLElement>('.cal-trow')!.dataset.at === String(e.item!.at));
+      this.opener = this.view.gantt ? () => grips()[row] ?? grips().at(-1) ?? null : () => this.querySelector<HTMLElement>(`.cal-cell[data-day="${day}"] .cal-n`);
     }
     this.close();
     if (e?.item) this.edit(removeSpan(this.doc, e.item));

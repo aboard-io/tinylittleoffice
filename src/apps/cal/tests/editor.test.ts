@@ -265,6 +265,22 @@ test('on the schedule, dragging a bar moves its task and dragging its end extend
   expect(fresh.last()).toContain('  - 2027-03-03 to 2027-03-06: Draw\n');
 });
 
+test('deleting a task in its dialog focuses the task that takes its place', async () => {
+  const { el } = await editor('---\nview: gantt\n---\n- 2027-03-01: One\n- 2027-03-02: Two\n- 2027-03-03: Three\n');
+  const remove = async (at: number) => {
+    const bar = el.querySelector<SVGRectElement>(`.track[data-at="${at}"]`)!;
+    const [x, y] = centre(bar);
+    pointer(bar, 'pointerdown', x, y);
+    pointer(el.querySelector('.cal-chart')!, 'pointerup', x, y);
+    await settle(el);
+    button(dialog(), 'Delete').click();
+    await settle(el);
+    return document.activeElement?.closest('.cal-trow')?.querySelector('to-text')?.textContent!.trim();
+  };
+  expect(await remove(1)).toBe('Three');
+  expect(await remove(1)).toBe('One');
+});
+
 test('on the schedule a tap on a bar opens its task, and Insert adds one after it', async () => {
   const { el, last } = await editor(PLAN);
   const sketch = el.querySelector<SVGRectElement>('.track[data-at="1"]')!;
