@@ -304,6 +304,92 @@ test('a sort leaves last rows that read their own column where they are; a formu
   expect(foot('a|1|=B1*2', 'b|2|=B2*2')).toStrictEqual([2, 2]);
 });
 
+/** A cash book: a date, words, money in and out, and a balance that runs down it. */
+const book = (lines: [string, string, number, number][], opening: 'formula' | 'typed' | 'above', blankAbove = false) => {
+  const skip = +blankAbove + +(opening !== 'formula');
+  const rows = lines.map(([d, what, x, y], i) => [d, what, String(x), String(y), i + skip || opening === 'above' ? `=E${i + skip}+C${i + skip + 1}-D${i + skip + 1}` : '=C1-D1']);
+  const first = { formula: [], typed: [['', 'Opening', '', '', '100']], above: [['', 'Opening', '', '', '=100']] }[opening];
+  return grid(
+    [...(blankAbove ? [['', 'Cash book']] : []), ...first, ...(blankAbove && opening === 'formula' ? rows.map((r, i) => (i ? r : [...r.slice(0, 4), '=C2-D2'])) : rows)],
+    ['date', 'text', 'money', 'money', 'money'],
+  );
+};
+
+test('property: after a sort by any column a running balance runs in the new order and ends at the same amount', () => {
+  const line = fc.tuple(
+    fc.integer({ min: 1, max: 28 }).map((d) => `2026-10-${String(d).padStart(2, '0')}`),
+    fc.constantFrom('Milk', 'Stamps', 'Cards', ''),
+    fc.nat(500),
+    fc.nat(500),
+  );
+  const typedOf = (t: Table) => t.rows.map((r) => r.filter((v) => !v.startsWith('=')).join('|')).sort();
+  holds(
+    fc.record({
+      lines: fc.array(line, { minLength: 3, maxLength: 8 }),
+      opening: fc.constantFrom('formula' as const, 'typed' as const, 'above' as const),
+      blank: fc.boolean(),
+      c: fc.nat(4),
+      down: fc.boolean(),
+    }),
+    ({ lines, opening, blank, c, down }) => {
+      const t = book(lines, opening, blank);
+      const was = values(t);
+      const next = { ...t, rows: sortRows(t, c, down, was, footRow(t, true)).values };
+      const now = values(next);
+      expect(now.flat().filter(isError)).toStrictEqual([]);
+      expect(typedOf(next)).toStrictEqual(typedOf(t));
+      expect(now.at(-1)![4]).toBe(was.at(-1)![4]);
+      let run = 0;
+      now.forEach((r, i) => i >= +blank && expect(r[4]).toBe((run += r[1] === 'Opening' ? 100 : (r[2] as number) - (r[3] as number))));
+      // The lines themselves are in order, under what opens the book.
+      const keys = now.slice(+blank + +(opening !== 'formula')).map((r) => r[0] as number);
+      if (c === 0) expect(keys).toStrictEqual([...keys].sort((a, b) => (down ? b - a : a - b)));
+    },
+  );
+});
+
+test('a sort keeps in place every column that is one formula copied down over other rows', () => {
+  const sorted = (rows: string[][], c: number, down = false) => {
+    const t = grid(rows);
+    return sortRows(t, c, down, values(t), footRow(t, true)).values;
+  };
+  // A loan: the interest reads the balance of the row above, so both stay.
+  const loan = grid([['0', '', '', '1000'], ...[2, 3, 4, 5].map((n) => [String(n - 1), '100', `=D${n - 1}*0.01`, `=D${n - 1}+C${n}-B${n}`])]);
+  const back = values({ ...loan, rows: sortRows(loan, 0, true, values(loan), footRow(loan, true)).values });
+  expect(back.map((r) => r[0])).toStrictEqual([0, 4, 3, 2, 1]);
+  expect(back.map((r) => r[3])).toStrictEqual(values(loan).map((r) => r[3]));
+  // Line numbers, and the change since the line above.
+  expect(
+    sorted(
+      [
+        ['1', 'b', '5', ''],
+        ['=A1+1', 'c', '9', '=C2-C1'],
+        ['=A2+1', 'a', '7', '=C3-C2'],
+      ],
+      1,
+    ),
+  ).toStrictEqual([
+    ['1', 'a', '7', ''],
+    ['=A1+1', 'b', '5', '=C2-C1'],
+    ['=A2+1', 'c', '9', '=C3-C2'],
+  ]);
+  // A formula over its own row goes with it, also where one row has a formula of its own.
+  expect(
+    sorted(
+      [
+        ['b', '2', '=B1*2'],
+        ['c', '3', '=B2*5'],
+        ['a', '1', '=B3*5'],
+      ],
+      0,
+    ),
+  ).toStrictEqual([
+    ['a', '1', '=B1*5'],
+    ['b', '2', '=B2*2'],
+    ['c', '3', '=B3*5'],
+  ]);
+});
+
 test('property: sorted by any column, typed cells are in the order of their values, blanks last, and a total at the foot comes to the same', () => {
   const typed: [ColType, fc.Arbitrary<string>][] = [
     ['money', fc.tuple(fc.integer({ min: -5000, max: 5000 }), fc.nat(3)).map(([n, k]) => [String(n), `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US')}`, `(${Math.abs(n)})`, `${n} EUR`][k])],

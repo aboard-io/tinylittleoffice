@@ -462,8 +462,13 @@ place, charts leave them out, and a row inserted just above them is included in 
 
 **Sorting.** `sortRows` orders rows by the values in a column: numbers, then words, then blanks. It leaves in place the
 total rows and also (`footRow(t, true)`) the last rows with a formula that reads other rows of its own column, such as
-`=B1+B2`, because moved, it could read itself. A formula copied down from the row above, such as a running total, sorts.
-Charts still draw those rows.
+`=B1+B2`, because moved, it could read itself. Charts still draw those rows.
+
+A formula moves with its row, and what it reads in that row moves with it. A column that is one formula copied down over
+other rows, such as a balance (`=F1+D2-E2`), stays in place while the other columns sort, so it runs in the new order. Its
+first cell may differ, as an opening amount does. For a column that reads itself, that first row is sorted too only if
+its formula reads the same cells of its row as the ones below (`=D1-E1`, or both none, as in line numbers). Otherwise it
+stays at the top.
 
 ---
 

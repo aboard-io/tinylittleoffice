@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { createHash } from 'node:crypto';
 import { strFromU8, unzipSync } from 'fflate';
 import { pageSvg } from '../../../kit/draw/draw.ts';
-import { applyAll, invertAll, parse, tableAt, write, type Doc } from '../../../doc/index.ts';
+import { applyAll, evaluateTable, footRow, invertAll, isError, parse, tableAt, write, type Doc } from '../../../doc/index.ts';
 import { chartData, suggestChart } from '../../../kit/draw/chart.ts';
 import { toExcelFormula } from '../../../kit/file/xlsx.ts';
 import {
@@ -572,4 +572,20 @@ test("a wide sheet's thumbnail is landscape with only its first six columns", ()
   // A sheet with a chart has the chart as its thumbnail, which is already landscape.
   const chart = def.view('---\nchart: bar\n---\n' + SHEET10, { small: true, thumb: true })[0];
   expect(chart.w).toBeGreaterThan(chart.h);
+});
+
+test('a template sorted by any column has no new error, and its totals come to the same', () => {
+  // The cup's semifinals name the winners of certain rows, so its rows have one order.
+  for (const { id, doc: text } of templates().filter((x) => x.id !== 'bracket')) {
+    const doc = parse(text);
+    const t = tableAt(doc, 0)!;
+    const was = evaluateTable(t).values;
+    const totals = (v: typeof was) => v.slice(footRow(t)).map((r) => r.map((x) => (typeof x === 'number' ? +x.toFixed(6) : x)));
+    for (let c = 0; c < t.cols.length; c++)
+      for (const down of [false, true]) {
+        const now = evaluateTable(tableAt(applyAll(doc, sortBy(doc, c, down)), 0)!).values;
+        expect(now.flat().filter(isError), `${id} by ${t.cols[c].name}`).toStrictEqual(was.flat().filter(isError));
+        expect(totals(now), `${id} by ${t.cols[c].name}`).toStrictEqual(totals(was));
+      }
+  }
 });
