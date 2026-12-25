@@ -621,7 +621,7 @@ test('exported footnotes are numbered items right under their own item', () => {
   expect(opml).toContain(
     '        <outline text="Pricing[1]">\n          <outline text="[1] Per seat"/>\n        </outline>\n      </outline>\n      <outline text="Marketing"/>\n    </outline>\n    <outline text="Wrap up"/>\n',
   );
-  expect(built('opml', '- Only^[note & <more>]\n')).toContain('    <outline text="Only[1]">\n      <outline text="[1] note &amp; &lt;more>"/>\n    </outline>\n  </body>');
+  expect(built('opml', '- Only^[note & <more>]\n')).toContain('    <outline text="Only[1]">\n      <outline text="[1] note &amp; &lt;more&gt;"/>\n    </outline>\n  </body>');
   // The document is not changed: its notes stay inline.
   expect(write(parse(NOTED))).toBe(NOTED);
 });
