@@ -44,6 +44,9 @@ export function open(file) {
     /** The changes after the one numbered `n`, in order. */
     since: (id, n) => since.all(id, n).map((c) => ({ ...c, ops: JSON.parse(c.ops) })),
 
+    /** The operations after a version, as one list. */
+    after: (id, version) => missed.all(id, version).flatMap((c) => JSON.parse(c.ops).slice(Math.max(0, version - c.base))),
+
     /**
      * Takes operations written against version `base`, carries them over what came after it, keeps them and tells the open
      * pages. A batch sent twice is taken once. Throws, and changes nothing, if they no longer fit.
@@ -54,8 +57,7 @@ export function open(file) {
       if (!doc || !Number.isInteger(base) || base < 0 || base > doc.version) throw new Error('No such document or version');
       // A lock names cells by their place, which moves under other people's changes.
       if (ops.some((op) => op.op === 'head' && op.key === 'lock')) throw new Error('A shared document has no lock');
-      const over = missed.all(id, base).flatMap((c) => JSON.parse(c.ops).slice(Math.max(0, base - c.base)));
-      const landed = rebase(ops, over);
+      const landed = rebase(ops, documents.after(id, base));
       const text = write(applyAll(parse(doc.text), landed));
       keptDoc(parse(text));
       const version = doc.version + landed.length;
@@ -103,7 +105,7 @@ export const storeFor = (documents, person) => {
       return doc && { app: doc.app, text: doc.text, version: String(doc.version) };
     },
     set(id, text, version, ops) {
-      // It is refused if someone has typed since the assistant read the document. It reads again and tries once more.
+      // Refused if someone has typed in the meantime. The edit is then carried over what they did, with `since`.
       if (String(documents.get(id)?.version) !== version) return undefined;
       documents.change(id, Number(version), crypto.randomUUID(), ops);
       return String(documents.get(id).version);
@@ -112,6 +114,7 @@ export const storeFor = (documents, person) => {
       const { id, version } = documents.add(app, text);
       return { id, version: String(version) };
     },
+    since: (id, version) => documents.after(id, Number(version)),
     list: (query) => documents.list(query),
   };
 };

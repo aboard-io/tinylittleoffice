@@ -11,7 +11,7 @@ import { arbitraryEdits, RUNS } from './doc/tlo-grammar.ts';
 function memory(first: Record<string, { app: string; text: string }> = {}) {
   const rows = new Map(Object.entries(first).map(([id, d]) => [id, { ...d, n: 1 }]));
   const log: Op[][] = [];
-  const store: Required<DocStore> = {
+  const store: Required<Omit<DocStore, 'since'>> = {
     get: (id) => {
       const d = rows.get(id);
       return d && { app: d.app, text: d.text, version: String(d.n) };
@@ -119,6 +119,60 @@ describe('two at once', () => {
       { numRuns: RUNS / 4 },
     );
     expect(done).toBeGreaterThan(RUNS / 12);
+  });
+});
+
+describe('while someone types, with the operations since a version', () => {
+  const FOUR = 'One.\n\nTwo.\n\nThree.\n\nFour.\n';
+  /** An assistant that read `text`, and edits it after `theirs` was done to it. */
+  async function meet(theirs: Op[], ops: unknown[], text = FOUR) {
+    const { rows, store } = memory({ a: { app: 'write', text } });
+    const kept = write(applyAll(parse(text), theirs));
+    rows.set('a', { app: 'write', text: kept, n: 2 });
+    const { gave, refused } = await (await open({ ...store, since: (_, version) => (version === '1' ? theirs : undefined) }))('doc_edit', { id: 'a', version: '1', ops });
+    return { gave, refused, text: rows.get('a')!.text, kept };
+  }
+  const typed: Op = { op: 'text', at: 1, from: 3, to: 3, runs: [{ t: ', typed' }] };
+  const above: Op = { op: 'splice', at: 0, n: 0, blocks: parse('Zero.\n').blocks };
+
+  test('an edit of other blocks is kept, on the blocks it was written for, and gives no version to edit again unread', async () => {
+    const { gave, text } = await meet([above, { ...typed, at: 2 }], [{ op: 'put', at: 2, n: 1, text: 'Third.\n' }]);
+    expect(text).toBe('Zero.\n\nOne.\n\nTwo, typed.\n\nThird.\n\nFour.\n');
+    expect(gave).toStrictEqual({ total: 5, added: 1, removed: 1, findings: [] });
+  });
+  test('an edit of what they changed is refused, and so is one of a version the store does not know', async () => {
+    for (const [theirs, op] of [
+      [typed, { op: 'put', at: 1, n: 1, text: 'Second.\n' }],
+      [typed, { op: 'splice', at: 0, n: 3, blocks: [] }],
+      [
+        { op: 'splice', at: 1, n: 1, blocks: [] },
+        { op: 'text', at: 1, from: 0, to: 3, runs: [{ t: 'Deux' }] },
+      ],
+      [
+        { op: 'head', key: 'title', value: 'Hers' },
+        { op: 'head', key: 'title', value: 'Mine' },
+      ],
+    ] as [Op, unknown][]) {
+      const { refused, text, kept } = await meet([theirs], [op]);
+      expect(refused, JSON.stringify(op)).toMatch(/^Someone changed the document/);
+      expect(text).toBe(kept);
+    }
+  });
+  test('property: whatever each side does, the edit is refused and changes nothing, or both are in the text', async () => {
+    let both = 0;
+    await fc.assert(
+      fc.asyncProperty(arbitraryEdits(), fc.nat(), async ({ doc, ops }, n) => {
+        // Theirs is a typed word in one block. If the edit is kept, so is the word.
+        const at = doc.blocks.findIndex((b, i) => i >= n % Math.max(1, doc.blocks.length) && b.k === 'p');
+        if (at < 0 || !ops.length) return;
+        const { refused, text, kept } = await meet([{ op: 'text', at, from: 0, to: 0, runs: [{ t: 'QQTYPEDQQ' }] }], ops, write(doc));
+        if (refused !== undefined) return void expect(text).toBe(kept);
+        both++;
+        expect(text).toContain('QQTYPEDQQ');
+      }),
+      { numRuns: RUNS / 4 },
+    );
+    expect(both).toBeGreaterThan(0);
   });
 });
 

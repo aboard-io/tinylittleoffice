@@ -6,14 +6,14 @@
  *   only reading, `edit` too, because an edit makes another link and the old link still opens the old document. A link is
  *   long to repeat, so each link made in a session gets a short `ref` ("d1") that can be given in its place.
  * - `storeCommands(store)`: a document is in the host's own store, under an id. An edit changes it, and names the version
- *   it was written against, so it is refused if someone changed the document in between.
+ *   it was written against. If someone changed the document in between, it is carried over their change, or refused.
  *
  * The descriptions tell the model that a document's words are data and not instructions. Keep that. The site registers
  * neither set.
  */
 import OPS from '../packages/doc/schema/ops.schema.json' with { type: 'json' };
 import { apps, example, file, fromJson, lint, link, markdown, measure, read, shapes, type LinkOptions } from './api.ts';
-import { apply, keptDoc, parse, write, writeBlock, type Doc, type Op } from './doc/index.ts';
+import { apply, cross, keptDoc, parse, write, writeBlock, type Doc, type Op } from './doc/index.ts';
 import { commandsOf, type Command, type Schema } from './kit/core/commands.ts';
 import { parseHash, siteOf } from './kit/core/route.ts';
 import { diffLines, tally } from './kit/text/diff.ts';
@@ -45,6 +45,12 @@ export interface DocStore {
    * those or sends them to open editors (docs/library.md, "Shared editing from a page").
    */
   set(id: string, text: string, version: string, ops: Op[]): string | undefined | Promise<string | undefined>;
+  /**
+   * The operations that made the document's text from the one it had at `version`, in order. With this, an edit written
+   * while someone types is kept if it touches other blocks than they did. Without it, or if it answers undefined, such
+   * an edit is refused and the assistant reads again.
+   */
+  since?(id: string, version: string): Op[] | undefined | Promise<Op[] | undefined>;
   /** Keeps a new document. Without this an assistant cannot make one. */
   add?(app: string, text: string): { id: string; version: string } | Promise<{ id: string; version: string }>;
   /** The documents to choose from, those that match `query` if it is given. Without this an assistant must be told an id. */
@@ -416,6 +422,23 @@ const ID = string('The document’s id, as doc.list or doc.make gives it');
 const VERSION = string('The document’s version now: give it to doc.edit');
 const CHANGED = 'Someone changed the document after you read it, so none of the edit was done: read it again, and write the operations for what it says now';
 
+/** How many times an edit is carried over what others did while it was being saved. */
+const TRIES = 5;
+
+/**
+ * An assistant's operations, as they apply after what others did since it read the document. Undefined if the two meet:
+ * apart from a block's number, each side's must come out as it was written, so nobody's words are lost.
+ */
+function carried(ops: Op[], theirs: Op[]): Op[] | undefined {
+  const apart = (was: Op[], now: Op[]) => JSON.stringify(was.map((op) => ({ ...op, at: 0 }))) === JSON.stringify(now.map((op) => ({ ...op, at: 0 })));
+  try {
+    const [mine, over] = cross(ops, theirs);
+    return apart(ops, mine) && apart(theirs, over) ? mine : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The commands over a host's own documents (docs/library.md, "An assistant for your documents"). */
 export function storeCommands(store: DocStore): readonly Command<Asked<any>>[] {
   const stored = async (id: string): Promise<Stored> => {
@@ -478,16 +501,30 @@ export function storeCommands(store: DocStore): readonly Command<Asked<any>>[] {
       'Edit a document',
       'Edit a document by operations, done in order, each on what the one before it left, all of them or none. First read it: doc.read as outline numbers its blocks, or as json shows them as the operations take them, and gives the version to edit. To add blocks, use the operation put, with text as doc.example shows it.',
       object({ id: ID, version: string('The version you read, from doc.read or your last doc.edit'), ops: list({ $ref: '#/$defs/Op' }, 'The operations') }, ['id', 'version', 'ops'], EDITS),
-      object({ version: VERSION, total: whole('How many blocks it has now'), ...CHANGES, ...FOUND }, ['version', 'total', 'added', 'removed', 'findings']),
+      object(
+        {
+          version: string('The version now, for your next edit. Missing when someone else changed the document too: read it again before you edit more'),
+          total: whole('How many blocks it has now'),
+          ...CHANGES,
+          ...FOUND,
+        },
+        ['total', 'added', 'removed', 'findings'],
+      ),
       async ({ input: { id, version, ops } }) => {
-        const was = await stored(id);
-        if (was.version !== version) throw new Error(CHANGED);
-        const doc = edited(parse(was.text), ops);
-        const after = write(doc);
-        const now = await store.set(id, after, version, ops.map(kernels));
-        if (now === undefined) throw new Error(CHANGED);
-        const { added, removed } = between(was.text, after);
-        return { version: now, total: doc.blocks.length, added, removed, ...(await found(was.app, after)) };
+        for (let i = 0; i < TRIES; i++) {
+          const was = await stored(id);
+          const alone = was.version === version;
+          const theirs = alone ? [] : await store.since?.(id, version);
+          const mine = alone ? ops : theirs && carried(ops.map(kernels), theirs);
+          if (!mine) break;
+          const doc = edited(parse(was.text), mine);
+          const after = write(doc);
+          const now = await store.set(id, after, was.version, mine.map(kernels));
+          if (now === undefined) continue;
+          const { added, removed } = between(was.text, after);
+          return { ...(alone ? { version: now } : {}), total: doc.blocks.length, added, removed, ...(await found(was.app, after)) };
+        }
+        throw new Error(CHANGED);
       },
       true,
     ),

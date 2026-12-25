@@ -101,8 +101,8 @@ same functions to a page at `/api.js`.
 
 ## An assistant for your documents
 
-`documentTools` gives a model tools for documents in your database. You write two functions, `get` and `set`, and two
-optional ones, `add` and `list`. The tools see only what those return, so check there what the person may read and change.
+`documentTools` gives a model tools for documents in your database. You write two functions, `get` and `set`, and up
+to three optional ones: `since`, `add` and `list`. The tools see only what those return, so check there what the person may read and change.
 
 ```js
 import { documentTools } from 'tinylittleoffice';
@@ -117,7 +117,7 @@ await mcp(body);                                            // or answer one MCP
 ```
 
 An edit names the version it was written against and changes only the blocks it names. If someone typed meanwhile it is
-refused, and the model is told to read again. `set` also gets the edit's operations, so an open editor can show it at once.
+refused and the model is told to read again. If your store has `since`, the edit is refused only when both changed one block. `set` also gets the edit's operations, so an open editor can show it at once.
 The [guide](https://github.com/aboard-io/tinylittleoffice/blob/main/docs/library.md#an-assistant-for-your-documents) has the rest.
 
 ## As tools for a model

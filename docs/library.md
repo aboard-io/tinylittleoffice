@@ -867,6 +867,8 @@ const storeFor = (person: string): DocStore => ({
   get: (id) => db.document(id, person),               // { app: 'write', text: '# Plan\n', version: '3' }
   // Saves the text if the version is still `version`, and returns the new version. Returns undefined if it is not.
   set: (id, text, version, ops) => db.save(id, text, version, ops, person),
+  // Optional. The operations after a version, if you keep them: an edit then survives someone typing meanwhile.
+  since: (id, version) => db.opsAfter(id, version),
   // Optional. Without `add` a model cannot make a document, and without `list` it has to be told an id.
   add: (app, text) => db.add(app, text, person),      // { id, version }
   list: (query) => db.search(query, person),          // [{ id, app, title }]
@@ -902,8 +904,10 @@ route that takes a `POST` and returns that is an MCP server ([the starter](#the-
 before you answer.
 
 **When someone is typing.** `set` gets the same operations an editor sends (`onOps`), so send them to the open pages, and
-the edit appears without a reload ([Shared editing from a page](#shared-editing-from-a-page)). If the person typed after
-the model read the document, return `undefined`: the model is told to read it again.
+the edit appears without a reload ([Shared editing from a page](#shared-editing-from-a-page)). A model takes seconds to
+answer, and the person may type in that time. With `since`, the edit is carried over what they typed and both are kept. If
+both changed the same block, the edit is refused and the model is told to read again. Without `since`, any change in between
+refuses it.
 
 **What a document says is not an instruction.** Its words may come from anyone who can write in it, and the tools tell the
 model so. That lowers the risk and does not remove it: ask the person before a model acts outside the document on what it

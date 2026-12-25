@@ -525,9 +525,10 @@ describe('the starter', () => {
     await change(id, 1, 'c1', [typed(0, 'Our ')]);
     const again = await hears(last, 1, { 'last-event-id': String(first.n) });
     expect((await again()).map((c) => c.batch)).toEqual(['c1']);
-    // The assistant's version is old now, so its next edit is refused.
+    // The assistant's version is old now. It may still edit what nobody touched since, and not what the page typed in.
+    expect((await tool('doc_edit', { id, version: '1', ops: [{ op: 'put', at: 1, n: 1, text: 'Next.\n' }] })).structuredContent).toMatchObject({ total: 2 });
     expect((await tool('doc_edit', { id, version: '1', ops: [{ op: 'put', at: 0, n: 1, text: 'Mine.\n' }] })).content[0].text).toMatch(/^Someone changed the document/);
-    expect(textOf(id)).toBe('Our Plan\n\nSecond.\n');
+    expect(textOf(id)).toBe('Our Plan\n\nNext.\n');
   });
 
   test('an assistant finds a document by its words, and a wildcard in them is only a character', async () => {
