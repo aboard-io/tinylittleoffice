@@ -610,8 +610,8 @@ export class ToWriteEditor extends DocElement<Doc> {
   private openOf(at: number): ContextEntry[] {
     const b = this.doc.blocks[at];
     if (b?.k !== 'fence' || !b.lang || b.lang === IMAGE_LANG) return [];
-    const link = host.link(b.lang, b.body);
-    return [{ label: t('common-open-in-new-tab'), icon: UI.open, does: () => void window.open(link, '_blank', 'noopener') }];
+    const { lang, body } = b;
+    return [{ label: t('common-open-in-new-tab'), icon: UI.open, does: () => host.open(lang, body) }];
   }
   moveCard(at: number, by: 1 | -1) {
     const ops = moveBlock(this.doc, at, by);

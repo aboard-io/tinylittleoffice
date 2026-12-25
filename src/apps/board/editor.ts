@@ -989,7 +989,7 @@ export class ToBoardEditor extends DocElement<BoardView> {
   }
   /** The hand-off: the same table, opened in the Spreadsheet in a tab of its own, where the page says documents open. */
   openInSheet() {
-    window.open(host.link('sheet', write(this.doc)), '_blank', 'noopener');
+    host.open('sheet', write(this.doc));
   }
   /** The place of the lane in hand; -1 for none. */
   get shaping(): number {

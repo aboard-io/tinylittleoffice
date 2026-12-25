@@ -639,7 +639,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
       const known = !!lookup.appOf(b.lang);
       return [
         ...(known ? [{ label: t('common-edit'), icon: UI.pen, does: () => void this.editSub() }] : []),
-        { label: t('common-open-in-new-tab'), icon: UI.open, does: () => void window.open(host.link(b.lang, b.body), '_blank', 'noopener') },
+        { label: t('common-open-in-new-tab'), icon: UI.open, does: () => host.open(b.lang, b.body) },
         remove,
       ];
     }

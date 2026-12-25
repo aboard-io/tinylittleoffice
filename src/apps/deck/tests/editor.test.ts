@@ -1072,8 +1072,8 @@ test('the presenter window: the slide, what comes next, the notes and a timer; i
     // Not allowed: said, and the show goes on with its notes.
     window.open = () => null;
     el.present();
-    await el.updateComplete;
-    el.togglePresenter();
+    await until(() => !!el.querySelector('.deck-show'));
+    el.querySelector('.deck-show')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true, cancelable: true }));
     await until(() => !!el.querySelector('.deck-show .notes'));
   } finally {
     window.open = real;

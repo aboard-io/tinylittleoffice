@@ -139,6 +139,9 @@ export function packDoc(doc: string): { flag: Flag; bytes: Uint8Array } {
 /** The most a document may inflate to, so a small link cannot unpack to gigabytes. */
 export const MAX_DOC_BYTES = 4 * 1024 * 1024;
 
+/** How much of a link is inflated at a time, in bytes. Deflate grows at most about a thousandfold. */
+const SLICE = 1024;
+
 function inflate(bytes: Uint8Array, dictionary?: Uint8Array): Uint8Array {
   const parts: Uint8Array[] = [];
   let size = 0;
@@ -147,7 +150,9 @@ function inflate(bytes: Uint8Array, dictionary?: Uint8Array): Uint8Array {
     if (size > MAX_DOC_BYTES) throw new Error('document too large');
     parts.push(chunk);
   });
-  inf.push(bytes, true);
+  // In slices, so that the check above stops a hostile link before the rest of it inflates.
+  for (let i = 0; i < bytes.length; i += SLICE) inf.push(bytes.subarray(i, i + SLICE), false);
+  inf.push(new Uint8Array(), true);
   const out = new Uint8Array(size);
   parts.reduce((at, p) => (out.set(p, at), at + p.length), 0);
   return out;

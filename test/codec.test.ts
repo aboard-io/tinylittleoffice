@@ -62,6 +62,9 @@ test('a link that would unpack to a mountain is refused', () => {
   const bomb = deflateSync(new Uint8Array(4 * MAX_DOC_BYTES), { level: 9 });
   expect(bomb.length).toBeLessThan(20_000);
   expect(() => unpackDoc('z', bomb)).toThrow(/too large/);
+  // It is given up at the limit, before the broken end is reached.
+  bomb.fill(255, bomb.length - 100);
+  expect(() => unpackDoc('z', bomb)).toThrow(/too large/);
   const big = 'x'.repeat(MAX_DOC_BYTES / 4);
   expect(unpackDoc('z', deflateSync(new TextEncoder().encode(big)))).toBe(big);
 });

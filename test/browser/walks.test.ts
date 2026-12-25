@@ -8,7 +8,8 @@
 //   focus      the focus is inside whatever is open, else inside the document or the chrome; never under aria-hidden
 //   back       after Escape (or a tap on a dialog's backdrop) the focus is where it was when the thing opened (or on what
 //              was tapped to open it, or, for a command's dialog opened from a button, on the words it acts on)
-//   modal      at most one modal <dialog> is open, and none is shown while another is (one hands over to the next)
+//   modal      at most one modal <dialog> is open, and none is shown while another is (one hands over to the next), but
+//              for the dialogs of an editor that is itself in a dialog (a calendar in a letter): they sit inside it
 //   window     the window never scrolls, nor the chrome round the column (the column does)
 //   link       the address, flushed, is the document the shell holds, which the kernel writes back as it reads it
 //   bar        the app's bar, where it is shown, is one row inside the visible window
@@ -83,7 +84,7 @@ const showModal = HTMLDialogElement.prototype.showModal;
 function watchOpening() {
   stacked.length = 0;
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
-    const under = [...document.querySelectorAll('dialog')].filter((d) => d !== this && d.matches(':modal'));
+    const under = [...document.querySelectorAll('dialog')].filter((d) => !d.contains(this) && d.matches(':modal'));
     if (!this.open && under.length) stacked.push(`${describeEl(this)} was shown over ${under.map(describeEl).join(', ')}`);
     if (!this.open) openedFrom.set(this, document.activeElement);
     return showModal.call(this);
@@ -517,7 +518,7 @@ function check(r: Real, s: Step, before: Layer[]) {
   if (r.errors.length) broke(r, 'errors', r.errors.splice(0).join('; '));
 
   // modal
-  const modals = [...document.querySelectorAll('dialog')].filter((d) => d.matches(':modal'));
+  const modals = [...document.querySelectorAll('dialog:modal')].filter((d) => !d.querySelector('dialog:modal'));
   if (modals.length > 1) broke(r, 'modal', `${modals.length} modal dialogs open: ${modals.map(describeEl).join(', ')}`);
   if (stacked.length) broke(r, 'modal', stacked.splice(0).join('; '));
 

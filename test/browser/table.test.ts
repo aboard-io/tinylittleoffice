@@ -74,7 +74,7 @@ test('a grid: a row of headings and a row a record, each cell typed', async () =
   expect(cell(el, 'Ada', 'Company').querySelector('a')!.getAttribute('href')).toBe('#company-Aboard');
   expect(cell(el, 'Cy', 'Deal').textContent?.trim()).toBe('');
   // One cell takes Tab.
-  expect(el.querySelectorAll('[tabindex="0"]').length).toBe(1);
+  expect(el.querySelectorAll('[tabindex="0"]:not([popover])').length).toBe(1);
 });
 
 test('a click on a heading sorts by it, each type by its own order, an empty cell last; Shift sorts by it as well', async () => {
