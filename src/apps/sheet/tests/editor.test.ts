@@ -122,8 +122,9 @@ test('a column head opens what it holds, a sort, add and remove; names follow th
   names()[2].dispatchEvent(new Event('change', { bubbles: true }));
   await el.updateComplete;
   expect(last()).toMatch(/^Item \| Cost:money \| Paid on:date\n/);
-  await pick(el, head(1), 'High to low');
-  expect(last()).toMatch(/\nTotal \| =SUM\(B1:B2\) \|\nRent \| 1200 \|\nFood \| 450 \|\n$/);
+  await pick(el, head(1), 'Low to high');
+  // The total stays at the foot: anywhere else it would add itself up.
+  expect(last()).toMatch(/\nFood \| 450 \|\nRent \| 1200 \|\nTotal \| =SUM\(B1:B2\) \|\n$/);
   await pick(el, head(1), 'Add a column after');
   expect([...el.querySelectorAll('th .cl')].map((x) => x.textContent)).toEqual(['A', 'B', 'C', 'D']);
   expect(last()).toMatch(/^Item \| Cost:money \| ColC \| Paid on:date\n/);

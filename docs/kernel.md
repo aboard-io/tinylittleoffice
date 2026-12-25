@@ -275,7 +275,7 @@ export function withTable(doc: Doc, at: number, t: Table): Op[];
 export const firstTable = (doc: Doc) => doc.blocks.findIndex((b) => b.k === 'table');
 // and over a table's cells:
 refToRC, rcToRef, rangeOf, rangeRef, lockedRanges, isLocked, withLock, remapLock, shiftFormula, movedIn, movedOut,
-usedSize, copyCells, pasteCells, clearCells, fillCells, seriesOf, sortRows, nameKey, namedCells, ROWS (= 1000, the most a reference may name), MAX_COLS (26)
+usedSize, copyCells, pasteCells, clearCells, fillCells, seriesOf, sortRows, mapRefs, nameKey, namedCells, ROWS (= 1000, the most a reference may name), MAX_COLS (26)
 
 // src/doc/formula.ts
 export type CellValue = number | string | null;
