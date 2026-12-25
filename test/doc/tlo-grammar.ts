@@ -88,7 +88,7 @@ escape     = "\\" , ( "*" | "_" | "{" | "[" | "]" | "#" | "|" | "~" | "=" | ":" 
 /** The words the grammar's ? name ? terms are drawn from: plain ones, and the ones that have broken something. */
 export const POOLS: Record<string, string[]> = {
   key: ['title', 'by', 'chart', 'lock', 'currency', 'zone', 'theme', 'mode', 'kind', 'x-y'],
-  value: ['Hello', 'Two words', '"quoted"', 'bar', 'A1:B2', '$', 'Europe/London', 'שלום', '🚀 launch', 'a: b'],
+  value: ['Hello', 'Two words', '"quoted"', '""twice""', '"a" and "b"', '" a "', 'bar', 'A1:B2', '$', 'Europe/London', 'שלום', '🚀 launch', 'a: b'],
   words: [
     'word',
     'Two words',
@@ -430,10 +430,10 @@ export const arbitraryBlock: fc.Arbitrary<Block> = blockOf(arbitraryLine, arbitr
 /** One block as an editor may hold it before the format has its say: marks at the edges of its words. */
 export const edgyBlock: fc.Arbitrary<Block> = blockOf(edgyLine, edgyLines);
 
-/** A head: the shell's keys and an app's, values on one line with no spaces at their ends. */
-const arbitraryHead = fc
-  .dictionary(pick(['title', 'by', 'chart', 'lock', 'currency', 'zone', 'x-y']), pick(['Hello', 'Two words', 'bar', 'A1:B2', '$', 'שלום', '🚀 launch', 'a: b']), { maxKeys: 4 })
-  .map((h) => ({ ...h }));
+/** A head value: one line, quotes and spaces at its ends among them. */
+const headValue = pick(['Hello', 'Two words', 'bar', 'A1:B2', '$', 'שלום', '🚀 launch', 'a: b', '"Heroes"', '"Hamlet" and "Lear"', '"', '""', ' lead', 'trail ', '" "']);
+/** A head: the shell's keys and an app's. */
+const arbitraryHead = fc.dictionary(pick(['title', 'by', 'chart', 'lock', 'currency', 'zone', 'x-y']), headValue, { maxKeys: 4 }).map((h) => ({ ...h }));
 
 /** A document of the kernel: a head and blocks, as the format can say them; with `edges`, marks at the edges of the words too. */
 export const arbitraryDoc = (maxBlocks = 8, edges = false): fc.Arbitrary<Doc> =>
@@ -475,7 +475,9 @@ export function arbitraryOp(doc: Doc): fc.Arbitrary<Op> {
   /** The position, or the one before it when it cuts an emoji in two. */
   const whole = (at: number, i: number) => (cutsPair((doc.blocks[at] as Extract<Block, { runs: Run[] }>).runs, i) ? i - 1 : i);
   const ops: fc.Arbitrary<Op>[] = [
-    fc.record({ key: pick(['title', 'lock', 'chart', 'new']), value: fc.option(pick(['x', 'A1:B2', 'bar']), { nil: undefined }) }).map(({ key, value }): Op => ({ op: 'head', key, value })),
+    fc
+      .record({ key: pick(['title', 'lock', 'chart', 'new']), value: fc.option(fc.oneof(pick(['x', 'A1:B2', 'bar']), headValue), { nil: undefined }) })
+      .map(({ key, value }): Op => ({ op: 'head', key, value })),
     fc
       .integer({ min: 0, max: n })
       .chain((at) => fc.record({ n: fc.integer({ min: 0, max: n - at }), blocks: fc.array(arbitraryBlock, { maxLength: 2 }) }).map((x): Op => ({ op: 'splice', at, ...x }))),

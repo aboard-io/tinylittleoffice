@@ -423,11 +423,15 @@ const unTable = (lines: string[]): string[] =>
   lines.length > 1 && lines[0].includes('|') && SEP.test(lines[1]) && lines[1].includes('-') && /^\s*[-:|]/.test(lines[1]) ? [lines[0], '\\' + lines[1].trimStart(), ...lines.slice(2)] : lines;
 const guardEnd = (s: string) => (attrsAt(s) ? s.replace(/\{(?=[^{]*$)/, '\\{') : s);
 
-/** The header's lines, or '' when it is empty. */
+/** A head value on one line: each line break in it is a space. */
+export const oneLine = (s: string): string => s.replace(/\r\n|[\n\r\u2028\u2029]/g, ' ');
+
+/** The header's lines, or '' when it is empty. A value whose own quotes or outer spaces the reader would drop is written in quotes. */
 function writeHead(head: Head): string {
   const keys = Object.keys(head).filter((k) => head[k] !== undefined && head[k] !== '');
   if (!keys.length) return '';
-  return ['---', ...keys.map((k) => `${k}: ${String(head[k]).replace(/\n/g, ' ')}`), '---', ''].join('\n');
+  const value = (s: string) => (s !== s.trim() || /^".*"$/.test(s) ? `"${s}"` : s);
+  return ['---', ...keys.map((k) => `${k}: ${value(oneLine(String(head[k])))}`), '---', ''].join('\n');
 }
 
 /** A cell as written: "\\|" for a pipe, "\\\\" for a backslash, "<br>" for a line break, "\\ " for a space at either end. */

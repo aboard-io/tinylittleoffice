@@ -125,8 +125,9 @@ inline writer. A `rich` column's view parses its cells.
 byte for byte.
 
 - **Head**: `---` on the first line, `key: value` lines, closed by `---` or `...`. Keys are lowercased, and a value in
-  double quotes is unquoted. It is written only when it is not empty. Empty values are dropped, and a newline in a value
-  becomes a space.
+  double quotes is unquoted. It is written only when it is not empty. Empty values are dropped, and a line break in a
+  value becomes a space. A value that itself starts and ends with `"`, or has a space at an end, is written in one more
+  pair of quotes: the title `"Heroes"` is `title: ""Heroes""`.
 - **Attributes**: `{#id .cls key=value key="a b"}` at the end of a block, on the line after a table, or after a fence's
   language. Classes are written before values. `\{` keeps a brace as words.
 - **Headings**: `#` to `######`, with optional closing `#`s. A heading is one line.
