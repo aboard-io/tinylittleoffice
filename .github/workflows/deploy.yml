@@ -1,17 +1,20 @@
-# Deploys the site when a tag v* is pushed, or by hand for a tag that exists (docs/self-host.md, "How tinylittleoffice.com
-# is deployed"). A beta's tag, such as v2.0.0-beta.1, deploys nothing. It runs scripts/deploy.mjs (the checks, the
-# migrations, the Workers, npm), compares the live site with the build file by file, then makes the release.
+# Deploys your copy of the site from your fork, when a tag v* is pushed, or by hand for a tag that exists
+# (docs/self-host.md, "From GitHub, on a tag"). It does nothing where the repository variable SITE_URL is not set, as in
+# aboard-io/tinylittleoffice: tinylittleoffice.com runs version 1 and is deployed from that version's own tags. It runs
+# scripts/deploy.mjs (the checks, the migrations, the Workers), compares the live site with the build file by file, then
+# makes the release.
 #
-# Secrets: CLOUDFLARE_API_TOKEN (Workers Scripts, D1, Account Settings; Workers Routes and Zone Read on the one zone),
-# CLOUDFLARE_ACCOUNT_ID and NPM_TOKEN. Only the deploy step gets them. The environment `production` has no reviewer,
-# because a tag ruleset limits who may push a tag v*.
+# Variables: SITE_URL, the site's address (https://office.example.org/), and TINIER_URL, the shortener's.
+# Secrets: CLOUDFLARE_API_TOKEN (Workers Scripts, D1, Account Settings; Workers Routes and Zone Read on the one zone) and
+# CLOUDFLARE_ACCOUNT_ID. Only the deploy step gets them. The environment `production` has no reviewer, because a tag
+# ruleset limits who may push a tag v*.
 # Pin every action by its commit, with the version beside it: a moved tag could run other code in a job that holds a
 # token (test/deploy.test.ts).
 name: Deploy
 
 on:
   push:
-    tags: ['v*', '!v*-*']
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
@@ -29,18 +32,18 @@ concurrency:
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
-  # The site's address, for the canonical link and the link previews.
-  VITE_SITE_URL: https://tinylittleoffice.com/
+  # The addresses, for the canonical link, the link previews, the short links and the policy.
+  VITE_SITE_URL: ${{ vars.SITE_URL }}
+  VITE_TINIER: ${{ vars.TINIER_URL }}
 
 jobs:
   deploy:
+    if: vars.SITE_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 90
     environment: production
     permissions:
       contents: read
-      # For npm's provenance, which signs the package with the runner's identity.
-      id-token: write
     env:
       # The smoke run's preview port (playwright.config.ts).
       PW_PORT: 4179
@@ -52,7 +55,7 @@ jobs:
           fetch-depth: 0
       - name: The ref is a tag v*
         run: |
-          [[ "$TAG" == v* && "$TAG" != *-* ]] && git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || { echo "$TAG is not a release: a tag v* of this repository, and no beta." >&2; exit 1; }
+          [[ "$TAG" == v* ]] && git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || { echo "$TAG is not a release: a tag v* of this repository." >&2; exit 1; }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24
@@ -66,16 +69,15 @@ jobs:
           sudo apt-get install -y fonts-dejavu-core fonts-noto-core fonts-noto-cjk fonts-noto-extra
           bash scripts/fonts-box.sh
           fc-cache -f > /dev/null
-      - name: Deploy (the checks, the migrations, the Workers, npm)
+      - name: Deploy (the checks, the migrations, the Workers)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm run deploy
       - name: The live site is the build, file by file
         # New files take up to a minute to reach every edge, so it tries twice.
         run: |
-          npm run verify-deploy -- https://tinylittleoffice.com/ || { sleep 60; npm run verify-deploy -- https://tinylittleoffice.com/; }
+          npm run verify-deploy -- "$VITE_SITE_URL" || { sleep 60; npm run verify-deploy -- "$VITE_SITE_URL"; }
 
   release:
     needs: deploy
@@ -105,7 +107,7 @@ jobs:
       - name: The offline list, the worker and the policy
         run: node scripts/check-build.ts
       - name: This build is what the site serves
-        run: npm run verify-deploy -- https://tinylittleoffice.com/
+        run: npm run verify-deploy -- "$VITE_SITE_URL"
       - name: The archive (sorted, no times, no owners, so it is the same bytes too)
         run: tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C dist -cf - . | gzip -n > "$ARCHIVE"
       - name: Attest the build

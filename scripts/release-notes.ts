@@ -26,7 +26,7 @@ export function releaseNotes(v: Version, archive = 'dist.tar.gz', note = ''): st
     '',
     `- The archive is the build itself, attested by GitHub: \`gh attestation verify ${archive} -R ${REPO}\`.`,
     `- Build it yourself: \`git checkout ${name} && npm ci && npm run build\` gives the same bytes; \`npm run build:verify\` builds it twice and compares.`,
-    `- A running site: \`npm run verify-deploy -- https://tinylittleoffice.com/ ${name}\` fetches every file and compares it with this build. The site's own \`/version.json\` names the commit it runs.`,
+    `- A running site: \`npm run verify-deploy -- <its address> ${name}\` fetches every file and compares it with this build. The site's own \`/version.json\` names the commit it runs.`,
     '',
   ].join('\n');
 }

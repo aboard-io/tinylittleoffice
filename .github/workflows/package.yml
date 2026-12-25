@@ -1,0 +1,64 @@
+# Publishes the npm package and makes the release, when a tag v2.* or later is pushed here. Version 1's tags are the site's
+# (its own branch deploys them). A prerelease goes to npm as `beta`, and `latest` stays where it is (scripts/publish.mjs).
+#
+# Secret: NPM_TOKEN, a granular token that may publish tinylittleoffice. Only the publish step gets it, from the environment
+# `production`, which only a run from a tag v* can read.
+name: Package
+
+on:
+  push:
+    tags: ['v*', '!v0.*', '!v1.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # A fork has no right to the name on npm.
+    if: github.repository == 'aboard-io/tinylittleoffice'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      # For npm's provenance, which signs the package with the runner's identity.
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      - name: The commit passed CI on main
+        # CI ran every test on it. A tag on any other commit is refused.
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_REF_NAME is not on main." >&2; exit 1; }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: The package, packed, installed elsewhere and run
+        run: npx vitest run --project unit test/package.test.ts
+      - name: Publish
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node scripts/publish.mjs "$GITHUB_REF_NAME"
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: The release, with the changes since the last one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "The release $TAG exists already."; exit 0; fi
+          gh release create "$TAG" --verify-tag --title "Tiny Little Office $TAG" --generate-notes $([[ "$TAG" == *-* ]] && echo --prerelease || echo --latest=false)

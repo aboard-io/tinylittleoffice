@@ -61,7 +61,7 @@ test('the release notes have the tag, the commit, the script hashes and how to c
   expect(notes).toContain(`Tiny Little Office v1.0.0: the site's files as built from commit ${'b'.repeat(40)}`);
   expect(notes).toContain('- `sha256-abc=`\n- `sha256-def=`');
   expect(notes).toContain('gh attestation verify tinylittleoffice-v1.0.0.tar.gz -R aboard-io/tinylittleoffice');
-  expect(notes).toContain('npm run verify-deploy -- https://tinylittleoffice.com/ v1.0.0');
+  expect(notes).toContain('npm run verify-deploy -- <its address> v1.0.0');
   // The tag's own message comes first, if there is one.
   const told = releaseNotes(
     { commit: 'b'.repeat(40), tag: 'v1.0.0', built: '2026-10-10T09:00:00Z', csp: { scripts: [] } },

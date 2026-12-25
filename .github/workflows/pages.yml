@@ -1,4 +1,5 @@
-# The mirror on GitHub Pages, so that a link still opens when tinylittleoffice.com is down (docs/mirror.md). After a deploy
+# The mirror on GitHub Pages, so that a link still opens when tinylittleoffice.com is down (docs/mirror.md). Like that
+# site it runs version 1, and takes no other tag. After a deploy
 # succeeds, this builds the same tag for the mirror's address (npm run build:mirror) and publishes it. Then the mirror's
 # /version.json must name the tag. To run it by hand for a deployed tag: Actions, Pages mirror, Run workflow.
 #
@@ -31,7 +32,7 @@ env:
 jobs:
   mirror:
     # After a deploy that succeeded, or by hand.
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.repository == 'aboard-io/tinylittleoffice' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -54,7 +55,7 @@ jobs:
           tag="$ASKED"
           [[ -z "$tag" && "$RAN" == v* ]] && tag="$RAN"
           [[ -z "$tag" ]] && tag=$(curl -fsS https://tinylittleoffice.com/version.json | jq -r '.tag // empty')
-          [[ "$tag" == v* ]] || { echo "No tag v* to publish (asked '$ASKED', ran for '$RAN')." >&2; exit 1; }
+          [[ "$tag" == v1.* ]] || { echo "No tag of version 1 to publish (asked '$ASKED', ran for '$RAN')." >&2; exit 1; }
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

@@ -6,7 +6,7 @@ or on Cloudflare.
 
 ## What it is
 
-The mirror is the same tag as tinylittleoffice.com, built for its own address. After a successful deploy,
+The mirror is the same tag of version 1 as tinylittleoffice.com, built for its own address. After a successful deploy,
 `.github/workflows/pages.yml` checks out that tag, runs `npm run build:mirror`, publishes `dist/` to Pages and checks
 that the mirror's `/version.json` names the tag. To run it by hand for a deployed tag, use Actions, **Pages mirror**, Run
 workflow.

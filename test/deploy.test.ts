@@ -10,7 +10,7 @@ import { yaml } from './yaml.ts';
 
 const root = join(import.meta.dirname, '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
-const SECRETS = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'NPM_TOKEN'];
+const SECRETS = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'];
 
 interface Step {
   name?: string;
@@ -38,9 +38,10 @@ test('a tag v* runs the deploy, then checks the live site, then makes the releas
   const w = yaml(read('.github/workflows/deploy.yml')) as Workflow;
   // A tag, or a manual run for an existing tag. Not a push to main and not a pull request.
   expect(Object.keys(w.on).sort()).toEqual(['push', 'workflow_dispatch']);
-  // A beta's tag (v2.0.0-beta.1) is not deployed to the live site, from a push or by hand.
-  expect(w.on.push).toEqual({ tags: ['v*', '!v*-*'] });
-  expect(w.jobs.deploy.steps.some((s) => s.run?.includes('"$TAG" != *-*'))).toBe(true);
+  expect(w.on.push).toEqual({ tags: ['v*'] });
+  // It runs only in a repository that names its own site: here a tag must not replace tinylittleoffice.com, which runs version 1.
+  expect((w.jobs.deploy as Job & { if: string }).if).toBe("vars.SITE_URL != ''");
+  expect(read('.github/workflows/deploy.yml').replace(/^#.*$/gm, '')).not.toContain('tinylittleoffice.com');
   expect((w.on.workflow_dispatch as { inputs: Record<string, { required: boolean }> }).inputs.tag.required).toBe(true);
   // One deploy runs at a time, and the next one does not cancel it.
   expect(w.concurrency).toEqual({ group: 'deploy', 'cancel-in-progress': false });
@@ -49,11 +50,11 @@ test('a tag v* runs the deploy, then checks the live site, then makes the releas
   const deploy = w.jobs.deploy;
   expect(deploy['runs-on']).toBe('ubuntu-latest');
   expect(deploy.environment).toBe('production');
-  // The job with the Cloudflare and npm tokens can only read the code and request an identity for provenance.
-  expect(deploy.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+  // The job with the Cloudflare token can only read the code.
+  expect(deploy.permissions).toEqual({ contents: 'read' });
   const runs = deploy.steps.map((s) => s.run ?? '');
   const at = (cmd: string) => runs.findIndex((r) => r.split('\n').some((l) => l.trim().startsWith(cmd)));
-  for (const cmd of ['npm ci', 'npx playwright install --with-deps chromium webkit', 'bash scripts/fonts-box.sh', 'npm run deploy', 'npm run verify-deploy -- https://tinylittleoffice.com/'])
+  for (const cmd of ['npm ci', 'npx playwright install --with-deps chromium webkit', 'bash scripts/fonts-box.sh', 'npm run deploy', 'npm run verify-deploy -- "$VITE_SITE_URL"'])
     expect(at(cmd), cmd).toBeGreaterThanOrEqual(0);
   expect(at('npm ci')).toBeLessThan(at('npm run deploy'));
   expect(at('npm run deploy')).toBeLessThan(at('npm run verify-deploy'));
@@ -77,8 +78,32 @@ test('a tag v* runs the deploy, then checks the live site, then makes the releas
   expect(rel).toMatch(/gh release create [^\n]*--notes-file notes\.md/);
   expect(release.steps.some((s) => s.uses?.startsWith('actions/attest-build-provenance@'))).toBe(true);
   expect(JSON.stringify(release)).not.toMatch(/secrets\.(CLOUDFLARE|NPM)/);
-  // Only this workflow makes releases.
-  expect(readdirSync(join(root, '.github/workflows')).sort()).toEqual(['ci.yml', 'dependencies.yml', 'deploy.yml', 'pages.yml']);
+  expect(readdirSync(join(root, '.github/workflows')).sort()).toEqual(['ci.yml', 'dependencies.yml', 'deploy.yml', 'package.yml', 'pages.yml']);
+});
+
+test('a tag of version 2 or later publishes the package from here, from a commit on main, and only that step has the token', () => {
+  const w = yaml(read('.github/workflows/package.yml')) as Workflow;
+  expect(w.on).toEqual({ push: { tags: ['v*', '!v0.*', '!v1.*'] } });
+  expect(w.permissions).toEqual({ contents: 'read' });
+  const job = w.jobs.publish as Job & { if: string };
+  expect(job.if).toBe("github.repository == 'aboard-io/tinylittleoffice'");
+  expect(job.environment).toBe('production');
+  expect(job.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
+  const at = (what: string) => job.steps.findIndex((s) => s.run?.includes(what));
+  expect(at('git merge-base --is-ancestor "$GITHUB_SHA" origin/main')).toBeLessThan(at('npm ci'));
+  expect(at('test/package.test.ts')).toBeLessThan(at('node scripts/publish.mjs'));
+  expect(job.steps.filter((s) => JSON.stringify(s).includes('secrets.'))).toEqual([job.steps[at('node scripts/publish.mjs')]]);
+  expect(JSON.stringify(w.jobs.release)).not.toMatch(/secrets\./);
+});
+
+test('a prerelease is published under its own name and not as latest, and only for the tag of its version', () => {
+  const { version } = JSON.parse(read('packages/doc/package.json')) as { version: string };
+  const publish = (...args: string[]) =>
+    spawnSync(process.execPath, ['scripts/publish.mjs', ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, NPM_TOKEN: '', ACTIONS_ID_TOKEN_REQUEST_URL: '' } });
+  const said = publish(`v${version}`, '--dry-run').stdout;
+  expect(said).toBe(`tinylittleoffice ${version}: npm publish --access public --provenance=false --tag ${version.includes('-') ? version.split('-')[1].split('.')[0] : 'latest'}\n`);
+  for (const tag of ['v9.9.9', version]) expect(publish(tag).stderr).toMatch(/^Not published: the tag is /);
+  expect(publish(`v${version}`).stderr).toBe('Not published: NPM_TOKEN is not set.\n');
 });
 
 test('the mirror is built and published after a deploy, or by hand, and checked', () => {
@@ -90,6 +115,9 @@ test('the mirror is built and published after a deploy, or by hand, and checked'
   expect(w.env.MIRROR).toBe('https://aboard-io.github.io/tinylittleoffice/');
   const job = w.jobs.mirror as Job & { if: string; environment: { name: string } };
   expect(job.if).toContain("github.event.workflow_run.conclusion == 'success'");
+  // A fork's deploy publishes no mirror, and version 2 does not replace version 1 on ours.
+  expect(job.if).toMatch(/^github\.repository == 'aboard-io\/tinylittleoffice' && \(/);
+  expect(job.steps.some((s) => s.run?.includes('[[ "$tag" == v1.* ]] ||'))).toBe(true);
   expect(job.permissions).toEqual({ contents: 'read', pages: 'write', 'id-token': 'write' });
   expect(job.environment.name).toBe('github-pages');
   // It has none of the Cloudflare or npm secrets.
@@ -200,25 +228,21 @@ test('with a secret missing the deploy stops before any check and names it', () 
   expect(none.status).toBe(1);
   expect(none.stdout).not.toMatch(/▸/);
   expect(none.stderr).toMatch(/^Not deployed: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set\. /);
-  // While the command line's package is private, nothing goes to npm and NPM_TOKEN is not needed.
-  expect(none.stderr).not.toMatch(/NPM_TOKEN/);
 
-  // The environment comes before this checkout's .env. A public package needs NPM_TOKEN too. No value is printed.
-  const pkg = JSON.stringify({ name: 'tinylittleoffice', version: '1.0.0' });
-  const one = deploy({ '.env': 'CLOUDFLARE_API_TOKEN="cf-token-from-dotenv"\n', 'packages/doc/package.json': pkg }, { CLOUDFLARE_ACCOUNT_ID: 'an-account' });
+  // The environment comes before this checkout's .env. No value is printed.
+  const one = deploy({ '.env': 'CLOUDFLARE_API_TOKEN="cf-token-from-dotenv"\n' });
   expect(one.status).toBe(1);
-  expect(one.stderr).toMatch(/^Not deployed: NPM_TOKEN is not set\. /);
+  expect(one.stderr).toMatch(/^Not deployed: CLOUDFLARE_ACCOUNT_ID is not set\. /);
   expect(one.stderr).toMatch(/repository secret/);
   expect(one.stderr).toMatch(/\.env/);
-  expect(one.stdout + one.stderr).not.toMatch(/cf-token-from-dotenv|an-account/);
+  expect(one.stdout + one.stderr).not.toMatch(/cf-token-from-dotenv/);
 });
 
-/** Stub values for the three secrets, and a public command line package. */
-const STUB = { CLOUDFLARE_API_TOKEN: 'stub-cf-token', CLOUDFLARE_ACCOUNT_ID: 'stub-cf-account', NPM_TOKEN: 'stub-npm-token' };
-const PUBLISHED = { 'packages/doc/package.json': JSON.stringify({ name: 'tinylittleoffice', version: '1.0.0' }) };
+/** Stub values for the two secrets. */
+const STUB = { CLOUDFLARE_API_TOKEN: 'stub-cf-token', CLOUDFLARE_ACCOUNT_ID: 'stub-cf-account' };
 
 test('only Wrangler gets the secrets, and the checks do not', () => {
-  const r = deploy(PUBLISHED, STUB, { list: '[{"name":"BRAKE_KEY","type":"secret_text"}]' });
+  const r = deploy({}, STUB, { list: '[{"name":"BRAKE_KEY","type":"secret_text"}]' });
   expect(r.status, r.stderr).toBe(0);
   const checks = r.calls.filter((c) => /^(npm run|node) /.test(c.cmd));
   const wrangler = r.calls.filter((c) => c.cmd.startsWith('npx wrangler '));
@@ -233,8 +257,7 @@ test('only Wrangler gets the secrets, and the checks do not', () => {
   ]);
   expect(wrangler[0].env).toMatch(/^CLOUDFLARE_API_TOKEN=stub-cf-token$/m);
   expect(wrangler[0].env).toMatch(/^CLOUDFLARE_ACCOUNT_ID=stub-cf-account$/m);
-  expect(wrangler[0].env).not.toMatch(/^NPM_TOKEN=/m);
-  expect(r.stdout + r.stderr).not.toMatch(/stub-cf-token|stub-cf-account|stub-npm-token/);
+  expect(r.stdout + r.stderr).not.toMatch(/stub-cf-token|stub-cf-account/);
 });
 
 test('the deploy stops if a Worker has no BRAKE_KEY or its secrets cannot be listed', () => {
@@ -250,9 +273,9 @@ test('the deploy stops if a Worker has no BRAKE_KEY or its secrets cannot be lis
   expect(failed.calls).toHaveLength(1);
 });
 
-test('a dry run lists the steps, with npm provenance only on a GitHub runner', () => {
+test('a dry run lists the steps', () => {
   const list = '[{"name":"BRAKE_KEY"}]';
-  const here = deploy(PUBLISHED, STUB, { list });
+  const here = deploy({}, STUB, { list });
   expect(here.status, here.stderr).toBe(0);
   const lines = here.stdout.slice(here.stdout.indexOf('Dry run:')).split('\n');
   const at = (s: string) => lines.findIndex((l) => l.includes(s));
@@ -260,16 +283,18 @@ test('a dry run lists the steps, with npm provenance only on a GitHub runner', (
   expect(at("the shortener's tables:")).toBeLessThan(at('the site: npx wrangler deploy'));
   expect(at("the shortener's tables:")).toBeLessThan(at('the shortener: npx wrangler deploy -c backends/cloudflare/tinier/wrangler.jsonc'));
   expect(at('the shortener: npx wrangler deploy')).toBeLessThan(at('the journal: npx wrangler deploy -c backends/cloudflare/journal/wrangler.jsonc'));
-  expect(here.stdout).toMatch(/the command line, on npm: tinylittleoffice 1\.0\.0, if npm has not that version: npm publish --access public --provenance=false$/m);
-
-  const runner = deploy(PUBLISHED, { ...STUB, ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.actions.example/' }, { list });
-  expect(runner.status, runner.stderr).toBe(0);
-  expect(runner.stdout).toMatch(/npm publish --access public --provenance=true$/m);
 });
 
-test("a beta is refused, because it would replace the live site and npm's latest", () => {
-  const r = deploy({ ...PUBLISHED, 'package.json': JSON.stringify({ version: '2.0.0-beta.1' }) }, STUB, { list: '[{"name":"BRAKE_KEY"}]' });
-  expect(r.status).toBe(1);
-  expect(r.stderr).toContain('2.0.0-beta.1 is a beta');
-  expect(r.calls).toEqual([]);
+test("a deploy that still names tinylittleoffice.com is refused, and a copy's own names are not", () => {
+  const list = '[{"name":"BRAKE_KEY"}]';
+  // As the files are here, so nobody replaces the live site from this checkout.
+  for (const who of ['site', 'tinier', 'journal']) {
+    const path = `backends/cloudflare/${who}/wrangler.jsonc`;
+    const r = deploy({ [path]: read(path) }, STUB, { list });
+    expect(r.status, who).toBe(1);
+    expect(r.stderr).toContain(`${path} still names tinylittleoffice.com`);
+    expect(r.calls).toEqual([]);
+    const own = deploy({ [path]: read(path).replaceAll('tinylittleoffice.com', 'office.example.org') }, STUB, { list });
+    expect(own.status, own.stderr).toBe(0);
+  }
 });

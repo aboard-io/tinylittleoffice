@@ -1,6 +1,7 @@
 # Running your own copy
 
-You can run Tiny Little Office on your own Cloudflare account, or as one process on any machine with Node or Docker
+Version 2 is for people who run it themselves or build on it: tinylittleoffice.com stays on version 1. To put documents in
+an app of your own, use [the library](library.md) instead. You can run Tiny Little Office on your own Cloudflare account, or as one process on any machine with Node or Docker
 ([Without Cloudflare](#without-cloudflare-one-process-and-sqlite)). Your copy needs no data from ours, because a
 document is its link. A link made on one copy opens on another: any copy can read the part after `#`. On Cloudflare this
 takes about thirty minutes, most of it waiting for a certificate.
@@ -75,14 +76,13 @@ serves the build in `dist/`. Each applies the migrations to its local database.
 
 ## 4. Deploy
 
-The deploy reads three credentials from the environment, or from the checkout's `.env` (ignored by git). It stops before
+The deploy reads two credentials from the environment, or from the checkout's `.env` (ignored by git). It stops before
 doing anything if one is missing.
 
 | Name | What |
 | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | an account API token with **Workers Scripts: Edit**, **D1: Edit** and **Account Settings: Read** on the account, and **Workers Routes: Edit** and **Zone: Read** on your zone |
 | `CLOUDFLARE_ACCOUNT_ID` | the account's id, from the dashboard's Workers & Pages overview |
-| `NPM_TOKEN` | a granular npm token that may publish `packages/doc`. Needed only when `packages/doc/package.json` is not `private`: a copy of your own can set `"private": true` |
 
 ```sh
 npm run deploy
@@ -94,21 +94,23 @@ The deploy:
 2. runs the checks: types, strings, unit and browser tests, the build, and the smoke tests when something on screen changed
 3. applies the shortener's migrations
 4. deploys the three Workers
-5. publishes `packages/doc` to npm if npm does not have its version
 
 `npm run deploy -- --dry-run` runs the checks, prints the steps and deploys nothing. The tests and the build never see
-the credentials: the script takes them out of the environment and gives them only to Wrangler and npm.
+the credentials: the script takes them out of the environment and gives them only to Wrangler. It refuses to run while a
+`wrangler.jsonc` still names tinylittleoffice.com.
 
 Then open your site, write something, make a short link and open it in another browser. The published command line works
 with your copy: `npx tinylittleoffice link … --site https://your.site/`.
 
 ### From GitHub, on a tag
 
-`.github/workflows/deploy.yml` runs the same script on a GitHub runner when a `v*` tag is pushed. In your fork, change
-`https://tinylittleoffice.com/` in the workflow to your address, then set these on GitHub:
+`.github/workflows/deploy.yml` runs the same script on a GitHub runner when a `v*` tag is pushed. In your fork, set these
+on GitHub:
 
+- **Settings → Secrets and variables → Actions → Variables**: `SITE_URL`, your site's address with a slash at the end, and
+  `TINIER_URL`, the shortener's. Without `SITE_URL` the workflow does nothing.
 - **Settings → Environments → `production`**: no required reviewers and no wait timer. Under **Deployment branches and
-  tags**, allow only the tag rule `v*`. Put the three credentials in this environment as secrets. Only a run from a `v*`
+  tags**, allow only the tag rule `v*`. Put the two credentials in this environment as secrets. Only a run from a `v*`
   tag can then read them. Repository secrets also work, but any workflow on any branch can read those.
 - **Settings → Rules → Rulesets → New tag ruleset**: active, for the pattern `v*`, with **Restrict creations**,
   **Restrict updates**, **Restrict deletions** and **Block force pushes**. Let only the **Maintain** role and admins
@@ -121,30 +123,15 @@ with your copy: `npx tinylittleoffice link … --site https://your.site/`.
 Then:
 
 ```sh
-git tag -s v1.0.0 -m "v1.0.0" && git push origin v1.0.0
+git tag -s v2.0.0-ours.1 -m "v2.0.0-ours.1" && git push origin v2.0.0-ours.1
 ```
 
-A beta's tag (`v2.0.0-beta.1`) starts no deploy, and `npm run deploy` refuses a beta's version. It would replace the
-live site and become npm's `latest`.
-
-### How tinylittleoffice.com is deployed
-
-Every deploy is a `v*` tag on https://github.com/aboard-io/tinylittleoffice. Its log is public: the **Actions** tab, the
-workflow **Deploy**, one run per tag. A run:
-
-1. checks out the tag and installs what the lockfile names (`npm ci`), the browsers and the test fonts;
-2. runs `npm run deploy`, the only step that gets the three secrets. The npm package is published with **provenance**,
-   npm's record of the repository, commit and workflow run that built it. The package's page on npmjs.com shows it, and
-   `npm audit signatures` checks it;
-3. fetches every file of the live site and fails if one differs from the build (`npm run verify-deploy`);
-4. builds the tag again, checks that the bytes are the same, attests them, compares the site once more, and makes the
-   GitHub release with the archive and its notes (`scripts/release-notes.ts`).
-
-To check it yourself, from any clone:
+Each run checks out the tag, runs `npm run deploy`, fetches every file of your live site and fails if one differs from the
+build. Then it builds the tag again, checks that the bytes are the same, attests them and makes a release in your fork with
+the archive and its notes. Anyone can check your site against its code, from a clone:
 
 ```sh
-npm run verify-deploy -- https://tinylittleoffice.com/        # builds the commit the site names and compares every file
-gh attestation verify tinylittleoffice-v1.0.0.tar.gz -R aboard-io/tinylittleoffice   # the release's archive
+npm run verify-deploy -- https://office.example.org/        # builds the commit the site names and compares every file
 ```
 
 ## 5. Telling copies apart
