@@ -1,5 +1,5 @@
-// A view is synchronous; its caller waits for the icons a document names (kit/draw/icons.ts ensureIcons): the Display
-// Link of a deck whose slide names an icon outside the starter set draws that icon once the rest of Lucide joins.
+// A view is synchronous, so its caller first loads the icons that a document names (ensureIcons in kit/draw/icons.ts).
+// Here a Display Link draws an icon that is not in the starter set.
 import { expect, test } from 'vitest';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
 import { iconInner, iconNamed } from '../../src/kit/draw/icons.ts';

@@ -1,7 +1,6 @@
 /**
- * Calendar: labelled spans of time on a month, a year or a schedule. The document is a list of dated items
- * (model.ts); the same items drawn as a Gantt chart when the head says `view: gantt`. The editor is
- * editor.ts, the drawing and the files view.ts.
+ * The Calendar's definition. The document is a list of dated items (model.ts), drawn as a Gantt chart when the head
+ * has `view: gantt`.
  */
 import { CalendarDays } from 'lucide';
 import { apply, parse, write, type Doc as Kernel, type TextNode } from '../../doc/index.ts';
@@ -16,11 +15,7 @@ import { clockString, utcToParts } from './tz.ts';
 
 const DAY_MS = 86_400_000;
 
-/**
- * A calendar as text: each day an event starts on, in order, a heading (the date in the reader's language), and
- * under it the day's events: a timed one with its times in the calendar's zone, one of several days with the days
- * it spans, and how either repeats.
- */
+/** A calendar as text: a heading for each day with events, then the events with their times, days and repeats. */
 function calText(doc: Kernel): TextNode[] {
   const v = readCal(doc);
   const zone = v.zone || 'UTC';
@@ -57,7 +52,7 @@ export default defineApp({
   get blurb() {
     return t('cal-days-and-times-on-month');
   },
-  // Nothing yet: the editor opens on this month.
+  // The editor opens an empty calendar on this month.
   blank: () => '',
   templates: () => import('./templates.ts').then((m) => m.templates()),
   editor: () => import('./editor.ts'),

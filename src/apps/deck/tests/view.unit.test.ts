@@ -1,5 +1,5 @@
-// The themes' decorations drawn for the page they are on (a slide, a poster, a booklet's page): at 960 by 600 what
-// they always were, byte for byte; on another page, kept to its edges and never stretched.
+// The themes' decorations at page sizes other than a slide's. At 960 by 600 the output is fixed byte for byte. On other
+// pages the shapes stay at the page's edges and are not stretched.
 import { expect, test } from 'vitest';
 import { parse } from '../../../doc/index.ts';
 import { settingsOf, slidesOf } from '../model.ts';
@@ -7,7 +7,7 @@ import { THEMES } from '../theme.ts';
 import { slidePage, lookOf } from '../view.ts';
 import '../../../kit/core/apps.ts';
 
-/** Five long bullets: they fit a slide at 26px. */
+/** Five long bullets fit a slide at 26px. */
 const FIVE = `---
 theme: ivory
 ---
@@ -20,7 +20,7 @@ theme: ivory
 - What they missed most was a way to share one lesson plan with a colleague
 `;
 
-/** Each theme's decoration as it was written, for the 960 by 600 slide, before it was drawn for its page. */
+/** The expected decoration of each theme on a 960 by 600 slide. */
 const FORMER: Record<string, string> = {
   boardroom: '<rect width="18" height="600" fill="#1e3a8a"/><rect x="18" width="5" height="600" fill="#60a5fa"/>',
   ivory: '<rect x="64" y="30" width="832" height="2" fill="#1c1917"/><rect x="64" y="568" width="832" height="1" fill="#1c1917"/>',
@@ -38,7 +38,7 @@ const FORMER: Record<string, string> = {
   chalkboard: '<rect x="6" y="6" width="948" height="588" fill="none" stroke="#92400e" stroke-width="12"/><rect x="12" y="12" width="936" height="576" fill="none" stroke="#78350f" stroke-width="2"/>',
 };
 
-test("every theme's decoration on a 960 by 600 slide is what it was, byte for byte; on a taller page it keeps to that page's edges", () => {
+test("at 960 by 600 each theme's decoration is unchanged", () => {
   for (const [id, theme] of Object.entries(THEMES)) expect(theme.deco?.(960, 600), id).toBe(FORMER[id]);
   expect(Object.keys(FORMER).sort()).toEqual(
     Object.keys(THEMES)
@@ -47,14 +47,14 @@ test("every theme's decoration on a 960 by 600 slide is what it was, byte for by
   );
   expect(THEMES.ivory.deco!(960, 900)).toContain('y="868"');
   expect(THEMES.arcade.deco!(960, 900)).toContain('y="886"');
-  // A slide drawn on a taller page wears its theme drawn for that page, never stretched.
+  // On a taller page the decoration is drawn for that page and not stretched.
   const doc = parse(FIVE);
   const p = slidePage(doc, slidesOf(doc)[0], lookOf(settingsOf(doc)), Infinity, { h: 900 });
   expect(p.svg).toContain('y="868"');
   expect(p.svg).not.toContain('preserveAspectRatio');
 });
 
-test("on a taller page every theme drawn at the foot or the corners moves to that page's edges; Graphite's square stays at the top", () => {
+test('on a taller page, decorations at the bottom or corners move to its edges', () => {
   const tall = (id: string) => THEMES[id].deco!(960, 900);
   for (const id of Object.keys(FORMER)) if (id !== 'graphite') expect(tall(id), id).not.toBe(THEMES[id].deco!(960, 600));
   expect(tall('graphite')).toBe(FORMER.graphite);
@@ -62,15 +62,16 @@ test("on a taller page every theme drawn at the foot or the corners moves to tha
   expect(tall('midnight')).toBe('<rect x="64" y="864" width="120" height="4" rx="2" fill="#38bdf8"/>');
   expect(tall('chalkboard')).toContain('width="948" height="888"');
   expect(tall('chalkboard')).toContain('width="936" height="876"');
-  // The waves' crests stand as far above the foot as on the slide, and they run down to it.
+  // The waves keep their height above the bottom edge and run down to it.
   expect(tall('ocean')).toContain('M0 866 ');
   expect(tall('ocean')).toContain('M-60 882 ');
   expect(tall('ocean').match(/V\d+/g)).toEqual(['V900', 'V900']);
-  // The corners' circles sit about the page's own corners.
+  // The corner circles are centered near the page's own corners.
   expect(tall('sunset')).toContain('cx="930" cy="950"');
   expect(tall('sunset')).toContain('cx="975" cy="910"');
   expect(tall('bubblegum')).toContain('cx="995" cy="935"');
-  // Confetti: near the top as it was, near the foot as far from it, between in proportion; every piece on the page.
+  // Confetti near the top keeps its distance from the top, near the bottom from the bottom, and between them moves in
+  // proportion. All pieces are on the page.
   const ys = [...tall('confetti').matchAll(/(?:cy="|translate\(\d+ )(\d+)/g)].map((m) => Number(m[1]));
   const ys600 = [...FORMER.confetti.matchAll(/(?:cy="|translate\(\d+ )(\d+)/g)].map((m) => Number(m[1]));
   expect(ys).toEqual(ys600.map((y) => (y < 200 ? y : y > 400 ? 900 - (600 - y) : Math.round((y * 900) / 600))));
@@ -78,15 +79,15 @@ test("on a taller page every theme drawn at the foot or the corners moves to tha
   expect(ys).toContain(882);
 });
 
-test('a document taller than its box is cut at the foot with "See more" to open it whole; one that fits, or nearly, is shown whole (Paul, 2026-10-13: "embed what fits and then add a see more link")', () => {
+test('a document too tall for its box is cut at the bottom with a See more link', () => {
   const tall = `## A letter\n\n\`\`\`write\n${Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} of the letter, long enough to take a line.`).join('\n\n')}\n\`\`\`\n`;
   const page = slidePage(parse(tall), slidesOf(parse(tall))[0], lookOf(settingsOf(parse(tall))));
   expect(page.svg).toContain('See more →');
   expect(page.svg).toMatch(/<a href="#\/b2\/write\/[^"]+" target="_blank" rel="noopener noreferrer" class="see-more">/);
-  // The page is drawn at the box's width, its foot cut: the inner svg's viewBox is shorter than the page.
+  // It is drawn at the box's width. The inner svg's viewBox is shorter than the page.
   expect(page.svg).toMatch(/viewBox="0 0 816 \d+(\.\d+)?" preserveAspectRatio="xMinYMin meet"/);
   expect(page.svg).not.toMatch(/viewBox="0 0 816 1056"/);
-  // A picture is never cut: a square code on a wide slide is shrunk to fit, whole.
+  // A picture is not cut: a square QR code on a wide slide is scaled to fit.
   const code = '## Scan\n\n```qr\nhttps://example.com\n```\n';
   const codePage = slidePage(parse(code), slidesOf(parse(code))[0], lookOf(settingsOf(parse(code))));
   expect(codePage.svg).not.toContain('See more');

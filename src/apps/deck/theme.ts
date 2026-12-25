@@ -1,32 +1,30 @@
 /**
- * How a deck looks: the paper, the ink, the accent (bullets, icons, links) and something drawn behind every
- * slide. A deck says which in its header ("theme: midnight"); the plain white one is the default. Every
- * colour is a hex, so tests/theme.unit.test.ts can hold each theme's ink to 4.5:1 on its paper and its
- * accent to 3:1 (the contrast test's floors). A decoration is drawn for the page it is on (a slide's 960 by 600,
- * a poster, a booklet's page): it keeps to that page's edges, clear of the words, and is never stretched.
+ * The themes of a deck, named by `theme:` in its head. Colors are hex, so that tests/theme.unit.test.ts can check the
+ * contrast: 4.5:1 for the ink on the paper and 3:1 for the accent. A decoration is drawn for its page's size and
+ * stays near the edges, clear of the words.
  */
 import { ACCENT, INK, MUTED } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
 
 export interface DeckTheme {
   name: () => string;
-  /** Playful rather than businesslike: listed apart. */
+  /** Listed apart in the menu, as playful. */
   fun?: boolean;
-  /** Light words on a dark slide: a document shown on it gets a white card. */
+  /** Light words on a dark slide. A document on it gets a white card. */
   dark?: boolean;
   paper: string;
   ink: string;
-  /** A title slide's subtitle, the footnotes. */
+  /** For a title slide's subtitle and the footnotes. */
   muted: string;
-  /** Bullets, icons. */
+  /** For bullets and icons. */
   accent: string;
-  /** Links, where the accent is too faint to read as words. */
+  /** For links, where the accent is too faint for words. */
   link?: string;
-  /** SVG drawn behind everything, for a page w by h (a slide is 960 by 600). */
+  /** SVG drawn behind everything on a page w by h. */
   deco?: (w: number, h: number) => string;
 }
 
-/** Pieces of confetti: x, y, colour, shape (o circle, s square, t triangle), turn. */
+/** Confetti: x, y, color, shape (o circle, s square, t triangle), rotation. */
 const CONFETTI: [number, number, string, string, number][] = [
   [28, 40, '#f472b6', 'o', 0],
   [80, 22, '#facc15', 's', 20],
@@ -45,7 +43,7 @@ const CONFETTI: [number, number, string, string, number][] = [
   [932, 520, '#38bdf8', 'o', 0],
   [938, 330, '#facc15', 't', 40],
 ];
-/** Where a piece lands on a page w by h: near an edge, as far from that edge as on the slide; elsewhere, as far across. */
+/** Where a piece of confetti goes on a page of another size. Near an edge it keeps its distance from that edge. */
 const scatter = (v: number, size: number, full: number) => (v < 200 ? v : v > full - 200 ? size - (full - v) : Math.round((v * size) / full));
 const piece =
   (w: number, h: number) =>
@@ -56,11 +54,11 @@ const piece =
       : `<g transform="translate(${x} ${y}) rotate(${turn})" fill="${c}">${k === 's' ? '<rect x="-6" y="-6" width="12" height="12" rx="2"/>' : '<path d="M0 -8 L7 6 L-7 6 Z"/>'}</g>`;
   };
 
-/** A band of waves across a page w wide, its crest at y, down to the foot h. */
+/** A band of waves from height y down to the foot. */
 const wave = (w: number, h: number, y: number, fill: string, shift = 0) =>
   `<path d="M${-shift} ${y} q60 -18 120 0${' t120 0'.repeat(Math.max(9, Math.ceil((w + shift) / 120)) - 1)} V${h} H${-shift} Z" fill="${fill}"/>`;
 
-/** The eleven themes, the plain one first; the key is what the header says. */
+/** The themes, by their name in the head. '' is the plain one. */
 export const THEMES: Record<string, DeckTheme> = {
   '': { name: () => t('deck-plain'), paper: '#ffffff', ink: INK, muted: MUTED, accent: ACCENT },
   boardroom: {
@@ -157,13 +155,12 @@ export const THEMES: Record<string, DeckTheme> = {
 export const themeOf = (id = ''): DeckTheme => (Object.hasOwn(THEMES, id) ? THEMES[id] : THEMES['']);
 
 /**
- * The plain theme as the stage shows it on a dark page (the slide is the page's own, its words the page's ink: style.css
- * .deck-canvas), for what is drawn beside the stage, the rail's thumbnails (#25): the dark theme's ink, its second and
- * third inks and its accent (styles/tokens.css). Never a file's: a slide written out is on paper.
+ * The plain theme on a dark page, for the thumbnails. It repeats the dark theme's colors from styles/tokens.css, as
+ * .deck-canvas shows them. Exports do not use it, because they are on paper.
  */
 export const PLAIN_ON_DARK: DeckTheme = { ...THEMES[''], dark: true, paper: '#242428', ink: '#e8e8ec', muted: '#b6b6be', accent: '#90a4ff' };
 
-/** The colours a deck's icons can be, besides the theme's accent: the header says the name ("color: red"). */
+/** The colors an icon can have besides the theme's accent, by their name in the head. */
 export const ICON_COLORS: Record<string, { name: () => string; hex: string }> = {
   black: { name: () => t('common-black'), hex: '#18181b' },
   red: { name: () => t('common-red'), hex: '#dc2626' },
@@ -177,7 +174,7 @@ export const ICON_COLORS: Record<string, { name: () => string; hex: string }> = 
 
 const channel = (hex: string, i: number) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255;
 const luminance = (hex: string) => [0.2126, 0.7152, 0.0722].reduce((sum, w, i) => sum + w * (channel(hex, i) <= 0.03928 ? channel(hex, i) / 12.92 : ((channel(hex, i) + 0.055) / 1.055) ** 2.4), 0);
-/** WCAG contrast between two hex colours. */
+/** The WCAG contrast between two hex colors. */
 export function contrast(a: string, b: string): number {
   const la = luminance(a),
     lb = luminance(b);

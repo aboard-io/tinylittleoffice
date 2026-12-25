@@ -1,9 +1,8 @@
 /**
- * Calendar on the built site: on a phone, a tap on a day opens the dialog over a grid that stays put, the words
- * are typed without the page moving or zooming, and Done writes the span; on a desktop, a real drag across days
- * (the day under the pointer found by where it is on the screen) is a span over them. Run on its own:
+ * The Calendar on the built site. On a phone, a tap on a day opens the dialog, typing does not move or zoom the page,
+ * and Done writes the event. On a desktop, a drag across days makes an event over them. Run alone:
  *
- *   PW_PORT=4191 npx playwright test e2e/cal.spec.ts --workers=1
+ * PW_PORT=4191 npx playwright test e2e/cal.spec.ts --workers=1
  */
 import { test, expect, type Page } from '@playwright/test';
 import { link } from './link.ts';
@@ -22,7 +21,7 @@ const measure = (page: Page) =>
     };
   });
 
-test('calendar: on a phone, a tap on a day opens the dialog over a grid that stays put; the words are typed and Done writes the span', async ({ page }, info) => {
+test('on a phone, a tap on a day opens the dialog, and Done writes the event', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -59,7 +58,7 @@ test('calendar: on a phone, a tap on a day opens the dialog over a grid that sta
   expect(errors).toEqual([]);
 });
 
-test('calendar: a drag across days is a span over them', async ({ page }, info) => {
+test('a drag across days makes an event over them', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'desktop only');
   await page.goto('/#/v1/cal');
   const cells = page.locator('.cal-row:nth-child(3) .cal-cell');
@@ -77,9 +76,7 @@ test('calendar: a drag across days is a span over them', async ({ page }, info) 
   await expect.poll(() => value(page)).toBe(`- ${iso(days[1])} to ${iso(days[3])}: Sprint\n`);
 });
 
-test("calendar: on a phone, the schedule's tasks are rows: a tap on a grip chooses a task, the bar's Move down and Indent act on it, the tick is 44px; the month pans only up and down", async ({
-  page,
-}, info) => {
+test('on a phone, a task selected by its grip can be moved, indented and ticked', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -89,7 +86,7 @@ test("calendar: on a phone, the schedule's tasks are rows: a tap on a grip choos
   await page.locator('to-cal-editor').evaluate((el, t) => ((el as HTMLElement & { value: string }).value = t), PLAN);
   const grip = page.locator('.cal-trow[data-at="0"] .cal-grip');
   await expect(grip).toBeVisible();
-  // The grip reaches 44px to a finger at least: 2.75rem, drawn 57.2px at the size of 100% (kit/ui/zoom.ts BASE).
+  // The grip can be touched over at least 44px: 2.75rem, drawn 57.2px at the size of 100% (BASE in kit/ui/zoom.ts).
   const hit = await grip.evaluate((h) => ({ coarse: matchMedia('(pointer: coarse)').matches, w: parseFloat(getComputedStyle(h, '::before').width) >= 44, touch: getComputedStyle(h).touchAction }));
   expect(hit).toEqual({ coarse: true, w: true, touch: 'none' });
   await grip.tap();

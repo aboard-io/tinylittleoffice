@@ -1,7 +1,7 @@
-// The Playwright side of test/browser/egress.test.ts: everything the browser sends, as the browser sends it, from any
-// page, frame or worker, recorded outside the page where nothing in it can be missed or turned off. The shortener's
-// address is answered by the shortener itself (backends/tinier/, its landing page with its own headers), and every
-// other address but the test server's by nothing, so no request leaves this machine.
+// The Playwright half of test/browser/egress.test.ts. It records all that the browser sends, from any page, frame or
+// worker, outside the page, where a script cannot avoid it. Requests to the shortener's address are answered by the
+// shortener's own code (backends/tinier/, with its landing page and headers), and requests to other addresses are
+// blocked, so nothing leaves this machine.
 import { readFileSync } from 'node:fs';
 import type { BrowserContext, Request as Asked } from 'playwright';
 import { handle } from '../backends/tinier/tinier.ts';
@@ -25,7 +25,10 @@ let sockets: Sent[] = [];
 const note = (r: Asked) => void asked.push(r);
 
 export const egressCommands = {
-  /** Start recording, for a whole file: ways laid and taken up between its tests would drop a request on its way. `here`: the test server's origin, which is let through (and recorded). */
+  /**
+   * Starts recording for a whole file. Adding and removing routes between tests could miss a request that is under way.
+   * `here` is the test server's origin, whose requests are recorded and let through.
+   */
   async egressStart({ context }: Ctx, here: string) {
     server = here;
     const page = readFileSync(new URL('../backends/tinier/page.html', import.meta.url), 'utf8');
@@ -48,25 +51,29 @@ export const egressCommands = {
     );
     context.on('request', note);
   },
-  /** The record begun again. */
+  /** Clears the record. */
   egressClear() {
     [asked, sockets] = [[], []];
   },
-  /** Everything sent since the record was begun, still recording. */
+  /** All that was sent since the record was cleared. */
   async egressSent(): Promise<Sent[]> {
     const requests = asked.map(async (r) => ({ method: r.method(), url: r.url(), headers: JSON.stringify(await r.allHeaders().catch(() => r.headers())), body: r.postDataBuffer()?.toString() ?? '' }));
     return [...sockets, ...(await Promise.all(requests))];
   },
-  /** No longer recorded, and the web itself again. */
+  /** Stops recording and unblocks the network. */
   async egressStop({ context }: Ctx) {
     context.off('request', note);
     await context.unrouteAll({ behavior: 'wait' });
   },
-  /** An address opened in a tab of its own: where it ended, off the shortener, and what that tab's sites keep. */
+  /**
+   * Opens an address in its own tab, and returns where it ended (outside the shortener) and what the sites in that tab
+   * stored.
+   */
   async egressVisit({ context }: Ctx, address: string): Promise<{ at: string; kept: string }> {
     const tab = await context.newPage();
     try {
-      // A link to a document of the test server's leads to its tests: the address is what is asked, not the page.
+      // A link to a document on the test server would open the tests' page, so the address is recorded and not the
+      // page.
       await tab.route(
         (url) => url.origin === server,
         (route) => route.fulfill({ contentType: 'text/html', body: '' }),

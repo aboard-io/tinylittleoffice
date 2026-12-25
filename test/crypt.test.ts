@@ -1,5 +1,5 @@
-// A password on a document (kit/share/crypt.ts): AES-256-GCM under a key from one HKDF-SHA-256 pass over the password,
-// which the app made (kit/share/passwords.ts: about 117 bits, nothing to stretch), and a sealed fixture opening.
+// A document's password (kit/share/crypt.ts): AES-256-GCM with a key from one HKDF-SHA-256 pass. One pass is enough,
+// because the app makes the password (kit/share/passwords.ts), with about 117 bits of randomness.
 import { test, expect } from 'vitest';
 import { hkdfKey } from '../src/kit/share/box.ts';
 import * as crypt from '../src/kit/share/crypt.ts';
@@ -11,9 +11,9 @@ const subtle = globalThis.crypto.subtle;
 const utf8 = (s: string) => new TextEncoder().encode(s);
 
 /**
- * A sealed payload made here with WebCrypto alone, as docs/crypto/password.md lays it out (no kit in between): the
- * fixture the kit must open. HKDF-SHA-256 over the password's NFKC bytes, the salt as HKDF's salt, the format's name
- * as its info; AES-256-GCM over the flag and the bytes; "E" and base64url of salt | iv | ciphertext and tag.
+ * An encrypted payload made with WebCrypto alone, without the kit, as docs/crypto/password.md describes. HKDF-SHA-256
+ * over the password's NFKC bytes, with the format's name as info. AES-256-GCM over the flag and the bytes. "E" and
+ * base64url of salt | iv | ciphertext and tag.
  */
 async function fixture(password: string, text: string): Promise<string> {
   const salt = Uint8Array.from({ length: 16 }, (_, i) => i * 7);
@@ -25,8 +25,9 @@ async function fixture(password: string, text: string): Promise<string> {
   return 'E' + toBase64Url(new Uint8Array([...salt, ...iv, ...ct]));
 }
 
-test('the parameters: a 16-byte salt, a 12-byte IV, "e" and a checksum first; no iterations anywhere', async () => {
-  // hkdfKey(secret, salt, what the key is for), newLocker(password), unseal(password, payload): nothing to say how slow.
+test('a payload has a 16-byte salt, a 12-byte IV and a checksum, and no iterations', async () => {
+  // hkdfKey(secret, salt, purpose), newLocker(password), unseal(password, payload): no parameter for a number of
+  // rounds.
   expect([hkdfKey.length, crypt.newLocker.length, crypt.unseal.length]).toEqual([3, 1, 2]);
   const { flag, bytes } = packDoc('x');
   const sealed = await seal(await newLocker('pw'), flag, bytes);
@@ -36,7 +37,7 @@ test('the parameters: a 16-byte salt, a 12-byte IV, "e" and a checksum first; no
   expect(sealed).toBe(wrap('e', unwrap(sealed).bytes));
 });
 
-test('a fixture sealed under HKDF by hand opens to its text, and only with its password', async () => {
+test('a payload encrypted by hand opens to its text, only with its password', async () => {
   const password = 'Hq7wN-3mXkd-RtP9z-aVb4s';
   const text = '---\ntitle: Secret\n---\nhello sealed world\n';
   const payload = await fixture(password, text);
@@ -45,11 +46,11 @@ test('a fixture sealed under HKDF by hand opens to its text, and only with its p
   expect(unpackDoc(opened!.flag, opened!.bytes)).toBe(text);
   expect(await unseal('Hq7wN-3mXkd-RtP9z-aVb4S', payload)).toBeNull();
   expect(await unseal('', payload)).toBeNull();
-  // The password is read NFKC, as it is typed to open: full-width letters are the plain ones.
+  // The password is normalized to NFKC, so full-width letters equal the plain ones.
   expect(await unseal('Ｈq7wN-3mXkd-RtP9z-aVb4s', payload)).not.toBeNull();
 });
 
-test('opening is quick: one HKDF pass, not 600,000 rounds (well under 50 ms under node)', async () => {
+test('opening takes one HKDF pass, well under 50 ms', async () => {
   const password = generatePassword();
   const { flag, bytes } = packDoc('a | b\n--- | ---\n1 | 2\n'.repeat(50));
   const payload = await seal(await newLocker(password), flag, bytes);
@@ -63,7 +64,7 @@ test('opening is quick: one HKDF pass, not 600,000 rounds (well under 50 ms unde
   expect(Math.min(...times)).toBeLessThan(50);
 });
 
-test('seal and unseal; the ciphertext gives nothing away, and the plain codec reads it as nothing', async () => {
+test('an encrypted document opens again, and the plain codec cannot read it', async () => {
   const text = 'a | b\n--- | ---\n1 | secret\n'.repeat(10);
   const { flag, bytes } = packDoc(text);
   const payload = await seal(await newLocker('correct horse'), flag, bytes);
@@ -75,7 +76,7 @@ test('seal and unseal; the ciphertext gives nothing away, and the plain codec re
   expect(unpackDoc(opened.flag, opened.bytes)).toBe(text);
 });
 
-test('re-sealed with the opened locker: the same salt, a fresh IV; a locker held opens it again without the password', async () => {
+test('a locker encrypts again with the same salt and a new IV, and opens the result', async () => {
   const { flag, bytes } = packDoc('x');
   const a = await seal(await newLocker('pw'), flag, bytes);
   const opened = (await unseal('pw', a))!;
@@ -83,11 +84,11 @@ test('re-sealed with the opened locker: the same salt, a fresh IV; a locker held
   expect(a).not.toBe(b);
   expect(unwrap(a).bytes.slice(0, 16)).toEqual(unwrap(b).bytes.slice(0, 16));
   expect((await unsealWith(opened.locker, b))!.bytes).toEqual(bytes);
-  // Another document's locker does not fit.
+  // Another document's locker does not open it.
   expect(await unsealWith(await newLocker('pw'), b)).toBeNull();
 });
 
-test('tampering is caught, junk refused', async () => {
+test('changed or invalid payloads are refused', async () => {
   const { flag, bytes } = packDoc('hello world');
   const payload = await seal(await newLocker('pw'), flag, bytes);
   const i = payload.length - 5;
@@ -98,15 +99,16 @@ test('tampering is caught, junk refused', async () => {
   expect(await unseal('pw', 'yabc')).toBeNull();
 });
 
-test('a payload that cannot be a seal is known before any password is asked; a seal that holds no document opens to nothing', async () => {
+test('an invalid payload is refused before asking for the password', async () => {
   const { isWholeSeal } = crypt;
   const { unlock } = await import('../src/kit/share/privacy.ts');
   const locker = await newLocker('k7Rwm-Xq9Pz-aaaaa-bbbbb');
   const sealed = await seal(locker, 'r', utf8('Hello.\n'));
   expect(isWholeSeal(sealed)).toBe(true);
-  // Cut short in a chat, or not base64url, or not sealed at all.
+  // Cut short, not base64url, or not encrypted at all.
   for (const cut of [sealed.slice(0, 40), sealed.slice(0, -1) + '!', 'E', 'yAbc', '']) expect(isWholeSeal(cut), cut).toBe(false);
-  // The password opens it, but what is inside is no document the codec reads (a flag of no kind): nothing, and no locker kept (a review, 2026-10-17).
+  // The password opens it, but the content is not a document that the codec can read (an unknown flag). The result is
+  // nothing, with no locker kept.
   const odd = await seal(locker, 'E', utf8('not a document'));
   expect(await unseal('k7Rwm-Xq9Pz-aaaaa-bbbbb', odd)).not.toBeNull();
   expect(await unlock('k7Rwm-Xq9Pz-aaaaa-bbbbb', odd)).toBeNull();

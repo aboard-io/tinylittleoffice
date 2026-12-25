@@ -1,9 +1,7 @@
 /**
- * The calculator's templates: Blank is the app's own page (an empty tape); these are the rest, each a real
- * piece of working in TLO, canonical as the kernel writes it so each round-trips byte for byte (the corpus
- * test holds every one). The everyday sums first, then the ones about money over time and the body, then the
- * graphs. A line of words ending in a period or a colon is a note on the tape (model.ts, isNote): the dose
- * template says plainly that it is arithmetic, not advice. What each is for: templates.md.
+ * The Calculator's templates other than Blank: everyday sums, then money over time and health, then graphs.
+ * templates.md says what each is for. A line of words that ends in a period or a colon is a note (`isNote`). A
+ * test checks that each is written exactly as the kernel writes it.
  */
 import type { Template } from '../../kit/core/app.ts';
 import { t } from '../../kit/core/i18n.ts';

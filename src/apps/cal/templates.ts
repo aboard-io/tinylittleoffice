@@ -1,8 +1,6 @@
 /**
- * Calendar's templates: Blank is the app's own page (an empty calendar on this month); these are the rest,
- * each a real calendar in TLO, canonical as the kernel writes it so each round-trips byte for byte (the
- * corpus test holds every one). The order is the dropdown's: the household first, then groups of people,
- * then the year's seasons, then the work, then the events. templates.md says what each is for.
+ * The Calendar's templates other than Blank, in the menu's order: household, groups, seasons, work, events.
+ * templates.md says what each is for. A test checks that each one is written exactly as the kernel writes it.
  */
 import type { Template } from '../../kit/core/app.ts';
 import { t } from '../../kit/core/i18n.ts';

@@ -1,11 +1,10 @@
-// A row of the chrome that is an icon before its words (the drawer's, the home page's apps): where the icon sits against
-// the words' first line. The icon stays beside the first line when the words wrap (Paul, 2026-10-11: "Align the icons
-// in the main menu to the top so they stay there when we zoom").
+// Measures rows with an icon before their text (in the drawer and the home page's list of apps). When the text wraps,
+// the icon should stay beside its first line.
 
 /**
- * Each such row under `root`: its words, whether they wrap, whether they sit under the icon (a word too wide to sit beside
- * it takes the line under), and whether the icon's middle is the first line's (within a quarter of a line:
- * not on the line between two). A row is right when its words are under the icon or beside it at the first line.
+ * For each such row under `root`: its text, whether it wraps, whether it is below the icon (a word too wide for the
+ * space goes under it), and whether the icon's middle is within a quarter of a line of the first line's. A row is right
+ * if its text is below the icon or the icon is at the first line.
  */
 export function firstLines(root: Element) {
   return [...root.querySelectorAll<SVGElement>('.to-icon:first-child')].flatMap((icon) => {

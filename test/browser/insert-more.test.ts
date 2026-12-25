@@ -1,5 +1,5 @@
-// Insert ▾ narrowed by the letters typed; the QR code of this document as a picture Write and Deck
-// hold; and the new blank documents of every other app offered wherever a document can hold one.
+// More of Insert ▾: filtering its items by typing, the QR code of the current document as a picture, and new documents
+// of the other apps.
 import { test, expect, afterEach } from 'vitest';
 import { link, mount, tick, until } from './helpers.ts';
 import { encodeDoc, decodeDoc } from '../../src/kit/core/codec.ts';
@@ -27,7 +27,7 @@ const typeIn = async (ins: ToInsert, key: string) => {
   await tick();
 };
 
-test('typing in Insert ▾ narrows it to the items with a word starting so; Backspace widens, Escape clears, then closes', async () => {
+test('typing in Insert filters its items by the start of their words', async () => {
   const shell = await mount(`#/v1/write/${encodeDoc('Words.\n')}`);
   const ins = await openInsert(shell, 'write');
   const all = names(ins).length;
@@ -53,22 +53,22 @@ test('typing in Insert ▾ narrows it to the items with a word starting so; Back
   await typeIn(ins, 'Escape');
   await typeIn(ins, 'Escape');
   expect(ins.isOpen).toBe(false);
-  // Opened again, the list is whole.
+  // Opened again, it shows all items.
   ins.button.click();
   await until(() => ins.isOpen);
   expect(names(ins).length).toBe(all);
   ins.close();
 });
 
-test('the QR code of this document: put in from Insert ▾, a fence that draws the code of the document’s own link', async () => {
+test("Insert adds a QR code picture of the document's own link", async () => {
   const shell = await mount(`#/v1/write/${encodeDoc('Scan me.\n')}`);
   const ins = await openInsert(shell, 'write');
   const qr = [...ins.menu.querySelectorAll<HTMLButtonElement>('[role^=menuitem]')].find((b) => b.textContent!.includes('QR code of this document'))!;
   qr.click();
   await until(() => decodeDoc(link().split('/')[3]).includes('```qr'));
-  // With no caret in the words, at the top.
+  // With no caret in the text, it goes at the top.
   expect(decodeDoc(location.hash.split('/')[3]).replace(/^---\ncreated: [^\n]*\n---\n/, '')).toBe('```qr\n```\n\nScan me.\n');
-  // Drawn from the link as it is now, in the editor and on the page.
+  // It is drawn from the current link, in the editor and on the page.
   await until(() => !!shell.querySelector('to-write-editor .write-doc svg'));
   const page = appOf('write')!.view(decodeDoc(location.hash.split('/')[3]))[0];
   expect(page.svg).toContain('shape-rendering="crispEdges"');
@@ -77,13 +77,13 @@ test('the QR code of this document: put in from Insert ▾, a fence that draws t
   expect(appOf('qr')).toBeUndefined();
 });
 
-test('a QR picture with no link yet, or one too long, says so instead', () => {
+test('a QR picture with no link, or one that is too long, says so', () => {
   setSelfLink('');
   expect(qrPage('').alt).toBe('QR code of this document');
   expect(qrPage('https://x.example/' + 'a'.repeat(4000)).alt).toMatch(/Too long for a QR code/);
 });
 
-test('Deck offers the QR code too; every app that holds documents offers a new one of each other app', async () => {
+test('Deck has the QR code too, and apps that hold documents offer all other apps', async () => {
   for (const [app, doc] of [
     ['write', 'Words.\n'],
     ['deck', '## A slide\n'],

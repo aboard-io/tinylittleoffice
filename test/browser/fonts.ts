@@ -1,20 +1,17 @@
 /**
- * The type each language's words are measured in by the measuring tests (label-widths, metrics): IBM Plex, the site's
- * own (src/styles/fonts.css, public/fonts/; Paul, 2026-10-11: "Use IBM Plex to measure. We use Plex everywhere!"). English
- * and every language in the Latin or Cyrillic script are measured in the slot's own font, whose stack begins with IBM
- * Plex Sans; Arabic, Hebrew and Yiddish, and Hindi in Plex Sans Arabic, Plex Sans Hebrew and Plex Sans Devanagari, which the site serves behind their
- * unicode-range. The scripts Plex is not shipped for are measured in the Noto of the script, as Android and ChromeOS
- * draw them and as the box has them (fonts-noto-core, fonts-noto-cjk, fonts-noto-extra), so a width is a width and never
- * a run of fallback boxes, nor whatever the box's fontconfig reaches for first (FreeSans for Bengali, WenQuanYi for
- * Korean). Urdu in Nastaliq, as iOS draws it.
+ * The fonts in which label-widths and metrics measure each language. Latin and Cyrillic text is measured in the slot's
+ * own font, which starts with IBM Plex Sans. Arabic, Hebrew, Yiddish and Hindi use the Plex fonts for their scripts,
+ * which the site serves. Other scripts use the Noto font that Android and ChromeOS have, which must be installed here
+ * (fonts-noto-core, fonts-noto-cjk, fonts-noto-extra), because fontconfig's own choice differs by machine (FreeSans for
+ * Bengali, WenQuanYi for Korean). Urdu uses Nastaliq, as iOS does.
  *
- * Importing this loads the stylesheet and waits for every Plex face (`plex`), so a test measures in Plex and never in
- * the fallback the page shows while a face is on its way (font-display: swap).
+ * Importing this file loads the stylesheet and waits for all Plex fonts (`plex`). Without the wait, text would be
+ * measured in the fallback shown while a font loads (font-display: swap).
  */
 import '../../src/styles.css';
 import { languageName } from '../../src/kit/core/i18n.ts';
 
-/** The family a CSS font asks for first ("600 13.6px 'IBM Plex Sans', system-ui" → IBM Plex Sans). */
+/** The first family of a CSS font ("600 13.6px 'IBM Plex Sans', system-ui" → IBM Plex Sans). */
 export const firstFamily = (font: string): string =>
   font
     .replace(/^.*?\d[\d.]*px(?:\s*\/\s*[^\s,]+)?\s+/, '')
@@ -22,14 +19,13 @@ export const firstFamily = (font: string): string =>
     .trim()
     .replace(/["']/g, '');
 
-/** A frame, for a wait that asks again: no timer. */
+/** Waits for a frame, for loops that check a condition again. */
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 /**
- * The faces a font draws `sample` in, loaded. A load asked of a set the stylesheet's faces have not joined yet finds
- * none and resolves at once, and the words would be measured in the fallback (it did, under load: "Эффекты" at 88px in
- * place of Plex's 82): so the stylesheet's faces are waited for first, and a family of ours that loads no face fails,
- * naming it.
+ * Loads the fonts that draw `sample`. If the stylesheet's fonts are not registered yet, document.fonts.load finds none
+ * and resolves at once, and the text is then measured in the fallback. So this first waits for them, and fails with the
+ * family's name if one of our families loads nothing.
  */
 export async function loadFont(font: string, sample: string): Promise<void> {
   const family = firstFamily(font);
@@ -42,7 +38,7 @@ export async function loadFont(font: string, sample: string): Promise<void> {
   if (family.startsWith('IBM Plex') && !faces.length) throw new Error(`no face of ${family} loaded for "${font}" and "${sample}"`);
 }
 
-/** Every IBM Plex face the stylesheet declares, loaded (and the Cyrillic the Latin faces carry, which Russian and Ukrainian are measured in). */
+/** Loads all IBM Plex fonts in the stylesheet, with the Cyrillic that Russian and Ukrainian need. */
 export const plex: Promise<unknown> = Promise.all(
   [
     "400 16px 'IBM Plex Sans'",
@@ -63,7 +59,7 @@ export const plex: Promise<unknown> = Promise.all(
 ).then(() => document.fonts.ready);
 await plex;
 
-/** The family of each script that is not Latin or Cyrillic. */
+/** The family for each script other than Latin and Cyrillic. */
 export const FAMILY: Record<string, string> = {
   ja: 'Noto Sans CJK JP',
   'zh-hans': 'Noto Sans CJK SC',
@@ -77,13 +73,13 @@ export const FAMILY: Record<string, string> = {
   bn: 'Noto Sans Bengali',
 };
 
-/** A CSS font (a computed `font`, or "600 14px system-ui, …") with the language's family put first. */
+/** Puts the language's family first in a CSS font (a computed `font`, or "600 14px system-ui, …"). */
 export const fontIn = (lang: string, font: string): string => {
   const family = FAMILY[lang] ?? FAMILY[lang.split('-')[0]];
   return !family ? font : font.replace(/(\d[\d.]*px(?:\s*\/\s*[^\s,]+)?\s+)/, `$1'${family}', `);
 };
 
-/** Whether the box has a family: words in it measure otherwise than in the monospace it would fall back to. */
+/** Whether the machine has a family: its text has a different width from the monospace fallback. */
 export function installed(family: string, sample: string): boolean {
   const ctx = document.createElement('canvas').getContext('2d')!;
   ctx.font = '16px monospace';
@@ -92,5 +88,5 @@ export function installed(family: string, sample: string): boolean {
   return ctx.measureText(sample).width !== fallback;
 }
 
-/** Every family the measuring tests use, with words to try it on (a language's name in itself, in its script). */
+/** The families that the measuring tests use, each with sample text: a language's name in its own script. */
 export const FAMILIES: [string, string][] = Object.entries(FAMILY).map(([lang, family]): [string, string] => [family, languageName(lang)]);

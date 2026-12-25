@@ -1,7 +1,5 @@
-// The Board's definition as the registry reads it, in a page (its words and its drawing are the kit's, which runs in
-// one): its name, a blank board, the cards as drawn, as the Spreadsheet shows their cells (the model's words, which
-// are the kit's own `cellAsShown` for any board), the pages a print, a file or a thumbnail gets, the board as words,
-// the files and the hand-off, and the templates. The model's are model.unit.test.ts, under Node.
+// The Board's definition: names, blank board, drawn cards, pages for print and thumbnails, text output, files, hand-off
+// and templates. It runs in a page because the kit does. The model's tests are in model.unit.test.ts, under Node.
 import fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { evaluateTable, parse, tableAt, write } from '../../../doc/index.ts';
@@ -28,23 +26,23 @@ const BOARD = [
   '',
 ].join('\n');
 
-test('the definition: the Board, named in its words, a plan, registered under its id; a blank board is the model’s in English', async () => {
+test("the definition has an id, a localized name, and the model's blank board", async () => {
   expect(appOf('board')).toBe(def);
   expect([def.id, def.name, def.noun, def.group, def.blurb]).toStrictEqual(['board', 'Board', 'board', 'Plan', 'Cards in lanes by their status, each card a row of a table.']);
   expect(Array.isArray(def.icon)).toBe(true);
   expect(def.blank()).toBe(blankBoard());
   expect(def.title('---\ntitle: Launch\n---\nTask | Status\n--- | ---\n')).toBe('Launch');
-  // Renamed: the title on one line, the rest of the document as it was.
+  // Renaming writes the title on one line and leaves the rest of the document alone.
   const renamed = parse(def.retitle(BOARD, 'Launch\nplan '));
   expect(renamed.head).toStrictEqual({ lanes: 'To do, Doing, Done, Blocked', title: 'Launch plan' });
   expect(renamed.blocks).toStrictEqual(parse(BOARD).blocks);
-  // Its commands are the Board's scope, labeled by its messages.
+  // Its commands have the Board's scope and labels.
   const { default: commands } = await def.commands!();
   expect(commands.every((c) => c.id.startsWith('board.'))).toBe(true);
   expect(commands.find((c) => c.id === 'board.lane.rename')?.label).toBe('board-rename-lane');
 });
 
-test('the cards as drawn: a field as its column shows it, money in dollars, a formula’s value; a title written "\'007" drawn 007', () => {
+test('cards are drawn with their cells formatted as the Spreadsheet formats them', () => {
   const cards = boardOf(parse(BOARD)).cards;
   const card = (row: number) => cards.find((c) => c.row === row)!;
   expect([card(0).title, card(0).fields.map((f) => [f.name, f.shown])]).toEqual([
@@ -55,7 +53,7 @@ test('the cards as drawn: a field as its column shows it, money in dollars, a fo
     ],
   ]);
   expect(card(4).fields.map((f) => f.shown)).toEqual(['$240.00']);
-  // Words written as words are drawn as typed, on the page and in words; a formula as its value.
+  // Escaped text is drawn as typed, on the page and in the text output. A formula shows its value.
   const quoted = parse("Task | Status | N:number\n--- | --- | ---\n'007 | To do | 1200\n'=1+1 | To do |\n=2+2 | To do |\n");
   expect(boardPages(quoted)[0].alt).toBe('To do (3): 007, =1+1, 4');
   expect(boardPages(quoted, true)[0].alt).toBe('To do (3): 007, =1+1, 4');
@@ -66,7 +64,7 @@ test('the cards as drawn: a field as its column shows it, money in dollars, a fo
   });
 });
 
-test('for any board, each title and field the model shows is the kit’s cellAsShown of its cell worked out: the Spreadsheet’s words', () => {
+test("for any board the model's titles and fields match the kit's cellAsShown", () => {
   fc.assert(
     fc.property(arbitraryBoard(), fc.constantFrom(undefined, '€', 'GBP'), (d, currency) => {
       const doc = currency ? { ...d, head: { ...d.head, currency } } : d;
@@ -85,7 +83,7 @@ test('for any board, each title and field the model shows is the kit’s cellAsS
   );
 });
 
-test('view(): pages never empty, holding every card’s title; four lanes to a landscape page, the rest wrapping onto more', () => {
+test("view() has every card's title, four lanes to a landscape page", () => {
   const docs = [BOARD, blankBoard(), '', 'Just words.\n', ...templates().map((x) => x.doc)];
   for (const text of docs) {
     for (const small of [false, true]) {
@@ -107,21 +105,21 @@ test('view(): pages never empty, holding every card’s title; four lanes to a l
     [1056, true],
   ]);
   expect(pages[1].alt).toMatch(/^Won \(1\): Brand refresh\. Lost/);
-  // Small: one landscape page, four by three.
+  // The thumbnail is one landscape page, four by three.
   const [thumb] = boardPages(six, true);
   expect(thumb.h).toBe(Math.round((thumb.w * 3) / 4));
-  // A page draws a card whole: a long title and six fields, none cut.
+  // A long title and six fields are drawn in full.
   const title = 'Draft the long statement of work for the regional rollout and send it round';
   const wide = parse(`Task | Status | A | B | C | D | E | F\n--- | --- | --- | --- | --- | --- | --- | ---\n${title} | Doing | one | two | three | four | five | six\n`);
   const [page] = boardPages(wide);
   for (const word of title.split(' ')) expect(page.svg).toContain(word);
   for (const value of ['one', 'two', 'three', 'four', 'five', 'six']) expect(page.svg).toMatch(new RegExp(`[A-F]: ${value}<`));
   expect(page.svg).not.toContain('…');
-  // A board with no lanes is one page saying it has no cards.
+  // A board with no lanes is one page that says it has no cards.
   expect(boardPages(parse('Just words.\n'))[0].alt).toBe('No cards');
 });
 
-test('text(): lane by lane, card by card, every card there', () => {
+test('text() lists all cards by lane', () => {
   for (const tpl of templates()) {
     const nodes = def.text!(tpl.doc);
     const said = JSON.stringify(nodes);
@@ -145,11 +143,11 @@ test('text(): lane by lane, card by card, every card there', () => {
     { k: 'h', level: 2, runs: [{ t: 'Blocked' }] },
     { k: 'p', runs: [{ t: 'No cards' }] },
   ]);
-  // A document with no board is its own words.
+  // A document with no board gives its own text.
   expect(def.text!('Just words.\n')).toEqual([{ k: 'p', runs: [{ t: 'Just words.' }] }]);
 });
 
-test('the files and the hand-off: the Spreadsheet’s CSV, the same text to the Spreadsheet', async () => {
+test('exports CSV, and hands the same text to the Spreadsheet', async () => {
   const csv = def.exports!.find((x) => x.ext === 'csv')!;
   expect(csv.label()).toBe('CSV');
   const bytes = (await csv.build(BOARD, { def, title: '', link: '' })) as Uint8Array;
@@ -161,7 +159,7 @@ test('the files and the hand-off: the Spreadsheet’s CSV, the same text to the 
   expect(handoff.convert(BOARD)).toBe(BOARD);
 });
 
-test('the templates: canonical, each a status column, a title and typed fields, its lanes in the head; named in the Board’s words', async () => {
+test('the templates are canonical, with typed fields and lanes in the head', async () => {
   const all = await def.templates();
   expect(all.map((x) => [x.id, x.name])).toEqual([
     ['project', 'Project board'],

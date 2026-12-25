@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 
 /**
- * The page's address with the document as it is now: the shell's flush (kit/core/shell.ts flushLink), then the URL.
- * The shell writes the link only when typing stops for fifteen seconds, and at once whenever anything reads it, so a spec
- * reads it here (test/browser/helpers.ts `link`, in the page), never by waiting the pause out.
+ * The page's address with the current document: flushes the shell (flushLink in kit/core/shell.ts), then returns the
+ * URL. The shell writes the link only fifteen seconds after typing stops, or when something reads it, so use this and
+ * do not wait for the pause.
  */
 export const link = (page: Page): Promise<string> =>
   page.evaluate(() => {

@@ -1,18 +1,15 @@
 /**
- * Trip on the built site, at desktop size in Chromium and at iPhone size in WebKit: MapLibre arrives with the
- * map, taps on the map add stops that land in the link with a pin each, a name typed is the stop's; the bar
- * is one row and nothing is wider than the screen. On the phone, by finger (docs/editing.md §6, §7): a tap on a
- * stop's number chooses it with its bar on screen and the bar's Duplicate and Delete work; the number and the pins
- * are 44px, the number alone takes a drag, and a double tap on the words never zooms the page. The map's pictures
- * are answered here, not by OpenFreeMap.
- * Run on its own:
+ * The Trip Planner on the built site, on a desktop (Chromium) and at iPhone size (WebKit). MapLibre loads, and taps on
+ * the map add stops with pins, which can be named. By touch on a phone, a tap on a stop's number selects it and shows
+ * its bar. The bar is one row, and nothing is wider than the screen. Requests for map tiles are answered here and do
+ * not reach OpenFreeMap. Run alone:
  *
- *   PW_PORT=4194 npx playwright test e2e/trip.spec.ts --workers=1
+ * PW_PORT=4194 npx playwright test e2e/trip.spec.ts --workers=1
  */
 import { test, expect } from '@playwright/test';
 import { link } from './link.ts';
 
-test('trip: taps on the map add stops, pins mark them, a name is typed', async ({ page }) => {
+test('taps on the map add stops with pins, and a name can be typed', async ({ page }) => {
   const errors: string[] = [];
   const tiles: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -38,7 +35,7 @@ test('trip: taps on the map add stops, pins mark them, a name is typed', async (
   expect(first.rows).toBe(1);
   expect(first.bar).toBeLessThanOrEqual(56);
   expect(first.wide).toBeLessThanOrEqual(0);
-  // The pictures are asked for only because the map is on view.
+  // The tiles are requested only because the map is visible.
   await expect.poll(() => tiles.length).toBeGreaterThan(0);
   const box = (await map.boundingBox())!;
   await map.click({ position: { x: box.width * 0.4, y: box.height * 0.5 } });
@@ -58,7 +55,7 @@ test('trip: taps on the map add stops, pins mark them, a name is typed', async (
   expect(errors).toEqual([]);
 });
 
-test('trip: on a phone, a tap on the number chooses the stop with its bar on screen; Duplicate and Delete by finger; 44px targets; no zoom', async ({ page }, info) => {
+test("on a phone, a tap on a stop's number selects it and shows its bar", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -94,7 +91,7 @@ test('trip: on a phone, a tap on the number chooses the stop with its bar on scr
   expect(Math.min(...sizes.n, ...sizes.pin)).toBeGreaterThanOrEqual(44);
   expect([sizes.list, sizes.handle]).toEqual(['manipulation', 'none']);
   expect(sizes.row).not.toBe('none');
-  // A double tap on the words never zooms the page.
+  // A double tap on the text does not zoom the page.
   const w = (await page.locator('.trip-stop .trip-note .tx').first().boundingBox())!;
   await page.touchscreen.tap(w.x + 20, w.y + w.height / 2);
   await page.touchscreen.tap(w.x + 20, w.y + w.height / 2);

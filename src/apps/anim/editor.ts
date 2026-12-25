@@ -1,19 +1,9 @@
 /**
- * <to-anim-editor>: a drawing that moves. Draw mode is Draw's own editor, given the drawing alone; what it
- * changes comes back as one splice of the table of shapes (in Draw's own bursts), and the keys follow their
- * shapes. Move mode puts the time on a moment and lets you drag a shape to where it should be then, bring it
- * in front of the others (depth), grow it (the handle, or the slider), spin it in the plane, turn it about its
- * upright axis like a card, and give it effects; between the moments you set, it travels in straight lines. A canvas as the standard has it (docs/editing.md §5, §8): a tap chooses a shape,
- * Shift+tap adds one, Mod+A takes them all; the shapes in hand have a contextual bar under them (a key here,
- * the words, duplicate, copy, cut, paste, delete); the arrows nudge them (with none in hand, and always by
- * comma and full stop, they step a frame); Enter or two taps open a shape's words in Draw; the clipboard
- * carries the shapes with their keys. Every change is operations on the document (model.ts), and an undo
- * puts the shapes in hand back. Laid out for a phone first (Paul, 2026-10-11: "all over the place with lots of white
- * space"): in Move mode the stage, the filmstrip right under it (every frame, numbered, the one in hand outlined, with
- * its menu: duplicate, delete, a frame earlier or later), the scrubber with the chosen shape's keys on it and the time
- * at its end, then the chosen shape's sliders; the length (frames), the speed (frames a second) and how it repeats
- * (for ever, once, a number of times, back and forth) behind Settings in the bar, a small sheet. Under either mode, at
- * the column's foot above the bar, the row: Draw and Move as one control, and the mode's hint in full.
+ * <to-anim-editor>: the Animator, a drawing whose shapes move. It has two modes. Draw mode holds the Drawing Tool's
+ * own editor, given only the drawing; its changes replace the table of shapes here, and the keys follow their shapes
+ * (model.ts). In Move mode a drag, a slider or an effect sets a key for the chosen shapes at the current frame.
+ *
+ * The undo history is this editor's in both modes. docs/editing.md, sections 5 and 8, describes the keys.
  */
 import { html, nothing, svg, type PropertyDeclarations, type PropertyValues } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
@@ -69,33 +59,36 @@ import './style.css';
 
 export const tag = 'to-anim-editor';
 
-/** How long a Mod+C, X or V waits for the browser's own clipboard event before doing it by hand (Safari's comes late, or never). */
+/** How long Mod+C, X or V waits for the browser's own clipboard event, in ms. Safari's comes late or not at all. */
 const CLIP_WAIT = 120;
-/** One of the Animator's own commands, by its name. */
+/** A command of the Animator, by its name. */
 const own = (id: string) => COMMANDS.find((c) => c.id === `anim.${id}`)!;
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
-/** A drag on the stage: shapes moved, a pen shape's corner, or the size handle; its ops are written when the pointer lets go. */
+/**
+ * A drag on the stage: shapes, a pen shape's corner or the size handle. Its operations are applied when the pointer
+ * lifts.
+ */
 type Drag =
   | { mode: 'move'; from: { i: number; dx: number; dy: number }[]; x: number; y: number; ops: Op[]; tap?: { i: number; cx: number; cy: number } }
   | { mode: 'corner'; i: number; corner: number; ops: Op[] }
   | { mode: 'size'; i: number; cx: number; cy: number; d0: number; s0: number; ops: Op[] };
 
-/** What an edit made in Move mode carries for undo: the shapes in hand before it and after it. */
+/** The chosen shapes before and after an edit in Move mode, for undo. */
 interface Mark {
   before: number[];
   after: number[];
 }
 
-/** Draw's editor as Motion holds it: its value, and its selection (one shape, or the shapes in hand). */
+/** The Drawing Tool's editor as this one uses it: its value and its selection. */
 type DrawEl = HTMLElement & { value: string; sel?: number; picked?: number[]; updateComplete: Promise<unknown>; performUpdate?: () => void };
 
-/** The last shapes copied here, so a paste in this page finds them when the system clipboard is refused. */
+/** The last shapes copied here, for when the page may not read the system clipboard. */
 let copied: { text: string; html: string } | null = null;
 
-/** Two taps on one shape this close together edit its words (WebKit sends no dblclick for a finger). */
+/** Two taps on a shape within this time edit its words. WebKit sends no dblclick for a finger. */
 const TWICE_MS = 400;
-/** A finger's target, in CSS pixels. */
+/** The size of a finger's target, in CSS px. */
 const FINGER = 44;
 
 export class ToAnimEditor extends DocElement<AnimView> {
@@ -111,31 +104,31 @@ export class ToAnimEditor extends DocElement<AnimView> {
   };
   declare mode: 'draw' | 'move';
   declare frame: number;
-  /** The shapes in hand, the last chosen last; [] for none. */
+  /** The chosen shapes. The last one chosen is last. */
   declare sels: number[];
   declare playing: boolean;
-  /** The fractional frame while playing. */
+  /** The current frame while playing, with a fraction. */
   declare clock: number;
-  /** The motion as shown while a shape is dragged; the document is written when the pointer lets go. */
+  /** The motion shown during a drag. The document changes when the pointer lifts. */
   declare live: AnimView | null;
-  /** How large the stage is shown: 1 fits the page's width. */
+  /** The stage's zoom. 1 fits the page's width. */
   declare zoom: number;
-  /** A drag is on: the stage keeps the finger. */
+  /** A drag is on, so the stage must not scroll. */
   declare held: boolean;
-  /** Once the mode has been chosen by hand, a new reading of the document does not choose it again. */
+  /** The mode was chosen by hand, so a new document does not change it. */
   private chosen = false;
   private raf = 0;
   private drag: Drag | null = null;
   private thumbs: { of: AnimView; list: { at: number; svg: string }[] } | null = null;
-  /** Draw's editor is made afresh when this changes (after an undo under its open words, or a refused change). */
+  /** Changing this creates a new Draw editor, after an undo while its words were open or after a refused change. */
   private drawGen = 0;
-  /** The shapes to hand Draw once it is drawn. */
+  /** The shapes to select in Draw once it is drawn. */
   private handOver: number[] | null = null;
-  /** The last tap on a shape: which, and when (for two taps). */
+  /** The last tap on a shape, to detect two taps. */
   private lastTap: { i: number; at: number } | null = null;
-  /** The last Mod+C, X or V on the stage: done by the browser's own event or by hand, whichever comes first, never both. */
+  /** The last Mod+C, X or V on the stage. Either the browser's event or the timer handles it, not both. */
   private press: { clip: 'copy' | 'cut' | 'paste'; done: boolean; at: number } | null = null;
-  /** Two fingers are on the stage: the pinch is kit/ui/pinch.ts's, and the pointers are not the shapes'. */
+  /** Two fingers are on the stage, so kit/ui/pinch.ts handles the pointers. */
   private pinching = false;
   private unpinch: (() => void) | null = null;
 
@@ -155,8 +148,8 @@ export class ToAnimEditor extends DocElement<AnimView> {
   }
   protected willUpdate(changed: PropertyValues) {
     super.willUpdate(changed);
-    // A document arriving (it has no history yet): a list of things with no drawing is made one, one splice that
-    // undoes; and a drawing that is there is there to be moved, while an empty stage wants drawing on.
+    // A new document: a list without a drawing is turned into one, as an edit that can be undone. The mode is Move
+    // when there is a drawing, and Draw when the stage is empty.
     if (changed.has('value') && !this.canUndo && !this.canRedo) {
       this.edit(loosen(this.doc));
       if (!this.chosen) this.mode = this.view.shapes.length ? 'move' : 'draw';
@@ -178,7 +171,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     if (this.mode !== 'move' || !this.sels.length || this.playing || this.drag) return void (bar.isOpen && bar.hide());
     bar.show(() => this.selRect());
   }
-  /** After an undo or a redo: the shapes that were in hand then are in hand again, and the focus is on the stage (or Draw's canvas). */
+  /** After an undo or a redo, restores the chosen shapes and focuses the stage or Draw's canvas. */
   protected undone(entry: Entry, redo: boolean) {
     this.live = null;
     this.drag = null;
@@ -186,7 +179,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     const mark = entry.mark as Mark | undefined;
     if (mark) this.sels = (redo ? mark.after : mark.before).filter((i) => i < this.view.shapes.length);
     if (this.mode === 'draw') {
-      // Draw's words open over a document that has gone back: Draw is made afresh, with nothing open, the shapes in hand.
+      // Draw's words are open on a document that has changed under them, so create a new Draw editor.
       if (this.drawEl?.querySelector('.draw-words:not([hidden])')) this.drawGen++;
       this.handOver = [...this.sels];
       void this.updateComplete.then(() => this.drawEl?.querySelector<HTMLElement>('.draw-wrap')?.focus({ preventScroll: true }));
@@ -195,19 +188,19 @@ export class ToAnimEditor extends DocElement<AnimView> {
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener('keydown', this.onKey);
-    // Draw's own Undo and Redo, inside Draw mode, are Motion's: the document is ours, and so is its history.
+    // Captured, because the Draw editor's Undo and Redo must use this editor's history.
     this.addEventListener('docundo', this.onInnerHistory, true);
     this.addEventListener('docredo', this.onInnerHistory, true);
-    // On the document: with nothing selected a browser may send the event to the body rather than the stage.
+    // On the document, because with nothing selected some browsers send the event to the body.
     for (const type of ['copy', 'cut', 'paste']) document.addEventListener(type, this.onClipboard as EventListener);
-    // Two fingers zoom the stage about them and pan it, read as every spatial canvas reads them (in Draw mode, Draw's).
+    // A pinch on the stage, in Move mode. In Draw mode the Draw editor handles it.
     this.unpinch = pinchZoom(this, {
       frame: () => (this.mode === 'move' ? this.querySelector<HTMLElement>('.anim-wrap') : null),
       picture: () => this.stageEl,
       zoom: () => this.zoom,
       held: () => !!this.drag,
       start: () => {
-        // A second finger: whatever the first one began is let go, as it was.
+        // A second finger cancels what the first one began.
         this.pinching = true;
         this.drag = null;
         this.live = null;
@@ -243,11 +236,11 @@ export class ToAnimEditor extends DocElement<AnimView> {
     this.dispatchEvent(new CustomEvent(e.type, { cancelable: true }));
   };
 
-  /** What is drawn: the document's motion, or the one under the pointer. */
+  /** The motion as drawn: the document's, or the one being dragged. */
   private get anim(): AnimView {
     return this.live ?? this.view;
   }
-  /** The shape chosen last, -1 for none: the one whose keys are on the scrubber and whose depth, size and spin are shown. */
+  /** The shape chosen last, or -1. The scrubber shows its keys, and the sliders its values. */
   get sel(): number {
     return this.sels.length ? this.sels[this.sels.length - 1] : -1;
   }
@@ -257,7 +250,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
   private get drawEl(): DrawEl | null {
     return this.querySelector<DrawEl>('to-draw-editor');
   }
-  /** Where a person starts: the stage (Draw's canvas while the drawing is open). */
+  /** Focuses the stage, or Draw's canvas in Draw mode. */
   async focusFirst() {
     await this.updateComplete;
     if (this.mode === 'draw') this.drawEl?.querySelector<HTMLElement>('.draw-wrap')?.focus({ preventScroll: true });
@@ -279,7 +272,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     cancelAnimationFrame(this.raf);
     this.frame = Math.min(this.view.frames - 1, Math.round(this.clock));
   }
-  /** Play from the moment in hand (from the start, when it is the last), as the motion repeats: for ever, once, a number of times, or back and forth. */
+  /** Plays from the current frame, or from the start when it is the last one. */
   toggle() {
     if (this.playing) return this.pause();
     const from = this.frame >= this.view.frames - 1 ? 0 : this.frame;
@@ -299,7 +292,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     this.pause();
     this.lastTap = null;
     if (mode === this.mode) return;
-    // The shapes in hand go with the mode: into Draw, and back out of it.
+    // Keep the selection when the mode changes.
     if (mode === 'move') this.sels = this.drawSelection().filter((i) => i < this.view.shapes.length);
     else this.handOver = [...this.sels];
     this.mode = mode;
@@ -308,7 +301,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     return (frame / this.view.fps).toFixed(1);
   }
 
-  /* ---------- Draw, held ---------- */
+  /* ---------- Draw mode ---------- */
 
   private drawSelection(): number[] {
     const d = this.drawEl;
@@ -322,12 +315,12 @@ export class ToAnimEditor extends DocElement<AnimView> {
     if (Array.isArray(d.picked)) d.picked = list.slice();
     else d.sel = list.length ? list[list.length - 1] : -1;
   }
-  /** Draw mode's change: Draw's text is not the document, ours is, with the drawing inside it; Draw's burst is ours. */
+  /** A change in Draw mode: puts the changed drawing into this document. Draw's undo steps are kept. */
   private onDrawChange(e: DocChange) {
     e.stopPropagation();
     const drawing = parse(e.detail);
     if (drawing.head.grid) {
-      // Pixel art is the Drawing Tool's own; a motion moves shapes. Draw is given the drawing back.
+      // A motion cannot hold pixel art, so give Draw the old drawing back.
       this.drawGen++;
       this.handOver = [...this.sels];
       this.requestUpdate();
@@ -341,14 +334,14 @@ export class ToAnimEditor extends DocElement<AnimView> {
     this.edit(ops, e.key && `draw:${e.key}`, { before, after } satisfies Mark);
     this.sels = after;
   }
-  /** The selected shape's words, typed on it: Draw's own words, opened on the same shape from here (Enter, two taps). */
+  /** Edits the shape's words, in Draw mode. */
   editWords(i = this.sel) {
     const s = this.view.shapes[i];
     if (!s) return;
     this.sels = [i];
     this.setMode('draw');
     this.handOver = null;
-    // Drawn now, in this key's or tap's own handler, so a phone lets the focus into the words and brings up its keyboard.
+    // Runs synchronously from the event's own handler, or a phone does not show the keyboard.
     this.performUpdate();
     const d = this.drawEl;
     if (!d) return;
@@ -359,9 +352,9 @@ export class ToAnimEditor extends DocElement<AnimView> {
     wrap?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, composed: true }));
   }
 
-  /* ---------- the shapes in hand ---------- */
+  /* ---------- the chosen shapes ---------- */
 
-  /** An edit made in Move mode: the shapes in hand before and after it go with it, for undo. */
+  /** An edit in Move mode. It records the chosen shapes before and after, for undo. */
   act(ops: Op[], key?: string, after: number[] = this.sels) {
     this.lastTap = null;
     if (!ops.length) return;
@@ -369,14 +362,17 @@ export class ToAnimEditor extends DocElement<AnimView> {
     this.sels = after;
   }
   /**
-   * The moment a move of the shapes in hand is for: this one, or, at the start with none of them keyed yet, the last, so
-   * that a first drag is a motion from where they were drawn to where they are let go.
+   * The frame that a move sets a key at: the current one. At the start, when no chosen shape has a key yet, it is the
+   * last frame, so that a first drag makes a motion from where the shape was drawn to where it is dropped.
    */
   private goal(): number {
     const { keys, frames } = this.view;
     return this.frame === 0 && this.sels.every((i) => !keys[i]?.length) ? frames - 1 : this.frame;
   }
-  /** Each shape in hand keyed at this moment, changed as asked (a function of where it is now, or the same change for all). A run of one `burst` is one undo step; all but the depth's are moves. */
+  /**
+   * Sets a key for each chosen shape at the current frame. `change` is the same for all, or a function of the shape's
+   * state. Changes with the same `burst` are one undo step. All but a change of depth use `goal`.
+   */
   key(change: Partial<AnimKey> | ((at: AnimKey, i: number) => Partial<AnimKey>) = {}, burst?: string) {
     if (!this.sels.length) return;
     if (burst && burst !== 'z') this.frame = this.goal();
@@ -391,7 +387,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     const on = stateAt(this.view, this.sel, this.frame).fx.includes(letter);
     this.key((at) => ({ fx: on ? at.fx.replace(letter, '') : at.fx.includes(letter) ? at.fx : at.fx + letter }));
   }
-  /** The shapes in hand moved by (x, y) at this moment, never off the stage. */
+  /** Moves the chosen shapes, within the stage. */
   nudge(x: number, y: number) {
     const v = this.view;
     this.key((at, i) => {
@@ -399,7 +395,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
       return { dx: clamp(at.dx + x, Math.min(x0, at.dx), Math.max(x1, at.dx)), dy: clamp(at.dy + y, Math.min(y0, at.dy), Math.max(y1, at.dy)) };
     }, 'nudge');
   }
-  /** The shapes in hand grown (or shrunk) a tenth at this moment. */
+  /** Resizes the chosen shapes by a tenth. */
   grow(by: number) {
     this.key((at) => ({ s: clamp(Math.round((at.s + by) * 10) / 10, 0.2, 4) }), 'size');
   }
@@ -427,12 +423,14 @@ export class ToAnimEditor extends DocElement<AnimView> {
 
   /* ---------- the clipboard ---------- */
 
-  /** What copy puts on the clipboard for the shapes in hand: their motion in TLO, and our HTML of it. Null when nothing can be copied. */
+  /** The chosen shapes with their keys, as TLO and as the suite's HTML. Null when nothing can be copied. */
   private clip(): { text: string; html: string } | null {
     const m = this.sels.length ? motionOf(this.doc, this.sels) : null;
     return m ? (copied = { text: write(m), html: docToHtml(m.blocks) }) : null;
   }
-  /** Pasted: shapes (a motion's or a drawing's) beside where they were, moving as they did; or words as a text in the middle. */
+  /**
+   * Pastes shapes from a motion or a drawing beside the originals with their keys, or words as a text in the middle.
+   */
   private pasteData(text: string, html = '') {
     const tlo = clipText({ text, html });
     let doc = tlo.trim() ? parse(tlo.replace(/\r\n?/g, '\n')) : null;
@@ -451,11 +449,11 @@ export class ToAnimEditor extends DocElement<AnimView> {
     }
     this.act(ops, undefined, sel);
   }
-  /** Copy, cut and paste from the keys, while the stage has the focus. */
+  /** Copy, cut and paste while the stage has the focus. */
   private onClipboard = (e: ClipboardEvent) => {
     const stage = this.stageEl;
     if (this.mode !== 'move' || !stage || document.activeElement !== stage) return;
-    // The key's paste already done by hand (the browser's event came late): not again.
+    // The browser's event came after the timer had already handled the key.
     const press = this.press;
     if (press && press.clip === e.type && performance.now() - press.at < 2000) {
       if (press.done && e.type === 'paste') return void e.preventDefault();
@@ -474,7 +472,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     dt.setData('text/html', c.html);
     if (e.type === 'cut') this.removeSel();
   };
-  /** The contextual bar's Copy and Cut: the system clipboard as the page may write it, and this page's own memory of it. */
+  /** The bar's Copy and Cut: writes to the system clipboard and to `copied`. */
   copyOut(cut: boolean) {
     const c = this.clip();
     if (!c) return;
@@ -486,13 +484,13 @@ export class ToAnimEditor extends DocElement<AnimView> {
     }
     if (cut) this.removeSel();
   }
-  /** The contextual bar's Paste: the system clipboard's words if the page may read them, else what was last copied here. */
+  /** The bar's Paste: the system clipboard if the page may read it, else `copied`. */
   async pasteIn() {
     let text = '';
     try {
       text = await navigator.clipboard.readText();
     } catch {
-      // Refused: this page's own copy.
+      // Refused, so use `copied`.
     }
     text ||= copied?.text ?? '';
     if (text) this.pasteData(text);
@@ -500,7 +498,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
 
   /* ---------- keys ---------- */
 
-  /** The stage's keys in Move mode (commands.ts); in Draw mode the keys are Draw's, and only the stage's own keys are ours (never a bar button's, a field's, a menu's). */
+  /** The stage's keys in Move mode (commands.ts). In Draw mode the Draw editor handles the keys. */
   private onKey = (e: KeyboardEvent) => {
     if (this.mode !== 'move' || e.defaultPrevented || e.isComposing) return;
     const at = e.composedPath()[0] as Element;
@@ -510,7 +508,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     if (mod && !e.altKey && !e.shiftKey && (k === 'c' || k === 'x' || k === 'v')) {
       const clip = ({ c: 'copy', x: 'cut', v: 'paste' } as const)[k];
       if (!this.sels.length && clip !== 'paste') return;
-      // Not prevented: the browser's own copy, cut or paste event follows and does it. If none comes, by hand; never both.
+      // Let the browser send its clipboard event. If none comes, the timer does the work.
       const press = { clip, done: false, at: performance.now() };
       this.press = press;
       setTimeout(() => {
@@ -523,7 +521,10 @@ export class ToAnimEditor extends DocElement<AnimView> {
     }
     runKey(e, COMMANDS, this);
   };
-  /** The arrows: the shapes in hand nudged (Shift by five), sized with Mod; with none in hand Left and Right step a frame (§8). */
+  /**
+   * The arrows: move the chosen shapes (Shift by five times as much) or resize them with Mod. With none chosen, Left
+   * and Right step a frame.
+   */
   arrowKey(e: KeyboardEvent): boolean {
     const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key];
     const mod = e.metaKey || e.ctrlKey;
@@ -535,7 +536,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     else return false;
     return true;
   }
-  /** Escape, one step a press: the playing stops, then the shapes are let go. */
+  /** Escape stops playing. Pressed again, it clears the selection. */
   stepOut(): boolean {
     if (this.playing) this.pause();
     else if (this.sels.length) this.sels = [];
@@ -545,18 +546,18 @@ export class ToAnimEditor extends DocElement<AnimView> {
 
   /* ---------- the stage ---------- */
 
-  /** The pointer in stage units (the stage's box may be wider than its picture when its height is capped: the picture is centred in it). */
+  /** The pointer in stage units. The picture is centered in the stage's box, which can be wider than it. */
   private point(e: PointerEvent): [number, number] {
     const m = this.stageEl?.getScreenCTM();
     if (!m) return [0, 0];
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
     return [p.x, p.y];
   }
-  /** CSS pixels to a stage unit. */
+  /** CSS px per stage unit. */
   private scale(): number {
     return this.stageEl?.getScreenCTM()?.a || 1;
   }
-  /** Where the shapes in hand are on the screen: where the contextual bar goes under. */
+  /** The chosen shapes' box on the screen, for the bar under them. */
   private selRect(): DOMRect | null {
     const rects = [...this.querySelectorAll('.anim-stage .hit.sel > rect')].map((r) => r.getBoundingClientRect());
     if (!rects.length) return null;
@@ -578,7 +579,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
       e.preventDefault();
       if (corner != null) this.drag = { mode: 'corner', i: one, corner: +corner, ops: [] };
       else {
-        // The size handle: the shape grows as the pointer goes from its centre.
+        // The size handle: the size follows the pointer's distance from the shape's center.
         const s = this.view.shapes[one];
         const at = stateAt(this.view, one, this.frame);
         const [bx, by, bw, bh] = bounds(s, this.view.shapes);
@@ -596,7 +597,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     }
     e.preventDefault();
     const i = parseInt(idx, 10);
-    // Shift+tap adds a shape to those in hand, or takes it away.
+    // Shift+tap adds a shape to the selection or removes it.
     if (e.shiftKey) {
       this.sels = this.sels.includes(i) ? this.sels.filter((j) => j !== i) : [...this.sels, i];
       this.lastTap = null;
@@ -614,7 +615,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
   private onMove(e: PointerEvent) {
     const d = this.drag;
     if (!d) return;
-    // A finger's tremble is not a drag: a tap stays a tap until the pointer has gone a few pixels.
+    // A tap becomes a drag only after a few px, because a finger trembles.
     if (d.mode === 'move' && d.tap) {
       if (Math.hypot(e.clientX - d.tap.cx, e.clientY - d.tap.cy) < 4) return;
       d.tap = undefined;
@@ -624,7 +625,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     const v = this.view;
     let list: { i: number; key: AnimKey }[];
     if (d.mode === 'corner') {
-      // The corner goes where the pointer is, in hundredths of the shape's box (its offset undone).
+      // The corner in hundredths of the shape's box, as drawn, without its offset.
       const s = v.shapes[d.i];
       const at = stateAt(v, d.i, this.frame);
       const pts = (at.pts ?? s.pts ?? []).slice();
@@ -635,7 +636,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
       const at = stateAt(v, d.i, this.frame);
       list = [{ i: d.i, key: { ...at, s: clamp(Math.round(((d.s0 * Math.hypot(x - d.cx, y - d.cy)) / d.d0) * 10) / 10, 0.2, 4), t: this.frame } }];
     } else list = d.from.map((f) => ({ i: f.i, key: { ...stateAt(v, f.i, this.frame), dx: Math.round(f.dx + x - d.x), dy: Math.round(f.dy + y - d.y), t: this.frame } }));
-    // (A shape moved for the first time at a later moment starts from where it was drawn: withKeys.)
+    // `withKeys` also adds a key at the start for a shape that had none.
     d.ops = withKeys(this.doc, list);
     this.live = readAnim(applyAll(this.doc, d.ops));
   }
@@ -648,7 +649,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
       this.lastTap = null;
       return this.act(d.ops);
     }
-    // Two taps on one shape (a pointer that went nowhere, twice): its words, opened here in the tap's own handler.
+    // Two taps on one shape edit its words, in the tap's own handler.
     if (d?.mode !== 'move' || !d.tap || e.type !== 'pointerup') return void (this.lastTap = null);
     const i = d.tap.i;
     const twice = this.lastTap?.i === i && e.timeStamp - this.lastTap.at < TWICE_MS;
@@ -656,7 +657,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     if (twice && this.sels.length === 1 && !isLink(this.view.shapes[i].k)) this.editWords(i);
   }
   private onWheel(e: WheelEvent) {
-    // Mod (or a pinch on a trackpad) and the wheel zoom; the wheel alone scrolls as usual.
+    // Mod and the wheel zoom, and so does a trackpad's pinch. The wheel alone scrolls.
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     this.zoom = clamp(Math.round((this.zoom - Math.sign(e.deltaY) * 0.25) * 4) / 4, 1, 4);
@@ -664,26 +665,26 @@ export class ToAnimEditor extends DocElement<AnimView> {
 
   /* ---------- the frames ---------- */
 
-  /** The frame in hand shown twice; the second of them in hand. */
+  /** Copies the current frame after itself and goes to the copy. */
   duplicateFrame() {
     const ops = duplicateFrame(this.doc, this.frame);
     if (!ops.length) return;
     this.act(ops);
     this.frame++;
   }
-  /** The frame in hand cut out; the one after it (or the new last) in hand. */
+  /** Removes the current frame. */
   removeFrame() {
     this.act(removeFrame(this.doc, this.frame));
   }
-  /** The frame in hand moved a frame earlier or later; it stays in hand. */
+  /** Moves the current frame a frame earlier or later. */
   moveFrame(by: -1 | 1) {
     const to = this.frame + by;
     if (to < 0 || to >= this.view.frames) return;
-    // (Two frames that show the same are the same either way round: nothing is written, and the one in hand moves on.)
+    // When the two frames look the same nothing is written, but the current frame still moves.
     this.act(moveFrame(this.doc, this.frame, by));
     this.frame = to;
   }
-  /** The frame in hand scrolled into the strip's view, the strip alone (never the column). */
+  /** Scrolls the strip, and not the column, to the current frame. */
   private showFrame() {
     const strip = this.querySelector<HTMLElement>('.anim-thumbs');
     const on = strip?.querySelector<HTMLElement>('.anim-frame.on');
@@ -695,21 +696,21 @@ export class ToAnimEditor extends DocElement<AnimView> {
 
   /* ---------- settings ---------- */
 
-  /** The length, the speed and the repeat: a small sheet (Settings in the bar). */
+  /** Opens Settings: the length, the speed and the repeat. */
   openSettings() {
     this.pause();
     void this.querySelector<ToDialog>('to-dialog.anim-settings')?.show();
   }
-  /** A number field's words committed: the length or the speed, held to what it may be (the field shows what was kept). */
+  /** Applies a number typed for the length or the speed, within its limits. */
   private setNumber(which: 'frames' | 'fps', input: HTMLInputElement) {
     const n = Math.round(parseFloat(input.value));
     const { frames, fps } = this.view;
     const ops = Number.isFinite(n) ? setLength(this.doc, which === 'frames' ? n : frames, which === 'fps' ? n : fps) : [];
     if (ops.length) this.act(ops);
-    // Out of bounds or not a number: the field shows what the motion has.
+    // Show the value in use, in case the typed one was refused.
     input.value = String(which === 'frames' ? this.view.frames : this.view.fps);
   }
-  /** The contextual bar under the shapes in hand (commands.ts; §5's order, for a motion). (Depth, size, spin, turn and the effects are beside the sliders.) */
+  /** The bar under the chosen shapes (commands.ts). */
   private contextItems(): ContextEntry[] {
     return this.sels.length ? (contextOf(COMMANDS, this) as ContextEntry[]) : [];
   }
@@ -717,7 +718,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
   /* ---------- drawing ---------- */
 
   render() {
-    // A motion shown read-only holds a Draw shown read-only: no bar of its own, nothing in it edited.
+    // Read-only, the Draw editor inside is read-only too, and neither has a bar.
     return html`${
       this.mode === 'draw'
         ? keyed(this.drawGen, html`<to-draw-editor class="anim-draw" data-shapes ?readonly=${this.readOnly} .value=${write(drawingOf(this.doc))} @docchange=${this.onDrawChange}></to-draw-editor>`)
@@ -741,7 +742,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     </to-bar>`;
   }
 
-  /** The row at the column's foot, above the bar, in either mode: Draw and Move as one control, and what to do now, in full. */
+  /** The row above the bar: Draw and Move, and a hint for the mode. */
   private renderRow() {
     return html`<div class="anim-row">
       <span class="anim-modes" role="group" aria-label=${t('anim-mode')}>${cmdBtn(own('draw'), this, { keep: false })}${cmdBtn(own('move'), this, { keep: false })}</span>
@@ -752,7 +753,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     const a = this.anim;
     const now = this.playing ? this.clock : this.frame;
     const one = this.sels.length === 1 ? this.sel : -1;
-    // A finger's 44px, in stage units, for the corners and the size handle; a mouse's is what is drawn.
+    // A corner's target in stage units: 44px for a finger, and its drawn size for a mouse.
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     const reach = (drawn: number) => (coarse ? Math.max(drawn, FINGER / 2 / this.scale()) : drawn);
     return html`<div class="anim-wrap" data-spatial @wheel=${this.onWheel}>
@@ -783,7 +784,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
   private renderProps() {
     if (this.sel < 0 || !this.view.shapes[this.sel]) return nothing;
     const at = stateAt(this.anim, this.sel, this.frame);
-    // Each says what it does in its tooltip: depth is which shape is in front, size is how large, spin is in the plane, turn about the upright axis.
+    // Each slider's tooltip says what it does.
     const slider = (label: string, tip: string, field: 'z' | 's' | 'r' | 'u', min: number, max: number, step: number, shown: string) =>
       html`<label class="anim-slider anim-${field}" title=${tip}><span>${label} <b>${shown}</b></span>
         <input type="range" min=${min} max=${max} step=${step} aria-description=${tip} .value=${String(at[field] ?? 0)} @input=${(e: Event) => this.key({ [field]: parseFloat((e.target as HTMLInputElement).value) }, field)} /></label>`;
@@ -796,7 +797,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
     </div>`;
   }
 
-  /** The sheet behind Settings: the length in frames, the speed in frames a second and how it repeats, one line each, and the length in seconds under them; written as the head's frames, fps and loop. */
+  /** The Settings sheet: the frames, the frames per second, the repeat, and the length in seconds. */
   private renderSettings() {
     const { frames, fps, loop } = this.view;
     const field = (which: 'frames' | 'fps', label: string, value: number, min: number, max: number) =>
@@ -810,19 +811,21 @@ export class ToAnimEditor extends DocElement<AnimView> {
     </div>`}></to-dialog>`;
   }
 
-  /** Every frame's little picture; drawn again when the document changes. */
+  /** A thumbnail of each frame, drawn again when the document changes. */
   private thumbnails() {
     const v = this.view;
     if (this.thumbs?.of !== v) this.thumbs = { of: v, list: Array.from({ length: v.frames }, (_, at) => ({ at, svg: frameSvg(v, at, THEME) })) };
     return this.thumbs.list;
   }
 
-  /** Under the stage: the filmstrip (every frame, the one in hand outlined, its menu at the end), then the scrubber with the keys on it and the time at its end. */
+  /**
+   * The filmstrip, with the current frame's menu, and the scrubber, with the last chosen shape's keys and the time.
+   */
   private renderTime() {
     const { frames, fps } = this.view;
     const shown = this.playing ? Math.floor(this.clock) : this.frame;
     const keys = this.view.keys[this.sel] ?? [];
-    // The dots and the frames are tapped to go to a time: they never take the focus from the stage.
+    // Tapping a frame or a key keeps the focus on the stage.
     const keep = (e: Event) => e.preventDefault();
     return html`<div class="anim-time">
       <div class="anim-strip">

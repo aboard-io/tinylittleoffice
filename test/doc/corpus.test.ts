@@ -1,6 +1,6 @@
-// The byte-stability gate: every canonical document in corpus/ (the templates, the guide's and the skill's examples,
-// and the apps' examples at the tag v0-before-rebuild) is written back by the kernel exactly as it was.
-// One file a source; the corpus is fixed, added to by hand and never rewritten to match the code.
+// Each canonical document in corpus/ must be written back exactly as it was. They are the templates, the guide's and
+// the skill's examples, and the apps' examples at the tag v0-before-rebuild, one file for each source. The corpus is
+// frozen: add documents by hand, and do not rewrite it to match the code.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
@@ -11,7 +11,7 @@ const dir = join(import.meta.dirname, 'corpus');
 const files = [...readdirSync(dir).filter((f) => f.endsWith('.json')), ...readdirSync(join(dir, 'apps')).map((f) => `apps/${f}`)];
 const corpus = files.map((f) => ({ file: f, ...(JSON.parse(readFileSync(join(dir, f), 'utf8')) as { source: string; docs: { name: string; text: string }[] }) }));
 
-test('the corpus is there: every source, dozens of documents', () => {
+test('the corpus has all its sources and dozens of documents', () => {
   expect(files.length).toBeGreaterThanOrEqual(20);
   expect(corpus.reduce((n, c) => n + c.docs.length, 0)).toBeGreaterThanOrEqual(80);
 });
@@ -19,14 +19,15 @@ test('the corpus is there: every source, dozens of documents', () => {
 for (const { file, docs } of corpus)
   for (const { name, text } of docs)
     test(`${file} ${name}: write(parse(x)) === x`, () => {
-      // TLO ends with one newline; a template body was trimmed. Granting that one byte, the text is exactly itself.
+      // TLO ends with one newline, which the template's text was trimmed of. Apart from that byte the text is
+      // identical.
       const canon = text.endsWith('\n') ? text : text + '\n';
       expect(write(parse(text))).toBe(canon);
-      // And reading what was written gives the same document.
+      // Reading what was written gives the same document.
       expect(parse(write(parse(text)))).toStrictEqual(parse(text));
     });
 
-// And every template of every app on this tree: what the apps themselves write is canonical too.
+// The apps' current templates must be canonical too.
 for (const app of apps())
   for (const tpl of await app.templates())
     test(`${app.id}/${tpl.id}: write(parse(x)) === x`, () => {

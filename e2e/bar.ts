@@ -1,4 +1,4 @@
-// Taps a command of an app's bar by its id: its button, or More ▾ and then its item.
+// Taps a command in an app's bar by its id: its button, or More ▾ and then its item.
 import type { Page } from '@playwright/test';
 
 export async function tapBar(page: Page, id: string): Promise<void> {

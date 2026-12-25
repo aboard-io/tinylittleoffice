@@ -1,8 +1,6 @@
 /**
- * A sheet drawn, with no DOM: the table as a picture (the names over the columns shaded, numbers to the
- * right), the grid as a spreadsheet looks (letters, row numbers, grey lines: the thumbnail, and a table
- * inside a text), the chart it asks for, and the CSV. What `def.ts` builds its pages and files on, and
- * what Write may draw a table block with.
+ * Draws a sheet without a DOM: the table as a picture, the grid with letters and row numbers for thumbnails, the
+ * chart, and the CSV. The Word Processor draws its tables with it too.
  */
 import { chartData, chartPage, type ChartData } from '../../kit/draw/chart.ts';
 import { csv, csvSeparator } from '../../kit/file/csv.ts';
@@ -13,18 +11,18 @@ import { cellLink, footRow, formatCell, parse, parseInline, plainText, type Cell
 import type { Page } from '../../kit/core/app.ts';
 import { currencyAt, readSheet, type SheetView } from './model.ts';
 
-/** The names over the used columns, or null when every column goes by its letter alone. */
+/** The column names, or null when no column was named. */
 export const headings = (v: SheetView): string[] | null => sheetHeadings(v.table, v.used.cols);
 
-/** A value as its column shows it, in words: a rich cell's words without their marks, money in its currency. */
+/** A value as its column shows it. A rich cell loses its marks. */
 export const cellText = (v: CellValue, type?: string, currency?: string): string => (type === 'rich' && typeof v === 'string' ? plainText(parseInline(v)) : formatCell(v, type, currency));
 
-/** The used cells as shown: computed values. */
+/** The used cells as text. */
 export function shown(v: SheetView): string[][] {
   return Array.from({ length: v.used.rows }, (_, r) => Array.from({ length: v.used.cols }, (_, c) => cellText(v.values[r]?.[c] ?? null, v.cols[c]?.type, currencyAt(v, c))));
 }
 
-/** A rich cell drawn as one line with its marks (bold, italic, underline, strike, code), or its words alone, cut, when they do not fit. */
+/** A rich cell on one line. When it does not fit, its plain words are cut. */
 function richText(x: number, y: number, raw: string, max: number, size: number): string {
   const runs = parseInline(raw);
   const words = plainText(runs);
@@ -37,16 +35,16 @@ function richText(x: number, y: number, raw: string, max: number, size: number):
   return `<text x="${px2(x)}" y="${px2(y)}" font-size="${size}" fill="${INK}" xml:space="preserve">${spans.join('')}</text>`;
 }
 
-/** The names over the columns, if any, then the used cells as shown. */
+/** The column names, if any, then the used cells as shown. */
 export function lines(v: SheetView): string[][] {
   const head = headings(v);
   return [...(head ? [head] : []), ...shown(v)];
 }
 
-/** The table as a CSV: the names over the columns, if any, then the computed values. */
+/** The table as CSV, with computed values. */
 export const sheetToCsv = (doc: Doc, sep = csvSeparator()): string => csv(lines(readSheet(doc)), sep);
 
-/** The table as a chart reads it: numbers where a column holds numbers, words (dates, links, ticks) elsewhere; each series named by its column. A total row, and what is under it, is no part of it. */
+/** The table's data for a chart, without a total row and what is under it. */
 export function chartOfSheet(v: SheetView): ChartData {
   const counts = ['text', 'name', 'number', 'money', 'percent'];
   return chartData(
@@ -59,18 +57,14 @@ export function chartOfSheet(v: SheetView): ChartData {
   );
 }
 
-/** The chart the sheet asks for, drawn; null when it asks for none. */
 export const chartOf = (v: SheetView, w = 720, h = 440): Page | null => (v.table.chart ? chartPage(chartOfSheet(v), v.table.chart, '', w, h) : null);
 
 /**
- * The table as a picture: the headline large above it if there is one, the names over the columns, if
- * any, shaded, then the rows. `upTo` of its filled cells have their contents, in reading order. A Link
- * column's address is a link (an SVG <a>, asked about by the link guard like any other), in the accent.
+ * The table as a picture, with the headline above it. `upTo` is how many filled cells have their contents, for
+ * presenting.
  *
- * Alone (the Spreadsheet's page, a card) a column is at most 240 wide and a cell one line, cut short. Placed
- * in a text `fit` wide (the Word Processor's page), the columns take the room they need up to that width, the
- * widest given up first, and a cell too long for its column wraps onto more lines rather than being cut
- * (Paul, 2026-11-30: "They truncate oddly").
+ * Without `fit`, a column is at most 240 wide and long text is cut. With `fit`, the width of the text around it,
+ * columns share that width and long cells wrap.
  */
 export function tablePage(v: SheetView, upTo = Infinity, fit = 0): Page {
   const head = headings(v);
@@ -80,7 +74,7 @@ export function tablePage(v: SheetView, upTo = Infinity, fit = 0): Page {
   if (!rows.length) return { w: 480, h: 120, svg: text(240, 66, t('sheet-empty-sheet'), { px: 16, fill: MUTED, anchor: 'middle' }), alt: t('sheet-empty-sheet') };
   const PX = 15;
   const H = 30;
-  /** A line's height in a wrapped cell: a one-line row is H tall, each line more adds this. */
+  /** The height each extra line adds to a row. */
   const LH = 20;
   const natural = Array.from({ length: rows[0].length }, (_, c) => Math.max(64, ...rows.map((row) => textWidth(row[c], PX) + 24)));
   const widths = fit ? fitWidths(natural, fit - 48) : natural.map((x) => Math.min(240, x));
@@ -97,7 +91,7 @@ export function tablePage(v: SheetView, upTo = Infinity, fit = 0): Page {
     const r = i - (head ? 1 : 0);
     const raws = row.map((_, c) => (names ? '' : (v.table.rows[r]?.[c] ?? '')));
     const rich = (c: number) => v.cols[c]?.type === 'rich' && raws[c] !== '' && !raws[c].startsWith('=');
-    // Placed in a text, a cell's words wrap to its column; alone, they are one line.
+    // With `fit`, words wrap; otherwise each cell is one line.
     const wrapped = row.map((cell, c) => (fit && !rich(c) && cell !== '' ? wrapText(cell, widths[c] - 20, PX, names) : [cell]));
     const h = H + LH * (Math.max(...wrapped.map((x) => x.length)) - 1);
     let at = 24;
@@ -123,10 +117,7 @@ export function tablePage(v: SheetView, upTo = Infinity, fit = 0): Page {
   return { w: w + 48, h: y + 24, svg, alt };
 }
 
-/**
- * Columns' widths that fit `room`: each its natural width while they all fit, else the widest given up first,
- * down to one cap they share (none under 64), so the narrow columns keep their words on one line.
- */
+/** Widths that fit `room`. The widest columns are reduced first, to a common limit of at least 64. */
 function fitWidths(natural: number[], room: number): number[] {
   if (natural.reduce((a, b) => a + b, 0) <= room) return natural;
   const sorted = [...natural].sort((a, b) => a - b);
@@ -143,15 +134,12 @@ function fitWidths(natural: number[], room: number): number[] {
   return natural.map((x) => Math.min(x, cap));
 }
 
-/** The columns a thumbnail of the grid holds at most: about six read at 96 pixels wide. */
+/** The most columns in a thumbnail. Six can be read at 96px wide. */
 const THUMB_COLS = 6;
 
 /**
- * The table as a spreadsheet looks: a strip of column letters along the top, the names under them in
- * bold, row numbers down the side, grey grid lines, words at an ordinary size, numbers to the right. The
- * thumbnail, and what a table in a text being written is. As a thumbnail (`thumb`) it is a landscape
- * page, four by three, holding what can be read at that size: the first six columns at most, each at most
- * 120 wide, and the rows that fit under them.
+ * The table as a spreadsheet: column letters, names, row numbers and grid lines. A thumbnail is a 4:3 page of the
+ * first six columns, each at most 120 wide, with the rows that fit.
  */
 export function gridPage(v: SheetView, thumb = false): Page {
   const head = headings(v);
@@ -164,11 +152,11 @@ export function gridPage(v: SheetView, thumb = false): Page {
   const across = thumb ? Math.min(THUMB_COLS, Math.max(3, v.used.cols)) : Math.max(3, v.used.cols);
   const widths = Array.from({ length: across }, (_, c) => Math.min(thumb ? 120 : 200, Math.max(72, ...rowsShown.map((row) => textWidth(row[c] ?? '', PX) + 18))));
   const w = NUM + widths.reduce((a, b) => a + b, 0);
-  // A thumbnail is as tall as three quarters of its width, and holds the rows that fit; a page every used row (five at least).
+  // A thumbnail shows the rows that fit, and a page all the used ones, at least five.
   const n = thumb ? Math.floor((Math.round((w * 3) / 4) - HEAD) / H) - top : Math.max(5, v.used.rows);
   const h = thumb ? Math.round((w * 3) / 4) : HEAD + (n + top) * H;
   let svg = rect(0, 0, w, h, '#fff');
-  // The strips: letters along the top, numbers down the side.
+  // The letters along the top and the numbers down the side.
   svg += rect(0, 0, w, HEAD, SHADE) + rect(0, 0, NUM, h, SHADE);
   let x = NUM;
   widths.forEach((cw, c) => {
@@ -176,7 +164,6 @@ export function gridPage(v: SheetView, thumb = false): Page {
     x += cw;
   });
   for (let r = 0; r < n; r++) svg += text(NUM / 2, HEAD + (r + top) * H + 16, String(r + 1), { px: 11, fill: MUTED, anchor: 'middle' });
-  // The names, then the cells.
   rowsShown.slice(0, n + top).forEach((row, i) => {
     let at = NUM;
     const names = !!head && i === 0;
@@ -187,7 +174,6 @@ export function gridPage(v: SheetView, thumb = false): Page {
       at += cw;
     });
   });
-  // Grid lines over it all.
   let grid = '';
   for (let r = 0; r <= n + top; r++) grid += `M0 ${HEAD + r * H}H${w}`;
   x = NUM;
@@ -197,7 +183,10 @@ export function gridPage(v: SheetView, thumb = false): Page {
   return { w, h, svg, alt: rowsShown.length ? rowsShown.map((row) => row.filter(Boolean).join(', ')).join('; ') : t('sheet-empty-sheet') };
 }
 
-/** A sheet document's pages: the table (its headline above it) and its chart, the chart first when it is drawn above the table; drawn small, the grid alone (or the chart), as a thumbnail the grid's corner; as a card, the chart where there is one, else the table. */
+/**
+ * The pages of a sheet document: the table and its chart, in the order they are shown. `small` gives the grid or the
+ * chart alone, and `card` the chart if there is one.
+ */
 export function sheetPages(text: string, small = false, thumb = false, card = false): Page[] {
   const v = readSheet(parse(text));
   const chart = chartOf(v);

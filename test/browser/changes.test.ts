@@ -1,13 +1,8 @@
-// Who did what, drawn for a host whose documents several people write (docs/library.md, Tracked changes and comments
-// for a host), on a bare page with the kit alone: a Word Processor mounted through src/kit.ts, two versions of its
-// document by two people tracked (track), and what the second changed drawn over the words as a host draws it: the
-// ghosts given to the editor (ghostsOf, showGhosts), the words taken out in place, struck through, with a lozenge of
-// the author's initials, and then the words they put in painted in their color (paint, the CSS Custom Highlight API).
-// The caret stays where it was in the words as the ghosts are drawn again, and a letter typed goes there; a comment is
-// pinned by its quote, and the bubble's Comment tells the host where it takes comments; "@" offers the host's people,
-// in a list named People. And a page that gives none of it (no ghosts, no people, no element marked for comments) has
-// its words drawn as ever, its bubble without Comment, "@" a letter like any other: the site's pages give none, so the
-// site is as it was. (A unit test cannot say so: the unit project runs under node, with no DOM for Lit to draw in.)
+// Tracked changes and comments for a host whose documents have several authors (docs/library.md), on a bare page with
+// only the kit. The host gives the editor the deleted text as ghosts (ghostsOf, showGhosts), which are drawn in place,
+// struck through, with a lozenge of the author's initials. It paints the inserted text in the author's color with the
+// CSS Custom Highlight API (paint). Also covered: comments pinned by their quote, the bubble's Comment button, "@" for
+// the host's people, and that a page with none of these is drawn as before. The site is such a page.
 import { expect, test } from 'vitest';
 import '../../src/editors.css';
 import {
@@ -48,7 +43,10 @@ const VERSIONS: Step[] = [
   { author: BOB, text: V1, hash: 'v1' },
 ];
 
-/** A Word Processor on a bare page holding `text` (shown read-only, given `readOnly`), its words (wordsOf), and the texts the page is told. */
+/**
+ * Mounts a Word Processor with `text` on a bare page, optionally read-only. Returns the editor, its words element
+ * (wordsOf) and the texts the page receives.
+ */
 async function mounted(text = V1, readOnly = false) {
   document.body.innerHTML = '<main></main>';
   const changes: string[] = [];
@@ -59,7 +57,7 @@ async function mounted(text = V1, readOnly = false) {
   return { editor, words, changes, main };
 }
 
-/** How the host names and draws its people: their colors in order, their initials, their names, its own words. */
+/** The host's people: colors, initials, names and labels. */
 const ini = initialsOf(PEOPLE);
 const drawing: Drawing = {
   color: (who) => COLORS[ORDER.indexOf(who)],
@@ -72,25 +70,28 @@ const drawing: Drawing = {
   restored: 'restored',
 };
 
-/** Who did what, drawn as a host draws it: the ghosts given and drawn first, then the words painted over them. */
+/** Draws the changes as a host does: first the ghosts, then the painted text over the result. */
 async function show(words: ToText, tracked: Tracked[]) {
   const ghosts = ghostsOf(tracked, words.model, () => false, drawing);
   await words.showGhosts(ghosts.size ? (i) => ghosts.get(i) ?? [] : null);
   paint(words, tracked, ORDER);
 }
-/** The words a highlight covers, range by range. */
+/** The text covered by a highlight, by range. */
 const painted = (name: string) => [...(CSS.highlights.get(name) ?? [])].map((r) => (r as Range).toString());
-/** Words typed as the browser sends them: a beforeinput a letter. */
+/** Types as the browser does, with a beforeinput event per letter. */
 async function type(words: ToText, s: string) {
   for (const ch of s) {
     words.tx.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: ch, bubbles: true, cancelable: true, composed: true }));
     await tick();
   }
 }
-/** The box's drawing without Lit's markers, to compare one draw with another; a card's menus, which it fills as they open, left empty. */
+/**
+ * The box's HTML without Lit's comment markers and without cards' menus, which are filled when they open, so that two
+ * draws can be compared.
+ */
 const drawnHtml = (words: ToText) => words.tx.innerHTML.replace(/<!--[^]*?-->/g, '').replace(/(<to-menu[^>]*>)[^]*?(<\/to-menu>)/g, '$1$2');
 
-test('two versions by two people: the second’s words painted in their color, the words they took out in place, struck through, with a lozenge of their initials', async () => {
+test('inserted text is painted, and deleted text is struck through with initials', async () => {
   const { editor, words, changes } = await mounted();
   const tracked = track(VERSIONS);
   expect(changesOf(tracked).map((c) => [c.author, c.put, c.took])).toEqual([
@@ -98,15 +99,15 @@ test('two versions by two people: the second’s words painted in their color, t
     [BOB, ', net', ''],
   ]);
   await show(words, tracked);
-  // Bob is the second person: his words are painted under the second name, and nobody's under the first.
+  // Bob is the second author, so his text is painted under the second name and none under the first.
   expect(painted(`${PREFIX}1`).join('')).toBe('45, net');
   expect(CSS.highlights.has(`${PREFIX}0`)).toBe(false);
-  // The words he took out, where they were, struck through in red.
+  // The text he deleted is in place, struck through in red.
   const out = words.querySelector<HTMLElement>('del.tx-out')!;
   expect(out.textContent).toBe('30');
   expect(out.title).toBe('Taken out by Bob Brown');
   expect(getComputedStyle(out).textDecorationLine).toContain('line-through');
-  // Each edit bracketed in his color, his lozenge after the opening bracket, named for the host to open.
+  // Each edit is in brackets of his color, with a lozenge after the opening one that the host can open.
   const lozenges = [...words.querySelectorAll<HTMLElement>('.tx-loz')];
   expect(lozenges.map((l) => [l.textContent, l.title, l.dataset.ghost])).toEqual([
     ['BB', 'Bob Brown', 'edit:v1:0'],
@@ -114,17 +115,17 @@ test('two versions by two people: the second’s words painted in their color, t
   ]);
   expect(getComputedStyle(lozenges[0]).borderTopColor).toBe('rgb(213, 94, 0)');
   expect(words.querySelectorAll('.tx-br')).toHaveLength(4);
-  // None of it is written: the document is Bob's version, and the page was told nothing.
+  // None of it is in the document, and the page received nothing.
   expect(editor.value).toBe(V1);
   expect(changes).toStrictEqual([]);
   unpaint();
   expect(CSS.highlights.has(`${PREFIX}1`)).toBe(false);
 });
 
-test('the caret stays where it was in the words as the ghosts are drawn again, and a letter typed goes there, painted as it is typed', async () => {
+test('redrawing the ghosts keeps the caret in place, and typing goes there', async () => {
   const { words, changes } = await mounted();
   words.focus();
-  // After "45": the ghosts drawn before it ("[", "BB", "30") are no part of the words.
+  // The caret is after "45". The ghosts before it ("[", "BB", "30") do not count in the offset.
   words.sel = caret(0, 20);
   await words.updateComplete;
   const tracked = track(VERSIONS);
@@ -132,7 +133,7 @@ test('the caret stays where it was in the words as the ghosts are drawn again, a
   expect(words.readSel()).toStrictEqual(caret(0, 20));
   await type(words, 'X');
   await until(() => changes.at(-1) === 'Payment is due in 45X days, net.\n\nNotices go by email.\n', 'the letter never reached the page');
-  // The words being typed are a version of Bob's too (trackOn), drawn again over the words as they are now.
+  // The new text is Bob's too (trackOn), and is drawn over the current text.
   await show(words, trackOn(tracked, { author: BOB, text: changes.at(-1)!, hash: 'typing' }, 2));
   expect(words.readSel()).toStrictEqual(caret(0, 21));
   expect(painted(`${PREFIX}1`).join('')).toBe('45X, net');
@@ -140,7 +141,7 @@ test('the caret stays where it was in the words as the ghosts are drawn again, a
   unpaint();
 });
 
-test('a comment is pinned by its quote wherever its words are now, and highlighted; one whose words are gone is not pinned', async () => {
+test('a comment follows its quote, and is not pinned when the quote is gone', async () => {
   const { words, main } = await mounted();
   await show(words, track(VERSIONS));
   const pins = pinComments(words, main, [
@@ -153,14 +154,14 @@ test('a comment is pinned by its quote wherever its words are now, and highlight
   expect(painted(`${PREFIX}comment`)).toEqual(['email']);
   unpin();
   expect(CSS.highlights.has(`${PREFIX}comment`)).toBe(false);
-  // A host may name its highlights itself, beside another's on the same page.
+  // A host can name its highlights, so that another's can be on the same page.
   paint(words, track(VERSIONS), ORDER, () => false, 'host-');
   expect(painted('host-1').join('')).toBe('45, net');
   unpaint('host-');
   expect(CSS.highlights.has('host-1')).toBe(false);
 });
 
-test('"@" offers the host’s people and puts in the one picked by name; with no people, "@" is a letter like any other', async () => {
+test(`"@" suggests the host's people, and is a plain letter with none`, async () => {
   const { words, changes } = await mounted('Ask\n');
   const open = () => document.querySelector<HTMLElement>('.to-complete:popover-open');
   words.focus();
@@ -175,13 +176,13 @@ test('"@" offers the host’s people and puts in the one picked by name; with no
   await until(() => !!open(), 'the people were never offered');
   const rows = [...open()!.querySelectorAll<HTMLElement>('[role="option"]')];
   expect(rows.map((r) => [r.dataset.kind, r.dataset.value, r.querySelector('.to-complete-detail')?.textContent])).toEqual([['mention', 'Bob Brown', BOB]]);
-  // A screen reader hears a list of people, not of icons.
+  // The list's name for screen readers is people, not icons.
   expect(open()!.getAttribute('aria-label')).toBe('People');
   words.tx.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   await until(() => changes.at(-1) === 'Ask @b Bob Brown\n', 'the person picked was never put in');
 });
 
-test('the bubble begins with Comment where the host marks the words for comments, and Comment tells the host; elsewhere there is none', async () => {
+test('the bubble has Comment only where the host takes comments', async () => {
   const { words, main } = await mounted();
   const bubble = () => words.querySelector<HTMLElement>(':scope > to-context.tx-bubble > .to-context:popover-open');
   const labels = () => [...bubble()!.querySelectorAll<HTMLElement>('button')].map((b) => b.getAttribute('aria-label'));
@@ -200,12 +201,12 @@ test('the bubble begins with Comment where the host marks the words for comments
     asked.push(`${w === words} ${w.sel!.anchor.offset}-${w.sel!.focus.offset}`);
   });
   await select(0, 8);
-  // Comment first, then the rest as ever.
+  // Comment is first, then the usual buttons.
   expect(labels()[0]).toBe('Comment');
   expect(labels().slice(1)).toEqual(expect.arrayContaining(['Bold', 'Italic', 'Link']));
   bubble()!.querySelector<HTMLElement>('button[aria-label="Comment"]')!.click();
   expect(asked).toEqual(['true 0-8']);
-  // Not inside the box the comment is written in.
+  // It is not shown inside the box where the comment is written.
   delete main.dataset.comments;
   document.body.insertAdjacentHTML('afterbegin', '<section data-comments><div data-comment-box></div></section>');
   document.querySelector('[data-comment-box]')!.append(main);
@@ -213,7 +214,7 @@ test('the bubble begins with Comment where the host marks the words for comments
   expect(labels()).not.toContain('Comment');
 });
 
-test('a reader of a read-only editor who selects words gets the bubble with Comment alone where the host takes comments, and nowhere else a bubble', async () => {
+test('in a read-only editor the bubble has only Comment, where comments are taken', async () => {
   const { editor, words, main, changes } = await mounted(V1, true);
   const bubble = () => words.querySelector<HTMLElement>(':scope > to-context.tx-bubble > .to-context:popover-open');
   const labels = () => [...bubble()!.querySelectorAll<HTMLElement>('button')].map((b) => b.getAttribute('aria-label'));
@@ -223,12 +224,12 @@ test('a reader of a read-only editor who selects words gets the bubble with Comm
     await words.updateComplete;
     await until(() => words.readSel()?.focus.offset === to, 'the words were never selected');
   };
-  // Read-only alone: the words are selected, and nothing comes up over them.
+  // Read-only without comments: selecting text shows nothing.
   await select(0, 7);
   await words.querySelector<ToContext>('to-context.tx-bubble')!.updateComplete;
   await tick();
   expect(bubble()).toBeNull();
-  // Where the host takes comments: Comment, and nothing that formats.
+  // With comments: only Comment, and no formatting.
   main.dataset.comments = '';
   const asked: string[] = [];
   main.addEventListener('text-comment', (e) => asked.push(`${e.target === words} ${words.sel!.anchor.offset}-${words.sel!.focus.offset}`));
@@ -237,19 +238,22 @@ test('a reader of a read-only editor who selects words gets the bubble with Comm
   expect(labels()).toEqual(['Comment']);
   bubble()!.querySelector<HTMLElement>('button[aria-label="Comment"]')!.click();
   expect(asked).toEqual(['true 0-8']);
-  // Escape lets it go, as in words that edit; nothing was written.
+  // Escape closes it, and nothing was written.
   words.tx.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await until(() => !bubble(), 'Escape never let the bubble go');
   expect(editor.value).toBe(V1);
   expect(changes).toStrictEqual([]);
 });
 
-test('Alt+Enter names the edit the caret is in, or else the nearest in its paragraph, before the caret first; with no edit there, or no ghosts, the key goes on', async () => {
+test('Alt+Enter reports the edit at the caret or the nearest in the paragraph', async () => {
   const { words, main } = await mounted();
   await show(words, track(VERSIONS));
   const heard: GhostAt[] = [];
   main.addEventListener('text-ghost', (e) => heard.push((e as CustomEvent<GhostAt>).detail));
-  /** Alt+Enter with the caret at `offset` of `block`: whether the editor took the key, and the edit it named. */
+  /**
+   * Presses Alt+Enter with the caret at `offset` of `block`. Returns whether the editor handled the key and the edit it
+   * reported.
+   */
   const press = async (block: number, offset: number) => {
     words.focus();
     words.sel = caret(block, offset);
@@ -258,24 +262,24 @@ test('Alt+Enter names the edit the caret is in, or else the nearest in its parag
     const taken = !words.tx.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true, cancelable: true }));
     return [taken, heard[0]?.id ?? null];
   };
-  // "Payment is due in [BB 30]45 days[BB, net]." : 45 is 18 to 20, ", net" 25 to 30.
+  // In "Payment is due in [BB 30]45 days[BB, net]." 45 is at 18 to 20 and ", net" at 25 to 30.
   expect(await press(0, 19)).toStrictEqual([true, 'edit:v1:0']);
-  // The lozenge itself, drawn, for the host to open its panel beside; and its block.
+  // It gives the lozenge element, so that the host can open its panel beside it, and its block.
   expect([heard[0].block, heard[0].el?.dataset.ghost, heard[0].el?.classList.contains('tx-loz')]).toStrictEqual([0, 'edit:v1:0', true]);
   expect(await press(0, 27)).toStrictEqual([true, 'edit:v1:1']);
-  // Between the two, the one before; past the last, the last; before the first, the first.
+  // Between two edits it takes the one before, past the last the last, and before the first the first.
   expect(await press(0, 23)).toStrictEqual([true, 'edit:v1:0']);
   expect(await press(0, 31)).toStrictEqual([true, 'edit:v1:1']);
   expect(await press(0, 2)).toStrictEqual([true, 'edit:v1:0']);
-  // A paragraph with no edit in it: nothing named, and the key goes on to the page.
+  // In a paragraph with no edit it reports nothing and does not handle the key.
   expect(await press(1, 3)).toStrictEqual([false, null]);
-  // No ghosts given (the site's pages): the key is never the words'.
+  // With no ghosts, as on the site, it does not handle the key.
   await words.showGhosts(null);
   expect(await press(0, 19)).toStrictEqual([false, null]);
   unpaint();
 });
 
-test('a reader of a read-only editor reaches an edit by the keys too', async () => {
+test('in a read-only editor the keys reach an edit too', async () => {
   const { words, main } = await mounted(V1, true);
   await show(words, track(VERSIONS));
   const heard: string[] = [];
@@ -289,16 +293,19 @@ test('a reader of a read-only editor reaches an edit by the keys too', async () 
   unpaint();
 });
 
-/** A page with every kind of block and run the Word Processor draws, its cards among them (a rule, a table, a sheet). */
+/**
+ * A document with each kind of block and run that the Word Processor draws, including cards for a rule, a table and a
+ * sheet.
+ */
 const RICH =
   'Plain :star: words with a note[^1] and **bold _it_** `code` ~~gone~~ ==hi== [link](https://x.co).\n\n- [ ] a task\n- [x] done\n  - nested\n\n1. one\n2. two\n\n> quote\n\n--- {.rule}\n\nA | B:number\n--- | ---\nx | 1\n\n```sheet\nA | B\n--- | ---\n1 | 2\n```\n\n[^1]: The note.\n';
 
-test('with no ghosts given, the words are drawn as they were before any were: drawn and taken away, nothing is left', async () => {
+test('drawing ghosts and removing them leaves the HTML as it was', async () => {
   const { words } = await mounted(RICH);
   const before = drawnHtml(words);
   expect(words.ghosts).toBeNull();
   expect(words.querySelector('[data-ghost], .tx-ghost')).toBeNull();
-  // A card with its own drawing holds that drawing alone, no place kept for ghosts: one marker of Lit's, as before.
+  // A card with a drawing of its own has no placeholder for ghosts, only one Lit marker.
   const own = [...words.querySelectorAll<HTMLElement>('.tx-card-own')];
   expect(own.length).toBeGreaterThan(1);
   const markers = () => own.map((c) => [...c.childNodes].filter((n) => n.nodeType === Node.COMMENT_NODE).length);

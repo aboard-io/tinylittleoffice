@@ -1,20 +1,17 @@
 /**
- * Where an empty trip's map opens (Paul, 2026-10-11: "Always open the map on the country for the language or New York
- * City if you don't know where"): the country of the site's language, from nothing but what the browser already says.
- * The browser's own region wins where one of its languages is the site's (es-AR is Argentina, fr-CA Canada, en-GB the
- * United Kingdom); else the language's home, chosen for where most of its speakers are (Spanish is Mexico, Portuguese
- * Brazil). English with no region, a region of the United States, and anything not known open on New York City. No
- * position is asked for, no address looked up and nothing kept.
+ * Where the map of an empty trip opens: the country of the site's language. A region in the browser's languages wins
+ * (es-AR is Argentina); otherwise it is the country with most of the language's speakers. English without a region,
+ * the United States and unknown languages open on New York City. Nothing is requested from the device or the network.
  */
 import { COUNTRIES } from './countries.ts';
 
-/** The zoom of a city: New York City's, and where the map goes when the device says where it is. */
+/** A city's zoom, for New York City and for the device's position. */
 export const CITY = 12;
-// (These zooms are written for 256px tiles, as Leaflet's were; the map, MapLibre on 512px tiles, takes one less: editor.ts Z.)
+// Zooms here are for 256px tiles. MapLibre's are 512px, so the editor subtracts one (maplibre.ts `Z`).
 /** New York City: City Hall. */
 export const NYC = { lat: 40.7128, lon: -74.006, zoom: CITY };
 
-/** Each language's home, by the code of its file in src/i18n/. */
+/** Each language's country, by the code of its file in src/i18n/. */
 export const HOMES: Record<string, string> = {
   ar: 'EG',
   bn: 'BD',
@@ -33,7 +30,7 @@ export const HOMES: Record<string, string> = {
   ru: 'RU',
   uk: 'UA',
   ur: 'PK',
-  // Yiddish is the city's own: its readers here are Hasidic New York, so it opens where English does.
+  // Yiddish opens on New York City, where many of its readers live.
   yi: 'US',
   'zh-hans': 'CN',
   'zh-hant': 'TW',
@@ -45,7 +42,7 @@ export interface View {
   zoom: number;
 }
 
-/** A tag's language and script (maximized: zh-TW is written in Hant), or null where it is not a tag. */
+/** A tag's language, script and region (zh-TW is written in Hant), or null for an invalid tag. */
 function parts(tag: string): { language: string; script: string; region: string } | null {
   try {
     const loc = new Intl.Locale(tag);
@@ -55,13 +52,16 @@ function parts(tag: string): { language: string; script: string; region: string 
   }
 }
 
-/** The country to open on, by its code: the first of `locales` in the site's language that names a region, else the language's home; '' for none. */
+/**
+ * The code of the country to open on: the first region in `locales` for the site's language, else the language's own
+ * country. '' for none.
+ */
 export function homeCountry(language: string, locales: readonly string[]): string {
   const site = parts(language);
   if (!site) return '';
   for (const tag of locales) {
     const p = parts(tag);
-    // The site's language in the site's script (a Traditional Chinese site is not zh-CN's).
+    // The script must match too: zh-CN does not fit a site in Traditional Chinese.
     if (!p || p.language !== site.language || p.script !== site.script) continue;
     if (p.region) return COUNTRIES[p.region] ? p.region : (HOMES[language.toLowerCase()] ?? '');
     break;
@@ -70,9 +70,8 @@ export function homeCountry(language: string, locales: readonly string[]): strin
 }
 
 /**
- * Where the map opens for a site in `language` read by a browser that prefers `locales`: that country whole, or New
- * York City where the country is not known or is the United States (the city the site is made in, rather than a
- * continent from Alaska to Florida).
+ * Where the map opens: the whole country, or New York City when the country is unknown or is the United States, which
+ * is too large to be useful.
  */
 export function homeView(language: string, locales: readonly string[]): View {
   const code = homeCountry(language, locales);

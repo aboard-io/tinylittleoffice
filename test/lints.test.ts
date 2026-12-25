@@ -1,7 +1,6 @@
-// The rules of the code, held by code. Each lint reads the tree, and the tiny bad file of
-// test/fixtures/lints that it must catch, so a lint that stops working is seen. A failure names the file, the line
-// and what broke the rule, so the next builder can act on it without reading the lint. `npm run lint` runs these
-// (with the stylesheet and window-scrolling lints), and `npm run build` runs that first.
+// Lints for the code. Each one reads the tree, and also a small bad file in test/fixtures/lints that it must report, so
+// that a lint that stops working is noticed. A failure names the file, the line and the rule. `npm run lint` runs these
+// with the stylesheet and window-scrolling lints, and `npm run build` runs that first.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,7 +32,7 @@ import {
 const ROOT = join(import.meta.dirname, '..');
 const FIXTURES = join(import.meta.dirname, 'fixtures/lints');
 
-/** The modules under `dir` of `root` (forward-slash paths from root), tests left out. */
+/** The modules under `dir` of `root`, without tests, as paths from root with forward slashes. */
 function modules(root: string, dir = 'src'): Module[] {
   return (readdirSync(join(root, dir), { recursive: true }) as string[])
     .map((f) => `${dir}/${f.replaceAll('\\', '/')}`)
@@ -43,15 +42,15 @@ function modules(root: string, dir = 'src'): Module[] {
 }
 const tree = modules(ROOT);
 
-describe('bare words: every word a person reads in an html`` or svg`` template goes through t()', () => {
+describe('text a person reads in an html`` or svg`` template goes through t()', () => {
   const found = (mods: Module[]) => mods.filter((m) => !m.path.startsWith('src/i18n/')).flatMap((m) => bareWords(m.source).map((b) => `${m.path}:${b.line}: ${b.words}`));
-  test('the fixture’s are found', () => {
+  test("the fixture's are found", () => {
     expect(found([{ path: 'bare-words.ts', source: readFileSync(join(FIXTURES, 'bare-words.ts'), 'utf8') }])).toStrictEqual(['bare-words.ts:4: Close the panel', 'bare-words.ts:4: Save all']);
   });
-  test('the templates of src/ hold none (put each through t(), and npm run i18n:extract)', () => {
+  test('the templates of src/ have none (use t() and run npm run i18n:extract)', () => {
     expect(found(tree)).toStrictEqual([]);
   });
-  test('the allowlist and the non-words are each still needed, so the lists only shrink', () => {
+  test('the entries of the allowlist are all still needed', () => {
     const all = tree.flatMap((m) => ([...m.source.matchAll(/html`|svg`/g)].length ? [m.source] : [])).join('\n');
     expect(Object.keys(ALLOWED).filter((p) => !all.includes(p))).toStrictEqual([]);
     expect([...NOT_WORDS].filter((w) => !new RegExp(`>${w}<|"${w}"`).test(all))).toStrictEqual([]);
@@ -59,9 +58,9 @@ describe('bare words: every word a person reads in an html`` or svg`` template g
 });
 
 /**
- * The modules of one app that another app imports today, each with what it is to the other. The rule is that an app
- * imports no other app: what two apps share belongs in the kit or the kernel. These are the shares that predate the
- * lint; a new one fails, and one no longer imported fails until it is taken off, so the list only shrinks.
+ * Modules of one app that another app imports, with the reason. An app should not import another, since what two apps
+ * share belongs in the kit or the kernel. These are the exceptions. Do not add new ones. An entry that is no longer
+ * used fails until it is removed.
  */
 export const SHARED: Record<string, string> = {
   'src/apps/draw/model.ts': 'the shapes and their reading and writing: Animation’s frames and Diagram’s boxes are Draw’s shapes',
@@ -73,8 +72,8 @@ export const SHARED: Record<string, string> = {
   'src/apps/outline/model.ts': 'a list made from lines, which the Word Processor’s “Open as outline” makes',
 };
 
-describe('the module graph: no cycle, and each layer imports only what is under it', () => {
-  test('the fixture’s problems are found', () => {
+describe('the module graph has no cycle, and layers import only what is below them', () => {
+  test("the fixture's problems are found", () => {
     expect(graphProblems(modules(join(FIXTURES, 'graph')))).toStrictEqual([
       'an app imports another app: src/apps/a/editor.ts → src/apps/b/model.ts',
       'the kernel imports the kit or an app: src/doc/model.ts → src/kit/two.ts',
@@ -86,14 +85,14 @@ describe('the module graph: no cycle, and each layer imports only what is under 
   test('src/ has none', () => {
     expect(graphProblems(tree, SHARED)).toStrictEqual([]);
   });
-  test('every module shared between apps is still shared, so the list only shrinks', () => {
+  test('the modules listed as shared between apps are still shared', () => {
     const imported = new Set(graphProblems(tree).flatMap((p) => /^an app imports another app: \S+ → (\S+)$/.exec(p)?.[1] ?? []));
     expect(Object.keys(SHARED).filter((m) => !imported.has(m))).toStrictEqual([]);
   });
 });
 
-describe('the kit in its six folders (docs/kernel.md §11): nothing at its root, no barrel, every import naming its file', () => {
-  test('the fixture’s problems are found', () => {
+describe('the kit is in six folders (docs/kernel.md §11), with no index file', () => {
+  test("the fixture's problems are found", () => {
     const fixture: Module[] = [
       { path: 'src/kit/stray.ts', source: '' },
       { path: 'src/kit/core/index.ts', source: "export * from './app.ts';" },
@@ -102,7 +101,8 @@ describe('the kit in its six folders (docs/kernel.md §11): nothing at its root,
         path: 'src/apps/a/editor.ts',
         source: "import { a } from '../../kit/core/app.ts';\nimport { b } from '../../kit/draw.ts';\nimport { c } from '../../kit/misc/c.ts';\nimport { d } from '../../kit/core';",
       },
-      // A document kept in a kit folder and imported as text is named by its file too; one at the kit's root is not.
+      // A document in a kit folder that is imported as text is named by its file too. One at the kit's root is not
+      // allowed.
       { path: 'src/kit/ui/manual.ts', source: "import raw from './manual.tlo?raw';\nimport stray from '../stray.tlo?raw';" },
     ];
     expect(kitProblems(fixture)).toStrictEqual([
@@ -114,24 +114,24 @@ describe('the kit in its six folders (docs/kernel.md §11): nothing at its root,
       'an import of the kit names no file in its six folders: src/kit/ui/manual.ts → src/kit/stray.tlo?raw',
     ]);
   });
-  test('src/ and what reads it (test, scripts, packages, e2e, dev) have none, and the kit holds the six folders and nothing beside them', () => {
+  test('src/ and what reads it have none, and the kit has only the six folders', () => {
     const readers = ['test', 'scripts', 'packages', 'e2e', 'dev'].flatMap((d) => modules(ROOT, d)).filter((m) => !m.path.startsWith('test/fixtures/'));
     expect(kitProblems([...tree, ...readers])).toStrictEqual([]);
     expect(readdirSync(join(ROOT, 'src/kit')).sort()).toStrictEqual([...KIT_FOLDERS].sort());
   });
 });
 
-describe('no DOM in the model: the kernel (src/doc) never names window, document, navigator or localStorage', () => {
+describe('the kernel (src/doc) does not use browser globals', () => {
   const found = (mods: Module[]) => mods.filter((m) => m.path.startsWith('src/doc/')).flatMap((m) => domNames(m.source).map((d) => `${m.path}:${d.line}: ${d.words}`));
-  test('the fixture’s is found', () => {
+  test("the fixture's is found", () => {
     expect(found(modules(join(FIXTURES, 'graph')))).toStrictEqual(['src/doc/model.ts:3: window']);
   });
   test('src/doc names none', () => {
     expect(found(tree)).toStrictEqual([]);
   });
-  // The Board's model is served alone for a server (tinylittleoffice/board/model, dist/board-model.js, which imports
-  // the package's doc.js): it imports the kernel and nothing else, and names no browser global either.
-  test('the Board’s model imports the kernel alone and names none', () => {
+  // The Board's model is also published alone for servers (tinylittleoffice/board/model, dist/board-model.js). It may
+  // import only the kernel, and use no browser globals.
+  test("the Board's model imports only the kernel and uses no browser globals", () => {
     const model = tree.find((m) => m.path === 'src/apps/board/model.ts')!;
     expect(importsOf(model.source).map((i) => i.spec)).toStrictEqual(['../../doc/index.ts']);
     expect(domNames(model.source)).toStrictEqual([]);
@@ -139,9 +139,9 @@ describe('no DOM in the model: the kernel (src/doc) never names window, document
 });
 
 /**
- * The browser globals the commands entry's modules ask for, each only behind a `typeof` test of it, by file and name,
- * with what it is. The library's build of the entry (vite.lib.config.ts, --mode commands) answers each "none", so
- * commands.js names none (test/package.test.ts). A new one fails, and one no longer named fails until it is taken off.
+ * The browser globals in the modules of the commands entry, each behind a `typeof` check, by file and name, with the
+ * reason. The library's build (vite.lib.config.ts, --mode commands) replaces each check, so that commands.js has none
+ * (test/package.test.ts). A new one fails, and so does an entry that is no longer needed.
  */
 const COMMANDS_ASK: Record<string, string> = {
   'src/kit/core/commands.ts: navigator': 'MAC, whether keys are spelled a Mac’s way: a program spells them as on Windows',
@@ -149,8 +149,8 @@ const COMMANDS_ASK: Record<string, string> = {
   'src/kit/core/i18n.ts: navigator': 'the browser’s languages, the default of browserLanguage, which a program never calls',
 };
 
-describe('no DOM in the commands entry: src/commands.ts and what it imports name a browser global only where they ask whether there is one', () => {
-  /** The modules an entry runs: itself and every module of `mods` it imports, not as a type and not lazily, on down. */
+describe('the commands entry uses browser globals only behind a typeof check', () => {
+  /** The modules that run with an entry: itself and what it imports, directly or not, except types and lazy imports. */
   const closure = (mods: Module[], entry: string): Module[] => {
     const byPath = new Map(mods.map((m) => [m.path, m]));
     const seen = new Set<string>();
@@ -164,7 +164,7 @@ describe('no DOM in the commands entry: src/commands.ts and what it imports name
     return mods.filter((m) => seen.has(m.path));
   };
   const asked = (mods: Module[]) => [...new Set(mods.flatMap((m) => domNames(m.source).map((d) => `${m.path}: ${d.words}`)))].sort();
-  test('the closure is followed through value imports, and a name is found', () => {
+  test('imports are followed, and a global is found', () => {
     const mods: Module[] = [
       { path: 'src/e.ts', source: "export { a } from './a.ts';\nimport type { T } from './t.ts';\nconst l = () => import('./l.ts');" },
       { path: 'src/a.ts', source: "import { b } from './b.ts';\nexport const a = b;" },
@@ -174,7 +174,7 @@ describe('no DOM in the commands entry: src/commands.ts and what it imports name
     ];
     expect(asked(closure(mods, 'src/e.ts'))).toStrictEqual(['src/b.ts: navigator']);
   });
-  test('its modules name only the globals listed, each behind a typeof test of it', () => {
+  test('its modules use only the listed globals, each behind a typeof check', () => {
     const mods = closure(tree, 'src/commands.ts');
     expect(mods.map((m) => m.path)).toContain('src/kit/core/commands.ts');
     expect(asked(mods)).toStrictEqual(Object.keys(COMMANDS_ASK).sort());
@@ -185,10 +185,10 @@ describe('no DOM in the commands entry: src/commands.ts and what it imports name
   });
 });
 
-describe('the address is the host’s: an app never names location or history (kit/core/host.ts, docs/library.md)', () => {
+describe('apps do not use location or history, which belong to the host', () => {
   const found = (mods: Module[]) =>
     mods.filter((m) => m.path.startsWith('src/apps/') && !m.path.includes('/tests/')).flatMap((m) => domNames(m.source, ADDRESS_NAMES).map((d) => `${m.path}:${d.line}: ${d.words}`));
-  test('the fixture’s are found, and a property or a key is not', () => {
+  test("the fixture's are found, and a property or a key is not", () => {
     const source = 'const a = location.href;\nhistory.back();\nconst b = x.location;\nconst c = { location: 1 };\n';
     expect(found([{ path: 'src/apps/x/editor.ts', source }])).toStrictEqual(['src/apps/x/editor.ts:1: location', 'src/apps/x/editor.ts:2: history']);
   });
@@ -197,7 +197,9 @@ describe('the address is the host’s: an app never names location or history (k
   });
 });
 
-/** Every test that runs in a browser: test/browser, the apps' own (src/apps/<id>/tests) and the Playwright specs (e2e). */
+/**
+ * The tests that run in a browser: test/browser, the apps' own (src/apps/<id>/tests) and the Playwright tests (e2e).
+ */
 const browserTests: Module[] = ['test/browser', 'src', 'e2e'].flatMap((dir) =>
   (readdirSync(join(ROOT, dir), { recursive: true }) as string[])
     .map((f) => `${dir}/${f.replaceAll('\\', '/')}`)
@@ -207,10 +209,10 @@ const browserTests: Module[] = ['test/browser', 'src', 'e2e'].flatMap((dir) =>
 );
 
 /**
- * The timed waits that model a real delay, each with why it is a time and not a condition: the file, the line as
- * written (trimmed), how many such lines the file has, and the reason. Most say that nothing must happen: an absence has
- * no moment to wait for, so the test gives what would come a while to come and sees that it did not. The rest are times
- * the product keeps (a toast's, the gap that makes two taps one) or a delay a fake device answers after.
+ * The timed waits that are allowed: the file, the line as written (trimmed), how many such lines the file has, and why
+ * it is a time and not a condition. Most check that nothing happens, for which there is no condition to wait for, so
+ * the test waits a while. The others are times in the product, such as a toast's or the gap between two taps, or the
+ * delay of a stub.
  */
 export const TIMED: { file: string; wait: string; n: number; why: string }[] = [
   {
@@ -331,14 +333,14 @@ export const TIMED: { file: string; wait: string; n: number; why: string }[] = [
   },
 ];
 
-describe(`a wait in a test is a condition: no tick(), setTimeout or waitForTimeout of more than ${WAIT_MS}ms`, () => {
+describe(`tests do not wait more than ${WAIT_MS}ms by time`, () => {
   const key = (file: string, wait: string) => `${file} | ${wait}`;
   const counts = (mods: Module[]) => {
     const n = new Map<string, number>();
     for (const m of mods) for (const w of timedWaits(m.source)) n.set(key(m.path, w.words), (n.get(key(m.path, w.words)) ?? 0) + 1);
     return n;
   };
-  test('the fixture’s are found', () => {
+  test("the fixture's are found", () => {
     expect(timedWaits(readFileSync(join(FIXTURES, 'timed-waits.ts'), 'utf8')).map((w) => `${w.line}: ${w.words}`)).toStrictEqual([
       '10: await tick(300);',
       '11: await new Promise((r) => setTimeout(r, 1_000));',
@@ -346,24 +348,24 @@ describe(`a wait in a test is a condition: no tick(), setTimeout or waitForTimeo
       '13: setTimeout(() => {',
     ]);
   });
-  test('the browser tests wait for conditions: a time is allowed only where TIMED says why (until(() => …) otherwise, or settled())', () => {
+  test('browser tests wait for conditions, except for the waits listed in TIMED', () => {
     const allowed = new Map(TIMED.map((a) => [key(a.file, a.wait), a.n]));
     const over = [...counts(browserTests)].filter(([k, n]) => n > (allowed.get(k) ?? 0)).map(([k, n]) => `${k} (${n}×)`);
     expect(over).toStrictEqual([]);
   });
-  test('the suite’s pre-bundled dependencies are the checkout’s own (.vite/), not node_modules’, which a worktree shares by a link', async () => {
+  test("Vite's cache is in the checkout and not in node_modules, which worktrees share", async () => {
     const config = (await import('../vitest.config.ts')).default as { cacheDir?: string; test: { projects: { cacheDir?: string; test: { name: string } }[] } };
     for (const c of [config, ...config.test.projects]) expect(c.cacheDir, 'name' in c.test ? c.test.name : 'the root').toBe(join(ROOT, '.vite'));
   });
-  test('every allowed time is still there, as many times as it says, so the list only shrinks', () => {
+  test('the entries of TIMED are all still there', () => {
     const found = counts(browserTests);
     expect(TIMED.filter((a) => (found.get(key(a.file, a.wait)) ?? 0) !== a.n).map((a) => `${key(a.file, a.wait)}: ${found.get(key(a.file, a.wait)) ?? 0}, not ${a.n}`)).toStrictEqual([]);
     for (const a of TIMED) expect(a.why.length, key(a.file, a.wait)).toBeGreaterThan(20);
   });
 });
 
-describe('nothing exported that nothing uses (scripts/dead.ts, which npm run lint runs too)', () => {
-  test('the fixture’s unused and test-only exports are found, and the used and the tested pass', () => {
+describe('no export is unused (scripts/dead.ts, which npm run lint runs too)', () => {
+  test("the fixture's unused and test-only exports are found", () => {
     const found = (tested: boolean) => deadExports(join(FIXTURES, 'dead'), tested).map((d) => `${d.path}:${d.line}: ${d.name} (${d.kind})`);
     expect(found(false)).toStrictEqual(['src/made.ts:4: fixtureUnused (unused)', 'src/made.ts:5: fixtureTestOnly (test-only)']);
     expect(found(true)).toContain('src/made.ts:6: fixtureTested (tested)');
@@ -374,9 +376,8 @@ describe('nothing exported that nothing uses (scripts/dead.ts, which npm run lin
 });
 
 /**
- * Words for what is gone (Paul, 2026-10-11: "My guess is a lot of your docs and comments are out of date"): no file
- * names them but the records (docs/history), each with what it was. A sentence that needs one describes something
- * removed, or explains the code by where it came from rather than by what it does.
+ * Words for things that were removed or renamed, each with what it was. Only the records in docs/history may use them.
+ * A sentence that needs one describes something that is gone, so rewrite or delete it.
  */
 export const STALE: { word: RegExp; was: string }[] = [
   { word: /\bsignatures?\b/i, was: 'signing a document, and the signatures under it: removed 2026-10-11' },
@@ -397,7 +398,7 @@ export const STALE: { word: RegExp; was: string }[] = [
   { word: /\bmade with respect by\b/i, was: 'the home page’s foot before Paul’s words of 2026-10-12, "Made with respect in New York City"' },
 ];
 
-/** The files that may say them, each with why. */
+/** The files that may use them, with the reason. */
 const STALE_OK: Record<string, string> = {
   'test/lints.test.ts': 'the list itself',
   'test/fixtures/lints/stale-words.md': 'the fixture the lint must catch',
@@ -407,8 +408,8 @@ const STALE_OK: Record<string, string> = {
 };
 
 /**
- * Every text file of the tree but the records: what git holds or would add (`--exclude-standard`), so nothing
- * .gitignore keeps out is read, such as dependencies, builds and the Worker's types that `wrangler types` writes.
+ * The text files that git tracks or would add (`--exclude-standard`), except the records. So nothing in .gitignore is
+ * read, such as dependencies, builds and the Worker types that `wrangler types` writes.
  */
 const RECORDS = /^(docs\/history|docs\/directives)\/|^CHANGELOG\.md$/;
 const textFiles = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: ROOT, encoding: 'utf8' })
@@ -417,14 +418,14 @@ const textFiles = execFileSync('git', ['ls-files', '--cached', '--others', '--ex
   .filter((f) => /\.(ts|js|mjs|json|jsonc|md|html|css|txt|tlo|ftl|sh|yml|yaml|svg|webmanifest)$|(^|\/)_headers$/.test(f))
   .sort();
 
-describe('no word for what is gone: a sentence about something removed is rewritten or deleted', () => {
+describe('no file uses the name of something that was removed', () => {
   const found = (files: string[]) =>
     files.flatMap((f) =>
       readFileSync(join(ROOT, f), 'utf8')
         .split('\n')
         .flatMap((line, i) => STALE.filter((s) => s.word.test(line)).map((s) => `${f}:${i + 1}: ${s.word.source}`)),
     );
-  test('the fixture’s are found, and a word that only holds one is not', () => {
+  test("the fixture's are found, and a longer word that contains one is not", () => {
     expect(found(['test/fixtures/lints/stale-words.md'])).toStrictEqual([
       'test/fixtures/lints/stale-words.md:1: \\bkanban\\b',
       'test/fixtures/lints/stale-words.md:1: \\bpicture proxy\\b',
@@ -439,16 +440,16 @@ describe('no word for what is gone: a sentence about something removed is rewrit
   test('the tree has none', () => {
     expect(found(textFiles.filter((f) => !(f in STALE_OK)))).toStrictEqual([]);
   }, 30_000);
-  test('every file allowed still says one, so the list only shrinks', () => {
+  test('the files that may use one all still do', () => {
     expect(Object.keys(STALE_OK).filter((f) => !found([f]).length)).toStrictEqual([]);
   });
 });
 
-/** The one file that encrypts and draws random bytes, for the site and everything built on it. */
+/** The only file that encrypts and makes random bytes. */
 const BOX = 'src/kit/share/box.ts';
 /**
- * What else asks WebCrypto (or node's) for anything, by file and call, with why it is not the box's. The services run
- * on their own, apart from the site, and encrypt nothing. A new use fails, and one gone fails until it is taken off.
+ * Other uses of WebCrypto or node's crypto, by file and call, with the reason. The services run separately from the
+ * site and encrypt nothing. A new use fails, and so does an entry that is no longer needed.
  */
 const CRYPTO_OK: Record<string, string> = {
   'src/kit/share/library.ts: crypto.randomUUID': 'a kept document’s id on this device: a name for its row, no secret, and never sent',
@@ -460,11 +461,11 @@ const CRYPTO_OK: Record<string, string> = {
   'backends/tinier/page.html: crypto.subtle.decrypt': 'the same',
 };
 
-describe('encryption and random bytes come from one file (src/kit/share/box.ts), and Math.random from nowhere', () => {
+describe('only src/kit/share/box.ts encrypts, and nothing uses Math.random', () => {
   const uses = (files: string[], root = ROOT) =>
     files.flatMap((f) => cryptoUses(readFileSync(join(root, f), 'utf8'), f.endsWith('.html')).map((u) => ({ use: `${f}: ${u.words}`, at: `${f}:${u.line}: ${u.words}` })));
   const shipped = uses(textFiles.filter((f) => /^(src|backends|packages|public)\/.*\.(ts|js|html)$|^index\.html$/.test(f) && !f.includes('/tests/') && f !== BOX));
-  test('the fixtures’ are found', () => {
+  test("the fixtures' are found", () => {
     expect(uses(['crypto.ts', 'crypto.html'], FIXTURES).map((u) => u.at)).toStrictEqual([
       "crypto.ts:3: 'node:crypto'",
       'crypto.ts:5: crypto.subtle.digest',
@@ -478,17 +479,17 @@ describe('encryption and random bytes come from one file (src/kit/share/box.ts),
       'crypto.html:4: crypto.subtle.decrypt',
     ]);
   });
-  test('what ships has none but those listed (use kit/share/box.ts)', () => {
+  test('what ships has only the listed uses (use kit/share/box.ts)', () => {
     expect(shipped.filter((u) => !(u.use in CRYPTO_OK)).map((u) => u.at)).toStrictEqual([]);
   });
-  test('every use listed is still there, so the list only shrinks', () => {
+  test('the listed uses are all still there', () => {
     const found = new Set(shipped.map((u) => u.use));
     expect(Object.keys(CRYPTO_OK).filter((u) => !found.has(u))).toStrictEqual([]);
   });
 });
 
-describe('generated outputs are fresh: each generating script, run with --check, finds its files as it would write them', () => {
-  test('a stale file is found', () => {
+describe('generated files are up to date with their scripts', () => {
+  test('an outdated file is found', () => {
     expect(staleFiles({ 'test/fixtures/lints/stale.md': 'What the script writes now.\n' })).toStrictEqual(['test/fixtures/lints/stale.md']);
     expect(staleFiles({ 'test/fixtures/lints/stale.md': 'What the script wrote once.\n' })).toStrictEqual([]);
   });
@@ -510,17 +511,17 @@ describe('generated outputs are fresh: each generating script, run with --check,
         said = String((e as { stderr?: string }).stderr || e);
       }
       expect(said).toBe('');
-      // make-skill cuts every app's examples from its templates and lints each: seconds, more on a busy machine.
+      // make-skill takes the examples of all apps from their templates and lints each, which takes seconds.
     },
     60_000,
   );
 });
 
-// The build in dist/ is held to them by scripts/budgets.ts, the build's last step, and by test/build.test.ts.
-describe('the build’s budgets and shape: the built site within budgets.json, in the shape the design says', () => {
+// scripts/budgets.ts, the build's last step, and test/build.test.ts check the build in dist/.
+describe('the build has the expected files, within budgets.json', () => {
   const built = join(FIXTURES, 'built');
   const gz = (f: string) => gzipSync(readFileSync(join(built, f)), { level: 9 }).length;
-  test('the fixture is weighed and counted: the app file, the stylesheet, the templates and the languages; the API in two; the files; the requests before a page’s first paint', () => {
+  test("the fixture's files, sizes and first requests are counted", () => {
     const sizes = measure(built);
     expect(sizes.app).toBe(gz('assets/app-AAAAAAAA.js'));
     expect(sizes.stylesheet).toBe(gz('assets/app-AAAAAAAA.css'));
@@ -529,7 +530,8 @@ describe('the build’s budgets and shape: the built site within budgets.json, i
     expect(sizes.api).toBe(gz('api.js'));
     expect(sizes.apiParts).toBe(gz('api/editor-AAAAAAAA.js') + gz('api/parts-AAAAAAAA.js'));
     expect(sizes.files).toBe(11);
-    // The home page: itself, a face, the app file and the stylesheet; not the inline script, the icon, nor what a comment names.
+    // The home page's requests: itself, a font, the app file and the stylesheet. Not the inline script, the icon, or
+    // what a comment names.
     expect(fetchedAtOnce(readFileSync(join(built, 'index.html'), 'utf8'))).toStrictEqual(['./fonts/IBMPlexSans-Regular.woff2', './assets/app-AAAAAAAA.js', './assets/app-AAAAAAAA.css']);
     expect(sizes.requests).toBe(4);
     const budgets: Sizes = JSON.parse(JSON.stringify(sizes));
@@ -537,7 +539,7 @@ describe('the build’s budgets and shape: the built site within budgets.json, i
     budgets.requests = 3;
     expect(overBudget(sizes, budgets)).toStrictEqual([`app: ${sizes.app} bytes, over its budget of 10 by ${sizes.app - 10}`, 'requests: 4 requests, over its budget of 3 by 1']);
   });
-  test('the fixture’s shape is wrong in every way the check knows, each said', () => {
+  test("the fixture's wrong files are all reported", () => {
     expect(lazyImports('a.import({ ln }); import(`./lang-fr-AAAAAAAA.js`); import(name)')).toStrictEqual(['lang-fr-AAAAAAAA.js', '?']);
     expect(shapeOf(built, { apps: ['write', 'sheet'], langs: ['fr'] })).toStrictEqual([
       'assets/ holds 0 files for sheet’s templates, not one',
@@ -551,14 +553,14 @@ describe('the build’s budgets and shape: the built site within budgets.json, i
       'sw.js still has its unfilled list (scripts/sw-manifest.ts)',
     ]);
   });
-  test('budgets.json has a budget for everything it weighs and counts', () => {
+  test('budgets.json has a budget for each size and count', () => {
     const budgets = readBudgets();
     for (const k of ['app', 'stylesheet', 'api', 'apiParts', 'fonts', 'files', 'requests'] as const) expect(typeof budgets[k], k).toBe('number');
     expect(Object.keys(budgets.templates ?? {}).sort()).toStrictEqual(
       tree
         .filter((m) => /^src\/apps\/[^/]+\/templates\.ts$/.test(m.path))
         .map((m) => m.path.split('/')[2])
-        // The library's own apps are not the site's: the site's build holds none of their templates.
+        // Apps that only the library has are not in the site's build.
         .filter((app) => !LIBRARY_APPS.includes(app))
         .sort(),
     );
@@ -572,18 +574,18 @@ describe('the build’s budgets and shape: the built site within budgets.json, i
 });
 
 /**
- * The Storybook (docs/library.md, The Storybook) shows every element the kit and the apps define, so a new one cannot
- * land without one: a stories file's meta names it as its `component`, or one of its stories names it in
- * `parameters.covers` (an element drawn only inside another, as a table is inside a text).
+ * The Storybook (docs/library.md) must show all elements that the kit and the apps define. A stories file names an
+ * element as the `component` of its meta, or in `parameters.covers` of a story if it is drawn only inside another, as a
+ * table in a text.
  */
-describe('stories: every custom element in src/ has a story in stories/', () => {
+describe('the custom elements in src/ all have a story in stories/', () => {
   const STORIES = join(ROOT, 'stories');
   const storyFiles = (readdirSync(STORIES, { recursive: true }) as string[]).filter((f) => f.endsWith('.stories.ts')).map((f) => readFileSync(join(STORIES, f), 'utf8'));
-  test('the fixture’s element with no story is found', () => {
+  test("the fixture's element with no story is found", () => {
     const told = new Set(storiedOf(readFileSync(join(FIXTURES, 'stories/stories.ts'), 'utf8')));
     expect(elementsOf(readFileSync(join(FIXTURES, 'stories/elements.ts'), 'utf8')).filter((t) => !told.has(t))).toStrictEqual(['to-untold']);
   });
-  test('each element defined in src/ is a story’s component or covered by one (stories/**/*.stories.ts)', () => {
+  test('each element in src/ is the component of a story or covered by one', () => {
     const defined = tree.flatMap((m) => elementsOf(m.source).map((tag) => ({ tag, path: m.path })));
     expect(defined.length).toBeGreaterThan(30);
     expect(defined.filter((d) => d.tag.startsWith('?')).map((d) => `${d.path}: ${d.tag}`)).toStrictEqual([]);

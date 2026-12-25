@@ -1,7 +1,6 @@
-// The page never scrolls (kit/ui/scroll.ts): the document is in a column that scrolls by itself, and every
-// scroll-to goes through kit/ui/scroll.ts. A module that reads the window's scroll or scrolls the window (or reveals an
-// element with the browser's scrollIntoView, which scrolls every box round it, the window too) brings back the page
-// that slid under a phone's keyboard; this fails on one.
+// The page itself must not scroll (kit/ui/scroll.ts): the document is in a column that does. If the window scrolls, the
+// page slides under a phone's keyboard. So only kit/ui/scroll.ts may read or set the window's scroll, and no other
+// module may call scrollIntoView, which scrolls all boxes around the element, the window included.
 import { test, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 
@@ -14,7 +13,7 @@ function sources(dir: string): string[] {
   });
 }
 
-/** The code, comments out. */
+/** The code without comments. */
 const code = (path: string) =>
   readFileSync(new URL(path, root), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -29,7 +28,7 @@ test('the kit and the apps are found', () => {
   expect(all.length).toBeGreaterThan(50);
 });
 
-test('no module but kit/ui/scroll.ts reads the window’s scroll or scrolls the window', () => {
+test("only kit/ui/scroll.ts reads or sets the window's scroll", () => {
   const found = sources('src/')
     .filter((p) => p !== 'src/kit/ui/scroll.ts')
     .flatMap((p) =>
@@ -41,7 +40,7 @@ test('no module but kit/ui/scroll.ts reads the window’s scroll or scrolls the 
   expect(found).toEqual([]);
 });
 
-test('kit/ui/scroll.ts scrolls the window only to put it back at its top', () => {
+test('kit/ui/scroll.ts scrolls the window only back to its top', () => {
   const lines = code('src/kit/ui/scroll.ts')
     .split('\n')
     .filter((l) => /window\.scroll/.test(l));

@@ -204,7 +204,7 @@ The settings, in the environment or `.env` (`.env.example` lists them):
 | Name | Default | What |
 | --- | --- | --- |
 | `BRAKE_KEY` | none, and it will not start without one | the secret the daily counts are kept under. Any long random string |
-| `SITE` | `http://localhost:8000` | the site's address as a browser reaches it. The shortener answers only its pages and opens only its links |
+| `SITE` | `http://localhost:8000` | the site's address as a browser reaches it, `https://` behind a TLS proxy. The shortener answers only its pages and opens only its links, and only its pages can make a preview card |
 | `TINIER` | `http://localhost:8001` | the shortener's address as a browser reaches it. Without Docker, the build reads `VITE_TINIER` instead |
 | `PORT`, `TINIER_PORT`, `JOURNAL_PORT` | `8000`, `8001`, `8002` | the ports (in Docker, the ports on the host) |
 | `HOST` | `0.0.0.0` | the address all three listen on |

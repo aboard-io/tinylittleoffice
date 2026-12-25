@@ -1,8 +1,6 @@
 /**
- * Diagram: shapes with meaning, drawn from a few lines of text. One app, eight kinds (the head's `kind:`):
- * mind map, org chart, family tree, swimlanes, timeline, Venn, seating chart and network. The document is
- * list items and connections (model.ts); each kind's drawing is view.ts, through Draw's renderer; the editor
- * (editor.ts) is the picture itself, tapped, typed on and dragged.
+ * The Diagram Maker's definition: mind map, org chart, family tree, swimlanes, timeline, Venn, seating chart and
+ * network, each written as a list and connections (model.ts).
  */
 import { Workflow } from 'lucide';
 import { apply, parse, write, type Doc as Kernel, type TextNode } from '../../doc/index.ts';
@@ -19,9 +17,8 @@ export const retitle = (doc: Doc, title: string): Doc => write(apply(headOf(doc)
 const ARROWS = { '->': '→', '<-': '←', '<->': '↔', '--': '—' } as const;
 
 /**
- * A diagram as text: each thing a heading (by its depth in a tree), with its words under it: a line's key ("Sales",
- * "Top table", "1990") and what follows it, or a person's name and the role or years on their second line. Then
- * the connections, "A → B: label", as a list under Connections. A mind map, an org chart and the rest are all this.
+ * A diagram as text: a heading for each thing, by its depth in a tree, with the rest of its words under it, then the
+ * connections as a list ("A → B: label").
  */
 function diagramText(doc: Kernel): TextNode[] {
   const tree = isTree(kindOf(doc));
@@ -59,7 +56,7 @@ export default defineApp({
   },
   blank: () => '',
   templates: () => import('./templates.ts').then((m) => m.templates()),
-  // A blank page a kind, the mind map first: no generic Blank above them (Paul, 2026-10-10).
+  // The templates include a blank page for each kind, so there is no general Blank.
   blankInTemplates: true,
   editor: () => import('./editor.ts'),
   commands: () => import('./commands.ts'),
@@ -67,15 +64,15 @@ export default defineApp({
   retitle,
   view: (doc, opts) => [diagramPage(parse(doc), opts?.upTo, opts?.thumb)],
   text: (doc) => diagramText(parse(doc)),
-  // Presented on a slide, a shape a step: the picture builds as its kind lays it out.
+  // On a slide, one shape appears per step.
   steps: (doc) => {
     const d = layout(parse(doc));
     return d.steps?.length ?? d.shapes.length;
   },
   exports: [{ ext: 'svg', label: () => t('common-picture-svg'), mime: 'image/svg+xml', shows: 'own', build: (doc) => utf8(diagramSvg(parse(doc))) }],
-  // Handed a diagram to make another kind (the Outliner's swimlanes), it changes kind as its own menu does.
+  // Another app may hand over a diagram and ask for a kind.
   takes: (doc, kind) => ((d) => write(setKind(d, kind as KindId).reduce(apply, d)))(parse(doc)),
-  // Its picture as shapes to move about by hand.
+  // The picture as shapes to edit by hand.
   handoffs: [
     { to: 'outline', label: () => t('outline-show-as-outline'), convert: (doc) => diagramToOutline(parse(doc)) },
     { to: 'draw', label: () => t('write-open-in-app', { app: lookup.appOf('draw')?.name ?? t('common-drawing-tool') }), convert: (doc) => toDrawing(parse(doc)) },

@@ -1,7 +1,6 @@
-// The type is IBM Plex, served by the site itself (Paul, 2026-10-11: "We use Plex everywhere"): every
-// file src/styles/fonts.css names is in public/fonts/ with IBM's licence beside it, every file there is one the CSS names
-// and docs/dependencies.md lists (scripts/dependencies.ts FONTS), each face waits behind its unicode-range, and the
-// stacks put Plex first: the interface, the pages' SVG, the Serif look and code.
+// The site serves its own fonts, IBM Plex. The files named in src/styles/fonts.css must be in public/fonts/ with IBM's
+// license, and those files must be the ones listed in docs/dependencies.md (FONTS in scripts/dependencies.ts). Each
+// font loads only for its unicode-range. The font stacks start with Plex.
 import { test, expect } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { FONTS } from '../scripts/dependencies.ts';
@@ -24,18 +23,21 @@ const declared = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => {
     adjust: ['size-adjust', 'ascent-override', 'descent-override', 'line-gap-override'].map(prop),
   };
 });
-/** The faces the site serves, and the device's faces standing in for them while they are on their way. */
+/** The fonts that the site serves, and the device's fonts used as fallbacks while they load. */
 const faces = declared.filter((f) => !f.src.startsWith('local('));
 const fallbacks = declared.filter((f) => f.src.startsWith('local('));
-/** The home page's wordmark before the app is the Serif's stand-in under a name of its own (page.css, #to-first). */
+/**
+ * The home page's wordmark is drawn before the app loads in the Serif's fallback, under its own name (page.css,
+ * #to-first).
+ */
 const wordmark = fallbacks.find((f) => f.family === 'IBM Plex Serif Stand-in');
-// A face on its way is drawn in a face of the device's, sized to Plex (Paul, 2026-10-12: "What can we do about fouc"):
-// declared just before it, the same family, weight, style and characters, so the browser reaches for it while the
-// file it asked for has not come (the last face declared is tried first), and the words take the room Plex will.
-test('each Sans, Serif and Mono face has a fallback of the device’s just before it, sized to Plex; none is a file, none is Plex', () => {
+// While a font loads, text is drawn in a fallback from the device, scaled to Plex's size so that nothing moves when
+// Plex arrives. The fallback is declared just before the Plex font with the same family, weight, style and characters,
+// because the browser tries the last declared font first.
+test('each Sans, Serif and Mono font has a scaled local fallback before it', () => {
   const plexFamilies = ['IBM Plex Sans', 'IBM Plex Serif', 'IBM Plex Mono'];
   expect(fallbacks).toHaveLength(11);
-  // The wordmark's is the Serif's own stand-in, every descriptor the same but the name.
+  // The wordmark's is the Serif's fallback under another name.
   const serif = fallbacks.find((f) => f.family === 'IBM Plex Serif' && f.weight === '400' && f.style === 'normal');
   expect({ ...wordmark, family: 'IBM Plex Serif' }).toEqual(serif);
   for (const [i, f] of declared.entries()) {
@@ -51,12 +53,12 @@ test('each Sans, Serif and Mono face has a fallback of the device’s just befor
     const names = [...f.src.matchAll(/local\('([^']+)'\)/g)].map((m) => m[1]);
     expect(f.src).toBe(names.map((n) => `local('${n}')`).join(', '));
     expect(names.join(), f.family).not.toMatch(/Plex/);
-    // The size and the three metrics, each a percentage; the faces that come with the device need no font-display.
+    // The size and the three metrics are percentages. Fonts on the device need no font-display.
     for (const v of f.adjust) expect(v, `${f.family} ${f.weight} ${f.style}`).toMatch(/^\d+(\.\d+)?%$/);
     expect(f.display).toBe('');
   }
-  // The device's Sans, Serif and Mono that share their widths (Arial, Helvetica and Liberation Sans; Times and Liberation
-  // Serif; Menlo, Courier New and Liberation Mono), so one size fits each.
+  // The device's Sans, Serif and Mono fonts with equal widths (Arial, Helvetica and Liberation Sans; Times and
+  // Liberation Serif; Menlo, Courier New and Liberation Mono), so that one size fits each group.
   const first = (family: string) => fallbacks.find((f) => f.family === family)!.src;
   expect(first('IBM Plex Sans')).toMatch(/^local\('Arial'\).*local\('Helvetica'\).*local\('Liberation Sans'\)/);
   expect(first('IBM Plex Serif')).toMatch(/^local\('Times New Roman'\).*local\('Times'\).*local\('Liberation Serif'\)/);
@@ -65,7 +67,7 @@ test('each Sans, Serif and Mono face has a fallback of the device’s just befor
 
 const fileOf = (src: string) => /url\(['"]?\/fonts\/([^'")]+)['"]?\)/.exec(src)?.[1];
 
-test('the faces: Plex Sans and Serif in four, Mono in two, Arabic, Hebrew and Devanagari in two; 400 and 600 only', () => {
+test('the fonts: Plex for Latin, Arabic, Hebrew and Devanagari, in 400 and 600', () => {
   const by = (family: string) => faces.filter((f) => f.family === family).map((f) => `${f.weight} ${f.style}`);
   const four = ['400 normal', '400 italic', '600 normal', '600 italic'];
   expect(by('IBM Plex Sans')).toEqual(four);
@@ -77,20 +79,21 @@ test('the faces: Plex Sans and Serif in four, Mono in two, Arabic, Hebrew and De
   expect(faces).toHaveLength(16);
   for (const f of faces) {
     expect(f.display, f.family).toBe('swap');
-    // A page in a script Plex does not draw downloads nothing: every face waits behind the characters it has.
+    // A font is downloaded only if the page has characters in its range, so other scripts download nothing.
     expect(f.range, f.family).toMatch(/^U\+/);
     expect(f.src, f.family).toMatch(/format\(['"]woff2['"]\)$/);
   }
   const range = (family: string) => faces.find((f) => f.family === family)!.range;
   expect(range('IBM Plex Sans Arabic')).toContain('U+0600-06FF');
   expect(range('IBM Plex Sans Devanagari')).toContain('U+0900-097F');
-  // Hebrew's block holds Yiddish's points and its ligatures (ײַ, U+05F0-05F2), and the presentation forms its spelling uses (אַ, אָ, ײַ).
+  // The Hebrew range has Yiddish's points and ligatures (ײַ, U+05F0-05F2) and the presentation forms of its spelling
+  // (אַ, אָ, ײַ).
   expect(range('IBM Plex Sans Hebrew')).toBe('U+0590-05FF, U+FB1D-FB4F');
-  // Latin, Greek and Cyrillic are the main faces'; no Arabic, Hebrew or Devanagari there, no CJK anywhere.
+  // Latin, Greek and Cyrillic are in the main fonts, which have no Arabic, Hebrew, Devanagari or CJK.
   for (const family of ['IBM Plex Sans', 'IBM Plex Serif', 'IBM Plex Mono']) expect(range(family)).not.toMatch(/U\+0[569]|U\+FB[1-4]|U\+[34]E00/);
 });
 
-test('every file the CSS names is in public/fonts/, every file there is named, and IBM’s licence is beside them', () => {
+test("public/fonts/ has exactly the files the CSS names, and IBM's license", () => {
   const named = faces.map((f) => fileOf(f.src));
   expect(named.every(Boolean)).toBe(true);
   const shipped = readdirSync(new URL('public/fonts/', root)).filter((f) => f.endsWith('.woff2'));
@@ -98,25 +101,26 @@ test('every file the CSS names is in public/fonts/, every file there is named, a
   for (const f of named) expect(existsSync(new URL(`public/fonts/${f}`, root)), f).toBe(true);
   expect(read('public/fonts/LICENSE.txt')).toMatch(/SIL Open Font License, Version 1\.1/);
   expect(read('public/fonts/LICENSE.txt')).toMatch(/IBM Corp\./);
-  // The list docs/dependencies.md is written from names the same files, each from IBM's own release.
+  // docs/dependencies.md lists the same files, each from IBM's own release.
   expect(FONTS.flatMap((f) => f.files).sort()).toEqual(shipped.sort());
   for (const f of FONTS) expect(f.from).toMatch(/^@ibm\/plex-/);
 });
 
-test('the stacks put Plex first, the old stack behind it: the interface, the serif, the mono, the pages', () => {
+test('the font stacks start with Plex', () => {
   const tokens = read('src/styles/tokens.css');
   const token = (name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(tokens)![1];
   expect(token('--to-font')).toMatch(/^'IBM Plex Sans', 'IBM Plex Sans Arabic', 'IBM Plex Sans Hebrew', 'IBM Plex Sans Devanagari', system-ui, /);
   expect(token('--to-font-serif')).toMatch(/^'IBM Plex Serif', /);
   expect(token('--to-font-mono')).toMatch(/^'IBM Plex Mono', ui-monospace, /);
-  // The pages (kit/draw/draw.ts) and the Write looks (look.ts) name the same stacks the stylesheet does.
+  // The pages (kit/draw/draw.ts) and Write's looks (look.ts) use the same stacks as the stylesheet.
   expect(token('--to-font')).toBe(FONT);
   expect(STACKS.sans).toBe(FONT);
   expect(token('--to-font-serif')).toBe(STACKS.serif);
   expect(token('--to-font-mono')).toBe(STACKS.mono);
-  // A bold word on a page is the 600 the site ships.
+  // Bold text on a page is weight 600, which the site has.
   expect(text(0, 0, 'x', { bold: true })).toContain('font-weight="600"');
-  // The fonts load with the site's stylesheet, and only Plex Sans Regular and SemiBold are preloaded (the words and the headings every page draws first).
+  // The fonts are in the site's stylesheet, and only Plex Sans Regular and SemiBold, which all pages use first, are
+  // preloaded.
   expect(read('src/styles.css')).toMatch(/@import '\.\/styles\/fonts\.css';/);
   const preloads = [...read('index.html').matchAll(/<link rel="preload"[^>]*>/g)].map((m) => m[0]);
   expect(preloads).toEqual([
@@ -125,7 +129,7 @@ test('the stacks put Plex first, the old stack behind it: the interface, the ser
   ]);
 });
 
-test('the stylesheets ask for no weight Plex is not shipped in: 400 and 600', () => {
+test('the stylesheets use only weights 400 and 600', () => {
   const sheets = [...readdirSync(new URL('src/styles/', root)).map((f) => `src/styles/${f}`), ...readdirSync(new URL('src/apps/', root)).map((a) => `src/apps/${a}/style.css`)].filter(
     (f) => f.endsWith('.css') && existsSync(new URL(f, root)),
   );
@@ -138,7 +142,7 @@ test('the stylesheets ask for no weight Plex is not shipped in: 400 and 600', ()
   expect(odd).toEqual([]);
 });
 
-test('the type’s bytes are within budgets.json’s fonts line, the tripwire the build holds dist/fonts/ to', () => {
+test('the font files are within the fonts budget in budgets.json', () => {
   const bytes = fontBytes(new URL('public/fonts/', root).pathname);
   expect(bytes).toBeGreaterThan(500_000);
   expect(bytes).toBeLessThanOrEqual(readBudgets().fonts!);

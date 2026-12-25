@@ -1,7 +1,4 @@
-/**
- * The calculator drawn and written out, with no DOM: the tape as a page (each line and what it comes to),
- * the graph as a page (each curve in a colour of its own, named by its expression), and the tape as text.
- */
+/** Draws the Calculator without a DOM: the tape or the graph as a page, and the tape as text. */
 import type { Doc } from '../../doc/index.ts';
 import type { Page } from '../../kit/core/app.ts';
 import { clip, FAINT, LINE, MUTED, rect, SERIES, text } from '../../kit/draw/draw.ts';
@@ -9,7 +6,7 @@ import { curves, isNote, plot, readCalc, shown, tape } from './model.ts';
 
 const W = 720;
 
-/** The tape: each line, and what it comes to beside it; the last `max` of them. */
+/** The tape with its answers. `max` keeps only the last lines. */
 export function tapePage(lines: string[], title = '', max = Infinity): Page {
   const shownLines = lines.slice(-max);
   const texts = tape(lines).texts.slice(-max);
@@ -18,7 +15,7 @@ export function tapePage(lines: string[], title = '', max = Infinity): Page {
   shownLines.forEach((l, i) => {
     y += 34;
     const answer = texts[i] ? `= ${texts[i]}` : '';
-    // A note is words across the tape, in ink; a sum is muted beside its answer.
+    // A note spans the tape. An expression is muted beside its answer.
     if (isNote(l, texts[i])) svg += text(48, y, clip(l, W - 96, 17), { px: 17 });
     else {
       svg += text(48, y, clip(l, W - 96 - answer.length * 11 - 24, 17), { px: 17, fill: MUTED });
@@ -29,7 +26,7 @@ export function tapePage(lines: string[], title = '', max = Infinity): Page {
   return { w: W, h: Math.max(140, y + 40), svg, alt: shownLines.map((l, i) => `${l}${texts[i] ? ` = ${texts[i]}` : ''}`).join('; ') || undefined };
 }
 
-/** The graph: y = f(x) for each line, across the range the first line may set ("x from -10 to 10"). */
+/** The graph of each line, across the range the first line may set ("x from -10 to 10"). */
 export function graphPage(lines: string[], title = ''): Page {
   const { from, to, exprs } = curves(lines);
   const pts = exprs.map((e) => plot(e, from, to));
@@ -68,14 +65,14 @@ export function graphPage(lines: string[], title = ''): Page {
   return { w: W, h: top + ph + 44, svg, alt: exprs.length ? exprs.map((e) => `y = ${e}`).join('; ') + `, x from ${shown(from)} to ${shown(to)}` : undefined };
 }
 
-/** The document drawn: its tape or its graph. */
+/** The document's page. */
 export function calcPage(doc: Doc, small = false): Page {
   const v = readCalc(doc);
   const title = doc.head.title ?? '';
   return v.mode === 'graph' ? graphPage(v.lines, title) : tapePage(v.lines, title, small ? 8 : Infinity);
 }
 
-/** The tape as text: a line each and what it comes to; a graph's curves as y = …. */
+/** The tape as text, with its answers. A graph's curves are written "y = …". */
 export function tapeText(doc: Doc): string {
   const v = readCalc(doc);
   const texts = v.mode === 'graph' ? [] : tape(v.lines).texts;

@@ -47,13 +47,9 @@ export function library(): Kept[] {
 function write(all: Kept[]): boolean {
   const seen = new Set<string>();
   const list = all.sort((a, b) => b.at - a.at).filter((k) => !seen.has(k.hash) && !!seen.add(k.hash));
-  try {
-    if (list.length) store.set(LIBRARY, JSON.stringify(list));
-    else store.remove(LIBRARY);
-    return true;
-  } catch {
-    return false;
-  }
+  if (list.length) return store.set(LIBRARY, JSON.stringify(list));
+  store.remove(LIBRARY);
+  return true;
 }
 
 /** Keeps a document, or the newer state of the one with the same id. Returns false when storage is full and it was not kept. */
@@ -139,22 +135,40 @@ export function firstFree(titles: string[], name: string): number {
  * document or the page, Mod+S). history.state carries the entry's id (`state`), so a reload keeps the same entry.
  */
 export class Keeper {
-  id: string | null = null;
+  /** The open document's entry: its id, and its hash as this tab last read or wrote it. */
+  private at: { id: string | null; seen: string } = { id: null, seen: '' };
+  /** Documents the page left before their link was written, by id, while Save in browser is off. */
+  private away = new Map<string, Kept>();
   /** Whether the last keep failed because storage is full. The person is told once, not at every change. */
   full = false;
   private pending: Kept | null = null;
   /** `told` is called after each keep, whether or not it worked. */
   constructor(private told = () => {}) {}
   private timer = 0;
+  get id() {
+    return this.at.id;
+  }
+  /** The entry history.state names, whose document can be newer than the address: a reload does not wait for the link to be written. */
+  newest(): Kept | null {
+    const id = (history.state as { kept?: unknown } | null)?.kept;
+    return typeof id === 'string' ? (library().find((k) => k.id === id) ?? this.away.get(id) ?? null) : null;
+  }
   /** Finds this document's entry: the one in history.state, else the one kept with this link. */
   adopt(hash: string) {
     const kept = (history.state as { kept?: unknown } | null)?.kept;
-    this.id = typeof kept === 'string' ? kept : hash ? (library().find((k) => k.hash === hash)?.id ?? null) : null;
+    const entry = library().find((k) => (typeof kept === 'string' ? k.id === kept : k.hash === hash));
+    this.at = { id: typeof kept === 'string' ? kept : (entry?.id ?? null), seen: entry?.hash ?? '' };
   }
   state = () => (this.id ? { kept: this.id } : null);
+  /** Names the entry at a document's first change, so a reload finds it before its link is written. */
+  begin() {
+    if (this.id) return;
+    this.at.id = crypto.randomUUID();
+    history.replaceState(this.state(), '');
+  }
   soon(entry: Omit<Kept, 'id' | 'at'>, wait = 800) {
-    this.id ??= crypto.randomUUID();
-    this.pending = { ...entry, id: this.id, at: Date.now() };
+    this.at.id ??= crypto.randomUUID();
+    this.pending = { ...entry, id: this.at.id, at: Date.now() };
     clearTimeout(this.timer);
     this.timer = window.setTimeout(this.flush, wait);
   }
@@ -163,11 +177,32 @@ export class Keeper {
     const entry = this.pending;
     this.pending = null;
     if (!entry) return;
-    const was = this.full;
-    this.full = !keep({ ...entry, at: Date.now() });
-    if (this.full && !was) toast(t('shell-storage-is-full'));
-    this.told();
+    this.put(this.at, entry);
+    if (this.at.id !== entry.id) history.replaceState(this.state(), '');
   };
+  /** Takes the open document's entry as the page leaves it, to keep its last words once they are ready. */
+  leave(): (entry: Omit<Kept, 'id' | 'at'>) => void {
+    clearTimeout(this.timer);
+    const at = this.at;
+    const pending = this.pending;
+    this.pending = null;
+    if (pending) this.put(at, pending);
+    return (entry) => {
+      const id = (at.id ??= crypto.randomUUID());
+      if (keeping()) this.put(at, { ...entry, id, at: Date.now() });
+      else this.away.set(id, { ...entry, id, at: Date.now() });
+    };
+  }
+  /** Writes an entry. If another tab has changed it since this one read it, this one becomes an entry of its own. */
+  private put(at: { id: string | null; seen: string }, entry: Kept) {
+    const stored = library().find((k) => k.id === entry.id);
+    if (stored && stored.hash !== at.seen && stored.hash !== entry.hash) at.id = crypto.randomUUID();
+    const was = this.full;
+    this.full = !keep({ ...entry, id: at.id!, at: Date.now() });
+    if (!this.full) at.seen = entry.hash;
+    else if (!was) toast(t('shell-storage-is-full'));
+    this.told();
+  }
 }
 
 /** A new document's name: "New Spreadsheet 2026-10-09 #2". */

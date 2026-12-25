@@ -1,13 +1,6 @@
 /**
- * The Drawing Tool's commands (kit/core/commands.ts), its editor the context, and the tables they are made from (the
- * tools, the shapes, the inks, the text sizes, the alignments, the pixel inks). The bar: Insert ▾, Shapes or Pixels ▾,
- * the tools with their letters, an icon, Arrange ▾, the zoom; in pixel mode the inks, Eraser, Pencil, Fill, Clear and
- * Background. The context bar under the shape in hand: inks | fill or line style | text size and a text's alignment |
- * rotate, edit the words, duplicate, front, back | copy, cut, paste | delete (§5's order); while its words are typed,
- * size and alignment | inks. The canvas's keys (docs/editing.md §5 and §8): the letters pick tools, never from a bar
- * button, a field or the words; Escape steps out; Mod+A, Mod+D; Mod+Shift+L, E and R align a text; [ and ] rotate;
- * Enter edits the words; Alt+Up/Down restack; the arrows nudge (Shift by five, Mod resizes); a pen's Enter, Escape
- * and Backspace; the Join tool's arrows and Enter; in pixel mode the arrows move and Enter or Space paints.
+ * The Drawing Tool's commands (kit/core/commands.ts), and the tables of tools, shapes, inks and sizes they are made
+ * from. docs/editing.md, sections 5 and 8, describes the keys and the order of the context bar.
  */
 import {
   Accessibility,
@@ -53,13 +46,13 @@ import type { ToDrawEditor } from './editor.ts';
 
 type Dr = ToDrawEditor;
 const cmd = commandsOf<Dr>('draw');
-/** 'f' draws by hand: a drag is a stroke, closed into a shape when it ends where it began. */
+/** 'f' draws by hand. A stroke that ends where it began becomes a closed shape. */
 export type Tool = 'select' | Kind | 'f';
 type Icon = Command['icon'];
 
-/** How far a turn goes by the keys and the bar. */
+/** Degrees per press of a rotate key or button. */
 export const TURN_STEP = 15;
-/** The tools and their keys. A phone's bar shows only Select and Freehand: Insert ▾ places rectangles and text there. */
+/** The tools and their keys. On a phone the bar shows only Select and Freehand, and Insert ▾ has the rest. */
 const TOOLS: { id: Tool; name: string; hint?: string; icon: Icon; key: string; more?: Command['more'] }[] = [
   { id: 'select', name: 'draw-select', icon: MousePointer2, key: 'V' },
   { id: 'r', name: 'draw-rectangle', icon: Square, key: 'R', more: 'phone' },
@@ -72,7 +65,7 @@ const TOOLS: { id: Tool; name: string; hint?: string; icon: Icon; key: string; m
   { id: 'v', name: 'draw-pen', hint: 'draw-any-shape-tap-for-each', icon: PenTool, key: 'P', more: true },
   { id: 'f', name: 'draw-freehand', hint: 'draw-drag-to-draw-line-or', icon: Brush, key: 'F' },
 ];
-/** Every shape Insert ▾ can place, the bar's and the rest. */
+/** The shapes in Insert ▾. */
 const SHAPES: { id: Kind; name: string }[] = [
   { id: 'r', name: 'draw-rectangle' },
   { id: 'o', name: 'draw-rounded-box' },
@@ -98,13 +91,15 @@ const SIZES: { z: TextSize; name: string; letter: string }[] = [
   { z: 3, name: 'draw-large-text', letter: 'draw-l' },
   { z: 4, name: 'draw-extra-large-text', letter: 'draw-xl' },
 ];
-/** A text's three alignments: the bar's one button shows the one it has and goes on to the next; Mod+Shift+L, E and R set each (the Word Processor's keys, and every word processor's). */
+/**
+ * A text's alignments. One button cycles through them, and Mod+Shift+L, E and R set each, as in the Word Processor.
+ */
 export const ALIGNS: { al: Align | ''; name: string; icon: Icon; key: string }[] = [
   { al: '', name: 'draw-align-left', icon: UI.alignLeft, key: 'L' },
   { al: 'c', name: 'draw-align-center', icon: UI.alignCenter, key: 'E' },
   { al: 'r', name: 'draw-align-right', icon: UI.alignRight, key: 'R' },
 ];
-/** The pixel inks, by letter, named. */
+/** The pixel inks, by letter. */
 export const PIXEL_INKS: { k: string; name: string }[] = [
   { k: 'a', name: 'common-black' },
   { k: 'b', name: 'common-indigo' },
@@ -116,16 +111,16 @@ export const PIXEL_INKS: { k: string; name: string }[] = [
   { k: 'h', name: 'draw-pink' },
 ];
 
-/** The shape the context bar is for: the one whose words are typed, else the one in hand. */
+/** The shape the context bar is for. */
 const held = (d: Dr) => d.shapes[d.editing >= 0 ? d.editing : d.sel];
 const has = (d: Dr) => !!held(d) && !d.view.grid;
 const typing = (d: Dr) => d.editing >= 0;
 const many = (d: Dr) => d.chosen.length > 1;
 const lineLike = (k: Kind) => k === 'l' || k === 'a' || isLink(k) || k === 'w';
-/** The shapes the alignment is for: the one being typed in, else those in hand, all texts. */
+/** The texts to align: the one being typed in, or the chosen ones. */
 const texts = (d: Dr) => (typing(d) ? [d.editing] : d.chosen);
 const allTexts = (d: Dr) => has(d) && texts(d).every((j) => d.shapes[j]?.k === 't');
-/** The chosen shapes that have a style: lines, or shapes with an inside (a text and an icon have none). */
+/** The chosen shapes with a fill or line style. A text and an icon have none. */
 const styled = (d: Dr) => d.chosen.map((j) => d.shapes[j].k).filter((k) => k !== 't' && k !== 'i');
 const styleShown = (line: boolean) => (d: Dr) => {
   if (!has(d) || typing(d)) return false;
@@ -179,7 +174,6 @@ const SIZE: Command<Dr>[] = [
     does: (d) => d.alignSel(nextAlign(held(d).al), texts(d)),
   }),
 ];
-/** Mod+Shift+L, E and R: the texts in hand (or the one being typed in) aligned. */
 export const ALIGN_KEYS: Command<Dr>[] = ALIGNS.map((x) =>
   cmd(`align.${x.key.toLowerCase()}`, x.name, {
     at: 'canvas',
@@ -270,7 +264,7 @@ const INSERTS: Command<Dr>[] = [
   cmd('insert.free', 'draw-freehand', { icon: Brush, hint: 'draw-drag-to-draw-line-or', heading: 'common-more', where: ['menu:insert'], does: (d) => (d.tool = 'f') }),
 ];
 
-/** The canvas's own keys: a pen's, the Join tool's, a step out, the letters, and what acts on the shapes in hand. */
+/** The canvas's own keys. */
 const KEYS: Command<Dr>[] = [
   cmd('pen.close', 'common-done', { at: 'canvas', keys: 'Enter', where: ['keys-only'], when: (d) => d.pen.length > 0, does: (d) => d.closePen() }),
   cmd('pen.cancel', 'common-step-out-close-collapse-let', { at: 'canvas', keys: 'Escape', where: ['keys-only'], when: (d) => d.pen.length > 0, does: (d) => void (d.pen = []) }),
@@ -339,7 +333,10 @@ const PIXELS: Command<Dr>[] = [
   cmd('pixel.paint', 'draw-tap-or-drag-to-paint', { at: 'pixels', keys: 'Enter / Space', where: ['keys-only'], when: (d) => !!d.view.grid, does: (d) => d.paintHere() }),
 ];
 
-/** The tools, a letter each: the bar's, and the first keys the shortcuts dialog lists (Shift+K too: two shapes chosen with Shift+tap are joined with Shift still held). */
+/**
+ * The tools' letters. They work with Shift too, because after Shift+tap has chosen two shapes K joins them with Shift
+ * still down.
+ */
 const TOOL_CMDS: Command<Dr>[] = [
   ...TOOLS.map((x) =>
     cmd(`tool.${x.id}`, x.name, {
@@ -437,9 +434,8 @@ const DRAW: Command<Dr>[] = [
   ...KEYS,
   ...PIXELS,
 ];
-/** The context bar while the words are typed: size and alignment | inks. */
+/** The context bar while words are typed. */
 export const TYPING = [...SIZE, ...INK];
-/** The keys on the canvas, and in pixel mode. */
 export const CANVAS_KEYS = [...KEYS, ...TOOL_CMDS, ...DRAW.filter((c) => !KEYS.includes(c) && !TOOL_CMDS.includes(c))].filter((c) => c.keys && !c.id.startsWith('draw.pixel.'));
 export const PIXEL_KEYS = PIXELS.filter((c) => c.keys);
 

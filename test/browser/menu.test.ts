@@ -1,5 +1,5 @@
-// Menus on the Popover API: open, walk with the arrows, choose, and Escape returns focus to the button; the keys every
-// menu and the templates list keep (roving focus, wrapping arrows, type-ahead), stray modifiers or not.
+// Menus on the Popover API, and the templates list: arrow keys that wrap, Home and End, typing to find an item, Enter,
+// Space and Escape, submenus, and where the focus goes on closing.
 import { test, expect } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render, html } from 'lit';
@@ -30,7 +30,7 @@ async function insert(): Promise<ToInsert> {
   return el;
 }
 
-test('Insert ▾ opens a menu, the arrows walk it, Enter chooses, focus returns', async () => {
+test('Insert opens a menu, arrows move, Enter chooses and the focus returns', async () => {
   const el = await insert();
   const button = el.button;
   expect(button.textContent!.trim()).toBe('Insert');
@@ -56,24 +56,24 @@ test('Insert ▾ opens a menu, the arrows walk it, Enter chooses, focus returns'
   expect(document.activeElement).toBe(button);
 });
 
-test('Escape closes the menu and puts focus back on the button', async () => {
+test('Escape closes the menu and focuses its button', async () => {
   const el = await insert();
   el.button.focus();
   el.open();
   await until(() => el.isOpen);
-  // The menu sits inside the visual viewport.
+  // The menu is inside the visual viewport.
   const r = el.menu.getBoundingClientRect();
   expect(r.left).toBeGreaterThanOrEqual(0);
   expect(r.bottom).toBeLessThanOrEqual(window.innerHeight);
-  // Escape is the browser's own light dismiss of a popover; here the same close, from the keyboard handler's point of view.
+  // In a browser Escape closes a popover by itself. This calls the same close as the key handler does.
   el.close();
   await until(() => !el.isOpen);
   expect(document.activeElement).toBe(el.button);
 });
 
-test('opened by a key while something else had the focus, Escape puts the focus on the button, not back where the browser kept it', async () => {
-  // The drawer's Download: Mod+Shift+D opens the drawer, whose search box takes the focus, then opens the menu. The
-  // browser's light dismiss hands the focus back to the search box; the person expects the button the key stood for.
+test('opened by a key from elsewhere, the menu gives the focus to its button on Escape', async () => {
+  // Mod+Shift+D opens the drawer, whose search takes the focus, and then the Download menu. The browser would return
+  // the focus to the search. It should go to the menu's button.
   const el = await insert();
   const other = document.createElement('input');
   document.body.append(other);
@@ -88,7 +88,7 @@ test('opened by a key while something else had the focus, Escape puts the focus 
   other.remove();
 });
 
-test('a keep menu, opened and chosen from by a pointer, never takes the focus from the editor it acts on', async () => {
+test('a `keep` menu used with a pointer leaves the focus in the editor', async () => {
   document.body.innerHTML = '<div id="box"></div>';
   const chosen: string[] = [];
   render(
@@ -111,7 +111,7 @@ test('a keep menu, opened and chosen from by a pointer, never takes the focus fr
   await until(() => !el.isOpen);
   expect(chosen).toEqual(['centre']);
   expect(document.activeElement).toBe(words);
-  // From the keyboard it is an ordinary menu: the items take the focus to be walked.
+  // From the keyboard it is an ordinary menu, and its items take the focus.
   el.button.focus();
   el.open();
   await until(() => document.activeElement === el.querySelector('[role=menuitem]'));
@@ -142,7 +142,7 @@ async function four(): Promise<{ el: ToMenu; chosen: string[] }> {
   await el.updateComplete;
   return { el, chosen };
 }
-/** Opened from the keyboard: the button focused, Enter on it (the browser's own click). */
+/** Open it from the keyboard: the button is focused, and Enter clicks it. */
 async function openByKey(el: ToMenu) {
   el.button.focus();
   press('Enter');
@@ -150,10 +150,10 @@ async function openByKey(el: ToMenu) {
   await until(() => el.isOpen);
 }
 
-test('a menu is a roving-focus menu: the arrows wrap, Home and End, letters find, Enter and Space choose; stray modifiers change nothing', async () => {
+test('in a menu arrows wrap, letters find items, and Enter or Space chooses', async () => {
   const { el, chosen } = await four();
   await openByKey(el);
-  // Opened by a key, the first item has the focus.
+  // Opened by a key, its first item has the focus.
   await until(() => named() === 'Heading');
   const walk: [string, KeyboardEventInit, string][] = [
     ['ArrowDown', {}, 'List'],
@@ -175,17 +175,17 @@ test('a menu is a roving-focus menu: the arrows wrap, Home and End, letters find
     expect(e.defaultPrevented, `${k} ${JSON.stringify(o)}`).toBe(true);
     expect(named(), `${k} ${JSON.stringify(o)}`).toBe(want);
   }
-  // Letters typed together find a longer name.
+  // Letters typed in quick succession find a longer name.
   press('t');
   press('a');
   press('l');
   expect(named()).toBe('Tally');
-  // Enter (with Shift too) chooses; the menu closes to its button.
+  // Enter, also with Shift, chooses. The menu closes and focuses its button.
   press('Enter', { shiftKey: true });
   await until(() => !el.isOpen);
   expect(chosen).toEqual(['tally']);
   expect(document.activeElement).toBe(el.button);
-  // Space chooses, Escape closes; neither goes on to the page.
+  // Space chooses and Escape closes, and the page does not get either key.
   await openByKey(el);
   await until(() => named() === 'Heading');
   press('ArrowDown');
@@ -205,7 +205,7 @@ test('a menu is a roving-focus menu: the arrows wrap, Home and End, letters find
   expect(document.activeElement).toBe(el.button);
 });
 
-test('opened by a pointer, the menu itself has the focus and the first arrow goes in; a mouse over an item takes the focus; Tab closes to the opener', async () => {
+test('opened by a pointer the menu itself is focused, and Tab closes it', async () => {
   const { el } = await four();
   el.button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
   el.button.click();
@@ -220,16 +220,16 @@ test('opened by a pointer, the menu itself has the focus and the first arrow goe
   await until(() => document.activeElement === el.menu);
   press('ArrowDown');
   expect(named()).toBe('Heading');
-  // The mouse over List: the focus goes there, and the arrows go on from it.
+  // Moving the mouse over List focuses it, and the arrows continue from there.
   const list = [...el.querySelectorAll<HTMLElement>('[role=menuitem]')].find((x) => x.textContent!.includes('List'))!;
   list.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
   expect(document.activeElement).toBe(list);
   press('ArrowDown');
   expect(named()).toBe('Table');
-  // The disabled item is never in hand.
+  // The disabled item does not take the focus.
   press('ArrowUp');
   expect(named()).toBe('List');
-  // Tab closes, and the focus is back on the opener (here another button, as a sheet's column head opens its menu).
+  // Tab closes it and focuses the opener, here another element, as for the menu of a sheet's column head.
   const opener = document.createElement('button');
   document.body.append(opener);
   el.close();
@@ -243,7 +243,7 @@ test('opened by a pointer, the menu itself has the focus and the first arrow goe
   expect(document.activeElement).toBe(opener);
 });
 
-test('the templates list keeps the same keys: the arrows wrap, letters find, Enter chooses, Escape closes to its button', async () => {
+test('the templates list has the same keys as a menu', async () => {
   document.body.innerHTML = '<div id="box"></div>';
   const page = { w: 10, h: 10, svg: '' };
   const app = {
@@ -293,7 +293,7 @@ test('the templates list keeps the same keys: the arrows wrap, letters find, Ent
   history.replaceState(null, '', location.pathname);
 });
 
-test("an item's keys are written at its end as the device writes them, and type-ahead reads its name alone", async () => {
+test('an item shows its keys, and typing to find it uses only its name', async () => {
   document.body.innerHTML = '<div id="box"></div>';
   render(
     html`<to-menu label="Align" .items=${[
@@ -308,13 +308,13 @@ test("an item's keys are written at its end as the device writes them, and type-
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   const kbds = [...document.querySelectorAll('.to-menu-item kbd.to-menu-keys')].map((k) => k.textContent);
   expect(kbds).toEqual(mac ? ['⌘⇧L', '⌘⇧E'] : ['Ctrl+Shift+L', 'Ctrl+Shift+E']);
-  // "c" finds Centre by its name, never "Ctrl" in a key.
+  // "c" finds Center by its name, and not "Ctrl" in a key.
   await until(() => named() === 'Align left');
   press('c');
   expect(named()).toBe('Center');
 });
 
-test('opened by a pointer from a button that never takes the focus (a row’s bullet), Escape gives the focus back to the words that had it, not to the button', async () => {
+test('opened from a button that takes no focus, Escape returns it to the text', async () => {
   const el = await insert();
   const words = document.createElement('div');
   words.contentEditable = 'true';
@@ -322,7 +322,7 @@ test('opened by a pointer from a button that never takes the focus (a row’s bu
   const bullet = document.createElement('button');
   bullet.textContent = '•';
   bullet.tabIndex = -1;
-  // As the Outliner's bullet: a press never moves the focus, and the click opens the menu beside it.
+  // As the Outliner's bullet does: pressing it does not move the focus, and the click opens the menu beside it.
   bullet.addEventListener('mousedown', (e) => e.preventDefault());
   bullet.addEventListener('click', () => el.openAt(bullet));
   document.body.append(words, bullet);
@@ -337,7 +337,7 @@ test('opened by a pointer from a button that never takes the focus (a row’s bu
   bullet.remove();
 });
 
-test('a buttonless menu draws no button of its own: openAt opens it beside what was picked, its keys are a menu’s, and Escape gives the focus back there', async () => {
+test('openAt opens a menu with no button beside an element, and Escape returns there', async () => {
   document.body.innerHTML = '<div id="box"><button type="button" id="item">An outline’s item</button></div>';
   const chosen: string[] = [];
   render(
@@ -354,7 +354,7 @@ test('a buttonless menu draws no button of its own: openAt opens it beside what 
   item.focus();
   el.openAt(item);
   await until(() => item.getAttribute('aria-expanded') === 'true', 'the menu never said it was open');
-  // Placed beside the item it was opened for.
+  // It is placed beside the element.
   const [menu, at] = [el.menu.getBoundingClientRect(), item.getBoundingClientRect()];
   expect(Math.abs(menu.left - at.left)).toBeLessThanOrEqual(4);
   expect(menu.top).toBeGreaterThanOrEqual(at.bottom);
@@ -370,7 +370,7 @@ test('a buttonless menu draws no button of its own: openAt opens it beside what 
   expect(document.activeElement).toBe(item);
 });
 
-test('an item with items of its own is a menu within the menu: its items take the menu’s place under a row back, and the menu closes from there; in Hebrew the arrows are the other way round', async () => {
+test("a submenu replaces the menu's items, with a row that goes back", async () => {
   const chosen: string[] = [];
   document.body.innerHTML = '<div id="box"></div>';
   const items = [
@@ -405,7 +405,7 @@ test('an item with items of its own is a menu within the menu: its items take th
       expect(el.querySelector('[role=menu]')!.getAttribute('aria-label')).toBe('Look');
       await userEvent.keyboard(back);
       await until(() => named() === 'Look');
-      // Enter opens it too, and the first row goes back.
+      // Enter opens a submenu too, and the first row goes back.
       await userEvent.keyboard('{Enter}');
       await until(() => named() === 'Sans');
       await userEvent.keyboard('{ArrowUp}{Enter}');
@@ -415,7 +415,7 @@ test('an item with items of its own is a menu within the menu: its items take th
       await userEvent.keyboard('{ArrowDown}{Enter}');
       await until(() => chosen.at(-1) === 'book');
       expect(document.activeElement).toBe(el.button);
-      // It closes back to its first level.
+      // Closing it returns it to the first level.
       await until(() => labels().length === 2);
     } finally {
       document.documentElement.dir = '';

@@ -1,6 +1,5 @@
-// The way home: the header's app icon goes to the home page, New is the drawer's first document row,
-// and a document that lives nowhere but its link (Private, changed) asks once before it is left; closing the tab then
-// gets the browser's own warning.
+// Leaving a document. If it was changed and Save in browser is off, it exists only in its link, so the app's icon and
+// other ways out ask first, and closing the tab shows the browser's warning.
 import { test, expect, afterEach } from 'vitest';
 import { mount, until, openDrawerDoc, said } from './helpers.ts';
 import { keeping } from '../../src/kit/core/store.ts';
@@ -17,7 +16,7 @@ afterEach(async () => {
   history.replaceState(null, '', location.pathname);
 });
 
-/** Words typed into Write's editor, as a person types them, and into the link. */
+/** Types in Write's editor and waits until the link has the text. */
 async function type(shell: ToShell, words: string) {
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   const text = shell.querySelector<ToText>('to-text')!;
@@ -31,7 +30,7 @@ async function type(shell: ToShell, words: string) {
   shell.flushLink();
   await shell.updateComplete;
 }
-/** A cancelable beforeunload, as the browser sends one when the tab is closed: whether the page asked to stay. */
+/** Sends a cancelable beforeunload, as closing the tab does, and returns whether the page asked to stay. */
 const unloadAsks = () => {
   const e = new Event('beforeunload', { cancelable: true });
   window.dispatchEvent(e);
@@ -40,7 +39,7 @@ const unloadAsks = () => {
 const icon = (shell: ToShell) => shell.querySelector<HTMLAnchorElement>('.to-header a.to-here')!;
 const asked = (shell: ToShell) => shell.querySelector<HTMLDialogElement>('to-dialog.to-leave-dialog dialog');
 
-test('the icon goes home, its name Home, in Write and in Draw', async () => {
+test("the app's icon goes home, in Write and in Draw", async () => {
   for (const app of ['write', 'draw']) {
     const shell = await mount(`#/b2/${app}`);
     await until(() => !!icon(shell));
@@ -50,7 +49,7 @@ test('the icon goes home, its name Home, in Write and in Draw', async () => {
   }
 });
 
-test('New is the drawer’s first document row and opens a blank document', async () => {
+test('New is the first row for a document in the drawer, and opens a blank one', async () => {
   const shell = await mount('#/b2/write');
   await type(shell, 'Words');
   await setPrivate(false);
@@ -64,7 +63,7 @@ test('New is the drawer’s first document row and opens a blank document', asyn
   await until(() => shell.querySelector<HTMLInputElement>('.to-title')?.value.startsWith('New Document') ?? false);
 });
 
-test('Private and changed: the icon asks first, and the hash stays; Escape stays', async () => {
+test('leaving a changed document asks first, and Escape stays', async () => {
   const shell = await mount('#/b2/write');
   await type(shell, 'Only here');
   const was = location.hash;
@@ -79,7 +78,7 @@ test('Private and changed: the icon asks first, and the hash stays; Escape stays
   expect(location.hash).toBe(was);
 });
 
-test('Copy link and leave: the link on the clipboard, then home', async () => {
+test('Copy link and leave copies the link and goes home', async () => {
   const shell = await mount('#/b2/write');
   await type(shell, 'Copy me');
   const link = location.href;
@@ -97,7 +96,7 @@ test('Copy link and leave: the link on the clipboard, then home', async () => {
   }
 });
 
-test('Copy link and leave: when the clipboard refuses, the dialog stays open and so does the document', async () => {
+test('if the clipboard refuses, Copy link and leave stays on the document', async () => {
   const shell = await mount('#/b2/write');
   await type(shell, 'Not copied');
   const was = location.hash;
@@ -120,7 +119,7 @@ test('Copy link and leave: when the clipboard refuses, the dialog stays open and
   }
 });
 
-test('after Share’s Edit link the icon goes home at once; changed again, it asks again', async () => {
+test('after the Edit link is copied leaving does not ask, until the next change', async () => {
   const clip = navigator.clipboard.writeText;
   navigator.clipboard.writeText = async () => {};
   try {
@@ -153,7 +152,7 @@ test('after Share’s Edit link the icon goes home at once; changed again, it as
   }
 });
 
-test('a Download hand-off and a file opened ask the same way, and the hash holds', async () => {
+test('a hand-off and an opened file ask first too', async () => {
   const shell = await mount('#/b2/write');
   await type(shell, 'Hand me off');
   const was = location.hash;
@@ -174,7 +173,7 @@ test('a Download hand-off and a file opened ask the same way, and the hash holds
   await until(() => location.hash !== was && location.hash.startsWith('#/b2/write/'));
 });
 
-test('Save in browser and leave: saving turned on, the document kept, then home, and the toast says Save in browser is on and where it is turned off', async () => {
+test('Save in browser and leave turns on saving and says so', async () => {
   const shell = await mount('#/b2/write');
   await type(shell, 'Keep me');
   const hash = location.hash;
@@ -187,11 +186,11 @@ test('Save in browser and leave: saving turned on, the document kept, then home,
   expect(keeping()).toBe(true);
   expect(library().map((k) => k.hash)).toContain(hash);
   await until(() => !!shell.querySelector('.to-toast.shown'));
-  // Said on the next frame (kit/ui/toast.ts), so a repeat is said again.
+  // The message is set a frame later, so that a repeated one is announced again (kit/ui/toast.ts).
   await until(() => said() === 'Save in browser is on. Documents you open are saved here. Turn it off in the menu.');
 });
 
-test('Leave without saving goes home; so does a drawer row and a hand-off, asked the same way', async () => {
+test('Leave without saving goes ahead, also from a drawer row or a hand-off', async () => {
   const shell = await mount('#/b2/write');
   await type(shell, 'Leave me');
   icon(shell).click();
@@ -199,7 +198,7 @@ test('Leave without saving goes home; so does a drawer row and a hand-off, asked
   shell.querySelector<HTMLButtonElement>('.to-leave-go')!.click();
   await until(() => location.hash === '#/');
   expect(keeping()).toBe(false);
-  // An app found in the drawer's search asks too (the drawer lists no apps of its own: Paul, 2026-10-12).
+  // An app opened from the drawer's search asks too.
   history.replaceState(null, '', location.pathname);
   const again = await mount('#/b2/write');
   await type(again, 'Again');
@@ -212,7 +211,7 @@ test('Leave without saving goes home; so does a drawer row and a hand-off, asked
   againDrawer.querySelector<HTMLAnchorElement>('.to-drawer-apps a.to-found[href="#/b2/sheet"]')!.click();
   await until(() => !!asked(again)?.open);
   expect(location.hash).toBe(was);
-  // And the kit's own way of going elsewhere (a template, a file opened, a hand-off): go().
+  // So does go(), the kit's function for opening a template, a file or a hand-off.
   asked(again)!.close();
   await until(() => !asked(again)!.open);
   go('#/b2/sheet');
@@ -222,7 +221,7 @@ test('Leave without saving goes home; so does a drawer row and a hand-off, asked
   await until(() => location.hash === '#/b2/sheet');
 });
 
-test('under Saved, or with nothing changed, the icon goes home at once', async () => {
+test('a saved or unchanged document does not ask', async () => {
   let shell = await mount('#/b2/write');
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   icon(shell).click();
@@ -236,7 +235,7 @@ test('under Saved, or with nothing changed, the icon goes home at once', async (
   expect(asked(shell)?.open ?? false).toBe(false);
 });
 
-test('under Saved with the browser’s storage full: said once, and leaving asks, since the document is in its link alone', async () => {
+test("when the browser's storage is full, leaving asks", async () => {
   await setPrivate(false);
   const set = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k: string, v: string) {
@@ -252,7 +251,7 @@ test('under Saved with the browser’s storage full: said once, and leaving asks
     expect(unloadAsks()).toBe(true);
     icon(shell).click();
     await until(() => asked(shell)!.open);
-    // Save in browser cannot work either: the dialog stays and the document with it.
+    // Save in browser fails too, so the dialog and the document stay.
     shell.querySelector<HTMLButtonElement>('.to-leave-keep')!.click();
     await until(() => said().includes('storage is full'));
     expect(asked(shell)!.open).toBe(true);
@@ -262,18 +261,18 @@ test('under Saved with the browser’s storage full: said once, and leaving asks
   }
 });
 
-test('closing the tab warns exactly while the document is Private and changed', async () => {
+test('closing the tab warns only while a document is changed and not saved', async () => {
   const shell = await mount('#/b2/write');
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   expect(unloadAsks()).toBe(false);
   await type(shell, 'Unsaved');
   expect(unloadAsks()).toBe(true);
-  // Saved: the device has it.
+  // With Save in browser on the document is stored.
   await setPrivate(false);
   await until(() => !unloadAsks());
   await setPrivate(true);
   await until(() => unloadAsks());
-  // The link copied through Share: it is somewhere now.
+  // A link copied through Share counts as saved.
   const clip = navigator.clipboard.writeText;
   navigator.clipboard.writeText = async () => {};
   try {
@@ -285,22 +284,22 @@ test('closing the tab warns exactly while the document is Private and changed', 
   } finally {
     navigator.clipboard.writeText = clip;
   }
-  // Changed again: the warning is back; another document, unchanged: gone.
+  // After another change it warns again. After opening another document it does not.
   shell.querySelector<HTMLDialogElement>('to-share dialog')?.close();
   await type(shell, 'More ');
   expect(unloadAsks()).toBe(true);
   location.hash = '#/b2/sheet';
   await until(() => !unloadAsks());
-  // And with the shell gone, no listener is left behind.
+  // Removing the shell removes the listener.
   document.body.innerHTML = '';
   expect(unloadAsks()).toBe(false);
 });
 
-test('a template found in the drawer asks with the drawer closed: one modal at a time (walks: grid at a desktop, seed -906952911)', async () => {
+test('a template chosen in the drawer closes the drawer before asking', async () => {
   const shell = await mount('#/b2/write');
   await type(shell, 'Stay');
   const drawer = (await openDrawerDoc(shell)).closest('dialog')!;
-  // The drawer lists no apps and no templates of its own (Paul, 2026-10-12): a template is found by its name or its app's.
+  // The drawer's search finds a template by its name or its app's.
   const find = drawer.querySelector<HTMLInputElement>('.to-find')!;
   find.value = 'spread';
   find.dispatchEvent(new Event('input', { bubbles: true }));

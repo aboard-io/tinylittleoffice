@@ -1,14 +1,14 @@
 /**
- * The agent and sharing surface on the built site: /llms.txt (short), /llms-full.txt, the app pages, the examples
- * and /api.js are served (and the API imports and works in a page, its examples too), a plain link becomes the
- * packed one, the embed page shows the pages alone, and each app's page names its own share card.
+ * What agents and other sites use, on the built site: /llms.txt, /llms-full.txt, the apps' pages, the examples and
+ * /api.js are served, the API works in a page, a plain link becomes a packed one, the embed page shows only the pages,
+ * and each app's page names its own share card.
  */
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const axe = (page: import('@playwright/test').Page) => new AxeBuilder({ page }).disableRules(['meta-viewport']).analyze();
 
-test('/llms.txt and /api.js are served; the API makes a link that opens', async ({ page, request }) => {
+test('/llms.txt and /api.js are served, and the API makes a link that opens', async ({ page, request }) => {
   const llms = await request.get('/llms.txt');
   expect(llms.status()).toBe(200);
   const short = await llms.text();
@@ -35,7 +35,7 @@ test('/llms.txt and /api.js are served; the API makes a link that opens', async 
   await expect(page.locator('.to-title')).toHaveValue('Shop');
 });
 
-test('a plain link becomes the packed link; the embed page shows the pages alone; an app’s page names its card', async ({ page, request }) => {
+test('a plain link becomes a packed one, and the embed page shows only the pages', async ({ page, request }) => {
   await page.goto('/outline/#title=Packing&doc=-+%5B+%5D+Socks');
   await expect(page).toHaveURL(/#\/b2\/outline\/[wv][A-Za-z0-9+]+$/);
   await expect(page.locator('.to-title')).toHaveValue('Packing');
@@ -50,7 +50,7 @@ test('a plain link becomes the packed link; the embed page shows the pages alone
   expect((await request.get('/og/sheet.png')).headers()['content-type']).toBe('image/png');
 });
 
-test('Share’s Post the link and Embed fit the screen, Mastodon’s field too; Compare stacks on a phone', async ({ page }) => {
+test("Share's Post and Embed fit the screen, and Compare stacks on a phone", async ({ page }) => {
   await page.goto('/outline/#title=Packing&doc=-+%5B+%5D+Socks');
   await expect(page).toHaveURL(/#\/b2\/outline\//);
   const first = page.url();

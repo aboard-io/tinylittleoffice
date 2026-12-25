@@ -1,11 +1,7 @@
 /**
- * The Deck's templates: Blank is the app's own page; these are the rest, each a real deck or printed thing
- * in TLO with real words, canonical as the kernel writes it so each round-trips byte for byte (the corpus
- * test holds every one). The decks people make most come first (a talk, a status, a proposal, a pitch, a
- * lesson), then the occasions (a conference talk with its notes, a quarterly review, a workshop, a launch,
- * a town hall, a quiz, a wedding); then the printed things, two of each format. Every theme
- * a deck uses is a different one where it can be, so the list shows what the Look menu does. One line a
- * template on what it is for: templates.md.
+ * The Presentation Builder's templates other than Blank: common decks first, then occasions, then two of each printed
+ * format. They use different themes, so that the list shows what the Look menu does. templates.md says what each is
+ * for.
  */
 import type { Template } from '../../kit/core/app.ts';
 import { t } from '../../kit/core/i18n.ts';
@@ -115,7 +111,7 @@ const PITCH = headed(
   '## :target: The ask\n\n- $900,000 for eighteen months\n- A second plant on the east side, and 60 more buildings\n- priya@loop.example · (614) 555-0182\n\n> Stop here. Let them ask about the plant.',
 );
 
-/** The lesson's model in motion: the Moon around the Earth, the Sun to the left, full when it starts; an Animator document on its slide. */
+/** An Animator document: the Moon's orbit, with the Sun at the left and a full moon at the start. */
 const ORBIT =
   '---\nframes: 16\nfps: 4\nalt: The Moon goes around the Earth, lit from the left by the Sun.\n---\nKind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\ni | 2 | 21 | 8 | 8 | 0o | sun\ne | 37 | 22 | 6 | 6 | 2b |\ne | 57 | 24 | 2 | 2 | 2 |\n\nShape | Keys\n--- | ---\n2 | 0,0,0,0,1,0; 4,-144,-144,0,1,0; 8,-288,0,0,1,0; 12,-144,144,0,1,0; 15,-36,36,0,1,0\n';
 

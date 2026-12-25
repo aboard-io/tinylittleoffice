@@ -5,7 +5,7 @@
  */
 import { lookup } from './app.ts';
 import { decodeDoc, encodeDoc, isSealed } from './codec.ts';
-import { parseHash, routeHash, siteOf } from './route.ts';
+import { go, parseHash, routeHash, siteOf } from './route.ts';
 import { LOCKED_LANG, lockedFence, placedLink } from '../share/locked.ts';
 
 /** A document as a fence holds it: its app (or "locked") and its text. */
@@ -33,6 +33,8 @@ export interface Host {
   link(lang: string, body: string, opts?: { display?: boolean; lang?: string | null }): string;
   /** The document a link names, or null. A sealed one is returned as a locked fence. */
   read(words: string): Placed | null;
+  /** Opens a document in its app, in a new tab or with `here` in this one. The site seals one that comes from a locked document. */
+  open(lang: string, body: string, here?: boolean): void;
   /** The pictures this page keeps, or undefined (docs/library.md, Images, where the host keeps them). */
   images?: HostImages;
 }
@@ -43,6 +45,10 @@ const siteHere = (): string => (typeof location !== 'undefined' && location.orig
 /** The default answers for the site at `site()`. A page at another address (the Storybook) passes the site's. */
 export const siteHost = (site: () => string): Host => ({
   link: (lang, body, opts = {}) => (opts.display && lang !== LOCKED_LANG ? site() + routeHash(lang, encodeDoc(body), '', true, null, opts.lang ?? null) : placedLink(lang, body, encodeDoc, site())),
+  open(lang, body, here) {
+    if (here) go(routeHash(lang, encodeDoc(body)));
+    else window.open(this.link(lang, body), '_blank', 'noopener');
+  },
   read(words) {
     const s = words.trim();
     if (!/^https?:\/\/\S+#\/[vb]\d+\//.test(s)) return null;

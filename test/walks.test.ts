@@ -1,6 +1,6 @@
-// The walks' model (test/walks-model.ts) against the registry: a command joins the random walks by being registered.
-// Every command but a menu's opener is a step of some family's walk, allowed in at least one state of the model, and
-// every app is in a family. (The walks themselves are browser tests: test/browser/walks.test.ts.)
+// Checks that the walks' model (test/walks-model.ts) covers the registry: each command that does not open a menu is a
+// step in some family's walk, possible in at least one state, and each app is in a family. The walks themselves are in
+// test/browser/walks.test.ts.
 import { describe, expect, test } from 'vitest';
 import { apps } from '../src/kit/core/apps.ts';
 import { allCommands } from './commands-graph.ts';
@@ -9,7 +9,7 @@ import { allowed, FAMILIES, familyCommands, KEYS, type Model, type Open, type St
 
 const all = allCommands();
 
-/** Every state the model can be in, for an app of a family: open or not, editing or presenting, either size. */
+/** All states of the model for an app: what is open, editing or presenting, both sizes. */
 function states(family: string): Model[] {
   const out: Model[] = [];
   for (const app of FAMILIES[family])
@@ -20,7 +20,7 @@ function states(family: string): Model[] {
 }
 
 describe('the walks cover the registry', () => {
-  test('every app is in one family', () => {
+  test('each app is in one family', () => {
     const placed = Object.values(FAMILIES).flat();
     expect(
       apps()
@@ -29,7 +29,7 @@ describe('the walks cover the registry', () => {
     ).toStrictEqual([]);
   });
 
-  test('every registry command (but a menu’s opener) is a step of some family’s walk, allowed in at least one state', () => {
+  test('each command that opens no menu is a possible step of some walk', () => {
     const missing = all
       .filter((c) => !c.menu)
       .filter((c) => !Object.keys(FAMILIES).some((f) => familyCommands(all, f).includes(c) && states(f).some((m) => allowed({ kind: 'command', id: c.id }, m, c))))
@@ -37,7 +37,7 @@ describe('the walks cover the registry', () => {
     expect(missing).toStrictEqual([]);
   });
 
-  test('a command is not a step over a modal, nor another app’s in this one', () => {
+  test('no command is a step with a modal open, and none of another app is', () => {
     const bold = all.find((c) => c.id === 'text.bold')!;
     const m: Model = { app: 'write', home: 'write', mode: 'editing', open: null, focusWas: null, scrolled: false, size: 'phone', keyboard: false };
     expect(allowed({ kind: 'command', id: bold.id }, m, bold)).toBe(true);
@@ -46,7 +46,7 @@ describe('the walks cover the registry', () => {
     expect(allowed({ kind: 'command', id: sheet.id }, m, sheet)).toBe(false);
   });
 
-  test('a pinch and a keyboard are a phone’s; a route back follows a route away', () => {
+  test('only a phone has a pinch and a keyboard, and back needs a visit elsewhere', () => {
     const m: Model = { app: 'write', home: 'write', mode: 'editing', open: null, focusWas: null, scrolled: false, size: 'desktop', keyboard: false };
     const steps: Step[] = [{ kind: 'pinch', wider: true }, { kind: 'keyboard', up: true }, { kind: 'back' }];
     expect(steps.map((s) => allowed(s, m))).toStrictEqual([false, false, false]);
@@ -57,8 +57,8 @@ describe('the walks cover the registry', () => {
   });
 });
 
-describe('what the walks found and left', () => {
-  test('each known finding names a rule of the walks, why it is left, and how to replay it; no two share an id', () => {
+describe('known problems from the walks', () => {
+  test('each names a rule, a reason and how to reproduce it, under its own id', () => {
     const rules = ['focus', 'back', 'modal', 'window', 'link', 'bar', 'overflow', 'names', 'keystroke', 'errors'];
     for (const k of KNOWN) {
       expect(rules, k.id).toContain(k.rule);

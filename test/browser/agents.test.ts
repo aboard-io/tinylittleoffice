@@ -1,6 +1,6 @@
-// The agent and sharing surface in the shell: a plain link made the packed one on arrival; a .tlo dropped or
-// opened from the menu; Download's .tlo, .md and .pdf, and the links that download; Compare; posting to a
-// service through the link guard; the embed code and the embed view; a deck's show link.
+// Links and files for programs and other sites: a plain link repacked on arrival, .tlo and .md files dropped on the
+// page, Download's formats and download links, Compare, posting to a service through the link guard, embed code, and a
+// deck's show link.
 import { test, expect, afterEach, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { mount, tick, until, openShare, openDrawerDoc, said } from './helpers.ts';
@@ -19,7 +19,7 @@ afterEach(() => {
 
 const docNow = () => decodeDoc(parseHash(location.hash).payload);
 
-/** What copyText hands the clipboard, while `body` runs. */
+/** Runs `body` and returns what copyText wrote to the clipboard. */
 async function clipboard(body: (copied: () => string) => Promise<void>) {
   let copied = '';
   const clip = navigator.clipboard.writeText;
@@ -31,7 +31,7 @@ async function clipboard(body: (copied: () => string) => Promise<void>) {
   }
 }
 
-/** The files a download hands over (the <a download> path: no save picker here), by name. */
+/** The downloaded files by name. They go through <a download>, because there is no save picker here. */
 function downloads(): Map<string, File> {
   const got = new Map<string, File>();
   vi.stubGlobal('showSaveFilePicker', undefined);
@@ -42,7 +42,10 @@ function downloads(): Map<string, File> {
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   return got;
 }
-/** Download ▾ opened, and on the format with these words the action starting so ("Download", "Copy a link") chosen. */
+/**
+ * Opens Download ▾ and chooses, in the row of this format, the action whose name starts with the given text
+ * ("Download", "Copy a link").
+ */
 async function choose(shell: HTMLElement, words: string, action = 'Download') {
   if (!shell.querySelector('dialog.to-drawer[open]')) await openDrawerDoc(shell);
   shell.querySelector<HTMLButtonElement>('.to-drawer-download > button')!.click();
@@ -51,19 +54,19 @@ async function choose(shell: HTMLElement, words: string, action = 'Download') {
   [...row.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].find((b) => b.getAttribute('aria-label')!.startsWith(action))!.click();
 }
 
-test('a plain link becomes the packed link on arrival, the document and its name as written', async () => {
+test('a plain link is replaced by the packed link on arrival', async () => {
   const shell = await mount('#title=Shopping&app=outline&doc=-+%5B+%5D+Milk%0A-+%5Bx%5D+Eggs&by=chores-agent');
   await until(() => !!shell.querySelector('to-outline-editor'));
   expect(location.hash).toMatch(/^#\/b2\/outline\/[wv][A-Za-z0-9+]+$/);
   expect(docNow()).toBe('---\nby: chores-agent\ntitle: Shopping\n---\n- [ ] Milk\n- [x] Eggs\n');
   expect(shell.querySelector<HTMLInputElement>('.to-title')!.value).toBe('Shopping');
-  // md= with no app anywhere is a text.
+  // md= with no app is a Word Processor document.
   await mount('#md=%23+Hello%0A%0AWorld');
   await until(() => parseHash(location.hash).app === 'write');
   expect(docNow()).toBe('# Hello\n\nWorld\n');
 });
 
-test('Download gives every app a .tlo that names its app, Markdown, and the .pdf file; the links that download are copied', async () => {
+test('Download offers .tlo, Markdown and .pdf, and links that download', async () => {
   const shell = await mount(`#/b2/write/${encodeDoc('---\ntitle: Groceries\n---\n- [ ] Milk^[oat]\n')}`);
   await until(() => !!shell.querySelector('to-write-editor'));
   const got = downloads();
@@ -75,7 +78,7 @@ test('Download gives every app a .tlo that names its app, Markdown, and the .pdf
   const pdf = new Uint8Array(await got.get('groceries.pdf')!.arrayBuffer());
   expect(new TextDecoder('latin1').decode(pdf.slice(0, 8))).toBe('%PDF-1.4');
   expect(new TextDecoder('latin1').decode(pdf)).toContain('/Filter /DCTDecode');
-  // An app with no Markdown of its own (a drawing) has the kit's: the text, notes in the reference form.
+  // An app with no Markdown export of its own (a drawing) uses the kit's: its text, with notes in the reference form.
   const draw = await mount(
     `#/b2/draw/${encodeDoc('---\ntitle: Boxes\nalt: Two boxes^[drawn by hand]\n---\nKind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --- | --- | ---\nr | 1 | 1 | 8 | 4 | 1 | A\n')}`,
   );
@@ -92,7 +95,7 @@ test('Download gives every app a .tlo that names its app, Markdown, and the .pdf
   });
 });
 
-test('a .tlo dropped on the page opens as its own app and title; a .md dropped opens in the app open now', async () => {
+test('a dropped .tlo opens in its own app, and a dropped .md in the current one', async () => {
   const shell = await mount(`#/b2/write/${encodeDoc('Hello\n')}`);
   await until(() => !!shell.querySelector('to-write-editor'));
   const drop = new DataTransfer();
@@ -104,14 +107,14 @@ test('a .tlo dropped on the page opens as its own app and title; a .md dropped o
   await until(() => parseHash(location.hash).app === 'outline' && !!shell.querySelector('to-outline-editor'));
   expect(docNow()).toBe('---\ntitle: Packing\n---\n- [ ] Socks\n');
 
-  // A Markdown file with no title is called by its name (the menu's Open a file… is gone: Paul, 2026-10-12).
+  // A Markdown file with no title is named after the file.
   const pick = new DataTransfer();
   pick.items.add(new File(['- [ ] Tent\n'], 'camping.md', { type: 'text/markdown' }));
   shell.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: pick }));
   await until(() => docNow().includes('Tent'));
   expect(parseHash(location.hash).app).toBe('outline');
   expect(docNow()).toBe('---\ntitle: camping\n---\n- [ ] Tent\n');
-  // Something that is not words does not open.
+  // A file that is not text does not open.
   const before = location.hash;
   const bad = new DataTransfer();
   bad.items.add(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 1, 2])], 'cat.png', { type: 'image/png' }));
@@ -120,16 +123,16 @@ test('a .tlo dropped on the page opens as its own app and title; a .md dropped o
   expect(location.hash).toBe(before);
 });
 
-test('Compare: two links side by side, what the second changed marked, Swap, a link pasted; a link to it with one document starts with that one', async () => {
+test('Compare shows two links side by side with the changes marked', async () => {
   const a = encodeDoc('---\ntitle: Plan\n---\n# Goals\n\n- Ship\n- Hire\n');
   const b = encodeDoc('---\ntitle: Plan\n---\n# Goals\n\n- Ship\n- Hire two\n- Rest\n');
-  // The menu's Compare… is gone (Paul, 2026-10-12); Compare is still the API's and the CLI's, and its link opens it.
+  // No menu has Compare. It is reached by its link, which the API and the CLI write.
   const shell = await mount(`#/compare/write/${a}`);
   await until(() => !!shell.querySelector('to-compare'));
   const cmp = shell.querySelector('to-compare')!;
   await until(() => !!cmp.querySelector('.cmp-a'));
   expect(cmp.querySelector('.to-empty')!.textContent).toContain('Paste a second link');
-  // The second link pasted in.
+  // Paste the second link.
   const second = cmp.querySelector<HTMLInputElement>('.cmp-b')!;
   second.value = `https://tinylittleoffice.com/write/#/b2/write/${b}`;
   second.dispatchEvent(new Event('change'));
@@ -138,7 +141,7 @@ test('Compare: two links side by side, what the second changed marked, Swap, a l
   expect(cmp.querySelector('.cmp-sum')!.textContent).toBe('1 block removed, 2 added');
   expect([...cmp.querySelectorAll('del.cmp-del')].map((d) => d.textContent)).toEqual(['Removed: - Hire']);
   expect([...cmp.querySelectorAll('ins.cmp-add')].map((d) => d.textContent)).toEqual(['Added: - Hire two', 'Added: - Rest']);
-  // Side by side on a wide screen: the old block's cell left of the new; on a phone, the new under the old.
+  // On a wide screen the old block is to the left of the new one. On a phone it is above.
   const cells = () => {
     const row = cmp.querySelector('.cmp-row.changed')!;
     return [row.children[0].getBoundingClientRect(), row.children[1].getBoundingClientRect()];
@@ -153,7 +156,7 @@ test('Compare: two links side by side, what the second changed marked, Swap, a l
   cmp.querySelector<HTMLButtonElement>('.cmp-swap')!.click();
   await until(() => location.hash === `#/compare/write/${b}/write/${a}`);
   await until(() => cmp.querySelector('.cmp-sum')!.textContent === '2 blocks removed, 1 added');
-  // Not a link of ours: said in the box, the address unchanged.
+  // A link that is not ours shows a message and leaves the address unchanged.
   second.value = 'https://example.com/';
   second.dispatchEvent(new Event('change'));
   await tick(30);
@@ -161,7 +164,7 @@ test('Compare: two links side by side, what the second changed marked, Swap, a l
   expect(location.hash).toBe(`#/compare/write/${b}/write/${a}`);
 });
 
-/** The Share dialog of a document, open. */
+/** Opens the Share dialog of a document. */
 async function share(app: string, text: string): Promise<{ shell: ToShell; d: ToDialog }> {
   const shell = await mount(`#/b2/${app}/${encodeDoc(text)}`);
   await until(() => !!shell.querySelector(`to-${app}-editor`));
@@ -172,13 +175,13 @@ async function share(app: string, text: string): Promise<{ shell: ToShell; d: To
 }
 const guardHost = () => document.querySelector('to-dialog.to-link-guard dialog[open] .lg-host')?.textContent ?? '';
 
-test('Post the link: each service’s compose box with the title and the link, through the link guard; Mastodon asks its server once', async () => {
+test("Post opens each service's form with the title and the link", async () => {
   const { shell, d } = await share('write', '---\ntitle: Notes\n---\nHello\n');
   const open = vi.spyOn(window, 'open').mockImplementation(() => null);
   const go = async (cls: string, host: string) => {
     d.querySelector<HTMLButtonElement>(`.to-post-${cls}`)!.click();
-    // A network's button first draws the first page as a card and posts it (kit/share/card.ts), the icon library imported
-    // for it: real work before the guard opens, and slow on GitHub's runner (the v1.2 CI run stopped at 3 s, 2026-10-12).
+    // The button first draws the first page as a card and posts it (kit/share/card.ts), and imports the icon library
+    // for that. This is slow on GitHub's runner, so the wait before the guard opens is long.
     await until(() => guardHost() === host, 20_000, `the guard never opened for ${host}: the card is drawn and posted first`);
     document.querySelector<HTMLButtonElement>('to-dialog.to-link-guard .lg-go')!.click();
     await until(() => open.mock.calls.length > 0);
@@ -193,7 +196,7 @@ test('Post the link: each service’s compose box with the title and the link, t
   expect([x.searchParams.get('text'), x.searchParams.get('url')]).toEqual(['Notes', shell.link]);
   const li = await go('linkedin', 'www.linkedin.com');
   expect(li.searchParams.get('url')).toBe(shell.link);
-  // Mastodon: no server known, so the field for one; a handle or an address both give the host.
+  // With no Mastodon server known, there is a field for one. A handle or an address both give the server.
   d.querySelector<HTMLButtonElement>('.to-post-mastodon')!.click();
   await until(() => !!d.querySelector('.to-mastodon-server'));
   const box = d.querySelector<HTMLInputElement>('.to-mastodon-server')!;
@@ -204,12 +207,12 @@ test('Post the link: each service’s compose box with the title and the link, t
   expect(store.get('tinyoffice.mastodon')).toBe('hachyderm.io');
   document.querySelector<HTMLButtonElement>('to-dialog.to-link-guard .lg-cancel')!.click();
   await tick(30);
-  // Asked once: the next time it goes straight there.
+  // The server is remembered, so the next time it is not asked for.
   d.querySelector<HTMLButtonElement>('.to-post-mastodon')!.click();
   await until(() => guardHost() === 'hachyderm.io');
 });
 
-test('Email opens the mail app with the title and the link (the guard says who it writes to)', async () => {
+test('Email opens the mail app with the title and the link', async () => {
   const { shell, d } = await share('write', '---\ntitle: Notes\n---\nHello\n');
   const open = vi.spyOn(window, 'open').mockImplementation(() => null);
   d.querySelector<HTMLButtonElement>('.to-post-email')!.click();
@@ -220,7 +223,7 @@ test('Email opens the mail app with the title and the link (the guard says who i
   expect(String(open.mock.calls[0][0])).toBe(`mailto:?subject=Notes&body=${encodeURIComponent(shell.link)}`);
 });
 
-test('Copy embed code: a lazy, no-referrer frame of the embed page; the embed view is the pages alone, with a way to open them', async () => {
+test('Copy embed code gives a frame that shows only the pages', async () => {
   const { shell, d } = await share('write', '---\ntitle: Notes\n---\nHello\n');
   await clipboard(async (copied) => {
     d.querySelector<HTMLButtonElement>('.to-copy-embed')!.click();
@@ -235,7 +238,7 @@ test('Copy embed code: a lazy, no-referrer frame of the embed page; the embed vi
   });
   await until(() => said() === 'Embed code copied');
   d.close();
-  // The embed view itself.
+  // The embed view.
   const embedded = await mount(`#/b2/write.embed/${encodeDoc('---\ntitle: Notes\n---\nHello\n')}`);
   await until(() => !!embedded.querySelector('.to-embed .to-display-page svg'));
   expect(embedded.querySelector('to-write-editor, .to-header')).toBeNull();
@@ -244,14 +247,14 @@ test('Copy embed code: a lazy, no-referrer frame of the embed page; the embed vi
   expect(openIt.target).toBe('_blank');
   expect(new URL(openIt.href).hash).toBe(`#/b2/write/${encodeDoc('---\ntitle: Notes\n---\nHello\n')}`);
   void shell;
-  // A plain link may ask for the embed view too (what /tinyoffice.js's embed() writes).
+  // A plain link can ask for the embed view too, as embed() in /tinyoffice.js does.
   const plain = await mount('#app=outline&view=embed&title=Packing&doc=-+%5B+%5D+Socks');
   await until(() => !!plain.querySelector('.to-embed .to-display-page svg'));
   expect(location.hash).toMatch(/^#\/b2\/outline\.embed\//);
   expect(plain.querySelector('.to-embed-title')!.textContent).toBe('Packing');
 });
 
-test('a deck’s show link opens it presenting, its way out "Edit this deck"; Share copies it', async () => {
+test("a deck's show link opens it presenting, and Share copies the link", async () => {
   const deck = '## :rocket: Launch {.title}\n\n---\n\n## Goals\n\n- Ship\n';
   const shell = await mount(`#/b2/deck/${encodeDoc(deck)}?show`);
   await until(() => !!shell.querySelector('to-deck-editor .deck-show'));
@@ -259,7 +262,7 @@ test('a deck’s show link opens it presenting, its way out "Edit this deck"; Sh
   expect(out).toBeTruthy();
   out.click();
   await until(() => !shell.querySelector('.deck-show'));
-  // A deck's Share has the show link; another app's does not.
+  // Only a deck has a show link in Share.
   await openShare(shell);
   const d = shell.querySelector<ToDialog>('to-dialog.to-share-dialog')!;
   await until(() => !!d.querySelector('.to-copy-show'));

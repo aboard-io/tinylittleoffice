@@ -1,18 +1,17 @@
-/* Calculator: at phone width, the graph (when graphing), the tape, the line being typed and the keys, one under
-   the other, the keys at the foot where a thumb is; wider, the keys on the left and the tape beside them. Every
-   key and row is a finger tall; every box is 16px or more, so a phone never zooms on it. */
+/* The Calculator. On a phone the graph, the tape, the line and the keys are one under the other. On a wide screen
+   the keys are to the left of the tape. Every box is at least 16px, because iOS zooms into smaller fields. */
 @layer apps {
   to-calc-editor {
     display: block;
   }
-  /* The tape and the keys keep their measure, centred in the window's width. */
+  /* The tape and the keys keep their width, centered in the window. */
   .calc {
     max-width: var(--to-max-w);
     margin-inline: auto;
     display: grid;
     gap: 0.75rem;
     grid-template-areas: 'graph' 'paper' 'pad';
-    /* A double tap selects a word; the page never zooms on it. */
+    /* Stops a double tap from zooming the page. */
     touch-action: manipulation;
   }
   .calc-graph {
@@ -36,7 +35,7 @@
     margin: 0.25rem 0;
   }
 
-  /* The tape: a row a line, its answer a key that puts it into the line being typed. */
+  /* The tape. A line's answer is a button that types it into the line below. */
   .calc-tape {
     list-style: none;
     margin: 0;
@@ -56,14 +55,14 @@
   .calc-tape:focus {
     outline: none;
   }
-  /* Lines chosen whole (kit/text/rows.ts), and the one being carried. */
+  /* Chosen lines, and the one being dragged. */
   .calc-row.ranged {
     background: var(--to-accent-soft);
   }
   .calc-row.dragging {
     opacity: 0.5;
   }
-  /* The grip: a tap chooses the line, a drag carries it (44px to a finger: .to-rows-handle). */
+  /* The grip. It is 44px under a finger (.to-rows-handle). */
   .calc-grip {
     flex: none;
     display: grid;
@@ -102,7 +101,7 @@
     font: 1rem var(--to-font-mono);
     color: var(--to-ink-2);
   }
-  /* A note: words across the tape, in the reading font and ink, with no answer beside it. */
+  /* A note, which spans the tape. */
   .calc-note .calc-line {
     font: 1rem var(--to-font);
     color: var(--to-ink);
@@ -133,7 +132,7 @@
   .calc-ans:hover {
     background: var(--to-surface-2);
   }
-  /* Why a line has no answer, where the answer would be. */
+  /* Why a line has no answer. */
   .calc-why {
     flex: none;
     max-width: 50%;
@@ -150,7 +149,7 @@
     color: var(--to-ink-3);
   }
 
-  /* The line being typed, and what it comes to. */
+  /* The line being typed, and its answer. */
   .calc-entry {
     display: grid;
     gap: 0.125rem;
@@ -184,7 +183,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* The keys: five across, as wide as the line. */
+  /* The keys, five across. */
   .calc-keys {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -218,7 +217,7 @@
     outline-offset: 1px;
   }
 
-  /* One column: the graph and the tape run to the screen's edges on a phone (no frame round either, at any width). */
+  /* One column: the graph and the tape reach the screen's edges on a phone. */
   @media (max-width: 759px) {
     .calc-graph,
     .calc-tape {

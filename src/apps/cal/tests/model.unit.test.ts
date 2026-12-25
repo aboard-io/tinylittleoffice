@@ -1,6 +1,5 @@
-// Calendar's model under node: spans read from list items and written back canonically, repeats coming round,
-// zones and clock changes, every command as operations (applied, undone by their inverse), the schedule's bars,
-// the pages, the iCalendar and the CSV.
+// The Calendar's model under Node: how list items are read as events and written back, repeats, time zones, the
+// commands' ops, the schedule, the pages, and the iCalendar and CSV exports.
 import fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { applyAll, invertAll, parse, write, ymdToDay, type Doc, type Op } from '../../../doc/index.ts';
@@ -43,7 +42,7 @@ import def from '../def.ts';
 import { offsetMinutes, partsToUtc, utcToParts, zoneAbbr, isValidZone } from '../tz.ts';
 
 const DOC = '---\nzone: Europe/London\ngreen: Sam\n---\n- 2027-03-01: Launch\n- 2027-03-01 to 2027-03-03: Offsite {color=green}\n- 2027-03-10 09:00-10:30: Retro {every=week times=6}\n';
-/** A schedule: phases with their tasks, some done, some part done. */
+/** A schedule: phases with tasks, some done and some partly done. */
 const SITE_PLAN = `---
 view: gantt
 ---
@@ -60,7 +59,7 @@ view: gantt
 - 2027-04-26: Launch {color=red}
 `;
 const day = (y: number, m: number, d: number) => ymdToDay(y, m, d);
-/** The ops applied, written; and undone by their inverse, the document as it was. */
+/** Applies the ops and returns the text, after checking that their inverse restores the document. */
 function run(text: string, make: (doc: Doc) => Op[]): string {
   const doc = parse(text);
   const ops = make(doc);
@@ -69,7 +68,7 @@ function run(text: string, make: (doc: Doc) => Op[]): string {
   return write(after);
 }
 
-test('a span an item: days, several days, a time, a time past midnight; the label is the words after the colon', () => {
+test('an item is read as days, a span, or a time, with its label after the colon', () => {
   const v = readCal(
     parse(
       '- 2027-03-01: Launch\n- 2027-03-01 to 2027-03-03: Offsite\n- 2027-03-10 09:00-10:30: Retro\n- 2027-03-10 22:00 to 2027-03-11 01:00: Party\n- 2027-03-10 22:00-01:00: Late\n- 2027-03-12 08:00: Ping\n- someday: not a span\n\nA paragraph.\n',
@@ -86,13 +85,13 @@ test('a span an item: days, several days, a time, a time past midnight; the labe
     ['t', 0, 'Ping'],
   ]);
   expect(v.items[0].start).toBe(day(2027, 3, 1));
-  // Without a zone, times are the reader's: here, UTC.
+  // With no zone, times are in the reader's, here UTC.
   expect(spanStartMs(v.items[2])).toBe(Date.UTC(2027, 2, 10, 9, 0));
   expect(readWhen('2027-03-02 to 2027-03-01: Backwards', 'UTC')).toMatchObject({ kind: 'd', dur: 1 });
   expect(readWhen('2027-03-02 10:00-09:00: Overnight', 'UTC')).toMatchObject({ kind: 't', dur: 23 * 60 });
 });
 
-test('the label keeps its marks; colours, repeats, the legend and the zone come from attributes and the head', () => {
+test('reads marks, colors, repeats, the legend and the zone', () => {
   const v = readCal(parse(DOC + '- 2027-03-11: **Big** [day](https://example.com) {color=r every=month until=2027-06-01}\n- 2027-03-12: odd {color=mauve every=fortnight}\n'));
   expect(v.zone).toBe('Europe/London');
   expect(v.legend).toEqual({ g: 'Sam' });
@@ -102,12 +101,12 @@ test('the label keeps its marks; colours, repeats, the legend and the zone come 
   expect(v.items[3]).toMatchObject({ color: 'r', repeat: { every: 'm', until: day(2027, 6, 1) } });
   expect(v.items[4].color).toBe('');
   expect(v.items[4].repeat).toBeUndefined();
-  // 9:00 in London in March is 9:00 UTC; in summer, 8:00.
+  // 9:00 in London is 9:00 UTC in March and 8:00 in summer.
   expect(spanStartMs(v.items[2])).toBe(Date.UTC(2027, 2, 10, 9, 0));
   expect(spanStartMs(readCal(parse('---\nzone: Europe/London\n---\n- 2027-07-10 09:00: x\n')).items[0])).toBe(Date.UTC(2027, 6, 10, 8, 0));
 });
 
-test('an item written back from its draft is the text it was read from', () => {
+test('an item written from its draft is the same text', () => {
   const v = readCal(
     parse(
       DOC +
@@ -119,7 +118,7 @@ test('an item written back from its draft is the text it was read from', () => {
   expect(v.items[4]).toMatchObject({ done: 50, depth: 1 });
 });
 
-test('a repeat comes round across the months, a 31st skipping the short ones, a timed one keeping its clock in the zone', () => {
+test('a repeat skips months with no such day and keeps its local time', () => {
   const d = (date: [number, number, number], dur: number, repeat: Span['repeat']): Span => ({ kind: 'd', start: day(...date), dur, color: '', repeat });
   const starts = (s: Span, from: [number, number, number], to: [number, number, number], zone = 'UTC') =>
     occurrences(s, day(...from), day(...to), zone).map((o) => new Date(spanStartMs(o)).toISOString().slice(0, o.kind === 'd' ? 10 : 16));
@@ -132,14 +131,14 @@ test('a repeat comes round across the months, a 31st skipping the short ones, a 
   expect(starts(d([2026, 1, 31], 1, { every: 'm', count: 3 }), [2026, 1, 1], [2026, 12, 31])).toEqual(['2026-01-31', '2026-03-31', '2026-05-31']);
   expect(starts(d([2024, 2, 29], 1, { every: 'y', count: 2 }), [2024, 1, 1], [2030, 12, 31])).toEqual(['2024-02-29', '2028-02-29']);
   expect(starts(d([2026, 1, 5], 2, undefined), [2026, 1, 7], [2026, 1, 9])).toEqual([]);
-  // 9:00 in New York is 14:00 UTC in winter and 13:00 once the clocks go forward.
+  // 9:00 in New York is 14:00 UTC in winter and 13:00 in summer.
   const call: Span = { kind: 't', start: Date.UTC(2026, 2, 1, 14, 0) / 60000, dur: 30, color: '', repeat: { every: 'w', count: 3 } };
   expect(starts(call, [2026, 3, 1], [2026, 3, 31], 'America/New_York')).toEqual(['2026-03-01T14:00', '2026-03-08T13:00', '2026-03-15T13:00']);
   expect(repeatText({ every: 'w', count: 9 })).toBe('Every week, 9 times');
   expect(repeatText({ every: 'm', until: day(2027, 6, 1) })).toBe('Every month until 2027-06-01');
 });
 
-test('zones on Intl, with clock changes', () => {
+test('zones use Intl and handle clock changes', () => {
   expect(partsToUtc(2026, 1, 15, 9, 0, 'America/New_York')).toBe(Date.UTC(2026, 0, 15, 14, 0));
   expect(partsToUtc(2026, 7, 15, 9, 0, 'America/New_York')).toBe(Date.UTC(2026, 6, 15, 13, 0));
   expect(offsetMinutes(Date.UTC(2026, 0, 15), 'Asia/Kolkata')).toBe(330);
@@ -151,31 +150,31 @@ test('zones on Intl, with clock changes', () => {
   expect(isValidZone('Mars/Olympus')).toBe(false);
 });
 
-test("a new span goes in date order; a time written into a calendar with no zone gives it the viewer's", () => {
+test("a new event goes in date order, and a timed one sets the calendar's zone", () => {
   expect(run(DOC, (doc) => putItem(doc, readCal(doc), null, { ...newDraft(day(2027, 3, 5)), label: [{ t: 'Mid' }] }, 'Asia/Tokyo'))).toBe(
     DOC.replace('- 2027-03-10', '- 2027-03-05: Mid\n- 2027-03-10'),
   );
   expect(run(DOC, (doc) => putItem(doc, readCal(doc), null, newDraft(day(2027, 4, 1), day(2027, 4, 2), 'g'), 'UTC'))).toBe(DOC + '- 2027-04-01 to 2027-04-02: {color=green}\n');
-  // A span of days is the same everywhere: no zone is written for it.
+  // An all-day span is the same everywhere, so no zone is written.
   expect(run('', (doc) => putItem(doc, readCal(doc), null, newDraft(day(2027, 4, 1)), 'Asia/Tokyo'))).toBe('- 2027-04-01:\n');
   const timed = { kind: 't' as const, start: Date.UTC(2027, 2, 1, 0, 0) / 60000, dur: 60, color: '', label: [{ t: 'Call' }], done: 0 };
-  // Tokyo is nine hours on: midnight UTC is 9:00 there, and the head says so.
+  // Tokyo is nine hours ahead: midnight UTC is 9:00 there, and the head names the zone.
   expect(run('- 2027-03-01: a\n', (doc) => putItem(doc, readCal(doc), null, timed, 'Asia/Tokyo'))).toBe('---\nzone: Asia/Tokyo\n---\n- 2027-03-01: a\n- 2027-03-01 09:00-10:00: Call\n');
-  // A calendar already holding times with no zone keeps writing them in its reader's, and names none.
+  // A calendar that already has times and no zone keeps the reader's and names none.
   const utc = '- 2027-03-01 12:00: a\n';
   expect(writeZone(readCal(parse(utc), 'UTC'), 'Asia/Tokyo')).toEqual({ zone: 'UTC', ops: [] });
   expect(writeZone(readCal(parse(utc), 'America/New_York'), 'Asia/Tokyo')).toEqual({ zone: 'America/New_York', ops: [] });
   expect(run(utc, (doc) => putItem(doc, readCal(doc), null, timed, 'Asia/Tokyo'))).toBe('- 2027-03-01 00:00-01:00: Call\n' + utc);
 });
 
-test('edit, move, resize, remove, legend and view, each as operations that undo exactly', () => {
+test('edit, move, resize, remove, legend and view are ops that undo exactly', () => {
   const edited = run(DOC, (doc) => {
     const v = readCal(doc);
     return putItem(doc, v, v.items[1], { ...draftOf(v.items[1]), label: [{ t: 'Away day', b: true }], repeat: { every: 'y' }, color: 'o' }, 'UTC');
   });
   expect(edited).toBe(DOC.replace('Offsite {color=green}', '**Away day** {color=orange every=year}'));
   expect(run(DOC, (doc) => moveItem(readCal(doc), readCal(doc).items[1], 2))).toBe(DOC.replace('2027-03-01 to 2027-03-03', '2027-03-03 to 2027-03-05'));
-  // A timed span moved a day keeps its clock: 09:00 in London either side of the change to summer time.
+  // A timed event keeps its local time when it moves: 09:00 in London on both sides of the change to summer time.
   expect(run('---\nzone: Europe/London\n---\n- 2027-03-27 09:00-10:00: x\n', (doc) => moveItem(readCal(doc), readCal(doc).items[0], 1))).toBe(
     '---\nzone: Europe/London\n---\n- 2027-03-28 09:00-10:00: x\n',
   );
@@ -188,7 +187,7 @@ test('edit, move, resize, remove, legend and view, each as operations that undo 
   expect(moveItem(readCal(parse(DOC)), readCal(parse(DOC)).items[0], 0)).toEqual([]);
 });
 
-test('the schedule: a task with parts spans them and is as done as they are; a new task goes after the family it is added to', () => {
+test('a task with parts spans them and averages their progress', () => {
   const plan = SITE_PLAN;
   const v = readCal(parse(plan));
   expect(v.gantt).toBe(true);
@@ -213,11 +212,11 @@ test('the schedule: a task with parts spans them and is as done as they are; a n
     return putItem(doc, w, null, { ...newDraft(day(2027, 3, 13)), label: [{ t: 'Report' }] }, 'UTC', w.items[1]);
   });
   expect(after).toContain('  - [x] 2027-03-01 to 2027-03-03: Stakeholder interviews\n  - 2027-03-13: Report\n  - [x] 2027-03-04');
-  // Taking out a phase brings its tasks out a level.
+  // Deleting a phase moves its tasks up a level.
   expect(run(plan, (doc) => removeSpan(doc, readCal(doc).items[0]))).toMatch(/^---\nview: gantt\n---\n- \[x\] 2027-03-01 to 2027-03-03: Stakeholder interviews\n- \[x\]/);
 });
 
-test('the calendar opens on what comes next, else the last thing, else today', () => {
+test('the calendar opens on the next event, else the last, else today', () => {
   const v = readCal(parse(DOC));
   expect(openingDay(v, 'UTC', Date.UTC(2027, 2, 2))).toBe(day(2027, 3, 1));
   expect(openingDay(v, 'UTC', Date.UTC(2027, 2, 20))).toBe(day(2027, 3, 24));
@@ -225,7 +224,7 @@ test('the calendar opens on what comes next, else the last thing, else today', (
   expect(openingDay(readCal(parse('')), 'UTC', Date.UTC(2030, 0, 1))).toBe(day(2030, 1, 1));
 });
 
-test('pages: months with every time a repeat comes round, the legend at the foot; a schedule as its chart', () => {
+test("pages draw the months with repeats and a legend, or the schedule's chart", () => {
   const weekly = parse('- 2020-01-03: Standup {every=week}\n');
   const pages = calPages(weekly);
   expect(pages).toHaveLength(3);
@@ -240,11 +239,11 @@ test('pages: months with every time a repeat comes round, the legend at the foot
   expect(plan[0].svg).toContain('>Discovery</text>');
   expect(plan[0].alt).toContain('Content audit: 2027-03-08, 5 days, 60%');
   expect(calPages(parse('---\nview: gantt\n---\n'))[0].svg).toContain('No tasks yet');
-  // An empty calendar is this month.
+  // An empty calendar draws this month.
   expect(def.view('')).toHaveLength(1);
 });
 
-test('iCalendar: floating days, instants, repeats as RRULEs, lines folded at 75 octets', () => {
+test('iCalendar has all-day events, times, repeat rules and folded lines', () => {
   const ics = calToIcs(
     parse(
       '---\nzone: America/New_York\n---\n- 2020-01-03 to 2020-01-04: Offsite {every=week times=9}\n- 2019-12-31 19:00-20:30: Call {every=month until=2020-01-04}\n- 2020-01-06: Birthday {every=year}\n- 2020-01-07: Once, with; marks\n- 2020-01-08: Half {done=50%}\n',
@@ -260,7 +259,7 @@ test('iCalendar: floating days, instants, repeats as RRULEs, lines folded at 75 
   expect(ics).toContain('DESCRIPTION:50% done');
   expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(5);
   expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
-  // Folding: no line over 75 octets, a character never split, the continuation a space.
+  // No line is over 75 octets, no character is split, and a continuation starts with a space.
   const long = icsFold('SUMMARY:' + 'é'.repeat(60));
   const enc = new TextEncoder();
   for (const line of long.split('\r\n')) expect(enc.encode(line).length).toBeLessThanOrEqual(75);
@@ -273,7 +272,7 @@ test('iCalendar: floating days, instants, repeats as RRULEs, lines folded at 75 
   expect(long.replace(/\r\n /g, '')).toBe('SUMMARY:' + 'é'.repeat(60));
 });
 
-test("CSV: a calendar's spans, a schedule's tasks with their level", () => {
+test("CSV has a calendar's events, or a schedule's tasks with their level", () => {
   expect(calToCsv(parse(DOC))).toBe(
     'What,Start,End,Repeats,Color\r\nLaunch,2027-03-01,2027-03-01,,\r\nOffsite,2027-03-01,2027-03-03,,Sam\r\nRetro,2027-03-10 09:00,2027-03-10 10:30,"Every week, 6 times",\r\n',
   );
@@ -303,7 +302,7 @@ test('the templates are canonical, and the definition names its exports', async 
   expect(def.title(def.retitle(DOC, 'Team'))).toBe('Team');
 });
 
-test('every template is a real calendar: a title, a name and a blurb, every list item a span with words, every colour named, and a page that draws', () => {
+test('each template is a complete calendar that draws', () => {
   for (const tpl of templates()) {
     const doc = parse(tpl.doc);
     const v = readCal(doc);
@@ -317,21 +316,21 @@ test('every template is a real calendar: a title, a name and a blurb, every list
       v.items.every((i) => i.words.length > 2),
       tpl.id,
     ).toBe(true);
-    // A colour written on an item is a calendar colour, and (on a calendar) the head says what it stands for.
+    // A color on an item must be a calendar color. On a calendar the head's legend must have it.
     for (const i of v.items) if (i.block.a?.kv?.color) expect(v.gantt || !!v.legend[i.color], `${tpl.id}: ${i.words}`).toBe(true);
-    // No template names a zone: its times are read in the reader's own.
+    // No template sets a zone, so times are the reader's.
     expect(v.zone, tpl.id).toBe('');
     const [page] = calPages(doc, true);
     expect(page.svg.length, tpl.id).toBeGreaterThan(500);
     expect(page.svg, tpl.id).not.toContain('No tasks yet');
   }
-  // The schedules are the training plan and the project; the rest are months.
+  // The training plan and the project are schedules, and the rest are months.
   expect(
     templates()
       .filter((x) => readCal(parse(x.doc)).gantt)
       .map((x) => x.id),
   ).toEqual(['training', 'project']);
-  // The training plan is part way through: two weeks ticked, the third most of the way.
+  // The training plan is partly done: two weeks are ticked and the third is nearly complete.
   const run = ganttBars(readCal(parse(templates().find((x) => x.id === 'training')!.doc)));
   expect(run.slice(1, 4).map((b) => b.done)).toEqual([100, 100, 70]);
   expect(run.at(-1)!.item.words).toBe('Race day: 9 am start, 1:55 the goal');
@@ -340,12 +339,12 @@ test('every template is a real calendar: a title, a name and a blurb, every list
 const PLAN = '---\nview: gantt\n---\n- 2027-03-01 to 2027-03-05: Design\n  - 2027-03-01 to 2027-03-02: Sketch {done=50%}\n  - 2027-03-03 to 2027-03-05: Draw\n- 2027-03-08 to 2027-03-10: Build\n';
 const item = (doc: Doc, at: number) => readCal(doc).items.find((i) => i.at === at)!;
 
-test('tasks as rows: a span moved past its neighbour, nested and brought out, duplicated, copied to the margin', () => {
+test('task rows can be moved, nested, outdented, duplicated and copied', () => {
   expect(run(PLAN, (d) => moveTasks(d, { from: 0, to: 3 }, 1)!)).toBe(
     '---\nview: gantt\n---\n- 2027-03-08 to 2027-03-10: Build\n- 2027-03-01 to 2027-03-05: Design\n  - 2027-03-01 to 2027-03-02: Sketch {done=50%}\n  - 2027-03-03 to 2027-03-05: Draw\n',
   );
   expect(moveTasks(parse(PLAN), { from: 0, to: 3 }, -1)).toBeNull();
-  // A part moves among its siblings only.
+  // A subtask moves only among its siblings.
   expect(moveTasks(parse(PLAN), { from: 2, to: 3 }, 1)).toBeNull();
   expect(run(PLAN, (d) => shiftTasks(d, { from: 3, to: 4 }, 1)!)).toBe(PLAN.replace('- 2027-03-08', '  - 2027-03-08'));
   expect(shiftTasks(parse(PLAN), { from: 0, to: 3 }, 1)).toBeNull();
@@ -358,14 +357,14 @@ test('tasks as rows: a span moved past its neighbour, nested and brought out, du
   expect(mapAt([{ op: 'splice', at: 0, n: 1, blocks: [] }], 0)).toBe(-1);
 });
 
-test("a task's words in place: set, ticked and unticked, Enter at the start, end and middle, Backspace and Delete joining, an empty task taken away", () => {
+test('tasks can be edited, ticked, split, joined and deleted in place', () => {
   const doc = parse(PLAN);
   const v = readCal(doc);
   expect(run(PLAN, (d) => setLabel(v, item(d, 3), [{ t: 'Ship', b: true }]))).toBe(PLAN.replace(': Build', ': **Ship**'));
   expect(run(PLAN, (d) => toggleDone(v, item(d, 1)))).toBe(PLAN.replace('  - 2027-03-01 to 2027-03-02: Sketch {done=50%}', '  - [x] 2027-03-01 to 2027-03-02: Sketch'));
   const ticked = PLAN.replace('  - 2027-03-03', '  - [x] 2027-03-03');
   expect(run(ticked, (d) => toggleDone(readCal(d), item(d, 2)))).toBe(PLAN);
-  // Enter: at the end the next task, on the same days; with parts, the first of them.
+  // Enter at the end adds the next task on the same days. If the task has parts, the new one is its first part.
   const end = enterTask(doc, v, item(doc, 3), 5);
   expect(write(applyAll(doc, end.ops))).toBe(PLAN + '- 2027-03-08 to 2027-03-10:\n');
   expect([end.at, end.offset]).toEqual([4, 0]);
@@ -375,21 +374,21 @@ test("a task's words in place: set, ticked and unticked, Enter at the start, end
   expect(start.at).toBe(4);
   const mid = enterTask(doc, v, item(doc, 3), 2);
   expect(write(applyAll(doc, mid.ops))).toBe(PLAN.replace(': Build', ': Bu\n- 2027-03-08 to 2027-03-10: ild'));
-  // Backspace at the start joins to the task before; its parts stay where they are.
+  // Backspace at the start joins the task before. Its parts stay in place.
   const back = joinTask(doc, v, item(doc, 3), 'back')!;
   expect(run(PLAN, () => back.ops)).toBe('---\nview: gantt\n---\n- 2027-03-01 to 2027-03-05: Design\n  - 2027-03-01 to 2027-03-02: Sketch {done=50%}\n  - 2027-03-03 to 2027-03-05: DrawBuild\n');
   expect([back.at, back.offset]).toEqual([2, 4]);
   const fwd = joinTask(doc, v, item(doc, 0), 'forward')!;
   expect(run(PLAN, () => fwd.ops)).toBe('---\nview: gantt\n---\n- 2027-03-01 to 2027-03-05: DesignSketch\n  - 2027-03-03 to 2027-03-05: Draw\n- 2027-03-08 to 2027-03-10: Build\n');
   expect(joinTask(doc, v, item(doc, 0), 'back')).toBeNull();
-  // An empty task goes; its parts come out a level.
+  // An empty task is removed and its parts move up a level.
   const empty = PLAN.replace(': Design', ':');
   const gone = joinTask(parse(empty), readCal(parse(empty)), item(parse(empty), 0), 'back')!;
   expect(run(empty, () => gone.ops)).toBe('---\nview: gantt\n---\n- 2027-03-01 to 2027-03-02: Sketch {done=50%}\n- 2027-03-03 to 2027-03-05: Draw\n- 2027-03-08 to 2027-03-10: Build\n');
   expect([gone.at, gone.offset]).toEqual([0, 0]);
 });
 
-test('pasted items: dated ones keep their dates or move to the day pasted on, words alone are an event that day; in date order on a calendar, in place on a schedule', () => {
+test('pasted items keep their dates or go to the target day', () => {
   const doc = parse(DOC);
   const v = readCal(doc);
   const blocks = parse('- 2027-03-01 to 2027-03-03: Fair {color=green}\nPicnic\n').blocks;
@@ -405,7 +404,7 @@ test('pasted items: dated ones keep their dates or move to the day pasted on, wo
   expect(pasteItems(doc, v, [], null, 0)).toBeNull();
 });
 
-test("a calendar with no zone is read in the reader's own: a template's 17:30 is 5:30 PM in New York; one that names a zone keeps it", () => {
+test("without a zone a calendar uses the reader's, and with one it keeps it", () => {
   const shown = (v: ReturnType<typeof readCal>, words: string, zone: string) => {
     const i = v.items.find((x) => x.words.startsWith(words))!;
     return new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit' }).format(spanStartMs(i));
@@ -417,17 +416,17 @@ test("a calendar with no zone is read in the reader's own: a template's 17:30 is
   expect(ny.zone).toBe('');
   expect(ny.tz).toBe('America/New_York');
   expect(shown(ny, words, 'America/New_York')).toBe('5:30 PM');
-  // The same template read in Tokyo is 5:30 PM in Tokyo: a time with no zone is the clock where it is read.
+  // Read in Tokyo, the same template is 5:30 PM in Tokyo.
   expect(shown(readCal(parse(shifts), 'Asia/Tokyo'), words, 'Asia/Tokyo')).toBe('5:30 PM');
-  // A document that names its zone keeps it: London's 17:30 is 12:30 PM in New York.
+  // With a zone in the document, 17:30 in London is 12:30 PM in New York.
   const london = readCal(parse('---\nzone: Europe/London\n---\n- 2026-11-04 17:30-19:30: Packing\n'), 'America/New_York');
   expect(london.tz).toBe('Europe/London');
   expect(shown(london, 'Packing', 'America/New_York')).toBe('12:30 PM');
-  // Without a reader named, the reader is this device.
+  // If no reader's zone is given, this device's is used.
   expect(readCal(parse(shifts)).tz).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
 });
 
-test('a time typed at the start or end of an event’s words is read; a number alone, or a time in the middle, is not', () => {
+test("a time is read only at the start or end of an event's words", () => {
   const read = (s: string, half = true) => {
     const x = timeIn(s, half);
     if (!x) return null;
@@ -443,13 +442,16 @@ test('a time typed at the start or end of an event’s words is read; a number a
   expect(read('Party 10pm–1am')).toBe('22:00-1:00 Party');
   expect(read('Tea at 3:30')).toBe('15:30-16:30 Tea');
   expect(read('Tea @ 3:30', false)).toBe('3:30-4:30 Tea');
-  expect(read('Tee 03:30')).toBe('3:30-4:30 Tee');
+  // Alone, "3:16" may be a verse or a score: the time is set and the words stay.
+  expect(read('Standup 10:30')).toBe('10:30-11:30 Standup 10:30');
+  expect(read('Bible study John 3:16', false)).toBe('3:16-4:16 Bible study John 3:16');
+  expect(['Ratio 4:30', 'Psalm 23:10', '3:16 again'].map((s) => read(s)!.replace(/^\S+ /, ''))).toEqual(['Ratio 4:30', 'Psalm 23:10', '3:16 again']);
   expect(read('Noon 12pm')).toBe('12:00-13:00 Noon');
   expect(read('Room 12 10am')).toBe('10:00-11:00 Room 12');
   for (const s of ['Launch', 'Party 2027', 'Room 12', 'Won 3-1', 'Meet 10am sharp', 'Bus 25:00', 'Bus 13pm', '10am', '10amish talk', 'Repeat 9:75', '']) expect(read(s), s).toBeNull();
 });
 
-test('any time written on either clock is read back as it was', () => {
+test('a time written in 12-hour or 24-hour form reads back the same', () => {
   fc.assert(
     fc.property(fc.integer({ min: 0, max: 1439 }), fc.integer({ min: 1, max: 1439 }), fc.boolean(), (from, dur, half) => {
       const to = (from + dur) % 1440;
@@ -457,5 +459,26 @@ test('any time written on either clock is read back as it was', () => {
       const twelve = (n: number) => `${Math.floor(n / 60) % 12 || 12}:${two(n % 60)}${n < 720 ? 'am' : 'pm'}`;
       expect(timeIn(`Call ${twelve(from)}-${twelve(to)}`, half)).toEqual({ from, dur, at: 4, end: 4 + 2 + twelve(from).length + twelve(to).length });
     }),
+  );
+});
+
+test('a night shift ends at the same time on the clock when it repeats over, or is moved over, a clock change', () => {
+  const zone = 'America/New_York';
+  const doc = parse('---\nzone: America/New_York\n---\n- 2027-03-06 22:00 to 2027-03-07 06:00: Shift {every=week times=3}\n');
+  const v = readCal(doc);
+  const ends = occurrences(v.items[0], v.items[0].start / 1440 - 2, v.items[0].start / 1440 + 30, zone).map((s) => {
+    const p = utcToParts((s.start + s.dur) * 60000, zone);
+    return [p.d, p.h, p.min];
+  });
+  expect(ends).toEqual([
+    [7, 6, 0],
+    [14, 6, 0],
+    [21, 6, 0],
+  ]);
+  expect(write(applyAll(doc, moveItem(v, v.items[0], 7)))).toContain('2027-03-13 22:00 to 2027-03-14 06:00: Shift');
+  // Back in November, when the night is an hour longer.
+  const fall = readCal(parse('---\nzone: America/New_York\n---\n- 2027-10-30 22:00 to 2027-10-31 06:00: Shift\n'));
+  expect(write(applyAll(parse('---\nzone: America/New_York\n---\n- 2027-10-30 22:00 to 2027-10-31 06:00: Shift\n'), moveItem(fall, fall.items[0], 7)))).toContain(
+    '2027-11-06 22:00 to 2027-11-07 06:00: Shift',
   );
 });

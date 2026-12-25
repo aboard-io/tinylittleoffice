@@ -1,8 +1,6 @@
-// <to-search> on a bare page (kit/ui/search-box.ts; docs/library.md, A search box): the page's search asked a moment
-// after the last key and never for each one, the question before let go (its signal aborted, its answer never shown),
-// the hits grouped by kind with their counts and the page's actions after them, walked by the keys and chosen
-// ("searchpick"); what it says while the answer is coming, when it fails and when nothing is found; and the same in a
-// dialog that Mod+K opens from anywhere.
+// <to-search> on a bare page (kit/ui/search-box.ts, docs/library.md). The page's search function is called a moment
+// after the last key, and an earlier call is aborted and its results dropped. Results are grouped by kind, followed by
+// the page's actions, and choosing one sends "searchpick". It can also be a dialog opened by Mod+K.
 import { expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import '../../src/editors.css';
@@ -18,7 +16,7 @@ const HITS: SearchHit[] = [
   { kind: 'person', id: 'p2', title: 'Cleo Park' },
 ];
 
-/** A search box whose page's search is recorded: each question, whether it was let go, and the answers it gives. */
+/** A search box whose search function records each query and whether it was aborted, and gives set results. */
 async function box(opts: Partial<ToSearch> = {}, answer: (q: string) => Promise<SearchHit[]> = async (q) => HITS.filter((h) => h.title.toLowerCase().includes(q.toLowerCase()))) {
   document.body.innerHTML = '<button id="before">before</button>';
   const asked: { q: string; signal: AbortSignal }[] = [];
@@ -47,7 +45,7 @@ const type = async (el: ToSearch, words: string) => {
 };
 const said = (el: ToSearch) => el.querySelector('.to-sb-said')!.textContent!.trim();
 
-test('asked once, a moment after the last key; each question before it let go and its answer never shown', async () => {
+test('it searches once after the last key, and drops earlier queries', async () => {
   let answers: ((hits: SearchHit[]) => void)[] = [];
   const { el, asked } = await box({ delay: 400 }, () => new Promise((ok) => answers.push(ok)));
   await type(el, 'Clea');
@@ -55,7 +53,7 @@ test('asked once, a moment after the last key; each question before it let go an
   expect(asked[0].q).toBe('Clea');
   expect(said(el)).toBe('Searching…');
   expect(el.querySelector('input')!.getAttribute('aria-expanded')).toBe('true');
-  // A newer question lets the first go: its answer, when it comes, is not shown.
+  // A new query aborts the first, whose results are not shown when they come.
   await userEvent.keyboard('r');
   await until(() => asked.length === 2, 'the second question was never asked');
   expect(asked[0].signal.aborted).toBe(true);
@@ -67,7 +65,7 @@ test('asked once, a moment after the last key; each question before it let go an
   answers = [];
 });
 
-test('the hits grouped by kind in the order the page names the kinds, with their counts, then the page’s actions', async () => {
+test("results are grouped by kind with counts, followed by the page's actions", async () => {
   const { el } = await box();
   await type(el, 'cle');
   await until(() => el.status === 'done');
@@ -88,7 +86,7 @@ test('the hits grouped by kind in the order the page names the kinds, with their
   expect(el.querySelector('.to-sb-pop')!.matches(':popover-open')).toBe(true);
 });
 
-test('Down and Up walk the rows round the ends, Enter chooses; Escape closes, then clears', async () => {
+test('Down and Up move and wrap, Enter chooses, Escape closes and then clears', async () => {
   const { el, picks } = await box();
   await type(el, 'clea');
   await until(() => el.status === 'done');
@@ -118,10 +116,10 @@ test('Down and Up walk the rows round the ends, Enter chooses; Escape closes, th
   expect(input.value).toBe('');
 });
 
-test('a hit with an address is a link, followed unless the page prevents it', async () => {
+test('a result with an address is a link that the page can prevent', async () => {
   document.body.innerHTML = '';
   const { el } = await box();
-  // This page lets it go: the listener added by box() prevents, so a second box listens without.
+  // The listener that box() adds prevents the event, so a second box is made without it.
   el.remove();
   const own = document.createElement('to-search') as ToSearch;
   own.search = async () => [HITS[1]];
@@ -136,7 +134,7 @@ test('a hit with an address is a link, followed unless the page prevents it', as
   history.replaceState(null, '', location.pathname + location.search);
 });
 
-test('it says so when the search fails, and when nothing is found', async () => {
+test('it says when the search fails and when nothing is found', async () => {
   const failing = await box({}, async () => {
     throw new Error('down');
   });
@@ -152,7 +150,7 @@ test('it says so when the search fails, and when nothing is found', async () => 
   expect(none.el.querySelectorAll('[role=option]').length).toBe(0);
 });
 
-test('as a dialog: a button that opens it, Mod+K from anywhere, Escape closes it and the focus goes back', async () => {
+test('as a dialog it opens by its button or Mod+K, and returns the focus', async () => {
   const { el, picks } = await box({ dialog: true, hotkey: true });
   const before = document.querySelector<HTMLButtonElement>('#before')!;
   before.focus();
@@ -171,7 +169,7 @@ test('as a dialog: a button that opens it, Mod+K from anywhere, Escape closes it
   await until(() => !el.querySelector('dialog')!.open, 'Escape did not close it');
 });
 
-test('a hit listed but not chosen (disabled): drawn quiet, passed over by the keys, a click on it nothing', async () => {
+test('a disabled result is shown, but keys skip it and a click does nothing', async () => {
   const hits: SearchHit[] = [
     { kind: 'company', id: 'c1', title: 'Clear Channel Outdoor', disabled: true },
     { kind: 'person', id: 'p1', title: 'Clea Duvall' },
@@ -183,7 +181,7 @@ test('a hit listed but not chosen (disabled): drawn quiet, passed over by the ke
   const off = [...el.querySelectorAll<HTMLElement>('[role=option][aria-disabled=true]')].map((o) => o.textContent!.trim());
   expect(off).toStrictEqual(['Cleo Park', 'Clear Channel Outdoor']);
   expect(getComputedStyle(el.querySelector('.to-sb-off')!).color).not.toBe(getComputedStyle(el.querySelector('.to-sb-hit:not(.to-sb-off)')!).color);
-  // Enter with nothing in hand chooses the first that can be; Down and Up go round the others.
+  // Enter with no current result chooses the first enabled one. Down and Up go through the enabled ones.
   const active = () => el.querySelector(`#${el.input!.getAttribute('aria-activedescendant')}`)?.textContent?.trim();
   await userEvent.keyboard('{ArrowDown}');
   await until(() => active() === 'Clea Duvall');
@@ -195,7 +193,7 @@ test('a hit listed but not chosen (disabled): drawn quiet, passed over by the ke
   expect(picks).toStrictEqual([]);
   await userEvent.keyboard('{Enter}');
   expect(picks.map((p) => p.hit?.id)).toStrictEqual(['p1']);
-  // Every hit disabled: Enter chooses nothing.
+  // With all results disabled, Enter chooses nothing.
   const none = await box({ create: null }, async () => hits.filter((h) => h.disabled));
   await type(none.el, 'Cle');
   await until(() => none.el.querySelectorAll('[role=option]').length === 2);

@@ -1,13 +1,9 @@
-// The Trip editor in a real browser: the stops from the document, legs and the total; names and notes typed into
-// cells through one-line <to-text>s (a burst one undo, the caret back with it); the map (MapLibre on OpenFreeMap, imported lazily; no
-// pictures here) with a pin a stop, a tap adding one after the stop in hand and a double tap adding none; a focused
-// pin nudged and deleted by keys; the words' keys (Enter, Backspace, Up/Down, Alt+Up/Down, Mod+D); stops chosen whole
-// by the kit's rows (Escape, Shift+arrows, a tap on the number, Select All twice) with the bar under them, the
-// clipboard and a drag by the number; the units, dots and the map in the bar; a place found by name (the search
-// stubbed); loose words made the table; and at phone width rows a finger tall, the page never wider nor scrolled.
+// The Trip editor in a real browser: stops typed as rows, the map and its pins, keys, selecting whole stops, the
+// clipboard, search by name, location and the phone layout. The map is MapLibre, imported lazily, with an empty style
+// in place of OpenFreeMap's.
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-// The cascade's order is declared by the stylesheet, so it comes before the app's own (as in main.ts).
+// The stylesheet declares the order of the cascade layers, so it is imported before the app's own, as in main.ts.
 import '../../../styles.css';
 import '../editor.ts';
 import type { ToTripEditor } from '../editor.ts';
@@ -28,13 +24,13 @@ const P = 'Porto | 41.1579 | -8.6291 | Port cellars\n';
 
 async function editor(value = ROUTE): Promise<{ el: ToTripEditor; changes: string[]; last: () => string | undefined }> {
   document.body.innerHTML = '';
-  // At the top, whatever a test before left scrolled (the page is the size of everything's taller).
+  // Scroll to the top, because an earlier test may have left the page scrolled.
   window.scrollTo(0, 0);
   const main = document.createElement('main');
   main.className = 'to-main';
   document.body.append(main);
   const el = document.createElement('to-trip-editor') as ToTripEditor;
-  // No map from OpenFreeMap in a test: an empty style.
+  // An empty style, so that tests fetch nothing from OpenFreeMap.
   el.mapStyle = '';
   el.value = value;
   const changes: string[] = [];
@@ -106,7 +102,7 @@ const undo = async (el: ToTripEditor) => {
   el.dispatchEvent(new CustomEvent('docundo', { cancelable: true }));
   await settle(el);
 };
-// (On the map's canvas: MapLibre listens there, and reads where in the map the tap was from the event's place on the screen.)
+// Taps on the map's canvas, where MapLibre listens. It finds the place from the event's screen position.
 const tapMap = (el: HTMLElement, x: number, y: number, type = 'click') => {
   const map = el.querySelector<HTMLElement>('.trip-map')!;
   const on = map.querySelector<HTMLElement>('.maplibregl-canvas') ?? map;
@@ -119,7 +115,7 @@ afterEach(() => {
   setMapOn(true);
 });
 
-test('stops from the document: number, name, note, the leg before each, the count and the total', async () => {
+test('lists the stops with notes, legs, the count and the total', async () => {
   const { el } = await editor();
   expect(names(el)).toEqual(['Lisbon', 'Coimbra', 'Porto']);
   expect(stops(el).map((_, i) => said(box(el, i, 'note')))).toEqual(['Pastel de nata first', '', 'Port cellars']);
@@ -129,12 +125,12 @@ test('stops from the document: number, name, note, the leg before each, the coun
   expect(onInBar(el, 'trip.linked')).toBe(true);
 });
 
-test('typing a name writes its cell, a burst one undo, and the undo puts the caret back where the typing began', async () => {
+test('a burst of typing in a name is one undo step that restores the caret', async () => {
   const { el, last } = await editor();
   await caretIn(el, 1, 'name', 3);
   await type(el, 1, 'name', 'XY');
   expect(last()).toContain('\nCoiXYmbra | 40.2033 | -8.4103 |\n');
-  // A space typed at the end stays in the words while the table trims it, and the next letter is after it.
+  // A trailing space stays in the field although the table trims it, so the next letter goes after it.
   await caretIn(el, 1, 'note');
   await type(el, 1, 'note', 'Old library');
   expect(last()).toContain('\nCoiXYmbra | 40.2033 | -8.4103 | Old library\n');
@@ -151,19 +147,19 @@ test('typing a name writes its cell, a burst one undo, and the undo puts the car
   expect(offset(el, 1, 'name')).toBe(3);
 });
 
-test('the map: MapLibre arrives, a pin a stop (a finger wide), a tap adds a stop after the one in hand, a double tap adds none', async () => {
+test('the map has a pin per stop, and a tap adds a stop but a double tap does not', async () => {
   const { el, last } = await editor();
   await mapReady(el);
   await until(() => pins(el).length === 3);
   expect(pins(el).map((p) => p.textContent)).toEqual(['1', '2', '3']);
   expect(Math.min(pins(el)[0].offsetWidth, pins(el)[0].offsetHeight)).toBeGreaterThanOrEqual(44);
-  // The route between them: a line layer over its own source, there once the (empty) style has loaded.
+  // The route is a line layer with its own source, added once the empty style has loaded.
   const map = (el as unknown as { map: { getSource(id: string): { getData(): Promise<{ geometry: { coordinates: number[][] } }> } | undefined } }).map;
   await until(() => !!map.getSource('trip-route'));
   expect((await map.getSource('trip-route')!.getData()).geometry.coordinates).toHaveLength(3);
-  // No pictures were asked for: an empty style has no tiles.
+  // The empty style has no tiles, so no images are requested.
   expect(el.querySelector('.trip-map img')).toBeNull();
-  // Nothing in hand: the route's end.
+  // With no current stop, a tap adds one at the end.
   tapMap(el, 30, 30);
   await until(() => names(el).length === 4);
   await settle(el);
@@ -171,14 +167,14 @@ test('the map: MapLibre arrives, a pin a stop (a finger wide), a tap adds a stop
   expect(added.name).toBe('');
   expect(Math.abs(added.lat)).toBeLessThanOrEqual(90);
   expect(document.activeElement).toBe(box(el, 3).tx);
-  // The first stop in hand: the next tap's stop comes after it.
+  // With the first stop current, the new one goes after it.
   await caretIn(el, 0, 'name');
   tapMap(el, 60, 60);
   await until(() => names(el).length === 5);
   await settle(el);
   expect(names(el)).toEqual(['Lisbon', '', 'Coimbra', 'Porto', '']);
   expect(document.activeElement).toBe(box(el, 1).tx);
-  // A double tap zooms, and adds nothing.
+  // A double tap zooms and adds nothing.
   const n = el.value;
   tapMap(el, 90, 90);
   tapMap(el, 90, 90);
@@ -189,7 +185,7 @@ test('the map: MapLibre arrives, a pin a stop (a finger wide), a tap adds a stop
   await until(() => pins(el).length === 5);
 });
 
-test('a tap on a pin chooses its stop; a focused pin is nudged by the arrows (one undo) and Delete takes its stop away', async () => {
+test('a tap on a pin selects its stop, and keys nudge or delete it', async () => {
   const { el, last } = await editor();
   await mapReady(el);
   await until(() => pins(el).length === 3);
@@ -206,7 +202,7 @@ test('a tap on a pin chooses its stop; a focused pin is nudged by the arrows (on
   const moved = readTrip(parse(last()!)).stops[2];
   expect(moved.lon).toBeGreaterThan(-8.6291);
   expect(moved.lat).toBeGreaterThan(41.1579);
-  // The burst is one step back.
+  // One undo reverts the burst of nudges.
   await undo(el);
   expect(last()).toBe(ROUTE);
   await until(() => pins(el).length === 3);
@@ -217,13 +213,13 @@ test('a tap on a pin chooses its stop; a focused pin is nudged by the arrows (on
   expect(document.activeElement).toBe(box(el, 1).tx);
 });
 
-test('a tap on a pin adds no stop, where a tap on the map beside it adds one', async () => {
+test('a tap on a pin adds no stop, but a tap beside it does', async () => {
   const { el } = await editor();
   await mapReady(el);
   await until(() => pins(el).length === 3);
   await userEvent.click(pins(el)[1]);
   expect(ranged(el)).toEqual([1]);
-  // Past the time in which a second tap would make it a double: a stop to come would have come.
+  // Wait longer than a double tap, after which a new stop would have been added.
   await new Promise((r) => setTimeout(r, 400));
   expect(names(el)).toHaveLength(3);
   const map = el.querySelector<HTMLElement>('.trip-map')!;
@@ -231,7 +227,7 @@ test('a tap on a pin adds no stop, where a tap on the map beside it adds one', a
   await until(() => names(el).length === 4);
 });
 
-test('Enter in the name goes to the note, Enter in the note asks for the next stop by name; Backspace in an empty stop takes it away', async () => {
+test('Enter goes from name to note to a new stop, and Backspace deletes an empty one', async () => {
   window.fetch = (async () => new Response(JSON.stringify([{ name: 'Óbidos', display_name: 'Óbidos, Portugal', lat: '39.3606', lon: '-9.1571' }]))) as typeof fetch;
   const { el } = await editor();
   await caretIn(el, 0, 'name');
@@ -250,9 +246,9 @@ test('Enter in the name goes to the note, Enter in the note asks for the next st
   await until(() => !!dialog.querySelector('.trip-found button'));
   dialog.querySelector<HTMLButtonElement>('.trip-found button')!.click();
   await settle(el);
-  // After the stop Enter was pressed in.
+  // The new stop goes after the current one.
   expect(names(el)).toEqual(['Lisbon', 'Óbidos', 'Coimbra', 'Porto']);
-  // An empty stop goes on Backspace, the caret to the end of the note above.
+  // Backspace in an empty stop deletes it and puts the caret at the end of the note above.
   const { el: e2, last: last2 } = await editor(TABLE(L + '| | 39 | -9 |\n' + P));
   await caretIn(e2, 1, 'name');
   input(box(e2, 1), 'deleteContentBackward');
@@ -260,7 +256,7 @@ test('Enter in the name goes to the note, Enter in the note asks for the next st
   expect(last2()).toBe(TABLE(L + P));
   expect(document.activeElement).toBe(box(e2, 0, 'note').tx);
   expect(offset(e2, 0, 'note')).toBe('Pastel de nata first'.length);
-  // A stop with words stays; Backspace at the start of a note goes back to the name.
+  // A stop with text stays. Backspace at the start of a note goes to the name.
   await caretIn(e2, 1, 'note', 0);
   input(box(e2, 1, 'note'), 'deleteContentBackward');
   await settle(e2);
@@ -268,7 +264,7 @@ test('Enter in the name goes to the note, Enter in the note asks for the next st
   expect(last2()).toBe(TABLE(L + P));
 });
 
-test('Up/Down go from stop to stop in the same field; Alt+Up/Down move the stop and Mod+D duplicates it, the caret kept', async () => {
+test('Up and Down change stop in the same field, and Alt+arrows move the stop', async () => {
   const { el, last } = await editor();
   await caretIn(el, 0, 'note', 3);
   key(box(el, 0, 'note').tx, 'ArrowDown');
@@ -294,14 +290,14 @@ test('Up/Down go from stop to stop in the same field; Alt+Up/Down move the stop 
   expect(last()).toBe(ROUTE);
 });
 
-test('Escape in the words chooses the stop; Shift+Down extends; Delete takes them away and undo chooses them again', async () => {
+test('Escape selects the stop, Shift+Down extends, and undo reselects deleted stops', async () => {
   const { el, last } = await editor();
   await caretIn(el, 0, 'name');
   key(box(el, 0).tx, 'Escape');
   await settle(el);
   expect(ranged(el)).toEqual([0]);
   expect(document.activeElement).toBe(list(el));
-  // Typing a letter with a stop chosen does nothing to it.
+  // Typing with a stop selected does nothing.
   key(list(el), 'x');
   key(list(el), 'ArrowDown', { shiftKey: true });
   await settle(el);
@@ -315,12 +311,13 @@ test('Escape in the words chooses the stop; Shift+Down extends; Delete takes the
   expect(last()).toBe(ROUTE);
   expect(ranged(el)).toEqual([0, 1]);
   expect(document.activeElement).toBe(list(el));
-  // Escape again: the caret back in the words.
+  // Escape again returns the caret to the text.
   key(list(el), 'Escape');
   await settle(el);
   expect(ranged(el)).toEqual([]);
   expect(document.activeElement).toBe(box(el, 1).tx);
-  // Shift+Up from the words chooses too; Alt+Down moves the chosen and Mod+D duplicates them, the range kept.
+  // Shift+Up from the text also selects. Alt+Down moves the selected stops and Mod+D duplicates them, and they stay
+  // selected.
   key(box(el, 1).tx, 'ArrowUp', { shiftKey: true });
   await settle(el);
   key(list(el), 'ArrowUp', { shiftKey: true });
@@ -336,7 +333,7 @@ test('Escape in the words chooses the stop; Shift+Down extends; Delete takes the
   expect(ranged(el)).toEqual([3, 4]);
 });
 
-test('Select All in the words twice takes every stop', async () => {
+test('Mod+A twice in the text selects all stops', async () => {
   const { el } = await editor();
   const x = box(el, 0);
   x.focus();
@@ -347,7 +344,7 @@ test('Select All in the words twice takes every stop', async () => {
   expect(ranged(el)).toEqual([0, 1, 2]);
 });
 
-test('a tap on the number chooses the stop with the bar under it in the standard order; Shift+tap extends; the bar duplicates and deletes', async () => {
+test('a tap on the number selects a stop, and the bar duplicates or deletes it', async () => {
   const { el, last } = await editor();
   await tapNumber(el, 0);
   expect(ranged(el)).toEqual([0]);
@@ -366,7 +363,7 @@ test('a tap on the number chooses the stop with the bar under it in the standard
   contextButton(el, 'Edit').click();
   await settle(el);
   expect(document.activeElement).toBe(box(el, 2).tx);
-  // The last stop deleted: the focus goes to Insert, never to the page.
+  // After the last stop is deleted the focus goes to Insert.
   const { el: one } = await editor(TABLE(P));
   await tapNumber(one, 0);
   key(list(one), 'Backspace');
@@ -375,7 +372,7 @@ test('a tap on the number chooses the stop with the bar under it in the standard
   expect(document.activeElement).toBe(one.querySelector('to-insert button'));
 });
 
-test('Mod+C/X/V on chosen stops: a table as TLO and our HTML out, stops back in place of the chosen; places pasted in words are stops after it', async () => {
+test('stops copy as a TLO table and HTML, and pasted places become stops', async () => {
   const { el, last } = await editor();
   await tapNumber(el, 0);
   const out = await clip(el, 'copy', list(el));
@@ -389,21 +386,21 @@ test('Mod+C/X/V on chosen stops: a table as TLO and our HTML out, stops back in 
   await tapNumber(el, 1);
   await clip(el, 'paste', list(el), { 'text/plain': out.getData('text/plain'), 'text/html': out.getData('text/html') });
   expect(last()).toBe(TABLE(L + L));
-  // Places pasted into a stop's words are stops after it, the caret at the end of the last one's name.
+  // Places pasted into a stop's text become stops after it, with the caret at the end of the last name.
   await caretIn(el, 0, 'name');
   await clip(el, 'paste', box(el, 0).tx, { 'text/plain': cut.getData('text/plain'), 'text/html': cut.getData('text/html') });
   expect(last()).toBe(TABLE(L + C + L));
   expect(document.activeElement).toBe(box(el, 1).tx);
-  // Lines that say where, from elsewhere, too.
+  // The same for lines with coordinates from another program.
   await clip(el, 'paste', box(el, 1).tx, { 'text/plain': 'Porto (41.1579, -8.6291) Port cellars\n' });
   expect(last()).toBe(TABLE(L + C + P + L));
-  // Words alone are the stop's own.
+  // Other text is pasted into the stop's text.
   await caretIn(el, 3, 'note');
   await clip(el, 'paste', box(el, 3, 'note').tx, { 'text/plain': ' too' });
   expect(last()).toContain('\nLisbon | 38.7223 | -9.1393 | Pastel de nata first too\n');
 });
 
-test('a drag by the number (pointer events) moves the stop after another, with the target drawn; the number alone takes the drag', async () => {
+test('a stop dragged by its number moves after another', async () => {
   const { el, last } = await editor();
   const g = num(el, 0);
   const h = g.getBoundingClientRect();
@@ -425,7 +422,7 @@ test('a drag by the number (pointer events) moves the stop after another, with t
   expect(getComputedStyle(stops(el)[0]).touchAction).not.toBe('none');
 });
 
-test('the bar: units, dots and the map; it ends with Undo and Redo; Insert puts a stop after the one in hand', async () => {
+test('the bar sets the units, dots and the map, and Insert adds a stop', async () => {
   const { el, last } = await editor();
   const tools = [...el.querySelectorAll<HTMLElement>('to-bar > *')].filter((x) => x.offsetWidth > 0);
   expect(tools.slice(-2).map((b) => b.getAttribute('aria-label'))).toEqual(['Undo', 'Redo']);
@@ -449,7 +446,7 @@ test('the bar: units, dots and the map; it ends with Undo and Redo; Insert puts 
   expect(el.querySelector('.trip-map')).toBeNull();
   expect(bar(el, 'Map').getAttribute('aria-pressed')).toBe('false');
   expect(inBar(el, 'trip.fit')!.disabled).toBe(true);
-  // The switch is kept as a setting: a trip opened next, or drawn on a slide, has no map either (view.ts).
+  // The Map switch is kept as a setting, so other trips, and trips on a slide, also have no map (view.ts).
   expect(mapOn()).toBe(false);
   const next = document.createElement('to-trip-editor') as ToTripEditor;
   next.mapStyle = '';
@@ -466,7 +463,7 @@ test('the bar: units, dots and the map; it ends with Undo and Redo; Insert puts 
   await until(() => pins(el).length === 4);
 });
 
-test('a place by name: the search asks only when tapped, a result is a stop with its name', async () => {
+test('a place is searched for only on request, and a result becomes a stop', async () => {
   const asked: string[] = [];
   window.fetch = (async (url: string) => {
     asked.push(String(url));
@@ -493,7 +490,7 @@ test('a place by name: the search asks only when tapped, a result is a stop with
   expect(last()).toContain('\nÓbidos | 39.3606 | -9.1571 |\n');
 });
 
-test('a place found by name far from the others: the map shows them all', async () => {
+test('after a place is added by name, the map fits all the stops', async () => {
   window.fetch = (async () => new Response(JSON.stringify([{ name: 'Tokyo', display_name: 'Tokyo, Japan', lat: '35.6769', lon: '139.7639' }]))) as typeof fetch;
   const { el } = await editor();
   await mapReady(el);
@@ -509,7 +506,7 @@ test('a place found by name far from the others: the map shows them all', async 
   await until(() => !!dialog.querySelector('.trip-found button'));
   dialog.querySelector<HTMLButtonElement>('.trip-found button')!.click();
   const map = el.querySelector('.trip-map')!.getBoundingClientRect();
-  // A pin's point is the middle of its foot.
+  // The point of a pin is the middle of its bottom edge.
   const inside = (p: HTMLElement) => {
     const b = p.getBoundingClientRect();
     return b.left + b.width / 2 >= map.left && b.left + b.width / 2 <= map.right && b.bottom >= map.top && b.bottom <= map.bottom;
@@ -517,7 +514,7 @@ test('a place found by name far from the others: the map shows them all', async 
   await until(() => pins(el).length === 4 && pins(el).every(inside), 5000);
 });
 
-test('a search for a place that never reached the service says it did not work, not that there is no such place', async () => {
+test('a search that fails says so, and does not say the place was not found', async () => {
   window.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
   const { el } = await editor();
   await pick(el, el.querySelector<HTMLButtonElement>('to-insert > button')!, 'A place by name');
@@ -537,7 +534,7 @@ test('a search for a place that never reached the service says it did not work, 
   await until(() => said() === 'Nothing found.');
 });
 
-test('Present shows the map and the stop alone: the row of things to do to a chosen stop is put away', async () => {
+test('Present hides the buttons for a selected stop', async () => {
   const { el } = await editor();
   await mapReady(el);
   el.querySelector<HTMLButtonElement>('.trip-n')!.click();
@@ -553,7 +550,7 @@ test('Present shows the map and the stop alone: the row of things to do to a cho
   expect(el.querySelector('.trip-present')).toBeNull();
 });
 
-test('words that say where are made the table as they arrive; one undo takes them back', async () => {
+test('text with coordinates becomes the table on opening, and one undo restores it', async () => {
   const { el, last } = await editor('38.7223, -9.1393, Lisbon | Pastel de nata first\n\n- Porto (41.1579, -8.6291)\n');
   expect(last()).toBe('Place | Lat:number | Lon:number | Note\n--- | --- | --- | ---\nLisbon | 38.7223 | -9.1393 | Pastel de nata first\nPorto | 41.1579 | -8.6291 |\n');
   expect(names(el)).toEqual(['Lisbon', 'Porto']);
@@ -561,10 +558,10 @@ test('words that say where are made the table as they arrive; one undo takes the
   expect(last()).toBe('38.7223, -9.1393, Lisbon | Pastel de nata first\n\n- Porto (41.1579, -8.6291)\n');
 });
 
-test('an empty trip asks for a tap or a name; the first stop is the table', async () => {
+test('an empty trip has a hint, and the first stop creates the table', async () => {
   const { el, last } = await editor('');
   expect(el.querySelector('.trip-empty')!.textContent).toContain('Tap the map');
-  // What the hint names is on the screen, under it.
+  // The controls that the hint names are on the screen.
   el.querySelector<HTMLButtonElement>('.trip-empty button')!.click();
   await until(() => !!el.querySelector('to-dialog.trip-find dialog[open]'));
   el.querySelector<HTMLDialogElement>('to-dialog.trip-find dialog')!.close();
@@ -577,7 +574,7 @@ test('an empty trip asks for a tap or a name; the first stop is the table', asyn
   expect(last()!.startsWith('Place | Lat:number | Lon:number | Note\n--- | --- | --- | ---\n| | ')).toBe(true);
 });
 
-test('at phone width: rows a finger tall, 16px words, the bar one row, the page never wider and never scrolled', async () => {
+test('at phone width rows are finger-sized and the page does not scroll', async () => {
   await page.viewport(390, 844);
   try {
     const { el } = await editor();
@@ -593,7 +590,7 @@ test('at phone width: rows a finger tall, 16px words, the bar one row, the page 
     const tops = new Set([...barEl.children].filter((x) => (x as HTMLElement).offsetWidth > 0).map((x) => Math.round(x.getBoundingClientRect().top)));
     expect(tops.size).toBe(1);
     expect(Math.round(barEl.getBoundingClientRect().height / remScale())).toBeLessThanOrEqual(56);
-    // The map above the list, the full width.
+    // The map is above the list at full width.
     const map = el.querySelector<HTMLElement>('.trip-map')!.getBoundingClientRect();
     expect(map.bottom).toBeLessThanOrEqual(stops(el)[0].getBoundingClientRect().top);
     expect(map.width).toBeGreaterThan(300);
@@ -608,7 +605,7 @@ test('at phone width: rows a finger tall, 16px words, the bar one row, the page 
   }
 });
 
-/** The browser's geolocation faked: each ask recorded, answered by `answer` (a position, a refusal, or never). */
+/** Stubs the browser's geolocation. Each request is recorded and gets `answer`: a position, an error, or no reply. */
 function fakeGeo(answer: { lat: number; lon: number } | 'refuse' | 'never') {
   const asks: PositionOptions[] = [];
   const geo = {
@@ -631,7 +628,7 @@ function fakeGeo(answer: { lat: number; lon: number } | 'refuse' | 'never') {
 type MapLike = { getCenter(): { lat: number; lng: number }; getZoom(): number };
 const mapOf = (el: ToTripEditor) => (el as unknown as { map: MapLike | null }).map!;
 
-test('a trip with no stops asks nothing of the device as it opens; Where I am asks once a tap, 5 s at most, centers the map at a city’s zoom and writes nothing', async () => {
+test('location is asked for only by Where I am, and nothing is written', async () => {
   const geo = fakeGeo({ lat: 51.5072, lon: -0.1276 });
   try {
     const { el, changes } = await editor('');
@@ -646,11 +643,11 @@ test('a trip with no stops asks nothing of the device as it opens; Where I am as
     expect(geo.asks).toHaveLength(1);
     expect(geo.asks[0].timeout).toBe(5000);
     expect(changes).toEqual([]);
-    // The map off: nothing to center, the button off with it.
+    // With the map off there is nothing to center, so the button is disabled.
     bar(el, 'Map').click();
     await settle(el);
     expect(inBar(el, 'trip.locate')!.disabled).toBe(true);
-    // On again: the switch is kept, and the trip next has its map.
+    // Turned on again. The switch is kept, so the next trip has its map.
     bar(el, 'Map').click();
   } finally {
     geo.restore();
@@ -661,7 +658,7 @@ test('a trip with no stops asks nothing of the device as it opens; Where I am as
     await mapReady(el);
     await tick(80);
     expect(withStops.asks).toHaveLength(0);
-    // Fitted to Lisbon, Coimbra and Porto.
+    // The map fits Lisbon, Coimbra and Porto.
     expect(mapOf(el).getCenter().lat).toBeGreaterThan(38);
     expect(mapOf(el).getCenter().lat).toBeLessThan(42);
     expect(el.querySelector('.trip-privacy')!.textContent).not.toContain('location');
@@ -670,7 +667,7 @@ test('a trip with no stops asks nothing of the device as it opens; Where I am as
   }
 });
 
-test("§1 opens with the focus in the first stop's name, the caret at its end, else on the map; the page not scrolled", async () => {
+test('the editor opens with the focus in the first name, else on the map', async () => {
   const { el } = await editor();
   await settle(el);
   await el.focusFirst();
@@ -682,16 +679,16 @@ test("§1 opens with the focus in the first stop's name, the caret at its end, e
   await blank.focusFirst();
   expect(document.activeElement).toBe(blank.querySelector('.trip-map .maplibregl-canvas'));
   expect(document.scrollingElement!.scrollTop).toBe(0);
-  // The map off, an empty trip starts at Insert: never the page.
+  // With the map off, an empty trip focuses Insert.
   bar(blank, 'Map').click();
   await settle(blank);
   await blank.focusFirst();
   expect(document.activeElement).toBe(blank.querySelector('to-insert button'));
 });
 
-// A tap on a stop's row outside its words chooses it, as a tap on its number does (Paul, 2026-10-15: otherwise it is
-// confusing how to change or delete a stop); a tap in the words is the caret's, and chooses nothing.
-test('a tap on a stop’s row outside its words chooses it, with the bar; in its words it is the caret’s', async () => {
+// A tap on a stop's row outside its text selects it, as a tap on its number does. A tap in the text places the caret
+// and selects nothing.
+test("a tap on a stop's row selects it, and a tap in its text does not", async () => {
   const { el } = await editor();
   expect(ranged(el)).toEqual([]);
   const row = stops(el)[1];
@@ -699,11 +696,11 @@ test('a tap on a stop’s row outside its words chooses it, with the bar; in its
   await el.updateComplete;
   expect(ranged(el)).toEqual([1]);
   expect(el.querySelector('.to-context button[aria-label="Delete"]')).not.toBeNull();
-  // Shift+tap on another row extends the range.
+  // Shift and a tap on another row extends the selection.
   stops(el)[2].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }));
   await el.updateComplete;
   expect(ranged(el)).toEqual([1, 2]);
-  // In the words: the caret's, the range let go.
+  // A tap in the text places the caret and clears the selection.
   box(el, 0).focus();
   await el.updateComplete;
   box(el, 0).tx.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));

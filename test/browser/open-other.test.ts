@@ -1,6 +1,5 @@
-// Files from other places, dropped on the page (kit/file/open.ts): a web page opens as its words would paste, in the
-// Word Processor; another program's file (.docx, .rtf, .pdf…) is never opened as text, and a dialog says what to do
-// instead: copy and paste it, or turn it into Markdown with pandoc's converter, linked in a new tab.
+// Files from other programs dropped on the page (kit/file/open.ts). A web page opens in the Word Processor as if
+// pasted. A .docx, .rtf or .pdf shows a dialog that suggests copy and paste, or pandoc's online converter.
 import { test, expect, afterEach } from 'vitest';
 import { dropFile, mount, said, until } from './helpers.ts';
 import { decodeDoc } from '../../src/kit/core/codec.ts';
@@ -12,7 +11,7 @@ afterEach(() => {
   history.replaceState(null, '', location.pathname);
 });
 
-test('a web page opens in the Word Processor as its words: headings, lists, tables and links, not its tags, named by its file', async () => {
+test('a web page opens in the Word Processor with its headings, lists, tables and links', async () => {
   const page = `<!doctype html><html><head><title>Ignored</title><style>p{color:red}</style></head><body>
     <h1>Trip notes</h1><p>We leave <b>Friday</b>; see <a href="https://example.com/map">the map</a>.</p>
     <ul><li>Tickets</li><li>Snacks</li></ul>
@@ -29,9 +28,9 @@ test('a web page opens in the Word Processor as its words: headings, lists, tabl
   expect(doc).not.toMatch(/<|color:red/);
 });
 
-test('another program’s file is not opened as text: a dialog offers copy and paste, or pandoc’s converter in a new tab', async () => {
+test('a file from another program shows a dialog with ways to bring it in', async () => {
   await mount('');
-  // An .rtf is text, and would open as its own code if it were read as words.
+  // An .rtf is a text file, and its code would show if it were opened as text.
   dropFile(new File(['{\\rtf1\\ansi Hello}'], 'letter.rtf', { type: 'application/rtf' }));
   const dialog = () => document.querySelector<ToDialog>('to-dialog.to-unread-dialog');
   await until(() => !!dialog()?.dialog?.open);
@@ -50,7 +49,7 @@ test('another program’s file is not opened as text: a dialog offers copy and p
   expect(location.hash).toBe('');
 });
 
-test('a picture dropped or pasted says why it does not go in, once; cells copied with a picture of them are words', async () => {
+test('a picture shows a message, but cells copied with a picture paste as text', async () => {
   const shell = await mount('#/b2/write');
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   const why = /^Pictures can’t go in/;

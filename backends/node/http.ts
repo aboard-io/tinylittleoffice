@@ -37,7 +37,9 @@ export async function toRequest(req: IncomingMessage, origin: string, ipHeader =
     }
     body = new Uint8Array(Buffer.concat(chunks));
   }
-  return new Request(new URL(req.url ?? '/', origin), { method, headers, body });
+  // Joined as text: a path that starts with "//" read against the origin would name another host.
+  const asked = req.url ?? '/';
+  return new Request(asked.startsWith('/') ? origin + asked : new URL(asked, origin), { method, headers, body });
 }
 
 const TEXT = /^(text\/|application\/(json|javascript|manifest\+json|xml)|image\/svg)/;

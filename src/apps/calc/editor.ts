@@ -1,20 +1,11 @@
 /**
- * <to-calc-editor>: the Calculator. A line to type into, with what it comes to under it as it is typed; the
- * tape above it, every line worked out, each a box of its own to change where it stands (the lines after it
- * follow); the keys below. On a graph the lines are curves y = f(x), drawn above the tape. A key never takes
- * the focus, so a phone's keyboard stays where it was. Every change is operations on the tape's paragraph
- * (model.ts): a line put in, changed or taken away is a `text` op, the tape's birth and end a `splice`, the
- * mode a `head` op. Units, conversions and algebra come from math.ts, imported lazily when the editor opens (in the
- * built site it is part of the app file, so the import is at once).
+ * <to-calc-editor>: the Calculator. The tape shows each line with its answer, and every line can be edited in place,
+ * which changes the lines after it. Under the tape are the line being typed and the keys. On a graph the lines are
+ * curves, drawn above the tape.
  *
- * The tape's lines are rows (kit/text/rows.ts): a tap on a line's grip, or Shift+Up/Down or Escape in it, chooses it
- * whole, with the bar under it (Edit, Move up, Move down, Duplicate | Copy, Cut, Paste | Delete) and the keys a
- * chosen thing has; a drag by the grip carries it. In a line's box: Alt+Up/Down move it, Mod+D copies it under
- * itself, Up and Down go to the line above and below, Enter is done (the caret to the line being typed),
- * Escape puts back what it said, Backspace on an empty line takes it away, and a paste of several lines makes
- * several. The line being typed is not the document (docs/editing.md §8): Up/Down with no modifier recall the
- * tape into it, Escape and C clear it, and Mod+Z in it is its own while it holds words. An undo puts the focus
- * back where it was before the change: the chosen lines, the line's box, or the line being typed.
+ * The keys never take the focus, so that a phone's keyboard stays as it is. The line being typed is not in the
+ * document, and has its own undo while it holds words. Units, conversions and algebra come from math.ts, loaded when
+ * the editor opens. docs/editing.md, sections 6 and 8, describes the keys of the lines.
  */
 import { html, nothing, type PropertyDeclarations } from 'lit';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
@@ -60,14 +51,14 @@ import './style.css';
 
 export const tag = 'to-calc-editor';
 
-/** The keys: what each shows. */
+/** The keys, by what they show. */
 const KEYS = ['C', '⌫', 'ans', 'π', '√', '7', '8', '9', '÷', '(', '4', '5', '6', '×', ')', '1', '2', '3', '−', '^', '0', '.', '%', '+', '='];
-/** What a key types, where it is not what it shows. */
+/** What a key types, when that differs. */
 const TYPES: Record<string, string> = { '√': 'sqrt(' };
 
-/** A sign that goes on from the answer just worked out, when it is the first thing typed after it. */
+/** A sign that, typed first after an answer, continues from it. */
 const GOES_ON = /^[-+*/^%!×÷−]$/;
-/** Why a line has no answer, in a few words beside it. */
+/** Why a line has no answer, in a few words. */
 const whyNot = (r: Result): string =>
   r.why === 'unknown'
     ? t('calc-unknown-word', { word: r.word ?? '' })
@@ -77,32 +68,34 @@ const whyNot = (r: Result): string =>
         ? t('calc-unfinished')
         : r.why === 'zero'
           ? t('calc-cannot-divide-by-zero')
-          : t('calc-no-answer');
+          : r.why === 'large'
+            ? t('calc-number-too-large')
+            : t('calc-no-answer');
 
-/** Where the focus was when an edit began, for its undo: chosen lines, a line's box (and its caret), or the line being typed. */
+/** The focus before an edit, for undo: chosen lines, the caret in a line, or the line being typed. */
 type Mark = { range: RowRange<number> } | { line: number; offset: number } | { entry: true };
 
-/** The engine, fetched once for every calculator on the page. */
+/** The engine, loaded once per page. */
 let engine: Promise<void> | null = null;
 const loadEngine = () => (engine ??= import('./math.ts').then((m) => setEngine(m.engine)));
 
 export class ToCalcEditor extends DocElement<CalcView> {
   static properties: PropertyDeclarations = { entry: { state: true }, ready: { state: true } };
-  /** What is being typed into the line, not yet on the tape. */
+  /** The line being typed. */
   declare entry: string;
-  /** The engine has come: answers in units and algebra can be shown. */
+  /** Whether the engine has loaded. */
   declare ready: boolean;
-  /** Up and Down walk the tape back into the line: how far back. */
+  /** How far back Up has gone in the tape. */
   private recall = 0;
-  /** Where the caret goes after a key, until the line is drawn with what the key typed (keys come faster than frames). */
+  /** The caret's place after a key, until the line is drawn. Keys can arrive faster than frames. */
   private caret: number | null = null;
-  /** The line was just worked out (Enter or =): a sign typed next goes on from its answer. */
+  /** The line has just been worked out with Enter or =, so that a sign continues from its answer. */
   private worked = false;
-  /** Line boxes put on the tape by a key already: the change their blur brings is not theirs to make again (until they are focused anew). */
+  /** Boxes whose words a key has already put on the tape. The change event of their next blur is ignored. */
   private settled = new WeakSet<HTMLInputElement>();
-  /** Lines chosen whole: the kit's one implementation (keys, the bar under them, the clipboard, a drag by the grip). */
+  /** Chosen lines (kit/text/rows.ts). */
   readonly rows = new Rows<number>(this, {
-    // The lines the document has (drawn or about to be: a range kept after an edit is drawn in the render that edit asks for).
+    // The document's lines, which may not be drawn yet.
     rows: () => {
       const els = this.querySelectorAll<HTMLElement>('.calc-row');
       return this.view.lines.map((_, i) => ({ id: i, el: els[i] ?? document.createElement('li'), span: { from: i, to: i + 1 } }));
@@ -128,7 +121,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
   }
   connectedCallback() {
     super.connectedCallback();
-    // Its keys are the document: on a phone its bar is shown whatever has the focus (kit/ui/chrome.ts).
+    // On a phone, keep the bar shown whatever has the focus (kit/ui/chrome.ts).
     this.dataset.bar = 'always';
     if (!this.ready) void loadEngine().then(() => (this.ready = true));
   }
@@ -138,11 +131,14 @@ export class ToCalcEditor extends DocElement<CalcView> {
   }
   protected willUpdate(changed: Map<string, unknown>) {
     super.willUpdate(changed);
-    // A loosely written document arriving is made a tape: one edit, undoable like any other.
+    // Turn a loosely written document into a tape, as an edit that can be undone.
     if (changed.has('value') && this.view.loose && !this.canUndo && !this.canRedo) this.edit(tidy(this.doc));
   }
 
-  /** Commands over the tape, each on the tape the one before left, as one edit: the document made a tape first if an undo left it loose. */
+  /**
+   * Runs commands one after another, each on the result of the one before, as one edit. An undo may have left the
+   * document loose, so it is made a tape first.
+   */
   private run(...fs: ((v: CalcView) => Op[])[]) {
     const ops = tidy(this.doc);
     let doc = ops.length ? applyAll(this.doc, ops) : this.doc;
@@ -154,9 +150,9 @@ export class ToCalcEditor extends DocElement<CalcView> {
     this.edit(ops);
   }
 
-  /* ---------- undo: the focus comes back ---------- */
+  /* ---------- undo ---------- */
 
-  /** Every edit keeps where the focus was before it, for its undo. */
+  /** Records the focus with every edit, for undo. */
   edit(ops: Op[], key?: string, mark?: unknown) {
     super.edit(ops, key, mark ?? this.where());
   }
@@ -169,7 +165,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
     if (i === null) return undefined;
     return { line: i, offset: a instanceof HTMLInputElement && a.classList.contains('calc-line') ? (a.selectionStart ?? a.value.length) : -1 };
   }
-  /** After an undo the focus is where it was before the change; after a redo (or with nothing kept), on the line the change began at. */
+  /** After an undo, restores the focus. After a redo, or without a record, focuses the first line that changed. */
   protected undone(entry: Entry, redo: boolean) {
     this.rows.release();
     const mark = entry.mark as Mark | undefined;
@@ -184,19 +180,19 @@ export class ToCalcEditor extends DocElement<CalcView> {
       else this.display?.focus();
     });
   }
-  /** The line an entry's change begins at, on the tape as it is now; -1 when it touched no line. */
+  /** The first line an entry changed, or -1. */
   private lineAt(entry: Entry): number {
     if (firstAt(entry) < 0) return -1;
     const op = entry.ops.find((o) => o.op === 'text');
     if (!op || op.op !== 'text') return 0;
-    // A line taken from the end begins at the line break before it: the line is the one after that break.
+    // Removing the last line starts at the line break before it.
     const text = this.view.lines.join('\n');
     return text.slice(0, text[op.from] === '\n' ? op.from + 1 : op.from).split('\n').length - 1;
   }
 
   /* ---------- the tape's lines ---------- */
 
-  /** Which tape line an element is in, or null. */
+  /** The tape line an element is in, or null. */
   private lineIndex(el: Element | null): number | null {
     const row = el?.closest?.('.calc-row');
     if (!row || !this.contains(row)) return null;
@@ -206,7 +202,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
   private lineBox(i: number) {
     return this.querySelectorAll<HTMLInputElement>('.calc-line')[i] ?? null;
   }
-  /** Where a person starts: the entry line, the caret at its end. */
+  /** Focuses the line being typed, with the caret at its end. */
   async focusFirst() {
     await this.updateComplete;
     const d = this.display;
@@ -214,7 +210,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
     d.focus({ preventScroll: true });
     d.setSelectionRange(d.value.length, d.value.length);
   }
-  /** The caret into line i's box, once it is drawn. */
+  /** Focuses line i once it is drawn. */
   private focusLine(i: number, offset: number | 'end') {
     void this.updateComplete.then(() => {
       const el = this.lineBox(i);
@@ -226,9 +222,8 @@ export class ToCalcEditor extends DocElement<CalcView> {
     });
   }
   /**
-   * What a line's box says, put on the tape where it differs (an input's change comes only on blur), with the
-   * commands after it, as one edit. A box drawn again after the edit says what its line says, so the change that
-   * comes with the blur finds nothing to put.
+   * Puts a box's words on the tape when they differ, then runs commands, as one edit. An input sends its change event
+   * only on blur, and by then there is nothing left to change.
    */
   private runLine(i: number, box: HTMLInputElement, ...fs: ((v: CalcView) => Op[])[]) {
     this.settled.add(box);
@@ -239,14 +234,14 @@ export class ToCalcEditor extends DocElement<CalcView> {
     if (this.settled.has(box)) return;
     if (box.value !== this.view.lines[i]) this.run((w) => setLine(w, i, box.value));
   }
-  /** The tape line a key is typed in, while its commands answer it (commands.ts). */
+  /** The tape line a key was typed in, while its command runs. */
   here: { i: number; box: HTMLInputElement; offset: number } | null = null;
   private onLineKey(e: KeyboardEvent, i: number) {
     if (e.isComposing || e.keyCode === 229) return;
     const box = e.target as HTMLInputElement;
     const mod = e.metaKey || e.ctrlKey;
     if (mod && !e.altKey && /^[zy]$/i.test(e.key)) {
-      // Words typed and not yet on the tape: the box's own undo takes them back first.
+      // While the box's words are not on the tape yet, the browser's own undo applies.
       if (box.value !== this.view.lines[i]) e.stopPropagation();
       return;
     }
@@ -257,13 +252,13 @@ export class ToCalcEditor extends DocElement<CalcView> {
       this.here = null;
     }
   }
-  /** Enter on a line: done, the line put on the tape, the caret to the line being typed (the tape grows at its end). */
+  /** Enter: puts the line on the tape and goes to the line being typed. */
   lineDone() {
     const h = this.here!;
     this.runLine(h.i, h.box);
     this.display?.focus();
   }
-  /** Escape on a line: what it said, back (the step out of an edit not put down); said already, the line chosen. */
+  /** Escape: restores the line's words, or chooses the line when they have not changed. */
   lineBack() {
     const { i, box } = this.here!;
     if (box.value !== this.view.lines[i]) {
@@ -271,18 +266,18 @@ export class ToCalcEditor extends DocElement<CalcView> {
       box.setSelectionRange(box.value.length, box.value.length);
     } else this.rows.choose(i);
   }
-  /** Alt+Up/Down: the line past its neighbour, the caret with it. */
+  /** Alt+Up and Alt+Down: moves the line and keeps the caret. */
   lineMove(by: -1 | 1) {
     const { i, box, offset } = this.here!;
     if (!box.value.trim() || (by < 0 ? i === 0 : i >= this.view.lines.length - 1)) return;
     this.runLine(i, box, (v) => moveLines(v, i, i + 1, by));
     this.focusLine(i + by, offset);
   }
-  /** Shift+Up/Down: the line chosen whole. */
+  /** Shift+Up and Shift+Down: chooses the line. */
   lineChoose() {
     this.rows.choose(this.here!.i);
   }
-  /** Up and Down: the line before or after (after the last, the line being typed). */
+  /** Up and Down: goes to the line before or after. After the last is the line being typed. */
   lineStep(by: -1 | 1): boolean {
     const { i, box, offset } = this.here!;
     const to = i + by;
@@ -292,14 +287,14 @@ export class ToCalcEditor extends DocElement<CalcView> {
     else this.focusLine(to, offset);
     return true;
   }
-  /** Mod+D: the line again under it. */
+  /** Mod+D: copies the line under itself. */
   lineDuplicate() {
     const { i, box, offset } = this.here!;
     if (!box.value.trim()) return;
     this.runLine(i, box, (v) => replaceLines(v, i + 1, i + 1, [v.lines[i]]));
     this.focusLine(i + 1, offset);
   }
-  /** Backspace in an empty line: the line taken away, the caret to the end of the one before. */
+  /** Backspace in an empty line: removes it, with the caret at the end of the one before. */
   lineRemove(): boolean {
     const { i, box } = this.here!;
     if (box.value !== '') return false;
@@ -311,19 +306,22 @@ export class ToCalcEditor extends DocElement<CalcView> {
     else void this.updateComplete.then(() => this.display?.focus());
     return true;
   }
-  /** Mod+A with the box's words all selected (or none): the whole tape. False while the box has words to select first. */
+  /**
+   * Mod+A: chooses the whole tape when the box is empty or all its words are selected. Otherwise false, and the
+   * browser selects the words.
+   */
   allKey(e?: Event): boolean {
     const box = e?.target as HTMLInputElement | null;
     if (!box || !this.whole(box)) return false;
     this.rows.selectAll();
     return true;
   }
-  /** A box whose words are all selected (or that has none): Select All pressed again takes the whole tape. */
+  /** Whether a box is empty or all its words are selected. */
   private whole(box: HTMLInputElement): boolean {
     return this.view.lines.length > 0 && (box.selectionStart ?? 0) === 0 && (box.selectionEnd ?? 0) === box.value.length;
   }
 
-  /* ---------- lines chosen whole (kit/text/rows.ts) ---------- */
+  /* ---------- chosen lines (kit/text/rows.ts) ---------- */
 
   private removeSpan(s: RowSpan) {
     this.run((v) => replaceLines(v, s.from, s.to, []));
@@ -336,25 +334,25 @@ export class ToCalcEditor extends DocElement<CalcView> {
     this.run((v) => moveLines(v, s.from, s.to, by));
     return r && { anchor: r.anchor + by, focus: r.focus + by };
   }
-  /** The chosen lines again, right under them; the copies are chosen. */
+  /** Copies the chosen lines under themselves and chooses the copies. */
   private duplicateSpan(s: RowSpan): RowRange<number> | null {
     const r = this.rows.range;
     this.run((v) => replaceLines(v, s.to, s.to, v.lines.slice(s.from, s.to)));
     const n = s.to - s.from;
     return r && { anchor: r.anchor + n, focus: r.focus + n };
   }
-  /** Chosen lines on the clipboard: a tape of them as TLO, and as HTML with our mark. */
+  /** Lines for the clipboard, as a tape in TLO and in the suite's HTML. */
   private clip(s: RowSpan): Clip {
     const blocks = [tapeBlock(this.view.lines.slice(s.from, s.to))];
     return { text: write({ head: {}, blocks }), html: docToHtml(blocks) };
   }
-  /** What a paste's data says, as tape lines. */
+  /** Pasted data as tape lines. */
   private linesOf(data: Clip): string[] {
     const got = pasteFrom(data, 'lines');
     if (!got) return [];
     return pastedLines('blocks' in got ? got.blocks : [{ k: 'p', runs: got.runs }], this.view.mode);
   }
-  /** Lines pasted in place of the chosen ones (at the tape's end with none); the caret to the last. */
+  /** Pastes over the chosen lines, or at the tape's end. The caret goes to the last line pasted. */
   private pasteLines(data: Clip, s: RowSpan | null) {
     const ls = this.linesOf(data);
     if (!ls.length) return;
@@ -364,8 +362,8 @@ export class ToCalcEditor extends DocElement<CalcView> {
     this.focusLine(from + ls.length - 1, 'end');
   }
   /**
-   * A paste into a box: several lines (a column of sums) go on the tape a line each, in one edit, the words around
-   * the caret kept at their ends; our own copy is read as the TLO it is. Words alone are the box's own.
+   * A paste into a box. Several lines go on the tape as lines, with the words around the caret joined to the first
+   * and the last. A single line is left to the browser, unless it was copied here.
    */
   private onBoxPaste(e: ClipboardEvent, i: number | null) {
     const dt = e.clipboardData;
@@ -402,10 +400,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
     return this.querySelector<HTMLInputElement>('.calc-display');
   }
 
-  /**
-   * Words typed into the line where its caret is (an input keeps its caret when it has not the focus), or
-   * a key: ⌫ takes the letter before the caret, C the whole line, = works it out.
-   */
+  /** Types into the line at its caret, for the keys on the page. An input keeps its caret without the focus. */
   private put(typed: string, back = false) {
     if (this.goesOn(typed)) typed = 'ans' + typed;
     const el = this.display;
@@ -425,27 +420,29 @@ export class ToCalcEditor extends DocElement<CalcView> {
     this.put(k === 'ans' && this.view.mode === 'graph' ? 'x' : (TYPES[k] ?? k));
   }
 
-  /** Whether `typed`, the first thing in the line since the last was worked out, goes on from its answer: a sign does, on the tape. */
+  /** Whether `typed` is a sign that continues from the last answer. */
   private goesOn(typed: string): boolean {
     const yes = this.worked && !this.entry && GOES_ON.test(typed) && this.view.mode === 'calc' && !!tape(this.view.lines).texts.at(-1);
     this.worked = false;
     return yes;
   }
-  /** What was typed into the line's box. */
+  /** Typing in the line's box. */
   private onEntry(e: Event) {
     const box = e.target as HTMLInputElement;
     if (this.goesOn(box.value)) this.put('ans' + box.value);
     else this.setEntry(box.value);
   }
 
-  /** The line given words of its own: the caret at their end. */
+  /** Sets the line's words, with the caret at their end. */
   setEntry(s: string) {
     this.entry = s;
     this.caret = null;
     this.worked = false;
   }
 
-  /** Enter: the line goes on the tape, worked out; on a graph, it is drawn. The line and its keys stay where they are on the screen, the tape scrolling up behind them once it is long. */
+  /**
+   * Enter: adds the line to the tape, or to the graph. The line and the keys stay in place while a long tape scrolls.
+   */
   enter() {
     if (!this.entry.trim()) return;
     const box = this.display!;
@@ -456,18 +453,21 @@ export class ToCalcEditor extends DocElement<CalcView> {
     this.recall = 0;
     void this.updateComplete.then(() => (scrollerOf(box).scrollTop += box.getBoundingClientRect().top - top));
   }
-  /** Keys in the line being typed (commands.ts). Up and Down recall the tape only with no modifier: Shift+Up is the box's own selection. */
+  /**
+   * Keys in the line being typed (commands.ts). Up and Down recall the tape only without a modifier, because Shift+Up
+   * selects text.
+   */
   private onKey = (e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return;
     const box = e.target as HTMLInputElement;
     if ((e.metaKey || e.ctrlKey) && !e.altKey && /^[zy]$/i.test(e.key)) {
-      // Words being typed are not the document: the box's own undo takes them back, not the tape's.
+      // While the line has words, the browser's own undo applies.
       if (box.value) e.stopPropagation();
       return;
     }
     runKey(e, ENTRY, this);
   };
-  /** Up (1) and Down (-1) in the line being typed: the tape's lines again, last first, and back to an empty line. */
+  /** Up (1) and Down (-1): goes through the tape's lines from the last, and back to an empty line. */
   recallKey(by: 1 | -1): boolean {
     const lines = this.view.lines;
     if (by > 0 && this.recall < lines.length) this.setEntry(lines[lines.length - 1 - this.recall++]);
@@ -475,7 +475,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
     else return false;
     return true;
   }
-  /** Insert ▾: words typed into the line where its caret is. */
+  /** Insert ▾: types words into the line at its caret. */
   typeIn(words: string) {
     this.put(words);
     this.display?.focus();
@@ -547,7 +547,7 @@ export class ToCalcEditor extends DocElement<CalcView> {
       ${this.rows.renderContext()}`;
   }
 }
-/** A key is pressed without taking the focus from the line. */
+/** Keeps the focus where it is when a key is pressed. */
 const keep = (e: Event) => e.preventDefault();
 
 if (!customElements.get(tag)) customElements.define(tag, ToCalcEditor);

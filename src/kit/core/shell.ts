@@ -12,7 +12,7 @@
  *
  * A document that exists only in its link (Save in browser off, changed, and the link not copied since) is asked
  * about once before the page leaves it: by a dialog for links inside the site and go(), by the browser's warning when
- * the tab closes, and not for the browser's Back, which returns to the link.
+ * the tab closes, and not for the browser's Back, since Forward brings the document back with its last words.
  *
  * The first time someone opens the Present link of a document that is not theirs, a line under the header says it is
  * a copy (`copies`). The documents already told are kept as short digests, named by the app, `created` and `by`.
@@ -22,7 +22,8 @@ import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import type { AppDef, Doc, DocChange, Editor } from './app.ts';
-import { appOf } from './apps.ts';
+import { appOf, siteRoot } from './apps.ts';
+import { host } from './host.ts';
 import { decodeDoc, encodeDoc, withBreaks } from './codec.ts';
 import { withHead, takeHead } from '../../doc/tlo.ts';
 import type { Head } from '../../doc/model.ts';
@@ -31,12 +32,12 @@ import { ENVELOPE_KEYS, isoMinute } from './envelope.ts';
 import { ensureIcons, icon, iconNames, onIcons, UI } from '../draw/icons.ts';
 import { chosenLanguage, languagePending, languages, onLanguage, setLanguage, t } from './i18n.ts';
 import { exportItems, formatsReady, printDoc, viewAs } from '../file/exports.ts';
-import { LINK_VERSION, onFlush, parseHash, routeHash, siteOf, withLang, withoutCard, withText } from './route.ts';
+import { go, LINK_VERSION, onFlush, parseHash, routeHash, siteOf, withLang, withoutCard, withText } from './route.ts';
 import { keeping, onPrivacy, reopen, setPrivate } from '../share/privacy.ts';
 import { copyText } from '../share/share.ts';
 import { trustButton, type ToPrivacy } from '../ui/privacy-dialog.ts';
 import { openCopy, siteDir, type ToShare } from '../ui/share-dialog.ts';
-import { firstWords, keep, Keeper, library, newName, type Kept } from '../share/library.ts';
+import { firstWords, Keeper, library, newName, type Kept } from '../share/library.ts';
 import { pageSvg } from '../draw/draw.ts';
 import { opensDropped, unplain } from '../file/open.ts';
 import { parseCompare, type Side } from '../ui/compare.ts';
@@ -45,7 +46,7 @@ import { installLinkGuard } from '../ui/link-guard.ts';
 import { installMaps } from '../draw/maps.ts';
 import { motion, reducedMotion } from '../draw/motion.ts';
 import { setSelfLink } from '../draw/qr-picture.ts';
-import { lockedCard } from '../share/locked.ts';
+import { LOCKED_LANG, lockedCard } from '../share/locked.ts';
 import { textLayer } from '../text/text-layer.ts';
 import { textHtml } from '../text/text-view.ts';
 import type { ToDialog } from '../ui/dialog.ts';
@@ -142,8 +143,7 @@ export class ToShell extends LitElement {
   declare wording: boolean; // the link's language is still loading, and nothing is drawn until it arrives
   declare copies: boolean; // show the line that says this is a copy of someone else's document
   private envelope: Head = {}; // the envelope's keys, put into every change; an empty value removes one
-  private leftAt = 0; // how many times the page has gone to another document
-  private sealRun = 0; // the newest seal under way, so that an older one finishing late is dropped
+  private sealing: { run: number; leave?: ReturnType<Keeper['leave']> } = { run: 0 }; // the open document's newest seal, and where its last words go once the page has left it
   private presentSoon = false; // a deck's show link: present once the editor is up
   private focusSoon = false; // just opened for editing: call focusFirst once drawn
   /** The Present link's zoom from a pinch: the pages' width over the column's, 1 to 4. */
@@ -215,6 +215,13 @@ export class ToShell extends LitElement {
     on(this, 'click', this.onFollow as EventListener);
     on(window, 'to-leave', this.onGo);
     onFlush(this.flushLink);
+    // What opens elsewhere from a locked document is sealed with the same password.
+    const { open } = host;
+    host.open = (lang, body, here) => {
+      if (!this.locker || lang === LOCKED_LANG) return open.call(host, lang, body, here);
+      void pack(body, this.locker).then((payload) => (here ? go(routeHash(lang, payload)) : window.open(siteRoot() + routeHash(lang, payload), '_blank', 'noopener')));
+    };
+    this.offs.push(() => (host.open = open));
     this.offs.push(
       () => onFlush(() => {}),
       opensDropped(this.flushLink, () => this.app ?? this.pageApp()),
@@ -279,12 +286,14 @@ export class ToShell extends LitElement {
   private pageApp = () => location.pathname.split('/').slice(-2)[0];
 
   private onHash = () => {
-    // The address has already changed. Text typed since the last write went into the old link when the focus left the
-    // words.
-    clearTimeout(this.projectTimer);
-    this.staged = null;
-    this.leftAt++;
-    this.kept.flush();
+    // The address has already changed, so what was typed since the last write goes to the library alone.
+    this.sealing.leave = this.kept.leave();
+    this.flushLink();
+    this.sealing = { run: 0 };
+    const newest = this.kept.newest();
+    const at = parseHash(location.hash);
+    if (newest && (at.app ?? this.pageApp()) === newest.app && at.version <= LINK_VERSION)
+      history.replaceState(history.state, '', routeHash(newest.app, parseHash(newest.hash).payload, at.view, at.display, at.arrived, at.lang));
     // If something on the page had the focus, what replaces it gets the focus once drawn.
     this.refocus = !!document.activeElement && document.activeElement !== document.body && this.contains(document.activeElement);
     unplain(this.pageApp());
@@ -314,10 +323,11 @@ export class ToShell extends LitElement {
     // A newer version's payload is not decoded, since this codec could misread it as another document. A sealed
     // payload that was cut short is reported before a password is asked for.
     const newer = version > LINK_VERSION;
-    this.unreadable = !!payload && (newer || (sealed ? !isWholeSeal(payload) : !decodeDoc(payload)));
+    const decoded = payload && !newer && !sealed ? decodeDoc(payload) : '';
+    this.unreadable = !!payload && (sealed && !newer ? !isWholeSeal(payload) : !decoded);
     this.sealed = def && sealed && !this.unreadable ? payload : '';
     this.locker = null;
-    this.doc = def ? (newer || sealed ? '' : payload ? decodeDoc(payload) : def.blank()) : '';
+    this.doc = def ? (payload ? decoded : def.blank()) : '';
     this.edited = this.doc;
     this.envelope = takeHead(this.doc, ENVELOPE_KEYS)[0];
     // Icons outside the starter set are fetched, and the page redraws when they arrive (onIcons).
@@ -439,17 +449,14 @@ export class ToShell extends LitElement {
     this.doc = blank ? doc : this.envelopeOn(doc);
     this.changed = true;
     this.copied = false;
-    this.setTitle();
-    const run = ++this.sealRun;
-    if (!this.locker) return this.writeLink(app, encodeDoc(this.doc));
-    const id = this.kept.id;
-    const left = this.leftAt;
-    void pack(this.doc, this.locker).then((payload) => {
-      if (left !== this.leftAt) {
-        // The page has gone to another document meanwhile: this one's own entry has its last words, and the address is the other's.
-        if (id && run === this.sealRun) keep({ id, app, title: '', hash: routeHash(app, payload), at: Date.now() });
-      } else if (run === this.sealRun) this.writeLink(app, payload);
-    });
+    const sealing = this.sealing;
+    const run = ++sealing.run;
+    const entry = this.entry();
+    // Once the page has gone to another document, this one's last words go to its own entry, and the address is the other's.
+    const done = (payload: string) => (sealing.leave ? entry && sealing.leave(entry(payload)) : this.writeLink(app, payload));
+    if (!this.locker) return done(encodeDoc(this.doc));
+    if (!sealing.leave) this.setTitle();
+    void pack(this.doc, this.locker).then((payload) => run === sealing.run && done(payload));
   }
   private writeLink(app: string, payload: string) {
     madeHere.add(routeHash(app, payload));
@@ -465,6 +472,7 @@ export class ToShell extends LitElement {
   private onDocChange = (e: Event) => {
     this.edited = (e as DocChange).detail;
     this.staged = this.edited;
+    this.kept.begin();
     clearTimeout(this.projectTimer);
     this.projectTimer = window.setTimeout(this.flushLink, PAUSE);
     this.copied = false;
@@ -500,7 +508,7 @@ export class ToShell extends LitElement {
     if (want) window.addEventListener('beforeunload', this.onUnload);
     else window.removeEventListener('beforeunload', this.onUnload);
   }
-  private onUnload = (e: Event) => e.preventDefault();
+  private onUnload = (e: Event) => (this.flushLink(), e.preventDefault());
   /** Asks before following a link inside the site, when leaving would lose the document. */
   private onFollow = (e: MouseEvent) => {
     const a = (e.target as Element | null)?.closest?.('a[href^="#/"]') as HTMLAnchorElement | null;
@@ -553,10 +561,16 @@ export class ToShell extends LitElement {
   private state = this.kept.state;
   /** Keeps the document in the library 800 ms after the last change, when Save in browser is on. A blank document is not kept. */
   private keepSoon(payload: string) {
+    const entry = keeping() && this.entry();
+    if (entry) this.kept.soon(entry(payload));
+  }
+  /** The document as the library keeps it, given its payload; null for a blank one. */
+  private entry() {
     const def = this.def;
-    if (!def || !keeping() || !this.doc.trim() || this.doc === def.blank() || this.edited === def.blank()) return;
+    if (!def || !this.doc.trim() || this.doc === def.blank() || this.edited === def.blank()) return null;
     // With a password the library gets only the ciphertext: no name and no first words.
-    this.kept.soon({ app: def.id, title: this.locker ? '' : def.title(this.doc) || firstWords(this.doc), hash: routeHash(def.id, payload) });
+    const title = this.locker ? '' : def.title(this.doc) || firstWords(this.doc);
+    return (payload: string) => ({ app: def.id, title, hash: routeHash(def.id, payload) });
   }
   /** Mod+S: keeps the document now, or says why not. `said` is the toast once kept. */
   keepNow(said = t('shell-kept-on-this-device')) {

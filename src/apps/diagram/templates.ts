@@ -1,8 +1,4 @@
-/**
- * Diagram's templates, kind by kind: each kind's blank page first, named by its kind alone ("Mind map"; the lists add no
- * Blank of their own, def.ts's blankInTemplates), then two to four real ones. Each is canonical
- * TLO, as the kernel writes it, so it round-trips byte for byte (the corpus test holds every template).
- */
+/** The Diagram Maker's templates by kind. The first of each is the kind's blank page, named only by the kind. */
 import type { Template } from '../../kit/core/app.ts';
 import { t } from '../../kit/core/i18n.ts';
 import type { KindId } from './model.ts';
@@ -389,7 +385,7 @@ kind: net
 ~ Laptop -> Printer: prints
 `;
 
-/** A kind's blank page: the head naming it, nothing else; named by the kind, never "Blank" (Paul, 2026-10-09: "don't use the word 'Blank' over and over"). */
+/** A kind's blank page: only the head. */
 const blank = (kind: KindId): Template => ({ id: kind, name: kindName(kind), blurb: t('diagram-empty-kind-to-start-from', { kind: kindName(kind).toLowerCase() }), doc: `---\nkind: ${kind}\n---\n` });
 
 export const templates = (): Template[] => [

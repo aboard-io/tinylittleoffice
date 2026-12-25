@@ -1,10 +1,9 @@
 /**
- * Axe over every app at phone size (WebKit, 390 by 844), in light and in dark: the home page, then each app
- * of the registry opened on its first template. One test with soft assertions, so a run reports every app
- * and theme that fails rather than the first. (The smoke's axe covers the home, a text and the Display Link
- * at both sizes; the diagram spec, its own pages.)
+ * Runs axe on all apps at phone size (WebKit, 390 by 844), in light and dark: the home page, then each app with its
+ * first template. It is one test with soft assertions, so that a run reports all failures. smoke.spec.ts checks the
+ * home page, a text and the Display Link at both sizes, and diagram.spec.ts its own pages.
  *
- *   PW_PORT=4423 npx playwright test e2e/a11y.spec.ts --project=phone
+ * PW_PORT=4423 npx playwright test e2e/a11y.spec.ts --project=phone
  */
 import { test, expect, type Page } from '@playwright/test';
 import { settled } from './settled.ts';
@@ -13,17 +12,16 @@ import { apps } from '../src/kit/core/apps.ts';
 import { encodeDoc } from '../src/kit/core/codec.ts';
 import { routeHash } from '../src/kit/core/route.ts';
 
-// The theme script in the page tells iOS alone that the page may not zoom (see smoke.spec.ts), which axe's
-// meta-viewport rule cannot know.
+// The theme script turns off zooming only on iOS (see smoke.spec.ts), and axe's meta-viewport rule cannot know that.
 const axe = (page: Page) => new AxeBuilder({ page }).disableRules(['meta-viewport']).analyze();
-/** A violation in a line: the rule, and where. */
+/** A violation as one line: the rule, and where. */
 const said = (v: Awaited<ReturnType<typeof axe>>['violations'][number]) =>
   `${v.id} (${v.impact}): ${v.nodes
     .slice(0, 3)
     .map((n) => `${n.target.map(String).join(' >> ')}${n.any[0]?.message ? ` [${n.any[0].message}]` : ''}`)
     .join(', ')}${v.nodes.length > 3 ? ` and ${v.nodes.length - 3} more` : ''}`;
 
-/** Until the editor's element is defined and drawn, and the fonts are in. */
+/** Waits until the editor's element is defined and drawn, and the fonts are loaded. */
 async function drawn(page: Page) {
   await page.waitForFunction(() => {
     const el = document.querySelector('main.to-main > *');
@@ -33,9 +31,9 @@ async function drawn(page: Page) {
 }
 
 /**
- * Until the page is the one asked for and its theme is written: the theme script in the page before the first paint,
- * kit/ui/theme.ts after it. Under load a look at <html> came while the page was still on its way (an empty document, no data-theme
- * for five seconds): the wait is for the page to have read its head, with Playwright's own patience, then the theme.
+ * Waits until the requested page has loaded and its theme is set, by the theme script before the first paint or by
+ * kit/ui/theme.ts after it. On a loaded machine <html> may still belong to an empty document, so wait for the page's
+ * head first and then for the theme.
  */
 async function themed(page: Page, scheme: 'light' | 'dark') {
   await page.waitForFunction(() => document.readyState !== 'loading' && !!document.documentElement.dataset.theme && location.protocol !== 'about:');
@@ -55,7 +53,7 @@ test('axe finds nothing in any app, at phone size, light and dark', async ({ pag
     expect.soft((await axe(page)).violations.map(said), `home, ${scheme}`).toEqual([]);
     for (const app of apps()) {
       const tpl = (await app.templates())[0];
-      // A fresh load each time, so nothing of the app before is on the page.
+      // A fresh load each time, so nothing of the previous app is on the page.
       await page.goto('about:blank');
       await page.goto(`/${routeHash(app.id, encodeDoc(tpl.doc))}`);
       await themed(page, scheme);
@@ -66,7 +64,7 @@ test('axe finds nothing in any app, at phone size, light and dark', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('axe finds nothing in the bar’s More ▾, open, nor in a menu within it', async ({ page }, info) => {
+test("axe finds nothing in the bar's More ▾, or in a menu inside it", async ({ page }, info) => {
   const menu = () => new AxeBuilder({ page }).include('.to-editor to-bar').analyze();
   for (const [id, within] of [
     ['write', 'write-look'],
@@ -80,7 +78,7 @@ test('axe finds nothing in the bar’s More ▾, open, nor in a menu within it',
     await page.goto('about:blank');
     await page.goto(`/${routeHash(id, encodeDoc(tpl.doc))}`);
     await drawn(page);
-    // On a phone the bar comes with the focus in the document (kit/ui/chrome.ts).
+    // On a phone the bar shows only while the document has the focus (kit/ui/chrome.ts).
     const surface = page.locator(id === 'write' ? 'to-write-editor to-text .tx' : 'svg.draw-canvas').first();
     if (info.project.use.hasTouch) await surface.tap({ position: { x: 4, y: 4 } });
     const more = page.locator('.to-editor .to-more');
@@ -95,9 +93,9 @@ test('axe finds nothing in the bar’s More ▾, open, nor in a menu within it',
   }
 });
 
-// What VoiceOver is given for the Word Processor's words (WebKit, phone size): the first template's paragraphs as
-// they are written, and a template's lists as lists, each item with its level, a task with its state before its words.
-test('the Word Processor’s words, as a screen reader is given them', async ({ page }, info) => {
+// What a screen reader such as VoiceOver gets for the Word Processor's text (WebKit, phone size): paragraphs, and lists
+// with each item's level and a task's state before its text.
+test("a screen reader gets the Word Processor's paragraphs and lists", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'WebKit at phone size');
   const write = apps().find((a) => a.id === 'write')!;
   const open = async (doc: string) => {
@@ -135,14 +133,14 @@ test('the Word Processor’s words, as a screen reader is given them', async ({ 
       - list:
         - listitem [level=1]: not done Who does what, by when
   `);
-  // The places Playwright's snapshot leaves out: each item's position and how many.
+  // Playwright's snapshot leaves out each item's position and the size of its list, so check them here.
   const items = page.locator('to-write-editor to-text .tx li');
   expect(await items.evaluateAll((li) => li.map((l) => `${l.getAttribute('aria-posinset')}/${l.getAttribute('aria-setsize')}`))).toEqual(['1/2', '2/2', '1/1', '1/1']);
 });
 
-// What VoiceOver is given for a Display Link (WebKit, phone size): the document's words, its headings, its table and
-// its list, not pictures of its pages (Paul, 2026-10-11: "Deal with the Display Link"); the pages are hidden from it.
-test('a Display Link, as a screen reader is given it', async ({ page }, info) => {
+// For a Display Link a screen reader gets the document's text, headings, table and list. The pictures of the pages are
+// hidden from it.
+test("a screen reader gets a Display Link's text and not its pictures", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'WebKit at phone size');
   const minutes = (
     await apps()

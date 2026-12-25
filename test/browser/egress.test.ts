@@ -1,10 +1,9 @@
-// What leaves the browser when a document is made a short link, sealed under a password, sealed again after an edit
-// and opened again: ciphertext, and no word, link, key or password in any form a leak would take. Every request is
-// recorded outside the page, by the browser's own record (test/egress.ts), so a way out the page's code finds, or a
-// dependency's, is seen like any other; and what the page leaves on the device is swept for the same secrets. The
-// shortener answering is the real one, its landing page opened in a tab of its own at its own address. The leaks made
-// on purpose at the end must each be found, so the test is known to see what it says it sees. What carries the link
-// itself (a chat, the browser's history) is not covered: docs/threat-model.md.
+// Checks that no text, link, key or password leaves the browser when a document gets a short link, is locked with a
+// password, edited, and opened again. All requests are recorded by the browser outside the page (test/egress.ts), so
+// requests from dependencies are seen too. The storage on the device is searched for the same secrets. The shortener is
+// the real one, with its landing page opened in its own tab. The last tests leak secrets on purpose and check that each
+// leak is found. Places where the link itself travels, such as a chat or the browser's history, are outside this test:
+// see docs/threat-model.md.
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { link, mount, openShare, until } from './helpers.ts';
@@ -24,18 +23,20 @@ import { write } from '../../src/doc/index.ts';
 type Told<F> = F extends (ctx: never, ...args: infer A) => infer R ? (...args: A) => R : never;
 const { egressStart, egressClear, egressSent, egressStop, egressVisit } = commands as unknown as { [K in keyof typeof egressCommands]: Told<(typeof egressCommands)[K]> };
 
-/* ---------- a secret, in whatever form it left ---------- */
+/* ---------- finding a secret in any encoding ---------- */
 
 const bytesOf = (s: string) => new TextEncoder().encode(s);
-/** Bytes as text of one character each, so that words and raw bytes are looked for alike. */
+/** Bytes as a string with a character per byte, so that text and raw bytes can be searched the same way. */
 const plain = (b: Uint8Array) => Array.from(b, (x) => String.fromCharCode(x)).join('');
-/** A secret in twelve-byte pieces: half a key is a leak too. (What is left over at the end goes with the last.) */
+/**
+ * Splits a secret into twelve-byte pieces, because half a key is a leak too. A remainder is joined to the last piece.
+ */
 const pieces = (b: Uint8Array) => Array.from({ length: Math.max(1, Math.floor(b.length / 12)) }, (_, i, all = Math.floor(b.length / 12)) => b.slice(i * 12, i + 1 >= all ? b.length : (i + 1) * 12));
-/** The characters of base64 the bytes alone decide, wherever in a longer text they fall: at each of the three places a byte can. */
+/** The base64 characters that depend only on these bytes, for each of the three alignments in a longer text. */
 const base64 = (b: Uint8Array) => [0, 1, 2].map((o) => btoa('\0'.repeat(o) + plain(b)).slice(Math.ceil((8 * o) / 6), Math.floor((8 * (o + b.length)) / 6)));
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 
-/** A text as it is, and with what a URL, a form or JSON writes undone, one in another too. */
+/** A text as it is, and with URL, form and JSON escapes undone, also when nested. */
 function readings(text: string): Set<string> {
   const undo = [
     (s: string) => s.replace(/%([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))),
@@ -46,7 +47,10 @@ function readings(text: string): Set<string> {
   for (let depth = 0; depth < 2; depth++) for (const s of [...all]) for (const f of undo) all.add(f(s));
   return all;
 }
-/** The names of the secrets a text holds: raw, percent-encoded or JSON's, base64 or base64url (with "-", or "~" as links have it) or hex, whole or a piece. Case is let go, as a host's name lets it go. */
+/**
+ * The names of the secrets found in a text: raw, percent-encoded, in JSON, base64, base64url (with "-", or "~" as in
+ * our links) or hex, whole or in pieces. Case is ignored, since host names ignore it.
+ */
 function secretsIn(text: string, secrets: Record<string, string | Uint8Array>): string[] {
   const forms = [...readings(text)].map((s) => s.toLowerCase()).flatMap((s) => [s, s.replace(/[-~]/g, '+').replace(/_/g, '/')]);
   return Object.keys(secrets).filter((name) => {
@@ -56,7 +60,7 @@ function secretsIn(text: string, secrets: Record<string, string | Uint8Array>): 
   });
 }
 
-/** Everything of this origin's on the device, as text. */
+/** All of this origin's storage on the device, as text. */
 async function kept(): Promise<string> {
   const out: unknown[] = [{ ...localStorage }, { ...sessionStorage }, document.cookie, document.referrer, history.state];
   for (const { name } of await indexedDB.databases()) {
@@ -72,9 +76,12 @@ async function kept(): Promise<string> {
 }
 const done = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => ((r.onsuccess = () => ok(r.result)), (r.onerror = () => no(r.error))));
 
-/** What was sent, held to all of it: no secret anywhere, only hosts the site lists, and nothing but the shortener's POST with a body or a method that writes. */
+/**
+ * Checks all requests: no secrets, only hosts that the site lists, and no body or writing method except the shortener's
+ * POST.
+ */
 async function nothingLeft(secrets: Record<string, string | Uint8Array>, posts: number): Promise<Sent[]> {
-  // One request of the test's own, last: the record was still being kept when everything before it was done.
+  // A last request from the test proves that the recording was still running at the end.
   await fetch('/favicon.svg?last');
   const sent = await egressSent();
   expect(sent.at(-1)?.url).toBe(`${location.origin}/favicon.svg?last`);
@@ -89,7 +96,7 @@ async function nothingLeft(secrets: Record<string, string | Uint8Array>, posts: 
   return writes;
 }
 
-/* ---------- the flows ---------- */
+/* ---------- making, locking and opening links ---------- */
 
 const WORDS = 'The zebra crossing at Łódź closes on Tuesday';
 const TITLE = 'Quarterly redundancies';
@@ -115,7 +122,7 @@ async function press(root: ParentNode, selector: string) {
   await until(() => !!root.querySelector(selector), `${selector} never came`);
   root.querySelector<HTMLElement>(selector)!.click();
 }
-/** Words typed at the start of the document, and the link brought up to them. */
+/** Types at the start of the document and waits until the link has the change. */
 async function type(shell: ToShell, words: string) {
   const before = payload();
   const text = shell.querySelector<ToText>('to-text')!;
@@ -134,14 +141,14 @@ async function unlock(root: ParentNode, password: string) {
   field.dispatchEvent(new Event('input', { bubbles: true }));
   root.querySelector<HTMLButtonElement>('.to-unlock-dialog dialog[open] .to-unlock-go')!.click();
 }
-/** The key a password gives a sealed link, worked out here with WebCrypto alone (docs/crypto/password.md). */
+/** Derives the key of a locked link from its password with WebCrypto alone (docs/crypto/password.md). */
 async function keyBytes(password: string, sealed: string): Promise<Uint8Array> {
   const base = await crypto.subtle.importKey('raw', bytesOf(password.normalize('NFKC')), 'HKDF', false, ['deriveBits']);
   const salt = unwrap(sealed).bytes.slice(0, 16);
   return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: bytesOf('tinylittleoffice sealed v1') }, base, 256));
 }
 
-test('a short link, made in Share and opened at the shortener’s own page: one POST of ciphertext, its IV and a lifetime, and the key goes nowhere', async () => {
+test('a short link sends one POST of ciphertext and no key', async () => {
   const shell = await mount(`#/b2/write/${encodeDoc(DOC)}`);
   await drawn(shell);
   await openShare(shell);
@@ -149,13 +156,13 @@ test('a short link, made in Share and opened at the shortener’s own page: one 
   await until(() => !!shell.querySelector('.to-short-field'), 'no short link came');
   const short = shell.querySelector<HTMLInputElement>('.to-short-field')!.value;
   const key = short.split('#')[1];
-  // Opened as anyone would: the page decrypts, and goes to the document, its key left behind.
+  // Open it as a visitor would: the page decrypts it and goes to the document, without the key in the address.
   const visit = await egressVisit(short);
   expect(visit.at.startsWith(`${shell.link}?s=`), visit.at).toBe(true);
   const secrets = { words: WORDS, title: TITLE, 'the long link': shell.link.split('#')[1], payload: payload(), key, 'the key’s bytes': fromBase64Url(key) };
   expect(secretsIn(visit.kept, secrets)).toEqual([]);
   const [post] = await nothingLeft(secrets, 1);
-  // What was sent is what the key opens: ciphertext, and the document's own.
+  // The key opens what was sent, so it was the document's ciphertext.
   const { c, iv, ttl } = JSON.parse(post.body);
   expect(ttl).toBe(7 * 86400);
   const raw = await crypto.subtle.importKey('raw', Uint8Array.from(fromBase64Url(key)), 'AES-GCM', false, ['decrypt']);
@@ -163,12 +170,12 @@ test('a short link, made in Share and opened at the shortener’s own page: one 
   expect(new TextDecoder().decode(opened)).toBe(shell.link);
 });
 
-test('a password set, the document edited, the sealed link opened again, with Save in browser on: nothing is sent, and the device keeps ciphertext', async () => {
+test('locking, editing and reopening send nothing and store only ciphertext', async () => {
   setKeeping(true);
   const plainLink = encodeDoc(DOC);
   const shell = await mount(`#/b2/write/${plainLink}`);
   await drawn(shell);
-  // Kept while it was plain, so that its sealing must take the plain one off the device.
+  // It was saved unencrypted first, so locking must remove that copy.
   shell.keepNow();
   expect(secretsIn(await kept(), { title: TITLE })).toEqual(['title']);
   await openShare(shell);
@@ -180,12 +187,12 @@ test('a password set, the document edited, the sealed link opened again, with Sa
   const first = payload();
   await type(shell, 'Also: ');
   const second = payload();
-  // Sealed again under the same key, with an IV of its own.
+  // It is encrypted again with the same key and a new IV.
   const [a, b] = [first, second].map((p) => unwrap(p).bytes);
   expect(hex(b.slice(0, 16))).toBe(hex(a.slice(0, 16)));
   expect(hex(b.slice(16, 28))).not.toBe(hex(a.slice(16, 28)));
   shell.keepNow();
-  // Opened in a visit that has forgotten the key.
+  // Open it in a visit that does not have the key.
   await setPrivate(true);
   setKeeping(true);
   const again = await mount(`#/b2/write/${second}`);
@@ -200,7 +207,7 @@ test('a password set, the document edited, the sealed link opened again, with Sa
   );
 });
 
-test('a locked document placed in another, opened there: its words stay in memory', async () => {
+test('a locked document opened inside another stays in memory only', async () => {
   const password = generatePassword();
   const sealed = await pack(DOC, await lockWith(password));
   const outer = write({ head: {}, blocks: [{ k: 'p', runs: [{ t: 'Before' }] }, lockedFence('write', sealed)] });
@@ -211,7 +218,7 @@ test('a locked document placed in another, opened there: its words stay in memor
   await nothingLeft({ words: WORDS, title: TITLE, password, 'the key’s bytes': await keyBytes(password, sealed) }, 0);
 });
 
-/* ---------- the leaks it must find ---------- */
+/* ---------- leaks made on purpose ---------- */
 
 const KEY = 'q7Rk~2_Zx81LmNfT0aWcYb5uHdEoVgSj3iPnKt6MwQA';
 const PASSWORD = 'k7Rwm-Xq9Pz-aB3cD-eF5gH-jK7mN';
@@ -256,7 +263,7 @@ const socket = (said: string) =>
 test.each(LEAKS)('a leak is found: %s', async (_name, secret, leak) => {
   document.body.innerHTML = '';
   await leak();
-  // Seen once the browser has asked: a picture, a frame or a beacon goes a moment after.
+  // Wait until the browser has made the request: an image, a frame or a beacon is sent a moment later.
   await expect.poll(async () => (await egressSent()).flatMap((r) => secretsIn(`${r.url}\n${r.headers}\n${r.body}`, SECRETS))).toContain(secret);
   document.body.innerHTML = '';
 });
@@ -288,7 +295,7 @@ test.each(KEPT)('something kept is found: %s', async (_name, secret, keep, clear
   }
 });
 
-test('what is no leak is none: ciphertext, a key’s neighbor, the words of another document', () => {
+test('ciphertext, a similar key and other text are not reported as leaks', () => {
   for (const s of ['', url64(plain(crypto.getRandomValues(new Uint8Array(4000)))), KEY.split('').reverse().join(''), 'The crossing is open on Tuesday', PASSWORD.slice(0, 11)])
     expect(secretsIn(s, SECRETS)).toEqual([]);
 });

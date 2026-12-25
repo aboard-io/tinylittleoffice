@@ -1,9 +1,6 @@
-// A page that is not the site holds an editor (docs/library.md): src/editors.ts mounts one with the page's own host, typing
-// is the document the page is told, undo is answered inside it, and where a placed document opens is the host's answer,
-// never the address, and the page's own commands are declared, drawn and answered as the kit's are. A page that shares
-// the document hears each change as its ops, and hands another's in. No shell is on the page: this file imports none of
-// it. A page that only shows a document mounts it read-only and hears an item activated in it; a page's toast can offer
-// an action.
+// An editor on a page other than the site (docs/library.md): src/editors.ts mounts it with the page's own host, without
+// the shell. Covered here: the ops and text a page receives, another person's ops, placed documents, the page's own
+// commands, read-only editors, toasts, settings and styles.
 import { html, render } from 'lit';
 import { expect, test } from 'vitest';
 import {
@@ -35,7 +32,7 @@ import type { ToWriteEditor } from '../../src/apps/write/editor.ts';
 import { apply, applyAll, invertAll, parse, plainText, rebase, transform, write, type Op } from '../../src/doc/index.ts';
 import { tick, until } from './wait.ts';
 
-/** The page's own host: its documents open at its own addresses, and only its links name a document. */
+/** The page's own host. Documents open at its own addresses, and only its links name a document. */
 const links: string[] = [];
 Object.assign(host, {
   link: (lang: string, body: string, opts?: { display?: boolean }) => (links.push(`${lang}:${body.trim()}`), `https://host.test/open/${lang}?n=${links.length}${opts?.display ? '&display' : ''}`),
@@ -52,7 +49,7 @@ const type = async (el: Element, s: string) => {
 };
 const said = (text: string) => parse(text).blocks.map((b) => (b.k === 'p' ? plainText(b.runs) : b.k));
 
-test('a Write editor on a bare page: typing is the text the page is told, with no shell and no link', async () => {
+test('an editor works on a bare page with no shell, and sends the page its text', async () => {
   document.body.innerHTML = '<main class="to-main"></main>';
   const changes: string[] = [];
   const { editor } = await mount('write', '', document.querySelector('main')!, (t) => changes.push(t));
@@ -64,20 +61,23 @@ test('a Write editor on a bare page: typing is the text the page is told, with n
   expect(location.hash).toBe('');
 });
 
-test('Mod+Z inside the editor undoes, as the site’s page answers it', async () => {
+test('Mod+Z inside the editor undoes', async () => {
   document.body.innerHTML = '<main class="to-main"></main>';
   const changes: string[] = [];
   const { editor } = await mount('write', '', document.querySelector('main')!, (t) => changes.push(t));
   await type(editor, 'ab');
   await until(() => said(changes.at(-1) ?? '').join('') === 'ab');
-  // One burst of typing is one history entry (kit/core/element.ts): one undo takes both letters.
+  // A burst of typing is one history entry (kit/core/element.ts), so one undo removes both letters.
   words(editor).dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
   await until(() => changes.at(-1)!.trim() === '', 'the undo never reached the editor');
 });
 
-/** What a page sharing the document hears from an editor, in order: each change's ops, then its text. */
+/** What a page receives from an editor, in order: each change's ops, then its text. */
 type Heard = { ops: Op[]; base: number } | string;
-/** A Write editor mounted over `text` on a bare page, the caret put at `block`, `offset`, and what the page hears. */
+/**
+ * Mounts a Write editor with `text` on a bare page, with the caret at `offset` of `block`, and records what the page
+ * receives.
+ */
 async function shared(text: string, block: number, offset: number) {
   document.body.innerHTML = '<main class="to-main"></main>';
   const heard: Heard[] = [];
@@ -88,7 +88,10 @@ async function shared(text: string, block: number, offset: number) {
   await editor.text.updateComplete;
   return { ...m, editor, heard };
 }
-/** Each change's ops, applied to the page's own document, give the text the change that follows them carries, and each `base` is the count applied before; the document at the end. */
+/**
+ * Applies each change's ops to a copy of the document and checks that it gives the text that follows, and that `base`
+ * counts the ops before. Returns the final document.
+ */
 function replay(start: string, heard: Heard[]): string {
   let doc = parse(start);
   let n = 0;
@@ -103,21 +106,21 @@ function replay(start: string, heard: Heard[]): string {
 }
 const undoKey = (el: Element) => words(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
 
-test('every change is told as its ops: applied to the text before it they give the next docchange’s text, an undo’s too', async () => {
+test('each change is sent as ops that give the next text, undo included', async () => {
   const start = 'Hello.\n';
   const { editor, heard } = await shared(start, 0, 6);
-  // docops is the element's own: an editor held inside another says nothing of the document around it.
+  // docops does not bubble, so an editor inside another sends nothing to the outer document's page.
   const bubbled: Event[] = [];
   document.addEventListener('docops', (e) => bubbled.push(e));
   await type(editor, ' Hi');
   words(editor).dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertParagraph', bubbles: true, cancelable: true, composed: true }));
   await until(() => (heard.at(-1) as string).startsWith('Hello. Hi\n\n'), 'the Enter never reached the page');
-  // The paragraph split, the new one empty (written as a line break of its own).
+  // The paragraph was split, and the empty new one is written as a line break.
   const split = heard.at(-1);
   await type(editor, 'Yo');
   await until(() => heard.at(-1) === 'Hello. Hi\n\nYo\n', 'the typing never reached the page');
   expect(replay(start, heard)).toBe('Hello. Hi\n\nYo\n');
-  // The undo takes the last burst back, and its ops (the inverse) do the same to the page's document.
+  // Undo reverts the last burst. Its ops, the inverse, do the same to the page's document.
   const before = heard.length;
   undoKey(editor);
   await until(() => heard.length > before, 'the undo was never told');
@@ -126,13 +129,13 @@ test('every change is told as its ops: applied to the text before it they give t
   expect(bubbled).toStrictEqual([]);
 });
 
-test('another’s ops land with nothing told, the caret carried past them, and an undo here takes back only what was typed here', async () => {
+test("another person's ops are applied silently, and undo skips them", async () => {
   const start = 'One.\n\nTwo.\n';
   const { editor, applyRemote, heard } = await shared(start, 1, 3);
   await type(editor, 'X');
   await until(() => heard.at(-1) === 'One.\n\nTwoX.\n', 'the typing never reached the page');
   const local = heard.flatMap((h) => (typeof h === 'string' ? [] : h.ops));
-  // Another client put a paragraph in at the top: the page hands it in, as its server ordered it after the letter.
+  // Another client inserted a paragraph at the top, which the server ordered after the letter typed here.
   const remote: Op[] = [{ op: 'splice', at: 0, n: 0, blocks: [{ k: 'p', runs: [{ t: 'Zero.' }] }] }];
   const told = heard.length;
   applyRemote(remote);
@@ -141,9 +144,9 @@ test('another’s ops land with nothing told, the caret carried past them, and a
   expect(heard.length).toBe(told);
   expect(editor.value).toBe('Zero.\n\nOne.\n\nTwoX.\n');
   expect(editor.text.sel).toStrictEqual({ anchor: { block: 2, offset: 4 }, focus: { block: 2, offset: 4 } });
-  // The page's document: what it was told, and the other client's op after it.
+  // The page's document: the ops it received, then the other client's op.
   const page = applyAll(parse(replay(start, heard)), remote);
-  // The undo's ops are the letter's inverse rebased over the other's op, as the page would work them out.
+  // The undo's ops are the inverse of the letter's, rebased over the other op, as the page would compute them.
   undoKey(editor);
   await until(() => heard.length > told, 'the undo was never told');
   const undo = heard[told] as { ops: Op[]; base: number };
@@ -151,10 +154,10 @@ test('another’s ops land with nothing told, the caret carried past them, and a
   expect(undo.base).toBe(local.length + remote.length);
   expect(write(applyAll(page, undo.ops))).toBe('Zero.\n\nOne.\n\nTwo.\n');
   expect(heard.at(-1)).toBe('Zero.\n\nOne.\n\nTwo.\n');
-  // The caret where the letter was typed, carried past the other's paragraph.
+  // The caret is still where the letter was typed, after the new paragraph.
   const back = { anchor: { block: 2, offset: 3 }, focus: { block: 2, offset: 3 } };
   await until(() => JSON.stringify(editor.text.sel) === JSON.stringify(back), 'the caret never came back to where the letter was');
-  // An op that takes away the block the caret is in leaves it within the document.
+  // An op that deletes the caret's block leaves the caret within the document.
   applyRemote([{ op: 'splice', at: 1, n: 2, blocks: [] }]);
   await editor.updateComplete;
   await editor.text.updateComplete;
@@ -163,10 +166,10 @@ test('another’s ops land with nothing told, the caret carried past them, and a
   expect(editor.text.sel!.focus.offset).toBeLessThanOrEqual(5);
 });
 
-test('another’s op that leaves a mark on a space at its edge lands as the text says it: the editor holds the server’s words', async () => {
-  // "a b c" bold. Here "c" is taken out (settled: the space before it let go of the bold); at once another takes out
-  // "b", which alone leaves the bold inside "a  c". The server orders ours first and the other's after it, unchanged:
-  // together they leave a bold space after "a" with a plain one after it, which the text writes "**a**  ".
+test("when another's op puts a mark on an edge space, the editor holds the text as read back", async () => {
+  // "a b c" is bold. Here "c" is deleted, and the space before it is no longer bold. At the same time another person
+  // deletes "b", which alone leaves bold inside "a  c". The server puts ours first. Together the ops leave a bold space
+  // after "a" and a plain one after it, which is written "**a**  ".
   const start = '**a b c**\n';
   const { editor, applyRemote, heard } = await shared(start, 0, 5);
   words(editor).dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true, composed: true }));
@@ -174,20 +177,20 @@ test('another’s op that leaves a mark on a space at its edge lands as the text
   const local = heard.flatMap((h) => (typeof h === 'string' ? [] : h.ops));
   const theirs: Op = { op: 'text', at: 0, from: 2, to: 3, runs: [] };
   const over = transform(theirs, local[0], 'right')!;
-  // The server keeps the text: each op applied to what its text reads back as.
+  // The server stores text, so each op is applied to the document its text reads back as.
   const server = write(apply(parse(write(applyAll(parse(start), local))), over));
   applyRemote([over]);
   await editor.updateComplete;
   await editor.text.updateComplete;
   expect(editor.value).toBe(server);
   expect(editor.text.blocks).toStrictEqual(parse(server).blocks);
-  // An undo here still applies, and leaves the words as the text says them.
+  // Undo here still applies, and the words match the text.
   undoKey(editor);
   await until(() => heard.length > 2, 'the undo was never told');
   expect(editor.text.blocks).toStrictEqual(parse(editor.value).blocks);
 });
 
-test('a deck written loosely is loosened as it arrives: told as ops like any change, and nothing to undo', async () => {
+test('a loosely written deck is normalized on load, sent as ops and not undoable', async () => {
   document.body.innerHTML = '<main class="to-main"></main>';
   const start = '# Plan\n\nShip it.\n\n# Budget\n\nSmall.\n';
   const heard: Heard[] = [];
@@ -197,7 +200,7 @@ test('a deck written loosely is loosened as it arrives: told as ops like any cha
   expect((editor as unknown as { canUndo: boolean }).canUndo).toBe(false);
 });
 
-test('where a placed document opens is the host’s answer, and a pasted link is the host’s to read', async () => {
+test('the host decides where a placed document opens and how a link is read', async () => {
   await setup();
   const tag = await editorTag('outline');
   document.body.innerHTML = '<main class="to-main"></main>';
@@ -210,10 +213,10 @@ test('where a placed document opens is the host’s answer, and a pasted link is
   await until(() => !!el.querySelector('.ol-doc a'), 'the placed sheet was never drawn');
   const a = el.querySelector<HTMLAnchorElement>('.ol-doc a')!;
   expect(a.href).toMatch(/^https:\/\/host\.test\/open\/sheet\?n=\d+$/);
-  // The sheet as the item holds it, its lines indented under the item: the host is given the text as the document has it.
+  // The host gets the sheet's text as written in the document, where its lines are indented under the item.
   expect(links.at(-1)!.replace(/\n\s+/g, '\n')).toBe('sheet:Item | Cost:money\n--- | ---\nRent | 1200');
-  // The page's own link to the same kind of document, pasted over the card: the host reads it, and the document under
-  // the item is the one it names (the way an edit made in its own app comes back).
+  // A link from this page to a sheet, pasted over the card, replaces the document under the item. This is how an edit
+  // made in the other app comes back.
   const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
   paste.clipboardData!.setData('text/plain', 'host:sheet/Item | Cost:money\n--- | ---\nRent | 1500\n');
   el.querySelector('.ol-doc')!.dispatchEvent(paste);
@@ -221,13 +224,13 @@ test('where a placed document opens is the host’s answer, and a pasted link is
   expect(changes.at(-1)).not.toContain('1200');
 });
 
-test('a page’s own commands: declared as the kit’s, drawn by its bar, and a key typed in the words that no scope inside takes is the page’s', async () => {
-  // The page's scope is this test's, not the site's: test/browser/setup.ts keeps its runs out of the map the registry's
-  // lint reads (test/commands-covered.json), which holds the site's commands to a test.
-  /** The page's context: a host's board, with a record in hand. */
+test("a page's own commands are drawn in its bar and run by their keys", async () => {
+  // This scope exists only in the test. test/browser/setup.ts leaves its runs out of test/commands-covered.json, which
+  // tracks the site's commands.
+  /** The page's context: a board with a current record. */
   const board = { record: 'r1', done: [] as string[] };
   type Board = typeof board;
-  // Words of the page's own, not messages of en.ftl: a function of the context.
+  // Labels from the page and not from en.ftl, given as functions of the context.
   const open = command<Board>({
     id: 'host.open',
     scope: 'host',
@@ -236,7 +239,7 @@ test('a page’s own commands: declared as the kit’s, drawn by its bar, and a 
     where: ['bar'],
     does: (b) => void b.done.push(`open ${b.record}`),
   });
-  // Bound to a key the words take: the inner scope wins, and this never runs from inside them.
+  // This key is also used in text. The inner scope takes it, so this command does not run from there.
   const bolder = command<Board>({ id: 'host.bolder', scope: 'host', label: () => 'Bolder', keys: 'Mod+B', where: ['keys-only'], does: (b) => void b.done.push('bolder') });
   register([open, bolder]);
   document.body.innerHTML = '<main></main><div class="page-bar"></div>';
@@ -249,13 +252,13 @@ test('a page’s own commands: declared as the kit’s, drawn by its bar, and a 
   };
   expect(press({ key: '(', code: 'Digit9', shiftKey: true }).defaultPrevented).toBe(true);
   expect(board.done).toStrictEqual(['open r1']);
-  // Mod+B is the words' (bold): taken inside, it never reaches the page's scope.
+  // Mod+B is bold in the text and does not reach the page's scope.
   expect(press({ key: 'b', code: 'KeyB' }).defaultPrevented).toBe(true);
   expect(board.done).toStrictEqual(['open r1']);
-  // Mod+S is the site's Keep, which a bare page has nothing for: the kit passes it on, and it stays the browser's.
+  // Mod+S saves on the site. A bare page has no command for it, so the browser gets it.
   expect(press({ key: 's', code: 'KeyS' }).defaultPrevented).toBe(false);
 
-  // The page's bar, drawn by the kit's cmdTool: the command's words in this context, and a click runs it.
+  // The page's bar drawn by the kit's cmdTool, with the label for this context. A click runs the command.
   board.record = 'r2';
   render(html`<to-bar>${cmdTool(open, board)}</to-bar>`, document.querySelector<HTMLElement>('.page-bar')!);
   const button = document.querySelector<HTMLButtonElement>('.page-bar button.cmd-host-open')!;
@@ -265,18 +268,18 @@ test('a page’s own commands: declared as the kit’s, drawn by its bar, and a 
 });
 
 /**
- * A selector that names the page's root or body, or the site's shell and the chrome's header, menu button and Share:
- * what the editors' stylesheet never names.
+ * Matches selectors for the page's root or body, or for the site's shell, header, menu button and Share, which the
+ * editors' stylesheet must not contain.
  */
 const PAGE = /(^|[\s>+~(,])(html|body|to-shell|to-chrome)(?=$|[\s.#:[>+~),])|\.to-(header|burger|share-btn)(?![\w-])/;
-/** Every style rule's selector in a list of rules, inside layers, media and nested rules alike. */
+/** The selectors of all style rules in a list, including those inside layers, media queries and nested rules. */
 const selectors = (rules: CSSRuleList): string[] =>
   [...rules].flatMap((r) => [...(r instanceof CSSStyleRule ? [r.selectorText] : []), ...('cssRules' in r ? selectors((r as CSSGroupingRule).cssRules) : [])]);
-/** The library's stylesheets on the page: the ones the dev server put there from the source (src/editors.css, each app's). */
+/** The library's stylesheets as the dev server adds them from the source: src/editors.css and each app's. */
 const library = () => [...document.styleSheets].filter((s) => (s.ownerNode as HTMLElement | null)?.dataset?.viteDevId?.includes('/src/'));
 
-test('the page keeps its own body and the editors keep their look: the stylesheet names nothing of the page or the site’s chrome', async () => {
-  // Every app's editor loaded, so every app's own sheet is on the page too.
+test("the editors' stylesheet does not style the page's own body or the site's shell", async () => {
+  // Load all editors, so that all apps' styles are on the page.
   await Promise.all(apps().map((a) => editorTag(a.id)));
   document.body.innerHTML = '<main></main>';
   const { editor } = await mount('write', '', document.querySelector('main')!, () => {});
@@ -288,9 +291,9 @@ test('the page keeps its own body and the editors keep their look: the styleshee
   expect(all.length).toBeGreaterThan(500);
   expect(all.filter((s) => PAGE.test(s))).toStrictEqual([]);
 
-  // The page's own rules for its body, as weak as rules can be: in a layer before every one of the library's, of no
-  // specificity, so any rule of the library's for the body would outweigh them. The test runner's own page (whose
-  // sheets set the body's margin outside any layer) is set aside while the body is read.
+  // The page's rules for its body are as weak as possible: in a layer before the library's, with no specificity. Any
+  // library rule for the body would override them. The test runner's own stylesheets, which set the body's margin
+  // outside a layer, are disabled during the check.
   const own = document.createElement('style');
   own.textContent = '@layer page { :where(body) { margin: 7px; background: rgb(250, 240, 230); font-family: Georgia, serif; } }';
   document.head.prepend(own);
@@ -299,8 +302,8 @@ test('the page keeps its own body and the editors keep their look: the styleshee
   try {
     const body = getComputedStyle(document.body);
     expect([body.marginTop, body.marginLeft, body.backgroundColor, body.fontFamily]).toStrictEqual(['7px', '7px', 'rgb(250, 240, 230)', 'Georgia, serif']);
-    // The editor is the kit's: its bar a row on the tokens' ground (var(--to-bg) resolved, not the page's showing
-    // through) in the nav's scale, its words in the tokens' type rather than the page's.
+    // The editor uses the kit's tokens and not the page's styles: the bar's background is var(--to-bg) at the nav's
+    // size, and the text has the tokens' font.
     const bar = getComputedStyle(editor.querySelector('to-bar')!);
     expect(bar.display).toBe('flex');
     expect(bar.getPropertyValue('--to-nav-font')).not.toBe('');
@@ -312,7 +315,7 @@ test('the page keeps its own body and the editors keep their look: the styleshee
   }
 });
 
-test('a page’s commands given to mount with where bar are drawn in the editor’s bar, a group of their own after the editor’s tools and before Undo and Redo: an icon, a menu of its items, nothing for one not in force', async () => {
+test("commands given to mount appear in the editor's bar before Undo and Redo", async () => {
   const record = { name: 'Lee', shared: false, done: [] as string[] };
   type Rec = typeof record;
   const changes = command<Rec>({ id: 'host.changes', scope: 'host-doc', label: () => 'Changes', icon: UI.pen, where: ['bar'], does: (r) => void r.done.push('changes') });
@@ -336,7 +339,7 @@ test('a page’s commands given to mount with where bar are drawn in the editor�
   expect(menu.items.map((i) => i.label)).toStrictEqual(['Copy link']);
   menu.items[0].does();
   expect(record.done).toStrictEqual(['changes', 'link']);
-  // A command come into force is drawn when the editor draws again.
+  // A command that becomes enabled is drawn at the editor's next update.
   record.shared = true;
   const lit = editor as typeof editor & { requestUpdate(): void; updateComplete: Promise<boolean> };
   lit.requestUpdate();
@@ -344,7 +347,7 @@ test('a page’s commands given to mount with where bar are drawn in the editor�
   expect(bar.querySelector('.to-bar-own .cmd-host-unshare')).not.toBeNull();
 });
 
-test('a calendar mounted read-only keeps back, on and Today, and a page’s commands join its bar: one bar, no tools of its own beside them', async () => {
+test("a read-only calendar keeps its navigation, with the page's commands beside it", async () => {
   const page = { done: [] as string[] };
   const add = command<typeof page>({ id: 'host.cal.add', scope: 'host-cal', label: () => 'New event', icon: UI.plus, where: ['bar'], does: (p) => void p.done.push('add') });
   register([add]);
@@ -358,7 +361,7 @@ test('a calendar mounted read-only keeps back, on and Today, and a page’s comm
   expect(page.done).toStrictEqual(['add']);
 });
 
-/** An editor of `app` mounted read-only over `text` on a bare page, what the page was told, and the picks it heard. */
+/** Mounts an editor of `app` read-only with `text`, and records what the page is told and the picks. */
 async function shown(app: string, text: string) {
   document.body.innerHTML = '<main class="to-main"></main>';
   const changes: string[] = [];
@@ -369,42 +372,43 @@ async function shown(app: string, text: string) {
 }
 const key = (el: Element, key: string, init: KeyboardEventInit = {}) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
 
-test('an outline mounted to fill a host’s box keeps to its start: no centred measure, no handles, a gutter for the fold arrow alone', async () => {
+test("an outline that fills a host's box starts at its edge, not centered", async () => {
   document.body.innerHTML = '<main class="to-main" style="width: 1200px"></main>';
   const main = document.querySelector('main')!;
   const { editor } = await mount('outline', '- One\n  - Under one\n- Two\n', main, () => {}, { readOnly: true, fill: true });
   await (editor as typeof editor & { updateComplete: Promise<boolean> }).updateComplete;
   expect(editor.hasAttribute('data-fill')).toBe(true);
   const ol = editor.querySelector<HTMLElement>('.ol')!;
-  // To the box's end, not an 820px measure centred in it; its gutter hangs in the margin, so its first row begins at the box's start.
+  // It extends to the box's end instead of a centered 820px column. The gutter is in the margin, so the first row
+  // starts at the box's start.
   expect(Math.abs(ol.getBoundingClientRect().right - main.getBoundingClientRect().right)).toBeLessThan(1);
   const row = editor.querySelector<HTMLElement>('.ol-row')!;
   expect(Math.abs(row.getBoundingClientRect().left - main.getBoundingClientRect().left)).toBeLessThan(1);
   expect([...editor.querySelectorAll<HTMLElement>('.ol-handle')].every((h) => h.getClientRects().length === 0)).toBe(true);
 });
 
-test('a calendar mounted read-only: no tools, an event clicked or entered is picked with its block, day and time, and nothing edits it', async () => {
+test('a read-only calendar sends picks for events and allows no edits', async () => {
   const now = new Date();
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const text = `- ${day} 09:00-10:00: Standup\n`;
   const { editor, changes, picks } = await shown('cal', text);
   expect(editor.hasAttribute('readonly')).toBe(true);
-  // Where you are is still moved through; nothing that makes or colours is drawn, and no undo.
+  // Navigation is there. The tools for adding and coloring are not, nor is undo.
   expect(editor.querySelector('to-bar .to-datenav')).not.toBeNull();
   expect(editor.querySelectorAll('to-insert, .to-more, .cmd-cal-view, .cmd-kit-undo, .cmd-kit-redo')).toHaveLength(0);
   const chip = editor.querySelector<HTMLElement>('.cal-chip')!;
   chip.click();
   expect(picks).toStrictEqual([{ at: 0, date: day, time: '09:00' }]);
-  // Picked, not opened: the dialog the one who edits gets is never shown.
+  // A click picks the event and does not open its dialog.
   expect(editor.querySelector('dialog[open]')).toBeNull();
-  // Enter on the event picks it too; a day tapped makes nothing.
+  // Enter on an event also picks it. A tap on a day adds nothing.
   chip.focus();
   key(chip, 'Enter');
   expect(picks).toHaveLength(2);
   editor.querySelector<HTMLElement>('.cal-cell:not(.out) .cal-n')!.click();
   await editor.updateComplete;
   expect(editor.querySelector('dialog[open]')).toBeNull();
-  // What would edit it changes nothing: a letter typed, Delete and Mod+D on the event, a paste, Mod+Z.
+  // Typing, Delete, Mod+D, paste and Mod+Z change nothing.
   chip.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: 'x', bubbles: true, cancelable: true }));
   key(chip, 'Delete');
   key(chip, 'd', { ctrlKey: true });
@@ -415,7 +419,7 @@ test('a calendar mounted read-only: no tools, an event clicked or entered is pic
   expect(picks).toHaveLength(2);
 });
 
-test('words mounted read-only are shown, not edited: no bar, not editable, still in the focus order, and typing changes nothing', async () => {
+test('read-only text can be focused but not edited, and has no bar', async () => {
   const { editor, changes } = await shown('write', 'Hello.\n');
   expect(editor.querySelector('to-bar')).toBeNull();
   expect(editor.querySelector('[contenteditable=true]')).toBeNull();
@@ -430,13 +434,13 @@ test('words mounted read-only are shown, not edited: no bar, not editable, still
   key(box, 'z', { ctrlKey: true });
   await editor.updateComplete;
   expect(changes).toStrictEqual([]);
-  // Set editable again, the words are typed in as ever.
+  // Set editable again, it can be typed in.
   editor.readOnly = false;
   await editor.updateComplete;
   await until(() => !!editor.querySelector('to-bar') && !!editor.querySelector('[contenteditable=true]'), 'the editor never came back editable');
 });
 
-test('an outline mounted read-only: its fold arrow folds and opens the item in the view alone, writing nothing, and its pick says it was the arrow; a row picked is a pick', async () => {
+test('folding a read-only outline changes only the view, and rows can be picked', async () => {
   const outline = '- Plan\n  - Book the room\n- Ship\n';
   const { editor, changes, picks } = await shown('outline', outline);
   const fold = () => editor.querySelector<HTMLButtonElement>('.ol-fold')!;
@@ -458,10 +462,10 @@ test('an outline mounted read-only: its fold arrow folds and opens the item in t
     { at: 0, item: 0, part: 'fold', shut: 0 },
     { at: 2, item: 2 },
   ]);
-  // A fold is the view's: the document, and the page, never hear of it.
+  // The fold is only in the view, and the page is not told.
   expect(changes).toStrictEqual([]);
   expect(editor.value).toBe(outline);
-  // A new document is read with its own folds alone.
+  // A new document shows only its own folds.
   fold().click();
   await editor.updateComplete;
   editor.value = '- Plan\n  - Book the room\n';
@@ -469,7 +473,7 @@ test('an outline mounted read-only: its fold arrow folds and opens the item in t
   expect(fold().getAttribute('aria-expanded')).toBe('true');
 });
 
-test('a bare page’s toast offers an action: a button after the words, named by its label, held while it has the focus, and pressed it runs', async () => {
+test('a toast on a bare page can have an action button', async () => {
   document.body.innerHTML = '<main class="to-main"></main><to-toast></to-toast>';
   await mount('write', '', document.querySelector('main')!, () => {});
   let undone = 0;
@@ -479,21 +483,21 @@ test('a bare page’s toast offers an action: a button after the words, named by
   expect(button()!.getAttribute('aria-label')).toBe('Undo');
   expect(button()!.textContent).toBe('Undo');
   expect(document.querySelector('.to-toast')!.textContent).toBe('Moved to Won.Undo');
-  // The words are said, by the status region, as any toast's are.
+  // The text is announced through the status region, as for other toasts.
   await until(() => document.querySelector('to-toast [role=status]')!.textContent === 'Moved to Won.', 'the words were never said');
   button()!.focus();
   expect(document.activeElement).toBe(button());
   button()!.click();
   expect(undone).toBe(1);
   await until(() => !document.querySelector('.to-toast.shown'), 'the toast never went');
-  // A toast with nothing to do draws no button, and is seen and not heard, as ever.
+  // A toast with no action has no button and is hidden from screen readers, which get the status region.
   toast('Link copied');
   await until(() => !!document.querySelector('.to-toast.shown'));
   expect(document.querySelector('.to-toast button')).toBeNull();
   expect(document.querySelector('.to-toast')!.getAttribute('aria-hidden')).toBe('true');
 });
 
-test('Compare on a page with a host of its own: each side’s link and its Open are the host’s, never the address', async () => {
+test("on a page with its own host, Compare uses the host's links", async () => {
   const { encodeDoc } = await import('../../src/kit/core/codec.ts');
   await import('../../src/kit/ui/compare.ts');
   await setup();
@@ -511,7 +515,7 @@ test('Compare on a page with a host of its own: each side’s link and its Open 
   expect(links.slice(-2).some((l) => l === 'write:Was.')).toBe(true);
 });
 
-test('another’s ops that land say so in "docremote", once each, and a change made here never does', async () => {
+test(`"docremote" fires once for another's ops, and not for local changes`, async () => {
   const { editor, applyRemote, heard } = await shared('One.\n', 0, 4);
   const remote: DocRemote['detail'][] = [];
   editor.addEventListener('docremote', (e) => remote.push((e as DocRemote).detail));
@@ -519,7 +523,7 @@ test('another’s ops that land say so in "docremote", once each, and a change m
   const told = heard.length;
   applyRemote(ops);
   expect(remote).toStrictEqual([{ ops }]);
-  // Neither of the editor's own events: the page knows of these ops already.
+  // The editor's other events do not fire, since the page already has these ops.
   expect(heard.length).toBe(told);
   await type(editor, 'X');
   await until(() => heard.length > told, 'the typing was never told');
@@ -528,7 +532,7 @@ test('another’s ops that land say so in "docremote", once each, and a change m
   expect(remote.length).toBe(1);
 });
 
-test('a page with no <to-toast> of its own still says a toast: one is put on the page the first time, and only one', async () => {
+test('a page with no <to-toast> gets one when the first toast is shown', async () => {
   document.body.innerHTML = '<main></main>';
   await setup();
   toast('Saved.');
@@ -538,7 +542,7 @@ test('a page with no <to-toast> of its own still says a toast: one is put on the
   expect(document.querySelectorAll('to-toast').length).toBe(1);
 });
 
-test('a placed document is edited in a dialog put where the page says, not always in its body', async () => {
+test('a page chooses where the dialog for a placed document is put', async () => {
   document.body.innerHTML = '<section class="host-themed"></section>';
   const into = document.querySelector('section')!;
   await setup();
@@ -549,7 +553,7 @@ test('a placed document is edited in a dialog put where the page says, not alway
   expect(into.querySelector('to-doc-dialog')).toBeNull();
 });
 
-test('a page keeps the theme and the size under keys of its own, or nowhere, and the site’s keys are left alone', async () => {
+test('a page can store the theme and size under its own keys, or not at all', async () => {
   const keys = ['to-theme', 'tinyoffice.size', 'host.theme', 'host.size'];
   for (const k of keys) localStorage.removeItem(k);
   try {
@@ -559,7 +563,7 @@ test('a page keeps the theme and the size under keys of its own, or nowhere, and
     keepSize(1.5);
     expect([localStorage.getItem('host.theme'), localStorage.getItem('host.size')]).toStrictEqual(['dark', '1.5']);
     expect([localStorage.getItem('to-theme'), localStorage.getItem('tinyoffice.size')]).toStrictEqual([null, null]);
-    // Nowhere: chosen for the visit, written nowhere.
+    // Not stored: the choice lasts for the visit.
     keepThemeAt(null);
     keepSizeAt(null);
     expect(theme()).toBe('auto');
@@ -578,7 +582,7 @@ test('a page keeps the theme and the size under keys of its own, or nowhere, and
   }
 });
 
-test('Find over an editor a page mounted: placed by the editor, under its bar and at its right edge, never by the site’s', async () => {
+test("Find in a mounted editor is placed by the editor's own bar", async () => {
   document.body.innerHTML = '<div style="height: 120px"></div><div class="box" style="width: 600px; margin-left: 40px"></div>';
   const { editor } = await mount('write', 'Pay the rent. Pay the bills.\n', document.querySelector('.box')!, () => {});
   const bar: ToFind = await find(editor);
@@ -592,7 +596,7 @@ test('Find over an editor a page mounted: placed by the editor, under its bar an
   bar.input!.value = 'pay';
   bar.input!.dispatchEvent(new Event('input'));
   await until(() => bar.count === 2, 'the words were never found');
-  // Asked again, the same bar.
+  // Asked for again, it is the same box.
   expect(await find(editor)).toBe(bar);
   expect(document.querySelectorAll('to-find').length).toBe(1);
   bar.close();

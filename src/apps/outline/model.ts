@@ -1,6 +1,5 @@
 /**
- * An outline as a view of the document, and its commands as operations. The document is the kernel's: a
- * nested list, the first level its roots, with two more kinds of block:
+ * The Outliner's model. An outline is a nested list, with two more kinds of block:
  *
  *   - Launch
  *     - Product {.from label="sets"}
@@ -11,15 +10,11 @@
  *   ```
  *   ~ Pricing -> Marketing: feeds
  *
- * An item's words are rich text. An item may say how it joins its parent: {.from} an arrow from the parent,
- * {.to} an arrow to it, {.both}, and label="..." names the line. Another document under an item is a fence
- * that says its depth. Edges ("~ A -> B: name") join any two items by their plain words.
+ * The class `from`, `to` or `both` on an item draws an arrow on the line to its parent, and `label` names that line.
+ * A fence with a depth is a document under an item. An edge ("~ A -> B: name") joins two items by their plain words.
  *
- * Read leniently: a text of headings and paragraphs reads as a tree too (a heading is an item with what
- * follows nested beneath it; `listify` is the one splice that makes such a text an outline). Every command
- * is pure: the document and what to do in, the ops out. The family helpers are the kernel's (family,
- * shiftFamily, moveFamily, placeFamily, removeItem, splitBlock); the rest are splices of one block, and
- * `text` ops come from the row's editor.
+ * A text of headings and paragraphs is read as a tree too, and `listify` turns it into an outline. Every command
+ * returns the operations that make the change.
  */
 import {
   applyAll,
@@ -59,43 +54,41 @@ import type { TextBlock as PdfBlock } from '../../kit/file/textpdf.ts';
 export type { Dir };
 
 export interface Item {
-  /** Where the item's block sits in the document. */
+  /** The item's block index. */
   at: number;
   depth: number;
-  /** The words; none for a document. */
+  /** The words; empty for a document. */
   runs: Run[];
-  /** Another document under this item, as a ref: "<app>\n<its text>". */
+  /** A document under this item, as "<app>\n<its text>". */
   doc?: string;
-  /** The line to the parent: '->' from the parent to this, '<-' back to it, '<->' both; absent, a plain line. */
+  /** The arrow on the line to the parent: '->' from the parent, '<-' to it, '<->' both. Absent, a plain line. */
   dir?: Dir;
-  /** The line to the parent: its name. */
+  /** The name of the line to the parent. */
   label?: string;
-  /** Numbered: the item counts in a numbered list with its siblings. */
+  /** Part of a numbered list. */
   ord?: true;
-  /** Folded shut, its family hidden: `{.shut}` (Paul, 2026-10-15: "the data model should track which nodes are open or shut, default is open"). */
+  /** Folded (`{.shut}`). */
   shut?: true;
-  /** One of the document's statuses (statusesOf), `{status=DOING}`. */
+  /** One of the document's statuses, from `{status=DOING}`. */
   status?: string;
-  /** When it is due, `{due=2026-10-20}`, a day as the Calendar writes one. */
+  /** The due day, from `{due=2026-10-20}`. */
   due?: string;
 }
 
 /**
- * A status of the document's own set, written once in its head (Paul, 2026-10-15: "settable statuses (one set per doc)
- * like TODO, DOING, DONE (green, yellow red), a checkbox, and a date field"): `statuses: TODO=red, DOING=yellow,
- * DONE=green`, a name and a color each, in the order a tap goes through them; the last is the done one, which a task's
- * box and the status keep together (setStatus, tick). A document with no `statuses:` line shows none.
+ * A status. The document's statuses are in its head, in the order a tap goes through them: `statuses: TODO=red,
+ * DOING=yellow, DONE=green`. The last one means done, and it and a task's box are kept in step (`setStatus`, `tick`).
  */
 export interface Status {
   name: string;
-  /** The pill's color, a hex. */
+  /** The color as hex. */
   color: string;
-  /** The color's word, as the head writes it (a key of STATUS_COLORS). */
+  /** The color's name in the head, a key of STATUS_COLORS. */
   word: string;
 }
-/** The colors a status may name (the Calendar's words, with yellow and gray); an unknown word is gray. */
+/** The colors a status can have. An unknown name is gray. */
 export const STATUS_COLORS: Record<string, string> = { red: '#b3261e', orange: '#d55e00', yellow: '#eab308', green: '#009e73', blue: '#0072b2', purple: '#a05ca8', indigo: '#4f46e5', gray: '#6b7280' };
-/** What Insert ▾'s Statuses writes when the document has none. */
+/** The statuses a document starts with. */
 export const DEFAULT_STATUSES = 'TODO=red, DOING=yellow, DONE=green';
 export function statusesOf(doc: Doc): Status[] {
   const out: Status[] = [];
@@ -108,11 +101,11 @@ export function statusesOf(doc: Doc): Status[] {
   }
   return out;
 }
-/** A status color's word as the Calendar names it ('' where the Calendar has no such color: its default). */
+/** The Calendar's nearest color for each status color, or '' for its default. */
 const CAL_WORD: Record<string, string> = { red: 'red', orange: 'orange', yellow: 'orange', green: 'green', blue: 'blue', purple: 'purple' };
 /**
- * The outline as a Calendar (View as ▾ Calendar; Paul, 2026-10-15): every item with a due day is a day's event in
- * its words, colored by its status, the statuses the legend; the rest of the outline is not a date and stays behind.
+ * The outline as a Calendar: an event for each item with a due day, colored by status, with the statuses as the
+ * legend. Other items are left out.
  */
 export function outlineToCal(v: OutlineView, head: Doc['head'] = {}): string {
   const statuses = statusesOf({ head, blocks: [] });
@@ -126,12 +119,11 @@ export function outlineToCal(v: OutlineView, head: Doc['head'] = {}): string {
   const front = [...(head.title ? [`title: ${head.title}`] : []), ...legend];
   return `${front.length ? `---\n${front.join('\n')}\n---\n` : ''}${lines.join('\n')}\n`;
 }
-/** The head's line for a set of statuses: `TODO=red, DOING=yellow`. */
+/** Statuses as the head writes them: `TODO=red, DOING=yellow`. */
 export const writeStatuses = (list: { name: string; word: string }[]): string => list.map((s) => `${s.name}=${STATUS_COLORS[s.word] ? s.word : 'gray'}`).join(', ');
 /**
- * The set edited (Paul, 2026-10-15: "Can I edit statuses"): the head's line rewritten (taken away when the set is
- * empty), an item whose status was renamed (`was`, its name before) follows the new name, and one whose status is in
- * the set no more loses it; a task's box is left as it is. Empty and repeated names are dropped.
+ * Replaces the document's statuses. Items follow a renamed status (`was` is its old name) and lose a removed one.
+ * Task boxes do not change. Empty and repeated names are dropped.
  */
 export function applyStatuses(doc: Doc, v: OutlineView, next: { name: string; word: string; was?: string }[]): Op[] {
   const seen = new Set<string>();
@@ -149,9 +141,9 @@ export function applyStatuses(doc: Doc, v: OutlineView, next: { name: string; wo
   }
   return ops;
 }
-/** A day as YYYY-MM-DD, the device's own calendar day. */
+/** Today as YYYY-MM-DD, in the device's time zone. */
 const todayString = (now = new Date()): string => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-/** The due date a new one starts from: the nearest item above with a day still to come, else today (Paul: "defaulting to today or the most recently set future date above"). */
+/** The due day to suggest: the nearest one above that is not past, else today. */
 export function defaultDue(v: OutlineView, i: number, today = todayString()): string {
   for (let k = i - 1; k >= 0; k--) {
     const d = v.items[k].due;
@@ -159,9 +151,9 @@ export function defaultDue(v: OutlineView, i: number, today = todayString()): st
   }
   return today;
 }
-/** The class that folds an item shut in the document: `{.shut}`; without it an item is open. */
+/** The class of a folded item. */
 export const SHUT = 'shut';
-/** The item folded shut or open, written as its class, so the link, an undo and a reader all have it. */
+/** Folds or opens an item. */
 export function setShut(doc: Doc, at: number, shut: boolean): Op[] {
   const b = doc.blocks[at];
   if (b?.k !== 'li') return [];
@@ -171,9 +163,9 @@ export function setShut(doc: Doc, at: number, shut: boolean): Op[] {
   const { a: _a, ...rest } = b;
   return replaced(doc, at, { ...rest, ...(Object.keys(a).length ? { a } : {}) });
 }
-/** Every item with a family folded shut, or every one opened. */
+/** Folds or opens every item that has children. */
 export const setShutAll = (doc: Doc, v: OutlineView, shut: boolean): Op[] => v.items.flatMap((it, i) => (hasChildren(v.items, i) || !shut ? setShut(doc, it.at, shut) : []));
-/** An item's block with attributes set (undefined takes one away) and, given, its task box set or taken away (null). */
+/** An item's block with attributes set, or removed when undefined. `done` sets the task box, and null removes it. */
 function withItem(b: Block & { k: 'li' }, kv: Record<string, string | undefined>, done?: boolean | null): Block {
   const next = { ...b.a?.kv };
   for (const [k, val] of Object.entries(kv)) val === undefined ? delete next[k] : (next[k] = val);
@@ -185,9 +177,8 @@ function withItem(b: Block & { k: 'li' }, kv: Record<string, string | undefined>
 const replaced = (doc: Doc, at: number, next: Block): Op[] =>
   write({ head: {}, blocks: [next] }) === write({ head: {}, blocks: [doc.blocks[at]] }) ? [] : [{ op: 'splice', at, n: 1, blocks: [next] }];
 /**
- * The item's status set (undefined: none). A status brings the task's box with it (the compound bullet, Paul, 2026-10-15:
- * "We lost the checkbox"): an item given a status is a task, checked when the status is the last, unchecked otherwise;
- * a task's box follows a change the same way. The box stays when the status is taken away.
+ * Sets or removes an item's status. An item with a status is a task, checked when the status is the last one.
+ * Removing the status keeps the box.
  */
 export function setStatus(doc: Doc, at: number, name: string | undefined, statuses = statusesOf(doc)): Op[] {
   const b = doc.blocks[at];
@@ -196,17 +187,19 @@ export function setStatus(doc: Doc, at: number, name: string | undefined, status
   const done = name === undefined ? undefined : name === last ? true : b.done === undefined || b.done ? false : undefined;
   return replaced(doc, at, withItem(b, { status: name }, done));
 }
-/** The item's due day set (undefined: none). */
+/** Sets or removes an item's due day. */
 export function setDue(doc: Doc, at: number, due: string | undefined): Op[] {
   const b = doc.blocks[at];
   return b?.k === 'li' ? replaced(doc, at, withItem(b, { due: due && /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : undefined })) : [];
 }
-/** The item a task (an unchecked box), or no task. */
+/** Makes an item a task, or stops it being one. */
 export function makeTask(doc: Doc, at: number, on: boolean): Op[] {
   const b = doc.blocks[at];
   return b?.k === 'li' ? replaced(doc, at, withItem(b, {}, on ? (b.done ?? false) : null)) : [];
 }
-/** A task's box checked or unchecked; with statuses, the status follows: checked is the last, unchecked from the last is the first. */
+/**
+ * Checks or unchecks a task. The status follows: the last one when checked, and the first when the last is unchecked.
+ */
 export function tick(doc: Doc, at: number, statuses = statusesOf(doc)): Op[] {
   const b = doc.blocks[at];
   if (b?.k !== 'li' || b.done === undefined) return [];
@@ -215,7 +208,7 @@ export function tick(doc: Doc, at: number, statuses = statusesOf(doc)): Op[] {
   const status = !statuses.length ? b.a?.kv?.status : done ? last : b.a?.kv?.status === last ? statuses[0].name : b.a?.kv?.status;
   return replaced(doc, at, withItem(b, { status }, done));
 }
-/** After a task's box was checked or unchecked by the words' own editor: the status follows (tick's rule), as ops on `doc` as it is now. */
+/** Makes the status follow a box that was changed in the words' own editor. */
 export function followTick(doc: Doc, at: number, statuses = statusesOf(doc)): Op[] {
   const b = doc.blocks[at];
   if (b?.k !== 'li' || b.done === undefined || !statuses.length) return [];
@@ -224,49 +217,49 @@ export function followTick(doc: Doc, at: number, statuses = statusesOf(doc)): Op
   return replaced(doc, at, withItem(b, { status }));
 }
 
-/** A connection between any two items, named by their plain words. */
+/** A join between two items, by their plain words. */
 export interface Link {
   at: number;
   from: string;
   to: string;
   dir: Dir;
   label?: string;
-  /** Whether both ends name an item of the outline. */
+  /** Whether both ends name an item. */
   live: boolean;
 }
 
 export interface OutlineView {
   items: Item[];
   links: Link[];
-  /** Each block's depth as an item (-1 for one that nests nothing), for the kernel's family helpers. */
+  /** Each block's depth, or -1 for one that cannot be nested, for the kernel's family helpers. */
   depths: number[];
-  /** The document holds words that are not yet items (headings, paragraphs): `listify` makes them so. */
+  /** Whether the document has headings or paragraphs, which `listify` turns into items. */
   loose: boolean;
 }
 
 const JOIN: Record<string, Dir> = { from: '->', to: '<-', both: '<->' };
 const CLASS: Partial<Record<Dir, string>> = { '->': 'from', '<-': 'to', '<->': 'both' };
 
-/** A name as an edge can hold it: no arrow or colon inside to end it early. */
+/** A name without an arrow or colon, which would end it early in an edge. */
 const edgeName = (s: string): string =>
   s
     .replace(/\s+(?:<->|->|<-|--)\s+/g, ' ')
     .replace(/:\s/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-/** An item's name, as edges name it: its plain words. */
+/** An item's name in an edge. */
 export const nameOf = (runs: Run[]): string => edgeName(plainText(runs));
-/** Whether an edge's end names this item (by its plain words, or by its words as written). */
+/** Whether an edge's end names this item, by its plain words or as written with marks. */
 const names = (end: string, runs: Run[]): boolean => end === nameOf(runs) || end === writeInline(runs).trim();
 
-/** The tree in a document, and the edges between its items. */
+/** Reads the items and joins of a document. */
 export function readOutline(doc: Doc): OutlineView {
   const items: Item[] = [];
   const links: Omit<Link, 'live'>[] = [];
   const depths: number[] = doc.blocks.map(() => -1);
   let loose = false;
   const top = Math.min(...doc.blocks.flatMap((b) => (b.k === 'h' ? [b.level] : [])));
-  // After a heading, what follows sits beneath it.
+  // What follows a heading is nested under it.
   let pad = 0;
   const add = (it: Item) => {
     const depth = Math.max(0, Math.min(it.depth, (items[items.length - 1]?.depth ?? -1) + 1));
@@ -321,7 +314,7 @@ export function readOutline(doc: Doc): OutlineView {
   return { items, links: links.map((l) => ({ ...l, live: items.some((it) => names(l.from, it.runs)) && items.some((it) => names(l.to, it.runs)) })), depths, loose };
 }
 
-/** A list item with these words at this depth, its line to the parent as attributes. */
+/** A list item's block. */
 export function itemBlock(depth: number, runs: Run[], dir?: Dir, label?: string, a?: Attrs, ord?: boolean, done?: boolean): Block {
   const cls = [...(a?.cls ?? []).filter((c) => !JOIN[c]), ...(depth && dir && CLASS[dir] ? [CLASS[dir]!] : [])];
   const kv = { ...a?.kv };
@@ -331,10 +324,13 @@ export function itemBlock(depth: number, runs: Run[], dir?: Dir, label?: string,
   const attrs: Attrs = { ...(a?.id ? { id: a.id } : {}), ...(cls.length ? { cls } : {}), ...(Object.keys(kv).length ? { kv } : {}) };
   return { k: 'li', depth, ...(ord ? { ord: true as const } : {}), ...(done !== undefined ? { done } : {}), runs, ...(Object.keys(attrs).length ? { a: attrs } : {}) };
 }
-/** A fence holding another document under an item, saying its depth. */
+/** A document's fence, with its depth. */
 export const docBlock = (depth: number, ref: string): Block => ({ ...refFence(ref), a: { kv: { depth: String(depth) } } });
 
-/** The one splice that makes loose words an outline: headings and paragraphs become items (a paragraph's lines each one), edges go last. Nothing for an outline already. */
+/**
+ * Turns headings and paragraphs into items, one per line, and moves edges to the end. Nothing for a document that is
+ * already an outline.
+ */
 export function listify(doc: Doc): Op[] {
   const v = readOutline(doc);
   if (!v.loose) return [];
@@ -344,7 +340,7 @@ export function listify(doc: Doc): Op[] {
       blocks.push(docBlock(it.depth, it.doc));
       continue;
     }
-    // A line of a paragraph is an item of its own; marks never cross a line, so the runs cut cleanly.
+    // One item per line. A mark never crosses a line break, so runs can be cut there.
     const lines: Run[][] = [[]];
     for (const r of it.runs) {
       if (isAtomic(r) || !r.t.includes('\n')) {
@@ -364,26 +360,26 @@ export function listify(doc: Doc): Op[] {
 
 /* ---------- reading the tree ---------- */
 
-/** Item i's parent (an index into items), or -1. */
+/** The index of item i's parent, or -1. */
 export function parentOf(items: Item[], i: number): number {
   for (let p = i - 1; p >= 0; p--) if (items[p].depth < items[i].depth) return p;
   return -1;
 }
-/** Where item i's family ends (an index into items): the first later item no deeper than it. */
+/** The index after item i's family. */
 export function familyEnd(items: Item[], i: number): number {
   let j = i + 1;
   while (j < items.length && items[j].depth > items[i].depth) j++;
   return j;
 }
 export const hasChildren = (items: Item[], i: number): boolean => familyEnd(items, i) > i + 1;
-/** The item whose block is at `at`, as an index into items; -1 for none. */
+/** The index of the item whose block is at `at`, or -1. */
 export const indexAt = (v: OutlineView, at: number): number => v.items.findIndex((it) => it.at === at);
-/** Where the items end and the edges begin: where a new item goes. */
+/** The block index after the items, before the edges. */
 export const itemsEnd = (doc: Doc, v: OutlineView): number => Math.min(doc.blocks.length, ...v.links.map((l) => l.at));
 
 /* ---------- commands ---------- */
 
-/** A fence with no depth of its own is given one first, so the kernel's family helpers can move it. */
+/** Writes a depth on a fence without one, because the kernel's family helpers need it. */
 function depthed(doc: Doc, v: OutlineView, at: number): Op[] {
   const b = doc.blocks[at];
   if (b?.k !== 'fence' || attr(b, 'depth') !== undefined) return [];
@@ -394,16 +390,16 @@ const withPre = (doc: Doc, pre: Op[], then: (d: Doc) => Op[] | null): Op[] | nul
   return ops ? [...pre, ...ops] : null;
 };
 
-/** Indent (by 1) or bring out (by -1) the item at `at` with its family. */
+/** Indents an item (1) or moves it out (-1), with its family. */
 export const shiftItem = (doc: Doc, v: OutlineView, at: number, by: 1 | -1): Op[] | null => withPre(doc, depthed(doc, v, at), (d) => shiftFamily(d, at, by, v.depths));
-/** Move the item at `at` with its family past the family before or after it at its level. */
+/** Moves an item with its family past its neighbor at the same level. */
 export const moveItem = (doc: Doc, v: OutlineView, at: number, by: 1 | -1): Op[] | null => moveFamily(doc, at, by, v.depths);
-/** Put the item at `at` with its family under the item at `to` (its last child) or right after `to`'s family. */
+/** Moves an item with its family to be the last child of `to`, or right after `to`'s family. */
 export const placeItem = (doc: Doc, v: OutlineView, at: number, to: number, how: 'under' | 'after'): Op[] | null => withPre(doc, depthed(doc, v, at), (d) => placeFamily(d, at, to, how, v.depths));
-/** Take the item at `at` away; its family comes out a level. */
+/** Removes an item. Its children move out a level. */
 export const removeAt = (doc: Doc, v: OutlineView, at: number): Op[] => removeItem(doc, at, v.depths);
 
-/** Where an edit leaves the caret: a row's block and the offset in its words. */
+/** Where the caret goes after an edit. */
 export interface Landing {
   ops: Op[];
   at: number;
@@ -413,10 +409,9 @@ const isOrd = (b: Block | undefined): boolean => b?.k === 'li' && !!b.ord;
 const wordsIn = (b: Block | undefined): number => (b && isText(b) ? runLength(b.runs) : 0);
 
 /**
- * Enter in the row at `at` with the caret at `offset`. At the start of words, an empty item goes in before the row at
- * its depth and the words move down with the caret (the row pushed down). At the end (or on an empty row), a new item:
- * the first child when the row's children are showing, else a sibling after its family. In the middle, the words
- * after the caret go to that new item, in the same place. A numbered row's new sibling is numbered too.
+ * Enter in a row. At the start, a new empty item goes in above. At the end, a new item goes in: the first child when
+ * the children are shown, else a sibling after the family. In the middle, the words after the caret move to that new
+ * item. A sibling of a numbered item is numbered.
  */
 export function enterAt(doc: Doc, v: OutlineView, at: number, offset = Infinity, folded = false): Landing {
   const it = v.items[indexAt(v, at)];
@@ -435,10 +430,7 @@ export function enterAt(doc: Doc, v: OutlineView, at: number, offset = Infinity,
   return { ops, at: where, offset: 0 };
 }
 /**
- * What the item Enter makes next to one takes from it (Paul, 2026-10-15: "the next inserted element should also have a
- * task, status, and date. The date should be the same. The task should be unset. The status should be the first status"):
- * a task's box, unchecked; the first of the document's statuses where the item has one (its own where the set is gone);
- * its due day.
+ * What a new item takes from the one Enter was pressed in: an unchecked box, the first status, and the same due day.
  */
 function follows(doc: Doc, b: Block | undefined): { a?: Attrs; done?: boolean } {
   if (b?.k !== 'li') return {};
@@ -450,13 +442,16 @@ function follows(doc: Doc, b: Block | undefined): { a?: Attrs; done?: boolean } 
   return { ...(Object.keys(kv).length ? { a: { kv } } : {}), ...(b.done !== undefined ? { done: false } : {}) };
 }
 
-/** Two rows' words made one: `into`'s block keeps its place and its attributes and takes `from`'s words; `from`'s block alone goes (its children stay where they are). Joins naming `into` follow its new words. */
+/**
+ * Joins the words of `from` to the end of `into` and removes `from`'s block. Its children stay. Joins that named
+ * `into` are renamed.
+ */
 function join(doc: Doc, into: number, from: number): Landing | null {
   const a = doc.blocks[into];
   const b = doc.blocks[from];
   if (!a || !b || !isText(a) || !isText(b)) return null;
   const joined: Block = { ...a, runs: normalRuns([...a.runs, ...b.runs]) };
-  // The later block goes first, so the earlier one's index holds.
+  // Remove the later block first, so that the earlier index stays valid.
   const ops: Op[] =
     into < from
       ? [
@@ -471,14 +466,14 @@ function join(doc: Doc, into: number, from: number): Landing | null {
   const renames = renameIn(next, readOutline(next), nameOf(a.runs), nameOf(joined.runs));
   return { ops: [...ops, ...renames], at: into < from ? into : into - 1, offset: runLength(a.runs) };
 }
-/** Backspace at the start of words: the row's words joined to the item before it in the document, the caret at the join. Nothing when that item is a document, or there is none. */
+/** Backspace at the start of a row: joins it to the item before it. Null when that is a document or there is none. */
 export function joinBack(doc: Doc, v: OutlineView, at: number): Landing | null {
   const i = indexAt(v, at);
   const prev = v.items[i - 1];
   if (i < 1 || prev.doc) return null;
   return join(doc, prev.at, at);
 }
-/** Delete at the end of words: the next item in the document joined into this row, the caret where it was. Nothing when the next is a document, or there is none. */
+/** Delete at the end of a row: joins the next item to it. Null when that is a document or there is none. */
 export function joinForward(doc: Doc, v: OutlineView, at: number): Landing | null {
   const i = indexAt(v, at);
   const next = v.items[i + 1];
@@ -486,7 +481,10 @@ export function joinForward(doc: Doc, v: OutlineView, at: number): Landing | nul
   return join(doc, at, next.at);
 }
 
-/** Where block `i` is after these ops: moved with its block, shifted past a splice; -1 when a splice took it (a splice that puts back as many blocks as it took keeps every place). What folds and the zoom are kept by. */
+/**
+ * Where block `i` is after these operations, or -1 if it was removed. A splice that puts back as many blocks as it
+ * removes keeps their places.
+ */
 export function mapAt(ops: Op[], i: number): number {
   for (const o of ops) {
     if (i < 0) return -1;
@@ -504,14 +502,17 @@ export function mapAt(ops: Op[], i: number): number {
   return i;
 }
 
-/* ---------- a run of rows chosen as nodes ---------- */
+/* ---------- chosen rows ---------- */
 
-/** The blocks some chosen rows cover, [from, to). */
+/** A range of blocks [from, to). */
 export interface Span {
   from: number;
   to: number;
 }
-/** The span chosen rows cover: from the first row's block to the end of the furthest family among them (hidden children too); to the end of the document, joins and all, when it holds every item. */
+/**
+ * The blocks of the chosen rows with their families, hidden ones too. When every item is chosen it goes to the end of
+ * the document, edges included.
+ */
 export function spanOf(doc: Doc, v: OutlineView, rows: number[]): Span | null {
   if (!rows.length) return null;
   const from = Math.min(...rows);
@@ -519,9 +520,8 @@ export function spanOf(doc: Doc, v: OutlineView, rows: number[]): Span | null {
   if (v.items.length && from <= v.items[0].at && to >= itemsEnd(doc, v)) to = doc.blocks.length;
   return { from, to };
 }
-/** The items inside a span. */
 const itemsIn = (v: OutlineView, s: Span): Item[] => v.items.filter((it) => it.at >= s.from && it.at < s.to);
-/** The items of a span whose parent is outside it: the span's top rows. */
+/** The items of a span whose parent is outside it. */
 export function topsOf(v: OutlineView, s: Span): Item[] {
   return v.items.filter((it, i) => {
     if (it.at < s.from || it.at >= s.to) return false;
@@ -529,20 +529,19 @@ export function topsOf(v: OutlineView, s: Span): Item[] {
     return p < 0 || v.items[p].at < s.from;
   });
 }
-/** A block given a depth: a list item's own, another document's `{depth=N}`; anything else is itself. */
+/** A block with another depth. Blocks that cannot be nested stay as they are. */
 function withDepth(b: Block, depth: number): Block {
   if (b.k === 'li') return b.depth === depth ? b : { ...b, depth };
   if (b.k === 'fence') return attr(b, 'depth') === String(depth) ? b : { ...b, a: { ...b.a, kv: { ...b.a?.kv, depth: String(depth) } } };
   return b;
 }
-/** The span's blocks, each item stepped by `by` (its depth as read). */
+/** The span's blocks, with every depth changed by `by`. */
 const stepped = (doc: Doc, v: OutlineView, s: Span, by: number): Block[] => doc.blocks.slice(s.from, s.to).map((b, k) => (v.depths[s.from + k] >= 0 ? withDepth(b, v.depths[s.from + k] + by) : b));
 
-/** The span taken away: one splice. */
 export const removeSpan = (s: Span): Op[] => [{ op: 'splice', at: s.from, n: s.to - s.from, blocks: [] }];
 /**
- * Every item of the span a level in (1) or out (-1): one splice. In needs the first row to have a sibling before it;
- * out needs every item to stay at `floor` or deeper (the zoom's first level).
+ * Indents a span (1) or moves it out (-1). Null when the first row has no sibling before it to go under, or an item
+ * would be shallower than `floor`.
  */
 export function shiftSpan(doc: Doc, v: OutlineView, s: Span, by: 1 | -1, floor = 0): Op[] | null {
   const inside = itemsIn(v, s);
@@ -555,7 +554,7 @@ export function shiftSpan(doc: Doc, v: OutlineView, s: Span, by: 1 | -1, floor =
   } else if (Math.min(...inside.map((it) => it.depth)) - 1 < floor) return null;
   return [{ op: 'splice', at: s.from, n: s.to - s.from, blocks: stepped(doc, v, s, by) }];
 }
-/** The span moved past the family before it (-1) or after it (1) at its first row's level: one move. */
+/** Moves a span past the family before it (-1) or after it (1). */
 export function moveSpan(doc: Doc, v: OutlineView, s: Span, by: 1 | -1): Op[] | null {
   const d = v.depths[s.from];
   const n = s.to - s.from;
@@ -567,21 +566,18 @@ export function moveSpan(doc: Doc, v: OutlineView, s: Span, by: 1 | -1): Op[] | 
   if (s.to >= itemsEnd(doc, v) || v.depths[s.to] !== d) return null;
   return [{ op: 'move', at: s.from, n, to: family(doc, s.to, v.depths) - n }];
 }
-/** The span's items again, right after it (the joins stay where they are): one splice; the copy starts at `at`. */
+/** Copies a span's items right after it. Edges are not copied. The copy starts at `at`. */
 export function duplicateSpan(doc: Doc, v: OutlineView, s: Span): { ops: Op[]; at: number } {
   const end = Math.min(s.to, itemsEnd(doc, v));
   return { ops: [{ op: 'splice', at: end, n: 0, blocks: doc.blocks.slice(s.from, end).map((b) => ({ ...b })) }], at: end };
 }
-/** The span's blocks as a clipboard holds them: the shallowest item at the margin. */
+/** A span's blocks for the clipboard, with the shallowest item at the margin. */
 export function copySpan(doc: Doc, v: OutlineView, s: Span): Block[] {
   const ds = v.depths.slice(s.from, s.to).filter((d) => d >= 0);
   return stepped(doc, v, s, ds.length ? -Math.min(...ds) : 0);
 }
 
-/**
- * Pasted text as blocks: TLO (and so Markdown); plain lines are a paragraph's lines, each an item once listified, and
- * plain lines set in by tabs or spaces are items already, each under the nearest line above it that is set in less.
- */
+/** Pasted text as blocks. Text with indented plain lines becomes nested items, and anything else is read as TLO. */
 export function pasteText(text: string): Block[] {
   const { blocks } = parse(text.replace(/\r\n?/g, '\n'));
   const lines = text.split(/[\r\n]+/).filter((l) => l.trim());
@@ -594,7 +590,7 @@ export function pasteText(text: string): Block[] {
     return { k: 'li', depth: above.push(inset[i]) - 1, runs: b.k === 'p' ? b.runs : [{ t: l.trim() }] };
   });
 }
-/** Whether a paste into a row is items rather than words: more than one line, or a line that is a list item. */
+/** Whether pasted text is items rather than words: several lines, or a list item. */
 export function pastesAsItems(text: string): boolean {
   const lines = text
     .replace(/\r\n?/g, '\n')
@@ -603,9 +599,8 @@ export function pastesAsItems(text: string): boolean {
   return lines.length > 1 || (lines.length === 1 && /^\s*(?:[-*+]|\d+[.)])\s/.test(lines[0]));
 }
 /**
- * Blocks pasted into the outline: loose words listified, the items rebased to the target's depth, the joins to the
- * end. The target: a span, replaced (at its first row's depth); a row, after its family at its depth (an empty row is
- * replaced); none, the end. Says where the pasted items sit.
+ * Pastes blocks as items, at the target's depth, with edges at the end. The target is a span to replace, a row to go
+ * after (an empty row is replaced), or null for the end.
  */
 export function pasteBlocks(doc: Doc, v: OutlineView, blocks: Block[], target: Span | number | null): { ops: Op[]; from: number; to: number } | null {
   let pasted: Doc = { head: {}, blocks };
@@ -635,7 +630,7 @@ export function pasteBlocks(doc: Doc, v: OutlineView, blocks: Block[], target: S
 
 /* ---------- numbered lists ---------- */
 
-/** The list an item belongs to: the items at its depth under its parent (documents aside). */
+/** The items at the same depth under the same parent, without documents. */
 export function siblingsOf(v: OutlineView, at: number): number[] {
   const i = indexAt(v, at);
   if (i < 0) return [];
@@ -646,7 +641,7 @@ export function siblingsOf(v: OutlineView, at: number): number[] {
     .filter((it) => it.depth === d && !it.doc)
     .map((it) => it.at);
 }
-/** These items numbered (or not): a splice for each list item that changes. */
+/** Makes items numbered or not. */
 export function setOrdered(doc: Doc, ats: number[], on: boolean): Op[] {
   const ops: Op[] = [];
   for (const at of ats) {
@@ -658,13 +653,13 @@ export function setOrdered(doc: Doc, ats: number[], on: boolean): Op[] {
   return ops;
 }
 
-/** An empty item at the end of the outline, at this depth. */
+/** Adds an empty item at the end. */
 export function appendItem(doc: Doc, v: OutlineView, depth = 0): { ops: Op[]; at: number } {
   const at = itemsEnd(doc, v);
   return { ops: [{ op: 'splice', at, n: 0, blocks: [itemBlock(depth, [])] }], at };
 }
 
-/** The item's line to its parent: its kind and its name, as the item's attributes. */
+/** Sets the arrow and name of an item's line to its parent. */
 export function setLine(doc: Doc, v: OutlineView, at: number, line: { dir?: Dir; label?: string }): Op[] {
   const b = doc.blocks[at];
   const i = indexAt(v, at);
@@ -676,21 +671,21 @@ export function setLine(doc: Doc, v: OutlineView, at: number, line: { dir?: Dir;
   return write({ head: {}, blocks: [next] }) === write({ head: {}, blocks: [b] }) ? [] : [{ op: 'splice', at, n: 1, blocks: [next] }];
 }
 
-/** A document under the item at `after` (or at the end): a fence saying its depth, after the item's family. */
+/** Inserts a document under an item, after its family, or at the end. */
 export function insertDoc(doc: Doc, v: OutlineView, after: number, ref: string): { ops: Op[]; at: number } {
   const i = indexAt(v, after);
   const at = i < 0 ? itemsEnd(doc, v) : family(doc, after, v.depths);
   const depth = i < 0 ? 0 : v.items[i].depth;
   return { ops: [{ op: 'splice', at, n: 0, blocks: [docBlock(depth, ref)] }], at };
 }
-/** The document under an item replaced by another text of the same app. */
+/** Replaces the text of a document under an item. */
 export function setDoc(doc: Doc, at: number, ref: string): Op[] {
   const b = doc.blocks[at];
   if (b?.k !== 'fence') return [];
   return [{ op: 'splice', at, n: 1, blocks: [{ ...refFence(ref), ...(b.a ? { a: b.a } : {}) }] }];
 }
 
-/** A join between two items, by their words; nothing when they are the same item or already joined. */
+/** Joins two items. Nothing when they are the same or already joined. */
 export function connect(doc: Doc, v: OutlineView, from: number, to: number): Op[] {
   const a = v.items[indexAt(v, from)];
   const b = v.items[indexAt(v, to)];
@@ -699,7 +694,7 @@ export function connect(doc: Doc, v: OutlineView, from: number, to: number): Op[
   if (!f || !t || f === t || v.links.some((l) => (l.from === f && l.to === t) || (l.from === t && l.to === f))) return [];
   return [{ op: 'splice', at: doc.blocks.length, n: 0, blocks: [{ k: 'edge', from: f, to: t, dir: '--' }] }];
 }
-/** A join's kind or name changed. */
+/** Changes a join's arrow or name. */
 export function setLink(doc: Doc, at: number, patch: { dir?: Dir; label?: string }): Op[] {
   const b = doc.blocks[at];
   if (b?.k !== 'edge') return [];
@@ -707,10 +702,9 @@ export function setLink(doc: Doc, at: number, patch: { dir?: Dir; label?: string
   const next: Block = { k: 'edge', from: b.from, to: b.to, dir: patch.dir ?? b.dir, ...(label ? { label } : {}), ...(b.a ? { a: b.a } : {}) };
   return [{ op: 'splice', at, n: 1, blocks: [next] }];
 }
-/** A join taken away. */
 export const unlink = (doc: Doc, at: number): Op[] => (doc.blocks[at]?.k === 'edge' ? [{ op: 'splice', at, n: 1, blocks: [] }] : []);
 
-/** Joins name items by their words, so they follow a renamed item: the edges that named `was` now name `now` (when no other item still has the old name). */
+/** Renames an item in every edge, unless another item still has the old name. */
 export function renameIn(doc: Doc, v: OutlineView, was: string, now: string): Op[] {
   if (!was || was === now || v.items.some((it) => !it.doc && nameOf(it.runs) === was)) return [];
   const ops: Op[] = [];
@@ -725,30 +719,29 @@ export function renameIn(doc: Doc, v: OutlineView, was: string, now: string): Op
 
 /* ---------- the outline as other things ---------- */
 
-/** The items that say something: words, or a document. */
+/** The items with words or a document. */
 export const liveItems = (v: OutlineView): Item[] => v.items.filter((it) => plainText(it.runs).trim() || it.doc);
-/** The joins whose two ends are items of the outline. */
+/** The joins whose two ends exist. */
 export const liveLinks = (v: OutlineView): Link[] => v.links.filter((l) => l.live);
 
-/** What an item holds in words, for a card or a listing: the app's name and the first line of the document. */
+/** The app of a document under an item, and its title or first line. */
 export function docGist(ref: string): { app: string; gist: string } {
   const nl = ref.indexOf('\n');
   const app = nl < 0 ? ref : ref.slice(0, nl);
   const body = nl < 0 ? '' : ref.slice(nl + 1);
-  // A document locked with a password: nothing of it can be read but its app (kit/share/locked.ts).
+  // Nothing of a locked document can be read but its app (kit/share/locked.ts).
   if (app === 'locked') return { app, gist: '' };
-  // A document's title, where it has one; else its first line of words.
+  // The title, else the first line of words.
   const title = /^---\n(?:(?!---).*\n)*?title: (.+)\n/.exec(body)?.[1];
   const gist = title ?? body.split('\n').find((l) => l.trim() && !/^---/.test(l) && !/^[a-z]+:/.test(l)) ?? '';
   return { app, gist: gist.trim() };
 }
 
-/* ---------- footnotes in the files: a sub-item each, right under the item ---------- */
+/* ---------- footnotes in exported files ---------- */
 
 /**
- * An item's words with each footnote's mark written as "[k]" (k counting the item's own notes from 1), and the notes'
- * words in that order (inline Markdown, as the document keeps them). The files put each note right under its item, as
- * the first of its children, so the note travels with the idea it is about.
+ * An item's words with each footnote's mark as "[1]", and the notes as inline Markdown. The exports write the notes
+ * right under the item, before its children.
  */
 export function notesApart(runs: Run[]): { runs: Run[]; notes: string[] } {
   const notes: string[] = [];
@@ -756,13 +749,12 @@ export function notesApart(runs: Run[]): { runs: Run[]; notes: string[] } {
   return { runs: notes.length ? normalRuns(out) : runs, notes };
 }
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
-/** A note's words, plain. */
+/** A note as plain words. */
 const notePlain = (fn: string) => oneLine(plainText(noteRuns(fn)));
 
 /**
- * The document for Markdown: each item's notes made numbered items right under it, first among its children ("1. the
- * note", numbered as the outline's writer numbers a list), the marks in its words "[1]"; any other note (on a heading
- * or a paragraph) in Markdown's reference form at the end. The document itself keeps the inline form.
+ * The document for Markdown: an item's notes become a numbered list under it, before its children. Notes on headings
+ * and paragraphs use the reference form at the end.
  */
 export function notesAsItems(doc: Doc): Doc {
   if (!doc.blocks.some((b) => b.k === 'li' && b.runs.some((r) => r.fn !== undefined))) return referenceNotes(doc);
@@ -776,9 +768,8 @@ export function notesAsItems(doc: Doc): Doc {
 }
 
 /**
- * The outline as plain text: an item a line, "- " before it, "1. " and on for a numbered one, two spaces a level, a
- * document under an item as "- [App] its first line". Empty items are left out. An item's footnotes are lines right
- * under it, numbered "1. ", "2. " (the marks in its words "[1]", "[2]"). `appName` says an app's name.
+ * The outline as plain text, a line per item, with "- " or a number and two spaces per level. A document is "- [App]
+ * its first line", and an item's footnotes are numbered lines under it. Empty items are left out.
  */
 export function outlineText(v: OutlineView, appName: (id: string) => string = (id) => id): string {
   const count = listNumbers();
@@ -802,11 +793,8 @@ export function outlineText(v: OutlineView, appName: (id: string) => string = (i
 }
 
 /**
- * The outline as a deck: every item with something under it is a slide, its
- * words the headline and the level just under it the bullets (deeper levels
- * have slides of their own), walked in order to the last leaf; an item that
- * is a document is a slide showing that document. A lone root is the title
- * slide.
+ * The outline as a deck: each item with children is a slide, with its direct children as bullets, and a document is a
+ * slide that shows it. A single root is the title slide.
  */
 export function outlineToDeck(v: OutlineView, head: Doc['head'] = {}): string {
   const live = liveItems(v);
@@ -816,7 +804,7 @@ export function outlineToDeck(v: OutlineView, head: Doc['head'] = {}): string {
   live.forEach((it, i) => {
     if (it.doc) return void slides.push([refFence(it.doc)]);
     if (!hasChildren(live, i)) return;
-    // The one root is the title slide, and a title slide is the title alone: its children are the slides that follow (Paul, 2026-10-11).
+    // A title slide has no bullets. Its children are the next slides.
     const title = it.depth === 0 && roots.length === 1 && i === 0;
     slides.push(
       title
@@ -827,11 +815,7 @@ export function outlineToDeck(v: OutlineView, head: Doc['head'] = {}): string {
   return write({ head: head.title ? { title: head.title } : {}, blocks: slides.flatMap((s, n) => (n ? [{ k: 'hr' } as Block, ...s] : s)) });
 }
 
-/**
- * The outline as a network: every line to a parent and every join, as edges,
- * and an item with no line at all as a node on its own. Items are named by
- * their plain words.
- */
+/** The outline as a network: the lines to parents and the joins become edges, and an item without any is a node. */
 export function outlineToNet(v: OutlineView, head: Doc['head'] = {}): string {
   const items = v.items;
   const nodes: Block[] = [];
@@ -846,13 +830,13 @@ export function outlineToNet(v: OutlineView, head: Doc['head'] = {}): string {
   return write({ head: { ...(head.title ? { title: head.title } : {}), kind: 'net' }, blocks: [...nodes, ...edges] });
 }
 
-/** A person as an org chart or a family tree writes one: "Ana Ruiz (head baker)" here is "Ana Ruiz | head baker" there, the name over the role or the years. */
+/** Splits "Ana Ruiz (head baker)" into a name and a role, as an org chart writes "Ana Ruiz | head baker". */
 export function personOf(words: string): { name: string; what?: string } {
   const m = /^(.*\S)\s+\(([^()]+)\)$/.exec(words.trim());
   return m ? { name: m[1], what: m[2].trim() } : { name: words.trim() };
 }
 
-/** Its people nested, each a name and (in brackets in the outline) a role or the years; each join a dotted line between two names. */
+/** The outline as nested people, with joins as dotted lines. */
 function peopleOf(v: OutlineView, kind: 'org' | 'family', head: Doc['head']): string {
   const tree = v.items
     .filter((it) => !it.doc)
@@ -864,15 +848,13 @@ function peopleOf(v: OutlineView, kind: 'org' | 'family', head: Doc['head']): st
   return write({ head: { ...(head.title ? { title: head.title } : {}), kind }, blocks: [...tree, ...edges] });
 }
 
-/** The outline as an org chart: its people nested, each join a dotted line. */
 export const outlineToOrg = (v: OutlineView, head: Doc['head'] = {}): string => peopleOf(v, 'org', head);
-/** The outline as a family tree: the generations nested, "Rose Hale (born 1926)" a name over its years. */
+/** The outline as a family tree. "Rose Hale (born 1926)" is a name and years. */
 export const outlineToFamily = (v: OutlineView, head: Doc['head'] = {}): string => peopleOf(v, 'family', head);
 
 /**
- * The outline as a mind map: the tree, each item's line to the one above as it is (its arrow and its words, which a
- * mind map reads as the outline writes them), each join a connection as it was. Swimlanes are this, made swimlanes
- * by the Diagram Maker (Paul, 2026-10-18: "Can't I write a swimlane in outliner?"; def.ts).
+ * The outline as a mind map, with its arrows, line names and joins. The Diagram Maker turns this into swimlanes
+ * (def.ts).
  */
 export function outlineToMind(v: OutlineView, head: Doc['head'] = {}): string {
   const kind = 'mind';
@@ -882,8 +864,8 @@ export function outlineToMind(v: OutlineView, head: Doc['head'] = {}): string {
 }
 
 /**
- * The outline as OPML, what every outliner reads. A document is named by its app. An item's footnotes are outlines
- * right under it, first among its children, each its mark and its words ("[1] the note"); the marks stay in its words.
+ * The outline as OPML. A document is named by its app. An item's footnotes are outlines under it, before its
+ * children: "[1] the note".
  */
 export function toOpml(v: OutlineView, title: string): string {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -898,7 +880,7 @@ export function toOpml(v: OutlineView, title: string): string {
     for (const [k, fn] of notes.entries()) out += `${pad}  <outline text="${esc(`[${k + 1}] ${notePlain(fn)}`)}"/>\n`;
     if (notes.length && !kids) out += `${pad}</outline>\n`;
     if (kids) open++;
-    // Close the families this item ends.
+    // Close the elements that end here.
     const until = items[i + 1]?.depth ?? 0;
     for (let d = it.depth; d > until; d--) {
       out += `${'  '.repeat(d + 1)}</outline>\n`;
@@ -909,13 +891,11 @@ export function toOpml(v: OutlineView, title: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>${esc(title)}</title></head>\n  <body>\n${out}  </body>\n</opml>\n`;
 }
 
-/* ---------- the text PDF: sections and bullets ---------- */
+/* ---------- the PDF with text ---------- */
 
 /**
- * The outline as the text PDF lays it out (kit/file/textpdf.ts): a lone top item is the title and its children
- * the sections; otherwise the document's title heads it and the top items are the sections. Deeper items are
- * bullets; an item holding a document is that document's app and first line, in brackets; the notes follow,
- * numbered as their marks came.
+ * The outline for the PDF (kit/file/textpdf.ts). A single root is the title and its children the sections; otherwise
+ * the roots are the sections. Deeper items are bullets, and the notes come last.
  */
 export function outlineBlocks(v: OutlineView, docTitle = '', notesHeading = 'Notes'): PdfBlock[] {
   const all = liveItems(v);

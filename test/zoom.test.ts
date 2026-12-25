@@ -1,14 +1,13 @@
-// The size of everything (src/kit/ui/zoom.ts): clamped to 70%–200%, a pinch kept to the nearest 5%, the stepper moving in
-// tens from wherever a pinch left it, and the nav stopping at 120%. The normal size (100%) draws everything at 1.3,
-// what the stepper called 130% before: the root's --to-doc is BASE × the size (its font size, page.css), --to-nav the
-// nav's, and nothing drawn outside the page moves.
+// The size setting (src/kit/ui/zoom.ts): from 70% to 200%, rounded to 5% after a pinch, in steps of ten with the
+// buttons, and at most 120% for the nav. The normal size, 100%, draws at BASE, 1.3. The root's --to-doc is BASE × the
+// size (its font size, in page.css), and --to-nav is the nav's. Exported pages do not change with the size.
 import { test, expect, afterEach, vi } from 'vitest';
 import { BASE, NAV_MAX, SIZE_MAX, SIZE_MIN, applySize, clampSize, deviceStart, keepSize, navSize, pinchSize, size, stepFrom, stepSize } from '../src/kit/ui/zoom.ts';
 import { apps } from '../src/kit/core/apps.ts';
 
 afterEach(() => void stepSize(0));
 
-test('the size is clamped to 70%–200%, and the nav to 120%', () => {
+test('the size is limited to 70%–200%, and the nav to 120%', () => {
   expect([SIZE_MIN, SIZE_MAX, NAV_MAX]).toEqual([0.7, 2, 1.2]);
   expect(clampSize(0.2)).toBe(0.7);
   expect(clampSize(9)).toBe(2);
@@ -20,7 +19,7 @@ test('the size is clamped to 70%–200%, and the nav to 120%', () => {
   expect(navSize()).toBe(1.1);
 });
 
-test('a pinch is live until kept, and kept to the nearest 5%', () => {
+test('a pinch changes the size live and is rounded to 5% when released', () => {
   pinchSize(1.83);
   expect(size()).toBe(1.83);
   expect(keepSize(1.83)).toBe(1.85);
@@ -30,7 +29,7 @@ test('a pinch is live until kept, and kept to the nearest 5%', () => {
   expect(keepSize(0.5)).toBe(0.7);
 });
 
-test('the stepper moves in tens from wherever a pinch left it', () => {
+test('the buttons move in tens from any size that a pinch left', () => {
   expect(stepFrom(1.35, 1)).toBe(1.4);
   expect(stepFrom(1.35, -1)).toBe(1.3);
   expect(stepFrom(1.4, 1)).toBe(1.5);
@@ -45,7 +44,7 @@ test('the stepper moves in tens from wherever a pinch left it', () => {
   expect(stepSize(-1)).toBe(1.4);
 });
 
-/** Just enough of a page for applySize: the root's style, and a window to say so on. */
+/** A minimal page for applySize: the root's style, and a window to send its event to. */
 function fakePage() {
   const props = new Map<string, string>();
   const style = {
@@ -61,7 +60,7 @@ function fakePage() {
   return { props, attrs, done: () => Object.assign(g, was) };
 }
 
-test('the normal size draws everything at 1.3: the root carries --to-doc (BASE × the size) and --to-nav (stopping at 1.2 × BASE), and no zoom', () => {
+test('the root has --to-doc and --to-nav, which are BASE (1.3) at the normal size', () => {
   const { props, attrs, done } = fakePage();
   try {
     expect(BASE).toBe(1.3);
@@ -71,7 +70,7 @@ test('the normal size draws everything at 1.3: the root carries --to-doc (BASE �
     expect(props.get('--to-nav')).toBe('1.3');
     expect(attrs.has('data-large')).toBe(false);
     keepSize(2);
-    // Above 100% the root says so, and the menu button is opaque while typing (page.css).
+    // Above 100% the root is marked, and the menu button is opaque while typing (page.css).
     expect(attrs.has('data-large')).toBe(true);
     expect(props.get('--to-doc')).toBe('2.6');
     expect(navSize()).toBe(1.2);
@@ -81,7 +80,7 @@ test('the normal size draws everything at 1.3: the root carries --to-doc (BASE �
     expect(props.get('--to-nav')).toBe('0.91');
     applySize();
     expect(props.get('--to-doc')).toBe('0.91');
-    // Two plain numbers and nothing else: no zoom, nothing for a length to be divided by.
+    // They are two plain numbers, and there is no zoom.
     expect([...props.keys()].sort()).toEqual(['--to-doc', '--to-nav']);
   } finally {
     stepSize(0);
@@ -89,7 +88,7 @@ test('the normal size draws everything at 1.3: the root carries --to-doc (BASE �
   }
 });
 
-test('nothing drawn outside the page follows the size: every app’s pages are the same bytes at 70%, 100% and 200%', async () => {
+test("all apps' pages are the same bytes at 70%, 100% and 200%", async () => {
   const all = await Promise.all(apps().map(async (a) => ({ a, templates: await a.templates() })));
   const drawn = () => all.map(({ a, templates }) => templates.map((t) => JSON.stringify(a.view(t.doc, { still: true }))).join('\n'));
   const normal = drawn();
@@ -99,7 +98,7 @@ test('nothing drawn outside the page follows the size: every app’s pages are t
   expect(drawn()).toEqual(normal);
 });
 
-/** A device's localStorage under node: its items its own properties, as a browser's are (Object.keys lists them). */
+/** localStorage for node, with its items as own properties, as in a browser, where Object.keys lists them. */
 class Device {
   getItem(k: string): string | null {
     return Object.hasOwn(this, k) ? (this as unknown as Record<string, string>)[k] : null;
@@ -112,7 +111,7 @@ class Device {
   }
 }
 
-test('the size is kept on the device under Private too, like the language: a new link opened at 200% is at 200%', async () => {
+test('the size is stored on the device even with Save in browser off', async () => {
   const g = globalThis as Record<string, unknown>;
   const device = new Device();
   g.localStorage = device;
@@ -122,15 +121,15 @@ test('the size is kept on the device under Private too, like the language: a new
     expect(store.keeping()).toBe(false);
     (await import('../src/kit/ui/zoom.ts')).keepSize(2);
     expect(device.getItem('tinyoffice.size')).toBe('2');
-    // A fresh visit: the modules loaded anew, the device as it was left.
+    // A new visit: the modules are loaded again, with the device as it was left.
     vi.resetModules();
     expect((await import('../src/kit/ui/zoom.ts')).size()).toBe(2);
-    // The theme is the same kind of preference.
+    // The theme is stored in the same way.
     vi.resetModules();
     const theme = await import('../src/kit/ui/theme.ts');
     expect(device.getItem('to-theme')).toBeNull();
-    // Saved, then Private again: the switch turned off takes everything, the size and the theme too (Paul, 2026-10-12);
-    // set again under Private, they go back on the device, as the first visit's did.
+    // Turning Save in browser on and off deletes everything, the size and the theme too. Set again afterwards, they are
+    // stored on the device as before.
     const again = await import('../src/kit/core/store.ts');
     again.setKeeping(true);
     again.store.set('tinyoffice.shortTtl', '1');
@@ -149,7 +148,7 @@ test('the size is kept on the device under Private too, like the language: a new
   }
 });
 
-test('on an iPhone the person’s own text size (Settings, Larger Text) is where the size starts: the body style’s size over its normal 17px', () => {
+test("on an iPhone the size starts from the system's Larger Text setting", () => {
   expect(deviceStart(17)).toBe(1);
   expect(deviceStart(23)).toBe(1.35);
   expect(deviceStart(53)).toBe(SIZE_MAX);

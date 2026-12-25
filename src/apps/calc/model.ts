@@ -1,14 +1,10 @@
 /**
- * The calculator's document and its arithmetic, with no DOM. The document is a tape: one paragraph, an
- * expression a line ("a = 12" keeps its answer by name for the lines after; "ans" is the line before), and
- * `mode: graph` in the head when the lines are curves y = f(x) to draw. Everything else a person or a model
- * writes loosely (results after the expressions, "y = …", a list, a money mode's inputs) is read too, and
- * `tidy` is the one edit that makes it a tape.
+ * The Calculator's model. The document is a tape: one paragraph with an expression per line. "a = 12" names an answer
+ * for the lines after it, and "ans" is the line before. With `mode: graph` in the head, the lines are curves y =
+ * f(x). Other text, such as a list or answers after the expressions, is read too, and `tidy` turns it into a tape.
  *
- * Expressions are parsed by hand, never run as code: numbers, + - × ÷ ^ %, parentheses, the functions a
- * scientific calculator has, π and e, and x for graphing. What the hand parser does not read (units and
- * conversions, numbers past a double, a little algebra) goes to a second engine, math.ts, which the editor
- * imports and hands over: `setEngine`. Money (a loan, savings, a budget) is the Spreadsheet's templates, not a mode here.
+ * Expressions are parsed here and never run as code. What this parser does not read (units, very large numbers,
+ * algebra) goes to a second engine, math.ts, which the editor passes to `setEngine`.
  */
 import { isAtomic, writeInline, type Block, type Doc, type Op, type Run } from '../../doc/index.ts';
 
@@ -25,7 +21,7 @@ const FN: Record<string, (a: number, b?: number) => number> = {
   cosh: Math.cosh,
   tanh: Math.tanh,
   ln: Math.log,
-  log: Math.log10,
+  log: (a, b) => (b === undefined ? Math.log10(a) : Math.log2(a) / Math.log2(b)),
   log2: Math.log2,
   sqrt: Math.sqrt,
   cbrt: Math.cbrt,
@@ -33,17 +29,20 @@ const FN: Record<string, (a: number, b?: number) => number> = {
   exp: Math.exp,
   floor: Math.floor,
   ceil: Math.ceil,
-  round: Math.round,
+  round: (a, b = 0) => Math.round(a * 10 ** b) / 10 ** b,
   min: (a, b = a) => Math.min(a, b),
   max: (a, b = a) => Math.max(a, b),
   pow: (a, b = 2) => Math.pow(a, b),
   fact: (n) => (n < 0 || n > 170 || n % 1 ? NaN : Array.from({ length: n }, (_, i) => i + 1).reduce((p, k) => p * k, 1)),
 };
+/** The functions that read a second argument. */
+const TWO = new Set(['log', 'round', 'min', 'max', 'pow']);
 const CONST: Record<string, number> = { pi: Math.PI, π: Math.PI, e: Math.E, tau: 2 * Math.PI };
 
 /**
- * A line as the parsers read it: the keys' signs, "20% of 80" and "20% off 80" as the products they are, "3 x 4" on the
- * tape (on a graph x is the variable), and "$1,200" as 1200, unless a function's bracket makes a comma its own.
+ * A line in the form the parsers read. Replaces the keys' signs, turns "20% of 80" and "20% off 80" into products,
+ * and reads "$1,200" as 1200, except where a comma separates a function's arguments. "3 x 4" is a product, but on a
+ * graph x is the variable.
  */
 function plainly(src: string, graph = false): string {
   const s = src
@@ -51,22 +50,30 @@ function plainly(src: string, graph = false): string {
     .replace(/×/g, '*')
     .replace(/÷/g, '/')
     .replace(/−/g, '-')
-    .replace(/(\d+\.?\d*|\.\d+)\s*%\s*off\b/gi, '(1-$1%)*')
+    .replace(/(?<![\d.])(\d+(?:\.\d*)?|\.\d+)\s*%\s*off\b/gi, '(1-$1%)*')
     .replace(/(?<=[\d%)])\s*of\b/gi, '*')
-    .replace(/[$€£](?=\s*\.?\d)/g, '');
+    .replace(/[$€£](?=\s*\.?\d)/g, '')
+    .replace(/(?<![\d.,]|\d\s+)\d{1,3}(?:\s\d{3})+(?![\d,]|\s+\d)/g, (n) => n.replace(/\s/g, ''))
+    .replace(/(?<![\d./]|[\d.]\s+)(\d+)\s+(\d+)\/(\d+)(?![\d.])/g, (all, whole, a, b) => (+a < +b ? `(${whole}+${a}/${b})` : all));
   if (graph || /[a-z]\s*\(/i.test(s)) return s;
   return s.replace(/(?<=[\d)])\s+x\s+(?=[\d(.])/g, '*').replace(/\b\d{1,3}(?:,\d{3})+\b/g, (n) => n.replace(/,/g, ''));
 }
-/** A percentage alone between the signs of a sum: "20%" in "80 + 20%", not in "80 + 20% * 5". */
-const PERCENT = /^(\d+\.?\d*|\.\d+)%(?=[-+),]|$)/;
+/** Two numbers with only a space between them ("12 34"), which are not one number. */
+const SPLIT = /[\d.]\s+[\d.]/;
+/** A name: letters of any alphabet, with digits and "_" after the first. */
+const WORD = /^[\p{L}_][\p{L}\p{M}\p{Nd}_]*/u;
+/** A percentage that is a whole term: "20%" in "80 + 20%", but not in "80 + 20% * 5". */
+const PERCENT = /^(\d+(?:\.\d*)?|\.\d+)%(?=[-+),]|$)/;
 
 /**
- * An expression worked out; NaN when it does not parse. `x` may be given, and `names` the values of names
- * from earlier lines of the tape. sin takes radians, as the keys say. A percentage added or taken away is
- * one of what comes before it, as on a pocket calculator: 80 + 20% is 96. Percentages alone add up: 5% + 3% is 0.08.
+ * The value of an expression, or NaN when it does not parse. `names` holds earlier lines' answers. sin takes radians.
+ * Adding a percentage takes it of what comes before, as on a pocket calculator: 80 + 20% is 96. Percentages alone add
+ * up: 5% + 3% is 0.08.
  */
-export function evaluate(src: string, x = NaN, names: Record<string, number> = {}): number {
-  const s = plainly(src, !isNaN(x)).replace(/\s+/g, '');
+export function evaluate(src: string, x = NaN, names: Record<string, unknown> = {}): number {
+  const plain = plainly(src, !isNaN(x));
+  if (SPLIT.test(plain)) return NaN;
+  const s = plain.replace(/\s+/g, '');
   let at = 0;
   const peek = () => s[at];
   const fail = (): never => {
@@ -80,7 +87,7 @@ export function evaluate(src: string, x = NaN, names: Record<string, number> = {
       if (s[at++] !== ')') fail();
       return v;
     }
-    // A sign binds looser than a power: -2^2 is -4, as on paper; 2^-1 is a half.
+    // A sign binds less tightly than a power: -2^2 is -4, and 2^-1 is 0.5.
     if (c === '-') return (at++, -power());
     if (c === '+') return (at++, power());
     const m = /^(\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?%?/i.exec(s.slice(at));
@@ -88,16 +95,17 @@ export function evaluate(src: string, x = NaN, names: Record<string, number> = {
       at += m[0].length;
       return m[0].endsWith('%') ? parseFloat(m[0]) / 100 : parseFloat(m[0]);
     }
-    const w = /^[a-zπ_][a-z0-9_]*/i.exec(s.slice(at));
+    const w = WORD.exec(s.slice(at));
     if (!w) return fail();
     at += w[0].length;
-    const name = w[0].toLowerCase();
-    if (name in names) return names[name];
+    const name = w[0].normalize('NFC').toLowerCase();
+    const kept = names[name];
+    if (typeof kept === 'number') return kept;
     if (peek() === '(' && FN[name]) {
       at++;
       const a = expr();
       let b: number | undefined;
-      if (peek() === ',') (at++, (b = expr()));
+      if (peek() === ',' && TWO.has(name)) (at++, (b = expr()));
       if (s[at++] !== ')') fail();
       return FN[name](a, b);
     }
@@ -120,7 +128,7 @@ export function evaluate(src: string, x = NaN, names: Record<string, number> = {
     for (;;) {
       if (peek() === '*') (at++, (v *= power()));
       else if (peek() === '/') (at++, (v /= power()));
-      else if (peek() === '(' || /[a-zπ]/i.test(peek() ?? ''))
+      else if (peek() === '(' || /^\p{L}/u.test(s.slice(at, at + 2)))
         v *= power(); // 2(3+4), 2x, 3sin(x)
       else return v;
     }
@@ -146,78 +154,105 @@ export function evaluate(src: string, x = NaN, names: Record<string, number> = {
   }
 }
 
-/**
- * The second engine: given the expression and the values the lines before kept, the value (for the lines
- * after), its text, and the number it is (NaN when it is not one); or no text, and why.
- */
+/** The second engine. It takes an expression and the earlier lines' values. */
 export type Engine = (src: string, scope: Record<string, unknown>) => Result;
 let engine: Engine | null = null;
 export const setEngine = (e: Engine | null) => void (engine = e);
 export const hasEngine = () => engine !== null;
 
-/** What a line comes to. */
+/**
+ * A line's answer: its value for later lines, its text, and its number, NaN when it is not one. Without an answer,
+ * the text is ''.
+ */
 export interface Result {
   number: number;
   text: string;
   value: unknown;
-  /** Why there is no answer, where the engine can tell: a word it does not know (`word`), units that do not match, a line cut short, a division by zero. */
-  why?: 'unknown' | 'units' | 'unfinished' | 'zero';
+  /**
+   * Why there is no answer, when the engine can tell: an unknown `word`, units that do not match, an unfinished line, a
+   * division by zero, or a number too large to work out.
+   */
+  why?: 'unknown' | 'units' | 'unfinished' | 'zero' | 'large';
   word?: string;
 }
 const numbersIn = (scope: Record<string, unknown>) => Object.fromEntries(Object.entries(scope).filter(([, v]) => typeof v === 'number')) as Record<string, number>;
 
-/** The hand parser's number where it reads the line, else the engine's answer, else nothing. */
+/** The parser's answer when it can read the line, else the engine's. */
 export function result(src: string, scope: Record<string, unknown> = {}, x = NaN): Result {
-  const n = evaluate(src, x, numbersIn(scope));
+  const n = evaluate(src, x, scope);
   if (isFinite(n) || !engine) return { number: n, text: shown(n), value: n };
   return engine(plainly(src, !isNaN(x)), scope);
 }
 
-/** A line that keeps its answer: "unit price = 2.5" is kept as unit_price. */
-const NAMED = /^\s*([a-zπ_][a-z0-9_ ]*?)\s*=\s*(.+?)\s*$/i;
-/** The name a line keeps its answer under, or ''. A function's or a constant's name is never taken. */
-const nameOf = (line: string): string => {
-  const m = NAMED.exec(line);
-  const name = m ? m[1].trim().toLowerCase().replace(/\s+/g, '_') : '';
+/** Words that can be a name. "unit price" is stored as unit_price. */
+const NAME = /^[\p{L}_][\p{L}\p{M}\p{Nd}_\s]*$/u;
+/** The name these words give an answer, or ''. The name of a function or a constant is not allowed. */
+const nameOf = (words: string): string => {
+  const name = NAME.test(words) ? words.normalize('NFC').toLowerCase().replace(/\s+/g, '_') : '';
   return name && !(name in FN) && !(name in CONST) && name !== 'ans' && name !== 'x' ? name : '';
 };
 
+/** A line in its two parts, before and after its first "=": "a = 12" is a and 12. One with none, or that compares ("a >= 3"), is all sum. */
+function parts(line: string): [words: string, sum: string] {
+  const at = line.indexOf('=');
+  const words = line.slice(0, Math.max(at, 0)).trim();
+  return !words || /[<>!]$/.test(words) || line[at + 1] === '=' ? ['', line] : [words, line.slice(at + 1).trim()];
+}
+
+/** A line worked out: what follows "=", unless a sum is before it ("2+2 = 4"). */
+function work(line: string, scope: Record<string, unknown>): Result {
+  const [words, sum] = parts(line);
+  if (!words) return result(line, scope);
+  return result(!NAME.test(words) && isFinite(evaluate(words, NaN, scope)) ? words : sum, scope);
+}
+/** The line's answer kept for the lines after it: by its name, and as ans. */
+function keep(line: string, r: Result, scope: Record<string, unknown>) {
+  if (!isFinite(r.number) && !r.text) return;
+  const name = nameOf(parts(line)[0]);
+  if (name) scope[name] = r.value;
+  scope.ans = r.value;
+}
+
 /**
- * The tape worked out line by line, as the little program it is: a line "name = expression" keeps its
- * result under that name for the lines after it, and "ans" is always the line before. Each line's result (as
- * a number, as its text, and whole), and what the names hold after the last.
+ * Works out the lines in order. Returns each line's answer, as a number, as text and whole, and the names after the
+ * last line.
  */
 export function tape(lines: string[]): { results: number[]; texts: string[]; all: Result[]; names: Record<string, number>; scope: Record<string, unknown> } {
   const scope: Record<string, unknown> = {};
   const all = lines.map((l) => {
-    const m = NAMED.exec(l);
-    const r = result(m ? m[2] : l, scope);
-    const ok = isFinite(r.number) || r.text !== '';
-    const name = nameOf(l);
-    if (name && ok) scope[name] = r.value;
-    if (ok) scope.ans = r.value;
+    const r = work(l, scope);
+    keep(l, r, scope);
     return r;
   });
   return { results: all.map((r) => r.number), texts: all.map((r) => r.text), all, names: numbersIn(scope), scope };
 }
 
+/** An answer as written after a sum: "4", "$1,200.50", "7e+12", "20%". */
+const ANSWER = /^[-−]?[$€£]?[\d.,\s]*\d(?:e[-+]?\d+)?%?$/i;
+/** A line without the answer written after its sum: "2+2 = 4" is "2+2", "a = 3 = 3" is "a = 3". Any other line is as typed. */
+function withoutAnswer(line: string, scope: Record<string, unknown>): string {
+  const at = line.lastIndexOf('=');
+  const [sum, answer] = [line.slice(0, Math.max(at, 0)).trim(), line.slice(at + 1).trim()];
+  if (!sum || NAME.test(sum) || /[<>!=]$/.test(sum)) return line;
+  const { text } = work(sum, scope);
+  const known = text !== '' && (!answer || answer === text || (ANSWER.test(answer) && isFinite(evaluate(sum, NaN, scope))));
+  return known ? withoutAnswer(sum, scope) : line;
+}
+
 /**
- * A line of words with no sum in it is a note on the tape, written as a sentence: it has no answer, it ends
- * in a full stop, a colon or an exclamation mark, and it has two words or more ("Check every dose with a
- * pharmacist."). Nothing marks it but the writing; a line that is neither (a typo, "3 inch to cmm") is a
- * line with no answer, shown as one.
+ * Whether a line is a note: it has no answer, ends in a full stop, a colon or an exclamation mark, and has at least
+ * two words ("Check every dose with a pharmacist."). Any other line without an answer is shown as a mistake.
  */
 export const isNote = (line: string, answer: string): boolean => !answer && /[.:!]$/.test(line) && (line.match(/\p{L}{2,}/gu) ?? []).length >= 2;
 
-/** What the line being typed comes to, after the tape: the words before "=" in "a = …" are its name, not the sum. */
+/** The answer to show for the line being typed. In "a = …", the words before "=" are a name. */
 export function live(entry: string, lines: string[], mode: Mode): string {
   if (!entry.trim()) return '';
   if (mode === 'graph') return result(entry, {}, 1).text;
-  const m = NAMED.exec(entry);
-  return result(m && nameOf(entry) ? m[2] : entry, tape(lines).scope).text;
+  return work(entry, tape(lines).scope).text;
 }
 
-/** A number as a calculator shows it: up to 10 significant digits, no trailing noise, a real minus sign. */
+/** A number as the calculator shows it: up to 10 significant digits, with a true minus sign. */
 export function shown(v: number): string {
   if (!isFinite(v)) return isNaN(v) ? '' : v > 0 ? '∞' : '−∞';
   const a = Math.abs(v);
@@ -225,7 +260,7 @@ export function shown(v: number): string {
   return s.replace(/^-/, '−');
 }
 
-/** Points of y = f(x) across a range, for the graph; gaps where it is not finite. */
+/** Points of y = f(x) across a range. Null where the value is not finite. */
 export function plot(expr: string, from = -10, to = 10, n = 240): (readonly [number, number] | null)[] {
   return Array.from({ length: n + 1 }, (_, i) => {
     const x = from + ((to - from) * i) / n;
@@ -236,7 +271,7 @@ export function plot(expr: string, from = -10, to = 10, n = 240): (readonly [num
 
 /** A graph's first line may set the range: "x from -10 to 10". */
 const RANGE = /^x\s+from\s+(-?[\d.]+)\s+to\s+(-?[\d.]+)\s*$/i;
-/** The curves of a graph, and the range they are drawn across. */
+/** A graph's curves and range. */
 export function curves(lines: string[]): { from: number; to: number; exprs: string[] } {
   const m = RANGE.exec(lines[0] ?? '');
   const [from, to] = m && +m[1] < +m[2] ? [+m[1], +m[2]] : [-10, 10];
@@ -247,15 +282,15 @@ export function curves(lines: string[]): { from: number; to: number; exprs: stri
 
 export interface CalcView {
   mode: Mode;
-  /** The tape, a line each, as written. */
+  /** The tape's lines, as written. */
   lines: string[];
-  /** The tape's paragraph: its block, -1 while there is none. */
+  /** The block of the tape's paragraph, or -1. */
   at: number;
-  /** The document holds more, or other, than a tape: `tidy` makes it one. */
+  /** The document is not exactly a tape, so `tidy` applies. */
   loose: boolean;
 }
 
-/** A run's words as typed: marks a loose text read as Markdown ("2*3*4" read as italics) are the signs they were. */
+/** A run as it was typed. In loose text, "2*3*4" was read as italics, so the marks are written back as signs. */
 const typed = (r: Run): string => (isAtomic(r) ? '' : r.b || r.i || r.u || r.s || r.h || r.c || r.href ? writeInline([r]) : r.t);
 const linesOf = (runs: Run[]): string[] =>
   runs
@@ -265,10 +300,21 @@ const linesOf = (runs: Run[]): string[] =>
     .map((l) => l.trim())
     .filter(Boolean);
 
-/** A tape's paragraph: the lines as plain words, a line each. */
+/** The lines without the answers written after them, each read with the names kept before it. */
+function withoutAnswers(lines: string[]): string[] {
+  if (lines.every((l) => !l.includes('=') || NAME.test(l.slice(0, l.lastIndexOf('=')).trim()))) return lines;
+  const scope: Record<string, unknown> = {};
+  return lines.map((l) => {
+    const line = withoutAnswer(l, scope);
+    keep(line, work(line, scope), scope);
+    return line;
+  });
+}
+
+/** The paragraph of a tape. */
 export const tapeBlock = (lines: string[]): Block => ({ k: 'p', runs: [{ t: lines.join('\n') }] });
 
-/** Whether the blocks are already the tape of these lines (or nothing, for no lines). */
+/** Whether the blocks are exactly the tape of these lines. */
 function isTape(blocks: Block[], lines: string[]): boolean {
   if (!lines.length) return !blocks.length;
   const b = blocks[0];
@@ -276,21 +322,15 @@ function isTape(blocks: Block[], lines: string[]): boolean {
 }
 
 /**
- * What a document says, read as leniently as it is written: every line of words, in order; the mode from
- * the head, or "graph" when every line is a "y = …"; in a graph the "y =" goes, on the tape a result written
- * after an expression ("2+2 = 4") goes, while "a = 12" stays (it keeps a name).
+ * Reads any document as a tape: every line of words, and the mode from the head, or "graph" when every line is "y =
+ * …". A graph's lines lose their "y =". On a tape, a line loses an answer written after its expression ("2+2 = 4"),
+ * but "a = 12" and "John's share = 40" stay as typed.
  */
 function loosely(doc: Doc): { mode: Mode; lines: string[]; title?: string } {
   const all = doc.blocks.flatMap((b) => (b.k === 'p' || b.k === 'li' || b.k === 'quote' ? linesOf(b.runs) : []));
   const heading = doc.blocks.find((b) => b.k === 'h');
   const mode: Mode = doc.head.mode === 'graph' || (!doc.head.mode && all.length > 0 && all.every((l) => /^y\s*=/i.test(l))) ? 'graph' : 'calc';
-  const lines = all
-    .map((l) => {
-      if (mode === 'graph') return l.replace(/^y\s*=\s*/i, '');
-      const m = /^(.+?)\s*=\s*([^=]*)$/.exec(l);
-      return m && !nameOf(l) ? m[1] : l;
-    })
-    .filter(Boolean);
+  const lines = (mode === 'graph' ? all.map((l) => l.replace(/^y\s*=\s*/i, '')) : withoutAnswers(all)).filter(Boolean);
   const title = !doc.head.title && heading && 'runs' in heading ? linesOf(heading.runs).join(' ') : undefined;
   return { mode, lines, title };
 }
@@ -301,7 +341,7 @@ export function readCalc(doc: Doc): CalcView {
   return { mode, lines, at: isTape(doc.blocks, lines) ? at : -1, loose: tidy(doc).length > 0 };
 }
 
-/** The one edit that makes a loosely written document a tape: its lines in one paragraph, the mode in the head. */
+/** Turns a loose document into a tape: one paragraph, with the mode in the head. */
 export function tidy(doc: Doc): Op[] {
   const { mode, lines, title } = loosely(doc);
   const ops: Op[] = [];
@@ -312,18 +352,18 @@ export function tidy(doc: Doc): Op[] {
   return ops;
 }
 
-/* ---------- the commands: each the operations it is ---------- */
+/* ---------- commands: each returns operations ---------- */
 
-/** One line as the tape holds it: no line break inside. */
+/** A line without line breaks inside. */
 const clean = (s: string) => s.replace(/\s*\n\s*/g, ' ').trim();
-/** Where line i starts in the tape's words, and where it ends. */
+/** Where line i starts and ends in the tape's text. */
 function span(v: CalcView, i: number): [number, number] {
   let from = 0;
   for (let k = 0; k < i; k++) from += v.lines[k].length + 1;
   return [from, from + v.lines[i].length];
 }
 
-/** A line put at the end of the tape (on a graph, a curve not already drawn). */
+/** Adds a line at the tape's end. A curve that is already drawn is not added again. */
 export function addLine(v: CalcView, s: string): Op[] {
   const line = clean(s);
   if (!line || (v.mode === 'graph' && v.lines.includes(line))) return [];
@@ -332,7 +372,7 @@ export function addLine(v: CalcView, s: string): Op[] {
   return [{ op: 'text', at: v.at, from: end, to: end, runs: [{ t: '\n' + line }] }];
 }
 
-/** Line i changed where it stands (the lines after it follow); emptied, it goes. */
+/** Changes line i. An empty line is removed. */
 export function setLine(v: CalcView, i: number, s: string): Op[] {
   const line = clean(s);
   if (!line) return removeLine(v, i);
@@ -341,7 +381,7 @@ export function setLine(v: CalcView, i: number, s: string): Op[] {
   return [{ op: 'text', at: v.at, from, to, runs: [{ t: line }] }];
 }
 
-/** Line i taken away, with its line break; the last line taken, the tape goes. */
+/** Removes line i and its line break. Without lines, the paragraph goes too. */
 export function removeLine(v: CalcView, i: number): Op[] {
   if (v.at < 0 || !v.lines[i]) return [];
   if (v.lines.length === 1) return clearTape(v);
@@ -349,16 +389,13 @@ export function removeLine(v: CalcView, i: number): Op[] {
   return [i < v.lines.length - 1 ? { op: 'text', at: v.at, from, to: to + 1, runs: [] } : { op: 'text', at: v.at, from: from - 1, to, runs: [] }];
 }
 
-/** The whole tape taken away. */
+/** Removes the whole tape. */
 export const clearTape = (v: CalcView): Op[] => (v.at < 0 ? [] : [{ op: 'splice', at: v.at, n: 1, blocks: [] }]);
 
-/** The other mode: its lines mean something else there, so the tape starts again (one undo brings it back). */
+/** Switches the mode and empties the tape, because the lines mean something else in the other mode. */
 export const setMode = (v: CalcView, mode: Mode): Op[] => (mode === v.mode ? [] : [{ op: 'head', key: 'mode', value: mode === 'graph' ? 'graph' : undefined }, ...clearTape(v)]);
 
-/**
- * Lines [from, to) given way to `put` (each cleaned, the empty ones dropped): one op over the tape's words, so a
- * run of lines moved, copied in, pasted or taken away is one step to undo. Every all-lines command is this.
- */
+/** Replaces lines [from, to) with `put`, without the empty ones, in one operation. */
 export function replaceLines(v: CalcView, from: number, to: number, put: string[]): Op[] {
   const add = put.map(clean).filter(Boolean);
   const n = v.lines.length;
@@ -385,7 +422,7 @@ export function replaceLines(v: CalcView, from: number, to: number, put: string[
   return [{ op: 'text', at: v.at, from: a, to: b, runs: add.length ? [{ t: words }] : [] }];
 }
 
-/** The tape in a new order: only the lines between the first and the last that moved are written. */
+/** Puts the tape in a new order, writing only the lines from the first that moved to the last. */
 function reorder(v: CalcView, next: string[]): Op[] {
   let lo = 0;
   while (lo < next.length && next[lo] === v.lines[lo]) lo++;
@@ -395,7 +432,7 @@ function reorder(v: CalcView, next: string[]): Op[] {
   return replaceLines(v, lo, hi, next.slice(lo, hi));
 }
 
-/** Lines [from, to) moved one past their neighbour (by -1 up, 1 down); nothing at the ends. */
+/** Moves lines [from, to) up (-1) or down (1) by one. Nothing at the ends. */
 export function moveLines(v: CalcView, from: number, to: number, by: 1 | -1): Op[] {
   if (from < 0 || to > v.lines.length || from >= to || (by < 0 && from === 0) || (by > 0 && to >= v.lines.length)) return [];
   const ls = [...v.lines];
@@ -404,7 +441,7 @@ export function moveLines(v: CalcView, from: number, to: number, by: 1 | -1): Op
   return reorder(v, ls);
 }
 
-/** Line i carried to just after line `after` (a drag by its grip). */
+/** Moves line i to just after line `after`. */
 export function dropLine(v: CalcView, i: number, after: number): Op[] {
   if (!v.lines[i] || after < -1 || after >= v.lines.length || after === i) return [];
   const ls = [...v.lines];
@@ -413,5 +450,5 @@ export function dropLine(v: CalcView, i: number, after: number): Op[] {
   return reorder(v, ls);
 }
 
-/** Pasted blocks read as tape lines, the way a document is read (a result after a sum goes; on a graph, "y =" goes). */
+/** Pasted blocks as tape lines, read as `loosely` reads a document. */
 export const pastedLines = (blocks: Block[], mode: Mode): string[] => loosely({ head: { mode }, blocks }).lines;

@@ -1,7 +1,5 @@
-// Insert ▾'s Tiny Little Office Doc (kit/ui/insert-dialogs.ts) and another document edited in place (kit/ui/doc-dialog.ts),
-// in a real Chromium: the link and OK are one row with the field taking the room, what the link will be shows under
-// them, OK answers with what is put in; the doc dialog holds the app's own
-// editor, Done answers its text, Cancel nothing, and a table's Rows and Columns set its size.
+// The dialog for Insert ▾ Tiny Little Office Doc (kit/ui/insert-dialogs.ts), which takes a link and shows a preview,
+// and the dialog that edits another document in place (kit/ui/doc-dialog.ts).
 import { afterEach, expect, test, vi } from 'vitest';
 import '../../src/styles.css';
 import { appOf } from '../../src/kit/core/apps.ts';
@@ -25,7 +23,7 @@ async function typeUrl(v: string) {
   f.dispatchEvent(new Event('input', { bubbles: true }));
   await tick();
 }
-/** The field and OK side by side on one row, the field the wider, both in the dialog's top part. */
+/** The field and OK are in one row in the dialog's top part, and the field is the wider. */
 function oneRow() {
   const f = field().getBoundingClientRect();
   const b = ok().getBoundingClientRect();
@@ -35,7 +33,7 @@ function oneRow() {
   expect(parseFloat(getComputedStyle(field()).fontSize)).toBeGreaterThanOrEqual(16);
 }
 
-test("Tiny Little Office Doc: a long link shows the document's first page small; OK answers its fence", async () => {
+test('a long link shows the first page, and OK returns its fence', async () => {
   const got = askDocLink();
   await until(() => !!document.querySelector('.to-ask-doc dialog[open]'));
   expect(document.querySelector('.to-ask-doc h2')!.textContent).toBe('Tiny Little Office Doc');
@@ -53,7 +51,7 @@ test("Tiny Little Office Doc: a long link shows the document's first page small;
   expect(await got).toEqual({ k: 'fence', lang: 'write', body: text.replace(/\n$/, '') });
 });
 
-test('Tiny Little Office Doc: a short link is opened from the shortener, and only from it', async () => {
+test('a short link is resolved only by the shortener', async () => {
   const raw = crypto.getRandomValues(new Uint8Array(32));
   const key = toBase64Url(raw);
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -63,7 +61,7 @@ test('Tiny Little Office Doc: a short link is opened from the shortener, and onl
   const asked: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => (asked.push(url), new Response(JSON.stringify({ c: toBase64Url(c), iv: toBase64Url(iv) }), { status: 200 })));
   expect(shortParts(`https://elsewhere.example/abcdefg#${key}`)).toBeNull();
-  // A key is written with "~" for 62 now and was written with "-" before: both are the shortener's.
+  // Keys are now written with "~" for 62, and older links have "-". Both must open.
   const tilde = 'K~_'.repeat(14) + 'K';
   expect(shortParts(`${TINIER}abcdefg#${tilde}`)).toEqual({ at: TINIER, id: 'abcdefg', key: tilde });
   expect(shortParts(`${TINIER}abcdefg#${tilde.replace(/~/g, '-')}.${'o~'.repeat(21)}o`)).toEqual({ at: TINIER, id: 'abcdefg', key: tilde.replace(/~/g, '-') });
@@ -76,7 +74,7 @@ test('Tiny Little Office Doc: a short link is opened from the shortener, and onl
   expect(await got).toEqual({ k: 'fence', lang: 'sheet', body: 'A | B\n--- | ---\n1 | 2' });
 });
 
-test('every dialog hangs from the top of the screen, not its middle', async () => {
+test('dialogs are placed at the top of the screen, not in the middle', async () => {
   void askDocLink();
   await until(() => !!document.querySelector('.to-ask-doc dialog[open]'));
   const d = document.querySelector('.to-ask-doc dialog')!.getBoundingClientRect();
@@ -88,21 +86,21 @@ test('every dialog hangs from the top of the screen, not its middle', async () =
 
 const DRAWING = 'rect 10 10 100 60\n';
 
-test("<to-doc-dialog>: the Drawing Tool's own editor over a drawing; Done answers the text as it now is", async () => {
+test('<to-doc-dialog> edits a drawing, and Done returns the text', async () => {
   const got = editDoc({ app: 'draw', text: DRAWING });
   await until(() => !!document.querySelector('to-doc-dialog dialog[open] to-draw-editor'));
   const d = document.querySelector('to-doc-dialog')!;
   expect(d.querySelector('h2')!.textContent).toBe('Drawing Tool');
   const ed = d.querySelector<HTMLElement & { value: string }>('to-draw-editor')!;
   expect(ed.value).toBe(DRAWING);
-  // An edit in the editor (as every editor reports one) is what Done answers.
+  // The dialog hears an edit through the event that all editors send.
   ed.dispatchEvent(new CustomEvent('docchange', { detail: 'rect 10 10 200 60\n', bubbles: true }));
   d.querySelector<HTMLButtonElement>('.to-doc-dialog-done')!.click();
   expect(await got).toBe('rect 10 10 200 60\n');
   expect(document.querySelector('to-doc-dialog')).toBeNull();
 });
 
-test('<to-doc-dialog>: Cancel answers nothing; Escape closes it only while nothing has changed', async () => {
+test('<to-doc-dialog>: Cancel returns nothing, and Escape closes only without changes', async () => {
   let got = editDoc({ app: 'draw', text: DRAWING });
   await until(() => !!document.querySelector('to-doc-dialog dialog[open] to-draw-editor'));
   let d = document.querySelector('to-doc-dialog')!;
@@ -119,7 +117,7 @@ test('<to-doc-dialog>: Cancel answers nothing; Escape closes it only while nothi
   expect(await got).toBeNull();
 });
 
-test("<to-doc-dialog>: Mod+Z inside is the inner editor's own undo", async () => {
+test('<to-doc-dialog>: Mod+Z undoes in the inner editor', async () => {
   void editDoc({ app: 'draw', text: DRAWING });
   await until(() => !!document.querySelector('to-doc-dialog dialog[open] to-draw-editor'));
   const ed = document.querySelector('to-doc-dialog to-draw-editor')!;
@@ -132,7 +130,7 @@ test("<to-doc-dialog>: Mod+Z inside is the inner editor's own undo", async () =>
   expect(heard).toEqual(['undo', 'redo']);
 });
 
-test('a table in the Spreadsheet: three by three to start; Rows and Columns set its size; Done answers the block', async () => {
+test('a new table is three by three, and Rows and Columns change its size', async () => {
   expect(newTable()).toEqual({
     k: 'table',
     cols: [
@@ -163,7 +161,7 @@ test('a table in the Spreadsheet: three by three to start; Rows and Columns set 
   expect(t!.cols.map((c) => c.name)).toEqual(['ColA', 'ColB', 'ColC', 'ColD']);
 });
 
-test('resizeTable keeps what fits and cuts what does not', () => {
+test('resizeTable keeps the cells that fit and drops the rest', () => {
   const t = {
     k: 'table' as const,
     cols: [
@@ -185,10 +183,10 @@ test('resizeTable keeps what fits and cuts what does not', () => {
   ]);
 });
 
-test('<to-doc-dialog>: with a mouse, what is typed goes into the document at once: a table’s first cell', async () => {
+test("<to-doc-dialog>: typing goes to the document at once, in a table's first cell", async () => {
   const got = editTable(newTable());
   await until(() => document.activeElement?.getAttribute('aria-label') === 'A1');
-  // Nothing typed, there is nothing for the cell to put back: Escape closes the dialog.
+  // With nothing typed the cell has nothing to restore, so Escape closes the dialog.
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   expect(await got).toBeNull();
 });

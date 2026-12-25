@@ -1,12 +1,8 @@
-// The npm package `tinylittleoffice` (packages/doc) as an agent with a runtime gets it: built (npm run build:cli, and
-// npm run build:lib for the library's entry points), packed, installed from the tarball into a folder of its own, and
-// run there. Node strips no types under node_modules, so this is the test that the package carries what it runs. The
-// editors are a page's, so only their files are looked for here; test/browser/editors.test.ts mounts one. The kit, for
-// an app built outside the suite, is the editors' file at run time, so here it resolves to that file and the file
-// exports every name the kit's source does; test/browser/kit.test.ts builds an app with it. A TypeScript program's
-// check reads the declarations build:lib writes (tsconfig.lib.json), against the package as installed. The Board, an
-// app of the library's the site does not list, is served on entries of its own: its model runs here under Node, and its
-// page's file is looked at as the editors' are (test/browser/board.test.ts registers it from the built file).
+// The npm package `tinylittleoffice` (packages/doc) as a program installs it: built (npm run build:cli and build:lib),
+// packed, installed from the tarball into a separate folder, and run there. Node does not strip types under
+// node_modules, so this checks that the package has runnable code. Also checked: the type declarations, against a small
+// TypeScript program. The editors, the kit and the Board's page file need a browser, so here only their files and
+// exports are checked. The tests that run them are test/browser/editors.test.ts, kit.test.ts and board.test.ts.
 import { test, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -18,27 +14,30 @@ const ROOT = resolve(import.meta.dirname, '..');
 const PKG = join(ROOT, 'packages/doc');
 const pkg = JSON.parse(readFileSync(join(PKG, 'package.json'), 'utf8'));
 
-test('the package is the site’s version, public, named tinylittleoffice, with both commands and no dependencies', () => {
+test("the package has the site's version, its name, both commands, no dependencies", () => {
   expect(pkg.name).toBe('tinylittleoffice');
   expect(pkg.private).toBeUndefined();
   expect(pkg.version).toBe(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version);
   expect(pkg.bin).toStrictEqual({ tinylittleoffice: 'dist/tinyoffice.js', tinyoffice: 'dist/tinyoffice.js' });
   expect(pkg.dependencies).toBeUndefined();
   expect(pkg.files).toEqual(expect.arrayContaining(['dist/tinyoffice.js', 'dist/api.js', 'dist/skill', 'examples', 'schema', 'README.md']));
-  // The code's license travels with it (npm packs a LICENSE whatever `files` says): the repository's, word for word.
+  // The license must be in the package, the same as the repository's. npm packs a LICENSE whatever `files` says.
   expect(readFileSync(join(PKG, 'LICENSE'), 'utf8')).toBe(readFileSync(join(ROOT, 'LICENSE'), 'utf8'));
 });
 
-test('the package serves the library: the kernel, the commands, the editors, their stylesheet, the kit and the Board, beside the API, each typed', () => {
-  // Each module's declarations first, as TypeScript reads the conditions in order (tsconfig.lib.json emits them).
+test("the package exports the library's entry points, each with its types", () => {
+  // The types come first in each entry, because TypeScript reads the conditions in order (tsconfig.lib.json writes
+  // them).
   expect(pkg.exports).toStrictEqual({
     '.': { types: './dist/types/api.d.ts', default: './dist/api.js' },
     './doc': { types: './dist/types/kernel.d.ts', default: './dist/doc.js' },
     './commands': { types: './dist/types/commands.d.ts', default: './dist/commands.js' },
     './editors': { types: './dist/types/editors.d.ts', default: './dist/editors.js' },
-    // The kit is the editors' own file, typed by its own declarations: one Lit and one registry for an app built outside.
+    // The kit is the editors' file with its own declarations, so that an outside app shares one Lit and one registry
+    // with it.
     './kit': { types: './dist/types/kit.d.ts', default: './dist/editors.js' },
-    // The Board, for a page (its def, its editor, registerBoard), its model alone for a server, and its stylesheet.
+    // The Board: for a page (its definition, its editor, registerBoard), its model alone for a server, and its
+    // stylesheet.
     './board': { types: './dist/types/board.d.ts', default: './dist/board.js' },
     './board/model': { types: './dist/types/apps/board/model.d.ts', default: './dist/board-model.js' },
     './editors.css': { types: './editors.css.d.ts', default: './dist/editors.css' },
@@ -48,15 +47,14 @@ test('the package serves the library: the kernel, the commands, the editors, the
   });
   expect(pkg.files).toEqual(expect.arrayContaining(['dist/doc.js', 'dist/commands.js', 'dist/editors.js', 'dist/editors.css', 'editors.css.d.ts', 'dist/editors', 'dist/fonts', 'dist/types']));
   expect(pkg.files).toEqual(expect.arrayContaining(['dist/board.js', 'dist/board-model.js', 'dist/board.css', 'board.css.d.ts']));
-  // The kernel and the commands have no side effects to keep; the editors define their elements and the stylesheet
-  // styles the page.
+  // The kernel and the commands have no side effects. The editors define elements, and the stylesheet styles the page.
   expect(pkg.sideEffects).not.toContain('./dist/doc.js');
   expect(pkg.sideEffects).not.toContain('./dist/commands.js');
   expect(pkg.sideEffects).not.toContain('./dist/board-model.js');
   expect(pkg.sideEffects).toEqual(expect.arrayContaining(['./dist/editors.js', './dist/editors.css', './dist/editors/*', './dist/board.js', './dist/board.css']));
 });
 
-test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives one, installs the skill, the API, kernel and commands import typed, editors are there', { timeout: 180_000 }, () => {
+test('packed and installed elsewhere, its commands and entry points work', { timeout: 180_000 }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'tlo-npm-'));
   try {
     const npm = (args: string[], cwd: string) => execFileSync('npm', [...args, '--cache', join(dir, 'cache'), '--no-audit', '--no-fund', '--loglevel=error'], { cwd, encoding: 'utf8' });
@@ -74,7 +72,7 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
     expect(execFileSync(bin, ['lint', join(app, 'money.tlo')], { encoding: 'utf8' })).toBe('');
     expect(execFileSync(bin, ['example', 'sheet', 'money'], { encoding: 'utf8' })).toContain('The lint: clean');
     expect(execFileSync(join(app, 'node_modules/.bin/tinyoffice'), ['shapes', 'diagram'], { encoding: 'utf8' })).toContain('venn');
-    // The skill's folder rides in the package, as `npm run skill` wrote it, and installs from there, whole.
+    // The skill's folder is in the package, as `npm run skill` wrote it, and can be installed from there.
     const files = [
       'SKILL.md',
       ...readdirSync(join(ROOT, 'skill/tinyoffice/references'))
@@ -89,7 +87,7 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
     ).toStrictEqual(files.map((f) => join(app, 'skills/tinyoffice', f)));
     for (const f of files) expect(readFileSync(join(app, 'skills/tinyoffice', f), 'utf8'), f).toBe(readFileSync(join(ROOT, 'skill/tinyoffice', f), 'utf8'));
     expect(readdirSync(join(app, 'node_modules/tinylittleoffice/dist/skill/tinyoffice')).sort()).toStrictEqual(['SKILL.md', 'references']);
-    // The tools a model is served, from the built file: a document made and read back by its ref.
+    // The tools for a model, from the built file: a document is made and read back by its ref.
     const calls = [
       ['tools/call', { name: 'doc_make', arguments: { app: 'write', text: 'Hello\n' } }],
       ['tools/call', { name: 'doc_read', arguments: { link: 'd1' } }],
@@ -98,15 +96,14 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
       .trim()
       .split('\n');
     expect(JSON.parse(answers[1]).result.structuredContent).toMatchObject({ app: 'write', total: 1, text: 'Hello\n' });
-    // The command line's own file stays small: it takes the apps and the messages from api.js, never a copy of them.
+    // The command line's own file is small, because it imports the apps and the messages from api.js.
     expect(statSync(join(app, 'node_modules/tinylittleoffice/dist/tinyoffice.js')).size).toBeLessThan(250_000);
     const made = execFileSync(process.execPath, ['--input-type=module', '-e', "import { link, read } from 'tinylittleoffice'; console.log(read(link('outline', '- [ ] Milk\\n')).text)"], {
       cwd: app,
       encoding: 'utf8',
     });
     expect(made).toBe('- [ ] Milk\n\n');
-    // The kernel, as a program that keeps its own documents uses it: parsed, an operation applied, written, read again
-    // the same, and the operation's inverse putting the first text back.
+    // The kernel in a program that keeps documents: parse, apply an op, write, read back, and undo with the inverse.
     const kernel = [
       "import { parse, apply, applyAll, invert, write } from 'tinylittleoffice/doc';",
       "const doc = parse('# Plan\\n\\nShip it.\\n');",
@@ -119,9 +116,8 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
       '# Plan\n\nSail it.\n',
       '# Plan\n\nShip it.\n',
     ]);
-    // Who did what, for a server as for a page: the kernel's file tracks two people's versions, says each change, and
-    // makes the edit that rejects one, with nothing of the editors loaded: one file that imports nothing and names no
-    // browser global, as the commands' (docs/library.md, Tracked changes and comments for a host).
+    // Tracked changes from the kernel's file, for a server: it tracks two people's versions, describes each change, and
+    // makes the edit that rejects one. The file imports nothing and uses no browser global (docs/library.md).
     const docJs = readFileSync(join(app, 'node_modules/tinylittleoffice/dist/doc.js'), 'utf8');
     expect(importsOf(docJs)).toStrictEqual([]);
     expect(domNames(docJs)).toStrictEqual([]);
@@ -143,9 +139,9 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
       'Due in 30 days, net.\n',
       ['-', ' '],
     ]);
-    // The commands, as a program serves them: one file that imports nothing and names no browser global
-    // (vite.lib.config.ts answers what the registry's modules ask of a page "none"), a command declared, served as a
-    // tool to the actor it names, its words in English with nothing set up, and documented.
+    // The commands in a program: the file imports nothing and uses no browser global (vite.lib.config.ts replaces the
+    // registry's checks for a page). A command is declared, offered as a tool to the actor it names, labeled in English
+    // with no setup, and documented.
     const commandsJs = readFileSync(join(app, 'node_modules/tinylittleoffice/dist/commands.js'), 'utf8');
     expect(importsOf(commandsJs)).toStrictEqual([]);
     expect(domNames(commandsJs)).toStrictEqual([]);
@@ -160,9 +156,8 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
       [],
       true,
     ]);
-    // The Board's model, as a server makes and changes boards with it (a CRM's pipeline): one file that imports the
-    // package's own kernel and nothing else, names no browser global, and needs nothing of the editors. A board built
-    // from records, read back, a card moved as ops and taken back as a move.
+    // The Board's model on a server, such as a CRM's pipeline. The file imports only the package's kernel and uses no
+    // browser global. A board is made from records and read back, and a moved card is read back from its ops as a move.
     const boardModelJs = readFileSync(join(app, 'node_modules/tinylittleoffice/dist/board-model.js'), 'utf8');
     expect(importsOf(boardModelJs).map((i) => i.spec)).toStrictEqual(['./doc.js']);
     expect(domNames(boardModelJs)).toStrictEqual([]);
@@ -185,20 +180,20 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
       ['rows', 'rows', 'cells'],
       true,
     ]);
-    // The types, as a TypeScript program that holds documents sees them: a consumer importing from every subpath checks
-    // clean under strict, and a second file that misuses each fails, error by error, so the check is reading the
-    // package's declarations rather than taking every name as any. skipLibCheck, as a host sets it: the declarations name
-    // Lit's and Lucide's types, which ride bundled in editors.js and are not installed beside it, and those read as any.
+    // The types, for a TypeScript program. A file that imports from all entry points must compile under strict, and a
+    // second file that misuses each must fail with the expected errors, which shows that the names are not all `any`.
+    // skipLibCheck is on, as in most projects, because the declarations refer to Lit's and Lucide's types. Those
+    // packages are bundled in editors.js and not installed, so their types read as any.
     const tsconfig = (files: string[]) => ({
       compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'bundler', lib: ['ES2022', 'DOM'], types: [], strict: true, skipLibCheck: true, noEmit: true },
       files,
     });
-    // The README's mount, as a page would copy it, checked with the rest: it must take what mount returns.
+    // The README's example of mount, compiled with the rest, so that it matches what mount returns.
     const shown = readFileSync(join(PKG, 'README.md'), 'utf8').match(/^const .+ = await mount\(.+$/m)?.[0];
     expect(shown).toBeDefined();
-    // Lit's types, as an app built outside the suite has them: the kit's declarations name them (its DocElement is a
-    // LitElement), and an app installs lit at the kit's version for its types alone, its run time importing Lit from the
-    // kit (docs/library.md, An app built outside). Linked from this checkout, as an installed copy would be found.
+    // The kit's declarations refer to Lit's types (its DocElement is a LitElement). So an outside app installs lit, at
+    // the kit's version, only for its types, and imports Lit from the kit at run time (docs/library.md). Here it is
+    // linked from this checkout.
     symlinkSync(join(ROOT, 'node_modules/lit'), join(app, 'node_modules/lit'), 'dir');
     writeFileSync(join(app, 'tsconfig.json'), JSON.stringify(tsconfig(['use.ts'])));
     writeFileSync(join(app, 'tsconfig.bad.json'), JSON.stringify(tsconfig(['use.ts', 'bad.ts'])));
@@ -215,7 +210,7 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
         "import { pickTemplate, type Crumb, type PickedTemplate, type RecordOption, type RecordSearch, type RecordValue, type RowAction, type RowActionPick, type RowChange, type SearchHit, type SearchPick, type Searcher, type SortBy, type TableColumn, type TableRow, type ToHeader, type ToSearch, type ToTable } from 'tinylittleoffice/editors';",
         "import { confirm, type Confirm, type FieldChange, type FieldType, type Segment, type ToField, type ToSegmented } from 'tinylittleoffice/kit';",
         "import 'tinylittleoffice/editors.css';",
-        // The Board, as a host holds it: registered, its editor asked for a pick and carried only, its model on its own.
+        // The Board in a host: registered, its editor with picking and carried-only, and its model alone.
         "import { board, install, registerBoard, boardOf, type BoardView, type PickedCard, type ToBoardEditor } from 'tinylittleoffice/board';",
         "import { ENGLISH_LANES, boardColumns, boardDoc, moveCard, type ColumnNames } from 'tinylittleoffice/board/model';",
         "import 'tinylittleoffice/board.css';",
@@ -245,7 +240,7 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
         'declare const save: (next: string) => void;',
         shown!,
         'export const drawn: HTMLElement = editor;',
-        // An app built outside the suite, with the kit and the kernel alone.
+        // An app built outside the suite with only the kit and the kernel.
         'class Tally extends DocElement<Doc> {',
         '  protected read(doc: Doc): Doc { return doc; }',
         "  render() { return html`<p>${t('tally-name')}</p>`; }",
@@ -255,14 +250,14 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
         "export const tally: AppDef = defineApp({ id: 'tally', name: 'Tally', noun: 'tally', group: 'Plan', icon: [], blurb: 'Marks.', blank: () => '',",
         "  templates: async () => [], editor: async () => ({ tag: 'tally-editor' }), title: () => '', retitle: (doc) => doc, view: () => [{ w: 1, h: 1, svg: '' }] });",
         'registerApp(tally);',
-        // Who did what, for a host whose documents several people write: versions by their authors, drawn over the words.
+        // Tracked changes for a host: versions by author, drawn over the text.
         "const versions: Step[] = [{ author: 'a@x.co', text: '# Plan\\n' }, { author: 'b@x.co', text: '# Plans\\n', hash: 'v1' }];",
         'export const changes: Change[] = changesOf(track(versions));',
-        // The same tracking from the kernel's file, for a server: the kit's and the kernel's types are one.
+        // The same tracking from the kernel's file, for a server. The types of the kit and the kernel are the same.
         'export const tracked: Tracked[] = trackOnServer(versions);',
         "export const undo: Op[] | null = rejectOps(track(versions), parse(versions[1].text).blocks, ['v1:0']) ?? rejectOn(tracked, [], []);",
         "export const people: Mention[] = [{ name: 'Bea', detail: 'b@x.co' }];",
-        // The edit the keys reach, as a host hears it; a host's marks on a read-only sheet.
+        // The edit that the keys apply to, as a host gets it, and a host's marks on a read-only sheet.
         'export const opened = (e: CustomEvent<GhostAt>): string => `${e.detail.id} ${e.detail.block} ${e.detail.el?.title ?? ""}`;',
         "export const marked: SheetMark[] = [{ row: 0, text: '2', title: '2 comments' }, { row: 1, col: 2, text: '!' }];",
         "const drawing: Drawing = { color: () => COLORS[0], initials: () => 'B', name: () => 'Bea', accepted: () => false, takenOutBy: (n) => n, cardChanged: 'Changed', rejected: 'rejected', restored: 'restored' };",
@@ -276,7 +271,7 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
         '  words.mentions = people;',
         "  return pinComments(words, frame, [{ id: 'c1', quote: 'Plans' }]);",
         '};',
-        // What the words draw around themselves, Find over a page's own editor, the dialogs, the icons, the charts.
+        // What the text draws around itself, Find over a page's own editor, the dialogs, the icons and the charts.
         "import { CHART_KINDS, ToComplete, ToContext, ToDocDialog, ToFind, ToLinkPop, ToLockedDoc, ToPreview, chartData, chartPage, chooseIcon, dateNav, editDoc, editTable, find, pageSvg, suggestChart } from 'tinylittleoffice/kit';",
         "import type { ChartData, ChartKind, Completion, ContextEntry, ContextItem, DateNavOpts, DocRemote, Findable, Flow, Found, IconChoice } from 'tinylittleoffice/kit';",
         "import { keepSizeAt, keepThemeAt } from 'tinylittleoffice/editors';",
@@ -294,7 +289,7 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
         'export const flows: Flow[] = sales.flows ?? [];',
         "export const chart: string = pageSvg(chartPage(sales, kind, 'Sales'));",
         'export const landed = (e: DocRemote): number => e.detail.ops.length;',
-        // Who reviewed what and who said what, as a host's server keeps them, and the components that draw them.
+        // Reviews and comments as a host's server keeps them, and the components that draw them.
         "import { ToCommentBox, ToComments, ToReviewPanel, changeWords, colorAt, colorOf, covers, drawChanges, quoteAt, reviewsOf, slotOf, threadsOf } from 'tinylittleoffice/kit';",
         "import type { BoxSend, Comment, CommentSend, Person as Someone, Quote, Redraw, Review, ReviewAsk, Reviewed, Standing, Thread } from 'tinylittleoffice/kit';",
         "const reviews: Review[] = [{ change_id: 'v1:*', by: 'a@x.co', verdict: 'accepted', at_seq: 1, undone_at: null }];",
@@ -319,13 +314,14 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
         'export const boxed = (e: CustomEvent<BoxSend>): boolean => e.detail.ask;',
         'export const draw = (words: Parameters<typeof drawChanges>[0], how: Redraw): Promise<void> => drawChanges(words, track(versions), how);',
         "keepThemeAt('host.theme');",
-        // A host's chrome: the frame, the mark, the window pinned, Theme in a drawer, the rest of Lucide, a day's words.
+        // A host's shell: the frame, the mark, the fixed window, the theme select in a drawer, the rest of Lucide, and
+        // a day in words.
         "import { PageFrame, THEMES, dateText, ensureIcons, loadIcons, mark, pinWindow, setTheme, theme, themeName, type FrameOpts, type Theme } from 'tinylittleoffice/kit';",
         'export const framed = (el: HTMLElement, opts: FrameOpts = {}): PageFrame => new PageFrame(el, opts);',
         "export const themes: string[] = THEMES.map((th: Theme) => `${themeName(th)}${th === theme() ? ' ✓' : ''}`);",
         "export const chrome = async (): Promise<string> => { setTheme('dark'); pinWindow(); await Promise.all([loadIcons(), ensureIcons(['clipboard-check'])]); return mark(24) + dateText('2026-10-20', false); };",
         'keepSizeAt(null);',
-        // A host's own pages: its records in a typed table, one search across them, its header, a template handed back.
+        // A host's own pages: records in a typed table, a search over them, a header, and a chosen template.
         'interface Person extends TableRow { name: string; deal: number; stage: string }',
         "export const columns: TableColumn<Person>[] = [{ key: 'name', label: 'Name', type: 'person', editable: true }, { key: 'deal', label: 'Deal', type: 'money', currency: 'USD' },",
         "  { key: 'stage', label: 'Stage', type: 'enum', options: [{ value: 'lead', color: 'gray' }] }];",
@@ -341,13 +337,13 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
         "export const box = (el: ToSearch): void => { el.search = search; el.kinds = { person: { label: 'People' } }; el.addEventListener('searchpick', (e) => void (e as CustomEvent<SearchPick>).detail.hit?.id); };",
         "export const crumbs = (el: ToHeader, trail: Crumb[]): void => { el.crumbs = trail; el.heading = 'Projects'; };",
         "export const start = async (): Promise<string> => { const picked: PickedTemplate | null = await pickTemplate('write'); return picked ? picked.text : ''; };",
-        // A record picked, a row's own editable, its actions, money in whole units, a column that fits, rows that grow.
+        // A record picker, a row's own editable, its actions, whole-unit money, a fitted column, and rows that wrap.
         "export const companies: RecordSearch = async (q) => [{ id: 'c1', label: q, detail: 'c1.com' }] satisfies RecordOption[];",
         "export const leads: TableColumn<Person>[] = [{ key: 'name', label: 'Name', fit: { max: 20 }, wrap: true, editable: (p) => p.stage !== 'won' },",
         "  { key: 'company', label: 'Company', type: 'record', search: companies, value: (p): RecordValue => ({ id: p.id, label: p.name }) }, { key: 'deal', label: 'Deal', type: 'money', decimals: 0 }];",
         "export const acts = (table: ToTable<Person>): void => { table.rowActions = (p): RowAction[] => [{ id: 'delete', label: `Delete ${p.name}`, danger: true }];",
         "  table.addEventListener('rowaction', (e) => void (e as CustomEvent<RowActionPick<Person>>).detail.action); table.addEventListener('rowchange', (e) => void (e as CustomEvent<RowChange<Person>>).detail.record?.id); };",
-        // The small pieces: a choice of a few, a question asked first, a fact edited in place.
+        // The small components: a segmented control, a confirm dialog, and a field edited in place.
         "export const views = (el: ToSegmented, options: Segment[]): void => { el.options = options; el.addEventListener('change', (e) => void (e as CustomEvent<{ value: string }>).detail.value); };",
         "export const askFirst = (): Promise<boolean> => confirm({ title: 'Delete Acme?', yes: 'Delete', danger: true } satisfies Confirm);",
         "export const fact = (el: ToField, type: FieldType): void => { el.type = type; el.addEventListener('fieldchange', (e) => (e as CustomEvent<FieldChange>).detail.wait(Promise.resolve(true))); };",
@@ -399,10 +395,11 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
       'bad.ts 16 TS2554',
       'bad.ts 17 TS2345',
     ]);
-    // The editors and their stylesheet, whole (never run under Node), and the files fetched only when asked for beside them.
+    // The editors and their stylesheet are complete (they do not run in node), with the files that are loaded on demand
+    // beside them.
     const dist = join(app, 'node_modules/tinylittleoffice/dist');
-    // The kit is the editors' file: resolved there, and that file exports every value the kit's source does (its last
-    // statement, `export{a as b,…}`, read as written, since it defines custom elements and never runs under Node).
+    // The kit resolves to the editors' file, which must export all the values of the kit's source. Its last statement,
+    // `export{a as b,…}`, is read as text, because the file defines custom elements and cannot run in node.
     const resolved = (spec: string) => execFileSync(process.execPath, ['--input-type=module', '-e', `console.log(import.meta.resolve('${spec}'))`], { cwd: app, encoding: 'utf8' }).trim();
     expect(resolved('tinylittleoffice/kit')).toBe(resolved('tinylittleoffice/editors'));
     const served = new Set(
@@ -417,8 +414,9 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
     expect(statSync(join(dist, 'editors.js')).size).toBeGreaterThan(500_000);
     expect(statSync(join(dist, 'editors.css')).size).toBeGreaterThan(50_000);
     expect(readdirSync(join(dist, 'editors')).filter((f) => /^(map|templates-write|templates-board|lang-fr)-/.test(f))).toHaveLength(4);
-    // The Board's file takes its kit from the editors' (one Lit, one registry) and fetches its templates beside them;
-    // it exports its definition, registerBoard and the model, and its stylesheet is its own, in the editors' layers.
+    // The Board's file imports its kit from the editors' file, so that there is one Lit and one registry, and loads its
+    // templates from beside them. It exports its definition, registerBoard and the model, and has its own stylesheet in
+    // the editors' layers.
     const boardJs = readFileSync(join(dist, 'board.js'), 'utf8');
     expect([
       ...new Set(
@@ -440,11 +438,12 @@ test('packed and installed elsewhere, `tinylittleoffice` lints an example, gives
     const boardCss = readFileSync(join(dist, 'board.css'), 'utf8');
     expect(boardCss).toMatch(/@layer apps\{/);
     expect(boardCss).toMatch(/\.board-lane\{/);
-    // The editors' file and stylesheet hold nothing of the Board's but its words (in every language's file).
+    // The editors' file and stylesheet have nothing of the Board's except its messages, which are in the language
+    // files.
     expect(readFileSync(join(dist, 'editors.css'), 'utf8')).not.toContain('board-lane');
     expect(readFileSync(join(dist, 'editors.js'), 'utf8')).not.toContain('to-board-editor');
-    // The faces ride beside the stylesheet, which names each of them there (./fonts/…) and none at the site's /fonts/,
-    // with the license the OFL asks to travel with them.
+    // The fonts are beside the stylesheet, which names them there (./fonts/…) and not at the site's /fonts/. Their
+    // license, the OFL, must come with them.
     const faces = [...readFileSync(join(dist, 'editors.css'), 'utf8').matchAll(/url\(['"]?([^)'"]+\.woff2)/g)].map((m) => m[1]);
     expect(faces).toHaveLength(16);
     for (const face of faces) {

@@ -1,7 +1,6 @@
-// The test vectors (test/vectors/*.json, docs/crypto/): fixed inputs and the exact outputs the kit gives for a
-// password's seal, a short link's cipher and a journal's keys and entries. Each is checked twice: against the kit, and against
-// WebCrypto called directly with the layout the documents describe, so the JSON is enough for another
-// implementation to check itself against.
+// The test vectors (test/vectors/*.json, docs/crypto/): fixed inputs and exact outputs for passwords, short links and
+// journals. Each is checked against the kit and against WebCrypto called directly as the documents describe, so that
+// another implementation can check itself with the JSON alone.
 import { test, expect, vi } from 'vitest';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fromBase64Url, toBase64Url, unwrap, wrap } from '../src/kit/core/codec.ts';
@@ -17,7 +16,7 @@ const b64 = (s: string) => Uint8Array.from(fromBase64Url(s));
 const utf8 = (s: string) => new TextEncoder().encode(s);
 const subtle = globalThis.crypto.subtle;
 
-/** The password vectors, made from their inputs by WebCrypto alone, the layout docs/crypto/password.md gives. */
+/** The password vectors, made from their inputs with WebCrypto alone, in the layout of docs/crypto/password.md. */
 const KDF = { name: 'HKDF', hash: 'SHA-256', info: 'tinylittleoffice sealed v1', keyBytes: 32, saltBytes: 16, normalize: 'NFKC' };
 const CIPHER = { name: 'AES-GCM', keyBits: 256, ivBytes: 12, tagBytes: 16, additionalData: null };
 const ABOUT =
@@ -56,20 +55,20 @@ async function passwordVector(v: (typeof INPUTS)[number]) {
   };
 }
 
-test('password: the vectors file is what its inputs make (TLO_WRITE_VECTORS=1 writes it again)', async () => {
+test('password: the file matches its inputs (TLO_WRITE_VECTORS=1 writes it again)', async () => {
   const made = { about: ABOUT, kdf: KDF, cipher: CIPHER, vectors: await Promise.all(INPUTS.map(passwordVector)) };
   if (process.env.TLO_WRITE_VECTORS) writeFileSync(new URL('vectors/password.json', import.meta.url), JSON.stringify(made, null, 2) + '\n');
   expect(read('password.json')).toEqual(made);
 });
 
 for (const [i, v] of (read('password.json').vectors as Record<string, string>[]).entries()) {
-  test(`password vector ${i + 1}: the kit derives the key, seals to the sealed text, and opens it`, async () => {
+  test(`password vector ${i + 1}: the kit derives the key, encrypts to the same text and opens it`, async () => {
     const salt = unhex(v.saltHex),
       iv = unhex(v.ivHex);
-    // The kit's key is the vector's: AES-GCM under the raw key opens what the kit sealed.
+    // The kit's key is the vector's, because AES-GCM with the raw key opens what the kit encrypted.
     expect(await drawing([salt, iv], async () => seal(await newLocker(v.password), v.flag, utf8(v.document)))).toBe(v.sealed);
-    // The layout: "e", its checksum, then base62 of salt | iv | ciphertext and tag (v1: "E" and base64url of the
-    // same bytes); AES-GCM by hand opens it.
+    // The layout: "e", its checksum, then base62 of salt | iv | ciphertext and tag (v1: "E" and base64url of the same
+    // bytes). AES-GCM by hand opens it.
     expect(v.sealed[0]).toBe('e');
     const all = unwrap(v.sealed).bytes;
     expect(hex(b64(v.sealedV1.slice(1)))).toBe(hex(all));
@@ -78,17 +77,17 @@ for (const [i, v] of (read('password.json').vectors as Record<string, string>[])
     expect(hex(all.slice(28))).toBe(v.ciphertextAndTagHex);
     const raw = await subtle.importKey('raw', unhex(v.keyHex), 'AES-GCM', false, ['decrypt']);
     expect(hex(new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv }, raw, unhex(v.ciphertextAndTagHex))))).toBe(v.plaintextHex);
-    // And the kit opens it, with this password and no other.
+    // The kit opens it with this password and no other.
     const opened = await unseal(v.password, v.sealed);
     expect(opened?.flag).toBe(v.flag);
     expect(new TextDecoder().decode(opened!.bytes)).toBe(v.document);
     expect(await unseal(v.password + ' ', v.sealed)).toBeNull();
-    // A v1 link's seal opens as it always did.
+    // A payload from a v1 link still opens.
     expect(new TextDecoder().decode((await unseal(v.password, v.sealedV1))!.bytes)).toBe(v.document);
   });
 }
 
-test('short links: the ciphertext and the link', async () => {
+test('short links: the ciphertext and the link match', async () => {
   for (const v of read('short-links.json').vectors as Record<string, string>[]) {
     expect(toBase64Url(unhex(v.keyHex))).toBe(v.key);
     const service = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ id: v.id, exp: 1 }, { status: 201 }));
@@ -104,7 +103,7 @@ test('short links: the ciphertext and the link', async () => {
   }
 });
 
-/** The journal vectors (docs/crypto/journal.md), made from their inputs by WebCrypto alone. */
+/** The journal vectors (docs/crypto/journal.md), made from their inputs with WebCrypto alone. */
 const JOURNAL_KDF = { name: 'HKDF', hash: 'SHA-256', salt: '', infoRead: 'tinylittleoffice journal read v1', infoWrite: 'tinylittleoffice journal write v1', keyBytes: 32 };
 const JOURNAL_CIPHER = { name: 'AES-GCM', keyBits: 256, ivBytes: 12, tagBytes: 16, additionalData: 'tinylittleoffice journal v1\\n<id>\\n<seq>\\n<kind>', paddedTo: PAD };
 const JOURNAL_ABOUT =
@@ -168,31 +167,31 @@ async function journalVector(v: (typeof JOURNAL_INPUTS)[number]) {
   };
 }
 
-test('journal: the vectors file is what its inputs make (TLO_WRITE_VECTORS=1 writes it again)', async () => {
+test('journal: the file matches its inputs (TLO_WRITE_VECTORS=1 writes it again)', async () => {
   const made = { about: JOURNAL_ABOUT, kdf: JOURNAL_KDF, cipher: JOURNAL_CIPHER, vectors: await Promise.all(JOURNAL_INPUTS.map(journalVector)) };
   if (process.env.TLO_WRITE_VECTORS) writeFileSync(new URL('vectors/journal.json', import.meta.url), JSON.stringify(made, null, 2) + '\n');
   expect(read('journal.json')).toEqual(made);
 });
 
 for (const [i, v] of (read('journal.json').vectors as (Record<string, string> & { seq: number; kind: Kind; content: unknown })[]).entries()) {
-  test(`journal vector ${i + 1}: the kit derives the keys, the id and the verifier, seals the entry to the ciphertext, and opens it at its place alone`, async () => {
+  test(`journal vector ${i + 1}: the kit derives the keys, encrypts to the same text and opens it`, async () => {
     const w = await writerKeys(v.secret);
     expect({ id: w.id, token: w.token, read: w.read }).toEqual({ id: v.id, token: v.token, read: v.read });
     expect((await readerKeys(v.read)).id).toBe(v.id);
     expect(await verifierOf(v.token)).toBe(v.verifier);
     expect(await drawing([unhex(v.ivHex)], () => sealEntry(w, v.seq, v.kind, v.content))).toEqual({ seq: v.seq, kind: v.kind, iv: v.iv, c: v.c });
-    // AES-GCM by hand, under the read key, with the additional data, gives the padded plaintext.
+    // AES-GCM by hand, with the read key and the additional data, gives the padded plaintext.
     const raw = await subtle.importKey('raw', unhex(v.readHex), 'AES-GCM', false, ['decrypt']);
     expect(hex(new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: unhex(v.ivHex), additionalData: utf8(v.additionalData) }, raw, unhex(v.ciphertextAndTagHex))))).toBe(v.plaintextHex);
     expect(b64(v.c).length % PAD).toBe(16);
-    // The kit opens it with the reader's keys, at its place and at no other.
+    // The kit opens it with the reader's keys, only at its own place.
     const entry = { seq: v.seq, kind: v.kind, iv: v.iv, c: v.c };
     expect(await openEntry(await readerKeys(v.read), entry)).toEqual(v.content);
     expect(await openEntry(w, { ...entry, seq: v.seq + 1 })).toBeNull();
   });
 }
 
-test("the one entry point that takes an IV is the tests' alone: box.ts makes it and calls it with a fresh one, and no other file so much as names it", () => {
+test('the function that takes an IV is used only by box.ts and the tests', () => {
   const root = new URL('../', import.meta.url);
   const files = ['src/', 'backends/', 'packages/', 'scripts/'].flatMap((dir) =>
     (readdirSync(new URL(dir, root), { recursive: true }) as string[]).filter((f) => /\.(ts|js|mjs|html)$/.test(f) && !/node_modules|dist\//.test(f)).map((f) => dir + f),
@@ -205,7 +204,7 @@ test("the one entry point that takes an IV is the tests' alone: box.ts makes it 
   ]);
 });
 
-test('the vectors\' text is written with "~" for 62, and the same text with "-" (as written before) is the same bytes', () => {
+test('a vector written with "-" for "~", as before, is the same bytes', () => {
   const texts = [
     ...(read('password.json').vectors as Record<string, string>[]).map((v) => v.sealed.slice(1)),
     ...(read('short-links.json').vectors as Record<string, string>[]).flatMap((v) => [v.key, v.iv, v.c]),

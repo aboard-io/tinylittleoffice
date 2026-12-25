@@ -308,7 +308,7 @@ share-chrome-and-edge = Chrome ו־Edge
 share-nfc-sticker = מדבקת NFC
 # en: 219dd04dbbbc2c0867d0f2c748fdc25f6aba89f2
 share-some-browsers = דפדפנים ישנים
-# en: 77437a6dfcf7562798d4a066e19fd698b357c1a8
+# en: 5cd02d08ec29e704de2fb2d5d6b349ef5c195f20
 share-n-short-links-kept-here = { $n ->
         [one] קישור מקוצר אחד שמור כאן
         [two] שני קישורים מקוצרים שמורים כאן
@@ -3131,6 +3131,8 @@ calc-units-do-not-match = היחידות לא תואמות
 calc-unfinished = לא גמור
 # en: 34f88269e785b7f6eea2432dd5558521c92dad91
 calc-cannot-divide-by-zero = אי אפשר לחלק ב־0
+# en: ed8fbfa69bc9e64f5b9a72d3bbe75a729e67a21c
+calc-number-too-large = המספר גדול מדי
 # en: cf23123f857abeda1d28fc9b85cc7eba8d20f3b1
 calc-take-away-line-n = מחיקת שורה { $n }
 # en: fc9ce14b28c6f2c3b72caf056ca604b2b96f7d2b
@@ -3304,7 +3306,7 @@ open-keep-them-on-this-device = שמירה במכשיר הזה
 open-nothing-is-saved-on-this = שום דבר לא שמור במכשיר הזה. אפשר לשמור אותם כאן, או לפתוח אחד.
 # en: 0826daee1d616f7de3a2b205eb2360fcaccc77ef
 open-first = פתיחת הראשון
-# en: 59d36bf6c42ab3ae1481fe62abbc67ffef7a8b22
+# en: 763d869ca65dede0b52332702f01690c355750bf
 open-saving-in-this-browser-n = נשמר בדפדפן הזה: { $n ->
         [one] מסמך אחד שמור
         [two] שני מסמכים שמורים
@@ -3312,7 +3314,7 @@ open-saving-in-this-browser-n = נשמר בדפדפן הזה: { $n ->
     }
 # en: 4fc6621d5b53d413dd1fd42cf7e7834ee3ecba5a
 open-that-zip-holds-no-documents = לא נמצאו מסמכים קריאים בקובץ ה־zip הזה.
-# en: ed5d2e1ab481efa92392820d83922b25c236c730
+# en: c68610ca894ce2d4988558223dd470d92a3175eb
 open-n-documents-kept = { $n ->
         [one] מסמך אחד שמור
         [two] שני מסמכים שמורים

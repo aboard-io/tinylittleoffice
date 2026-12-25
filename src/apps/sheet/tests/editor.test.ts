@@ -1,15 +1,15 @@
-// The Sheet editor in a real browser: typing is the document, the menus do rows and columns, the lock holds,
-// undo takes an edit back, and at phone width the bar is one row and the page never scrolls.
+// The Sheet editor in a real browser: typing in cells and the formula strip, column and row menus, blocks of cells,
+// locks, column types, pointing formulas at cells, charts and the phone layout.
 import { test, expect } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-// The cascade's order first (tokens, kit, apps), as on the page: the editor's sheet is in the apps layer.
+// Import the layers in the page's order (tokens, kit, apps), since the editor's styles are in the apps layer.
 import '../../../styles.css';
 import '../editor.ts';
 import type { ToSheetEditor } from '../editor.ts';
 import type { ToText } from '../../../kit/text/text.ts';
 import { inBar, onInBar, tapBar, tick, until } from '../../../../test/browser/helpers.ts';
 import { BASE, remScale } from '../../../kit/ui/zoom.ts';
-/** A length on the screen in the stylesheet's own pixels (the normal size draws at kit/ui/zoom.ts BASE). */
+/** Converts a length on the screen to stylesheet pixels, by the zoom at normal size (BASE in kit/ui/zoom.ts). */
 const css = (px: number) => px / remScale();
 
 const SHEET = 'Item | Cost:money\n--- | ---\nRent | 1200\nFood | 450\nTotal | =SUM(B1:B2)\n';
@@ -18,7 +18,7 @@ const MODEL =
 
 async function editor(value = ''): Promise<{ el: ToSheetEditor; last: () => string | undefined; changes: string[] }> {
   document.body.innerHTML = '';
-  // As on the page: inside the shell's <main>, whose gutter the bar's margins assume.
+  // The editor goes inside a <main>, as in the shell, because the bar's margins assume its gutter.
   const main = document.createElement('main');
   main.className = 'to-main';
   document.body.append(main);
@@ -38,7 +38,7 @@ async function type(el: ToSheetEditor, input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await el.updateComplete;
 }
-/** Open a menu from a button and pick the item with these words. */
+/** Opens a menu from a button and picks the item with this text. */
 async function pick(el: ToSheetEditor, opener: HTMLElement | string, words: string) {
   if (typeof opener === 'string') await tapBar(el, opener);
   else opener.click();
@@ -51,13 +51,14 @@ async function pick(el: ToSheetEditor, opener: HTMLElement | string, words: stri
   await tick();
 }
 
-test('a blank sheet is three columns (words, numbers, words: Paul, 2026-10-12) and no document; typing a cell makes the table', async () => {
+test('a blank sheet draws three columns, and typing in a cell makes the table', async () => {
   const { el, last, changes } = await editor();
   expect([...el.querySelectorAll('th .cl')].map((x) => x.textContent)).toEqual(['A', 'B', 'C']);
   expect(changes).toEqual([]);
   await type(el, cell(el, 'B2'), 'hello');
   expect(last()).toBe('ColA | ColB:number | ColC\n--- | --- | ---\n| |  |\n| | hello |\n');
-  // The + adds a column that is drawn (the new cell on the selected row is focused), and written once typed into.
+  // The + shows a new column and focuses its cell in the current row. The column is written once something is typed in
+  // it.
   button(el, 'Add a column').click();
   await el.updateComplete;
   expect([...el.querySelectorAll('th .cl')].map((x) => x.textContent)).toEqual(['A', 'B', 'C', 'D']);
@@ -67,13 +68,13 @@ test('a blank sheet is three columns (words, numbers, words: Paul, 2026-10-12) a
   expect(last()).toBe('ColA | ColB:number | ColC | ColD\n--- | --- | --- | ---\n| |  |  | four\n| | hello |  |\n');
 });
 
-test('values are shown, the formula strip shows the raw formula, Enter moves down, undo takes an edit back', async () => {
+test('cells show values and the strip shows the formula', async () => {
   const { el, last } = await editor(SHEET);
   expect(cell(el, 'B3').value).toBe('$1,650.00');
   cell(el, 'B3').focus();
   await el.updateComplete;
-  // The selected cell shows its value still, so a screen reader reads it as the focus comes; the formula is in the
-  // strip and the cell's description, and in the cell while it is edited in place (F2).
+  // The focused cell still shows its value, so that a screen reader reads it. The formula is in the strip and in the
+  // cell's description, and in the cell after F2.
   expect(cell(el, 'B3').value).toBe('$1,650.00');
   expect(cell(el, 'B3').title).toContain('=SUM(B1:B2)');
   expect(el.querySelector<HTMLInputElement>('.sheet-fx .fx')!.value).toBe('=SUM(B1:B2)');
@@ -94,13 +95,13 @@ test('values are shown, the formula strip shows the raw formula, Enter moves dow
   expect(last()).toContain('Food | 500');
 });
 
-test('a row number opens insert above, insert below and delete; formulas follow', async () => {
+test("a row's menu inserts and deletes rows, and formulas follow", async () => {
   const { el, last } = await editor(SHEET);
   await pick(el, button(el, 'Row 2: insert or delete rows'), 'above');
   expect(last()).toBe('Item | Cost:money\n--- | ---\nRent | 1200\n| |\nFood | 450\nTotal | =SUM(B1:B3)\n');
   await pick(el, button(el, 'Row 1: insert or delete rows'), 'Delete');
   expect(last()).toBe('Item | Cost:money\n--- | ---\n| |\nFood | 450\nTotal | =SUM(B1:B2)\n');
-  // Closed without choosing, the menu gives focus back to the row's button it opened from.
+  // Closing the menu returns the focus to the row's button.
   const b = button(el, 'Row 1: insert or delete rows');
   b.focus();
   b.click();
@@ -110,7 +111,7 @@ test('a row number opens insert above, insert below and delete; formulas follow'
   expect(document.activeElement).toBe(b);
 });
 
-test('a column head opens what it holds, a sort, add and remove; names follow the type until given', async () => {
+test("a column's menu sets its type, sorts, adds and deletes", async () => {
   const { el, last } = await editor(SHEET);
   const head = (c: number) => el.querySelectorAll<HTMLButtonElement>('th .col-head')[c];
   const names = () => el.querySelectorAll<HTMLInputElement>('tr.names .cn');
@@ -133,7 +134,7 @@ test('a column head opens what it holds, a sort, add and remove; names follow th
   expect(last()).toMatch(/^Item \| Cost:money \| Paid on:date\n/);
 });
 
-test('a column’s name: Enter keeps it and Escape puts back what it was, and either takes the focus to the column’s first cell, never to nothing (walks: grid at a phone, seed 934178414)', async () => {
+test("Enter or Escape in a column's name focuses the column's first cell", async () => {
   const { el, last } = await editor(SHEET);
   const name = () => el.querySelectorAll<HTMLInputElement>('tr.names .cn')[1];
   const before = name().value;
@@ -150,13 +151,13 @@ test('a column’s name: Enter keeps it and Escape puts back what it was, and ei
   expect(document.activeElement).toBe(cell(el, 'B1'));
 });
 
-test("Money asks its currency: a code typed is written in the head and the cells show it; picked again, emptied, the document's", async () => {
+test('Money asks for a currency, which is written in the head', async () => {
   const { el, last } = await editor(SHEET);
   const head = (c: number) => el.querySelectorAll<HTMLButtonElement>('th .col-head')[c];
   const field = () => document.querySelector<HTMLInputElement>('.to-currency-field');
   await pick(el, head(1), 'Money');
   await until(() => !!field());
-  // What the column names already is in the field (none), the common ones offered as it is typed in.
+  // The field shows the column's current currency, here none, and suggests common ones.
   expect(field()!.value).toBe('');
   expect(field()!.placeholder).toBe('$');
   expect([...document.querySelectorAll(`#${field()!.getAttribute('list')} option`)].map((o) => (o as HTMLOptionElement).value)).toContain('GBP');
@@ -172,7 +173,7 @@ test("Money asks its currency: a code typed is written in the head and the cells
   await until(() => !field());
   await el.updateComplete;
   expect(cell(el, 'B2').value).toBe(new Intl.NumberFormat(undefined, { style: 'currency', currency: 'GBP' }).format(450));
-  // Picked again: the field holds GBP; a symbol replaces it.
+  // Opened again the field holds GBP, and a symbol replaces it.
   await pick(el, head(1), 'Money');
   await until(() => !!field());
   expect(field()!.value).toBe('GBP');
@@ -182,7 +183,7 @@ test("Money asks its currency: a code typed is written in the head and the cells
   await until(() => (last() ?? '').startsWith('Item | Cost:money(£)\n'));
   await el.updateComplete;
   expect(cell(el, 'B2').value).toBe('£450.00');
-  // Emptied, the column names none.
+  // Empty removes the currency.
   await pick(el, head(1), 'Money');
   await until(() => !!field());
   field()!.value = '';
@@ -191,7 +192,7 @@ test("Money asks its currency: a code typed is written in the head and the cells
   await until(() => (last() ?? '').startsWith('Item | Cost:money\n'));
   await el.updateComplete;
   expect(cell(el, 'B2').value).toBe('$450.00');
-  // Another type leaves the currency behind; closed without OK, Money is money as it was.
+  // Changing to another type drops the currency. Closing the dialog without OK leaves Money as it was.
   await pick(el, head(1), 'Number');
   expect(last()).toMatch(/^Item \| Cost:number\n/);
   await pick(el, head(1), 'Money');
@@ -200,18 +201,18 @@ test("Money asks its currency: a code typed is written in the head and the cells
   await until(() => (last() ?? '').startsWith('Item | Cost:money\n'));
 });
 
-test('any column may go, whatever it holds: in one step undone, references into it #REF; the table keeps one, the sheet draws three', async () => {
+test('any column except the last can be deleted, and references to it become #REF', async () => {
   const { el, last } = await editor('Item | Cost:money | Twice:money\n--- | --- | ---\nRent | 1200 | =B1*2\nFood | 450 | =SUM(B1:B2)\n');
   const head = (c: number) => el.querySelectorAll<HTMLButtonElement>('th .col-head')[c];
   await pick(el, head(1), 'Remove this column');
   expect(last()).toBe('Item | Twice:money\n--- | ---\nRent | =#REF*2\nFood | =SUM(#REF)\n');
-  // Still three across: the third drawn by its letter, nothing written for it.
+  // Three columns are still drawn. The third shows its letter and is not written.
   expect([...el.querySelectorAll('th .cl')].map((x) => x.textContent)).toEqual(['A', 'B', 'C']);
   el.dispatchEvent(new CustomEvent('docundo', { cancelable: true }));
   await el.updateComplete;
   expect(last()).toBe('Item | Cost:money | Twice:money\n--- | --- | ---\nRent | 1200 | =B1*2\nFood | 450 | =SUM(B1:B2)\n');
   expect(cell(el, 'C1').value).toBe('$2,400.00');
-  // Down to one column; that one stays, and says why.
+  // With one column left, deleting it is refused with a reason.
   await pick(el, head(0), 'Remove this column');
   await pick(el, head(0), 'Remove this column');
   expect(last()).toBe('| Twice:money |\n| --- |\n| =#REF*2 |\n| =SUM(#REF) |\n');
@@ -224,7 +225,7 @@ test('any column may go, whatever it holds: in one step undone, references into 
   await tick();
 });
 
-test('a model: named cells work, locked cells are left be, the lock moves with rows, the bar unlocks, the Sankey is drawn', async () => {
+test("a model's named and locked cells work, and its Sankey is drawn", async () => {
   const { el, last } = await editor(MODEL);
   expect(cell(el, 'C1').value).toBe('100');
   expect(cell(el, 'C2').value).toBe('900');
@@ -234,7 +235,7 @@ test('a model: named cells work, locked cells are left be, the lock moves with r
   expect(cell(el, 'C1').readOnly).toBe(true);
   await type(el, cell(el, 'C1'), '5');
   expect(last()).toContain('=visitors*rate/100');
-  // A row put in above moves the model down, lock and all; taken out again, it comes back up.
+  // Inserting a row above moves the model and its lock down. Deleting it moves them back.
   await pick(el, button(el, 'Row 1: insert or delete rows'), 'above');
   expect(last()).toContain('lock: C2:C3');
   expect(cell(el, 'C2').readOnly).toBe(true);
@@ -257,7 +258,7 @@ test('a model: named cells work, locked cells are left be, the lock moves with r
   expect(last()).toContain('chart: bar');
 });
 
-test('a block: Shift+arrow stretches it, Delete clears it, fill carries the first row down, copy and paste move references', async () => {
+test('a block of cells can be extended, cleared, filled, copied and pasted', async () => {
   const { el, last } = await editor(SHEET);
   const b1 = cell(el, 'B1');
   b1.focus();
@@ -268,7 +269,7 @@ test('a block: Shift+arrow stretches it, Delete clears it, fill carries the firs
   await tapBar(el, 'sheet.filldown');
   await el.updateComplete;
   expect(last()).toContain('Food | 1200');
-  // Copied as a block and pasted two rows down, a formula points at its new neighbours.
+  // Pasted two rows down, a formula refers to cells two rows down.
   const b3 = cell(el, 'B3');
   b3.focus();
   await el.updateComplete;
@@ -290,7 +291,7 @@ test('a block: Shift+arrow stretches it, Delete clears it, fill carries the firs
   expect(last()).toContain('Rent |\nFood |\n');
 });
 
-test('a share of the total: F4 holds the total at the caret, in the cell and in the strip, and the fill down divides each row by it', async () => {
+test('F4 makes a reference absolute, so filling down divides each row by the total', async () => {
   const { el, last } = await editor('Item | Cost:number | Share:percent\n--- | --- | ---\nRent | 60 |\nFood | 40 |\nTotal | =SUM(B1:B2) |\n');
   const c1 = cell(el, 'C1');
   await type(el, c1, '=B1/B3');
@@ -318,7 +319,7 @@ test('a share of the total: F4 holds the total at the caret, in the cell and in 
   expect([cell(el, 'C1').value, cell(el, 'C2').value]).toEqual(['60%', '40%']);
 });
 
-test('at phone width: the bar is one row of 44px buttons, inputs are 16px, nothing is wider than the screen, and tapping cells never scrolls the page', async () => {
+test('at phone width the bar is one row and tapping cells does not scroll the page', async () => {
   await page.viewport(390, 844);
   try {
     const { el } = await editor(SHEET);
@@ -328,8 +329,8 @@ test('at phone width: the bar is one row of 44px buttons, inputs are 16px, nothi
     const h0 = bar.offsetHeight;
     expect(Math.round(bar.getBoundingClientRect().height / remScale())).toBeLessThanOrEqual(56);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
-    // The grid at the default size (a phone is 300 of the stylesheet's pixels wide): its box inside the screen, the
-    // columns side by side in it, what is wider scrolling there and not the page.
+    // At the default size a phone is 300 stylesheet pixels wide. The grid's box fits the screen, and a wide grid
+    // scrolls inside its box.
     const table = el.querySelector<HTMLElement>('table.sheet')!;
     const scroller = (() => {
       for (let x = table.parentElement; x && x !== el; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX)) return x;
@@ -350,14 +351,15 @@ test('at phone width: the bar is one row of 44px buttons, inputs are 16px, nothi
       expect(bar.offsetHeight).toBe(h0);
     }
     const small = [...el.querySelectorAll<HTMLElement>('input')].filter((x) => parseFloat(getComputedStyle(x).fontSize) < 16);
-    // Chromium reports a fine pointer here, so the 16px rule for coarse pointers is not in force: the rule itself is proven by the WebKit phone spec (e2e).
+    // Chromium reports a fine pointer here, so the 16px rule for coarse pointers does not apply. The WebKit phone spec
+    // in e2e checks it.
     expect(small.length === 0 || !matchMedia('(pointer: coarse)').matches).toBe(true);
   } finally {
     await page.viewport(1100, 800);
   }
 });
 
-/* ---------- the editing standard (docs/editing.md §1, §4, §7) ---------- */
+/* ---------- the editing keys all editors share ---------- */
 
 const key = (target: HTMLElement, k: string, o: KeyboardEventInit = {}) => {
   const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o });
@@ -376,7 +378,7 @@ async function block(el: ToSheetEditor, from: string, ...keys: string[]) {
   return a;
 }
 
-test('the bar ends with Undo and Redo, which never take the focus; an undo selects again the cells it gave back', async () => {
+test('Undo and Redo keep the focus and select the cells they changed', async () => {
   const { el, last } = await editor(SHEET);
   const tools = [...el.querySelectorAll<HTMLButtonElement>('to-bar.sheet-bar > button')];
   expect(tools.slice(-2).map((b) => b.getAttribute('aria-label'))).toEqual(['Undo', 'Redo']);
@@ -385,7 +387,7 @@ test('the bar ends with Undo and Redo, which never take the focus; an undo selec
   key(b1, 'Delete');
   await el.updateComplete;
   expect(last()).toContain('Rent |\nFood |\n');
-  // Elsewhere, then Undo from the bar: the block is back, and selected.
+  // After moving elsewhere, Undo in the bar restores the block and selects it.
   await type(el, cell(el, 'A3'), 'Sum');
   focusOn(cell(el, 'A3'));
   const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
@@ -405,7 +407,7 @@ function focusOn(input: HTMLInputElement) {
   input.focus();
 }
 
-test("copy writes the cells as text and as our table HTML; paste reads our tables, another app's table and an outline's items", async () => {
+test('cells copy as text and HTML, and paste from tables or an outline', async () => {
   const { el, last } = await editor(SHEET);
   const a1 = await block(el, 'A1', 'ArrowDown', 'ArrowRight');
   const data = new DataTransfer();
@@ -414,7 +416,7 @@ test("copy writes the cells as text and as our table HTML; paste reads our table
   const html = data.getData('text/html');
   expect(html).toContain('<meta name="generator" content="TinyLittleOffice">');
   expect(html).toContain('<table><tr><th>Rent</th><th>$1,200.00</th></tr><tr><td>Food</td><td>$450.00</td></tr></table>');
-  // A Write table (our marker, TLO text): its names the first row.
+  // A table from Write (our marker and TLO text): its column names become the first row.
   const paste = async (at: string, d: Record<string, string>) => {
     const target = cell(el, at);
     target.focus();
@@ -429,15 +431,15 @@ test("copy writes the cells as text and as our table HTML; paste reads our table
     'text/html': '<meta name="generator" content="TinyLittleOffice"><table><tr><th>Who</th><th>Paid</th></tr><tr><td>Ann</td><td>3</td></tr></table>',
   });
   expect(last()).toContain('\nWho | Paid:money\nAnn | 3\n');
-  // A table from anywhere else.
+  // A table from another program.
   await paste('A8', { 'text/plain': 'x y', 'text/html': '<table><tr><td>x</td><td>y</td></tr><tr><td>1</td><td>2</td></tr></table>' });
   expect(last()).toContain('\nx | y\n1 | 2\n');
-  // An outline's items, a row each.
+  // An outline's items, one to a row.
   await paste('C1', { 'text/plain': '- One\n  - Two\n', 'text/html': '<meta name="generator" content="TinyLittleOffice"><ul><li>One</li></ul>' });
   expect(last()).toMatch(/^Item \| Cost:money \| ColC\n--- \| --- \| ---\nRent \| 1200 \| One\nFood \| 450 \| Two\n/);
 });
 
-test('a block has the bar under it: fill, Copy, Cut, Paste, Clear, none taking the focus', async () => {
+test('a block has a bar with Fill, Copy, Cut, Paste and Clear', async () => {
   const { el, last } = await editor(SHEET);
   const b1 = await block(el, 'B1', 'ArrowDown');
   await until(() => !!contextBar()?.matches(':popover-open'));
@@ -456,19 +458,19 @@ test('a block has the bar under it: fill, Copy, Cut, Paste, Clear, none taking t
   await el.updateComplete;
   expect(last()).toContain('Rent |\nFood |\n');
   expect(document.activeElement).toBe(b1);
-  // Paste, from this page's own copy when the system's clipboard is refused, puts the cut cells back.
+  // When the system clipboard is refused, Paste uses the page's own copy and restores the cut cells.
   contextButton('Paste').click();
   await until(() => last() === SHEET);
   contextButton('Clear cells').click();
   await el.updateComplete;
   expect(last()).toContain('Rent |\nFood |\n');
-  // One cell is not a block: the bar goes.
+  // One cell is not a block, so the bar goes away.
   key(b1, 'Escape');
   await el.updateComplete;
   await until(() => !contextBar().matches(':popover-open'));
 });
 
-test('Mod+A: the words of the cell first, then the whole sheet', async () => {
+test("Mod+A selects the cell's text, then the whole sheet", async () => {
   const { el } = await editor(SHEET);
   const a1 = cell(el, 'A1');
   a1.focus();
@@ -481,7 +483,7 @@ test('Mod+A: the words of the cell first, then the whole sheet', async () => {
   expect(selected(el)).toBe('A1:C3');
 });
 
-test('Escape in a cell puts back what was there and keeps the focus on the cell; the formula strip does the same', async () => {
+test('Escape in a cell or in the strip restores the old value', async () => {
   const { el, last } = await editor(SHEET);
   const b1 = cell(el, 'B1');
   await type(el, b1, '999');
@@ -502,7 +504,7 @@ test('Escape in a cell puts back what was there and keeps the focus on the cell;
   await until(() => document.activeElement === b1);
 });
 
-test('Enter and Shift+Enter in the formula strip go down and up; Mod+Enter in a cell stays on it', async () => {
+test('Enter in the strip goes down, Shift+Enter up, and Mod+Enter stays', async () => {
   const { el } = await editor(SHEET);
   cell(el, 'B2').focus();
   await el.updateComplete;
@@ -522,7 +524,7 @@ test('Enter and Shift+Enter in the formula strip go down and up; Mod+Enter in a 
   expect([b2.selectionStart, b2.selectionEnd]).toEqual([0, b2.value.length]);
 });
 
-test('Tab and Shift+Tab go to the next and previous cell, row after row, the page held still', async () => {
+test('Tab goes to the next cell across rows without scrolling the page', async () => {
   const { el } = await editor(SHEET);
   const b1 = cell(el, 'B1');
   b1.focus();
@@ -532,15 +534,15 @@ test('Tab and Shift+Tab go to the next and previous cell, row after row, the pag
   await until(() => document.activeElement === cell(el, 'A2'));
   key(cell(el, 'A2'), 'Tab', { shiftKey: true });
   await until(() => document.activeElement === cell(el, 'C1'));
-  // At A1, Shift+Tab lets the focus leave: it is never trapped.
+  // At A1, Shift+Tab leaves the grid, so the focus is not trapped.
   const a1 = cell(el, 'A1');
   a1.focus();
   expect(key(a1, 'Tab', { shiftKey: true }).defaultPrevented).toBe(false);
 });
 
-test('a formula cell reached by the arrows, Tab or Shift+Tab holds its value as the focus comes to it, which a screen reader reads', async () => {
+test('a formula cell shows its value at the moment it gets the focus', async () => {
   const { el } = await editor(SHEET);
-  // What each cell held at the moment the focus came to it: a screen reader reads it then, not after the next render.
+  // The cell's content at the moment of focus, which is when a screen reader reads it, before the next render.
   const reached: string[] = [];
   el.addEventListener('focusin', (e) => reached.push(`${(e.target as HTMLInputElement).getAttribute('aria-label')} ${(e.target as HTMLInputElement).value}`));
   const b3 = cell(el, 'B3');
@@ -560,7 +562,7 @@ test('a formula cell reached by the arrows, Tab or Shift+Tab holds its value as 
   await from('C3', 'Tab', { shiftKey: true });
 });
 
-test('Alt+Up/Down move the row (or the selected rows) past its neighbour, formulas following; the row menu has Move up and Move down', async () => {
+test('Alt+Up and Down move rows, and formulas follow', async () => {
   const { el, last } = await editor(SHEET);
   const a2 = cell(el, 'A2');
   a2.focus();
@@ -575,7 +577,7 @@ test('Alt+Up/Down move the row (or the selected rows) past its neighbour, formul
   expect(last()).toContain('\nFood | 450\nRent | 1200\n');
 });
 
-test('Mod+D fills down: the block from its top row, one cell from the cell above', async () => {
+test("Mod+D fills down from the block's top row or the cell above", async () => {
   const { el, last } = await editor(SHEET);
   const b2 = cell(el, 'B2');
   b2.focus();
@@ -591,17 +593,17 @@ test('Mod+D fills down: the block from its top row, one cell from the cell above
 });
 
 const bubble = (el: HTMLElement) => el.querySelector<HTMLElement>('.tx-bubble > .to-context');
-test('a rich cell is edited in its words, never in Markdown: the bubble marks them, the code writes the inline form, the grid keys go on round it', async () => {
+test('a rich cell is edited as formatted text and written as Markdown', async () => {
   const { el, last } = await editor('Note:rich | B\n--- | ---\n**big** news | x\n');
   const a1 = el.querySelector<ToText>('to-text#c0_0')!;
   expect(a1).not.toBeNull();
-  // Drawn rich, no marker in sight.
+  // It is drawn formatted, with no Markdown marks.
   expect(a1.tx.textContent).toBe('big news');
   expect(a1.tx.querySelector('strong, b')!.textContent).toBe('big');
-  // One line, however narrow the column: the cell is as tall as its neighbours.
+  // It is one line, as tall as its neighbors, at any column width.
   expect(getComputedStyle(a1.tx.firstElementChild!).whiteSpace).toBe('pre');
   expect(a1.closest('td')!.clientHeight).toBe(cell(el, 'B1').closest('td')!.clientHeight);
-  // Reached, its words are selected whole; the strip shows them plain, read-only.
+  // When focused its text is selected. The strip shows plain text and is read-only.
   cell(el, 'B1').focus();
   cell(el, 'B1').setSelectionRange(0, 0);
   key(cell(el, 'B1'), 'ArrowLeft');
@@ -611,20 +613,20 @@ test('a rich cell is edited in its words, never in Markdown: the bubble marks th
   const fx = el.querySelector<HTMLInputElement>('.sheet-fx .fx')!;
   expect(fx.value).toBe('big news');
   expect(fx.readOnly).toBe(true);
-  // Words picked out: the bubble comes up, and Italic from it marks them; the cell is written in the kernel's form.
+  // Selecting text shows the bubble, and its Italic marks the text. The cell is written in the kernel's form.
   a1.sel = { anchor: { block: 0, offset: 4 }, focus: { block: 0, offset: 8 } };
   await until(() => !!bubble(el)?.matches(':popover-open'));
   bubble(el)!.querySelector<HTMLButtonElement>('[aria-label="Italic"]')!.click();
   await el.updateComplete;
   expect(last()).toBe('Note:rich | B\n--- | ---\n**big** *news* | x\n');
-  // Mod+U from the keyboard, too.
+  // Mod+U works too.
   a1.sel = { anchor: { block: 0, offset: 0 }, focus: { block: 0, offset: 3 } };
   await el.updateComplete;
   key(a1.tx, 'u', { ctrlKey: true });
   await el.updateComplete;
   expect(last()).toContain('**++big++** *news*');
-  // Typing is a burst: one undo takes back the letters typed in this cell.
-  // (The caret put where a click would put it: the letters take the marks of the words before them.)
+  // One undo reverts the letters typed in this cell. The caret is placed as a click would, because typed letters take
+  // the marks of the text before them.
   const words = [...a1.tx.querySelector('i')!.childNodes].find((n) => n.nodeType === Node.TEXT_NODE) as Text;
   document.getSelection()!.setBaseAndExtent(words, 4, words, 4);
   await until(() => a1.sel?.focus.offset === 8 && a1.sel.anchor.offset === 8);
@@ -634,7 +636,7 @@ test('a rich cell is edited in its words, never in Markdown: the bubble marks th
   el.dispatchEvent(new CustomEvent('docundo', { cancelable: true }));
   await el.updateComplete;
   expect(last()).toContain('*news* | x');
-  // The grid's keys: Right at the end goes on to B1, Down to the next row, Escape puts back what the cell held.
+  // The grid's keys: Right at the end goes to B1, Down to the next row, and Escape restores the cell.
   await until(() => a1.hasFocus());
   a1.sel = { anchor: { block: 0, offset: 8 }, focus: { block: 0, offset: 8 } };
   await el.updateComplete;
@@ -656,18 +658,18 @@ test('a rich cell is edited in its words, never in Markdown: the bubble marks th
   // Enter goes down, Tab across.
   expect(key(a2.tx, 'Tab').defaultPrevented).toBe(true);
   await until(() => document.activeElement === cell(el, 'B2'));
-  // Elsewhere the mark keys never reach the browser.
+  // In other cells the browser does not get the mark keys either.
   expect(key(cell(el, 'B2'), 'i', { ctrlKey: true }).defaultPrevented).toBe(true);
 });
 
-test('a checkbox is a 24px box with a 2px ink border, empty or holding a thick accent check; a tap or Space ticks it, the keyboard never comes up', async () => {
+test('a tap or Space ticks a checkbox and opens no keyboard', async () => {
   const { el, last } = await editor('Task | Done:check\n--- | ---\nWrite | \nRead | x\n');
   const tickB1 = button(el, 'Check B1');
   expect(tickB1.getAttribute('aria-pressed')).toBe('false');
   const box = tickB1.querySelector<HTMLElement>('.box')!;
   const look = getComputedStyle(box);
   expect([css(box.getBoundingClientRect().width), css(box.getBoundingClientRect().height)].map(Math.round)).toEqual([24, 24]);
-  // 2px, or the whole device pixels the browser snaps it to under the size of everything.
+  // The border is 2px, or what the browser rounds that to at this zoom.
   expect(parseFloat(look.borderTopWidth)).toBeGreaterThan(1.5);
   expect(parseFloat(look.borderTopWidth)).toBeLessThanOrEqual(2);
   const ink = getComputedStyle(el).getPropertyValue('--to-ink').trim();
@@ -677,10 +679,10 @@ test('a checkbox is a 24px box with a 2px ink border, empty or holding a thick a
   expect(look.borderTopColor).toBe(getComputedStyle(probe).color);
   probe.remove();
   expect(box.querySelector('svg')).toBeNull();
-  // The ticked one holds the check, thick, in the accent.
+  // A ticked box has a thick check in the accent color.
   const check = button(el, 'Check B2').querySelector<SVGElement>('.box svg')!;
   expect(getComputedStyle(check).strokeWidth).toBe('4px');
-  // The whole cell is the button; nothing of the value shows through.
+  // The whole cell is the button, and its raw value is hidden.
   expect(tickB1.getBoundingClientRect().height).toBeCloseTo(tickB1.closest('td')!.clientHeight, 0);
   expect(getComputedStyle(cell(el, 'B1')).color).toBe('rgba(0, 0, 0, 0)');
   const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
@@ -691,17 +693,17 @@ test('a checkbox is a 24px box with a 2px ink border, empty or holding a thick a
   expect(last()).toContain('Write | x');
   expect(button(el, 'Check B1').getAttribute('aria-pressed')).toBe('true');
   expect(document.activeElement).not.toBe(cell(el, 'B1'));
-  // Space on the cell ticks and unticks; what is written stays as it was ("x", or nothing).
+  // Space ticks and unticks. The sheet keeps its own values for them ("x" or nothing).
   cell(el, 'B2').focus();
   expect(key(cell(el, 'B2'), ' ').defaultPrevented).toBe(true);
   await el.updateComplete;
   expect(last()).toBe('Task | Done:check\n--- | ---\nWrite | x\nRead |\n');
 });
 
-test('the row numbers are as narrow as their widest number and the heads are quiet: no shading, no lines, 32px on a mouse', async () => {
+test('row numbers are as narrow as they can be, and heads have no shading', async () => {
   const { el } = await editor(SHEET);
   const side = () => el.querySelector<HTMLElement>('th.row')!.getBoundingClientRect().width;
-  // Thirty rows drawn: two digits, 12px type, and 8px (the type measured on the screen, as the side is).
+  // Thirty rows need two digits of 12px type and 8px of padding, both measured on the screen.
   const digit = (() => {
     const c = document.createElement('canvas').getContext('2d')!;
     const cs = getComputedStyle(el.querySelector('.row-num')!);
@@ -717,10 +719,10 @@ test('the row numbers are as narrow as their widest number and the heads are qui
     expect(getComputedStyle(x).borderRightWidth).toBe('0px');
     expect(getComputedStyle(x).borderBottomWidth).toBe('0px');
   }
-  // Set as flex-end; the Chromium of Playwright 1.65 gives it back as flow-end (#60).
+  // The style is flex-end, which the Chromium in Playwright 1.65 reports as flow-end.
   expect(getComputedStyle(el.querySelector('.row-num')!).justifyContent).toMatch(/^(flex|flow)-end$/);
   expect(css(el.querySelector<HTMLElement>('.col-head')!.getBoundingClientRect().height)).toBeCloseTo(32, 0);
-  // A hundred rows and more: three digits, one digit wider.
+  // A hundred rows need three digits, one digit wider.
   const narrow = side();
   el.querySelector<HTMLButtonElement>('.sheet-more')!.click();
   await el.updateComplete;
@@ -729,7 +731,7 @@ test('the row numbers are as narrow as their widest number and the heads are qui
   expect(Math.abs(side() - narrow - digit)).toBeLessThan(2);
 });
 
-test('an option column offers the words it holds as the cell is typed in, takes new ones, and its caret opens the list', async () => {
+test('an option column suggests its values, accepts new ones, and has a list', async () => {
   const { el, last } = await editor('Task | Status\n--- | ---\nBrief | BAD\nDesign | OKAY\nBuild | GOOD\nShip | OKAY\n');
   const head = (c: number) => el.querySelectorAll<HTMLButtonElement>('th .col-head')[c];
   await pick(el, head(1), 'Option');
@@ -738,11 +740,11 @@ test('an option column offers the words it holds as the cell is typed in, takes 
   const list = document.getElementById(b5.getAttribute('list')!) as HTMLDataListElement;
   expect(list.localName).toBe('datalist');
   expect([...list.options].map((o) => o.value)).toEqual(['BAD', 'OKAY', 'GOOD']);
-  // A word not in the list is taken as it is, and offered from then on.
+  // A value not in the list is accepted and suggested afterwards.
   await type(el, b5, 'GREAT');
   expect(last()).toContain('| GREAT\n');
   expect([...list.options].map((o) => o.value)).toEqual(['BAD', 'OKAY', 'GOOD', 'GREAT']);
-  // The caret selects the cell and opens its list, without taking the focus on the way.
+  // The arrow button selects the cell and opens its list, without taking the focus first.
   const caret = button(el, 'Choices for B2');
   const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
   caret.dispatchEvent(down);
@@ -764,13 +766,13 @@ test('an option column offers the words it holds as the cell is typed in, takes 
   expect(cell(el, 'A1').hasAttribute('list')).toBe(false);
 });
 
-test('a chart put in from Insert goes above the table; one already under it stays there when its kind changes', async () => {
+test('a new chart goes above the table, and one below it stays there', async () => {
   const { el, last } = await editor('Month | Sales:money\n--- | ---\nJan | 10\nFeb | 20\n');
   await pick(el, el.querySelector<HTMLButtonElement>('to-insert > button')!, 'Chart');
   expect(last()).toMatch(/^---\nchart: \w+\nchart-at: top\n---\nMonth/);
   const figure = el.querySelector('.sheet-chart')!;
   expect(figure.compareDocumentPosition(el.querySelector('.sheet-scroll')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  // No chart takes the place away with it.
+  // Removing the chart removes its position too.
   await pick(el, 'sheet.chart', 'No chart');
   expect(last()).toBe('Month | Sales:money\n--- | ---\nJan | 10\nFeb | 20\n');
   // A document whose chart is below keeps it below.
@@ -781,7 +783,7 @@ test('a chart put in from Insert goes above the table; one already under it stay
   expect(fig.compareDocumentPosition(below.el.querySelector('.sheet-scroll')!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
 });
 
-test('a cell reached by a click has its words selected, so typing replaces them; F2 puts the caret at the end', async () => {
+test("a click selects a cell's text, and F2 puts the caret at its end", async () => {
   const { el } = await editor(SHEET);
   const a1 = cell(el, 'A1');
   a1.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
@@ -792,12 +794,12 @@ test('a cell reached by a click has its words selected, so typing replaces them;
   await el.updateComplete;
   await new Promise((r) => setTimeout(r, 0));
   expect([a1.selectionStart, a1.selectionEnd]).toEqual([4, 4]);
-  // A double tap edits rather than zooms.
+  // A double tap edits and does not zoom.
   expect(getComputedStyle(a1).touchAction).toBe('manipulation');
   expect(getComputedStyle(el.querySelector('.sheet-fx .fx')!).touchAction).toBe('manipulation');
 });
 
-test('a column head selects its column; the grip is resized from the keyboard, and the menu fits one column', async () => {
+test("a column's head selects it, and keys resize it or fit it to its content", async () => {
   const { el } = await editor(SHEET);
   const head = el.querySelectorAll<HTMLButtonElement>('th .col-head')[1];
   head.click();
@@ -809,16 +811,17 @@ test('a column head selects its column; the grip is resized from the keyboard, a
   const w0 = grip.closest('th')!.getBoundingClientRect().width;
   key(grip, 'ArrowRight');
   await el.updateComplete;
-  // Ten of the sheet's own pixels wider, from where it was: on the screen, ten times the size of everything.
+  // Ten stylesheet pixels wider, which is ten times the zoom on the screen.
   expect(Number(grip.getAttribute('aria-valuenow'))).toBe(Math.round(css(w0) + 10));
   expect(Math.abs(grip.closest('th')!.getBoundingClientRect().width - (w0 + 10 * remScale()))).toBeLessThan(3);
   await pick(el, head, 'Fit this column to its text');
   expect(el.querySelector('table.sheet')!.classList.contains('sized')).toBe(true);
 });
 
-test("a column dragged by its grip grows by the drag in the sheet's own pixels: N on the screen is N / the zoom, not N", async () => {
+test("dragging a column's grip follows the pointer at any zoom", async () => {
   const { el } = await editor(SHEET);
-  // The normal size draws a rem at BASE × 16px (kit/ui/zoom.ts): a drag kept in screen pixels would widen the column 30% too much.
+  // At normal size a rem is BASE × 16px (kit/ui/zoom.ts). A width stored in screen pixels would make the column 30% too
+  // wide.
   expect(remScale()).toBe(BASE);
   const grip = el.querySelectorAll<HTMLElement>('th .grip')[0];
   const th = grip.closest('th')!;
@@ -832,11 +835,11 @@ test("a column dragged by its grip grows by the drag in the sheet's own pixels: 
   grip.dispatchEvent(new PointerEvent('pointerup', { ...at(x0 + N), buttons: 0 }));
   await el.updateComplete;
   expect(Number(grip.getAttribute('aria-valuenow'))).toBe(Math.round(w0 + N / remScale()));
-  // On the screen the column is N wider, the pointer still on its edge.
+  // On the screen the column is N wider and the pointer is still at its edge.
   expect(Math.abs(th.getBoundingClientRect().width - (w0 * remScale() + N))).toBeLessThan(3);
 });
 
-test("the bar's tools keep the focus in the cell", async () => {
+test("the bar's buttons keep the focus in the cell", async () => {
   const { el } = await editor(SHEET);
   for (const b of [el.querySelector('.to-more > button')!, ...['filldown', 'fillright', 'fit', 'showall', 'lock'].map((id) => inBar(el, `sheet.${id}`)!)]) {
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
@@ -845,7 +848,7 @@ test("the bar's tools keep the focus in the cell", async () => {
   }
 });
 
-test('a composition is left to the browser and written once, at its end', async () => {
+test('an IME composition is written once, when it ends', async () => {
   const { el, changes, last } = await editor(SHEET);
   const a1 = cell(el, 'A1');
   a1.focus();
@@ -866,7 +869,7 @@ test('a composition is left to the browser and written once, at its end', async 
   expect(last()).toContain('日本 | 1200');
 });
 
-test('§1 opens with the focus in A1, its words selected, the page not scrolled', async () => {
+test('the editor opens with A1 focused and its text selected, not scrolled', async () => {
   const { el } = await editor(SHEET);
   el.focusFirst();
   await until(() => document.activeElement === cell(el, 'A1'));
@@ -878,13 +881,13 @@ test('§1 opens with the focus in A1, its words selected, the page not scrolled'
   await until(() => document.activeElement === cell(blank, 'A1'));
 });
 
-test('a number, money or percent column asks a phone for the numbers keyboard, a date column for the digits, the rest for the letters; a formula asks for the letters from its =', async () => {
+test('each column type asks for the right phone keyboard, and formulas for letters', async () => {
   const { el } = await editor(
     'Item | Count:number | Cost:money | Share:percent | When:date | At:time | Kind:option\n--- | --- | --- | --- | --- | --- | ---\nRent | 1 | 1200 | 50% | 2027-03-01 | 09:00 | home\n',
   );
   const mode = (ref: string) => cell(el, ref).getAttribute('inputmode');
   expect(['A1', 'B1', 'C1', 'D1', 'E1', 'F1', 'G1'].map(mode)).toEqual(['text', 'decimal', 'decimal', 'decimal', 'numeric', 'text', 'text']);
-  // The = typed: the letters, as the formula's names and signs need them.
+  // After "=" the cell asks for letters, because formulas have names and signs.
   await type(el, cell(el, 'C2'), '=');
   expect(mode('C2')).toBe('text');
   await type(el, cell(el, 'C2'), '=C1*2');
@@ -892,11 +895,11 @@ test('a number, money or percent column asks a phone for the numbers keyboard, a
   expect(mode('C3')).toBe('decimal');
 });
 
-test("the bar's ABC asks for the letters keyboard in a number column, for the visit, its cells following; a text column has nothing to switch", async () => {
+test("the bar's ABC switches a number column to the letters keyboard", async () => {
   const { el } = await editor(SHEET);
   const abc = el.querySelector<HTMLButtonElement>('to-bar .cmd-sheet-letters')!;
   expect(abc.getAttribute('aria-label')).toBe('Letters keyboard');
-  // A phone keyboard's button: on a mouse's desktop the bar is as it was (style.css).
+  // The button is only for phone keyboards, so a desktop with a mouse does not show it (style.css).
   expect(matchMedia('(pointer: coarse)').matches).toBe(false);
   expect(getComputedStyle(abc).display).toBe('none');
   cell(el, 'A1').focus();
@@ -910,13 +913,13 @@ test("the bar's ABC asks for the letters keyboard in a number column, for the vi
   abc.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
   abc.click();
   await el.updateComplete;
-  // The focus stays in the cell (the keyboard stays up), and the cell and its column ask for the letters.
+  // The focus stays in the cell, so the keyboard stays open. The cell and its column ask for letters.
   expect(document.activeElement).toBe(cell(el, 'B1'));
   expect(abc.getAttribute('aria-pressed')).toBe('true');
   expect(cell(el, 'B1').getAttribute('inputmode')).toBe('text');
   expect(cell(el, 'B2').getAttribute('inputmode')).toBe('text');
   expect(cell(el, 'A2').getAttribute('inputmode')).toBe('text');
-  // A formula's cell asks for the letters whatever is chosen, and the ABC has nothing to do there.
+  // A formula always asks for letters, so ABC does nothing there.
   cell(el, 'B3').focus();
   await el.updateComplete;
   expect(abc.disabled).toBe(true);
@@ -926,31 +929,31 @@ test("the bar's ABC asks for the letters keyboard in a number column, for the vi
   await el.updateComplete;
   expect(abc.getAttribute('aria-pressed')).toBe('false');
   expect(cell(el, 'B1').getAttribute('inputmode')).toBe('decimal');
-  // Not a document's: nothing is written.
+  // The choice is not written in the document.
   expect(el.value).toBe(SHEET);
 });
 
-test('pointing a formula at a cell with the arrow keys highlights that cell, gently, until the caret moves on (Paul, 2026-10-13)', async () => {
+test('a cell that a formula points at is highlighted until the caret moves', async () => {
   const { el } = await editor(SHEET);
   await type(el, cell(el, 'B3'), '=');
   key(cell(el, 'B3'), 'ArrowUp');
   await until(() => cell(el, 'B3').value === '=B2');
   const pointed = () => el.querySelector('td.pointed input')?.getAttribute('aria-label') ?? null;
   await until(() => pointed() === 'B2');
-  // Softer than the selected cell: a dashed accent edge and a tint, not the selected cell's solid inset.
+  // The highlight is a dashed accent edge and a tint. The selected cell has a solid border.
   const td = el.querySelector<HTMLElement>('td.pointed')!;
   expect(getComputedStyle(td).outlineStyle).toBe('dashed');
   expect(td.classList.contains('sel')).toBe(false);
-  // Up again replaces the reference, and the highlight goes with it.
+  // Up again changes the reference and moves the highlight.
   key(cell(el, 'B3'), 'ArrowUp');
   await until(() => cell(el, 'B3').value === '=B1');
   await until(() => pointed() === 'B1');
   expect(el.querySelectorAll('td.pointed')).toHaveLength(1);
-  // The caret moved back into the formula: the highlight is gone, the formula untouched.
+  // Moving the caret in the formula removes the highlight and changes nothing.
   cell(el, 'B3').setSelectionRange(1, 1);
   await until(() => pointed() === null);
   expect(cell(el, 'B3').value).toBe('=B1');
-  // Pointing again from the end, then leaving the cell: nothing stays lit.
+  // Point again from the end, then leave the cell: nothing stays highlighted.
   cell(el, 'B3').setSelectionRange(3, 3);
   key(cell(el, 'B3'), 'ArrowDown');
   await until(() => pointed() === 'B2');
@@ -958,7 +961,7 @@ test('pointing a formula at a cell with the arrow keys highlights that cell, gen
   await until(() => pointed() === null);
 });
 
-test('a formula takes a range: a drag from the first cell pointed at, Shift+click, or Shift and the arrows; the bracket left open is closed as the cell is left', async () => {
+test('a drag, Shift and click, or Shift and arrows put a range in a formula', async () => {
   const { el, last } = await editor('A:number | B:number | C\n--- | --- | ---\n1 | 2 |\n3 | 4 |\n5 | 6 |\n');
   const total = cell(el, 'C1');
   const td = (ref: string) => cell(el, ref).closest('td')!;
@@ -982,7 +985,7 @@ test('a formula takes a range: a drag from the first cell pointed at, Shift+clic
   await until(() => document.activeElement === cell(el, 'C2'));
   await until(() => last()!.includes('1 | 2 | =SUM(A1:B3)\n'));
   expect(cell(el, 'C1').value).toBe('21');
-  // The keys: Up points, Shift+Up stretches, Escape puts back what the cell held.
+  // By the keys: Up points, Shift+Up extends, and Escape restores the cell.
   const c4 = cell(el, 'B4');
   await type(el, c4, '=SUM(');
   key(c4, 'ArrowUp');
@@ -993,7 +996,7 @@ test('a formula takes a range: a drag from the first cell pointed at, Shift+clic
   await until(() => c4.value === '');
 });
 
-test("a column's name copies, cuts and pastes as the browser's own input does: never the block under it (Paul, 2026-10-13: the bolded top row)", async () => {
+test("copy, cut and paste in a column's name act on its text, not on the block", async () => {
   const { el, last } = await editor(SHEET);
   const name = el.querySelector<HTMLInputElement>('thead tr.names input.cn')!;
   expect(name.value).toBe('Item');
@@ -1002,7 +1005,7 @@ test("a column's name copies, cuts and pastes as the browser's own input does: n
   await el.updateComplete;
   const copy = new ClipboardEvent('copy', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
   name.dispatchEvent(copy);
-  // Not taken by the sheet: the browser copies the name itself, and the grid's own block is not what goes out.
+  // The sheet leaves the event to the browser, so the grid's block is not copied.
   expect(copy.defaultPrevented).toBe(false);
   expect(copy.clipboardData!.getData('text/plain')).toBe('');
   const cut = new ClipboardEvent('cut', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
@@ -1014,12 +1017,12 @@ test("a column's name copies, cuts and pastes as the browser's own input does: n
   name.dispatchEvent(pasted);
   await el.updateComplete;
   expect(pasted.defaultPrevented).toBe(false);
-  // The grid is untouched by any of it.
+  // The grid does not change.
   expect(last()).toBeUndefined();
   expect(cell(el, 'A1').value).toBe('Rent');
 });
 
-test('a Link column’s cell opens a web address, an email or a phone number; words that are no address do not', async () => {
+test("a Link column's cells open web, email and phone addresses", async () => {
   const { el } = await editor('Name | Link:url\n--- | ---\nSite | https://aboard.com\nEmail | mailto:paul@example.com\nRole | President\n');
   const go = (ref: string) => cell(el, ref).closest('td')!.querySelector<HTMLAnchorElement>('a.go');
   expect(go('B1')!.href).toBe('https://aboard.com/');
@@ -1027,11 +1030,11 @@ test('a Link column’s cell opens a web address, an email or a phone number; wo
   expect(go('B3')).toBeNull();
 });
 
-test('read-only, a page’s marks are drawn at the end of a row’s first cell or of a cell, titled, and never written; with none the sheet is drawn as ever', async () => {
+test("a read-only sheet draws the host's marks and does not write them", async () => {
   const { el, changes } = await editor(SHEET);
   el.readOnly = true;
   await el.updateComplete;
-  /** The grid as drawn, without Lit's markers. */
+  /** The grid's HTML without Lit's comment markers. */
   const drawn = () => el.querySelector('table.sheet')!.innerHTML.replace(/<!--[^]*?-->/g, '');
   const before = drawn();
   el.marks = [];
@@ -1049,22 +1052,22 @@ test('read-only, a page’s marks are drawn at the end of a row’s first cell o
   expect(marks('B1')).toStrictEqual([['!', 'Flagged', 'Flagged']]);
   expect(marks('A3')).toStrictEqual([['1', '', '1']]);
   expect(el.querySelectorAll('.sheet-mark')).toHaveLength(3);
-  // At the cell's end, inside it, filled.
+  // At the end of the cell, inside it, filled.
   const mark = el.querySelector<HTMLElement>('td[data-r="1"] .sheet-mark')!;
   const box = mark.closest('td')!.getBoundingClientRect();
   const at = mark.getBoundingClientRect();
   expect(at.right).toBeLessThanOrEqual(box.right);
   expect(at.left).toBeGreaterThan(box.left + box.width / 2);
   expect(getComputedStyle(mark).backgroundColor).not.toMatch(/^rgba\(0, 0, 0, 0\)$|^transparent$/);
-  // A mark's cell picks as any cell does: its row and column, to the page.
+  // A cell with a mark still tells the page its row and column when picked.
   const picks: unknown[] = [];
   el.addEventListener('docpick', (e) => picks.push((e as CustomEvent).detail));
   mark.click();
   expect(picks).toStrictEqual([{ at: 0, row: 1, col: 0 }]);
-  // Drawn over the sheet, never written into it.
+  // The marks are drawn only and are not in the document.
   expect(changes).toStrictEqual([]);
   expect(el.value).toBe(SHEET);
-  // A sheet that edits draws none; read-only again with none, the sheet is as it was.
+  // An editable sheet draws none. Read-only with no marks, the sheet is as before.
   el.readOnly = false;
   await el.updateComplete;
   expect(el.querySelector('.sheet-mark')).toBeNull();
@@ -1074,14 +1077,14 @@ test('read-only, a page’s marks are drawn at the end of a row’s first cell o
   expect(drawn()).toBe(before);
 });
 
-test('words kept words by an apostrophe are shown as the words, and the strip and the cell being edited show the apostrophe, as a spreadsheet’s formula bar does', async () => {
+test('escaped text shows without its apostrophe, which the strip shows', async () => {
   const { el, changes } = await editor("Item | Code\n--- | ---\n'=SUM(1) | '007\n");
   expect([cell(el, 'A1').value, cell(el, 'B1').value]).toStrictEqual(['=SUM(1)', '007']);
-  // Words, not a number: on the left, as words are.
+  // It is text and not a number, so it is aligned left.
   expect(cell(el, 'B1').classList.contains('num')).toBe(false);
   cell(el, 'A1').focus();
   await el.updateComplete;
-  // Reached, a cell shows its value still, and the strip what it holds; edited in place (F2), it shows that too.
+  // When focused the cell shows its value and the strip the raw text. After F2 the cell shows the raw text too.
   expect(cell(el, 'A1').value).toBe('=SUM(1)');
   expect(el.querySelector<HTMLInputElement>('.sheet-fx .fx')!.value).toBe("'=SUM(1)");
   await userEvent.keyboard('{F2}');
@@ -1090,13 +1093,13 @@ test('words kept words by an apostrophe are shown as the words, and the strip an
   expect(changes).toStrictEqual([]);
 });
 
-test('typing right after a tap keeps every letter: the cell is not selected again under it', async () => {
+test('typing right after a tap loses no letters', async () => {
   const { el, last } = await editor('What | Price\n--- | ---\nRent | 5\n');
   const input = cell(el, 'A1');
   input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
   input.focus();
   input.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  // In the same moment, before any timer: as fast hands on a slow phone do it.
+  // Type in the same task, before any timer runs, as a fast typist on a slow phone does.
   document.execCommand('insertText', false, 'F');
   await tick();
   await el.updateComplete;

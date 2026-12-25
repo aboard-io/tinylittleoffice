@@ -1,6 +1,6 @@
-// A host's typed table, without a DOM (kit/ui/table-model.ts): each type's words and its order, a sort of several
-// columns (stable, an empty cell last whichever way), the heading's clicks, the quick search, and what an edit typed in
-// a cell means. The element that draws it is test/browser/table.test.ts's.
+// The model of a host's typed table (kit/ui/table-model.ts), without a DOM: how each type is shown and sorted, sorts by
+// several columns, clicks on headings, quick search, and what an edit means. test/browser/table.test.ts tests the
+// element.
 import { describe, expect, test } from 'vitest';
 import { compareCells, sortRows as sortSheet } from '../src/doc/index.ts';
 import {
@@ -61,40 +61,40 @@ const people: Person[] = [
   { id: 'e', name: 'ann', deal: 950.5, met: '2027-03-01', vip: true, stage: 'new' },
 ];
 
-describe('the Spreadsheet’s order of words, shared', () => {
-  test('compareCells: numbers by value and before words, words as a reader orders them', () => {
+describe("the Spreadsheet's order of values, shared", () => {
+  test('compareCells puts numbers by value before text, and sorts text as a reader does', () => {
     expect(compareCells('10', '9')).toBeGreaterThan(0);
     expect(compareCells('9', 'apple')).toBeLessThan(0);
     expect(compareCells('Item 2', 'item 10')).toBeLessThan(0);
     expect(compareCells('émile', 'Emile')).toBe(0);
   });
-  test('the Spreadsheet’s sort orders as it did', () => {
+  test("the Spreadsheet's own sort gives the same order", () => {
     const g = { cols: [{ name: 'a', type: 'text' as const }], rows: [['b'], ['10'], ['A'], [''], ['9']] };
     expect(sortSheet(g, 0).values.map((r) => r[0])).toStrictEqual(['9', '10', 'A', 'b', '']);
   });
 });
 
-describe('each type sorts by its own order, an empty cell last whichever way, ties as given', () => {
-  test('words: case and accents aside, numbers inside them by value', () => {
+describe('sorting by type, with empty cells last in both directions', () => {
+  test('text ignores case and accents, and sorts numbers in it by value', () => {
     expect(ids(sortRows(people, cols, [{ key: 'name', dir: 'asc' }]))).toBe('e c b a d');
     expect(ids(sortRows(people, cols, [{ key: 'name', dir: 'desc' }]))).toBe('d a b c e');
   });
-  test('money as numbers, words like "$950.50" read as the Spreadsheet reads them; empty last both ways', () => {
+  test('money sorts as numbers, and text like "$950.50" is read as money', () => {
     expect(sortKey(col('deal'), people[1])).toBe(950.5);
     expect(ids(sortRows(people, cols, [{ key: 'deal', dir: 'asc' }]))).toBe('b e a d c');
     expect(ids(sortRows(people, cols, [{ key: 'deal', dir: 'desc' }]))).toBe('d a b e c');
   });
-  test('dates as dates, not as words; an empty one last', () => {
+  test('dates sort as dates, with empty ones last', () => {
     expect(ids(sortRows(people, cols, [{ key: 'met', dir: 'asc' }]))).toBe('b d a e c');
     expect(ids(sortRows(people, cols, [{ key: 'met', dir: 'desc' }]))).toBe('a e d b c');
   });
-  test('a status by the order of its options, one it does not list after them', () => {
+  test('a status sorts by the order of its options, with unknown ones after them', () => {
     expect(ids(sortRows(people, cols, [{ key: 'stage', dir: 'asc' }]))).toBe('b d a c e');
   });
-  test('a box: unticked before ticked, none last', () => {
+  test('a checkbox sorts unticked before ticked, with empty ones last', () => {
     expect(ids(sortRows(people, cols, [{ key: 'vip', dir: 'desc' }]))).toBe('a e b c d');
   });
-  test('a second column breaks the first’s ties; equal rows stay in the order given', () => {
+  test('a second column sorts ties of the first, and equal rows keep their order', () => {
     expect(
       ids(
         sortRows(people, cols, [
@@ -107,7 +107,7 @@ describe('each type sorts by its own order, an empty cell last whichever way, ti
     expect(ids(sortRows(people, cols, []))).toBe('a b c d e');
     expect(ids(sortRows(people, cols, [{ key: 'nothing', dir: 'asc' }]))).toBe('a b c d e');
   });
-  test('a column of the page’s own order sorts by it', () => {
+  test('a column can have its own order', () => {
     const byLength: TableColumn<Person> = { key: 'name', label: 'Name', type: 'custom', compare: (a, b) => String(a).length - String(b).length };
     expect(ids(sortRows(people, [byLength], [{ key: 'name', dir: 'asc' }]))).toBe('d e c b a');
   });
@@ -126,8 +126,8 @@ describe('each type sorts by its own order, an empty cell last whichever way, ti
   });
 });
 
-describe('a heading’s clicks', () => {
-  test('a click: ascending, descending, none; another column takes over', () => {
+describe('clicks on a heading', () => {
+  test('clicks give ascending, descending and none, and another column replaces it', () => {
     expect(nextSort([], 'name')).toStrictEqual([{ key: 'name', dir: 'asc' }]);
     expect(nextSort([{ key: 'name', dir: 'asc' }], 'name')).toStrictEqual([{ key: 'name', dir: 'desc' }]);
     expect(nextSort([{ key: 'name', dir: 'desc' }], 'name')).toStrictEqual([]);
@@ -142,7 +142,7 @@ describe('a heading’s clicks', () => {
       ),
     ).toStrictEqual([{ key: 'deal', dir: 'asc' }]);
   });
-  test('with Shift: added after the others, turned, then taken out, the others kept', () => {
+  test('Shift adds a column to the sort, reverses it and then removes it', () => {
     const one = [{ key: 'met', dir: 'desc' as const }];
     expect(nextSort(one, 'name', true)).toStrictEqual([...one, { key: 'name', dir: 'asc' }]);
     expect(nextSort([...one, { key: 'name', dir: 'asc' }], 'name', true)).toStrictEqual([...one, { key: 'name', dir: 'desc' }]);
@@ -150,8 +150,8 @@ describe('a heading’s clicks', () => {
   });
 });
 
-describe('a cell’s words', () => {
-  test('money in its currency, a date in the page’s language, an option’s label, tags, a link’s words, a box by its column', () => {
+describe("a cell's text", () => {
+  test('each type is shown in its form: currency, date, option, tags, link, checkbox', () => {
     expect(cellWords(col('deal'), people[0])).toBe('$1,200.00');
     expect(cellWords({ ...col('deal'), currency: 'EUR' }, people[0])).toMatch(/1,200\.00/);
     expect(cellWords(col('met'), people[0])).toBe('1 Mar 27');
@@ -163,7 +163,7 @@ describe('a cell’s words', () => {
     expect(cellWords(col('vip'), people[1])).toBe('');
     expect(cellWords(col('deal'), people[2])).toBe('');
   });
-  test('a day is a day wherever the page is; a moment has its time', () => {
+  test('a date is the same day in any time zone, and a date with time shows its time', () => {
     expect(timeOf('2027-03-01')).toStrictEqual({ ms: Date.UTC(2027, 2, 1), day: true });
     expect(timeOf('soon')).toBeNull();
     expect(timeOf(new Date(Number.NaN))).toBeNull();
@@ -171,23 +171,23 @@ describe('a cell’s words', () => {
     expect(dateText(new Date(2027, 2, 1, 9, 30), true)).toMatch(/^Mar 1, 2027.*9:30/);
     expect(dateText('soon', false)).toBe('soon');
   });
-  test('a cell’s date is short: the day, the month’s short name, the year’s two digits; a moment with its time', () => {
+  test('a date in a cell is short: day, short month, two-digit year', () => {
     expect(dateText('2026-11-08', false, true)).toBe('8 Nov 26');
     expect(dateText('2026-09-30', false, true)).toBe('30 Sep 26');
     expect(dateText(new Date(2026, 10, 8, 14, 5), true, true)).toBe('8 Nov 26, 14:05');
-    // A day is the day it says wherever the page is, its time not drawn.
+    // A date is the day it names in any time zone, and shows no time.
     expect(dateText('2026-11-08', true, true)).toBe('8 Nov 26');
     expect(dateText('soon', false, true)).toBe('soon');
     expect(cellWords({ key: 'seen', label: 'Seen', type: 'datetime' }, { id: 'x', seen: new Date(2026, 10, 8, 9, 5).toISOString() })).toBe('8 Nov 26, 09:05');
   });
-  test('nothing in a cell is empty: null, spaces, an empty list', () => {
+  test('null, spaces and an empty list are shown as empty', () => {
     expect([null, undefined, '  ', [], Number.NaN].every(isEmpty)).toBe(true);
     expect([0, false, 'x', ['a']].some(isEmpty)).toBe(false);
   });
 });
 
-describe('the quick search', () => {
-  test('every word somewhere in the columns’ words, case and accents aside, in any order', () => {
+describe('quick search', () => {
+  test('all words must be in the row, in any order, ignoring case and accents', () => {
     expect(ids(searchRows(people, cols, 'emile'))).toBe('c');
     expect(ids(searchRows(people, cols, 'pilot item'))).toBe('a');
     expect(ids(searchRows(people, cols, 'vip'))).toBe('a d e');
@@ -198,7 +198,7 @@ describe('the quick search', () => {
 });
 
 describe('an edit typed in a cell', () => {
-  test('an amount as the Spreadsheet reads one, a day as the date field gives it, tags as a list; words where a number belongs are none', () => {
+  test('amounts, dates and tags are read by type, and text is not a number', () => {
     expect(parseInput(col('deal'), '$1,200')).toBe(1200);
     expect(parseInput(col('deal'), '1200 GBP')).toBe(1200);
     expect(parseInput(col('deal'), 'lots')).toBeUndefined();
@@ -216,20 +216,20 @@ describe('an edit typed in a cell', () => {
     expect(inputOf(col('stage'), people[0])).toBe('won');
     expect(inputOf(col('seen'), { id: 'x', name: 'x', seen: new Date(2027, 2, 1, 9, 5).toISOString() })).toBe('2027-03-01T09:05');
   });
-  test('an edit that changes nothing is nothing', () => {
+  test('an edit that changes nothing gives nothing', () => {
     expect(sameValue(['a'], ['a'])).toBe(true);
     expect(sameValue('', null)).toBe(true);
     expect(sameValue(1, 2)).toBe(false);
   });
 });
 
-test('a column’s width: its own, else its type’s', () => {
+test("a column has its own width or its type's", () => {
   expect(trackOf({ type: 'money' })).toStrictEqual({ min: 7, track: 'minmax(7rem, 1fr)' });
   expect(trackOf({ type: 'boolean' })).toStrictEqual({ min: 5, track: '5rem' });
   expect(trackOf({ width: 'minmax(12rem, 3fr)' })).toStrictEqual({ min: 12, track: 'minmax(12rem, 3fr)' });
 });
 
-test('a column that fits its words, and one that wraps, keep their type’s least width until measured', () => {
+test("fitted and wrapping columns have their type's minimum width until measured", () => {
   expect(fits({ fit: true })).toBe(true);
   expect(fits({ width: 'max-content' })).toBe(true);
   expect(fits({ width: '12rem' })).toBe(false);
@@ -245,11 +245,11 @@ test('money in whole units, and a number to its places', () => {
   expect(moneyWords(12000, 'USD', 0)).not.toMatch(/\.00/);
   expect(moneyWords(1.5, '$')).toBe('$1.50');
   expect(cellWords({ key: 'deal', label: 'n', type: 'number', decimals: 2 }, { id: 'a', name: 'a', deal: 3 })).toBe('3.00');
-  // The sort is by the amount, not its words.
+  // Sorted by the amount and not by its text.
   expect(sortKey(whole, { id: 'a', name: 'a', deal: 950.5 })).toBe(950.5);
 });
 
-test('a record’s cell: its words, its address, its id, and a row of its own that may not be edited', () => {
+test("a record's cell has a text, an address and an id, and a row can be read-only", () => {
   interface Met extends TableRow {
     company?: { id: string; label: string; href?: string } | string | null;
     invite?: boolean;

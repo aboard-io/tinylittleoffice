@@ -1,10 +1,10 @@
-// The shortener's rows and the journal's in Maps: what D1 and SQLite do, for the tests.
+// In-memory stores in place of D1 and SQLite, for the tests.
 import { DAILY, dayOf } from '../backends/tinier/brake.ts';
 import type { Card } from '../backends/cards/cards.ts';
 import type { Entry, Journal, Store as JournalStore } from '../backends/journal/journal.ts';
 import type { Link, Store } from '../backends/tinier/tinier.ts';
 
-/** The rows in Maps: what D1 does, for the test. */
+/** The shortener's rows in Maps, in place of D1. */
 export class MemStore implements Store {
   rows = new Map<string, Link>();
   brakes = new Map<string, { n: number; day: number }>();
@@ -47,7 +47,7 @@ export class MemStore implements Store {
   }
 }
 
-/** The journal's rows in Maps (backends/journal/journal.ts Store), beside the shortener's: what SQLite does, for the tests. */
+/** The journal's rows in Maps (Store in backends/journal/journal.ts), in place of SQLite. */
 export class JournalMemStore extends MemStore implements JournalStore {
   journals = new Map<string, Journal>();
   entries = new Map<string, Entry[]>();
@@ -67,6 +67,17 @@ export class JournalMemStore extends MemStore implements JournalStore {
     this.entries.get(id)!.push(e);
     Object.assign(j, { last: e.seq, bytes: j.bytes + e.c.length, exp, ...(e.kind === 'snapshot' ? { snapshot: e.seq } : {}) });
     return true;
+  }
+  async trim(id: string) {
+    const j = this.journals.get(id);
+    if (!j) return;
+    const all = this.entries.get(id)!;
+    // Characters as the databases count them.
+    for (const e of all) if (e.seq < j.snapshot) j.bytes -= [...e.c].length;
+    this.entries.set(
+      id,
+      all.filter((e) => e.seq >= j.snapshot),
+    );
   }
   async read(id: string, from: number) {
     return (this.entries.get(id) ?? []).filter((e) => e.seq >= from);

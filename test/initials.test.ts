@@ -1,10 +1,9 @@
-// A person drawn small (kit/ui/initials.ts): their initials as a reader writes them, and a hue of their own, the same
-// for the same name however it is cased or spaced round, so the Board, a typed table and <to-avatar> draw one person one way.
+// A person's initials and color (kit/ui/initials.ts), used by the Board, a typed table and <to-avatar>.
 import { expect, test } from 'vitest';
 import { hueOf, initial } from '../src/kit/ui/initials.ts';
 import { hueOf as boardHue, initials as boardInitials } from '../src/apps/board/fields.ts';
 
-test('initials: the first letter of the first and last words, upper-cased; one word, one letter; none, nothing', () => {
+test('initials are the first letters of the first and last words', () => {
   expect(initial('Maya Patel')).toBe('MP');
   expect(initial('  leo  ')).toBe('L');
   expect(initial('Ana María de la Cruz')).toBe('AC');
@@ -13,7 +12,7 @@ test('initials: the first letter of the first and last words, upper-cased; one w
   expect(initial('   ')).toBe('');
 });
 
-test('a hue: 0 to 359, the same for the same name whatever its case and the spaces round it, and not the same for every name', () => {
+test("a name's hue is the same whatever its case and spaces, and names differ", () => {
   const h = hueOf('Maya Patel');
   expect(h).toBeGreaterThanOrEqual(0);
   expect(h).toBeLessThan(360);
@@ -23,7 +22,7 @@ test('a hue: 0 to 359, the same for the same name whatever its case and the spac
   expect(new Set(['Maya Patel', 'Leo', 'Ana Cruz', 'Bob Brown', 'Carol Chen'].map(hueOf)).size).toBeGreaterThan(3);
 });
 
-test('the Board draws its cards by the same two (src/apps/board/fields.ts)', () => {
+test('the Board uses the same functions (src/apps/board/fields.ts)', () => {
   expect(boardInitials).toBe(initial);
   expect(boardHue).toBe(hueOf);
 });

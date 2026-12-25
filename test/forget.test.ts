@@ -1,12 +1,11 @@
-// Save in browser turned off forgets what the visit holds in memory too: a password given this visit no longer
-// opens its document without being typed again, and a locked document's opened text is gone (Paul, 2026-10-12:
-// "Are we sure when I turn stuff off no cookies or local storage or in memory remains").
+// Turning off Save in browser also clears what the visit has in memory: the passwords given and the text of the
+// documents that they opened.
 import { beforeEach, expect, test } from 'vitest';
 import { lockWith, remember, reopen, setPrivate } from '../src/kit/share/privacy.ts';
 import { pack } from '../src/kit/share/crypt.ts';
 import { openedText, setOpened } from '../src/kit/share/locked.ts';
 
-/** localStorage, in memory, for node. */
+/** localStorage in memory, for node. */
 class Mem {
   private m = new Map<string, string>();
   getItem = (k: string) => this.m.get(k) ?? null;
@@ -23,7 +22,7 @@ beforeEach(() => {
   (globalThis as Record<string, unknown>).localStorage = new Mem();
 });
 
-test('Private forgets the passwords the visit was given and the texts they opened', async () => {
+test('turning off Save in browser clears passwords and opened text', async () => {
   const locker = await lockWith('k7Rwm-Xq9Pz-aaaaa-bbbbb');
   const payload = await pack('---\napp: write\n---\nThe words.', locker);
   remember(locker);

@@ -1,6 +1,5 @@
-// Every language's file, against en.ftl: the checks that make a translation safe to merge, and every message drawn
-// in it with representative numbers. Two pseudo-languages made from en.ftl (test/pseudo.ts) stand in too, so the
-// checks themselves are tested.
+// Checks each language's file against en.ftl, so that a translation is safe to merge, and formats all its messages with
+// sample numbers. Two pseudo-languages made from en.ftl (test/pseudo.ts) test the checks themselves.
 import { test, expect, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,11 +14,15 @@ const en = flatMessages(enSource, 'en');
 const files = languageFiles(root).filter(([code]) => code !== 'en');
 afterAll(() => setLanguage(null));
 
-/** Every message drawn in the language in use: each placeable as its name, a number (a plural, or { $n }) as 0, 1, 2, 5 and 21. */
+/**
+ * Formats all messages in the current language: each placeable as its name, and a number (a plural, or { $n }) as 0, 1,
+ * 2, 5 and 21.
+ */
 function drawAll(code: string, strings: Record<string, string>) {
   for (const [id, key] of Object.entries(en)) {
     const names = [...new Set(placeholders(key))];
-    // A language may count a variable the English does not (Arabic's "of { $max } characters", Polish's bytes): its own plurals count too.
+    // A language may use a plural where English does not (Arabic's "of { $max } characters", Polish's bytes), so its
+    // own plurals count too.
     const counted = new Set([...key.matchAll(/\{(\w+)\|/g), ...(strings[id] ?? '').matchAll(/\{(\w+)\|/g)].map((m) => m[1]).concat(names.filter((n) => n === 'n')));
     for (const n of [0, 1, 2, 5, 21]) {
       const vars = Object.fromEntries(names.map((name) => [name, counted.has(name) ? n : name]));
@@ -32,12 +35,12 @@ function drawAll(code: string, strings: Record<string, string>) {
   }
 }
 
-test('the plural categories a language has: fr three, ja one, ar six, pl four', () => {
+test('the plural categories: fr three, ja one, ar six, pl four', () => {
   expect(['en', 'fr', 'ja', 'ar', 'pl', 'de'].map((c) => pluralCategories(c).length)).toEqual([2, 3, 1, 6, 4, 2]);
   expect(pluralCategories('ru')).toEqual(['one', 'few', 'many', 'other']);
 });
 
-test('the check: missing ids fail, extra ids warn, placeables once, a variant for each plural category, no sort-me group', () => {
+test('the check finds missing ids, extra ids, wrong placeables and missing plurals', () => {
   const base = {
     'shell-menu': 'Menu',
     'common-share': 'Share',
@@ -92,14 +95,15 @@ broken = { $n
     'example-n-slides = { $n ->\n       *[one] eine Folie\n        [other] { $n } Folien\n    }\nexample-n-slides = Folien\n',
   );
   expect(twice.errors).toEqual(expect.arrayContaining(['example-n-slides is given twice', '{ $n -> } in example-n-slides: the default is *[one], not *[other]']));
-  // A message left in English fails, unless its comment says it is meant ("# same") or it has no letters of its own.
+  // A message left in English fails, unless it has the comment "# same" or no letters.
   const english = ftlOf({ ...base, 'example-n-slides': '{n|eine Folie|# Folien}' }, 'de');
   expect(checkLanguage('de', base, rehash(english, base)).errors).toEqual([
     '4 the same as the English, not decided (translate it, or give it the comment "# same" where the English is the word):\n    shell-menu\n    common-share\n    home-n-more\n    draw-pixel-art-n-by-n',
   ]);
   const decided = english.replace(/^(shell-menu|common-share|home-n-more|draw-pixel-art-n-by-n) =/gm, '# same\n$1 =');
   expect(checkLanguage('de', base, rehash(decided, base)).errors).toEqual([]);
-  // A mark on a message translated since is stale; a draft the memory offered and nobody read fails.
+  // The mark on a message that has since been translated is out of date. A draft from the translation memory that
+  // nobody has read fails.
   const stale = decided
     .replace('common-share = Share', 'common-share = Teilen')
     .replace('home-n-more = { $n } more', 'home-n-more = { $n } mehr')
@@ -111,7 +115,7 @@ broken = { $n
   expect(draft.errors).toEqual(['1 "# draft from" left in (read each, make it right for its id, take the comment off):\n    shell-menu: draft from shell-menus']);
   const slides = { 'example-n-slides': '{n|one slide|# slides}' };
   expect(checkLanguage('ja', slides, rehash('example-n-slides = { $n ->\n       *[other] { $n } 枚\n    }\n', slides)).errors).toEqual([]);
-  // A number's own variant beside the categories is Fluent's, and allowed.
+  // Fluent allows a variant for an exact number beside the categories.
   expect(
     checkLanguage('en', { 'example-n-slides': '{n|one slide|# slides}' }, 'example-n-slides = { $n ->\n        [0] no slides\n        [one] one slide\n       *[other] { $n } slides\n    }\n').errors,
   ).toEqual([]);
@@ -121,8 +125,8 @@ broken = { $n
   expect(gaps(base, rehash(good.replace('common-share = Partager\n', ''), base), 'fr')).toEqual([`# en: ${englishHash('Share')}\ncommon-share = Share`]);
 });
 
-test('the translation memory: a message whose English changed by a few words under a new id is offered its old translation as a draft, marked', () => {
-  // Alike by the words that carry the meaning; the little words and a placeholder's forms aside.
+test('a message that is like an old one is offered its translation as a draft', () => {
+  // Two messages are alike by their main words. Short words and the forms of placeholders are ignored.
   expect(tokens('Copy the {n|link|# links} to {name}')).toEqual(['copy', 'n', 'name']);
   expect(tokens('Share the links')).toEqual(['share', 'link']);
   expect(likeness('Copy the link', 'Copy this link')).toBe(1);
@@ -134,19 +138,19 @@ test('the translation memory: a message whose English changed by a few words und
   expect(nearest('Copy this link', ['Copy link', 'Copy the display link', 'Paste'])).toBe('Copy link');
   expect(nearest('Add a row', ['Add a column'])).toBeUndefined();
   expect(nearest('Share the link', ['Share the links', 'Share a link'])).toBe('Share the links');
-  // gaps: the draft under the new id, the old id named; a message with nothing alike in English.
+  // gaps: the draft is under the new id with the old id named, and a message with nothing alike is in English.
   const now = { 'share-copy-this-link': 'Copy this link', 'bar-undo': 'Undo' };
   const before = { 'share-copy-link': 'Copy the link', 'bar-redo': 'Redo' };
   const fr = 'share-copy-link = Copier le lien\nbar-redo = Rétablir\n';
   const h = (k: keyof typeof now) => `# en: ${englishHash(now[k])}`;
   expect(gaps(now, fr, 'fr', before)).toEqual([`${h('share-copy-this-link')}\n# draft from share-copy-link\nshare-copy-this-link = Copier le lien`, `${h('bar-undo')}\nbar-undo = Undo`]);
-  // An old id whose English the memory does not know offers nothing.
+  // An old id whose English is not in the memory offers nothing.
   expect(gaps(now, fr, 'fr', {})).toEqual([`${h('share-copy-this-link')}\nshare-copy-this-link = Copy this link`, `${h('bar-undo')}\nbar-undo = Undo`]);
-  // The draft, pasted in, is what i18n:check stops on.
+  // i18n:check fails on the draft if it is pasted in unread.
   expect(checkLanguage('fr', now, `${gaps(now, fr, 'fr', before)[0]}\nbar-undo = Annuler\n`).errors.some((e) => e.includes('# draft from'))).toBe(true);
 });
 
-test('a translation whose English changed since it was translated fails, and i18n:gaps offers it again, its old English named', () => {
+test('a translation whose English has changed fails and is offered again', () => {
   const was = { 'shell-go-without': 'Go without' };
   const now = { 'shell-go-without': 'Leave without saving' };
   const fr = rehash('shell-go-without = Partir sans\n', was);
@@ -159,17 +163,17 @@ test('a translation whose English changed since it was translated fails, and i18
     `# en: ${englishHash('Leave without saving')}\n# draft from shell-go-without: its English was "Go without", now "Leave without saving"\nshell-go-without = Partir sans`,
   ]);
   expect(gaps(now, fr, 'fr', {})).toEqual([`# en: ${englishHash('Leave without saving')}\n# draft from shell-go-without: its English is now "Leave without saving"\nshell-go-without = Partir sans`]);
-  // Translated again and rehashed, it passes; a message with no "# en:" at all fails.
+  // After it is translated and hashed again it passes. A message with no "# en:" fails.
   expect(checkLanguage('fr', now, rehash('shell-go-without = Partir sans enregistrer\n', now)).errors).toEqual([]);
   expect(checkLanguage('fr', now, 'shell-go-without = Partir sans enregistrer\n').errors[0]).toMatch(/^1 with no "# en:" line/);
 });
 
-test('en.ftl passes its own check: its plurals have English’s two categories and the number', () => {
+test('en.ftl passes its own check', () => {
   expect(checkLanguage('en', en, enSource).errors).toEqual([]);
 });
 
 for (const code of ['en-xa', 'ar-xb']) {
-  test(`the pseudo-language ${code} passes the check and draws every message`, async () => {
+  test(`the pseudo-language ${code} passes the check and formats all messages`, async () => {
     const source = rehash(pseudoFtl(code, en), en);
     expect(checkLanguage(code, en, source).errors).toEqual([]);
     register(code, source);
@@ -182,7 +186,7 @@ for (const code of ['en-xa', 'ar-xb']) {
   });
 }
 
-test('in development, an id the language in use lacks is recorded, so a test can count English showing through', async () => {
+test('in development, an id that the language lacks is recorded', async () => {
   register('xx-fallback', 'shell-menu = Mmm\n');
   await setLanguage('xx-fallback');
   missed.clear();
@@ -195,7 +199,7 @@ test('in development, an id the language in use lacks is recorded, so a test can
   expect(missed.size).toBe(0);
 });
 
-// Names a language file must be called by in the menu: each in itself.
+// The names of the languages in the menu, each in itself.
 const NAMES: Record<string, string> = {
   es: 'Español',
   fr: 'Français',
@@ -206,7 +210,7 @@ const NAMES: Record<string, string> = {
   ja: '日本語',
   'zh-hans': '简体中文',
   ar: 'العربية',
-  // The second nine, New York's (2026-10-11): Haitian Creole has no name in itself in Intl yet, and is given one.
+  // Haitian Creole's name in itself is not in Intl yet, so it is given here.
   ru: 'Русский',
   uk: 'Українська',
   pl: 'Polski',
@@ -216,30 +220,30 @@ const NAMES: Record<string, string> = {
   ht: 'Kreyòl ayisyen',
   ko: '한국어',
   'zh-hant': '繁體中文',
-  // Two more of the city's (2026-10-12), both in the Hebrew script and right to left; the menu's root collation places
-  // them after Cyrillic and before Arabic, Yiddish (י) before Hebrew (ע).
+  // Two languages in the Hebrew script, right to left. The root collation puts them after Cyrillic and before Arabic,
+  // with Yiddish (י) before Hebrew (ע).
   he: 'עברית',
   yi: 'ייִדיש',
 };
 
-test('each language named in itself, not in English, and the menu ordered by those names: Latin, Cyrillic, Hebrew, Arabic, Indic, Hangul, Han', () => {
+test('languages are named in themselves and sorted by script', () => {
   for (const [code, name] of Object.entries(NAMES)) expect(languageName(code), code).toBe(name);
   for (const code of Object.keys(NAMES)) if (!languages().includes(code)) register(code, '');
   expect(languages().filter((c) => c in NAMES || c === 'en')).toEqual('en de es fr it ht nl pl pt-br ru uk yi he ur ar hi bn ko ja zh-hans zh-hant'.split(' '));
 });
 
-test('the plural forms of the second nine and the two after: ru, uk, pl four (21 is one in ru and uk, many in pl), he three (2 is two), bn, hi, ur, ht, yi two, ko and Chinese one', async () => {
+test('the plural forms of Russian, Ukrainian, Polish, Hebrew and others', async () => {
   const FILES = { 'x-n-files': '{n|one file|# files}' };
   const cases: [string, string, Record<number, string>][] = [
     ['ru', '{n|# файл|# файла|# файлов|# файла}', { 1: '1 файл', 2: '2 файла', 5: '5 файлов', 21: '21 файл' }],
     ['uk', '{n|# файл|# файли|# файлів|# файлу}', { 1: '1 файл', 2: '2 файли', 5: '5 файлів', 21: '21 файл' }],
     ['pl', '{n|# plik|# pliki|# plików|# pliku}', { 1: '1 plik', 2: '2 pliki', 5: '5 plików', 21: '21 plików' }],
-    // Bengali writes its own digits; Hindi and Urdu, by default, Western ones.
+    // Bengali writes its own digits. Hindi and Urdu use Western ones by default.
     ['bn', '{n|#টি ফাইল|#টি ফাইল}', { 1: '১টি ফাইল', 2: '২টি ফাইল', 5: '৫টি ফাইল', 21: '২১টি ফাইল' }],
     ['hi', '{n|# फ़ाइल|# फ़ाइलें}', { 1: '1 फ़ाइल', 2: '2 फ़ाइलें', 5: '5 फ़ाइलें', 21: '21 फ़ाइलें' }],
     ['ur', '{n|# فائل|# فائلیں}', { 1: '1 فائل', 2: '2 فائلیں', 5: '5 فائلیں', 21: '21 فائلیں' }],
     ['ht', '{n|# fichye|# fichye yo}', { 1: '1 fichye', 2: '2 fichye yo', 5: '5 fichye yo', 21: '21 fichye yo' }],
-    // Hebrew says one and two in words (קובץ אחד, שני קבצים), as its files do; Yiddish one and other.
+    // Hebrew writes one and two as words (קובץ אחד, שני קבצים). Yiddish has one and other.
     ['he', '{n|קובץ אחד|שני קבצים|# קבצים}', { 1: 'קובץ אחד', 2: 'שני קבצים', 5: '5 קבצים', 21: '21 קבצים' }],
     ['yi', '{n|# פייל|# פיילס}', { 1: '1 פייל', 2: '2 פיילס', 5: '5 פיילס', 21: '21 פיילס' }],
     ['ko', '{n|파일 #개}', { 1: '파일 1개', 2: '파일 2개', 5: '파일 5개', 21: '파일 21개' }],
@@ -255,7 +259,7 @@ test('the plural forms of the second nine and the two after: ru, uk, pl four (21
   await setLanguage(null);
 });
 
-test('i18n:gaps writes a variant for each plural category a language has, and the English so written is still the English to the check', () => {
+test('i18n:gaps writes a variant for each plural category of the language', () => {
   const base = { 'x-n-files': '{n|one file|# files}', 'shell-menu': 'Menu' };
   expect(withForms('ru', '{n|one file|# files} left')).toBe('{n|one file|# files|# files|# files} left');
   expect(withForms('zh-hant', '{n|one file|# files}')).toBe('{n|# files}');
@@ -270,7 +274,7 @@ test('i18n:gaps writes a variant for each plural category a language has, and th
 });
 
 for (const [code, path] of files) {
-  test(`${code}.ftl: safe to merge, listed, named in itself, every message drawn`, async () => {
+  test(`${code}.ftl is safe to merge, is listed and formats all messages`, async () => {
     const source = readFileSync(path, 'utf8');
     expect(checkLanguage(code, en, source).errors).toEqual([]);
     expect(languages()).toContain(code);

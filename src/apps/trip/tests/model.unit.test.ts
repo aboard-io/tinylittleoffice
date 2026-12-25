@@ -1,4 +1,4 @@
-// Trip as a view of the document, each command as the ops it produces, the drawing and the files: under node.
+// Trip's model under Node: how stops are read, the ops of each command, the drawing and the exports.
 import { expect, test } from 'vitest';
 import { applyAll, invertAll, parse, write, type Doc, type Op } from '../../../doc/index.ts';
 import def, { titleOf } from '../def.ts';
@@ -32,12 +32,12 @@ const run = (text: string, ops: (doc: Doc, v: TripView) => Op[]) => {
   const doc = parse(text);
   const made = ops(doc, readTrip(doc));
   const out = applyAll(doc, made);
-  // Every command can be taken back exactly.
+  // The inverse of each command's ops restores the document.
   expect(applyAll(out, invertAll(doc, made))).toEqual(doc);
   return { ops: made, text: write(out) };
 };
 
-test('read: a stop per row that is a place, its columns found by name; units and dots from the head', () => {
+test('each row with a place is a stop, and units and dots come from the head', () => {
   const v = readTrip(parse(ROUTE));
   expect(v.at).toBe(0);
   expect(v.stops).toEqual([
@@ -47,7 +47,8 @@ test('read: a stop per row that is a place, its columns found by name; units and
   ]);
   expect([v.units, v.linked, v.loose]).toEqual(['h', true, false]);
   expect(write(parse(ROUTE))).toBe(ROUTE);
-  // Columns in any order and named loosely; a row that is not a place is left out (and its index kept by the others).
+  // Columns are found in any order and by similar names. A row that is not a place is left out, and the others keep
+  // their row numbers.
   const odd = readTrip(parse('# Trip\n\nlongitude | name | latitude\n--- | --- | ---\n-9.1393 | Lisbon | 38.7223\n0 | Nowhere | 91\n-8.6291 | Porto | 41.1579\n'));
   expect(odd.at).toBe(1);
   expect(odd.stops.map((s) => [s.row, s.name, s.lat])).toEqual([
@@ -59,7 +60,7 @@ test('read: a stop per row that is a place, its columns found by name; units and
   expect(readTrip(parse('')).stops).toEqual([]);
 });
 
-test('add: the first stop is the table, after whatever else; then rows at the end, in the table’s own columns', () => {
+test('the first stop creates the table, and later ones add rows', () => {
   const first = run('', (d, v) => addStop(d, v, 38.722345678, -9.1393, 'Lisbon'));
   expect(first.ops.map((o) => o.op)).toEqual(['splice']);
   expect(first.text).toBe('Place | Lat:number | Lon:number | Note\n--- | --- | --- | ---\nLisbon | 38.72235 | -9.1393 |\n');
@@ -67,16 +68,16 @@ test('add: the first stop is the table, after whatever else; then rows at the en
   const more = run(ROUTE, (d, v) => addStop(d, v, 48.8566, 2.3522, 'Paris'));
   expect(more.ops).toEqual([{ op: 'rows', at: 0, r: 3, n: 1, rows: [['Paris', '48.8566', '2.3522', '']] }]);
   expect(run('Lon | Lat\n--- | ---\n1 | 2\n', (d, v) => addStop(d, v, 5, 6)).text).toBe('Lon | Lat\n--- | ---\n1 | 2\n6 | 5\n');
-  // A name with no column for it brings the column.
+  // A name adds a Name column if there is none.
   expect(run('Lon | Lat\n--- | ---\n1 | 2\n', (d, v) => addStop(d, v, 5, 6, 'Six')).text).toBe('Place | Lon | Lat\n--- | --- | ---\n| | 1 | 2\nSix | 6 | 5\n');
-  // Not a place, or the route full: nothing.
+  // With no valid place, or a full route, nothing happens.
   const d = parse(ROUTE);
   expect(addStop(d, readTrip(d), 95, 0)).toEqual([]);
   const full = parse(write({ head: {}, blocks: [{ ...(d.blocks[0] as Extract<Doc['blocks'][number], { k: 'table' }>), rows: Array.from({ length: 40 }, () => ['x', '1', '1', '']) }] }));
   expect(addStop(full, readTrip(full), 1, 1)).toEqual([]);
 });
 
-test('name, note and place are cells; a note with no column makes one', () => {
+test('names, notes and places are cells, and a missing Note column is added', () => {
   const name = run(ROUTE, (d, v) => setText(d, v, v.stops[1], 'name', 'London, UK'));
   expect(name.ops).toEqual([{ op: 'cells', at: 0, r: 1, c: 0, values: [['London, UK']] }]);
   expect(name.text).toContain('\nLondon, UK | 51.50735 | -0.12776 |\n');
@@ -88,7 +89,7 @@ test('name, note and place are cells; a note with no column makes one', () => {
   expect(run(ROUTE, (_, v) => setPlace(v, v.stops[0], 99, 0)).ops).toEqual([]);
 });
 
-test('move is the row out and in again where its neighbour was; remove is rows; the ends stay', () => {
+test('moving a stop removes and inserts its row, and stops at the ends', () => {
   const down = run(ROUTE, (d, v) => moveStops(d, v, 0, 1, 1));
   expect(down.ops.map((o) => o.op)).toEqual(['rows', 'rows']);
   expect(readTrip(parse(down.text)).stops.map((s) => s.name)).toEqual(['London', 'New York, NY', '']);
@@ -96,7 +97,7 @@ test('move is the row out and in again where its neighbour was; remove is rows; 
   expect(readTrip(parse(up.text)).stops.map((s) => s.note)).toEqual(['Start here', 'far | away', '']);
   expect(run(ROUTE, (d, v) => moveStops(d, v, 0, 1, -1)).ops).toEqual([]);
   expect(run(ROUTE, (d, v) => moveStops(d, v, 2, 3, 1)).ops).toEqual([]);
-  // Past a row that is no place: the neighbour is the next stop, wherever its row is.
+  // Across a row that is not a place, the neighbor is the next stop.
   const gap = 'Place | Lat | Lon\n--- | --- | ---\nA | 1 | 1\nnot here | x | y\nB | 2 | 2\n';
   expect(run(gap, (d, v) => moveStops(d, v, 0, 1, 1)).text).toBe('Place | Lat | Lon\n--- | --- | ---\nnot here | x | y\nB | 2 | 2\nA | 1 | 1\n');
   const gone = run(ROUTE, (_, v) => removeStops(v, [1]));
@@ -104,7 +105,7 @@ test('move is the row out and in again where its neighbour was; remove is rows; 
   expect(readTrip(parse(gone.text)).stops).toHaveLength(2);
 });
 
-test('a stop added after another goes in after its row; at the end without one', () => {
+test('a new stop goes after a given one, or at the end', () => {
   const after = run(ROUTE, (d, v) => addStop(d, v, 1, 2, 'Here', 0));
   expect(after.ops).toEqual([{ op: 'rows', at: 0, r: 1, n: 1, rows: [['Here', '1', '2', '']] }]);
   expect(readTrip(parse(after.text)).stops.map((s) => s.name)).toEqual(['New York, NY', 'Here', 'London', '']);
@@ -112,7 +113,7 @@ test('a stop added after another goes in after its row; at the end without one',
 });
 
 const names = (text: string) => readTrip(parse(text)).stops.map((s) => s.name || '-');
-test('several stops: moved past their neighbour as a block, removed from the last up, duplicated after the last', () => {
+test('several stops can be moved, removed and duplicated together', () => {
   expect(names(run(ROUTE, (d, v) => moveStops(d, v, 0, 2, 1)).text)).toEqual(['-', 'New York, NY', 'London']);
   expect(names(run(ROUTE, (d, v) => moveStops(d, v, 1, 3, -1)).text)).toEqual(['London', '-', 'New York, NY']);
   expect(run(ROUTE, (d, v) => moveStops(d, v, 0, 2, -1)).ops).toEqual([]);
@@ -125,12 +126,12 @@ test('several stops: moved past their neighbour as a block, removed from the las
   expect(names(gone.text)).toEqual(['London']);
   const twice = run(ROUTE, (d, v) => duplicateStops(d, v, 0, 2));
   expect(names(twice.text)).toEqual(['New York, NY', 'London', 'New York, NY', 'London', '-']);
-  // Never past the most a route holds.
+  // The route's maximum is not exceeded.
   const full = Array.from({ length: MAX_STOPS }, (_, i) => `S${i} | 1 | ${i}\n`).join('');
   expect(run(`Place | Lat | Lon\n--- | --- | ---\n${full}`, (d, v) => duplicateStops(d, v, 0, 1)).ops).toEqual([]);
 });
 
-test('a stop carried after another: its row out and in again after the other’s; says where it lands', () => {
+test("a dragged stop's row is moved after the other's, and its new index returned", () => {
   const doc = parse(ROUTE);
   const v = readTrip(doc);
   const down = putAfter(doc, v, 0, 2);
@@ -140,12 +141,12 @@ test('a stop carried after another: its row out and in again after the other’s
   expect(up.at).toBe(1);
   expect(names(write(applyAll(doc, up.ops)))).toEqual(['New York, NY', '-', 'London']);
   expect(applyAll(applyAll(doc, up.ops), invertAll(doc, up.ops))).toEqual(doc);
-  // Already there: nothing.
+  // Already there: nothing happens.
   expect(putAfter(doc, v, 1, 0).ops).toEqual([]);
   expect(putAfter(doc, v, 1, 1).ops).toEqual([]);
 });
 
-test('the clipboard: chosen stops are a trip table of their own; places are read from a table or from words; a paste is stops in place or after', () => {
+test('copied stops are a trip table, and places paste from a table or text', () => {
   const v = readTrip(parse(ROUTE));
   const t = stopsTable(v, 1, 3);
   expect(write({ head: {}, blocks: [t] })).toBe('Place | Lat:number | Lon:number | Note\n--- | --- | --- | ---\nLondon | 51.50735 | -0.12776 |\n| | -33.8688 | 151.2093 | far \\| away\n');
@@ -159,12 +160,12 @@ test('the clipboard: chosen stops are a trip table of their own; places are read
   const over = run(ROUTE, (d, v) => pasteStops(d, v, porto, { replace: [1, 3] })!.ops);
   expect(names(over.text)).toEqual(['New York, NY', 'Porto']);
   expect(names(run(ROUTE, (d, v) => pasteStops(d, v, porto, { after: null })!.ops).text)).toEqual(['New York, NY', 'London', '-', 'Porto']);
-  // No table yet: the paste is its birth.
+  // With no table, the paste creates it.
   expect(run('', (d, v) => pasteStops(d, v, porto, { after: null })!.ops).text).toBe('Place | Lat:number | Lon:number | Note\n--- | --- | --- | ---\nPorto | 41.1579 | -8.6291 |\n');
   expect(pasteStops(parse(ROUTE), v, [], { after: 0 })).toBeNull();
 });
 
-test('units and dots are the head', () => {
+test('units and dots are written in the head', () => {
   expect(run(ROUTE, (d) => setUnits(d, 'm')).text.startsWith('---\nunits: miles\n---\nPlace |')).toBe(true);
   expect(run(ROUTE, (d) => setUnits(d, 'k')).ops).toEqual([{ op: 'head', key: 'units', value: 'km' }]);
   expect(run(ROUTE, (d) => setUnits(d, 'h')).ops).toEqual([]);
@@ -175,7 +176,7 @@ test('units and dots are the head', () => {
   expect(run('---\nroute: dots\n---\n' + ROUTE, (d) => setLinked(d, true)).text).toBe(ROUTE);
 });
 
-test('loose words that say where become the table, in one splice, with the units they said', () => {
+test('text with coordinates becomes the table in one splice, with its units', () => {
   const words = parse('km\n38.7223, -9.1393, Lisbon | Pastel de nata first\n\n- Porto (41.1579, -8.6291)\n  Port cellars\n');
   expect(readTrip(words).loose).toBe(true);
   const ops = tabulate(words);
@@ -187,7 +188,7 @@ test('loose words that say where become the table, in one splice, with the units
   expect(readTrip(parse('Just words.\n')).loose).toBe(false);
 });
 
-test('distances, legs in the units, the title', () => {
+test('distances, leg lengths in the units, and the title', () => {
   const v = readTrip(parse(ROUTE));
   expect(Math.abs(distanceKm(v.stops[0], v.stops[1]) - 5570)).toBeLessThan(15);
   expect(routeKm(v.stops)).toBeGreaterThan(22000);
@@ -206,7 +207,7 @@ test('distances, legs in the units, the title', () => {
   expect(parse(def.retitle(ROUTE, 'Big trip')).head.title).toBe('Big trip');
 });
 
-test('the page: the map drawn here, with no pictures from anyone; the stops, legs and total; dots have neither', () => {
+test('the page draws the map without images, the stops, legs and total', () => {
   const page = tripPage(parse(ROUTE));
   expect(page.svg).not.toMatch(/<image|https?:/);
   expect(page.svg).toContain('<polyline');
@@ -217,13 +218,13 @@ test('the page: the map drawn here, with no pictures from anyone; the stops, leg
   const dots = tripPage(parse('---\nroute: dots\n---\n' + ROUTE)).svg;
   expect(dots).not.toContain('<polyline');
   expect(dots).not.toContain(formatLeg(routeKm(readTrip(parse(ROUTE)).stops), 'h'));
-  // Small, the map alone; empty, still a page.
+  // Drawn small it is only the map. An empty trip still gives a page.
   expect(tripPage(parse(ROUTE), true).svg).not.toContain('Start here');
   expect(def.view('').length).toBe(1);
   expect(def.view('', { small: true })[0].h).toBeGreaterThan(100);
 });
 
-test('GPX and GeoJSON', () => {
+test('exports GPX and GeoJSON', () => {
   const gpx = tripToGpx(parse(ROUTE));
   expect(gpx).toContain('<rtept lat="40.71280" lon="-74.00600"><name>New York, NY</name><desc>Start here</desc></rtept>');
   expect(gpx.match(/<wpt /g)).toHaveLength(3);
@@ -234,12 +235,12 @@ test('GPX and GeoJSON', () => {
   expect(geo.features[0].geometry.type).toBe('LineString');
   expect(geo.features[0].geometry.coordinates[1]).toEqual([-0.12776, 51.50735]);
   expect(geo.features[3].properties).toEqual({ name: '3', note: 'far | away', order: 3 });
-  // Dots: no line.
+  // With dots there is no line.
   expect(JSON.parse(tripToGeoJson(parse('---\nroute: dots\n---\n' + ROUTE))).features).toHaveLength(3);
   expect(def.exports!.map((e) => e.ext)).toEqual(['gpx', 'geojson']);
 });
 
-test('the templates: real routes, each canonical, every way of measuring among them', () => {
+test('the templates are canonical routes that use all the units', () => {
   const all = templates();
   expect(all.map((x) => x.id)).toEqual(['weekend', 'iceland', 'crawl', 'hike', 'cycling', 'colleges', 'portugal', 'coast', 'highlands', 'rome', 'japan', 'camino', 'films', 'wedding']);
   for (const x of all) {
@@ -249,7 +250,7 @@ test('the templates: real routes, each canonical, every way of measuring among t
   }
   const ways = all.map((x) => readTrip(parse(x.doc))).map((v) => `${v.units}${v.linked ? '' : ' dots'}`);
   expect(new Set(ways)).toEqual(new Set(['k', 'm', 'h', 'h dots']));
-  // Every name and blurb said, none twice; a loop ends where it began.
+  // Each has its own name and blurb, and a loop ends where it began.
   expect(new Set(all.map((x) => x.name)).size).toBe(all.length);
   expect(all.every((x) => x.name && x.blurb)).toBe(true);
   const hike = readTrip(parse(all.find((x) => x.id === 'hike')!.doc)).stops;
@@ -257,9 +258,31 @@ test('the templates: real routes, each canonical, every way of measuring among t
   expect(def.blank()).toBe('');
 });
 
-test('a walk fills its map as a road trip does: several stops a few streets apart are drawn far apart, one stop alone is a town', () => {
+test('a short walk fills its map, and one stop alone is shown at town scale', () => {
   const pins = (doc: string) => [...tripPage(parse(doc), true).svg.matchAll(/<circle cx="([\d.-]+)"/g)].map((m) => +m[1]);
   const crawl = pins(templates().find((x) => x.id === 'crawl')!.doc);
   expect(Math.max(...crawl) - Math.min(...crawl)).toBeGreaterThan(300);
   expect(pins('Place | Lat:number | Lon:number\n--- | --- | ---\nHere | 53.3446 | -6.2764\n')).toEqual([336]);
+});
+
+test('a name or a note that begins with "=" stays the words it is when stops move or go', () => {
+  let doc = parse('');
+  for (const [name, lat] of [
+    ['Porto', 41],
+    ['=A1', 42],
+    ['Vigo', 43],
+  ] as const)
+    doc = applyAll(doc, addStop(doc, readTrip(doc), lat, -8, name));
+  doc = applyAll(doc, setText(doc, readTrip(doc), readTrip(doc).stops[2], 'note', '=A1 again'));
+  const said = (d: Doc) => readTrip(d).stops.map((s) => [s.name, s.note]);
+  expect(said(doc)).toEqual([
+    ['Porto', ''],
+    ['=A1', ''],
+    ['Vigo', '=A1 again'],
+  ]);
+  expect(said(applyAll(doc, removeStops(readTrip(doc), [0])))).toEqual([
+    ['=A1', ''],
+    ['Vigo', '=A1 again'],
+  ]);
+  expect(said(parse('Place | Lat | Lon\n--- | --- | ---\n=A1 | 1 | 2\n'))).toEqual([['=A1', '']]);
 });

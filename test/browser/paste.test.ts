@@ -1,8 +1,6 @@
-// What the clipboard really carries from elsewhere, as text/html and text/plain pairs, and what a paste makes of it:
-// Google Docs, Microsoft Word, Apple Notes and Mail, Notion, Slack, a web page. Lists keep their items and depth,
-// headings, marks and links survive, and nothing of the HTML (Word's <o:p>, comments, styles, &nbsp; runs, zero-width
-// characters) arrives as words. (htmlToBlocks needs the browser's DOMParser, so these run in Chromium; the plain-text
-// fixtures are node tests in test/clipboard.test.ts.)
+// Pastes of real clipboard contents, as text/html and text/plain, from Google Docs, Microsoft Word, Apple Notes and
+// Mail, Notion, Slack and a web page. Lists, headings, marks and links are kept, and no leftovers of the HTML show as
+// text. htmlToBlocks needs DOMParser, so these run in Chromium. The plain-text cases are in test/clipboard.test.ts.
 import { expect, test } from 'vitest';
 import { parse, write, type Block } from '../../src/doc/index.ts';
 import { pasteFrom, type Pasted } from '../../src/kit/text/clipboard.ts';
@@ -33,7 +31,7 @@ const NOTES = {
   text: 'Shopping\n\t•\tEggs\n\t•\tMilk\n\nDone',
 };
 
-/** Mail and TextEdit write a list as paragraphs that open with the glyph and a tab. */
+/** Mail and TextEdit write a list as paragraphs that start with a bullet and a tab. */
 const MAIL = {
   html: `<div style="-webkit-text-stroke-width: 0px;"><div>Hi,</div><div><br></div><div>•&nbsp;&nbsp;Bread</div><div>•&nbsp;&nbsp;Butter</div><div><span style="-webkit-text-stroke: 0px">Thanks</span></div></div>`,
   text: 'Hi,\n\n•  Bread\n•  Butter\nThanks',
@@ -54,36 +52,36 @@ const PAGE = {
   text: 'Words with a link and weight.\nbad call top\nSection',
 };
 
-test('Google Docs: a <p> inside each item stays the item, depth by nesting, bold and italic by style, a link, numbers kept', () => {
+test('Google Docs: lists, depth, marks, links and numbering', () => {
   expect(tlo(paste(DOCS.html, DOCS.text))).toBe('# Plan\n\n- **Bold** start\n  - *nested*\n- [a link](https://example.com/)\n1. first\n2. second\n  its second paragraph\n');
 });
 
-test('Microsoft Word: list paragraphs are items (the glyph dropped, the level kept, numbers ordered); <o:p>, comments and &nbsp; leave nothing', () => {
+test("Microsoft Word: list paragraphs become items, and Word's own tags are dropped", () => {
   const got = tlo(paste(WORD.html, WORD.text));
   expect(got).toBe('# Minutes\n\n**Agenda** for ==today==\n\n- One\n  - *Two*\n- Three\n1. Numbered\n2. Again\n');
   expect(got).not.toMatch(/o:p|mso|StartFragment|·| /);
 });
 
-test('Apple Notes and Mail: lists, the blank <div><br></div>, the glyph paragraphs; no zero-width space', () => {
+test('Apple Notes and Mail: lists, blank lines and bullet paragraphs', () => {
   expect(tlo(paste(NOTES.html, NOTES.text))).toBe('**Shopping**\n\n- Eggs\n- Milk\n\nDone\n');
   expect(tlo(paste(MAIL.html, MAIL.text))).toBe('Hi,\n\n- Bread\n- Butter\n\nThanks\n');
 });
 
-test("Notion, Slack and a web page: nested lists, Slack's indent, links (http, mailto, tel only), headings by role, no script", () => {
+test('Notion, Slack and a web page: nested lists, safe links, headings by role', () => {
   expect(tlo(paste(NOTION.html, NOTION.text))).toBe('## Notes\n\n- Alpha\n  - Beta\n- **Gamma** and `code`\n\nLoose *words*\n\n1. first\n');
   expect(tlo(paste(SLACK.html, SLACK.text))).toBe('Hi **team**, see [the doc](https://x.com/a)\n\n- one\n  - two\n');
-  // A page's grey background is the page's, not a highlight: only words marked inline are highlighted.
+  // A page's gray background is not a highlight. Only inline marks are.
   expect(tlo(paste(PAGE.html, PAGE.text))).toBe('Words with [a link](https://example.org/page) and **weight**.\n\nbad [call](tel:+15551234) top\n\n### Section\n');
 });
 
-test('words that look like syntax come through as the words: the writer escapes them, and they read back the same', () => {
+test('text that looks like syntax is escaped and reads back the same', () => {
   const got = paste('<p>Use **stars**, :smile:, [a](b), ^[x] and</p><p>- not an item</p><p># not a heading</p>', '');
   const blocks = (got as { blocks: Block[] }).blocks;
   expect(blocks.map((b) => ('runs' in b ? b.runs.map((r) => r.t).join('') : ''))).toEqual(['Use **stars**, :smile:, [a](b), ^[x] and', '- not an item', '# not a heading']);
   expect(parse(write({ head: {}, blocks })).blocks).toEqual(blocks);
 });
 
-test("fitted to the host: a slide's words keep items and paragraphs, a table becomes its rows; a label takes the words alone", () => {
+test("a paste is reduced to what its host allows: a slide's text, or a label", () => {
   const lines = paste(DOCS.html, DOCS.text, 'lines');
   expect(tlo(lines)).toBe('Plan\n\n- **Bold** start\n  - *nested*\n- [a link](https://example.com/)\n1. first\n2. second\n  its second paragraph\n');
   expect(tlo(paste('<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table><img src="https://p.q/r.png" alt="a cat"><hr>', '', 'lines'))).toBe(
@@ -94,7 +92,7 @@ test("fitted to the host: a slide's words keep items and paragraphs, a table bec
   });
 });
 
-test('found by the fuzz: an ordered item after a bulleted one starts its own list in our HTML; a pasted list never starts deeper than the text can say', async () => {
+test('an ordered item after a bulleted one starts its own list, at a valid depth', async () => {
   const { docToHtml, htmlToBlocks } = await import('../../src/kit/text/clipboard.ts');
   const blocks: Block[] = [
     { k: 'li', depth: 0, runs: [{ t: 'a' }] },
@@ -105,7 +103,7 @@ test('found by the fuzz: an ordered item after a bulleted one starts its own lis
   expect(write({ head: {}, blocks: htmlToBlocks('<p>words</p><ul><li><ul><li>deep</li></ul></li></ul>') })).toBe('words\n\n- deep\n');
 });
 
-test('a link carried on the clipboard under our own marker goes only where a link may go: the marker is ours, the clipboard anyone’s (a review, 2026-10-17)', () => {
+test('links in our own clipboard format are checked too, since any page can write it', () => {
   const runs = [
     { t: 'click', href: 'javascript:alert(1)' },
     { t: ' fine', href: 'https://x.y/a b' },

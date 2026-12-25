@@ -1,12 +1,12 @@
 /**
- * What the eye would see on a deck's slides, said in words and numbers (src/lint.ts runs it): the slide's own
- * layout (`layoutSlide`) says what it chose, so nothing here draws, and nothing needs a browser.
+ * Finds what would look wrong on a deck's slides, from the layout's own numbers, without drawing (src/lint.ts runs
+ * it).
  *
- *   fence-bullets  a slide that shows a document and has bullets too: the document is drawn alone
- *   title-cut      a headline longer than its lines: the rest is not drawn
- *   title-small    a headline set at its smallest size to fit
- *   body-over      words that run past the foot of the slide at their smallest size
- *   body-small     words set at their smallest size to fit
+ *   fence-bullets  a slide with a document and bullets: only the document is drawn
+ *   title-cut      a headline too long for its lines, so its end is not drawn
+ *   title-small    a headline at its smallest size
+ *   body-over      words that run off the slide at their smallest size
+ *   body-small     words at their smallest size
  */
 import { parse, plainText, type Block } from '../../doc/index.ts';
 import { settingsOf, slidesOf, type Slide } from './model.ts';
@@ -16,14 +16,14 @@ import type { Found } from '../../lint.ts';
 const quote = (s: string, n = 48) => `"${s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s}"`;
 const said = (s: Slide) => [...s.items, ...s.right].filter((it) => plainText(it.runs).trim() || it.runs.some((r) => r.ic));
 
-/** What the document on a slide is, in a word: "the diagram", "the chart", "the table". */
+/** What a slide's document is called: "the diagram", "the chart", "the table". */
 function subName(b: Block | undefined): string {
   if (!b) return 'the document';
   if (b.k === 'fence') return /^chart:/m.test(b.body) ? 'the chart' : `the ${b.lang || 'document'}`;
   return b.a?.kv?.chart ? 'the chart' : 'the table';
 }
 
-/** The slide a finding is on, and the block it is about: its headline, or its first block. */
+/** The block to report for a slide: its headline, or its first block. */
 const blockOf = (s: Slide) => (s.head >= 0 ? s.head : s.from);
 
 export function lintDeck(text: string): Found[] {
@@ -41,7 +41,7 @@ export function lintDeck(text: string): Found[] {
         fix: `put ${bullets.length === 1 ? 'it' : 'them'} in the notes (> lines) or on a slide of ${bullets.length === 1 ? 'its' : 'their'} own`,
       });
     }
-    // A printed page with no layout is set as prose, by its own fitting; a slide's sizes are the deck's.
+    // A printed page has its own sizes.
     if (printed) return;
     const L = layoutSlide(s);
     const title = plainText(s.title).trim();
@@ -77,16 +77,16 @@ export function lintDeck(text: string): Found[] {
   return out;
 }
 
-/** One slide as the layout set it: the sizes it chose, the lines it wrapped to, and what it left out. */
+/** A slide's sizes and lines as the layout set them, and what was left out. */
 export interface SlideMeasure {
   slide: number;
   layout: string;
   title: { px: number; lines: number; smallest: boolean; cut: number };
   body: { px: number; lines: number; smallest: boolean; over: number };
-  /** Lines written on the slide; on a slide that shows a document, none of them is drawn. */
+  /** The lines written. When the slide shows a document, none of them is drawn. */
   bullets: number;
   hidden: number;
-  /** The document the slide shows, by its app ('table' for a table); '' for none. */
+  /** The app of the slide's document, 'table' for a table, or ''. */
   shows: string;
   notes: number;
 }

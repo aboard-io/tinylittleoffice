@@ -1,5 +1,5 @@
-// Trip presenting: Present in the bar (or Mod+Alt+Enter) gives the map the screen and flies it stop to stop, one a
-// key or a click, each named; Escape ends and the whole route is in view again. The map's flights are stubbed.
+// Presenting a trip: the map fills the screen and flies from stop to stop on a key or a click. The map's flights are
+// stubbed.
 import { expect, test } from 'vitest';
 import '../../../styles.css';
 import '../editor.ts';
@@ -20,17 +20,17 @@ async function editor(value = ROUTE) {
   main.append(el);
   await el.updateComplete;
   await until(() => !!el.querySelector('.trip-map.maplibregl-map'), 8000);
-  // The map's flights, recorded instead of flown.
+  // Records the map's flights instead of running them.
   const map = (el as unknown as { map: { flyTo: (...a: unknown[]) => unknown } }).map;
   const flights: [number, number][] = [];
-  // (Each flight as [lat, lon], from MapLibre's { center: [lon, lat] }.)
+  // Each flight as [lat, lon], from MapLibre's { center: [lon, lat] }.
   map.flyTo = (o: unknown) => (flights.push([(o as { center: [number, number] }).center[1], (o as { center: [number, number] }).center[0]]), map);
   return { el, flights };
 }
 const key = (on: Element, k: string, o: KeyboardEventInit = {}) => on.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o }));
 const words = (el: HTMLElement) => el.querySelector('.trip-present-words b')?.textContent?.trim();
 
-test('Present flies stop to stop, a key a stop, naming each; the ends stay put; Escape ends', async () => {
+test('Present flies to the next stop on each key, and Escape shows the whole route', async () => {
   const { el, flights } = await editor();
   const present = el.querySelector<HTMLButtonElement>('to-bar button[aria-label="Present"]')!;
   expect(present.title).toMatch(/Present \((⌘|Ctrl\+)/);
@@ -42,13 +42,13 @@ test('Present flies stop to stop, a key a stop, naming each; the ends stay put; 
   expect(words(el)).toBe('1 of 3 · Lisbon');
   expect(box.textContent).toContain('Pastel de nata first');
   expect(flights).toEqual([[38.7223, -9.1393]]);
-  // The map has the screen.
+  // The map fills the screen.
   const side = el.querySelector('.trip-side')!.getBoundingClientRect();
   expect(side.width).toBe(document.documentElement.clientWidth);
   key(box, 'ArrowRight');
   await el.updateComplete;
   expect(words(el)).toBe('2 of 3 · Coimbra');
-  // The leg to it, as the trip measures (hours of driving, with no units in the head).
+  // The leg to the stop, in the trip's units (driving hours when the head has none).
   expect(box.querySelector('small')!.textContent).toMatch(/hr/);
   key(box, ' ');
   await el.updateComplete;
@@ -70,7 +70,7 @@ test('Present flies stop to stop, a key a stop, naming each; the ends stay put; 
   expect(document.activeElement).toBe(present);
 });
 
-test('Mod+Alt+Enter presents from anywhere in the editor; a trip with no stops has nothing to present', async () => {
+test('Mod+Alt+Enter presents a trip, unless it has no stops', async () => {
   const { el } = await editor();
   key(el.querySelector('to-bar')!, 'Enter', { ctrlKey: true, altKey: true });
   await until(() => words(el) === '1 of 3 · Lisbon');

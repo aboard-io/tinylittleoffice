@@ -1,22 +1,10 @@
 /**
- * <to-cal-editor>: the Calendar app. A month of days (or the year at a glance, or the same items as a
- * schedule), every span drawn on the days it covers. A tap on a day, or a drag across several, starts a
- * span; a tap on a span opens it. Either way the span is edited in a native dialog that works on a draft:
- * Done writes it into the document as one operation, Escape throws it away. On the schedule a bar is dragged
- * to move it and by its end to make it longer; Tab nests a task under the one above, Alt+arrows move it.
+ * <to-cal-editor>: the Calendar, drawn as a month, a year or a schedule (a Gantt chart) of the same list items
+ * (model.ts). A span is edited in a dialog on a draft. Done writes the draft as one change, and Escape drops it. The
+ * schedule's task words are typed in place instead.
  *
- * All-day spans are floating dates, the same in every country. A timed span is an instant, written in the
- * document's zone and shown in whichever zone the viewer picks (the globe in the bar). Every change is
- * operations on the document's list items (model.ts); the one bar holds where you are, the view, Insert ▾,
- * the colour new spans take, the zone, undo and redo.
- *
- * The month is a grid of days (docs/editing.md §8: a tap on an entry opens its dialog): the arrows walk the days,
- * PageUp/PageDown the months, Shift+arrows sweep a run of days that Enter makes a span over. A focused entry is the
- * thing in hand: Delete takes it out, Mod+D makes another, Mod+C/X/V copy, cut and paste it as TLO and our HTML.
- * The schedule's tasks are rows (§6, the kit's rows.ts): their words are typed in place and behave as an outline's
- * (Enter makes the next task, Backspace at the start joins), a tap on the grip chooses a task, and chosen tasks have
- * the contextual bar; Mod+Alt+Left/Right move a task a day, Alt+Enter opens its dates. An undo puts back the
- * caret, the chosen tasks or the month of what changed.
+ * An all-day span is the same date in every country. A timed span is an instant, written in the document's zone and
+ * shown in the zone the viewer picked. docs/editing.md, sections 6 and 8, describes the keys.
  */
 import { html, nothing, svg, type PropertyDeclarations } from 'lit';
 import { CalendarDays, ChartGantt, Check, CopyPlus, GripVertical, Grid3x3, Repeat as RepeatIcon } from 'lucide';
@@ -65,12 +53,14 @@ import {
   shiftTasks,
   toggleDone,
   EVERY,
+  clockLength,
   clockMinutes,
   dayOf,
   draftOf,
   everyText,
   ganttBars,
   ganttRange,
+  lengthFrom,
   moveItem,
   nameColor,
   newDraft,
@@ -105,28 +95,34 @@ import './style.css';
 export const tag = 'to-cal-editor';
 
 type Mode = 'month' | 'year';
-/** Where the selection was before an edit, handed back to undone(): tasks chosen whole, or the caret in a task's words. */
+/** The selection before an edit, for `undone`: chosen tasks, or the caret in a task's words. */
 type Mark = { range: RowRange<number> } | { at: number; offset: number };
-/** The span in the dialog: what it was (null for a new one), the draft, where a new task goes, the colour's name as typed. */
+/**
+ * The span in the dialog: the item (null for a new one), the draft, the task a new one goes after, and the color's
+ * name as typed.
+ */
 interface Editing {
   item: Item | null;
   d: Draft;
   block: Block;
   after?: Item;
   legend: string;
-  /** The day whose time the words say ("Lunch 12:30-1:30"): Done takes the time out of them. Null once a person has set when it is. */
+  /**
+   * The day a time typed in the words applies to ("Lunch 12:30-1:30"). Done removes the time from the words. Null
+   * once the time has been set by hand.
+   */
   said?: number | null;
 }
 
 const ROW = 44;
 const HEAD = 44;
 
-/** Keep a pointer's moves coming here; a pointer the browser no longer knows (lifted already) is let go. */
+/** Sends the pointer's moves here. Throws nothing when the pointer has already lifted. */
 function capture(el: Element, id: number) {
   try {
     el.setPointerCapture(id);
   } catch {
-    // Nothing to hold on to.
+    // The pointer is gone.
   }
 }
 
@@ -134,9 +130,9 @@ function firstWeekday(): number {
   try {
     const loc = new Intl.Locale(navigator.language) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
     const info = loc.getWeekInfo?.() ?? loc.weekInfo;
-    if (info) return info.firstDay % 7; // Intl counts 1 = Monday … 7 = Sunday.
+    if (info) return info.firstDay % 7; // Intl counts from 1 = Monday to 7 = Sunday.
   } catch {
-    // No week info here: weeks start on Sunday.
+    // The browser has no week info: weeks start on Sunday.
   }
   return 0;
 }
@@ -157,32 +153,32 @@ export class ToCalEditor extends DocElement<CalView> {
     sweep: { state: true },
   };
   declare mode: Mode;
-  /** The month on view (or the year, which is its year). */
+  /** The month shown. The year view uses its year. */
   declare shown: { y: number; m: number };
-  /** A day tapped on the year, marked in its month. */
+  /** The day tapped in the year view, marked in its month. */
   declare picked: number;
-  /** The zone times are shown in: the viewer's own until they pick another. */
+  /** The zone times are shown in, at first the viewer's own. */
   declare zone: string;
-  /** The colour new spans take: whoever is adding dates picks theirs. */
+  /** The color of new spans. */
   declare ink: string;
   declare editing: Editing | null;
-  /** Days being dragged across on the month. */
+  /** The days a drag covers on the month. */
   declare drag: { from: number; to: number; moved: boolean } | null;
-  /** A bar being dragged on the schedule: by how many days so far. */
+  /** The bar being dragged on the schedule, and by how many days so far. */
   declare bar: { at: number; how: 'move' | 'size'; x0: number; days: number; id: number } | null;
   /** The schedule's scroll, in days from its first. */
   declare scrolled: number;
-  /** The task the schedule's keys act on: its block. */
+  /** The block of the task the schedule's keys act on. */
   declare cur: number;
-  /** The day the month's arrows are on (the one day button in the tab order); -1 for today or the month's first. */
+  /** The day the month's arrow keys are on, the only day in the tab order. -1 for today or the month's first. */
   declare focusDay: number;
-  /** Days swept by Shift+arrows on the month, for Enter to make a span over. */
+  /** Days selected with Shift+arrows on the month. Enter makes a span over them. */
   declare sweep: { from: number; to: number } | null;
-  /** Where the focus goes back to when the dialog closes. */
+  /** Where the focus returns when the dialog closes. */
   private opener: (() => HTMLElement | null) | null = null;
-  /** One array per task block, so a row's words see the same `blocks` until the task changes. */
+  /** One array per task block, so that a row's words get the same `blocks` until the task changes. */
   private wordBlocks = new WeakMap<Li, Block[]>();
-  /** The schedule's tasks as rows chosen whole: the kit's one implementation (keys, grip, drag, clipboard, the bar). */
+  /** Chosen tasks on the schedule (kit/text/rows.ts). */
   readonly rows = new Rows<number>(this, {
     rows: () => this.taskRows(),
     box: () => this.querySelector<HTMLElement>('.cal-tasks'),
@@ -205,7 +201,7 @@ export class ToCalEditor extends DocElement<CalView> {
   });
   private week0 = firstWeekday();
   private zones: string[] | null = null;
-  /** A drag just ended: the click that follows it is not a tap. */
+  /** A drag just ended, so the next click is not a tap. */
   private dragged = false;
 
   constructor() {
@@ -230,16 +226,14 @@ export class ToCalEditor extends DocElement<CalView> {
   }
   connectedCallback() {
     super.connectedCallback();
-    // The month, the year and the schedule are moved through by the bar, and the words are typed in a dialog: on a phone
-    // the bar is shown whatever has the focus, as the Calculator's is (Paul, 2026-10-12: "Keep the navigation elements
-    // for the calendar open all the time. It has a different editor pattern"; kit/ui/chrome.ts).
+    // On a phone, keep the bar shown whatever has the focus, because it holds the navigation (kit/ui/chrome.ts).
     this.dataset.bar = 'always';
-    // Capturing, at the editor itself: before DocElement answers an undo the open dialog's draft would be left behind by.
+    // Captured on the editor itself, before DocElement handles an undo, which would leave the dialog's draft behind.
     this.addEventListener('docundo', this.onHistory, true);
     this.addEventListener('docredo', this.onHistory, true);
     this.addEventListener('keydown', this.onKey);
     for (const type of ['copy', 'cut', 'paste']) document.addEventListener(type, this.onClipboard as EventListener);
-    // Capturing: before a task's own words hear a paste of lines.
+    // Captured, before a task's own words handle the paste.
     this.addEventListener('paste', this.onWordsPaste, true);
   }
   disconnectedCallback() {
@@ -250,11 +244,11 @@ export class ToCalEditor extends DocElement<CalView> {
     for (const type of ['copy', 'cut', 'paste']) document.removeEventListener(type, this.onClipboard as EventListener);
     this.removeEventListener('paste', this.onWordsPaste, true);
   }
-  /** While the dialog is open its draft is the thing being edited: the document's history waits (a field keeps its own undo). */
+  /** No document undo while the dialog is open. A field keeps its own undo. */
   private onHistory = (e: Event) => {
     if (this.editing) e.stopImmediatePropagation();
   };
-  /** Every edit carries where the selection was: the chosen tasks, or the caret in a task's words. */
+  /** Records the selection with every edit, for undo. */
   edit(ops: Op[], key?: string, mark?: unknown) {
     super.edit(ops, key, mark ?? this.markNow());
   }
@@ -264,7 +258,7 @@ export class ToCalEditor extends DocElement<CalView> {
     const at = Number(tx?.closest<HTMLElement>('.cal-trow')?.dataset.at ?? -1);
     return tx && this.contains(tx) && at >= 0 ? { at, offset: tx.sel?.focus.offset ?? 0 } : undefined;
   }
-  /** After an undo: the chosen tasks or the caret back as they were; else the task, or the month, of what changed. */
+  /** After an undo, restores the chosen tasks or the caret; otherwise shows the task or the month that changed. */
   protected undone(entry: Entry, redo: boolean) {
     this.rows.release();
     this.sweep = null;
@@ -287,7 +281,7 @@ export class ToCalEditor extends DocElement<CalView> {
   protected willUpdate(changed: Map<PropertyKey, unknown>) {
     const before = this.doc;
     super.willUpdate(changed);
-    // The base read a document afresh (one from the shell, not an edit of ours): open on the month of what comes next.
+    // A document set from outside, not one of our edits: open on the month of the next event.
     if (this.doc !== before) {
       const p = dayToYmd(openingDay(this.view, this.zone));
       this.shown = { y: p.y, m: p.m };
@@ -295,7 +289,7 @@ export class ToCalEditor extends DocElement<CalView> {
     }
   }
 
-  /* ---------- where we are ---------- */
+  /* ---------- navigation ---------- */
 
   private todayDay(): number {
     const p = utcToParts(Date.now(), this.zone);
@@ -314,7 +308,7 @@ export class ToCalEditor extends DocElement<CalView> {
     this.mode = mode;
     this.edit(setGantt(this.view, false));
   }
-  /** The zone repeats keep their time of day in: the document's, or, with none named, this reader's own. */
+  /** The zone in which repeats keep their time of day: the document's, or this reader's. */
   private get repeatZone() {
     return this.view.tz;
   }
@@ -322,8 +316,8 @@ export class ToCalEditor extends DocElement<CalView> {
   /* ---------- the dialog ---------- */
 
   /**
-   * The dialog over a draft. The focus comes back on close to what had it (a day, an entry, a task), or, when a tap
-   * on something that takes no focus opened it, to `back`: the day's button, the entry, the task's grip.
+   * Opens the dialog on a draft. When it closes, the focus returns to what had it, or to the element `back` matches
+   * when the tap was on something that takes no focus.
    */
   private async openDraft(item: Item | null, d: Draft, after?: Item, back?: string) {
     if (this.readOnly) return;
@@ -347,7 +341,7 @@ export class ToCalEditor extends DocElement<CalView> {
     this.cur = item.at;
     void this.openDraft(item, draftOf(item), undefined, back ?? (this.view.gantt ? `.cal-trow[data-at="${item.at}"] .cal-grip` : `.cal-chip[data-at="${item.at}"]`));
   }
-  /** A new span over these days (in the colour new spans take), or a new task after the current one. */
+  /** A new span over these days, or a new task after the current one. */
   create(from: number, to = from) {
     this.sweep = null;
     void this.openDraft(null, newDraft(from, to, this.ink), undefined, `.cal-cell[data-day="${Math.min(from, to)}"] .cal-n`);
@@ -358,7 +352,7 @@ export class ToCalEditor extends DocElement<CalView> {
     const start = bar ? bar.start + bar.days : this.todayDay();
     void this.openDraft(null, { ...newDraft(start, start + 2, this.ink) }, cur);
   }
-  /** The dialog closed (Done, Delete, Escape, the backdrop): the draft goes and the focus goes back where it came from. */
+  /** The dialog closed, in any way: drops the draft and restores the focus. */
   private onDialogClose = async () => {
     this.editing = null;
     const back = this.opener;
@@ -391,14 +385,14 @@ export class ToCalEditor extends DocElement<CalView> {
     const e = this.editing;
     this.editing = null;
     if (e?.item) {
-      // The thing is gone: the focus goes to its day (or its task's neighbour) instead.
+      // The item is gone, so focus its day, or the first task on a schedule.
       const day = spanDays(e.item, this.zone)[0];
       this.opener = this.view.gantt ? () => this.querySelector<HTMLElement>('.cal-trow .cal-grip') : () => this.querySelector<HTMLElement>(`.cal-cell[data-day="${day}"] .cal-n`);
     }
     this.close();
     if (e?.item) this.edit(removeSpan(this.doc, e.item));
   };
-  /** The draft as another span or task beside it (the one it came from as it was): the dialog's Duplicate, for a finger as for keys. */
+  /** Duplicate in the dialog: a copy of the draft beside the item, which stays as it was. */
   private duplicateDraft = () => {
     const e = this.editing;
     if (!e?.item) return;
@@ -418,21 +412,23 @@ export class ToCalEditor extends DocElement<CalView> {
     this.editing = { ...ed, block, d: { ...ed.d, label: 'runs' in block ? block.runs : [] } };
     this.hearTime();
   };
-  /** This reader's clock has twelve hours. */
+  /** Whether this reader's clock has twelve hours. */
   private get half(): boolean {
     return !!new Intl.DateTimeFormat(language() || undefined, { hour: 'numeric' }).resolvedOptions().hour12;
   }
-  /** A time typed in the words of a one-day event sets when it is, as they are typed; taken out of them again, it is all day. */
+  /** A time typed in the words of a one-day event sets its time. Removing it makes the event all day again. */
   private hearTime() {
     const e = this.editing!;
     const d = e.d;
     if (this.view.gantt || e.said === null || (e.said === undefined && (d.kind === 't' || d.dur > 1)) || d.label.some(isAtomic)) return;
     const day = e.said ?? d.start;
     const time = timeIn(plainText(d.label), this.half);
-    if (time) this.editing = { ...e, said: day, d: { ...d, kind: 't', start: clockMinutes(day, 0, time.from, this.zone), dur: time.dur } };
-    else if (e.said !== undefined) this.editing = { ...e, said: undefined, d: { ...d, kind: 'd', start: day, dur: 1 } };
+    if (time) {
+      const [start, end] = [time.from, time.from + time.dur].map((min) => clockMinutes(day, 0, min, this.zone));
+      this.editing = { ...e, said: day, d: { ...d, kind: 't', start, dur: end > start ? end - start : time.dur } };
+    } else if (e.said !== undefined) this.editing = { ...e, said: undefined, d: { ...d, kind: 'd', start: day, dur: 1 } };
   }
-  /** When it is, set by hand: the words are words from here on. */
+  /** The time was set by hand, so a time in the words no longer counts. */
   private byHand(p: Partial<Draft>) {
     if (this.editing) this.editing = { ...this.editing, said: null };
     this.patch(p);
@@ -446,7 +442,7 @@ export class ToCalEditor extends DocElement<CalView> {
     const b = utcToParts(spanEndMs(s), this.zone);
     return { sd: ymdString(a.y, a.m, a.d), st: clockString(a), ed: ymdString(b.y, b.m, b.d), et: clockString(b) };
   }
-  /** A date field and a time field as the draft counts them: a day, or for a timed span a minute in the viewer's zone. */
+  /** A date field and a time field as a draft's start: a day, or a minute for a timed span. */
   private at(date: string, time: string): number | null {
     const day = dayOf(date);
     if (day === null || this.editing!.d.kind === 'd') return day;
@@ -456,8 +452,8 @@ export class ToCalEditor extends DocElement<CalView> {
   private setStart(date: string, time: string) {
     const s = this.editing!.d;
     const at = this.at(date, time);
-    // Moving the start moves the whole span; its length stays.
-    if (at !== null && at !== s.start) this.byHand({ start: at });
+    // Changing the start moves the span and keeps its length.
+    if (at !== null && at !== s.start) this.byHand({ start: at, dur: s.kind === 'd' ? s.dur : lengthFrom(at, clockLength(s, this.zone), this.zone) });
   }
   private setEnd(date: string, time: string) {
     const s = this.editing!.d;
@@ -471,7 +467,7 @@ export class ToCalEditor extends DocElement<CalView> {
       this.byHand({ kind: 'd', start: a, dur: Math.max(1, b - a + 1) });
     } else if (!allDay && s.kind === 'd') this.byHand({ kind: 't', start: clockMinutes(s.start, 9, 0, this.zone), dur: 60 });
   }
-  /** How the draft repeats: every so often, for ever, so many times, or until a day (never before its first). */
+  /** Sets how the draft repeats. `until` is never before its first day. */
   private setRepeat(every: Every | '', end: { count?: number; until?: string } = {}) {
     const d = this.editing!.d;
     if (!every) return this.patch({ repeat: undefined });
@@ -523,8 +519,8 @@ export class ToCalEditor extends DocElement<CalView> {
   };
 
   /**
-   * Read-only, an entry activated is picked (kit/core/element.ts): its item's block and when it starts, in the viewer's
-   * zone (the day, and the time of a timed one: a repeat's own time, the one tapped); a task on the schedule says its row.
+   * The detail of "docpick" on a read-only calendar: the item's block and its start in the viewer's zone. For a
+   * repeat, the start is that of the occurrence tapped. A task on the schedule adds its row.
    */
   protected pickOf(el: Element): Picked | null {
     const thing = el.closest('.cal-chip, .cal-agenda-item, .cal-trow, .cal-chart [data-at]');
@@ -535,12 +531,12 @@ export class ToCalEditor extends DocElement<CalView> {
     const p = utcToParts(spanStartMs({ ...it, start }), this.zone);
     return { at: it.at, date: ymdString(p.y, p.m, p.d), time: clockString(p), ...this.rowOf(it) };
   }
-  /** A task's row on the schedule, from the first; nothing on the month. */
+  /** A task's row on the schedule, from 0. Nothing on the month. */
   private rowOf(it: Item): Record<string, number> {
     return this.view.gantt ? { row: ganttBars(this.view).findIndex((b) => b.item === it) } : {};
   }
 
-  /* ---------- the schedule: drag a bar, keys on a task ---------- */
+  /* ---------- the schedule: dragging bars ---------- */
 
   private zoom = 24;
   private onBarDown(e: PointerEvent, b: Item, how: 'move' | 'size') {
@@ -568,7 +564,9 @@ export class ToCalEditor extends DocElement<CalView> {
   };
   /* ---------- the schedule's tasks as rows (kit/text/rows.ts) ---------- */
 
-  /** The tasks on screen as the rows controller takes them: each with its row and its family's blocks. */
+  /**
+   * The tasks as the rows controller takes them: each with its element and the blocks of the task and its subtasks.
+   */
   private taskRows(): RowItem<number>[] {
     if (!this.view.gantt) return [];
     const host = this;
@@ -583,7 +581,7 @@ export class ToCalEditor extends DocElement<CalView> {
   private item(at: number): Item | undefined {
     return this.view.items.find((i) => i.at === at);
   }
-  /** Where a person starts: today's day in the month (else the month's first), the first task's words in a Gantt chart, today in the year. */
+  /** Focuses today or the first of the month; on a schedule, the first task's words; in the year, today. */
   async focusFirst() {
     await this.updateComplete;
     if (this.view.gantt) {
@@ -597,7 +595,7 @@ export class ToCalEditor extends DocElement<CalView> {
         : this.querySelector<HTMLElement>('.cal-n[tabindex="0"]');
     day?.focus({ preventScroll: true });
   }
-  /** The caret into a task's words (at the end, or at `offset`). */
+  /** The caret in a task's words, at `offset`. */
   private focusWords(at: number, offset: number | 'end' = 'end') {
     this.cur = at;
     void this.updateComplete.then(() => {
@@ -617,7 +615,7 @@ export class ToCalEditor extends DocElement<CalView> {
     if (!arr) this.wordBlocks.set(i.block, (arr = [{ k: 'p', runs: i.label }]));
     return arr;
   }
-  /** Chosen tasks taken away, families and all; the caret to the task before (or after). */
+  /** Removes chosen tasks with their subtasks, and puts the caret in the task before or after. */
   private removeTasks(s: RowSpan) {
     const before = [...this.view.items].reverse().find((i) => i.at < s.from);
     const next = this.view.items.find((i) => i.at >= s.to);
@@ -625,7 +623,7 @@ export class ToCalEditor extends DocElement<CalView> {
     if (before) this.focusWords(before.at);
     else if (next) this.focusWords(next.at - (s.to - s.from), 0);
   }
-  /** An edit of the chosen tasks that keeps them chosen, where it put them. */
+  /** Applies an edit of the chosen tasks and keeps them chosen. */
   private rangeEdit(ops: Op[] | null): RowRange<number> | null {
     const r = this.rows.range;
     if (!ops || !r) return r;
@@ -638,14 +636,14 @@ export class ToCalEditor extends DocElement<CalView> {
     this.edit(d.ops);
     return r && { anchor: r.anchor - s.from + d.at, focus: r.focus - s.from + d.at };
   }
-  /** A task carried by its grip onto another: under it (the right half of the row) or after its family. */
+  /** Drops a dragged task: under the target on the right half of its row, else after it and its subtasks. */
   private dropTask(at: number, to: number, how: DropHow) {
     const ops = placeFamily(this.doc, at, to, how);
     if (!ops) return;
     this.edit(ops);
     this.focusWords(mapAt(ops, at));
   }
-  /** Chosen tasks a day earlier or later (the schedule's columns are days: Mod+Alt+Left/Right), or their dates (commands.ts). */
+  /** The schedule's commands for chosen tasks (commands.ts). */
   private dayItems(_s: RowSpan): ContextEntry[] {
     return drawnIn(AT('rows'), 'context', this);
   }
@@ -673,7 +671,7 @@ export class ToCalEditor extends DocElement<CalView> {
     const i = this.item(was.at) ?? was;
     const block = applyAll({ head: {}, blocks: [this.blocksFor(i)[0]] }, e.detail.ops).blocks[0];
     const runs: Run[] = 'runs' in block ? block.runs : [];
-    // Words never start with a space: the "when" before them would swallow it.
+    // Remove spaces at the start, which the date before the words would absorb.
     const label = runs.length && /^\s/.test(runs[0].t) ? [{ ...runs[0], t: runs[0].t.trimStart() }, ...runs.slice(1)].filter((r) => r.t) : runs;
     this.edit(setLabel(this.view, i, label), e.detail.kind === 'type' ? `type:${i.at}` : undefined);
   }
@@ -692,7 +690,7 @@ export class ToCalEditor extends DocElement<CalView> {
     this.edit(r.ops);
     if (r.at >= 0) this.focusWords(r.at, r.offset);
   }
-  /** Keys in a task's words (commands.ts; the rows controller has had Shift+arrows, Escape and the range's keys): what the task's block `here` gets. */
+  /** Runs a key's command in a task's words, on the task `here` names. False when there is nothing to do. */
   taskKey(what: 'nest' | 'move' | 'step' | 'duplicate' | 'tick' | 'earlier' | 'later' | 'dates', e?: Event): boolean {
     const at = this.here?.at ?? -1;
     const i = this.item(at);
@@ -704,7 +702,7 @@ export class ToCalEditor extends DocElement<CalView> {
     let to = at;
     if (what === 'nest') {
       ops = shiftTasks(this.doc, span, up ? -1 : 1);
-      // Tab moves on as Tab does when there is no nesting to do.
+      // With no nesting to do, Tab moves the focus.
       if (!ops) return false;
     } else if (what === 'move') {
       ops = moveTasks(this.doc, span, up ? -1 : 1);
@@ -728,7 +726,7 @@ export class ToCalEditor extends DocElement<CalView> {
 
   /* ---------- keys ---------- */
 
-  /** What a key is on, while the commands answer it (commands.ts): a task's block, a day, an entry. */
+  /** What a key acts on while its command runs: a task's block, a day or an entry. */
   here: { at?: number; day?: number; el?: HTMLElement } | null = null;
   private onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing) return;
@@ -737,7 +735,7 @@ export class ToCalEditor extends DocElement<CalView> {
     const words = el.closest<HTMLElement>('.cal-trow to-text');
     const day = el.closest<HTMLElement>('.cal-n');
     const thing = el.closest<HTMLElement>('.cal-chip, .cal-agenda-item');
-    // Chosen tasks: a day earlier or later, or their dates (the rest of a range's keys are the rows controller's).
+    // For chosen tasks, the rows controller handles the other keys.
     const [where, here] = words
       ? (['words', { at: Number(words.closest<HTMLElement>('.cal-trow')!.dataset.at) }] as const)
       : this.rows.range
@@ -755,11 +753,14 @@ export class ToCalEditor extends DocElement<CalView> {
       this.here = null;
     }
   };
-  /** Enter over a sweep of days: an event over them. */
+  /** Enter over selected days: a new event over them. */
   makeSweep() {
     if (this.sweep) this.create(this.sweep.from, this.sweep.to);
   }
-  /** The month's days: arrows by a day and a week, PageUp/PageDown by a month, Home/End the week's ends; with Shift a sweep, which Enter makes a span over. */
+  /**
+   * The month's keys: arrows by a day and a week, PageUp and PageDown by a month, Home and End to the week's ends.
+   * Shift selects days.
+   */
   walkDay(e: KeyboardEvent): boolean {
     const day = this.here?.day;
     if (day === undefined) return false;
@@ -788,13 +789,13 @@ export class ToCalEditor extends DocElement<CalView> {
     if (p.y !== this.shown.y || p.m !== this.shown.m) this.shown = { y: p.y, m: p.m };
     void this.updateComplete.then(() => this.querySelector<HTMLElement>(`.cal-cell[data-day="${day}"] .cal-n`)?.focus());
   }
-  /** The day the month's arrows start from: the one last walked to, else today, else the month's first. */
+  /** The day the arrows start from: the last one they were on, else today, else the month's first. */
   private rovingDay(first: number, last: number): number {
     if (this.focusDay >= first && this.focusDay <= last) return this.focusDay;
     const today = this.todayDay();
     return today >= first && today <= last ? today : first;
   }
-  /** A focused entry (on a day or in the month's list): Delete takes it out, Mod+D makes another; the focus stays near. */
+  /** Keys on a focused entry. The focus stays near it. */
   entryKey(what: 'delete' | 'duplicate'): boolean {
     const el = this.here?.el;
     const it = el && this.item(Number(el.dataset.at));
@@ -819,17 +820,19 @@ export class ToCalEditor extends DocElement<CalView> {
 
   /* ---------- the clipboard ---------- */
 
-  /** Blocks as the clipboard holds them: TLO text, and our HTML with the generator's mark. */
+  /** Blocks for the clipboard: TLO text, and the suite's HTML with its generator mark. */
   private clip(blocks: Block[]): Clip {
     return { text: write({ head: {}, blocks }), html: docToHtml(blocks) };
   }
-  /** What was pasted, as blocks: our HTML or plain text read as TLO, HTML from elsewhere as blocks. */
+  /** Pasted data as blocks: the suite's HTML or plain text read as TLO, other HTML converted. */
   private blocksOf(data: Clip): Block[] {
     const theirs = data.html.trim() && !data.html.includes(`content="${GENERATOR}"`);
     const fromHtml = theirs ? htmlToBlocks(data.html) : [];
     return fromHtml.length ? fromHtml : parse(clipText(data).replace(/\r\n?/g, '\n')).blocks;
   }
-  /** Pasted onto chosen tasks (in their place), after a task (`at`), or onto the month (on `day`, or on their own dates). */
+  /**
+   * Pastes in place of chosen tasks, after a task (`after`), or on the month, on `day` or on the items' own dates.
+   */
   private pasteData(data: Clip, s: RowSpan | null, day?: number, after?: number) {
     const blocks = this.blocksOf(data);
     const fallback = this.picked >= 0 ? this.picked : this.todayDay();
@@ -846,7 +849,9 @@ export class ToCalEditor extends DocElement<CalView> {
     }
     return true;
   }
-  /** Lines or list items pasted into a task's words are tasks after it, on its first day unless they say their own. */
+  /**
+   * Lines or list items pasted into a task's words become tasks after it, on its first day unless they have dates.
+   */
   private onWordsPaste = (e: ClipboardEvent) => {
     const dt = e.clipboardData;
     const row = (e.target as HTMLElement | null)?.closest?.<HTMLElement>('.cal-trow');
@@ -861,9 +866,8 @@ export class ToCalEditor extends DocElement<CalView> {
     this.pasteData({ text, html }, null, spanDays(it, this.zone)[0], it.at);
   };
   /**
-   * Copy, cut and paste of the thing in hand that the rows controller (chosen tasks) and the words do not take: a focused
-   * entry on the month is copied as its item; a paste onto a focused day lands there, onto an entry or the page keeps
-   * its dates; lines or list items pasted into a task's words are tasks after it.
+   * The clipboard on the month. A focused entry is copied or cut as its item. A paste on a focused day goes there,
+   * and elsewhere it keeps its dates. The rows controller and the words handle the schedule.
    */
   private onClipboard = (e: ClipboardEvent) => {
     const dt = e.clipboardData;
@@ -903,7 +907,7 @@ export class ToCalEditor extends DocElement<CalView> {
   private scrollDays(by: number, to?: number) {
     const box = this.querySelector<HTMLElement>('.cal-gantt-scroll');
     if (!box) return;
-    // A day is `zoom` of the chart's own pixels, drawn as sixteenths of a rem.
+    // A day is `zoom` of the chart's px, drawn in sixteenths of a rem.
     const day = this.zoom * remScale();
     box.scrollLeft = to === undefined ? box.scrollLeft + by * day : Math.max(0, (to - this.ganttFrom() - 1) * day);
     this.scrolled = Math.floor(box.scrollLeft / day);
@@ -911,7 +915,7 @@ export class ToCalEditor extends DocElement<CalView> {
 
   /* ---------- the bar ---------- */
 
-  /** Insert ▾ Event: on the day picked, else today where it is shown, else the month's first. */
+  /** Insert ▾ Event: on the picked day, else today if it is shown, else the month's first. */
   createEvent() {
     const day =
       this.picked >= 0
@@ -921,19 +925,22 @@ export class ToCalEditor extends DocElement<CalView> {
           : ymdToDay(this.shown.y, this.shown.m, 1);
     this.create(day);
   }
-  /** Back (-1) or on (1): a week of the schedule, a year, a month. */
+  /** Goes back (-1) or forward (1) by a week of the schedule, a year or a month. */
   page(by: -1 | 1) {
     if (this.view.gantt) this.scrollDays(7 * by);
     else if (this.mode === 'year') this.shown = { ...this.shown, y: this.shown.y + by };
     else this.shiftMonth(by);
   }
-  /** Today on view (and, in a month, no day picked). */
+  /** Shows today, with no day picked. */
   toToday() {
     if (this.view.gantt) return this.scrollDays(0, this.todayDay());
     if (this.mode !== 'year') this.picked = -1;
     this.showDay(this.todayDay());
   }
-  /** Previous, the month's name and next. In the bar it includes Today. On a phone it is drawn above the days, without Today. */
+  /**
+   * Previous, the month's name and next. In the bar it includes Today. On a phone it is drawn above the days, without
+   * Today.
+   */
   private nav(today: boolean) {
     const own = (id: string) => COMMANDS.find((c) => c.id === `cal.${id}`)!;
     const p = this.view.gantt ? dayToYmd(this.ganttFrom() + this.scrolled) : this.shown;
@@ -963,8 +970,7 @@ export class ToCalEditor extends DocElement<CalView> {
     const v = this.view;
     const docZone = v.zone;
     const own = (id: string) => COMMANDS.find((c) => c.id === `cal.${id}`)!;
-    // Read-only, where you are is still moved through (back, on, Today), and nothing else of its own is drawn: a page's
-    // own commands join it (kit/core/element.ts ownTools), so a page holding it has one bar.
+    // A read-only calendar keeps its navigation. A page's own commands join it in the same bar (`ownTools`).
     return html`<to-bar class="cal-bar">
         ${
           this.readOnly
@@ -1014,14 +1020,14 @@ export class ToCalEditor extends DocElement<CalView> {
     const last = ymdToDay(y, m + 1, 1) - 1;
     const rows = Math.ceil((lead + last - first + 1) / 7);
     const today = this.todayDay();
-    // Each weekday's name in three lengths: the long for a reader and a pointer resting on it, the short where the
-    // columns have the room, the narrow where they do not (the grid's container query, style.css).
+    // Each weekday's name in three lengths: long for screen readers and the tooltip, short, and narrow for narrow
+    // columns (style.css).
     const wdFmts = (['long', 'short', 'narrow'] as const).map((weekday) => dateWords({ weekday, timeZone: 'UTC' }));
     const dayFmt = dateWords({ weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
     const swept = this.drag?.moved ? this.drag : this.sweep;
     const range = swept ? [Math.min(swept.from, swept.to), Math.max(swept.from, swept.to)] : null;
     const roving = this.rovingDay(first, last);
-    // Every time of every span that lands on the grid (a day either side: a repeat keeps its time of day in another zone).
+    // Every occurrence on the grid, and a day either side, because the viewer's zone may move it to another day.
     const times = v.items.flatMap((s) => occurrences(s, gridStart - 1, gridStart + rows * 7, this.repeatZone));
     return html`<div class="cal-grid" role="grid" aria-label=${this.monthName(y, m)} @pointermove=${this.onGridMove} @pointerup=${this.onGridUp} @pointercancel=${() => (this.drag = null)}>
         <div class="cal-row" role="row">${Array.from({ length: 7 }, (_, i) => {
@@ -1043,7 +1049,9 @@ export class ToCalEditor extends DocElement<CalView> {
             ${chips.map((s) => {
               const starts = s.kind === 'd' ? s.start === day : spanStartMs(s) >= dayStart;
               const ends = s.kind === 'd' ? s.start + s.dur - 1 === day : Math.max(spanEndMs(s), spanStartMs(s) + 1) <= dayEnd;
-              return html`<button type="button" class="cal-chip ${s.kind === 'd' ? 'day' : ''} ${starts ? '' : 'cont'} ${ends ? '' : 'more'}" data-at=${s.at} data-start=${s.start} style="--c:${CAL_COLORS[s.color]?.hex ?? CAL_COLORS[''].hex}" title=${this.whenWords(s) + (s.repeat ? `, ${repeatText(s.repeat)}` : '')} @click=${() => this.open(s)}>${starts && s.kind === 't' ? html`<b>${this.chipTime(s)}</b> ` : nothing}${s.repeat && starts ? icon(RepeatIcon, 10, 'cal-rep') : nothing}${s.words || t('common-untitled')}</button>`;
+              // A span of several days is one bar, named where it starts and in each new week, as the printed page has it.
+              const words = s.words || t('common-untitled');
+              return html`<button type="button" class="cal-chip ${s.kind === 'd' ? 'day' : ''} ${starts ? '' : 'cont'} ${ends ? '' : 'more'}" data-at=${s.at} data-start=${s.start} style="--c:${CAL_COLORS[s.color]?.hex ?? CAL_COLORS[''].hex}" title=${this.whenWords(s) + (s.repeat ? `, ${repeatText(s.repeat)}` : '')} @click=${() => this.open(s)}>${starts && s.kind === 't' ? html`<b>${this.chipTime(s)}</b> ` : nothing}${s.repeat && starts ? icon(RepeatIcon, 10, 'cal-rep') : nothing}${starts || !wd ? words : html`<span class="sr-only">${words}</span>`}</button>`;
             })}
           </div>`;
             })}</div>`,
@@ -1053,13 +1061,13 @@ export class ToCalEditor extends DocElement<CalView> {
       ${this.renderAgenda(first, last)}`;
   }
 
-  /** What the colours in use stand for. */
+  /** What the colors in use stand for. */
   private renderLegend() {
     const used = Object.entries(this.view.legend).filter(([k]) => this.view.items.some((s) => s.color === k));
     return used.length ? html`<p class="cal-legend">${used.map(([k, name]) => html`<span><i style="--c:${CAL_COLORS[k].hex}"></i>${name}</span>`)}</p>` : nothing;
   }
 
-  /** When a span is, in words, in the viewer's zone. */
+  /** A span's dates and times in words, in the viewer's zone. */
   private whenWords(s: Draft): string {
     try {
       if (s.kind === 'd') {
@@ -1073,7 +1081,7 @@ export class ToCalEditor extends DocElement<CalView> {
     }
   }
 
-  /** The month as a list: each time of each span in it, in order; a tap opens it. */
+  /** The month as a list of occurrences, in order. A tap opens one. */
   private renderAgenda(first: number, last: number) {
     const all = this.view.items.flatMap((s) => occurrences(s, first, last, this.repeatZone)).sort((a, b) => spanStartMs(a) - spanStartMs(b));
     if (!this.view.items.length) return html`<p class="to-hint cal-empty">${t('cal-nothing-on-calendar-yet-tap')}</p>`;
@@ -1089,7 +1097,10 @@ export class ToCalEditor extends DocElement<CalView> {
     </ul>`;
   }
 
-  /** Twelve small months, a day tinted with the colour of what it holds; a month's name opens it, a day too. */
+  /**
+   * Twelve small months, with days tinted by the color of their event. A tap on a day or a month's name opens the
+   * month.
+   */
   private renderYear() {
     const { y } = this.shown;
     const from = ymdToDay(y, 1, 1);
@@ -1131,7 +1142,7 @@ export class ToCalEditor extends DocElement<CalView> {
     </div>`;
   }
 
-  /** The same items as a schedule: the tasks down the side, their bars on days that scroll sideways. */
+  /** The schedule: the tasks at the side and their bars on days that scroll sideways. */
   private renderGantt() {
     const v = this.view;
     const bars = ganttBars(v);
@@ -1154,7 +1165,7 @@ export class ToCalEditor extends DocElement<CalView> {
           ${Array.from({ length: to - from }, (_, k) => {
             const day = from + k;
             const { d, wd, y, m } = dayToYmd(day);
-            // The first column is named for its month only when the next month's name is not right behind it.
+            // Name the first column's month only when the next month's name leaves room for it.
             const roomy = k === 0 && Array.from({ length: Math.ceil(80 / z) }, (_, j) => dayToYmd(day + j + 1).d).every((n) => n !== 1);
             return svg`${wd === 0 || wd === 6 ? svg`<rect class="weekend" x=${k * z} y=${HEAD} width=${z} height=${height - HEAD} />` : nothing}
               ${d === 1 || roomy ? svg`<text class="month" x=${k * z + 4} y="16">${months.format(Date.UTC(y, m - 1, 1))}</text>` : nothing}
@@ -1173,7 +1184,7 @@ export class ToCalEditor extends DocElement<CalView> {
             const h = ROW - 16;
             const c = CAL_COLORS[b.item.color]?.hex ?? CAL_COLORS[''].hex;
             if (b.parent) return svg`<g class="bar parent"><path d="M${x} ${y + 4}h${w}v14l-7 -7h${-(w - 14)}l-7 7z" /></g>`;
-            // The task's other times, each on its own days.
+            // The other occurrences of a repeating task.
             const again = (o: Item) => {
               const [first, last] = spanDays(o, v.tz);
               return first === b.start ? nothing : svg`<rect class="track again" x=${(first - from) * z} y=${y} width=${(last - first + 1) * z} height=${h} rx="5" />`;
@@ -1190,7 +1201,7 @@ export class ToCalEditor extends DocElement<CalView> {
     </div>`;
   }
 
-  /** A task as a row: its grip (a tap chooses it, a drag moves it), its words typed in place, its tick. */
+  /** A task's row: its grip (a tap chooses it, a drag moves it), its words and its tick. */
   private renderTask(i: Item, parent: boolean, done: number) {
     const at = i.at;
     const ranged = this.rows.has(at);
@@ -1204,7 +1215,7 @@ export class ToCalEditor extends DocElement<CalView> {
     </li>`;
   }
 
-  /** The dialog over the calendar; its body is drawn while it is open. */
+  /** The dialog. Its body is drawn only while it is open. */
   private renderDialog() {
     const e = this.editing;
     const task = this.view.gantt;
@@ -1218,7 +1229,7 @@ export class ToCalEditor extends DocElement<CalView> {
     const r = s.repeat;
     const task = this.view.gantt;
     const colour = CAL_COLORS[s.color] ?? CAL_COLORS[''];
-    // Enter in a field, and Mod+Enter anywhere in the dialog, is Done.
+    // Enter in a field, or Mod+Enter anywhere in the dialog, is Done.
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key !== 'Enter' || ev.altKey || ev.shiftKey) return;
       if (ev.metaKey || ev.ctrlKey || (ev.target as HTMLElement).tagName === 'INPUT') {

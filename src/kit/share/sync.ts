@@ -73,7 +73,7 @@ export class SyncStore {
     const index = last ? await openEntry<Index>(this.keys, last) : null;
     if (!index || !Array.isArray(index.documents)) throw new Error('the store does not open');
     this.documents = index.documents.filter((k) => k && typeof k.id === 'string' && typeof k.address === 'string');
-    this.seq = got.last;
+    this.seq = last!.seq;
   }
   /** Writes the index changed by `change`. If another device wrote first, reads its index and changes that. */
   private async write(change: (documents: Kept[]) => Kept[]): Promise<void> {

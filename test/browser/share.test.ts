@@ -1,6 +1,5 @@
-// The Share dialog, section by section, and the banner a short link's visitor arrives under (Paul, 2026-10-09:
-// "The short link function modal needs to be redesigned … point out how many days are left before they expire.
-// Make this big and colorful at the top. Give people a copy button to copy into a new document.")
+// The Share dialog, section by section, the preview card posted with a link to a network, and the banner shown to a
+// visitor who arrives by a short link.
 import { test, expect, afterEach, onTestFinished, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { mount, tick, until, openShare, said } from './helpers.ts';
@@ -41,7 +40,7 @@ async function written(shell: ToShell, doc = 'Hello\n') {
   await until(() => !!s.querySelector('to-write-editor'));
   return s ?? shell;
 }
-/** What copyText hands the clipboard, while `body` runs. */
+/** Runs `body` and returns what copyText wrote to the clipboard. */
 async function clipboard(body: (copied: () => string) => Promise<void>) {
   let copied = '';
   const clip = navigator.clipboard.writeText;
@@ -53,14 +52,14 @@ async function clipboard(body: (copied: () => string) => Promise<void>) {
   }
 }
 
-test('the head: the title, and where the link fits in one line', async () => {
+test('the head has the title, and says in one line where the link fits', async () => {
   const shell = await written(null!, '---\ntitle: Notes\n---\nFirst words.\n');
   const d = await open(shell);
   expect(d.querySelector('.to-dialog-head h2')!.textContent).toBe('Notes');
   expect(d.querySelector('.to-share-fit .to-fit-words')!.textContent!.trim()).toMatch(/^This link: [\d,]+ characters, (fits in a text message|too long for .+)$/);
-  // The sizes are a dialog of their own, Max Link Sizes, never a table in Share itself.
+  // The table of sizes is in a dialog of its own, Max Link Sizes, and not in Share.
   expect(d.querySelectorAll('table, dl').length).toBe(0);
-  // The meter in the header opens Max Link Sizes alone, Share shut (Paul, 2026-10-16: "If one is invoked then hide the other one").
+  // The meter in the header opens Max Link Sizes without Share.
   d.close();
   await until(() => !shell.querySelector<ToShare>('to-share')!.sharing);
   const sizes = shell.querySelector<ToDialog>('to-dialog.to-rooms-dialog')!;
@@ -69,19 +68,19 @@ test('the head: the title, and where the link fits in one line', async () => {
   expect(d.dialog.open).toBe(false);
   expect(sizes.querySelector('.to-dialog-head h2')!.textContent).toBe('Max Link Sizes');
   expect(sizes.querySelectorAll('.to-rooms tbody tr').length).toBe(15);
-  // And Share, asked for, shuts the sizes.
+  // Opening Share closes Max Link Sizes.
   await shell.openShare();
   await until(() => d.dialog.open);
   expect(sizes.dialog.open).toBe(false);
   d.close();
 });
 
-test('the table of where the link fits states every limit, what it counts, and whether this link fits (Paul, 2026-10-15, issue #8)', async () => {
+test('Max Link Sizes lists each limit and whether this link fits', async () => {
   const shell = await written(null!, '---\ntitle: Notes\n---\nFirst words.\n');
   const d = await open(shell);
   const fmt = (x: number) => x.toLocaleString('en');
   const link = shell.link;
-  // The table lives in Max Link Sizes, a dialog of its own, drawn when it opens.
+  // The table is drawn when the dialog opens.
   const sizes = shell.querySelector<ToDialog>('to-dialog.to-rooms-dialog')!;
   await shell.querySelector<ToShare>('to-share')!.showRooms();
   await until(() => !!shell.querySelector('.to-rooms table'));
@@ -97,19 +96,20 @@ test('the table of where the link fits states every limit, what it counts, and w
   expect(rows.qr).toEqual(['a QR code', `${fmt(QR_MAX_BYTES)} bytes`, left(QR_MAX_BYTES)]);
   expect(rows.link).toEqual(['older browsers', `${fmt(URL_LIMIT)} characters`, left(URL_LIMIT)]);
   expect(rows.mastodon).toEqual(['Mastodon', 'None published', 'Yes, counts as 23 of 500']);
-  // Tightest first, the posts with no published limit after, the browsers last.
+  // The smallest limit is first, sites with no published limit come later, and browsers are last.
   const order = [...table.querySelectorAll('tbody tr')].map((tr) => tr.getAttribute('data-target'));
   expect(order.slice(0, 3)).toEqual(['sms', 'ntag215', 'ntag216']);
   expect(order.slice(-3)).toEqual(['firefox', 'chrome', 'safari']);
   expect(rows.sms).toEqual(['a text message', '160 characters', left(160)]);
   expect(table.querySelector('tr.over')).toBeNull();
-  // At this phone's width each place is a line, its limit and the answer under it: nothing scrolls sideways.
+  // On a phone each place is a line with its limit and the answer below it, and nothing scrolls sideways.
   const pop = shell.querySelector<HTMLElement>('.to-rooms')!;
   expect(pop.scrollWidth).toBeLessThanOrEqual(pop.clientWidth);
   sizes.close();
-  // Random words, which do not compress, past the 2,048 the header's meter counts to: that row says by how much, in red, and the browsers' still fit.
+  // Random words do not compress, so this passes the 2,048 that the header's meter counts to. That row gives the excess
+  // in red, and the browsers' limits still fit.
   d.close();
-  // (Waited for longer than the helpers do: a document this size takes a while to open on a box busy with the other files.)
+  // The wait is longer than usual, because opening a document of this size is slow on a loaded machine.
   const long = await mount(`#/b2/write/${encodeDoc(`${Array.from({ length: 900 }, () => Math.random().toString(36).slice(2, 8)).join(' ')}\n`)}`);
   await until(() => !!long.querySelector('to-write-editor'), 10_000);
   await long.querySelector<ToShare>('to-share')!.showRooms();
@@ -124,7 +124,7 @@ test('the table of where the link fits states every limit, what it counts, and w
   expect(Object.keys(rows)).toHaveLength(15);
 });
 
-test('Edit link and Present link copy the two links (Paul, 2026-10-12); each says where it opens', async () => {
+test('Edit link and Present link each copy their link and say where it opens', async () => {
   const shell = await written(null!);
   const d = await open(shell);
   const [link, display] = [d.querySelector<HTMLButtonElement>('.to-copy-link')!, d.querySelector<HTMLButtonElement>('.to-copy-display')!];
@@ -132,8 +132,8 @@ test('Edit link and Present link copy the two links (Paul, 2026-10-12); each say
   expect(display.textContent).toContain('Present link');
   expect(link.querySelector('small')!.textContent).toBe('Opens in the editor');
   expect(display.querySelector('small')!.textContent).toBe('Opens as pages to read');
-  // Equal, and at this phone's width (414) one under the other, each name on one line (Paul, 2026-10-12: the pair was
-  // uneven when a name wrapped beside the other); side by side at a desktop's width, below.
+  // They are the same size. At 414 wide they are one under the other, so that no name wraps, and on a desktop side by
+  // side.
   const [a, b] = [link.getBoundingClientRect(), display.getBoundingClientRect()];
   expect(Math.round(a.width)).toBe(Math.round(b.width));
   expect(a.bottom).toBeLessThanOrEqual(b.top);
@@ -143,7 +143,7 @@ test('Edit link and Present link copy the two links (Paul, 2026-10-12); each say
     range.selectNodeContents(btn.querySelector('span')!.lastChild!);
     expect(range.getClientRects().length, btn.textContent!.trim()).toBe(1);
   }
-  // The icon sits beside the name's first line, not centred on a name that wraps.
+  // The icon is beside the first line of a name that wraps.
   for (const b of [link, display]) {
     const words = b.querySelector('span')!.lastChild!;
     const range = document.createRange();
@@ -162,9 +162,8 @@ test('Edit link and Present link copy the two links (Paul, 2026-10-12); each say
   await until(() => said() === 'Link copied');
 });
 
-// A link is a copy (Paul, 2026-10-11: "docs are not collaborative like Google Docs: that's fine. Communicate it in all the
-// languages"): one sentence under the link, before the ways of sending it.
-test('Share says a link is a copy: one sentence under the link, before the ways of sending it', async () => {
+// A shared link is a copy and not a live document. Share says so in a sentence under the link.
+test('Share says that a link is a copy, before the ways of sending it', async () => {
   const shell = await written(null!);
   const d = await open(shell);
   const line = d.querySelector<HTMLElement>('.to-share-copies')!;
@@ -173,7 +172,7 @@ test('Share says a link is a copy: one sentence under the link, before the ways 
   expect(line.nextElementSibling!.matches('.to-share-links')).toBe(true);
 });
 
-test('the lifetimes: one row of segments, a week by default, the choice written to shortTtl and remembered', async () => {
+test('the lifetimes are a row of choices, a week by default, and the choice is kept', async () => {
   let shell = await written(null!);
   let d = await open(shell);
   const radios = () => [...d.querySelectorAll<HTMLInputElement>('.to-share-short .to-ttl input[type=radio]')];
@@ -186,14 +185,14 @@ test('the lifetimes: one row of segments, a week by default, the choice written 
   await shell.updateComplete;
   expect(shell.querySelector<ToShare>('to-share')!.shortTtl).toBe(30 * 86400);
   expect(store.get('tinyoffice.shortTtl')).toBe(String(30 * 86400));
-  // A new shell (the next document) starts at the choice.
+  // A new shell, for the next document, starts with that choice.
   shell = await written(null!);
   expect(shell.querySelector<ToShare>('to-share')!.shortTtl).toBe(30 * 86400);
   d = await open(shell);
   expect(radios().find((r) => r.checked)!.value).toBe(String(30 * 86400));
 });
 
-test('Make calls the short service and shows the link in a read-only field with Copy', async () => {
+test('Make calls the short service and shows the link with Copy', async () => {
   const shell = await written(null!);
   const calls: { url: string; body: { ttl: number } }[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -201,7 +200,7 @@ test('Make calls the short service and shows the link in a read-only field with 
     return new Response(JSON.stringify({ id: 'abcdefg', exp: Date.now() + 7 * DAY }), { status: 201, headers: { 'content-type': 'application/json' } });
   });
   const d = await open(shell);
-  // Said where the lifetime is chosen: it cannot be changed or recalled, and how many a day.
+  // The section says that a short link cannot be changed or recalled, and how many can be made in a day.
   expect(d.querySelector('.to-share-short .to-short-fixed')!.textContent).toBe('A short link can’t be edited or deleted. It expires automatically.');
   expect(d.querySelector('.to-share-short .to-short-fixed + .to-hint')!.textContent).toBe(
     'Encrypted in your browser. Our server stores only the encrypted link and deletes it when it expires. Up to 100 short links a day per address.',
@@ -215,25 +214,25 @@ test('Make calls the short service and shows the link in a read-only field with 
   expect(field.readOnly).toBe(true);
   const copy = field.parentElement!.querySelector<HTMLButtonElement>('button')!;
   expect(copy.textContent!.trim()).toBe('Copy');
-  // Copy sits at the field's right, on its line.
+  // Copy is at the right of the field, on the same line.
   expect(copy.getBoundingClientRect().left).toBeGreaterThanOrEqual(field.getBoundingClientRect().right);
   expect(d.querySelector('.to-short-expires')!.textContent).toMatch(/^Expires in 7 days \(/);
 });
 
-test('a short link says its limit before the press: over it, Make is disabled with the numbers, and the header says it too (Paul, 2026-10-11)', async () => {
-  // Under it: Make is pressable and there is no hint.
+test("a document over the short link's limit disables Make and gives the numbers", async () => {
+  // Under the limit Make is enabled and there is no hint.
   let shell = await written(null!);
   let d = await open(shell);
   expect(d.querySelector<HTMLButtonElement>('.to-make')!.disabled).toBe(false);
   expect(d.querySelector('.to-short-why')).toBeNull();
   expect(shell.querySelector('.to-meter')!.getAttribute('aria-label')).toMatch(/^[\d,]+ of [\d,]+ link characters left$/);
-  // Past some browsers' limit but not a short link's: the header says how much a short link holds.
+  // Too long for some browsers but not for a short link: the header gives the short link's limit.
   shell = await written(null!, `${Array.from({ length: 900 }, () => Math.random().toString(36).slice(2, 8)).join(' ')}\n`);
   expect(shell.querySelector('.to-meter')!.getAttribute('aria-label')).toMatch(/^[\d,]+ characters over the link limit; a short link holds 12,272$/);
   d = await open(shell);
   expect(d.querySelector<HTMLButtonElement>('.to-make')!.disabled).toBe(false);
   expect(d.querySelector('.to-short-why')).toBeNull();
-  // Over it: random words, which do not compress, past what a short link holds.
+  // Over the limit, with random words, which do not compress.
   const words = Array.from({ length: 4000 }, () => Math.random().toString(36).slice(2, 8)).join(' ');
   shell = await written(null!, `${words}\n`);
   d = await open(shell);
@@ -244,24 +243,24 @@ test('a short link says its limit before the press: over it, Make is disabled wi
   expect(d.querySelector('.to-short-why')!.textContent).toBe(
     `This document is ${fmt(n)} characters; a short link holds ${fmt(SHORT_LINK_MAX)}. Shorten it by ${fmt(n - SHORT_LINK_MAX)} and it will fit.`,
   );
-  // Max Link Sizes has the short link, over (opened from the head line, in Share's place).
+  // Max Link Sizes, opened from the head line in place of Share, has the short link as too long.
   d.querySelector<HTMLButtonElement>('.to-fit-words')!.click();
   await until(() => !!shell.querySelector('.to-rooms tr'));
   const row = [...shell.querySelectorAll('.to-rooms tr')].find((r) => r.querySelector('th')?.textContent === 'a short link')!;
   expect(row.classList.contains('over')).toBe(true);
   expect(row.querySelector('td:last-child')!.textContent).toBe(`No, ${fmt(n - SHORT_LINK_MAX)} over`);
-  // The header's meter names the short link, the first place the link no longer fits from the roomiest down.
+  // The header's meter names the short link, the roomiest place where the link does not fit.
   expect(shell.querySelector('.to-meter')!.getAttribute('aria-label')).toMatch(/^[\d,]+ characters over what a short link holds$/);
 });
 
-test('every short link made is kept in the list folded under "n short links kept here", with Remove', async () => {
+test('short links made here are listed, each with Remove', async () => {
   setKeeping(true);
   keepLink({ link: `https://tinier.tinylittleoffice.com/zzzzzzz#${'K'.repeat(43)}`, title: 'Old notes', made: Date.now() - DAY, expires: Date.now() + 3 * DAY });
   const shell = await written(null!, '---\ntitle: New notes\n---\nWords.\n');
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ id: 'abcdefg', exp: Date.now() + 7 * DAY }), { status: 201, headers: { 'content-type': 'application/json' } }));
   const d = await open(shell);
   let kept = d.querySelector<HTMLDetailsElement>('.to-kept-list')!;
-  expect(kept.querySelector('summary')!.textContent).toBe('1 short link kept here');
+  expect(kept.querySelector('summary')!.textContent).toBe('1 short link saved here');
   expect(kept.open).toBe(false);
   kept.querySelector('summary')!.click();
   await until(() => kept.open);
@@ -269,10 +268,10 @@ test('every short link made is kept in the list folded under "n short links kept
   expect(kept.querySelector('li small')!.textContent).toMatch(/^Expires in 3 days/);
 
   d.querySelector<HTMLButtonElement>('.to-make')!.click();
-  await until(() => d.querySelector('.to-kept-list summary')?.textContent === '2 short links kept here');
+  await until(() => d.querySelector('.to-kept-list summary')?.textContent === '2 short links saved here');
   const made = keptLinks().find((l) => l.link.includes('/abcdefg#'))!;
   expect(made).toMatchObject({ title: 'New notes', link: d.querySelector<HTMLInputElement>('.to-short-field')!.value });
-  // Nothing about owning it: the link is all there is.
+  // There is nothing about ownership, only the link.
   expect(d.querySelector('.to-owner, .to-keep, .to-update, .to-forget, .to-extend')).toBeNull();
   expect(Object.keys(made).sort()).toEqual(['expires', 'link', 'made', 'title']);
   // Remove one.
@@ -280,18 +279,18 @@ test('every short link made is kept in the list folded under "n short links kept
   kept.open = true;
   await tick();
   [...kept.querySelectorAll<HTMLButtonElement>('li button')].at(-1)!.click();
-  await until(() => d.querySelector('.to-kept-list summary')?.textContent === '1 short link kept here');
+  await until(() => d.querySelector('.to-kept-list summary')?.textContent === '1 short link saved here');
   dropKept(made.link);
 });
 
-test('the QR code: drawn inline when the link fits, with PNG and SVG; else one sentence why', async () => {
+test('the QR code is drawn with PNG and SVG, or a sentence says why there is none', async () => {
   let shell = await written(null!);
   let d = await open(shell);
   const qr = () => d.querySelector('.to-share-qr')!;
   expect(qr().querySelector('.to-qr-code svg')).not.toBeNull();
   expect([...qr().querySelectorAll('button')].map((b) => b.textContent!.trim())).toContain('PNG');
   expect([...qr().querySelectorAll('button')].map((b) => b.textContent!.trim())).toContain('SVG');
-  // Too much for any code: random words, which do not compress.
+  // Random words do not compress, so this is too much for any code.
   const words = Array.from({ length: 900 }, () => Math.random().toString(36).slice(2, 8)).join(' ');
   shell = await written(null!, `${words}\n`);
   expect(decodeDoc(location.hash.split('/').pop()!)).toContain(words.slice(0, 20));
@@ -300,9 +299,9 @@ test('the QR code: drawn inline when the link fits, with PNG and SVG; else one s
   expect(qr().querySelector('.to-qr-why')!.textContent).toMatch(/^This document is [\d,]+ bytes; the largest QR code holds/);
 });
 
-/* ---------- a preview with a link shared with a network ---------- */
+/* ---------- the preview card for a link sent to a network ---------- */
 
-/** The site's /card, stubbed: what was posted to it, and the id it hands back (or a failure). */
+/** Stubs the site's /card: records what is posted and answers with an id or a failure. */
 function cards(answer: 'ok' | 'offline' | 429 = 'ok') {
   const posted: { url: string; body: { png: string; title: string; text: string; app: string } }[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -314,27 +313,30 @@ function cards(answer: 'ok' | 'offline' | 429 = 'ok') {
   });
   return posted;
 }
-/** Press a network's button, say Go to the link guard, and return the address the compose box opened at. */
+/** Presses a network's button, chooses Go in the link guard, and returns the address that opens. */
 async function press(d: ToDialog, service: string, opened: { mock: { calls: unknown[][] } }) {
   const before = opened.mock.calls.length;
   d.querySelector<HTMLButtonElement>(`.to-post-${service}`)!.click();
-  // The card is drawn and posted first, which GitHub's runner under load takes seconds over (as test/browser/agents.test.ts found).
+  // The card is drawn and posted first, which takes seconds on GitHub's runner.
   await until(() => !!document.querySelector('to-dialog.to-link-guard dialog[open] .lg-go'), 20_000, 'the link guard never asked: the card is drawn and posted first');
   document.querySelector<HTMLButtonElement>('to-dialog.to-link-guard .lg-go')!.click();
   await until(() => opened.mock.calls.length > before);
   await until(() => !document.querySelector('to-dialog.to-link-guard dialog[open]'));
   return String(opened.mock.calls.at(-1)![0]);
 }
-/** The link inside a compose box's address. */
+/** The link in the address of a network's form. */
 const linkIn = (compose: string) => /https?:\/\/\S+/.exec(new URL(compose).searchParams.get('text') ?? new URL(compose).searchParams.get('url') ?? '')![0];
 
-/** The link a network gets: the card's id in the path, /c/<id>, before the hash (kit/share/card.ts withCardId). */
+/**
+ * The link that a network gets, with the card's id in the path, /c/<id>, before the hash (withCardId in
+ * kit/share/card.ts).
+ */
 const cardLink = (link: string, id: string) => {
   const u = new URL(link);
   return `${u.origin}${u.pathname.replace(/[^/]*$/, '')}c/${id}${u.hash}`;
 };
 
-test('with the switch on (it is, unless turned off), Bluesky uploads one card of the first page and posts the link with /c/<id> before the #; X then uploads nothing more', async () => {
+test('with previews on, the first network uploads one card, and the next reuses it', async () => {
   const shell = await written(null!, '---\ntitle: Garden plan\n---\n# Garden plan\n\nTomatoes by the fence, beans on the trellis.\n');
   const posted = cards();
   const opened = vi.spyOn(window, 'open').mockImplementation(() => null);
@@ -345,14 +347,14 @@ test('with the switch on (it is, unless turned off), Bluesky uploads one card of
   expect(d.querySelector('.to-share-preview small')!.textContent).toBe(
     'A picture of the first page and the title are kept readable on our server for a month so the network can fetch them. The document itself is not.',
   );
-  // At the top of the networks: before their buttons.
+  // The switch is above the networks' buttons.
   expect(d.querySelector('.to-share-preview')!.compareDocumentPosition(d.querySelector('.to-post')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const bluesky = await press(d, 'bluesky', opened);
   expect(new URL(bluesky).host).toBe('bsky.app');
   expect(posted).toHaveLength(1);
   expect(posted[0].url).toBe(`${location.origin}${location.pathname.replace(/[^/]*$/, '')}card`);
   expect(posted[0].body).toMatchObject({ title: 'Garden plan', text: 'Tomatoes by the fence, beans on the trellis.', app: 'write' });
-  // A PNG of 1200 by 630, as the server will take it.
+  // A PNG of 1200 by 630, the size the server accepts.
   const png = Uint8Array.from(atob(posted[0].body.png), (c) => c.charCodeAt(0));
   expect([...png.slice(1, 4)].map((c) => String.fromCharCode(c)).join('')).toBe('PNG');
   const bitmap = await createImageBitmap(new Blob([png], { type: 'image/png' }));
@@ -360,13 +362,13 @@ test('with the switch on (it is, unless turned off), Bluesky uploads one card of
   expect(png.length).toBeLessThanOrEqual(400 * 1024);
   const link = linkIn(bluesky);
   expect(link).toBe(cardLink(shell.link, 'k8hwicw'));
-  // The same document to another network: the same card, nothing uploaded again.
+  // The same document to another network reuses the card.
   const x = await press(d, 'x', opened);
   expect(posted).toHaveLength(1);
   expect(new URL(x).searchParams.get('url')).toBe(link);
 });
 
-test('at 1100 wide the two copies are side by side, equal, each name on one line', async () => {
+test('at 1100 wide the two links are side by side and the same size', async () => {
   await page.viewport(1100, 800);
   try {
     const shell = await written(null!);
@@ -386,7 +388,7 @@ test('at 1100 wide the two copies are side by side, equal, each name on one line
   }
 });
 
-test('with the switch off, nothing is uploaded and the link has no card; the choice is kept; Edit link and Email never upload', async () => {
+test('with previews off nothing is uploaded, and the choice is kept', async () => {
   const shell = await written(null!, '---\ntitle: Quiet\n---\nNot for a feed.\n');
   const posted = cards();
   const opened = vi.spyOn(window, 'open').mockImplementation(() => null);
@@ -405,7 +407,7 @@ test('with the switch off, nothing is uploaded and the link has no card; the cho
   const bluesky = await press(d, 'bluesky', opened);
   expect(posted).toHaveLength(0);
   expect(linkIn(bluesky)).toBe(shell.link);
-  // The next Share opens with it off.
+  // The switch is off the next time Share opens.
   d.close();
   const again = await written(null!, '---\ntitle: Quieter\n---\nStill not.\n');
   d = await open(again);
@@ -413,7 +415,7 @@ test('with the switch off, nothing is uploaded and the link has no card; the cho
   store.remove('tinyoffice.preview');
 });
 
-test('an upload that fails shares without a preview and says why: offline, or the day’s hundred', async () => {
+test('a failed upload shares without a preview and says why', async () => {
   for (const [answer, why] of [
     ['offline', 'the server could not be reached'],
     [429, 'a hundred previews a day from one address'],
@@ -431,9 +433,9 @@ test('an upload that fails shares without a preview and says why: offline, or th
   }
 });
 
-/* ---------- a network's button while its card is drawn and posted ---------- */
+/* ---------- a network's button while its card is made ---------- */
 
-/** The site's /card, stubbed and held open until `release`: what was posted, and whether it then answers or fails. */
+/** Stubs the site's /card so that the answer waits for `release`, and then succeeds or fails. */
 function heldCards(answer: 'ok' | 'offline' = 'ok') {
   const posted: string[] = [];
   let release = () => {};
@@ -446,7 +448,7 @@ function heldCards(answer: 'ok' | 'offline' = 'ok') {
   });
   return { posted, release: () => release() };
 }
-/** Every change a button's words or aria-busy go through, from now on. */
+/** Records each change of a button's text and aria-busy from now on. */
 function watch(btn: HTMLElement) {
   const seen: string[] = [];
   const o = new MutationObserver(() => seen.push(`${btn.textContent!.trim()}|${btn.getAttribute('aria-busy')}`));
@@ -457,7 +459,7 @@ function watch(btn: HTMLElement) {
 const guardOpen = () => !!document.querySelector('to-dialog.to-link-guard dialog[open] .lg-go');
 const postButton = (d: ToDialog, s: string) => d.querySelector<HTMLButtonElement>(`.to-post-${s}`)!;
 
-test('Paul, 2026-10-12: "Make it look like the button is working": Bluesky says Making the preview… while its card is posted, a second press does nothing, and the guard returns the focus to it', async () => {
+test("a network's button shows that it is working and ignores a second press", async () => {
   const shell = await written(null!, '---\ntitle: Slow card\n---\nOn a slow line.\n');
   const { posted, release } = heldCards();
   const opened = vi.spyOn(window, 'open').mockImplementation(() => null);
@@ -468,13 +470,13 @@ test('Paul, 2026-10-12: "Make it look like the button is working": Bluesky says 
   bluesky.click();
   await until(() => posted.length === 1 && bluesky.getAttribute('aria-busy') === 'true', 20_000, 'the card was never posted: it is drawn first, slowly under load');
   expect(bluesky.textContent!.trim()).toBe('Making the preview…');
-  // The disabled look, but not disabled: it keeps the focus.
+  // It looks disabled but is not, so that it keeps the focus.
   expect(bluesky.disabled).toBe(false);
   expect(getComputedStyle(bluesky).opacity).toBe('0.5');
   expect(document.activeElement).toBe(bluesky);
   expect(x.textContent!.trim()).toBe('X');
   expect(x.hasAttribute('aria-busy')).toBe(false);
-  // A second press, on another network or on Email, opens nothing and posts nothing.
+  // A press on another network or on Email opens and posts nothing.
   x.click();
   postButton(d, 'email').click();
   bluesky.click();
@@ -494,7 +496,7 @@ test('Paul, 2026-10-12: "Make it look like the button is working": Bluesky says 
   expect(posted).toHaveLength(1);
 });
 
-test('Email, and a network with the switch off, open the guard at once and never change their words', async () => {
+test('Email, or a network with previews off, opens the guard at once', async () => {
   const shell = await written(null!, '---\ntitle: No card\n---\nPlain.\n');
   const { posted } = heldCards();
   const opened = vi.spyOn(window, 'open').mockImplementation(() => null);
@@ -511,7 +513,7 @@ test('Email, and a network with the switch off, open the guard at once and never
   expect(posted).toHaveLength(0);
 });
 
-test('an upload that fails while the button is busy: the toast says so, the words come back, and the guard opens with the plain link', async () => {
+test('a failed upload shows a toast and opens the guard with the plain link', async () => {
   const shell = await written(null!, '---\ntitle: Offline card\n---\nNo line.\n');
   const { posted, release } = heldCards('offline');
   const opened = vi.spyOn(window, 'open').mockImplementation(() => null);
@@ -530,7 +532,7 @@ test('an upload that fails while the button is busy: the toast says so, the word
   expect(linkIn(String(opened.mock.calls[0][0]))).toBe(shell.link);
 });
 
-test('the share sheet carries the card too; a document with a password shows no switch and makes no card', async () => {
+test('the share sheet gets the card, but a document with a password makes none', async () => {
   const shell = await written(null!, '---\ntitle: Sheet share\n---\nTo the phone.\n');
   const posted = cards();
   const sent: ShareData[] = [];
@@ -553,7 +555,7 @@ test('the share sheet carries the card too; a document with a password shows no 
 
 /* ---------- a document with a password ---------- */
 
-/** A sheet sealed with a password, opened with it: the shell's own document, its link ciphertext. */
+/** Opens a sheet locked with a password, so that the shell's link is ciphertext. */
 async function sealedSheet(title: string) {
   const text = `---\ntitle: ${title}\n---\nName | Phone\n--- | ---\nAda | 555 0101\n`;
   const shell = await mount(`#/b2/sheet/${await pack(text, await lockWith('pw'))}`);
@@ -566,10 +568,10 @@ async function sealedSheet(title: string) {
   return shell;
 }
 
-test('a sealed document says nothing of itself: Share… sends no picture and no title, and Post, the QR file, the embed and a kept short link carry no title', async () => {
+test('sharing a locked document gives away neither its title nor a picture', async () => {
   const shell = await sealedSheet('Mutual aid contacts');
   const sent: ShareData[] = [];
-  // The device's share sheet, which takes files.
+  // Stubs the device's share sheet, which takes files.
   Object.defineProperty(navigator, 'share', { configurable: true, value: async (data: ShareData) => void sent.push(data) });
   Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
   onTestFinished(() => void (delete (navigator as { share?: unknown }).share, delete (navigator as { canShare?: unknown }).canShare));
@@ -580,7 +582,7 @@ test('a sealed document says nothing of itself: Share… sends no picture and no
   expect(sent[0].files).toBeUndefined();
   expect(`${sent[0].title} ${sent[0].text}`).not.toContain('Mutual aid');
   expect(sent[0].url).toBe(shell.link);
-  // Post: the compose box's words are not the title.
+  // Post: the text does not have the title.
   const opened = vi.spyOn(window, 'open').mockImplementation(() => null);
   for (const cls of ['x', 'email']) {
     d.querySelector<HTMLButtonElement>(`.to-post-${cls}`)!.click();
@@ -590,7 +592,7 @@ test('a sealed document says nothing of itself: Share… sends no picture and no
     expect(decodeURIComponent(String(opened.mock.calls.pop()![0]))).not.toContain('Mutual aid');
     await tick(30);
   }
-  // The QR code's file is "document-qr".
+  // The QR code's file is named "document-qr".
   const names: string[] = [];
   const w = window as unknown as { showSaveFilePicker?: unknown };
   const had = w.showSaveFilePicker;
@@ -602,13 +604,13 @@ test('a sealed document says nothing of itself: Share… sends no picture and no
     w.showSaveFilePicker = had;
   }
   expect(names).toEqual(['document-qr.svg']);
-  // The embed code's frame is not named after it.
+  // The embed code's frame does not have the title.
   await clipboard(async (copied) => {
     d.querySelector<HTMLButtonElement>('.to-copy-embed')!.click();
     await until(() => copied().includes('<iframe'));
     expect(copied()).not.toContain('Mutual aid');
   });
-  // A short link kept under Saved keeps no title.
+  // A short link kept on the device has no title.
   setKeeping(true);
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ id: 'abcdefg', exp: Date.now() + 7 * DAY }), { status: 201, headers: { 'content-type': 'application/json' } }));
   d.querySelector<HTMLButtonElement>('.to-make')!.click();
@@ -628,7 +630,7 @@ async function arrive(days: number, extra = '', ready = 'to-write-editor', doc =
   return shell;
 }
 
-test('the banner: how long the link has left, coloured by how soon', async () => {
+test('the banner says how long the link has left, with a color for how soon', async () => {
   for (const [days, words, urgency] of [
     [12, 'This link expires in 12 days', 'ok'],
     [3, 'This link expires in 3 days', 'soon'],
@@ -638,15 +640,15 @@ test('the banner: how long the link has left, coloured by how soon', async () =>
     const banner = shell.querySelector<HTMLElement>('.to-arrival')!;
     expect(banner.querySelector('.to-arrival-words')!.textContent).toBe(words);
     expect(banner.classList.contains(urgency)).toBe(true);
-    // Big, above the bar, below the header.
+    // It is large, above the bar and below the header.
     expect(parseFloat(getComputedStyle(banner.querySelector('.to-arrival-words')!).fontSize)).toBeGreaterThanOrEqual(20);
     expect(banner.compareDocumentPosition(shell.querySelector('to-bar')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const header = shell.querySelector('.to-header')!.getBoundingClientRect();
     expect(Math.round(banner.getBoundingClientRect().top)).toBe(Math.round(header.bottom));
-    // A short link cannot be extended: the banner has no Extend.
+    // There is no Extend, because a short link cannot be extended.
     expect(banner.querySelector('.to-arrival-extend')).toBeNull();
   }
-  // Each colour differs from the next, and the words read on it.
+  // The colors differ, and the text is readable on each.
   const colours: string[] = [];
   for (const days of [12, 3, 0.1]) {
     const b = (await arrive(days)).querySelector<HTMLElement>('.to-arrival')!;
@@ -655,7 +657,7 @@ test('the banner: how long the link has left, coloured by how soon', async () =>
   expect(new Set(colours).size).toBe(3);
 });
 
-test('the banner: a plain document has none; Close puts it away for the visit', async () => {
+test('a plain document has no banner, and Close hides it for the visit', async () => {
   const plain = await written(null!);
   expect(plain.querySelector('.to-arrival')).toBeNull();
   const shell = await arrive(12);
@@ -663,7 +665,7 @@ test('the banner: a plain document has none; Close puts it away for the visit', 
   await until(() => !shell.querySelector('.to-arrival'));
 });
 
-test('Copy into a new document opens the same document as a fresh plain link, "Copy of …", in a new tab', async () => {
+test('Copy into a new document opens a copy in a new tab with a plain link', async () => {
   const shell = await arrive(12);
   const opened: string[] = [];
   vi.spyOn(window, 'open').mockImplementation((url?: string | URL) => (opened.push(String(url)), null));
@@ -677,8 +679,8 @@ test('Copy into a new document opens the same document as a fresh plain link, "C
   await until(() => said() === 'A copy opened in a new tab');
 });
 
-test('the banner on the Display Link too, at the top', async () => {
-  // "?s=…&d&x=…" still reads as the Display Link.
+test('the Display Link has the banner at the top too', async () => {
+  // "?s=…&d&x=…" is still read as a Display Link.
   const shell = await arrive(5, '&d', '.to-display');
   const banner = shell.querySelector<HTMLElement>('.to-arrival')!;
   expect(banner.classList.contains('soon')).toBe(true);
@@ -687,7 +689,7 @@ test('the banner on the Display Link too, at the top', async () => {
 
 /* ---------- phones ---------- */
 
-test('at 390px: the Share dialog is one full-screen sheet, nothing wider, every button inside the screen; the banner too', async () => {
+test('at 390px Share is a full-screen sheet with all its buttons on the screen', async () => {
   await page.viewport(390, 844);
   try {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ id: 'abcdefg', exp: Date.now() + 7 * DAY }), { status: 201, headers: { 'content-type': 'application/json' } }));

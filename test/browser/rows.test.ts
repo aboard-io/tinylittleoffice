@@ -1,8 +1,6 @@
-// The kit's rows controller (src/kit/text/rows.ts) against a tiny host: a list of words, each at a depth, its family the
-// deeper rows after it. Every behaviour the standard gives rows chosen whole (docs/editing.md §3, §6): choosing by the
-// handle and by Shift+arrows (both ways, turning at the anchor), Select All, letting go, Delete, Tab, Alt+arrows, Mod+D,
-// the clipboard, a drag by pointer events with its target drawn, a tap outside, the bar under the range and its order,
-// and a finger's hold on a handle extending.
+// The kit's rows controller (src/kit/text/rows.ts) with a small host: a list of words with depths, where a row's
+// children are the deeper rows after it. It covers selecting whole rows and what keys, the bar, the clipboard and
+// dragging do with them (docs/editing.md).
 import { test, expect, vi } from 'vitest';
 import { html, LitElement } from 'lit';
 import { Rows, lastCopied, type RowRange, type RowSpan } from '../../src/kit/text/rows.ts';
@@ -124,26 +122,26 @@ function pointer(on: HTMLElement, type: string, x: number, y: number, more: Poin
   on.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 3, isPrimary: true, button: 0, pointerType: 'mouse', clientX: x, clientY: y, ...more }));
 }
 
-test('a tap on a handle chooses the row; Shift+tap extends; the bar comes up under the range in the standard’s order and goes when it is let go', async () => {
+test('a tap on a handle selects a row and shows the bar, and Shift+tap extends', async () => {
   const el = await host(['a', 'b', ['b1', 1], 'c']);
   expect(barOpen(el)).toBe(false);
   handle(el, 1).click();
   await settle(el);
-  // A row's family is chosen with it.
+  // A row's children are selected with it.
   expect(ranged(el)).toEqual([1, 2]);
   expect(el.rows.range).toEqual({ anchor: 1, focus: 1 });
   expect(document.activeElement).toBe(box(el));
   expect(barOpen(el)).toBe(true);
   const labels = [...el.querySelectorAll('.to-rows-context .to-context > *')].map((b) => (b.getAttribute('role') === 'separator' ? '|' : b.getAttribute('aria-label')));
   expect(labels).toEqual(['Edit', 'Move up', 'Move down', 'Numbered', 'Indent', 'Outdent', 'Duplicate', '|', 'Copy', 'Cut', 'Paste', '|', 'Delete']);
-  // The bar sits under the range.
+  // The bar is under the selected rows.
   const bar = el.querySelector<HTMLElement>('.to-rows-context .to-context')!.getBoundingClientRect();
   expect(bar.top).toBeGreaterThanOrEqual(el.querySelector('.row[data-i="2"]')!.getBoundingClientRect().bottom - 1);
   expect(barButton(el, 'Move up').disabled).toBe(false);
   handle(el, 3).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
   await settle(el);
   expect(ranged(el)).toEqual([1, 2, 3]);
-  // Edit: the caret into the focus row.
+  // Edit puts the caret in the focus row.
   barButton(el, 'Edit').click();
   await settle(el);
   expect(el.rows.range).toBeNull();
@@ -151,20 +149,20 @@ test('a tap on a handle chooses the row; Shift+tap extends; the bar comes up und
   expect(barOpen(el)).toBe(false);
 });
 
-test('Shift+Down from the words chooses the row; Shift+arrows extend both ways and turn at the anchor; Mod+A takes every row', async () => {
+test('Shift+arrows extend the selection both ways, and Mod+A selects all rows', async () => {
   const el = await host(['a', 'b', ['b1', 1], 'c', 'd']);
   words(el, 1).sel = caret(0, 1);
   await settle(el);
   await key(el, words(el, 1).tx, 'ArrowDown', { shiftKey: true });
   expect(el.rows.range).toEqual({ anchor: 1, focus: 1 });
-  // Down past a family goes to the row after it.
+  // Down from a row with children goes to the row after them.
   await key(el, box(el), 'ArrowDown', { shiftKey: true });
   expect(el.rows.range).toEqual({ anchor: 1, focus: 3 });
   expect(ranged(el)).toEqual([1, 2, 3]);
   await key(el, box(el), 'ArrowUp', { shiftKey: true });
   await key(el, box(el), 'ArrowUp', { shiftKey: true });
   await key(el, box(el), 'ArrowUp', { shiftKey: true });
-  // Past the anchor the range turns: from a to b.
+  // Past the anchor the range reverses: from a to b.
   expect(el.rows.range).toEqual({ anchor: 1, focus: 0 });
   expect(ranged(el)).toEqual([0, 1, 2]);
   await key(el, box(el), 'ArrowDown', { shiftKey: true });
@@ -174,7 +172,7 @@ test('Shift+Down from the words chooses the row; Shift+arrows extend both ways a
   expect(ranged(el)).toEqual([0, 1, 2, 3, 4]);
 });
 
-test('letting go: Escape and Enter put the caret in the focus row, plain arrows in the row past the range; words focused let go; Escape in words chooses the row', async () => {
+test('Escape, Enter, an arrow or a focus in text clears the selection', async () => {
   const el = await host(['a', 'b', 'c', 'd']);
   handle(el, 1).click();
   await settle(el);
@@ -195,24 +193,24 @@ test('letting go: Escape and Enter put the caret in the focus row, plain arrows 
   await settle(el);
   await key(el, box(el), 'ArrowUp');
   expect(el.log.at(-1)).toBe('edit 0 end');
-  // Typing does nothing to chosen rows.
+  // Typing does nothing to selected rows.
   handle(el, 1).click();
   await settle(el);
   const x = await key(el, box(el), 'x');
   expect(x.defaultPrevented).toBe(false);
   expect(ws(el)).toBe('a b c d');
-  // The focus going into words lets the range go.
+  // Focusing text clears the selection.
   words(el, 3).tx.focus();
   await settle(el);
   expect(el.rows.range).toBeNull();
-  // Escape in a row's words steps out to the row, chosen.
+  // Escape in a row's text selects the row.
   words(el, 2).sel = caret(0, 1);
   await settle(el);
   await key(el, words(el, 2).tx, 'Escape');
   expect(el.rows.range).toEqual({ anchor: 2, focus: 2 });
 });
 
-test('Delete, Tab and Shift+Tab, Alt+Up/Down and Mod+D act on the range; refused ones are disabled in the bar', async () => {
+test('Delete, Tab, Alt+Up and Down and Mod+D act on the selected rows', async () => {
   const el = await host(['a', 'b', 'c', 'd']);
   handle(el, 1).click();
   await settle(el);
@@ -235,7 +233,7 @@ test('Delete, Tab and Shift+Tab, Alt+Up/Down and Mod+D act on the range; refused
   const dup = await key(el, box(el), 'd', { metaKey: true });
   expect(dup.defaultPrevented).toBe(true);
   expect(ws(el)).toBe('a b c b c d');
-  // The copy is chosen.
+  // The copy is selected.
   expect(ranged(el)).toEqual([3, 4]);
   await key(el, box(el), 'Backspace');
   expect(ws(el)).toBe('a b c d');
@@ -248,7 +246,7 @@ test('Delete, Tab and Shift+Tab, Alt+Up/Down and Mod+D act on the range; refused
   expect(ws(el)).toBe('b c d');
 });
 
-test('the clipboard: copy and cut give the host’s text and HTML (and keep them for the bar’s Paste); a paste goes in place of the range; outside words only', async () => {
+test('copy, cut and paste act on selected rows, but not inside text', async () => {
   const el = await host(['a', ['a1', 1], 'b']);
   handle(el, 0).click();
   await settle(el);
@@ -257,7 +255,7 @@ test('the clipboard: copy and cut give the host’s text and HTML (and keep them
   expect(dt.getData('text/plain')).toBe('- a\n  - a1\n');
   expect(dt.getData('text/html')).toBe('<ul><li>a</li><li>a1</li></ul>');
   expect(lastCopied()).toEqual({ text: '- a\n  - a1\n', html: '<ul><li>a</li><li>a1</li></ul>' });
-  // Copied with nothing focused: the body has it.
+  // Copy with nothing focused: the event comes from the body.
   (document.activeElement as HTMLElement).blur();
   const body = new DataTransfer();
   document.body.dispatchEvent(new ClipboardEvent('copy', { clipboardData: body, bubbles: true, cancelable: true }));
@@ -270,7 +268,7 @@ test('the clipboard: copy and cut give the host’s text and HTML (and keep them
   await settle(el);
   expect(el.log.at(-1)).toBe('paste "- x\\n- y" 2-3');
   expect(el.rows.range).toBeNull();
-  // Cut: copied, then the rows go.
+  // Cut copies and then deletes the rows.
   handle(el, 0).click();
   await settle(el);
   const cut = new DataTransfer();
@@ -278,7 +276,7 @@ test('the clipboard: copy and cut give the host’s text and HTML (and keep them
   await settle(el);
   expect(cut.getData('text/plain')).toBe('- a\n  - a1\n');
   expect(ws(el)).toBe('b');
-  // With no range, a copy in the words is the words' own.
+  // With no rows selected, a copy in the text is the browser's.
   words(el, 0).sel = caret(0, 1);
   await settle(el);
   const mine = new DataTransfer();
@@ -287,7 +285,7 @@ test('the clipboard: copy and cut give the host’s text and HTML (and keep them
   expect(mine.getData('text/html')).not.toBe('<ul><li>a</li><li>a1</li></ul>');
 });
 
-test('the bar’s Paste reads the system clipboard where the page may, else what was copied here', async () => {
+test("the bar's Paste works with or without the system clipboard", async () => {
   const el = await host(['a', 'b']);
   handle(el, 0).click();
   await settle(el);
@@ -299,7 +297,7 @@ test('the bar’s Paste reads the system clipboard where the page may, else what
   expect(el.log.find((l) => l.startsWith('paste'))).toBe('paste "- a\\n" 1-2');
 });
 
-test('a tap outside the host lets the range go; a tap in the bar does not', async () => {
+test('a tap outside the host clears the selection, and one in the bar does not', async () => {
   const el = await host(['a', 'b']);
   handle(el, 0).click();
   await settle(el);
@@ -314,7 +312,7 @@ test('a tap outside the host lets the range go; a tap in the bar does not', asyn
   expect(barOpen(el)).toBe(false);
 });
 
-test('a finger: a second tap on another handle chooses afresh; a handle pressed and held extends the range to it; a tap without movement is a choose, not a drag', async () => {
+test('touch: a tap selects one row, and a handle held extends to its row', async () => {
   const el = await host(['a', 'b', 'c', 'd']);
   const at = (i: number) => {
     const r = handle(el, i).getBoundingClientRect();
@@ -329,11 +327,12 @@ test('a finger: a second tap on another handle chooses afresh; a handle pressed 
   tap(0);
   await settle(el);
   expect(el.rows.range).toEqual({ anchor: 0, focus: 0 });
-  // A second tap is not a Shift: the first row is let go (Paul, 2026-10-13: a slide tapped stayed chosen when the next was tapped).
+  // A second tap is not a Shift+tap, so the first row is deselected.
   tap(2);
   await settle(el);
   expect(ranged(el)).toEqual([2]);
-  // Held still for half a second, a handle extends the range to its row while the finger is still down; the lift and the click after add nothing.
+  // After half a second on a handle the selection extends to its row, before the finger lifts. The lift and the click
+  // after it change nothing.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
     const [x, y] = at(0);
@@ -345,7 +344,7 @@ test('a finger: a second tap on another handle chooses afresh; a handle pressed 
     pointer(handle(el, 0), 'pointerup', x, y, { pointerType: 'touch' });
     handle(el, 0).click();
     expect(el.rows.range).toEqual({ anchor: 2, focus: 0 });
-    // A hold that moves on is neither a drag nor a second choose.
+    // Moving after the hold neither drags nor selects.
     const [x3, y3] = at(3);
     pointer(handle(el, 3), 'pointerdown', x3, y3, { pointerType: 'touch' });
     vi.advanceTimersByTime(500);
@@ -354,7 +353,7 @@ test('a finger: a second tap on another handle chooses afresh; a handle pressed 
     expect(el.rows.drag).toBeNull();
     pointer(handle(el, 3), 'pointerup', x3 + 20, y3 + 20, { pointerType: 'touch' });
     expect(el.rows.range).toEqual({ anchor: 2, focus: 3 });
-    // A tap lifted before the hold is a tap: the timer is cleared with it.
+    // A lift before the hold is a tap and cancels the timer.
     const [x1, y1] = at(1);
     pointer(handle(el, 1), 'pointerdown', x1, y1, { pointerType: 'touch' });
     vi.advanceTimersByTime(100);
@@ -366,7 +365,7 @@ test('a finger: a second tap on another handle chooses afresh; a handle pressed 
   }
   await settle(el);
   expect(ranged(el)).toEqual([1]);
-  // With a mouse, a second tap chooses afresh too.
+  // With a mouse, too, a second click selects only that row.
   const [x, y] = at(0);
   pointer(handle(el, 0), 'pointerdown', x, y);
   pointer(handle(el, 0), 'pointerup', x, y);
@@ -374,25 +373,25 @@ test('a finger: a second tap on another handle chooses afresh; a handle pressed 
   expect(ranged(el)).toEqual([0]);
 });
 
-test('a drag by the handle: past 6px it carries the row, the target is drawn after a row (under it on its right half), never inside its own family; the drop goes to the host', async () => {
+test('dragging a handle moves the row after or under another, not into itself', async () => {
   const el = await host(['a', ['a1', 1], 'b', 'c']);
   const h = handle(el, 0).getBoundingClientRect();
   const row = (i: number) => el.querySelector<HTMLElement>(`.row[data-i="${i}"]`)!.getBoundingClientRect();
   pointer(handle(el, 0), 'pointerdown', h.left + 4, h.top + 4);
   pointer(handle(el, 0), 'pointermove', h.left + 7, h.top + 6);
   expect(el.rows.drag).toBeNull();
-  // Over its own child: no target.
+  // Over its own child there is no target.
   pointer(handle(el, 0), 'pointermove', row(1).left + 40, row(1).top + 20);
   expect(el.rows.drag).toMatchObject({ id: 0, over: null });
   expect(document.querySelector<HTMLElement>('.to-rows-target')?.hidden ?? true).toBe(true);
-  // The left half of b: after it.
+  // Over the left half of b: after it.
   pointer(handle(el, 0), 'pointermove', row(2).left + 40, row(2).top + 20);
   await settle(el);
   expect(el.rows.drag).toMatchObject({ id: 0, over: 2, how: 'after' });
   const line = document.querySelector<HTMLElement>('.to-rows-target')!;
   expect(line.hidden).toBe(false);
-  // At the normal size (a rem BASE × 16px, kit/ui/zoom.ts): the line on the screen lies along the row's bottom edge,
-  // starting at its left padding, both measured on the screen.
+  // At the normal size (a rem is BASE × 16px, kit/ui/zoom.ts) the line is along the row's bottom edge and starts at its
+  // left padding, both measured on the screen.
   expect(remScale()).toBe(BASE);
   const rowEl = el.querySelector<HTMLElement>('.row[data-i="2"]')!;
   const pad = parseFloat(getComputedStyle(rowEl).paddingLeft) || 0;
@@ -400,7 +399,7 @@ test('a drag by the handle: past 6px it carries the row, the target is drawn aft
   expect(Math.abs(line.getBoundingClientRect().left - (row(2).left + pad))).toBeLessThan(2);
   expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(row(2).right);
   const after = line.getBoundingClientRect().left;
-  // Its right half: under it, the line stepped in.
+  // Over its right half: under it, with the line indented.
   pointer(handle(el, 0), 'pointermove', row(2).right - 20, row(2).top + 20);
   expect(el.rows.drag).toMatchObject({ over: 2, how: 'under' });
   expect(line.getBoundingClientRect().left).toBeGreaterThan(after);
@@ -410,7 +409,7 @@ test('a drag by the handle: past 6px it carries the row, the target is drawn aft
   expect(el.log.at(-1)).toBe('drop 0 under 2');
   expect(el.rows.drag).toBeNull();
   expect(document.querySelector('.to-rows-target')).toBeNull();
-  // The click after a drag is not a choose.
+  // The click after a drag selects nothing.
   expect(el.rows.range).toBeNull();
   // pointercancel drops nothing.
   pointer(handle(el, 3), 'pointerdown', h.left + 4, row(3).top + 4);
@@ -420,7 +419,7 @@ test('a drag by the handle: past 6px it carries the row, the target is drawn aft
   expect(el.log.at(-1)).toBe('drop 0 under 2');
 });
 
-test('near the scroller’s edge a drag scrolls it; the handle alone has touch-action none, and is 44px to a coarse pointer', async () => {
+test("dragging near the scroller's edge scrolls, and the handle is 44px for touch", async () => {
   const el = await host(Array.from({ length: 30 }, (_, i) => `r${i}`));
   const list = box(el);
   list.style.maxHeight = '200px';
@@ -436,7 +435,7 @@ test('near the scroller’s edge a drag scrolls it; the handle alone has touch-a
   await settle(el);
   expect(getComputedStyle(handle(el, 0)).touchAction).toBe('none');
   expect(getComputedStyle(el.querySelector('.row')!).touchAction).not.toBe('none');
-  // The coarse-pointer rule: a finger's 44 (--to-touch) ::before round the handle.
+  // The rule for coarse pointers: a ::before of 44px (--to-touch) around the handle.
   const rule = [...document.styleSheets]
     .flatMap((s) => [...s.cssRules])
     .flatMap((r) => (r instanceof CSSLayerBlockRule ? [...r.cssRules] : [r]))

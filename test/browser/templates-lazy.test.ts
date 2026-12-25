@@ -1,7 +1,6 @@
-// An app's templates are a file of their own, loaded when asked for (Paul, 2026-10-11: "Lazy templates is right"):
-// the list shows Blank at once and grows when the rest arrive, with no spinner; a pointer over an app's row asks
-// ahead of the tap; a template chosen opens its own document; and a language chosen asks for them again, since the
-// names follow it.
+// An app's templates are a separate file, loaded when needed. The list shows Blank at once and grows when the file
+// arrives. A pointer over the app's row starts the load early. After a change of language the templates are loaded
+// again, because their names are translated.
 import { test, expect, afterEach } from 'vitest';
 import { render, html } from 'lit';
 import { mount, tick, until } from './helpers.ts';
@@ -15,7 +14,7 @@ import { templates as sheetTemplates } from '../../src/apps/sheet/templates.ts';
 
 afterEach(async () => {
   await setLanguage(null);
-  // A load still on its way from this test must not land in the next one's cache (it did, on a slow runner).
+  // Wait for a load from this test to end, or it would fill the next test's cache.
   await forgetTemplates();
   history.replaceState(null, '', location.pathname);
 });
@@ -52,7 +51,7 @@ test('the list shows Blank at once and the rest when they arrive', async () => {
   el.hide();
 });
 
-test('the Spreadsheet’s templates: asked for as a pointer comes over its row, Blank first, and one chosen opens its document', async () => {
+test("the Spreadsheet's templates load when a pointer is over its row", async () => {
   const shell = await mount('');
   const sheet = appOf('sheet')!;
   const row = [...shell.querySelectorAll<HTMLElement>('.to-app')].find((x) => x.querySelector('.to-app-name')!.textContent === 'Spreadsheet')!;
@@ -67,7 +66,7 @@ test('the Spreadsheet’s templates: asked for as a pointer comes over its row, 
   expect(decodeDoc(location.hash.slice('#/b2/sheet/'.length))).toBe(want[1].doc);
 });
 
-test('a language chosen while a list is open: the templates are forgotten, asked for again, and the open list says them in it', async () => {
+test('changing the language with the list open loads the templates again', async () => {
   register('es-tpl', 'sheet-budget = Presupuesto\n');
   const shell = await mount('');
   const sheet = appOf('sheet')!;
@@ -77,7 +76,7 @@ test('a language chosen while a list is open: the templates are forgotten, asked
   await until(() => names(row).length === 1 + want.length);
   expect(names(row)).toContain('Budget');
   const before = templatesOf(sheet)!;
-  // Heard after home.ts's own listener: by then what had arrived is gone.
+  // This listener runs after home.ts's own, which has by then cleared the loaded templates.
   let cleared: boolean | null = null;
   const off = onLanguage(() => (cleared = templatesOf(sheet) === undefined));
   try {

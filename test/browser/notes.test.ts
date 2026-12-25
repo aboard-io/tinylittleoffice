@@ -1,7 +1,6 @@
-// <to-notes> in a real Chromium: a document's footnotes drawn where they are listed, each a one-line <to-text> typed in
-// place; what it tells its host (note-change with the note's words as inline Markdown, note-back on Enter, Escape and
-// ↩, note-remove for a note emptied and left or Backspace at the start of an empty one), focusNote, and the helpers a
-// host finds a mark with (noteMarks, noteIndex).
+// <to-notes>, the list of a document's footnotes, each edited in place in a one-line <to-text>. It sends note-change
+// with the note's inline Markdown, note-back on Enter, Escape or ↩, and note-remove when a note is left empty. Also
+// noteMarks and noteIndex, which find a note's mark in the text.
 import { expect, test } from 'vitest';
 import { parse } from '../../src/doc/index.ts';
 import { noteIndex, noteMarks, type ToNotes } from '../../src/kit/draw/notes.ts';
@@ -17,7 +16,7 @@ async function mount(notes: string[], backs = false) {
   el.backs = backs;
   const heard: [string, unknown][] = [];
   for (const type of ['note-change', 'note-back', 'note-remove']) el.addEventListener(type, (e) => heard.push([type, (e as CustomEvent).detail]));
-  // The host: it writes what it hears and hands the notes back.
+  // A host that applies the events and passes the notes back.
   el.addEventListener('note-change', (e) => {
     const { nth, fn } = (e as CustomEvent<{ nth: number; fn: string }>).detail;
     el.notes = el.notes.map((x, i) => (i === nth ? fn : x));
@@ -31,7 +30,7 @@ async function mount(notes: string[], backs = false) {
 const input = (x: ToText, inputType: string, data: string | null = null) => x.tx.dispatchEvent(new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true }));
 const key = (x: ToText, k: string) => x.tx.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 
-test("the marks among blocks: each one's block, offset and words; a mark of a block counted among them all", () => {
+test("noteMarks finds each mark's block, offset and text", () => {
   const blocks = parse('A :star: b^[one] c^[**two**]\n\nD^[three]\n').blocks;
   const marks = noteMarks(blocks);
   expect(marks).toEqual([
@@ -43,7 +42,7 @@ test("the marks among blocks: each one's block, offset and words; a mark of a bl
   expect(noteIndex(marks, 0, 1)).toBe(1);
 });
 
-test('each note is a line of rich words typed in place: its marks drawn, a letter typed is note-change with the words as inline Markdown, the element kept', async () => {
+test('typing in a note sends note-change with inline Markdown', async () => {
   const { el, heard, field } = await mount(['a **bold** note', 'two']);
   expect(el.querySelectorAll('li')).toHaveLength(2);
   expect(field(0).getAttribute('shape')).toBe('line');
@@ -58,11 +57,11 @@ test('each note is a line of rich words typed in place: its marks drawn, a lette
   await field(0).updateComplete;
   expect(heard).toEqual([['note-change', { nth: 0, fn: 'a **bold** note!' }]]);
   expect(field(0).tx.firstElementChild).toBe(p);
-  // A note offers its marks and a link, never a footnote of its own.
+  // A note allows marks and a link, but no footnote.
   expect(field(0).notes).toBe(false);
 });
 
-test('Enter and Escape go back to the mark (note-back); emptied and left, or Backspace at the start of an empty note, the mark goes (note-remove)', async () => {
+test('Enter and Escape send note-back, and an emptied note sends note-remove', async () => {
   const { el, heard, field, outside } = await mount(['one', 'two', 'three'], true);
   await el.focusNote(0);
   input(field(0), 'insertParagraph');
@@ -75,7 +74,7 @@ test('Enter and Escape go back to the mark (note-back); emptied and left, or Bac
   ]);
   expect(el.querySelector('.to-note-back')!.getAttribute('aria-label')).toBe('Back to footnote 1 in the text');
   heard.length = 0;
-  // Emptied, then the focus goes elsewhere: the mark goes; the caret stays where it went.
+  // Empty the note and move the focus elsewhere: the mark is removed and the focus stays there.
   await el.focusNote(1);
   for (let i = 0; i < 3; i++) {
     input(field(1), 'deleteContentBackward');
@@ -84,13 +83,13 @@ test('Enter and Escape go back to the mark (note-back); emptied and left, or Bac
   }
   outside.focus();
   expect(heard.at(-1)).toEqual(['note-remove', { nth: 1, back: false }]);
-  // Escape in an empty note: the mark goes, and the caret goes back where it was.
+  // Escape in an empty note removes the mark and puts the caret where it was.
   el.notes = ['one', '', 'three'];
   await el.updateComplete;
   await el.focusNote(1);
   key(field(1), 'Escape');
   expect(heard.at(-1)).toEqual(['note-remove', { nth: 1, back: true }]);
-  // Backspace at the start of an empty note: the same; at the start of words, nothing.
+  // Backspace at the start of an empty note does the same. With text in the note it does nothing.
   heard.length = 0;
   await el.focusNote(1);
   input(field(1), 'deleteContentBackward');

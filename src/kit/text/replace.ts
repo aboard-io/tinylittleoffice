@@ -1,5 +1,5 @@
 /** Replace, as operations on a document (for kit/ui/find.ts). Words are matched as Find matches them, ignoring case and accents. No DOM. */
-import { applyAll, isAtomic, isText, noteRuns, sliceRuns, tableAt, writeInline, type Doc, type Op, type Run, type TextBlock } from '../../doc/index.ts';
+import { applyAll, asWords, isAtomic, isText, noteRuns, parseInline, parseLiteral, sliceRuns, tableAt, writeInline, type Doc, type Op, type Run, type TextBlock } from '../../doc/index.ts';
 import { isLocked } from '../../doc/table.ts';
 import { fold } from '../share/search.ts';
 import { settle } from './textops.ts';
@@ -35,9 +35,8 @@ export function replaceWords(doc: Doc, words: string, to: string, only: (s: Spot
     let offset = 0;
     for (const r of runs) {
       if (r.fn !== undefined && only({ at, offset })) {
-        const note: Doc = { head: {}, blocks: [{ k: 'p', runs: noteRuns(r.fn) }] };
-        const inner = replaceWords(note, words, to);
-        if (inner.n) found.push([offset, offset + 1, [{ ...r, fn: writeInline((applyAll(note, inner.ops).blocks[0] as TextBlock).runs) }]]);
+        const inner = replaceInRuns(noteRuns(r.fn), words, to);
+        if (inner.n) found.push([offset, offset + 1, [{ ...r, fn: writeInline(inner.runs) }]]);
         n += inner.n;
       }
       offset += isAtomic(r) ? 1 : r.t.length;
@@ -51,11 +50,33 @@ export function replaceWords(doc: Doc, words: string, to: string, only: (s: Spot
     const { lock } = tableAt(doc, at)!;
     b.rows.forEach((row, r) =>
       row.forEach((raw, c) => {
-        const k = raw.startsWith('=') || isLocked(lock, r, c) || !only({ at, r, c }) ? 0 : placesOf(raw, words).length;
-        if (k) cells.push({ op: 'cells', at, r, c, values: [[putWords(raw, words, to)]] });
-        n += k;
+        if (raw.startsWith('=') || isLocked(lock, r, c) || !only({ at, r, c })) return;
+        const put = replaceInCell(raw, b.cols[c].type, words, to);
+        if (put.n) cells.push({ op: 'cells', at, r, c, values: [[put.raw]] });
+        n += put.n;
       }),
     );
   });
   return { ops: [...settle(doc.blocks, text).ops, ...cells], n };
+}
+
+/** Every `words` in some runs put as `to`: a footnote's, or a rich cell's. */
+function replaceInRuns(runs: Run[], words: string, to: string): { runs: Run[]; n: number } {
+  const doc: Doc = { head: {}, blocks: [{ k: 'p', runs }] };
+  const { ops, n } = replaceWords(doc, words, to);
+  return { runs: (applyAll(doc, ops).blocks[0] as TextBlock).runs, n };
+}
+
+/** Every `words` in a cell that is no formula put as `to`. Words stay words; a number may become another number; a check box has none. */
+function replaceInCell(raw: string, type: string, words: string, to: string): { raw: string; n: number } {
+  if (type === 'check') return { raw, n: 0 };
+  if (type === 'rich') {
+    const put = replaceInRuns(parseInline(raw), words, to);
+    const md = writeInline(put.runs);
+    return { raw: md.startsWith('=') ? `\\${md}` : md, n: put.n };
+  }
+  const value = parseLiteral(raw, type);
+  const said = typeof value === 'string' ? value : raw;
+  const next = putWords(said, words, to);
+  return { raw: typeof value === 'string' || next.startsWith('=') ? asWords(next, type) : next, n: placesOf(said, words).length };
 }

@@ -12,8 +12,8 @@ import { INK, MUTED, FONT, pageSvg, stack, fileName, slug, xml } from '../draw/d
 const r = (n: number) => String(Math.round(n * 100) / 100);
 import type { MenuItem } from '../ui/menu.ts';
 import { appOf, handOff } from '../core/apps.ts';
-import { encodeDoc } from '../core/codec.ts';
-import { go, parseHash, routeHash } from '../core/route.ts';
+import { host } from '../core/host.ts';
+import { parseHash, routeHash } from '../core/route.ts';
 import { parse, referenceNotes, write } from '../../doc/index.ts';
 import { pdf } from './pdf.ts';
 import { tloText } from '../core/plain.ts';
@@ -383,6 +383,6 @@ export function exportItems(def: AppDef, current: () => Current): MenuItem[] {
     ...formatsOf(def).map(row),
     ...(def.handoffs ?? [])
       .filter((h) => appOf(h.to))
-      .map((h) => ({ label: h.label(), icon: appOf(h.to)!.icon, group: t('export-open-in'), does: () => go(routeHash(h.to, encodeDoc(handOff(h, current().doc)))) })),
+      .map((h) => ({ label: h.label(), icon: appOf(h.to)!.icon, group: t('export-open-in'), does: () => host.open(h.to, handOff(h, current().doc), true) })),
   ];
 }

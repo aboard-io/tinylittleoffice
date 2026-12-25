@@ -1,8 +1,8 @@
-// A calendar as text (def.text): each day a heading, its events items with their times and how they repeat.
+// A calendar as text (def.text): a heading for each day, and its events as items with their times and repeats.
 import { expect, test } from 'vitest';
 import cal from '../def.ts';
 
-test('days as headings in order, events with their times', () => {
+test('days are headings in order, with their events and times', () => {
   const nodes = cal.text!(
     '---\nzone: Europe/London\n---\n- 2026-11-05 18:30-20:00: Bonfire night\n- 2026-11-03 16:30-17:15: Swimming {every=week times=10}\n- 2026-11-03: Bins out\n- 2026-11-21 to 2026-11-22: Grandma visits\n',
   );
@@ -15,6 +15,6 @@ test('days as headings in order, events with their times', () => {
   expect(words(nodes[5])[0]).toMatch(/^Grandma visits \(Saturday, November 21.*22, 2026\)$/);
 });
 
-test('an empty calendar says nothing', () => {
+test('an empty calendar gives no text', () => {
   expect(cal.text!('')).toEqual([]);
 });

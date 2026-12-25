@@ -1,8 +1,7 @@
-// The lint's measure is the layouts' own, and the layouts measure words with the fallback metrics the exports use
-// (kit/draw/draw.ts `textWidth`: a character's width as a share of the type's size), so that a page, a PDF and the lint
-// are made without a browser. Here they are held to Chromium's: the words every diagram and deck template draws,
-// set in the pages' font (kit/draw/draw.ts FONT) and measured by the canvas, come within 10% of the fallback's sum,
-// plain and bold. Past that the lint would say a label fits that a reader sees cut, or the reverse.
+// Layouts measure text with a table of character widths (textWidth in kit/draw/draw.ts), so that pages, PDFs and the
+// lint work without a browser. These tests compare that table with Chromium: the text in the diagram and deck
+// templates, drawn in the pages' font (FONT), must be within 10% of the table's width, plain and bold. With a larger
+// error the lint would pass a label that is cut off on the page, or the reverse.
 import { expect, test } from 'vitest';
 import { FONT, textWidth } from '../../src/kit/draw/draw.ts';
 import { appOf } from '../../src/kit/core/apps.ts';
@@ -38,12 +37,10 @@ test.each([
   expect(ours / real).toBeLessThan(1.1);
 });
 
-// The scripts of the languages: words each language writes in its own script (its names for the world's countries, its
-// months and its weekdays, from Intl, so no list here is a translation of anyone's), measured in its script's type
-// (test/browser/fonts.ts), within the same tenth of the fallback's sum. Haitian Creole is in the Latin script, which the
-// templates' words above hold, and Intl has no words of its own for it yet. Hebrew's letters are measured at the Latin
-// width (kit/draw/draw.ts SCRIPTS has no row for them): Plex Sans Hebrew sets them within that tenth. Chromium's Intl has
-// no Yiddish words (its months and countries come back in English), so Yiddish is measured in its own file's words below.
+// The same check for each language's script, with country, month and weekday names from Intl, measured in the script's
+// font (test/browser/fonts.ts). Haitian Creole is left out, because Intl has no names for it and its script is Latin.
+// Hebrew is measured at the Latin width, since SCRIPTS in kit/draw/draw.ts has no row for it. Chromium's Intl gives
+// English for Yiddish, so Yiddish uses its own messages below.
 const REGIONS =
   'US GB FR DE ES IT NL PT BR JP CN TW HK KR IN BD PK RU UA PL HT SA EG MX CA AU NG KE ZA AR CL CO PE VE CU DO JM TR IR IQ IL GR SE NO DK FI IE BE CH AT CZ HU RO BG RS HR GE AM KZ AF NP LK MM TH VN KH MY ID PH SG NZ'.split(
     ' ',
@@ -74,10 +71,9 @@ for (const lang of ['ru', 'uk', 'pl', 'bn', 'hi', 'ur', 'ko', 'zh-hant', 'zh-han
     expect(ours / real).toBeLessThan(1.1);
   });
 
-// Urdu as its readers see it (Paul, 2026-10-11): Nastaliq, the stylesheet's first choice under :lang(ur). The words of
-// the interface, every string of ur.ftl, measured in Noto Nastaliq Urdu, come within the same tenth of the fallback's
-// Arabic widths: Nastaliq is taller than Naskh, not wider (kit/draw/draw.ts SCRIPTS).
-test('ur: the interface’s own words in Nastaliq are within a tenth of the Arabic widths', () => {
+// Urdu is drawn in Nastaliq, the stylesheet's first choice for :lang(ur). The messages of ur.ftl, measured in Noto
+// Nastaliq Urdu, must be within 10% of the Arabic widths. Nastaliq is taller than Naskh but not wider.
+test("ur: the interface's messages in Nastaliq are within 10% of the Arabic widths", () => {
   const ctx = document.createElement('canvas').getContext('2d')!;
   ctx.font = `400 14px 'Noto Nastaliq Urdu', ${FONT}`;
   const all = Object.values(ur).filter((w) => /\p{Script=Arabic}/u.test(w));
@@ -88,8 +84,7 @@ test('ur: the interface’s own words in Nastaliq are within a tenth of the Arab
   expect(ours / real).toBeLessThan(1.1);
 });
 
-// Yiddish in Plex Sans Hebrew, the words of the interface (every string of yi.ftl, its points among them), within the same
-// tenth of the fallback's sum, plain and bold: Chromium's Intl has none of its own to measure.
+// Yiddish: the messages of yi.ftl in Plex Sans Hebrew, points included, are within 10% too, plain and bold.
 test.each([
   ['plain', false],
   ['bold', true],

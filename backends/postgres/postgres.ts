@@ -92,6 +92,15 @@ class PgStore implements LinkStore, JournalStore {
     );
     return appended.length === 1;
   }
+  // Locks the journal's row first, as a sweep and an append do.
+  async trim(id: string) {
+    await this.rows(
+      `WITH j AS (SELECT id, snapshot FROM journals WHERE id = $1 FOR UPDATE),
+         gone AS (DELETE FROM entries e USING j WHERE e.id = j.id AND e.seq < j.snapshot RETURNING length(e.c) AS n)
+       UPDATE journals SET bytes = bytes - (SELECT COALESCE(SUM(n), 0) FROM gone) WHERE id = $1`,
+      id,
+    );
+  }
   async read(id: string, from: number) {
     return (await this.rows('SELECT seq, kind, iv, c FROM entries WHERE id = $1 AND seq >= $2 ORDER BY seq', id, from)).map((row) => numbers<Entry>(row, 'seq')!);
   }

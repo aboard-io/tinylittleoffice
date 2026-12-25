@@ -1,7 +1,6 @@
-// The shell round a long document (the page is the visible window, the document scrolls in a column,
-// kit/ui/chrome.ts). The header and the app's bar hold still while the column scrolls under them, the menu button at the
-// top inline end; a short link's banner sits under the header. And the title, tapped, opens a row of its own across
-// the header, at a size that can be read: Enter keeps it, Escape puts back what was there.
+// Scrolling a long document in the shell (kit/ui/chrome.ts): the header, the bar and a short link's banner stay in
+// place while the column scrolls. Also editing the title, which on a phone opens a row across the header, and the
+// widths of the column on a desktop.
 import { test, expect, afterEach, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { mount, until, settled } from './helpers.ts';
@@ -10,7 +9,10 @@ import { localDay } from '../../src/kit/share/library.ts';
 import { remScale } from '../../src/kit/ui/zoom.ts';
 import type { ToShell } from '../../src/kit/core/shell.ts';
 
-/** A length on the screen in the stylesheet's own pixels, sixteenths of a rem: the normal size draws a rem at kit/ui/zoom.ts BASE × 16px. */
+/**
+ * Converts a length on the screen to stylesheet pixels (sixteenths of a rem). At the normal size a rem is BASE × 16px
+ * (kit/ui/zoom.ts).
+ */
 const css = (px: number) => px / remScale();
 
 afterEach(() => {
@@ -26,13 +28,13 @@ async function long(shell?: ToShell, hash = `#/v1/write/${encodeDoc(LONG)}`) {
   await until(() => !!s.querySelector('to-write-editor to-bar') && column(s).scrollHeight > innerHeight * 2);
   return s;
 }
-/** The column scrolled to `y`. */
+/** Scrolls the column to `y`. */
 async function scrollTo(shell: ToShell, y: number) {
   column(shell).scrollTop = y;
   await frame();
 }
 
-test('the column scrolls under the header and the bar; the menu button stays at the top inline end', async () => {
+test('the header, the bar and the menu button stay while the column scrolls', async () => {
   await page.viewport(390, 700);
   const shell = await long();
   const header = shell.querySelector<HTMLElement>('.to-header')!;
@@ -50,7 +52,7 @@ test('the column scrolls under the header and the bar; the menu button stays at 
   await page.viewport(414, 896);
 });
 
-test('a short link’s banner: under the header, and there as the column scrolls', async () => {
+test("a short link's banner stays under the header while the column scrolls", async () => {
   const now = new Date('2026-10-09T12:00:00Z').getTime();
   vi.useFakeTimers({ toFake: ['Date'], now });
   const shell = await long(undefined, `#/v1/write/${encodeDoc(LONG)}?s=abcdefg&x=${now + 3 * 86_400_000}`);
@@ -63,10 +65,10 @@ test('a short link’s banner: under the header, and there as the column scrolls
   expect(Math.round(bar.getBoundingClientRect().top)).toBe(Math.round(banner.getBoundingClientRect().bottom));
 });
 
-test('the home page: the header holds still and the column scrolls', async () => {
+test('on the home page the header stays while the column scrolls', async () => {
   await page.viewport(390, 500);
   const shell = await mount('');
-  // (Room to scroll, whatever the home page holds today.)
+  // Make the content taller than the window, whatever the home page has.
   shell.querySelector<HTMLElement>('to-home')!.style.minHeight = '2000px';
   await scrollTo(shell, 200);
   expect(column(shell).scrollTop).toBe(200);
@@ -76,7 +78,7 @@ test('the home page: the header holds still and the column scrolls', async () =>
   await page.viewport(414, 896);
 });
 
-test('the title, focused, opens a wide row: the automatic name chosen whole, Enter keeps what is typed', async () => {
+test('focusing the title opens a wide row, and Enter keeps the new title', async () => {
   const shell = await mount('#/v1/write');
   await until(() => !!shell.querySelector('to-write-editor'));
   const header = shell.querySelector<HTMLElement>('.to-header')!;
@@ -91,7 +93,7 @@ test('the title, focused, opens a wide row: the automatic name chosen whole, Ent
   expect(css(parseFloat(getComputedStyle(field).fontSize))).toBeCloseTo(20, 1);
   expect(r.width).toBeGreaterThan(small.width + 40);
   expect(r.top).toBeGreaterThanOrEqual(small.bottom);
-  // Across the header, from one margin to the other; the rest stays on the first row.
+  // The row is as wide as the header without its margins. The other controls stay in the first row.
   expect(r.width).toBeGreaterThanOrEqual(header.clientWidth - 2 * 16 - 1);
   expect(shell.querySelector('.to-here')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(r.top);
   expect(css(header.getBoundingClientRect().height)).toBeCloseTo(56 + 8 + 44, 0);
@@ -106,7 +108,7 @@ test('the title, focused, opens a wide row: the automatic name chosen whole, Ent
   expect((shell as unknown as { doc: string }).doc).toContain('title: Minutes');
 });
 
-test('on a wide page the title is edited where it is: no second row (Paul, 2026-10-16)', async () => {
+test('on a wide screen the title is edited in place, with no second row', async () => {
   await page.viewport(1280, 800);
   const shell = await mount('#/v1/write');
   await until(() => !!shell.querySelector('to-write-editor'));
@@ -126,14 +128,14 @@ test('on a wide page the title is edited where it is: no second row (Paul, 2026-
   await page.viewport(414, 896);
 });
 
-test('Escape puts back the title it had and closes the row; a tap elsewhere closes it too', async () => {
+test('Escape restores the title and closes the row, and a tap elsewhere closes it', async () => {
   const shell = await mount(`#/v1/write/${encodeDoc('---\ntitle: Plans\n---\nWords.\n')}`);
   await until(() => !!shell.querySelector('to-write-editor'));
   const header = shell.querySelector<HTMLElement>('.to-header')!;
   const field = shell.querySelector<HTMLInputElement>('input.to-title')!;
   field.focus();
   await until(() => header.classList.contains('titling'));
-  // A name given is not chosen whole: the caret goes where it is put.
+  // A title that the person gave is not selected, so the caret goes where it is placed.
   expect(field.selectionEnd! - field.selectionStart!).toBe(0);
   await userEvent.keyboard('{Control>}a{/Control}Something else{Escape}');
   await until(() => !header.classList.contains('titling'));
@@ -148,7 +150,7 @@ test('Escape puts back the title it had and closes the row; a tap elsewhere clos
   expect(css(header.getBoundingClientRect().height)).toBeCloseTo(56, 0);
 });
 
-test('Enter or Escape in the title gives the focus back where it was (the words), or to the document; never to nothing (walks: lists at a phone, seed 919315657)', async () => {
+test('Enter or Escape in the title returns the focus to where it was, or the document', async () => {
   const shell = await mount(`#/v1/write/${encodeDoc('---\ntitle: Plans\n---\nWords.\n')}`);
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   const words = shell.querySelector<HTMLElement>('to-write-editor to-text .tx')!;
@@ -160,23 +162,23 @@ test('Enter or Escape in the title gives the focus back where it was (the words)
   field.focus();
   await userEvent.keyboard('{Enter}');
   expect(document.activeElement).toBe(words);
-  // Come to from nothing (the page's body): the column, which holds the document.
+  // If the body had the focus before, the column gets it, since it holds the document.
   (document.activeElement as HTMLElement).blur();
   field.focus();
   await userEvent.keyboard('{Escape}');
   expect(document.activeElement).toBe(column(shell));
 });
 
-// On a desktop the document has the window, not a 1080px column (Paul, 2026-10-10): the editor's main and its bar
-// span it, the gutter the only inset; the Word Processor's paper runs edge to edge, its words at the page's measure.
-test('desktop: the editor has the window; the bar starts at the gutter and holds still as the column scrolls', async () => {
+// On a desktop the editor and its bar are as wide as the window, less the gutter. The Word Processor's paper is too,
+// with its text at the page's width.
+test('desktop: the editor is as wide as the window, and its bar does not scroll', async () => {
   await page.viewport(1280, 800);
   const shell = await long();
   const main = column(shell);
   const bar = shell.querySelector<HTMLElement>('to-write-editor to-bar')!;
   expect(main.getBoundingClientRect().width).toBe(document.documentElement.clientWidth);
   expect(Math.round(main.getBoundingClientRect().left)).toBe(0);
-  // The bar's box spans the window; what is on it starts at the gutter.
+  // The bar's box is as wide as the window, and its buttons start at the gutter.
   expect(Math.round(bar.getBoundingClientRect().left)).toBe(0);
   expect(Math.round(bar.getBoundingClientRect().width)).toBe(document.documentElement.clientWidth);
   expect(Math.round(css((bar.firstElementChild as HTMLElement).getBoundingClientRect().left))).toBe(16);
@@ -188,7 +190,7 @@ test('desktop: the editor has the window; the bar starts at the gutter and holds
   await page.viewport(414, 896);
 });
 
-test('desktop: the paper is as wide as the window, its words no wider than the page’s measure and centred', async () => {
+test('desktop: the paper is as wide as the window, with its text centered', async () => {
   await page.viewport(1280, 800);
   const shell = await long();
   const paper = shell.querySelector<HTMLElement>('.write-page')!.getBoundingClientRect();
@@ -196,20 +198,21 @@ test('desktop: the paper is as wide as the window, its words no wider than the p
   const w = document.documentElement.clientWidth;
   expect(Math.round(paper.left)).toBe(0);
   expect(Math.round(paper.width)).toBe(w);
-  // A letter page is 816px with an inch (96px) each side: 624px of words, in the middle of the window.
+  // A letter page is 816px with an inch (96px) on each side, so 624px of text, centered in the window.
   expect(css(words.width)).toBeLessThanOrEqual(624.5);
   expect(css(words.width)).toBeGreaterThan(600);
   expect(Math.abs(words.left + words.width / 2 - w / 2)).toBeLessThanOrEqual(1);
   await page.viewport(414, 896);
 });
 
-test('desktop: the home page keeps its column, the column scrolling the window’s width', async () => {
+test('desktop: the home page keeps a narrower column, centered', async () => {
   await page.viewport(1600, 900);
   const shell = await mount('');
   const main = column(shell);
   expect(main.classList.contains('to-wide')).toBe(false);
   expect(getComputedStyle(document.documentElement).getPropertyValue('--to-max-w').trim()).toBe('67.5rem');
-  // The box that scrolls is the window's width; what it holds, the measure less the gutter each side, in the middle.
+  // The scrolling box is as wide as the window. Its content is as wide as the column less a gutter on each side,
+  // centered.
   expect(main.getBoundingClientRect().width).toBe(document.documentElement.clientWidth);
   const home = shell.querySelector<HTMLElement>('to-home')!.getBoundingClientRect();
   expect(css(home.width)).toBeCloseTo(Math.min(1080, css(main.clientWidth)) - 2 * 16, 0);

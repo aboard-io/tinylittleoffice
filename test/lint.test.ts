@@ -1,7 +1,6 @@
-// The lint says what the eye would have seen, and measure gives the numbers the layouts chose (src/lint.ts), so an
-// agent checks a document through the API and never opens a page (Paul, 2026-10-11). Each finding has a document
-// in test/fixtures/lint/ that trips it (<kind>.tlo) and one that does not (<kind>.ok.tlo): the mistakes of the
-// internals deck of 2026-10-10, as it was first written.
+// The document lint and measure (src/lint.ts), with which an agent can check a document without opening a page. Each
+// kind of finding has a document in test/fixtures/lint/ that has the problem (<kind>.tlo) and one that does not
+// (<kind>.ok.tlo).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -17,8 +16,8 @@ import { layoutSlide } from '../src/apps/deck/view.ts';
 import { slidesOf } from '../src/apps/deck/model.ts';
 import { host } from '../src/kit/core/host.ts';
 
-// The fixtures are linted as a page that keeps pictures lints them (kit/core/host.ts `images`): under node there is
-// none, and every picture would be a finding of its own kind, which the last test below asks for on its own.
+// The fixtures are linted as on a page that keeps pictures (`images` in kit/core/host.ts). Without that, each picture
+// would be a finding of its own, which a later test covers.
 const images = { put: async () => ({ ref: 'asset:x' }), url: (ref: string) => `https://pictures.test/${ref}` };
 Object.assign(host, { images });
 
@@ -32,7 +31,7 @@ const kinds = (name: string) => {
   return lint(app, text).map((f) => f.kind);
 };
 
-describe('each finding: a document that trips it, and one that does not', () => {
+describe('each finding has a document with the problem and one without', () => {
   test.each([
     ['edge-end', 'edge-end'],
     ['edge-unused', 'edge-unused'],
@@ -52,14 +51,14 @@ describe('each finding: a document that trips it, and one that does not', () => 
     expect(kinds(`${name}.ok`)).toStrictEqual([]);
   });
 
-  test('every fixture is one of those pairs', () => {
+  test('the fixtures are all in such pairs', () => {
     const names = readdirSync(FIX).filter((f) => f.endsWith('.tlo'));
     for (const f of names.filter((x) => !x.endsWith('.ok.tlo') && x !== 'deck-diagram.tlo')) expect(names).toContain(f.replace(/\.tlo$/, '.ok.tlo'));
   });
 });
 
-describe('a host-kept picture', () => {
-  test('with no words is a finding; on a page that keeps no pictures, the site above all, it is a finding too, never an error', () => {
+describe("a host's picture", () => {
+  test('a picture with no alt text, or on a page without pictures, is a finding', () => {
     const { app, text } = fixture('image-no-alt');
     expect(lint(app, text).map((f) => [f.kind, f.at])).toStrictEqual([['image-no-alt', 'block 3']]);
     expect(lint(app, text)[0].fix).toContain('alt=');
@@ -67,7 +66,7 @@ describe('a host-kept picture', () => {
     try {
       expect(lint(app, text).map((f) => f.kind)).toStrictEqual(['image-no-alt', 'image-not-kept']);
       expect(lint(app, fixture('image-no-alt.ok').text).map((f) => f.kind)).toStrictEqual(['image-not-kept']);
-      // A body that is no reference a host keeps (an address of the web, the bytes) is named as such.
+      // A body that is not a reference, such as a web address or the bytes, is named in the finding.
       expect(lint('write', '```image {alt=cat}\nhttps://pictures.example/cat.png\n```\n').map((f) => f.kind)).toStrictEqual(['image-ref']);
       expect(lint('write', '```image {alt=cat}\ndata:image/png;base64,AAAA\n```\n').map((f) => f.kind)).toStrictEqual(['image-ref']);
     } finally {
@@ -77,7 +76,7 @@ describe('a host-kept picture', () => {
 });
 
 describe('what each finding says', () => {
-  test('a :name: that names no icon and no emoji, as Atlas wrote a deck’s (2026-11-23): named, in a deck and in a text, the API waiting for the whole of Lucide', async () => {
+  test('a :name: that is no icon or emoji is reported, after all of Lucide has loaded', async () => {
     const deck = await apiLint('deck', '## :no-such-icon: Hello\n\n- Raise a hand :raised_hand_with_fingers:\n\n---\n\n## :paw-print: Fine :tada:\n');
     expect(deck.map((f) => [f.kind, f.at, f.words])).toStrictEqual([
       ['icon', 'slide 1', ':no-such-icon: names no icon and no emoji: it shows as the words ":no-such-icon:"'],
@@ -86,11 +85,11 @@ describe('what each finding says', () => {
     expect(deck[0].fix).toBe('Name a Lucide icon (:zap:, :hand:, :users:) or write the emoji itself.');
     const text = await apiLint('write', '# Notes :no-such-icon:\n\nAt 10:30: see https://example.com/:x_y: and `:in_code:` :rocket: :raising_hand:\n');
     expect(text.map((f) => [f.kind, f.at])).toStrictEqual([['icon', 'block 1']]);
-    // A deck fenced in a text is read as a deck.
+    // A deck in a fence is read as a deck.
     expect((await apiLint('write', 'Words\n\n```deck\n## :no_such_code: Hi\n```\n')).map((f) => [f.app, f.kind])).toStrictEqual([['deck', 'icon']]);
   });
 
-  test('a slide of companion links, as an agent wrote one on 2026-10-12: each link to a document is named, at its slide, the same from the API', async () => {
+  test('a slide with links to other documents is reported for each link', async () => {
     const { app, text } = fixture('doc-link');
     const found = lint(app, text);
     expect(found.map((f) => [f.kind, f.at, f.block])).toStrictEqual([
@@ -100,55 +99,57 @@ describe('what each finding says', () => {
     ]);
     expect(findingLine(found[0])).toBe('deck · slide 2 · a link to a Tiny Little Office document in the words · to show the document here, put its text in a fence named by its app');
     expect(await apiLint(app, text)).toStrictEqual(found);
-    // Any app: a text's paragraph that links to a drawing; a link elsewhere, or the site's own address, is words.
+    // In any app: a paragraph with a link to a drawing. A link elsewhere, or to the site's own address, is not
+    // reported.
     expect(lint('write', 'See [the plan](https://tinylittleoffice.com/draw/#title=Plan&doc=r+%7C+1).\n').map((f) => f.kind)).toStrictEqual(['doc-link']);
     expect(lint('write', 'Made at https://tinylittleoffice.com and [elsewhere](https://example.com/#doc=x).\n')).toStrictEqual([]);
   });
 
-  test('an org chart’s dotted line to a thing not in the list: named, with the things there are', () => {
+  test("an org chart's line to a missing item is reported with the existing items", () => {
     const [f] = lint(fixture('edge-end').app, fixture('edge-end').text);
     expect(f).toMatchObject({ app: 'diagram', block: 4, at: 'block 5', kind: 'edge-end' });
     expect(f.words).toBe('A dotted line from Diagram to Drawing Tool is not drawn: no thing is called Diagram or Drawing Tool; the things are The kit, Words, Pictures, Plans');
-    // And the layout agrees: the line is not among the shapes.
+    // The layout does not draw that line.
     expect(layout(parse(fixture('edge-end').text)).shapes.some((s) => s.hit?.k === 'edge' && !s.hit.branch)).toBe(false);
   });
 
-  test('a comma inside a number in a Venn: the two things it makes', () => {
+  test('a comma inside a number in a Venn diagram is reported', () => {
     const [f] = lint('diagram', fixture('comma-number').text);
     expect(f.words).toBe('"2,000 cases a run" reads as two things: "2" and "000 cases a run"');
     expect(f.fix).toContain('2000');
-    // A seating chart's guests are cut the same way.
+    // A seating chart's guests are split in the same way.
     expect(lint('diagram', '---\nkind: seating\n---\n- Table 1: Ann, Bob, 1,500 guests\n').map((x) => x.kind)).toStrictEqual(['comma-number']);
   });
 
-  test('a network of "Name: description" lines: the whole line is the name, and a connection to the name makes a second thing', () => {
+  test('in a network, a "Name: description" line is reported when a line links the name', () => {
     const found = lint('diagram', fixture('net-colon').text);
     expect(found.map((f) => f.block)).toStrictEqual([0, 1]);
     expect(found[0].words).toBe('the thing is named "Header: the paper logo and the title", the whole line, and a connection to Header makes a second thing');
   });
 
-  test('a label too long for its box, and the few words its box holds', () => {
+  test('a label too long for its box is reported with what fits', () => {
     const [f] = lint('diagram', fixture('label-long').text);
     expect(f.kind).toBe('label-long');
     expect(f.words).toMatch(/is too long for its box: it is (set at \d+% of its size|cut to)/);
     expect(f.fix).toMatch(/^a thing is a name of \d+ words? or so here/);
   });
 
-  test('connections whose labels pile on each other: said once, at the first', () => {
+  test('overlapping connection labels are reported once, at the first', () => {
     const found = lint('diagram', fixture('label-over').text);
     expect(found.map((f) => [f.kind, f.block])).toStrictEqual([['label-over', 4]]);
   });
 
-  test('a slide with a chart and bullets: the bullets are not drawn', () => {
+  test('bullets on a slide with a chart are reported, because they are not drawn', () => {
     const [f] = lint('deck', fixture('fence-bullets').text);
     expect(findingLine(f)).toBe(
       'deck · slide 1 · the slide shows the chart alone; the 3 lines beside it ("Measured at the end of round ten", …) are not drawn · put them in the notes (> lines) or on a slide of their own',
     );
   });
 
-  test('a headline cut, and one set at its smallest size; words over the foot, and at their smallest', () => {
+  test('cut or very small headlines and text on a slide are reported', () => {
     expect(lint('deck', fixture('title').text)[0].words).toMatch(/^the headline ".+" is cut after 2 lines: 1 more is not drawn$/);
-    // The headline that just fits at the smallest size, and the words that just do: found by adding words until the layout says so.
+    // The longest headline and text that still fit at the smallest size, found by adding words until the layout reports
+    // it.
     const grow = (make: (n: number) => string, done: (k: string[]) => boolean) => {
       for (let n = 1; n < 400; n++) if (done(lint('deck', make(n)).map((f) => f.kind))) return lint('deck', make(n));
       throw new Error('never');
@@ -168,20 +169,20 @@ describe('what each finding says', () => {
     expect(lint('deck', fixture('body').text)[0].words).toMatch(/^the words run \d+px past the foot of the slide, at their smallest size \(14px\)$/);
   });
 
-  test('a diagram fenced on a slide is linted by its own app, at its slide', () => {
+  test('a diagram on a slide is linted by its own app', () => {
     const found = lint('deck', fixture('deck-diagram').text);
     expect(found.map((f) => [f.app, f.at, f.kind])).toStrictEqual([['diagram', 'slide 1', 'edge-end']]);
   });
 
-  test('a total whose range takes in its own cell: the table, the cell, the formula, the error, and the range it meant', () => {
+  test('a total that includes its own cell is reported with the right range', () => {
     const found = lint('sheet', fixture('sheet-circ').text);
     expect(found).toHaveLength(1);
     expect(findingLine(found[0])).toBe('sheet · block 1 · the table "The codebase": B8, =SUM(B2:B8), is #CIRC · the range includes the cell itself; rows count from the first data row: =SUM(B1:B7)');
-    // A range that starts at the first row has nowhere to move to: it stops above the cell.
+    // A range that starts at the first row cannot move up, so it is shortened to end above the cell.
     expect(lint('sheet', 'Day | Miles:number\n--- | ---\nMon | 1\nTue | 2\nAll | =SUM(B1:B3)\n')[0].fix).toBe('the range includes the cell itself; rows count from the first data row: =SUM(B1:B2)');
   });
 
-  test('every error the engine has is a finding, at the cell it starts in, not the cells that read it', () => {
+  test('each kind of formula error is reported where it starts', () => {
     const doc = [
       'Item | Cost:number | Note',
       '--- | --- | ---',
@@ -204,20 +205,20 @@ describe('what each finding says', () => {
       ['C5', '=SUM(B1:', '#ERR'],
       ['B6', '=B1001', '#REF'],
     ]);
-    // C2 reads C1's error and is not said again; each fix says what to do.
+    // C2 reads C1's error and is not reported again. Each fix says what to do.
     expect(found.find((f) => f.words.includes('B3'))!.fix).toContain('BOGUS');
     expect(found.find((f) => f.words.includes('C3'))!.fix).toContain('NOWHERE');
     expect(found.find((f) => f.words.includes('B2'))!.fix).toBe('the formula comes back to its own cell through B5: point one of them at another cell');
   });
 
-  test('a table anywhere: in a text, and fenced on a slide, at its block and its slide', () => {
+  test('a table in a text or on a slide is reported with its block and slide', () => {
     const text = '# Costs\n\nItem | Cost:number\n--- | ---\nRent | 1200\nTotal | =SUM(B1:B2)\n';
     expect(lint('write', text).map((f) => [f.app, f.at, f.words])).toStrictEqual([['write', 'block 2', 'the table "Costs": B2, =SUM(B1:B2), is #CIRC']]);
     const deck = '## The weight of it\n\n```sheet\nChunk | Kilobytes:number\n--- | ---\nMain | 40\nAll | =SUM(B1:B2)\n```\n';
     expect(lint('deck', deck).map((f) => [f.app, f.at, f.kind, f.words])).toStrictEqual([['sheet', 'slide 1', 'formula-error', 'the table (Chunk | Kilobytes): B2, =SUM(B1:B2), is #CIRC']]);
   });
 
-  test('a link past 2,000 characters', () => {
+  test('a link longer than 2,000 characters is reported', () => {
     const text = Array.from({ length: 300 }, (_, i) => `- [ ] ${((i * 2654435761) % 4294967296).toString(36)} ${((i * 40503) % 65536).toString(36)}`).join('\n') + '\n';
     const url = link('outline', text);
     expect(url.length).toBeGreaterThan(LINK_MAX);
@@ -226,8 +227,8 @@ describe('what each finding says', () => {
   });
 });
 
-describe('the measures are the layouts’ own', () => {
-  test('a slide: the sizes chosen, the lines, and the bullets a document hides', () => {
+describe("the measures are the layouts' own", () => {
+  test('a slide: its sizes and lines, and the bullets that are not drawn', () => {
     const m = measure('deck', fixture('fence-bullets').text);
     expect(m.slides).toStrictEqual([
       { slide: 1, layout: 'bullets', title: { px: 40, lines: 1, smallest: false, cut: 0 }, body: { px: 0, lines: 0, smallest: false, over: 0 }, bullets: 3, hidden: 3, shows: 'sheet', notes: 0 },
@@ -242,15 +243,15 @@ describe('the measures are the layouts’ own', () => {
     expect(measure('deck', fixture('deck-diagram').text).tables).toBeUndefined();
   });
 
-  test('a diagram: its things, its connections drawn and dropped, each label as set', () => {
+  test('a diagram: its items, its connections and its labels', () => {
     const m = measure('diagram', fixture('edge-end').text).diagram!;
     expect(m).toMatchObject({ kind: 'org', things: 4, edges: { written: 1, drawn: 0, dropped: 1 } });
     expect(m.labels[0]).toStrictEqual({ words: 'The kit / shell, chrome, drawer', px: 14, scale: 1, lines: 2, cut: false });
-    // A fenced one is measured where it is.
+    // One in a fence is measured in place.
     expect(measure('deck', fixture('deck-diagram').text).fences).toMatchObject([{ at: 'slide 1', app: 'diagram', diagram: { edges: { dropped: 1 } } }]);
   });
 
-  test('fitLabel is what the page draws: the size in the SVG is the size it chose', () => {
+  test('fitLabel gives the size that the page draws', () => {
     const shapes = layout(parse(fixture('label-long').text)).shapes;
     const s = shapes.find((x) => x.text.startsWith('The column'))!;
     const f = fitLabel(s);
@@ -259,14 +260,14 @@ describe('the measures are the layouts’ own', () => {
   });
 });
 
-describe('what the apps ship lints clean', () => {
-  test('every template of every app', async () => {
+describe('what the apps ship has no findings', () => {
+  test("all apps' templates", async () => {
     const all = await Promise.all(apps().map(async (a) => ({ a, templates: await a.templates() })));
     const found = all.flatMap(({ a, templates }) => templates.flatMap((t) => lint(a.id, t.doc).map((f) => `${a.id}/${t.id}: ${findingLine(f)}`)));
     expect(found).toStrictEqual([]);
   });
 
-  test('every document of the corpus (an old diagram app’s as a diagram of its kind)', () => {
+  test('all documents of the corpus', () => {
     const dir = join(import.meta.dirname, 'doc/corpus');
     const KINDS = ['mind', 'org', 'family', 'lanes', 'timeline', 'venn', 'seating', 'net'];
     const files = [...readdirSync(dir).filter((f) => f.endsWith('.json')), ...readdirSync(join(dir, 'apps')).map((f) => `apps/${f}`)];
@@ -281,14 +282,14 @@ describe('what the apps ship lints clean', () => {
   });
 });
 
-test('the API: lint and measure from a document, its link made to check its length', async () => {
+test("the API lints and measures a document, and checks its link's length", async () => {
   expect((await apiLint('deck', fixture('fence-bullets').text)).map((f) => f.kind)).toStrictEqual(['fence-bullets']);
   expect(await apiLint('deck', fixture('fence-bullets.ok').text)).toStrictEqual([]);
   const m = await apiMeasure('diagram', fixture('edge-end').text);
   expect(m.length).toBe(link('diagram', fixture('edge-end').text).length);
   expect(m.diagram?.edges.dropped).toBe(1);
   expect(m.short).toStrictEqual({ fits: true, over: 0 });
-  // A document whose link is past what a short link holds says so, by how much, before anyone asks the shortener.
+  // A document whose link is too long for a short link says so, with the excess.
   const words = Array.from({ length: 4000 }, (_, i) => ((i * 2654435761) % 4294967296).toString(36)).join(' ');
   const big = await apiMeasure('write', words);
   expect(big.length).toBe(link('write', words).length);

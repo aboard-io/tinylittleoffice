@@ -1,13 +1,12 @@
 /**
- * Undo on a phone (WebKit, 390 by 844, a finger): the review of 2026-10-11 found it 1,411px along a bar that scrolls
- * sideways. Pinned at the bar's end it is on screen while the bar is, a tap undoes, and the drawer writes no keys.
- * Run on its own:
+ * Undo on a phone (WebKit, 390 by 844, touch). The bar scrolls sideways, so Undo is pinned at its end to stay on the
+ * screen. The drawer shows no keyboard shortcuts on a phone. Run alone:
  *
- *   PW_PORT=4311 npx playwright test e2e/undo-phone.spec.ts --project phone --workers=1
+ * PW_PORT=4311 npx playwright test e2e/undo-phone.spec.ts --project phone --workers=1
  */
 import { test, expect } from '@playwright/test';
 
-test('on a phone Undo is on screen at the bar’s end, and a tap on it undoes what was typed', async ({ page }, info) => {
+test("on a phone Undo is on the screen at the bar's end, and undoes typing", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   await page.goto('/#/b2/write');
   const words = page.locator('to-write-editor to-text .tx');
@@ -23,11 +22,11 @@ test('on a phone Undo is on screen at the bar’s end, and a tap on it undoes wh
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   expect(box.y).toBeGreaterThanOrEqual(bar.y - 1);
-  // It is the thing under its own middle: not covered by the tools passing under it.
+  // It is the topmost element at its middle, so the tools that scroll under it do not cover it.
   expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.cmd-kit-undo'), [box.x + box.width / 2, box.y + box.height / 2])).toBe(true);
   await undo.tap();
   await expect.poll(value).not.toContain('Pinned');
-  // The drawer writes no keys on a phone that has typed none with Ctrl or ⌘.
+  // The drawer shows no keys on a phone where nothing has been typed with Ctrl or ⌘.
   await page.locator('.to-burger').tap();
   await expect(page.locator('dialog.to-drawer .to-drawer-doc')).toBeVisible();
   await expect(page.locator('dialog.to-drawer kbd')).toHaveCount(0);

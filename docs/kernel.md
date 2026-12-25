@@ -125,8 +125,9 @@ inline writer. A `rich` column's view parses its cells.
 byte for byte.
 
 - **Head**: `---` on the first line, `key: value` lines, closed by `---` or `...`. Keys are lowercased, and a value in
-  double quotes is unquoted. It is written only when it is not empty. Empty values are dropped, and a newline in a value
-  becomes a space.
+  double quotes is unquoted. It is written only when it is not empty. Empty values are dropped, and a line break in a
+  value becomes a space. A value that itself starts and ends with `"`, or has a space at an end, is written in one more
+  pair of quotes: the title `"Heroes"` is `title: ""Heroes""`.
 - **Attributes**: `{#id .cls key=value key="a b"}` at the end of a block, on the line after a table, or after a fence's
   language. Classes are written before values. `\{` keeps a brace as words.
 - **Headings**: `#` to `######`, with optional closing `#`s. A heading is one line.
@@ -390,7 +391,7 @@ export function tableAt(doc: Doc, at: number): Table | null;
 export function withTable(doc: Doc, at: number, t: Table): Op[];
 
 export const firstTable = (doc: Doc): number;
-// Cells: refToRC, rcToRef, rangeOf, rangeRef, mapRefs, refText, shiftFormula, remapRefs, copyCells, pasteCells,
+// Cells: refToRC, rcToRef, rangeOf, rangeRef, mapRefs, refText, shiftFormula, copyCells, pasteCells,
 // clearCells, fillCells, seriesOf, sortRows, usedSize, nameKey, namedCells, ROWS, MAX_COLS
 // Locks: lockedRanges, isLocked, withLock, remapLock
 
@@ -399,7 +400,7 @@ export type CellValue = number | string | null;
 export interface Evaluated { values: CellValue[][]; named: Map<string, [number, number]> }
 export function evaluateTable(t: Table, today = todaySerial()): Evaluated;
 export function evaluate(doc: Doc, at = firstTable(doc), today = todaySerial()): Evaluated | null;
-export function footRow(t: Table): number;
+export function footRow(t: Table, sorting = false): number;
 // FUNCTIONS, COLUMN_TYPES, isError, parseLiteral, formatValue, formatCell, dateToSerial, serialToIso, todaySerial
 ```
 
@@ -407,6 +408,18 @@ export function footRow(t: Table): number;
   takes them from the head. `withTable` writes them back where they were.
 - A sheet has at most 26 columns (`MAX_COLS`), and a reference may name at most row 1000 (`ROWS`).
 - `evaluate` works on any table block, so a table in a text or on a slide computes in place.
+- A chain of formulas may be as long as the sheet, in any direction. `evaluateTable` bounds how much waits on the call
+  stack, so the result does not depend on the browser. A cycle is `#CIRC`.
+
+**Typed values.** A cell is a number, an amount or a date only where it can be read one way. Anything else stays words, and
+a sum passes over it.
+
+- Commas are read between thousands: `1,200`. `0,125` is words.
+- A money cell takes a currency's symbol or code before the amount, after it or both. Brackets are a minus: `(500)` is
+  -500. `12k`, `$1.5M` and `Q1` are words.
+- `1.200,50 €`, `1.200.000 €` and `12,50 €` are read as written in Europe. `1.200 €` could be 1200 or 1.2, so it is words.
+- A date is `2027-03-01`, `3/1/2027` or `today`. The day comes first where the first number is over 12: `25/12/2026`. A day
+  that does not exist, such as `2027-02-31`, is words.
 
 **Words that look like something else.** A cell that starts with `=` is a formula. A cell that reads as a number, a date or
 a percentage in its column is one. To keep such a cell as words, write an apostrophe before it, as in Excel and Sheets:
@@ -421,7 +434,8 @@ a percentage in its column is one. To keep such a cell as words, write an apostr
 
 **References.** Filling, copying, pasting or sorting a formula moves its references with it. A `$` holds the part after
 it: `$A1`, `A$1`, `$A$1`. Inserting, deleting or moving rows and columns updates every reference, with or without a `$`.
-All of this goes through `mapRefs`, which leaves quoted words alone.
+All of this goes through `mapRefs`, which leaves quoted words alone. A range that ends at row 1000 or column Z still ends
+there after rows or columns are inserted or deleted.
 
 **Joining, comparing and looking up.**
 
@@ -429,6 +443,9 @@ All of this goes through `mapRefs`, which leaves quoted words alone.
 - Words compare without regard to case.
 - Words that write a number, such as `6%` or `$1,200` in a text column, count as that number in arithmetic. A range skips
   them, so `SUM` does too.
+- `SUMIF` and `COUNTIF` read the value they look for as a cell of the tested column: `">=2027-03-01"`, `"50%"`, `"1,000"`,
+  `"x"` in a checkbox column. A plain number is itself, so `">0.5"` in a percent column is over 50%.
+- `ROUND` rounds a half away from zero, by the number as written in tens: `ROUND(1.005, 2)` is 1.01.
 - `XLOOKUP(what, look in, give back, if none, near)` and `VLOOKUP(what, range, column, near)` find an exact match by
   default. In Excel, VLOOKUP's default is the nearest; the .xlsx export writes the setting out so Excel agrees.
 - `near` is -1 for the nearest below or 1 for the nearest above in XLOOKUP, and `TRUE` for the nearest below in VLOOKUP.
@@ -438,6 +455,11 @@ All of this goes through `mapRefs`, which leaves quoted words alone.
 adds up every row above it, such as `=SUM(B1:B6)` in row 7. The rows below belong to it if they hold no typed number or
 are worked out from it (tax, a grand total). If more data follows, there is no total row. Sorting leaves these rows in
 place, charts leave them out, and a row inserted just above them is included in their ranges.
+
+**Sorting.** `sortRows` orders rows by the values in a column: numbers, then words, then blanks. It leaves in place the
+total rows and also (`footRow(t, true)`) the last rows with a formula that reads other rows of its own column, such as
+`=B1+B2`, because moved, it could read itself. A formula copied down from the row above, such as a running total, sorts.
+Charts still draw those rows.
 
 ---
 

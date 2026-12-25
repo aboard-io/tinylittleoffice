@@ -125,6 +125,8 @@ export class ToDocDialog extends LitElement {
   private onKey = (e: KeyboardEvent) => {
     const at = e.target as Element;
     if (e.key === 'Escape') {
+      // Escape in a dialog of the editor inside closes only that one.
+      if (at.closest('dialog') !== this.dialog) return;
       // Escape closes the dialog only while nothing has changed and the editor did not use the key.
       if (!e.defaultPrevented && this.text === this.start) this.finish(false);
       return;

@@ -160,7 +160,7 @@ export class Rows<Id = number> implements ReactiveController {
     }
     const bar = this.bar();
     if (!bar) return;
-    // On touch the bar is above the range, which leaves the rows below free for a tap that extends it.
+    // On touch the bar is above the range, which leaves the rows below free for the hold that extends it.
     if (this.range) bar.show(() => this.rect(), matchMedia('(pointer: coarse)').matches ? 'above' : 'below');
     else if (bar.isOpen) bar.hide();
   }

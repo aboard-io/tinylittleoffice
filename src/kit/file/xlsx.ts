@@ -2,9 +2,9 @@
  * Writes a table block as an Excel workbook (.xlsx), for a sheet document or a table in a text. There is one sheet,
  * with the column names in its first row. A cell is a number, a string, or a formula in Excel's syntax with its
  * cached value, for programs that do not recalculate on opening as Excel does. Dates, money and percentages get
- * number formats.
+ * number formats. Check boxes are 1 and 0, so that Excel's SUM counts them as ours does.
  */
-import { formatValue, movedIn, nameKey, namedCells, rcToRef, remapRefs, stays, usedSize, type Evaluated, type Table } from '../../doc/index.ts';
+import { COL_NAMES, evaluateTable, formatValue, mapRefs, nameKey, namedCells, rcToRef, usedSize, type Evaluated, type Table } from '../../doc/index.ts';
 import { xml } from '../draw/draw.ts';
 import { XML_HEAD, zip } from './zip.ts';
 
@@ -17,30 +17,69 @@ export function sheetHeadings(t: Table, cols: number): string[] | null {
 /** Functions with another name in Excel's files. */
 const EXCEL: Record<string, string> = { AVG: 'AVERAGE', WORKDAYS: 'NETWORKDAYS', XLOOKUP: '_xlfn.XLOOKUP' };
 
-/** Adds the last argument to a VLOOKUP that omits it, because Excel's default is the nearest match and ours is an exact one. */
-function exactly(formula: string): string {
+/** How many arguments Excel takes for each of our functions. With too few or too many, Excel says that the file needs repair. */
+const TAKES: Record<string, [least: number, most?: number]> = {
+  ...Object.fromEntries(['SUM', 'AVG', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'MEDIAN', 'PRODUCT', 'AND', 'OR'].map((fn) => [fn, [1]])),
+  ...Object.fromEntries(['NOT', 'INT', 'ABS', 'SQRT', 'YEAR', 'MONTH', 'DAY'].map((fn) => [fn, [1, 1]])),
+  ...Object.fromEntries(['COUNTIF', 'IFERROR', 'ROUND', 'ROUNDUP', 'ROUNDDOWN', 'MOD', 'DAYS', 'EDATE'].map((fn) => [fn, [2, 2]])),
+  ...Object.fromEntries(['PMT', 'FV', 'PV'].map((fn) => [fn, [3, 5]])),
+  TODAY: [0, 0],
+  DATE: [3, 3],
+  IF: [2, 3],
+  IRR: [1, 2],
+  NPV: [2],
+  SUMIF: [2, 3],
+  VLOOKUP: [3, 4],
+  WEEKDAY: [1, 2],
+  WORKDAYS: [2, 3],
+  XLOOKUP: [3, 6],
+};
+/** The arguments to add when a formula has only so many, where Excel requires them or has another default, as VLOOKUP does. */
+const LEFT_OUT: Record<string, Record<number, string>> = {
+  IF: { 1: ',1,0', 2: ',0' },
+  ROUND: { 1: ',0' },
+  ROUNDDOWN: { 1: ',0' },
+  ROUNDUP: { 1: ',0' },
+  VLOOKUP: { 3: ',FALSE' },
+};
+
+/** A formula with the arguments that Excel needs, or null when a function has a number of them that Excel does not take. */
+function completed(formula: string): string | null {
   let out = '';
-  /** The open brackets: whether each is a VLOOKUP's, and how many arguments it has so far. */
-  const open: { look: boolean; args: number }[] = [];
-  for (const part of formula.match(/"[^"]*"|VLOOKUP\s*\(|[^"]/gi) ?? []) {
-    if (part.endsWith('(')) open.push({ look: part.length > 1, args: 1 });
-    else if (part === ',' && open.length) open[open.length - 1].args++;
-    else if (part === ')' && open.length) {
-      const { look, args } = open.pop()!;
-      if (look && args === 3) out += ',FALSE';
+  /** The open brackets: the function of each, or '', and how many arguments it has so far. */
+  const open: { fn: string; args: number }[] = [];
+  for (const part of formula.match(/"[^"]*"|[A-Z_][A-Z0-9_]*\s*\(|[^"]/gi) ?? []) {
+    const last = open[open.length - 1];
+    if (last && !last.args && !/^[\s)]$/.test(part)) last.args = 1;
+    if (part.endsWith('(')) open.push({ fn: part.slice(0, -1).trim().toUpperCase(), args: 0 });
+    else if (part === ',' && last) last.args++;
+    else if (part === ')' && last) {
+      const { fn, args } = open.pop()!;
+      const more = LEFT_OUT[fn]?.[args] ?? '';
+      const [least, most = Infinity] = TAKES[fn] ?? [0];
+      const n = args + more.split(',').length - 1;
+      if (n < least || n > most) return null;
+      out += more;
     }
     out += part;
   }
   return out;
 }
 
-/** A formula in Excel's syntax, moved `off` rows down for the row of names. A named cell (namedCells) becomes its reference. Quoted text is not changed. */
-export function toExcelFormula(raw: string, named?: Map<string, [number, number]>, off = 0): string {
+/**
+ * A formula in Excel's syntax, moved `off` rows down for the row of names. A named cell (namedCells) becomes its reference. Quoted text is not changed. Null when
+ * Excel cannot read it.
+ */
+export function toExcelFormula(raw: string, named?: Map<string, [number, number]>, off = 0): string | null {
   const ref = (word: string) => {
     const at = named?.get(nameKey(word));
     return at && !/^[A-Za-z]{1,2}\d+$/.test(word) ? rcToRef(at[0] + off, at[1]) : word;
   };
-  return exactly(remapRefs(raw, movedIn(0, off), stays).slice(1))
+  // Excel has rows past our last, so a reference to that one moves down too.
+  const say = (k: { r: number; c: number; fixR: boolean; fixC: boolean }) => `${k.fixC ? '$' : ''}${COL_NAMES[k.c]}${k.fixR ? '$' : ''}${k.r + 1 + off}`;
+  const formula = completed(mapRefs(raw, (a, b) => (b ? `${say(a)}:${say(b)}` : say(a))).slice(1));
+  if (formula === null) return null;
+  return formula
     .split(/("[^"]*")/)
     .map((part, i) =>
       i % 2
@@ -65,6 +104,9 @@ function moneySign(currency: string): string {
   return currency.replace(/"/g, '');
 }
 
+/** Whether a formula with the value `v` can be parsed. One that cannot gives #ERR in a table of its own too. */
+const readable = (raw: string, v: unknown): boolean => v !== '#ERR' || evaluateTable({ cols: [{ name: '', type: 'text' }], rows: [[raw]], lock: [], chart: '' }).values[0][0] !== '#ERR';
+
 /** The workbook. `currency` is the document's, for money columns that name none. */
 export function tableToXlsx(t: Table, ev: Evaluated, created: number | null = null, currency = '$'): Uint8Array {
   const { rows, cols } = usedSize(t);
@@ -74,8 +116,8 @@ export function tableToXlsx(t: Table, ev: Evaluated, created: number | null = nu
   const signOf = (c: number) => moneySign(t.cols[c]?.currency || currency);
   const signs = [...new Set(t.cols.flatMap((col, c) => (col.type === 'money' ? [signOf(c)] : [])))];
   if (!signs.length) signs.push('$');
-  // Number formats: 1 date, 2 money, 3 percent (styles.xml below), 4 and up more money.
-  const styles: Partial<Record<string, string>> = { date: ' s="1"', percent: ' s="3"' };
+  // Number formats: 1 date, 2 money, 3 percent (styles.xml below), 4 and up more money, and the last a check box.
+  const styles: Partial<Record<string, string>> = { date: ' s="1"', percent: ' s="3"', check: ` s="${3 + signs.length}"` };
   const styleOf = (c: number) => (types[c] === 'money' ? ((i) => ` s="${i ? 3 + i : 2}"`)(signs.indexOf(signOf(c))) : (styles[types[c]] ?? ''));
   const moneyFmt = (i: number) => `<numFmt numFmtId="${165 + i}" formatCode="${xml(`"${signs[i]}"#,##0.00`)}"/>`;
   const moneyXf = (i: number) => `<xf numFmtId="${165 + i}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>`;
@@ -93,9 +135,12 @@ export function tableToXlsx(t: Table, ev: Evaluated, created: number | null = nu
       const ref = rcToRef(r + off, c);
       const v = ev.values[r]?.[c] ?? null;
       if (raw.startsWith('=')) {
-        const f = `<f>${xml(toExcelFormula(raw, named, off))}</f>`;
-        cells += typeof v === 'number' && isFinite(v) ? `<c r="${ref}"${styleOf(c)}>${f}<v>${v}</v></c>` : `<c r="${ref}" t="str">${f}<v>${xml(formatValue(v))}</v></c>`;
-      } else if (typeof v === 'number' && isFinite(v) && types[c] !== 'check') {
+        const formula = readable(raw, v) ? toExcelFormula(raw, named, off) : null;
+        const f = formula === null ? '' : `<f>${xml(formula)}</f>`;
+        if (!f) cells += str(ref, raw);
+        else if (typeof v === 'number' && isFinite(v)) cells += `<c r="${ref}"${styleOf(c)}>${f}<v>${v}</v></c>`;
+        else cells += `<c r="${ref}" t="str">${f}<v>${xml(formatValue(v))}</v></c>`;
+      } else if (typeof v === 'number' && isFinite(v)) {
         cells += `<c r="${ref}"${styleOf(c)}><v>${v}</v></c>`;
       } else {
         // The text as it reads, without the apostrophe that marks it as text (asWords).
@@ -112,10 +157,10 @@ export function tableToXlsx(t: Table, ev: Evaluated, created: number | null = nu
       '_rels/.rels': `${XML_HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
       'xl/workbook.xml': `${XML_HEAD}<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets><sheet name="Sheet" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>`,
       'xl/_rels/workbook.xml.rels': `${XML_HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`,
-      'xl/styles.xml': `${XML_HEAD}<styleSheet xmlns="${ns}"><numFmts count="${1 + signs.length}"><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/>${signs.map((_, i) => moneyFmt(i)).join('')}</numFmts><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${3 + signs.length}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>${moneyXf(0)}<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>${signs
+      'xl/styles.xml': `${XML_HEAD}<styleSheet xmlns="${ns}"><numFmts count="${2 + signs.length}"><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/>${signs.map((_, i) => moneyFmt(i)).join('')}<numFmt numFmtId="${165 + signs.length}" formatCode="${xml('[=1]"☑";[=0]"☐";General')}"/></numFmts><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${4 + signs.length}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>${moneyXf(0)}<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>${signs
         .slice(1)
         .map((_, i) => moneyXf(i + 1))
-        .join('')}</cellXfs></styleSheet>`,
+        .join('')}<xf numFmtId="${165 + signs.length}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`,
       'xl/worksheets/sheet1.xml': `${XML_HEAD}<worksheet xmlns="${ns}"><sheetData>${data}</sheetData></worksheet>`,
     },
     created,

@@ -1,14 +1,7 @@
 /**
- * A board drawn, with no DOM: its lanes as columns side by side, each with its name and how many cards it holds, its
- * cards under it, each card its title and its fields as the Spreadsheet shows its cells (money in its currency, a date
- * as a date, a formula's value, "'007" as 007), as the model reads them (model.ts `boardOf`, the one place that rule is
- * kept, so the editor's cards and these say the same words). A print, a PDF, a PNG and the Display Link get landscape
- * Letter pages, four lanes to a page and the lanes after them on further pages, each page as tall as its longest lane
- * needs, and every card whole: its title and each of its fields wrapped to the card's width, none cut, since a page is
- * what a board is read from away from the screen. Drawn small (on a slide, in a text) or as a thumbnail, it is the
- * gist: one landscape page of the first four lanes, each card its title's first line, as many as fit. And the board as
- * words, for a screen reader and the API: lane by lane, card by card. The drawing is the kit's (`rect`, `text`,
- * `wrapText`, its colors), as every app's in the suite is, so a board's page looks like theirs.
+ * Draws a board without a DOM, and gives it as words for screen readers and the API. A page is landscape Letter with
+ * four lanes, as tall as its longest lane needs, and shows every card whole. Drawn small, for a slide or a thumbnail,
+ * it is one page of the first four lanes with the titles that fit.
  */
 import { textOf, type Doc, type TextNode } from '../../doc/index.ts';
 import { LINE, MUTED, PAPER, SHADE, clip, rect, text, wrapText } from '../../kit/draw/draw.ts';
@@ -16,24 +9,23 @@ import { t } from '../../kit/core/i18n.ts';
 import type { Page } from '../../kit/core/app.ts';
 import { boardOf, type Card, type Field, type Lane } from './model.ts';
 
-/** A card's fields as drawn: those that show something (a formula that works out to nothing shows nothing). */
+/** A card's fields that show something. An empty formula result does not. */
 export const shownFields = (c: Card): Field[] => c.fields.filter((f) => f.shown);
 
-/** A landscape Letter page, at 96 to the inch. */
+/** A landscape Letter page at 96 per inch. */
 const PAGE = { w: 1056, h: 816 };
 const M = 24;
 const GAP = 12;
 const LANE = 240;
-/** The lanes a landscape page holds side by side. */
+/** The lanes on one page. */
 const ACROSS = Math.floor((PAGE.w - 2 * M + GAP) / (LANE + GAP));
 const TITLE_PX = 14;
 const FIELD_PX = 12;
 const HEAD = 48;
 
-/** A lane's name as drawn: the nameless lane a dash. */
 const laneName = (l: Lane) => l.name || '–';
 
-/** A card at (x, y), and how tall it is: its title wrapped, then each field wrapped, all of them. Small, the title's first line alone. */
+/** One card at (x, y), and its height. Small, it is the first line of the title. */
 function cardSvg(c: Card, x: number, y: number, small: boolean): { svg: string; h: number } {
   const w = LANE - 16;
   const lines = small ? [clip(c.title || '–', w - 24, TITLE_PX)] : wrapText(c.title || '–', w - 24, TITLE_PX, true);
@@ -45,7 +37,7 @@ function cardSvg(c: Card, x: number, y: number, small: boolean): { svg: string; 
   return { svg, h };
 }
 
-/** Lanes side by side from the left of a page: their backs, names, counts and the cards that fit above `room` (Infinity: every card). */
+/** Lanes side by side, with the cards that fit above `room`. */
 function lanesSvg(lanes: Lane[], room: number, small: boolean): { svg: string; tall: number } {
   let back = '';
   let svg = '';
@@ -66,14 +58,10 @@ function lanesSvg(lanes: Lane[], room: number, small: boolean): { svg: string; t
   return { svg: back + svg, tall };
 }
 
-/** What a page shows, in words: each lane's name and count, and its cards' titles. */
+/** A page's alt text. */
 const altOf = (lanes: Lane[]) => lanes.map((l) => `${laneName(l)} (${l.cards.length}): ${l.cards.map((c) => c.title || '–').join(', ')}`).join('. ');
 
-/**
- * The board's pages: four lanes to a landscape Letter page, the rest on further pages, each page as tall as its longest
- * lane; small (or a thumbnail), one landscape page of four by three holding the first lanes and the titles that fit.
- * A board with no lanes is one page saying it has no cards.
- */
+/** The board's pages. Small, it is a single 4:3 page. */
 export function boardPages(doc: Doc, small = false): Page[] {
   const v = boardOf(doc);
   if (!v.lanes.length) return [{ w: 480, h: 120, svg: text(240, 66, t('board-no-cards'), { px: 16, fill: MUTED, anchor: 'middle' }), alt: t('board-no-cards') }];
@@ -94,7 +82,7 @@ export function boardPages(doc: Doc, small = false): Page[] {
   return pages;
 }
 
-/** The board as words, lane by lane: each lane's name, then its cards, each its title and its fields. A document with no board is its own words. */
+/** The board as words. A document with no board gives its own text. */
 export function boardText(doc: Doc): TextNode[] {
   const v = boardOf(doc);
   if (v.at < 0 && !v.lanes.length) return textOf(doc);

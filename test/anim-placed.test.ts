@@ -1,6 +1,5 @@
-// An animation placed in another document plays wherever the page can move, and stands still where nothing
-// can (ViewOpts.still: print, a PDF, a PNG, a thumbnail). Under node: the Animator's view, and each placer
-// passing `still` through to the animation it places.
+// An animation inside another document plays where the page can move, and is a still image in print, a PDF, a PNG or a
+// thumbnail (ViewOpts.still). Runs in node: the Animator's view, and each app that places it passing on `still`.
 import { expect, test } from 'vitest';
 import { appOf } from '../src/kit/core/apps.ts';
 import { isStill } from '../src/kit/core/app.ts';
@@ -16,11 +15,11 @@ const looped = (loop: string) => LIFT.replace('fps: 8\n', `fps: 8\nloop: ${loop}
 const fence = '```anim\n' + LIFT + '```\n';
 const SMIL = /<animate/;
 
-test('still is read in one place: thumb implies it', () => {
+test('a thumbnail is always still', () => {
   expect([isStill(), isStill({}), isStill({ small: true }), isStill({ still: true }), isStill({ small: true, thumb: true })]).toEqual([false, false, false, true, true]);
 });
 
-test('the Animator: still is one frame, the resting one; a thumbnail the first moment; otherwise it plays as its loop says', () => {
+test('the Animator draws its resting frame when still, and otherwise plays', () => {
   const anim = appOf('anim')!;
   const still = anim.view(LIFT, { still: true });
   expect(still).toHaveLength(1);
@@ -30,7 +29,7 @@ test('the Animator: still is one frame, the resting one; a thumbnail the first m
   const thumb = anim.view(LIFT, { small: true, thumb: true })[0].svg;
   expect(thumb).not.toMatch(SMIL);
   expect(thumb).toBe(frameSvg(readAnim(parse(LIFT)), 0));
-  // Placed (small) or shown on its own, it moves, repeating as the document says.
+  // Small or on its own it moves, and repeats as the document sets.
   for (const opts of [undefined, { small: true }]) {
     expect(anim.view(LIFT, opts)[0].svg).toMatch(SMIL);
     expect(anim.view(LIFT, opts)[0].svg).toContain('repeatCount="indefinite"');
@@ -39,7 +38,7 @@ test('the Animator: still is one frame, the resting one; a thumbnail the first m
   }
 });
 
-test('the deck passes still through to an animation on a slide, and its own pictures stand still', () => {
+test('the deck passes still on to an animation on a slide', () => {
   const deck = appOf('deck')!;
   const text = `## Up\n\n${fence}`;
   expect(
@@ -56,11 +55,11 @@ test('the deck passes still through to an animation on a slide, and its own pict
       .join(''),
   ).not.toMatch(SMIL);
   expect(deck.view(text, { small: true, thumb: true })[0].svg).not.toMatch(SMIL);
-  // The slideshow as a web page plays it; place() keeps every <animate…>.
+  // The slideshow as a web page plays it, because place() keeps all <animate…> elements.
   expect(deckToHtml(text, 'Up')).toMatch(/<animateTransform attributeName="transform" type="translate"/);
 });
 
-test('a text passes still through: its pages move, its print stands still, its web page moves', () => {
+test("a text's pages and web page move, and its print is still", () => {
   const write = appOf('write')!;
   const text = `# A text\n\nWords.\n\n${fence}`;
   expect(
@@ -80,7 +79,7 @@ test('a text passes still through: its pages move, its print stands still, its w
   expect(docToHtml(parse(text), { def: write, title: 'A text', link: '' })).toMatch(SMIL);
 });
 
-test('a document placed in a placed document carries still all the way down', () => {
+test('still reaches a document placed inside a placed document', () => {
   const write = appOf('write')!;
   const inner = `## Up\n\n${fence}`;
   const text = `Words.\n\n\`\`\`\`deck\n${inner}\`\`\`\`\n`;

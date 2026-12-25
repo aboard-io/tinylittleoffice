@@ -1,7 +1,10 @@
-// A known answer from the kit's own way to a seal: the browser's random source answered with bytes given.
+// Runs the kit's encryption with known random bytes, to compare it with a known answer.
 import { expect, vi } from 'vitest';
 
-/** What `f` makes when the random source gives `draws`, in order and each of the length asked for, and nothing else. */
+/**
+ * Runs `f` with the random source returning `draws` in order. Fails if `f` asks for another length or another number of
+ * draws.
+ */
 export async function drawing<T>(draws: Uint8Array[], f: () => Promise<T>): Promise<T> {
   const left = [...draws];
   const source = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((into) => {

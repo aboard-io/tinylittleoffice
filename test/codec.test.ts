@@ -1,9 +1,9 @@
-// The link codec: round trips, the dictionary's gain, and a refusal to unpack a mountain.
+// The link codec: round trips, the dictionary's effect on length, and a limit on the unpacked size.
 import { test, expect } from 'vitest';
 import { deflateSync, strToU8 } from 'fflate';
 import { encodeDoc, decodeDoc, toBase64Url, fromBase64Url, budgetFor, unpackDoc, withBreaks, withoutBreaks, BREAK, BREAK_EVERY, DICTIONARY, MAX_DOC_BYTES, URL_LIMIT } from '../src/kit/core/codec.ts';
 
-test('base64url round trip', () => {
+test('bytes survive base64url', () => {
   for (const len of [0, 1, 2, 3, 4, 5, 31, 100]) {
     const bytes = new Uint8Array(len).map((_, i) => (i * 37 + 11) & 255);
     const s = toBase64Url(bytes);
@@ -12,24 +12,24 @@ test('base64url round trip', () => {
   }
 });
 
-test('doc round trip, short and long', () => {
+test('short and long documents survive the codec', () => {
   const docs = ['', 'hi', 'héllo wörld ✓', 'a\tb\n1\t2\n=SUM(A1:A2)', 'lorem ipsum '.repeat(200)];
   for (const d of docs) expect(decodeDoc(encodeDoc(d))).toBe(d);
 });
 
-test('compression kicks in for repetitive text', () => {
+test('repetitive text is compressed', () => {
   const d = 'The quick brown fox jumps over the lazy dog. '.repeat(40);
   const e = encodeDoc(d);
   expect(e[0]).toBe('w');
   expect(e.length).toBeLessThan(d.length / 4);
 });
 
-test('a tiny document is a few characters; v1 wrote it raw, and that still reads', () => {
+test("a tiny document is a few characters, and v1's raw form can still be read", () => {
   expect(encodeDoc('x').length).toBeLessThanOrEqual(9);
   expect(decodeDoc('r' + toBase64Url(strToU8('x')))).toBe('x');
 });
 
-test('garbage decodes to empty', () => {
+test('garbage decodes to an empty document', () => {
   expect(decodeDoc('zzz!!')).toBe('');
   expect(decodeDoc('q')).toBe('');
 });
@@ -39,7 +39,7 @@ test('budget', () => {
   expect(b.available).toBe(URL_LIMIT - 'https://example.com/#/b2/text/'.length);
 });
 
-test("the dictionary shortens everyday documents; plain deflate still reads, and so do v1's", () => {
+test('the dictionary shortens documents, and links without it can still be read', () => {
   const memo = '# Quarterly memo\nThe team will meet on Monday to review the launch plan and the budget for next month.\n- Design review';
   const e = encodeDoc(memo);
   expect(e[0]).toBe('w');
@@ -48,27 +48,30 @@ test("the dictionary shortens everyday documents; plain deflate still reads, and
   expect(decodeDoc(old)).toBe(memo);
   expect(e.length).toBeLessThan(old.length * 0.8);
   expect(decodeDoc('y' + toBase64Url(deflateSync(strToU8(memo), { level: 9, mem: 12, dictionary: DICTIONARY })))).toBe(memo);
-  // (Frozen: a payload made today must decode forever.)
+  // Frozen: a payload made today must decode in all later versions.
   expect(decodeDoc(encodeDoc('Launch plan for the team meeting on Monday'))).toBe('Launch plan for the team meeting on Monday');
 });
 
-test("the dictionary primes the product's home zone, America/New_York, as the templates now do", () => {
+test('the dictionary has America/New_York, which the templates use', () => {
   const text = new TextDecoder().decode(DICTIONARY);
   expect(text).toContain('zone: America/New_York\n');
   expect(text).not.toContain('Europe/London');
 });
 
-test('a link that would unpack to a mountain is refused', () => {
+test('a link that would unpack to a huge document is refused', () => {
   const bomb = deflateSync(new Uint8Array(4 * MAX_DOC_BYTES), { level: 9 });
   expect(bomb.length).toBeLessThan(20_000);
+  expect(() => unpackDoc('z', bomb)).toThrow(/too large/);
+  // It is given up at the limit, before the broken end is reached.
+  bomb.fill(255, bomb.length - 100);
   expect(() => unpackDoc('z', bomb)).toThrow(/too large/);
   const big = 'x'.repeat(MAX_DOC_BYTES / 4);
   expect(unpackDoc('z', deflateSync(new TextEncoder().encode(big)))).toBe(big);
 });
 
-// A hyphen is a place to break a line (UAX #14 class HY), so a pasted link full of them was cut wherever a mail
-// client or a chat wrapped it (Paul, 2026-10-10). The 63rd character is "~", which no renderer breaks at.
-test('base64url writes "~" and "_" for 62 and 63, never "-", and every byte comes back', () => {
+// A line can be broken at a hyphen (UAX #14 class HY), so mail and chat programs cut links that had them. The 63rd
+// character is "~", where no program breaks a line.
+test('base64url uses "~" and "_" for 62 and 63, and all bytes survive', () => {
   const every = Uint8Array.from({ length: 256 * 3 }, (_, i) => (i % 3 === 0 ? i / 3 : (i * 151) & 255));
   const s = toBase64Url(every);
   expect(s).not.toContain('-');
@@ -78,7 +81,7 @@ test('base64url writes "~" and "_" for 62 and 63, never "-", and every byte come
   expect(Array.from(fromBase64Url(s))).toEqual(Array.from(every));
 });
 
-test('a link made before "~" (with "-") reads to the same bytes', () => {
+test('a link with "-" from before "~" reads to the same bytes', () => {
   expect(Array.from(fromBase64Url('-_8'))).toEqual([0xfb, 0xff]);
   const bytes = Uint8Array.from({ length: 300 }, (_, i) => (i * 97 + 3) & 255);
   const now = toBase64Url(bytes);
@@ -88,7 +91,7 @@ test('a link made before "~" (with "-") reads to the same bytes', () => {
   expect(() => fromBase64Url('ab.c')).toThrow();
 });
 
-test('a link written by encodeDoc holds no hyphen, even for a document of noise', () => {
+test('encodeDoc writes no hyphen, even for random text', () => {
   let seed = 7;
   const rand = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   for (let n = 0; n < 20; n++) {
@@ -99,9 +102,9 @@ test('a link written by encodeDoc holds no hyphen, even for a document of noise'
   }
 });
 
-test('a link breaks its payload with "+" every 300 characters, so iMessage makes a link of it; a payload without breaks reads the same', () => {
+test('a payload has a "+" every 300 characters, so that iMessage accepts the link', () => {
   const run = (s: string) => Math.max(0, ...(s.match(/[A-Za-z0-9]+/g) ?? []).map((m) => m.length));
-  // A raw payload of plain words is letters and digits throughout: the run iMessage will not link.
+  // An uncompressed payload of plain words is only letters and digits, a run that iMessage does not make a link of.
   const doc = 'This line of text is the whole document. '.repeat(40);
   const bare = 'r' + toBase64Url(new TextEncoder().encode(doc));
   expect(run(bare)).toBe(bare.length);
@@ -116,10 +119,10 @@ test('a link breaks its payload with "+" every 300 characters, so iMessage makes
   expect(withoutBreaks(broken)).toBe(bare);
   expect(withBreaks(broken)).toBe(broken);
   expect(withoutBreaks(broken.replace(/\+/g, '%2B'))).toBe(bare);
-  // The codec reads it with or without them.
+  // The codec reads it with or without the breaks.
   expect(decodeDoc(broken)).toBe(doc);
   expect(decodeDoc(bare)).toBe(doc);
-  // A payload of 300 or fewer is written as it is.
+  // A payload of 300 characters or fewer has none.
   expect(withBreaks('y' + 'A'.repeat(299))).toBe('y' + 'A'.repeat(299));
   expect(withBreaks('y' + 'A'.repeat(300))).toBe('y' + 'A'.repeat(299) + '+A');
 });

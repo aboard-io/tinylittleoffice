@@ -1,7 +1,5 @@
-// The Calendar editor in a real browser: the month from the document, opened where the next thing is; a tap on a
-// day, a drag across days and a tap on a span, each through the native dialog's draft (Done writes one edit,
-// Escape none); colour, repeat, all day and times; the year; the schedule with its bars dragged and its tasks
-// nested by Tab; undo; and at phone width the bar one row, nothing wider than the screen, the dialog's fields 16px.
+// The Calendar editor in a real browser: the month, the year and the schedule, adding and editing events in the dialog,
+// dragging, keys, tasks edited in place, the clipboard, undo and the phone layout.
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import '../../../styles.css';
@@ -16,7 +14,7 @@ const PLAN = '---\nview: gantt\n---\n- 2027-03-01 to 2027-03-05: Design\n  - 202
 
 async function editor(value = DOC): Promise<{ el: ToCalEditor; changes: string[]; last: () => string | undefined }> {
   document.body.innerHTML = '';
-  // At the top, whatever a test before left scrolled (the page is the size of everything's taller).
+  // Scroll to the top, because an earlier test may have left the page scrolled.
   window.scrollTo(0, 0);
   const main = document.createElement('main');
   main.className = 'to-main';
@@ -72,12 +70,12 @@ const names = (el: HTMLElement) => [...el.querySelectorAll('.cal-trow to-text')]
 const ranged = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.cal-trow.ranged')].map((r) => Number(r.dataset.at));
 const contextButton = (el: HTMLElement, label: string) => el.querySelector<HTMLButtonElement>(`.cal-context button[aria-label="${label}"]`)!;
 const contextOpen = (el: HTMLElement) => !!el.querySelector('.cal-context .to-context')?.matches(':popover-open');
-/** A key on what has the focus: a task's words, the tasks' box, a day, an entry. */
+/** Sends a key to the focused element: a task's words, the box around the tasks, a day or an entry. */
 async function key(el: ToCalEditor, on: Element, k: string, more: KeyboardEventInit = {}) {
   on.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, composed: true, ...more }));
   await settle(el);
 }
-/** The caret into a task's words at `offset`. */
+/** Puts the caret in a task's words at `offset`. */
 async function caretAt(el: ToCalEditor, at: number, offset: number) {
   const tx = words(el, at);
   tx.focus();
@@ -101,23 +99,23 @@ const centre = (e: Element) => {
   return [r.left + r.width / 2, r.top + r.height / 2] as const;
 };
 
-test('the month opens where the document is: its spans on their days, a span of days across them, the month as a list', async () => {
+test('the month opens on the next event and shows spans, repeats and a list', async () => {
   const { el } = await editor();
   expect(el.querySelector('.to-datenav-label')!.textContent).toBe('March 2027');
   expect([...cell(el, '2027-03-01').querySelectorAll('.cal-chip')].map((c) => c.textContent!.trim())).toEqual(['Launch', 'Offsite']);
   expect(cell(el, '2027-03-02').querySelector('.cal-chip')!.classList.contains('cont')).toBe(true);
-  // A weekly retro three times: the 10th, 17th and 24th, at nine in London.
+  // A weekly retro three times, on the 10th, 17th and 24th, at nine in London.
   for (const d of ['10', '17', '24']) expect(cell(el, `2027-03-${d}`).querySelector('.cal-chip')!.textContent).toContain('9:00');
   expect(cell(el, '2027-03-31').querySelector('.cal-chip')).toBeNull();
   expect([...el.querySelectorAll('.cal-agenda-item .what')].map((x) => x.textContent!.trim().split(' ')[0])).toEqual(['Launch', 'Offsite', 'Retro', 'Retro', 'Retro']);
   expect(el.querySelector('.cal-legend')!.textContent).toContain('Sam');
-  // The arrows go on a month and back; Today comes home.
+  // The arrows change the month, and Today returns.
   button(el, 'Next month').click();
   await settle(el);
   expect(el.querySelector('.to-datenav-label')!.textContent).toBe('April 2027');
 });
 
-test('a tap on a day opens a new span in the dialog; Done writes it in date order, one undo takes it out; Escape keeps nothing', async () => {
+test('a tap on a day opens a new event, and Done adds it in date order', async () => {
   const { el, last, changes } = await editor();
   cell(el, '2027-03-05').querySelector<HTMLButtonElement>('.cal-n')!.click();
   await settle(el);
@@ -133,7 +131,7 @@ test('a tap on a day opens a new span in the dialog; Done writes it in date orde
   expect(cell(el, '2027-03-05').querySelector('.cal-chip')!.textContent).toBe('Dinner');
   await undo(el);
   expect(last()).toBe(DOC);
-  // Opened and closed with Escape: nothing written.
+  // Opened and closed with Escape, nothing is written.
   const n = changes.length;
   cell(el, '2027-03-06').click();
   await settle(el);
@@ -144,7 +142,7 @@ test('a tap on a day opens a new span in the dialog; Done writes it in date orde
   expect(el.querySelector('to-dialog.cal-dialog .cal-form')).toBeNull();
 });
 
-test('a drag across days is a span over them, in the colour new spans take', async () => {
+test('a drag across days adds a span in the default color', async () => {
   const { el, last } = await editor();
   await pick(el, 'cal.ink', 'Purple');
   const grid = el.querySelector('.cal-grid')!;
@@ -164,7 +162,7 @@ test('a drag across days is a span over them, in the colour new spans take', asy
   expect(last()).toBe(DOC + '- 2027-03-15 to 2027-03-17: Trip {color=purple}\n');
 });
 
-test('a tap on a span edits it: its words, a colour and what it stands for, a repeat; Delete takes it out', async () => {
+test('a tap on an event edits its words, color and repeat, or deletes it', async () => {
   const { el, last } = await editor();
   cell(el, '2027-03-01').querySelectorAll<HTMLButtonElement>('.cal-chip')[1].click();
   await settle(el);
@@ -188,7 +186,7 @@ test('a tap on a span edits it: its words, a colour and what it stands for, a re
   button(dialog(), 'Done').click();
   await settle(el);
   expect(last()).toBe(DOC.replace('green: Sam\n', 'green: Sam\norange: Ana\n').replace('Offsite {color=green}', 'Offsite {color=orange every=year times=5}'));
-  // One edit, one undo.
+  // One edit, one undo step.
   await undo(el);
   expect(last()).toBe(DOC);
   cell(el, '2027-03-01').querySelector<HTMLButtonElement>('.cal-chip')!.click();
@@ -198,7 +196,7 @@ test('a tap on a span edits it: its words, a colour and what it stands for, a re
   expect(last()).toBe(DOC.replace('- 2027-03-01: Launch\n', ''));
 });
 
-test('all day off gives the span a time, shown and written in the zone; Enter in the words is Done', async () => {
+test("turning off all day sets a time in the calendar's zone, and Enter is Done", async () => {
   const { el, last } = await editor();
   cell(el, '2027-03-20').click();
   await settle(el);
@@ -220,7 +218,7 @@ test('all day off gives the span a time, shown and written in the zone; Enter in
   expect(last()).toBe(DOC + '- 2027-03-20 18:30-19:30: Gig\n');
 });
 
-test('the year at a glance: a day with something on it is tinted; a tap on a day opens its month, marked', async () => {
+test('the year tints days with events, and a tap opens the month', async () => {
   const { el } = await editor();
   await pick(el, 'cal.view', 'Year');
   expect(el.querySelectorAll('.cal-mini')).toHaveLength(12);
@@ -234,7 +232,7 @@ test('the year at a glance: a day with something on it is tinted; a tap on a day
   expect(cell(el, '2027-03-17').classList.contains('picked')).toBe(true);
 });
 
-test('the schedule: the head says so; a bar dragged moves its task, its end (44px to hit, past the bar) makes it longer', async () => {
+test('on the schedule, dragging a bar moves its task and dragging its end extends it', async () => {
   const { el, last } = await editor(DOC);
   await pick(el, 'cal.view', 'Schedule');
   expect(last()).toBe(DOC.replace('green: Sam\n', 'green: Sam\nview: gantt\n'));
@@ -242,7 +240,7 @@ test('the schedule: the head says so; a bar dragged moves its task, its end (44p
   const e2 = fresh.el;
   expect(names(e2)).toEqual(['Design', 'Sketch', 'Draw', 'Build']);
   expect(trow(e2, 0).classList.contains('parent')).toBe(true);
-  // Build, dragged two days on (24px a day).
+  // Drag Build two days later, at 24px a day.
   const svgEl = e2.querySelector('.cal-chart')!;
   const build = e2.querySelector<SVGRectElement>('.track[data-at="3"]')!;
   const [bx, by] = centre(build);
@@ -253,7 +251,7 @@ test('the schedule: the head says so; a bar dragged moves its task, its end (44p
   pointer(svgEl, 'pointerup', bx + 48, by);
   await settle(e2);
   expect(fresh.last()).toBe(PLAN.replace('2027-03-08 to 2027-03-10: Build', '2027-03-10 to 2027-03-12: Build'));
-  // Draw, a day longer by its end; the end's hit area is 44px and reaches past the bar.
+  // Extend Draw by a day. The handle at its end is 44px and reaches past the bar.
   const grip = e2.querySelector<SVGRectElement>('.grip[data-at="2"]')!;
   const g = grip.getBoundingClientRect();
   expect(g.width).toBeGreaterThanOrEqual(44);
@@ -267,7 +265,7 @@ test('the schedule: the head says so; a bar dragged moves its task, its end (44p
   expect(fresh.last()).toContain('  - 2027-03-03 to 2027-03-06: Draw\n');
 });
 
-test('on the schedule a tap on a bar opens its task, with how far along it is; Insert adds a task after the current one', async () => {
+test('on the schedule a tap on a bar opens its task, and Insert adds one after it', async () => {
   const { el, last } = await editor(PLAN);
   const sketch = el.querySelector<SVGRectElement>('.track[data-at="1"]')!;
   const [x, y] = centre(sketch);
@@ -291,7 +289,7 @@ test('on the schedule a tap on a bar opens its task, with how far along it is; I
   expect(last()).toContain('  - [x] 2027-03-01 to 2027-03-02: Sketch\n  - 2027-03-03 to 2027-03-05: Review\n  - 2027-03-03');
 });
 
-test("at phone width: the bar is one row, nothing is wider than the screen, the dialog's fields are 16px and typing never scrolls the page", async () => {
+test('at phone width the bar is one row and typing does not scroll the page', async () => {
   await page.viewport(390, 844);
   try {
     const { el } = await editor();
@@ -301,8 +299,7 @@ test("at phone width: the bar is one row, nothing is wider than the screen, the 
     expect(Math.round(bar.getBoundingClientRect().height / remScale())).toBeLessThanOrEqual(56);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     for (const b of bar.querySelectorAll<HTMLElement>('button')) if (b.offsetWidth) expect(b.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    // The month at the default size (a phone is 300 of the stylesheet's pixels wide): seven columns a week, each row
-    // seven days side by side, the week inside the screen.
+    // At the default size a phone is 300 stylesheet pixels wide. The month has seven columns and fits the screen.
     for (const row of el.querySelectorAll<HTMLElement>('.cal-grid > .cal-row')) {
       const days = [...row.children].map((x) => x.getBoundingClientRect());
       expect(days).toHaveLength(7);
@@ -322,24 +319,24 @@ test("at phone width: the bar is one row, nothing is wider than the screen, the 
     expect(document.scrollingElement!.scrollTop).toBe(0);
     dialog().close();
     await settle(el);
-    // The schedule too: the names and the chart side by side, the chart scrolling inside its own box.
+    // The schedule fits too: the names and the chart are side by side, and the chart scrolls inside its box.
     const plan = await editor(PLAN);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     const scroller = plan.el.querySelector<HTMLElement>('.cal-gantt-scroll')!;
     expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
     for (const r of plan.el.querySelectorAll<HTMLElement>('.cal-trow')) expect(r.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     for (const b of plan.el.querySelectorAll<HTMLElement>('.cal-tick')) expect(Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-    // The words have room beside the chart.
+    // There is room for the names beside the chart.
     expect(plan.el.querySelector('.cal-trow to-text')!.getBoundingClientRect().width).toBeGreaterThanOrEqual(60);
   } finally {
     await page.viewport(1100, 800);
   }
 });
 
-// Paul, 2026-10-12: "The calendar is oddly vertically stretched". A day is at most as tall as it is wide (a seventh of
-// the grid, a container width), 5.75rem where there is room, and taller only when its events need it.
+// A day's row is at most as tall as a day is wide (a seventh of the grid, a container width), and at most 5.75rem,
+// unless its events need more.
 const BUSY = '- 2027-03-10: One\n- 2027-03-10: Two\n- 2027-03-10: Three\n';
-test('a day is no taller than it is wide at a phone, 5.75rem at a desktop, and a day with three chips is taller than a quiet one', async () => {
+test('a day is no taller than wide on a phone, and grows for three events', async () => {
   const rows = (el: HTMLElement, iso: string) => {
     const busy = cell(el, iso).getBoundingClientRect().height;
     const quiet = cell(el, '2027-03-24').getBoundingClientRect().height;
@@ -366,12 +363,12 @@ test('a day is no taller than it is wide at a phone, 5.75rem at a desktop, and a
   }
 });
 
-/* ---------- the editing standard (docs/editing.md) ---------- */
+/* ---------- the editing keys all editors share ---------- */
 
 const G = '---\nview: gantt\n---\n';
 const BUILD = '- 2027-03-08 to 2027-03-10: Build\n';
 
-test("the bar ends with the kit's Undo and Redo; the month, its list and the tasks never zoom on a double tap, the grid pans only up and down", async () => {
+test('the bar ends with Undo and Redo, and a double tap does not zoom', async () => {
   const { el } = await editor();
   const tools = [...el.querySelectorAll<HTMLButtonElement>('to-bar.cal-bar button')].filter((b) => b.closest('to-bar') === el.querySelector('to-bar.cal-bar') && !b.closest('[popover]'));
   expect(tools.slice(-2).map((b) => b.getAttribute('aria-label'))).toEqual(['Undo', 'Redo']);
@@ -382,7 +379,7 @@ test("the bar ends with the kit's Undo and Redo; the month, its list and the tas
   expect(getComputedStyle(plan.el.querySelector('.cal-grip')!).touchAction).toBe('none');
 });
 
-test("Mod+Z with the dialog open is the field's: the calendar underneath is not undone and the draft stays", async () => {
+test('Mod+Z in the dialog undoes in the field, not in the calendar', async () => {
   const { el, changes } = await editor();
   const launch = cell(el, '2027-03-01').querySelector<HTMLButtonElement>('.cal-chip')!;
   launch.focus();
@@ -402,7 +399,7 @@ test("Mod+Z with the dialog open is the field's: the calendar underneath is not 
   expect(changes.at(-1)).toBe(DOC);
 });
 
-test('the dialog gives the focus back to what opened it: the day, the entry, or the day when a tap on the cell opened it', async () => {
+test('closing the dialog returns the focus to what opened it', async () => {
   const { el } = await editor();
   const n5 = cell(el, '2027-03-05').querySelector<HTMLButtonElement>('.cal-n')!;
   n5.focus();
@@ -412,14 +409,14 @@ test('the dialog gives the focus back to what opened it: the day, the entry, or 
   dialog().close();
   await settle(el);
   await until(() => document.activeElement === n5);
-  // A tap on the cell itself (no focus to remember): its day's button.
+  // A tap on the cell, which takes no focus, returns it to the day's button.
   (document.activeElement as HTMLElement).blur();
   cell(el, '2027-03-06').click();
   await settle(el);
   dialog().close();
   await settle(el);
   await until(() => document.activeElement === cell(el, '2027-03-06').querySelector('.cal-n'));
-  // An entry tapped (Safari does not focus a tapped button): the entry.
+  // A tap on an entry returns it to the entry. Safari does not focus a tapped button.
   (document.activeElement as HTMLElement).blur();
   cell(el, '2027-03-02').querySelector<HTMLButtonElement>('.cal-chip')!.click();
   await settle(el);
@@ -428,7 +425,7 @@ test('the dialog gives the focus back to what opened it: the day, the entry, or 
   await until(() => (document.activeElement as HTMLElement)?.matches('.cal-chip[data-at="1"]'));
 });
 
-test('Mod+Enter in the dialog is Done, in the words and in a field; Duplicate writes another beside it', async () => {
+test('Mod+Enter in the dialog is Done, and Duplicate adds a copy', async () => {
   const { el, last } = await editor();
   cell(el, '2027-03-05').click();
   await settle(el);
@@ -451,7 +448,7 @@ test('Mod+Enter in the dialog is Done, in the words and in a field; Duplicate wr
   expect(last()!.match(/Offsite \{color=green\}/g)).toHaveLength(2);
 });
 
-test('the month by keys: one day in the tab order, the arrows walk days and weeks, PageDown/PageUp the months, Shift+arrows sweep days that Enter makes a span over', async () => {
+test('arrow keys walk the days, PageUp and PageDown the months', async () => {
   const { el, last } = await editor();
   const days = () => [...el.querySelectorAll<HTMLButtonElement>('.cal-n')];
   expect(days().filter((b) => b.tabIndex === 0)).toHaveLength(1);
@@ -479,7 +476,7 @@ test('the month by keys: one day in the tab order, the arrows walk days and week
   expect(last()).toBe(DOC.replace('- 2027-03-10', '- 2027-03-09 to 2027-03-11: Fair\n- 2027-03-10'));
 });
 
-test('a focused entry is the thing in hand: Delete takes it out (the focus stays near, an undo brings back its month and its focus), Mod+D makes another', async () => {
+test('Delete and Mod+D work on a focused entry, and undo focuses it again', async () => {
   const { el, last } = await editor();
   const launch = cell(el, '2027-03-01').querySelector<HTMLButtonElement>('.cal-chip')!;
   launch.focus();
@@ -496,14 +493,14 @@ test('a focused entry is the thing in hand: Delete takes it out (the focus stays
   offsite.focus();
   await key(el, offsite, 'd', { ctrlKey: true });
   expect(last()).toBe(DOC.replace('- 2027-03-10', '- 2027-03-01 to 2027-03-03: Offsite {color=green}\n- 2027-03-10'));
-  // In the month's list too.
+  // The same in the month's list.
   const item = el.querySelector<HTMLButtonElement>('.cal-agenda-item[data-at="0"]')!;
   item.focus();
   await key(el, item, 'Delete');
   expect(last()).not.toContain('Launch');
 });
 
-test('an entry is copied and cut as TLO and our HTML; a paste onto a day lands there, words alone as an event that day', async () => {
+test('an entry copies as TLO and HTML, and pasted text becomes an event', async () => {
   const { el, last } = await editor();
   const offsite = cell(el, '2027-03-01').querySelectorAll<HTMLButtonElement>('.cal-chip')[1];
   offsite.focus();
@@ -523,7 +520,7 @@ test('an entry is copied and cut as TLO and our HTML; a paste onto a day lands t
   expect(last()).toContain('- 2027-03-21: Picnic\n');
 });
 
-test("a task's words are typed in place, one undo a burst; Enter at the end makes the next task, in the middle splits; Backspace joins, and takes an empty task away", async () => {
+test('tasks are typed in place, with Enter to split and Backspace to join', async () => {
   const { el, last } = await editor(PLAN);
   let tx = await caretAt(el, 3, 5);
   await input(el, tx, 'insertText', 'e');
@@ -548,7 +545,7 @@ test("a task's words are typed in place, one undo a burst; Enter at the end make
   expect(words(el, 0).sel?.focus.offset).toBe(3);
 });
 
-test("keys in a task's words: Tab nests it, Alt+arrows move it (the caret kept, an undo puts it back), the arrows go between tasks, Mod+D, Mod+Enter ticks, Mod+Alt+arrows move it a day", async () => {
+test("in a task's words, keys nest, move, duplicate, tick and reschedule it", async () => {
   const { el, last } = await editor(PLAN);
   let tx = await caretAt(el, 3, 2);
   await key(el, tx, 'Tab');
@@ -576,17 +573,17 @@ test("keys in a task's words: Tab nests it, Alt+arrows move it (the caret kept, 
   await undo(el);
   await key(el, words(el, 3), 'ArrowRight', { ctrlKey: true, altKey: true });
   expect(last()).toBe(PLAN.replace(BUILD, '- 2027-03-09 to 2027-03-11: Build\n'));
-  // Alt+Enter: the task's dates, in the dialog.
+  // Alt+Enter opens the dialog for the task's dates.
   await key(el, words(el, 3), 'Enter', { altKey: true });
   expect(dialog().open).toBe(true);
   expect(document.querySelector('to-dialog.cal-dialog h2')!.textContent).toBe('Edit task');
   dialog().close();
   await settle(el);
-  // The focus back in the words it came from.
+  // The focus returns to the words.
   await until(() => words(el, 3).hasFocus());
 });
 
-test("a tap on a task's grip chooses it with its parts; the bar under it in the standard's order; its keys and buttons act on the chosen tasks, and an undo chooses them again", async () => {
+test('tasks selected by the grip can be edited by the bar and the keys', async () => {
   const { el, last } = await editor(PLAN);
   trow(el, 0).querySelector<HTMLButtonElement>('.cal-grip')!.click();
   await settle(el);
@@ -609,7 +606,7 @@ test("a tap on a task's grip chooses it with its parts; the bar under it in the 
   await undo(el);
   expect(last()).toBe(PLAN);
   expect(ranged(el)).toEqual([0, 1, 2]);
-  // Build chosen: Mod+D, a day earlier by Mod+Alt+Left, Indent from the bar.
+  // With Build selected: Mod+D, a day earlier with Mod+Alt+Left, and Indent from the bar.
   trow(el, 3).querySelector<HTMLButtonElement>('.cal-grip')!.click();
   await settle(el);
   await key(el, box, 'd', { metaKey: true });
@@ -620,10 +617,10 @@ test("a tap on a task's grip chooses it with its parts; the bar under it in the 
   contextButton(el, 'Indent').click();
   await settle(el);
   expect(last()).toBe(PLAN + '  - 2027-03-07 to 2027-03-09: Build\n');
-  // Escape lets go, to the caret.
+  // Escape clears the selection and returns the caret.
   await key(el, box, 'Escape');
   expect(ranged(el)).toEqual([]);
-  // Mod+A with a task's words whole takes every task.
+  // Mod+A with a task's whole text selected selects all tasks.
   const tx = words(el, 0);
   tx.focus();
   tx.sel = { anchor: { block: 0, offset: 0 }, focus: { block: 0, offset: 6 } };
@@ -632,7 +629,7 @@ test("a tap on a task's grip chooses it with its parts; the bar under it in the 
   expect(ranged(el)).toEqual([0, 1, 2, 3, 4]);
 });
 
-test("chosen tasks are copied, cut and pasted as TLO and our HTML; lines pasted into a task's words are tasks after it", async () => {
+test('selected tasks copy and paste, and pasted lines become tasks', async () => {
   const { el, last } = await editor(PLAN);
   const box = el.querySelector<HTMLElement>('.cal-tasks')!;
   trow(el, 1).querySelector<HTMLButtonElement>('.cal-grip')!.click();
@@ -651,7 +648,7 @@ test("chosen tasks are copied, cut and pasted as TLO and our HTML; lines pasted 
   expect(last()).toBe(`${G}- 2027-03-01 to 2027-03-05: Design\n  - 2027-03-03 to 2027-03-05: Draw\n- 2027-03-01: Test\n- 2027-03-01: Ship\n- 2027-03-01 to 2027-03-02: Sketch {done=50%}\n`);
 });
 
-test('a task carried by its grip (pointer events) goes under another; the tick on a row (44px) says it is done', async () => {
+test('a task dragged by its grip nests under another, and its tick marks it done', async () => {
   const { el, last } = await editor(PLAN);
   const grip = trow(el, 3).querySelector<HTMLElement>('.cal-grip')!;
   const h = grip.getBoundingClientRect();
@@ -680,7 +677,7 @@ test('a task carried by its grip (pointer events) goes under another; the tick o
   expect(trow(el, 0).querySelector('.cal-tick')).toBeNull();
 });
 
-test("the What field is one line: Markdown markers typed there stay words, and a footnote in an entry's words goes round the dialog unchanged", async () => {
+test('the What field keeps Markdown marks as text, and footnotes survive an edit', async () => {
   const { el, last } = await editor();
   cell(el, '2027-03-05').click();
   await settle(el);
@@ -699,7 +696,7 @@ test("the What field is one line: Markdown markers typed there stay words, and a
   expect(n.last()).toBe(noted);
 });
 
-test("§1 opens with the focus on today's day, else the shown month's first; a Gantt chart in its first task's words; the page not scrolled", async () => {
+test("the editor opens with the focus on today, or on a schedule's first task", async () => {
   const { el: blank } = await editor('');
   await settle(blank);
   await blank.focusFirst();
@@ -716,14 +713,14 @@ test("§1 opens with the focus on today's day, else the shown month's first; a G
   expect(document.scrollingElement!.scrollTop).toBe(0);
 });
 
-test("the zone dialog says whose zone a calendar's times are in: its own, or, with none named, the reader's", async () => {
+test("the zone dialog shows the calendar's zone, or the reader's if none is set", async () => {
   const { el } = await editor('- 2027-03-10 17:30-19:30: Packing bags\n');
   await el.openZones();
   await settle(el);
   const hint = () => document.querySelector('to-dialog.cal-zones .to-hint')!.textContent!.replace(/\s+/g, ' ').trim();
   const reader = Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, ' ');
   expect(hint()).toBe(`This calendar has no time zone, so times are shown in yours (${reader}).`);
-  // Read in the reader's zone, the 17:30 is 17:30 on the clock this device keeps.
+  // With no zone, 17:30 is 17:30 on this device's clock.
   expect(el.view.tz).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
   el.value = DOC;
   await settle(el);
@@ -731,7 +728,7 @@ test("the zone dialog says whose zone a calendar's times are in: its own, or, wi
   document.querySelector<HTMLDialogElement>('to-dialog.cal-zones dialog')?.close();
 });
 
-test('a time typed in an event’s words sets when it is as they are typed, and Done takes it out of them; a time set by hand stays, and so do the words', async () => {
+test("a time typed in an event's words sets its time, unless it was set by hand", async () => {
   const { el, last } = await editor('---\nzone: Europe/London\n---\n- 2027-03-01: Launch\n');
   const start = () => dialog().querySelector<HTMLInputElement>('input[aria-label="Start time"]');
   const open = async (iso: string) => {
@@ -747,7 +744,7 @@ test('a time typed in an event’s words sets when it is as they are typed, and 
   button(dialog(), 'Done').click();
   await settle(el);
   expect(last()).toContain('- 2027-03-09 12:30-13:30: Lunch\n');
-  // Set back to all day by hand, the words are only words.
+  // Set back to all day by hand, the time stays in the words.
   await open('2027-03-11');
   await type(el, 'Read Romans 8:28');
   await settle(el);
@@ -758,7 +755,7 @@ test('a time typed in an event’s words sets when it is as they are typed, and 
   button(dialog(), 'Done').click();
   await settle(el);
   expect(last()).toContain('- 2027-03-11: Read Romans 8:28!\n');
-  // More words after the time: all day again.
+  // With more words after the time, it is all day again.
   await open('2027-03-12');
   await type(el, 'Room 10:30 key');
   await settle(el);
@@ -768,7 +765,26 @@ test('a time typed in an event’s words sets when it is as they are typed, and 
   expect(last()).toContain('- 2027-03-12: Room 10:30 key\n');
 });
 
-test('the schedule draws a repeating task on each of its days in view, only its first time to drag', async () => {
+test('a time typed over a clock change ends when the words say', async () => {
+  const { el, last } = await editor('---\nzone: America/New_York\n---\n- 2027-03-01: Launch\n');
+  el.zone = 'America/New_York';
+  await settle(el);
+  for (const [iso, said, kept] of [
+    ['2027-03-13', 'Shift 10pm to 6am', '- 2027-03-13 22:00 to 2027-03-14 06:00: Shift\n'],
+    ['2027-03-14', 'Call 1:30am-3:30am', '- 2027-03-14 01:30-03:30: Call\n'],
+    ['2027-03-15', 'Standup 10:30', '- 2027-03-15 10:30-11:30: Standup 10:30\n'],
+  ]) {
+    cell(el, iso).focus();
+    cell(el, iso).click();
+    await settle(el);
+    await type(el, said);
+    button(dialog(), 'Done').click();
+    await settle(el);
+    expect(last()).toContain(kept);
+  }
+});
+
+test('the schedule draws a repeating task on all its days, but only the first can be dragged', async () => {
   const { el } = await editor(DOC.replace('green: Sam\n', 'green: Sam\nview: gantt\n'));
   const marks = [...el.querySelectorAll<SVGRectElement>('.cal-chart .track.again')];
   expect(marks).toHaveLength(2);

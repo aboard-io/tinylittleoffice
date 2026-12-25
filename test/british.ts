@@ -1,6 +1,6 @@
 /**
- * British spellings and British sample words, each with what to say instead: the product's English is American
- * (Paul, 2026-10-11). test/american.test.ts holds en.ftl and every template to it, test/i18n.test.ts every English string.
+ * British spellings and sample words, each with the American one. test/american.test.ts checks en.ftl and all templates
+ * with it, and test/i18n.test.ts all English messages.
  */
 export const BRITISH: [RegExp, string][] = [
   [/colour/i, 'color'],
@@ -42,7 +42,7 @@ export const BRITISH: [RegExp, string][] = [
   [/\b(the|a) (little )?shop\b(?!’s)/i, 'store'],
 ];
 
-/** The lines of a text that say something British, as "file:line: word → instead". */
+/** The lines of a text with a British word, as "file:line: word → instead". */
 export function british(text: string, name: string): string[] {
   const out: string[] = [];
   text.split('\n').forEach((line, i) => {

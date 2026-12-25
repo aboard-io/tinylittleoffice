@@ -1,7 +1,6 @@
-// <to-table> on a bare page (kit/ui/table.ts; docs/library.md, A typed table): a grid of typed cells that sorts by a
-// click on a heading (Shift: as well), edits in place and tells the page, which keeps the edit or refuses it and the
-// cell goes back; walks by the keys; ticks rows; filters; hides columns; and 5,000 rows drawn, sorted, scrolled and
-// walked to the end in the time a person does not notice. The order of each type is test/table.test.ts's.
+// <to-table> on a bare page (kit/ui/table.ts, docs/library.md): sorting by the headings, editing in place with events
+// that the page can refuse, keys, ticking rows, filtering, hidden columns, menus, paste, and speed with 5,000 rows.
+// test/table.test.ts tests how each type sorts.
 import { expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../src/editors.css';
@@ -51,9 +50,9 @@ async function table(props: Partial<ToTable<Row>> = {}, rows: Row[] = ROWS): Pro
   await el.updateComplete;
   return el;
 }
-/** The names in the rows shown, in their order. */
+/** The names in the rows shown, in order. */
 const names = (el: ToTable<Row>) => el.shownRows.map((r) => r.name).join(' ');
-/** The words in the cell of a row (by name) and a column (by its heading). */
+/** The text of a cell, by its row's name and its column's heading. */
 function cell(el: ToTable<Row>, name: string, col: string): HTMLElement {
   const c = [...el.querySelectorAll('[role=columnheader]')].findIndex((h) => h.textContent?.trim().startsWith(col));
   const r = el.shownRows.findIndex((x) => x.name === name);
@@ -61,7 +60,7 @@ function cell(el: ToTable<Row>, name: string, col: string): HTMLElement {
 }
 const heading = (el: ToTable<Row>, col: string) => [...el.querySelectorAll<HTMLElement>('[role=columnheader]')].find((h) => h.textContent?.trim().startsWith(col))!;
 
-test('a grid: a row of headings and a row a record, each cell typed', async () => {
+test('it is a grid with a row of headings and typed cells', async () => {
   const el = await table();
   const grid = el.querySelector('[role=grid]')!;
   expect(grid.getAttribute('aria-rowcount')).toBe('5');
@@ -74,10 +73,10 @@ test('a grid: a row of headings and a row a record, each cell typed', async () =
   expect(cell(el, 'Ada', 'Company').querySelector('a')!.getAttribute('href')).toBe('#company-Aboard');
   expect(cell(el, 'Cy', 'Deal').textContent?.trim()).toBe('');
   // One cell takes Tab.
-  expect(el.querySelectorAll('[tabindex="0"]').length).toBe(1);
+  expect(el.querySelectorAll('[tabindex="0"]:not([popover])').length).toBe(1);
 });
 
-test('a click on a heading sorts by it, each type by its own order, an empty cell last; Shift sorts by it as well', async () => {
+test('a click on a heading sorts by its type, and Shift adds a second sort', async () => {
   const el = await table();
   const sorts: unknown[] = [];
   el.addEventListener('sortchange', (e) => sorts.push((e as CustomEvent).detail.sort));
@@ -112,23 +111,23 @@ test('a click on a heading sorts by it, each type by its own order, an empty cel
   expect(sorts.length).toBe(6);
 });
 
-test("a click anywhere on a heading sorts, its far end and its padding too; a number's words stay at the end", async () => {
-  // Paul, 2026-10-23: "Let me click on the full column head to sort in addition to the text in the column head."
+test("a click anywhere in a heading's cell sorts", async () => {
+  // The heading's button fills the whole cell.
   const el = await table();
   const name = heading(el, 'Name');
   const words = name.querySelector('button > span')!.getBoundingClientRect();
   const box = name.getBoundingClientRect();
   expect(box.right - words.right).toBeGreaterThan(20);
-  // The empty end of the heading, past its words, inside its padding.
+  // The empty end of the heading, inside its padding.
   await userEvent.click(name, { position: { x: name.offsetWidth - 3, y: name.offsetHeight / 2 } });
   await el.updateComplete;
   expect(el.sort).toStrictEqual([{ key: 'name', dir: 'asc' }]);
   expect(name.getAttribute('aria-sort')).toBe('ascending');
-  // Just past the words, on the button that fills the cell.
+  // Just past the text, on the button.
   await userEvent.click(name, { position: { x: words.right - box.left + 12, y: name.offsetHeight / 2 } });
   await el.updateComplete;
   expect(el.sort).toStrictEqual([{ key: 'name', dir: 'desc' }]);
-  // Shift adds a sort from the empty end as from the words.
+  // Shift adds a sort from there too.
   const deal = heading(el, 'Deal');
   await userEvent.click(deal, { position: { x: 3, y: deal.offsetHeight / 2 }, modifiers: ['Shift'] });
   await el.updateComplete;
@@ -136,14 +135,14 @@ test("a click anywhere on a heading sorts, its far end and its padding too; a nu
     { key: 'name', dir: 'desc' },
     { key: 'deal', dir: 'asc' },
   ]);
-  // A number's heading keeps its words at the cell's end, a word's at its start.
+  // A number's heading has its text at the end of the cell, a text column's at the start.
   const dealWords = deal.querySelector('button > span')!.getBoundingClientRect();
   const dealBox = deal.getBoundingClientRect();
   expect(dealWords.left - dealBox.left).toBeGreaterThan(20);
   expect(words.left - box.left).toBeLessThan(16);
 });
 
-test('an edit is told to the page and shown; refused, at once or later, the cell goes back', async () => {
+test('an edit is sent to the page, and a refused one is reverted', async () => {
   const el = await table();
   const told: RowChange<Row>[] = [];
   let answer: 'keep' | 'refuse' | 'later' = 'keep';
@@ -180,7 +179,7 @@ test('an edit is told to the page and shown; refused, at once or later, the cell
   later(false);
   await until(() => cell(el, 'Cy', 'Name').textContent?.trim() === 'CCy', 'the refused name never went back');
 
-  // Words where a number belongs are not an edit: the field says so and stays.
+  // Text in a number field is not accepted: the field shows an error and stays open.
   answer = 'keep';
   const n = told.length;
   cell(el, 'Dee', 'Deal').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -195,12 +194,12 @@ test('an edit is told to the page and shown; refused, at once or later, the cell
   expect(told.length).toBe(n);
   expect(cell(el, 'Dee', 'Deal').textContent?.trim()).toBe('$1,200.00');
 
-  // A box is ticked at once; a status chosen from its options.
+  // A checkbox changes at once.
   cell(el, 'Bea', 'VIP').click();
   await el.updateComplete;
   expect(told.at(-1)).toMatchObject({ id: 'b', column: 'vip', value: true, before: false });
   expect(cell(el, 'Bea', 'VIP').querySelector('input')!.checked).toBe(true);
-  // A status: its options the kit's menu beside the cell, the one held checked; one picked is kept at once.
+  // A status opens a menu of its options beside the cell, with the current one checked, and saves a choice at once.
   cell(el, 'Bea', 'Stage').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   const choice = el.querySelector<HTMLElement>('to-menu.to-dt-choice [popover]')!;
   await until(() => choice.matches(':popover-open'), 'no options');
@@ -214,13 +213,13 @@ test('an edit is told to the page and shown; refused, at once or later, the cell
   expect(told.at(-1)).toMatchObject({ id: 'b', column: 'stage', value: 'won', before: 'lead' });
   await until(() => !choice.matches(':popover-open'));
 
-  // The page's rows given again are the truth: the edits shown over them are let go.
+  // New rows from the page replace the edits shown over the old ones.
   el.rows = ROWS.map((r) => ({ ...r }));
   await el.updateComplete;
   expect(cell(el, 'Ada', 'Deal').textContent?.trim()).toBe('$950.00');
 });
 
-test('the keys: the arrows walk the cells and the headings, Enter edits or picks, Escape lets an edit go, Space ticks', async () => {
+test('arrows move between cells, Enter edits or picks, Escape cancels, Space ticks', async () => {
   const el = await table({ selectable: true });
   const picked: unknown[] = [];
   const selected: unknown[] = [];
@@ -245,12 +244,12 @@ test('the keys: the arrows walk the cells and the headings, Enter edits or picks
   await userEvent.keyboard('{End}');
   await until(() => at().dataset.c === '6');
   await userEvent.keyboard('{Enter}');
-  // A link's cell: Enter opens its link (here, an address in the page).
+  // Enter on a link's cell opens the link, here an address on the page.
   await until(() => location.hash === '#company-Aboard', 'the link was not followed');
   await userEvent.keyboard('{Home} ');
   await until(() => selected.length === 1);
   expect(selected[0]).toStrictEqual(['a']);
-  // A cell of a column not edited picks its row.
+  // Enter on a cell that is not editable picks its row.
   COLS[0].editable = false;
   el.columns = [...COLS];
   await el.updateComplete;
@@ -260,7 +259,7 @@ test('the keys: the arrows walk the cells and the headings, Enter edits or picks
   history.replaceState(null, '', location.pathname + location.search);
 });
 
-test('rows ticked one by one, by Shift and a click, and all at once', async () => {
+test('rows can be ticked one by one, in a range with Shift, or all at once', async () => {
   const el = await table({ selectable: true });
   const told: string[][] = [];
   el.addEventListener('selection', (e) => told.push((e as CustomEvent).detail.ids));
@@ -270,7 +269,7 @@ test('rows ticked one by one, by Shift and a click, and all at once', async () =
   box(2).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
   await el.updateComplete;
   expect(told).toStrictEqual([['a'], ['a', 'b', 'c']]);
-  // A tap on the box itself (not the cell round it) leaves it ticked once the browser has had its say after the click.
+  // A click on the checkbox itself, and not on its cell, leaves it ticked after the browser's own handling.
   box(3).querySelector('input')!.click();
   await el.updateComplete;
   await new Promise((ok) => setTimeout(ok, 0));
@@ -288,7 +287,7 @@ test('rows ticked one by one, by Shift and a click, and all at once', async () =
   expect(all.checked).toBe(true);
 });
 
-test('the quick search, the page’s filter, the columns hidden, Add row, and nothing found', async () => {
+test("quick search, the page's filter, hidden columns, Add row and no results", async () => {
   const el = await table({ filterable: true, hideable: true, addable: true });
   const field = el.querySelector<HTMLInputElement>('.to-dt-filter input')!;
   field.value = 'channel';
@@ -321,7 +320,7 @@ test('the quick search, the page’s filter, the columns hidden, Add row, and no
   expect(none.querySelector('.to-dt-empty')!.textContent).toBe('No people yet');
 });
 
-test('the toolbar slot: the page’s own controls drawn in the bar, before the kit’s', async () => {
+test("the toolbar slot puts the page's controls before the kit's", async () => {
   document.body.innerHTML = '<to-table filterable><div slot="toolbar" class="mine">My · All</div></to-table>';
   const el = document.querySelector('to-table') as ToTable<Row>;
   el.columns = COLS;
@@ -332,7 +331,7 @@ test('the toolbar slot: the page’s own controls drawn in the bar, before the k
   expect(el.querySelector(':scope > .mine')).toBeNull();
 });
 
-test('5,000 rows: drawn, sorted, filtered, scrolled and walked to the end quickly, only those in sight drawn', async () => {
+test('5,000 rows are drawn, sorted, filtered and scrolled quickly', async () => {
   const many: Row[] = Array.from({ length: 5000 }, (_, i) => ({
     id: i,
     name: `Person ${(i * 7919) % 5000}`,
@@ -370,7 +369,7 @@ test('5,000 rows: drawn, sorted, filtered, scrolled and walked to the end quickl
     await el.updateComplete;
   });
   expect(el.shownRows.length).toBe(52);
-  // The next letter typed finds each row's words kept.
+  // The next letter uses the rows' cached text.
   await time('filter, a letter more', async () => {
     el.query = '"company 42" person';
     await el.updateComplete;
@@ -398,14 +397,15 @@ test('5,000 rows: drawn, sorted, filtered, scrolled and walked to the end quickl
   expect(times['filter, a letter more']).toBeLessThan(250);
 });
 
-test('at a phone’s width the table scrolls sideways in its own box, the page never', async () => {
+test('at phone width the table scrolls sideways in its box and the page does not', async () => {
   await page.viewport(390, 844);
   try {
     const el = await table({ selectable: true });
     const box = el.querySelector<HTMLElement>('.to-dt-box')!;
     expect(box.scrollWidth).toBeGreaterThan(box.clientWidth);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
-    // In a box this narrow the names stay at the start, narrowed to two fifths of it, the rest scrolling beside them.
+    // In a narrow box the name column stays at the start, limited to two fifths of the box, and the others scroll
+    // beside it.
     box.scrollLeft = 200;
     const name = cell(el, 'Ada', 'Name');
     expect(getComputedStyle(name).position).toBe('sticky');
@@ -434,12 +434,12 @@ test.each([
     const name = cell(el, TITLE, 'Name');
     const words = name.querySelector<HTMLElement>('.to-dt-words')!;
     const wide = name.getBoundingClientRect().width;
-    // At the start, as wide as its words, every one of them read.
+    // At the start it is as wide as its text.
     expect(words.scrollWidth).toBeLessThanOrEqual(words.clientWidth + 1);
     expect(wide).toBeGreaterThan(200);
     expect(name.title).toBe(TITLE);
     expect(box.hasAttribute('scrolled')).toBe(false);
-    // The words of the first line drawn: the characters as high as the first.
+    // The text of the first line drawn: the characters at the height of the first.
     const firstLine = () => {
       const text = [...words.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent === TITLE)!;
       const range = document.createRange();
@@ -456,22 +456,22 @@ test.each([
     const oneLine = words.getBoundingClientRect().height;
 
     box.scrollLeft = 300;
-    // About twenty characters: --to-dt-pin-w, the one width for the heading and the rows.
+    // About twenty characters, set by --to-dt-pin-w for the heading and the rows.
     const narrow = 11 * parseFloat(getComputedStyle(document.documentElement).fontSize);
     await until(() => box.hasAttribute('scrolled') && Math.abs(name.getBoundingClientRect().width - narrow) < 1, 'the first column never narrowed');
     const head = el.querySelector<HTMLElement>('[role=columnheader].to-dt-pin')!;
     expect(head.getBoundingClientRect().width).toBeCloseTo(narrow, 0);
     expect(name.getBoundingClientRect().left).toBeCloseTo(box.getBoundingClientRect().left + 1, 0);
-    // Its words cut at a word: the first line a whole word or more, shorter than the title; the rest not drawn.
+    // The text is cut between words: the first line has at least one whole word, and the rest is not drawn.
     const seen = firstLine();
     expect(seen.length).toBeLessThan(TITLE.length);
     expect(seen.trim().length).toBeGreaterThan(0);
     expect(TITLE[seen.length] === ' ' || seen.endsWith(' ')).toBe(true);
-    // One line drawn, the next not: the span no taller than a line and a half.
+    // One line is drawn: the span is less than a line and a half tall.
     expect(words.getBoundingClientRect().height).toBeLessThan(1.5 * oneLine);
     expect(name.title).toBe(TITLE);
     expect(name.textContent?.trim()).toBe(TITLE);
-    // A cell walked to from the narrowed column is beside it, not under it.
+    // A cell reached by keys from the narrow column is beside it and not under it.
     name.focus();
     await userEvent.keyboard('{ArrowRight}');
     await until(() => (document.activeElement as HTMLElement).dataset.c === '1');
@@ -500,14 +500,14 @@ test.each([
   await until(() => box.hasAttribute('scrolled') && Math.abs(name.getBoundingClientRect().width - want) < 1, 'the first column never narrowed');
   if (share !== null) expect(want).toBeLessThan(11 * rem);
   expect(el.querySelector<HTMLElement>('[role=columnheader].to-dt-pin')!.getBoundingClientRect().width).toBeCloseTo(want, 0);
-  // The cell walked to from it is beside it, not under it.
+  // The cell reached from it is beside it, not under it.
   name.focus();
   await userEvent.keyboard('{ArrowRight}');
   await until(() => (document.activeElement as HTMLElement).dataset.c === '1');
   expect(document.activeElement!.getBoundingClientRect().left).toBeGreaterThanOrEqual(name.getBoundingClientRect().right - 1);
 });
 
-test('a line between every column, the heads’ and the rows’, the last none; a field’s halo drawn inside its cell', async () => {
+test("there is a line between columns, and a field's focus ring is inside its cell", async () => {
   const el = await table();
   const end = (c: HTMLElement) => getComputedStyle(c).borderInlineEndWidth;
   for (const col of ['Name', 'Deal', 'Met', 'VIP', 'Stage']) {
@@ -516,14 +516,14 @@ test('a line between every column, the heads’ and the rows’, the last none; 
   }
   expect(end(cell(el, 'Ada', 'Company'))).toBe('0px');
   expect(end(heading(el, 'Company'))).toBe('0px');
-  // A ticked row's ground is still drawn, its lines with it.
+  // A ticked row has its background and its lines.
   const ticked = await table({ selectable: true, selected: ['a'] } as Partial<ToTable<Row>>);
   const row = cell(ticked, 'Ada', 'Deal');
   expect(getComputedStyle(row).backgroundColor).not.toBe(getComputedStyle(cell(ticked, 'Bea', 'Deal')).backgroundColor);
   expect(end(row)).toBe('1px');
   expect(end(ticked.querySelector<HTMLElement>('[data-r="0"][data-c="0"]')!)).toBe('1px');
 
-  // The Stage's options: the kit's menu, placed beside the cell, its items within the screen.
+  // The options of Stage are in a menu beside the cell, on the screen.
   const stage = cell(ticked, 'Ada', 'Stage');
   stage.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   const choice = ticked.querySelector<HTMLElement>('to-menu.to-dt-choice [popover]')!;
@@ -533,7 +533,7 @@ test('a line between every column, the heads’ and the rows’, the last none; 
   expect(menu.right).toBeLessThanOrEqual(document.documentElement.clientWidth);
   choice.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await until(() => !choice.matches(':popover-open'));
-  // A <to-field> a page draws in a cell the same.
+  // The same for a <to-field> that a page draws in a cell.
   const own = document.createElement('div');
   own.className = 'to-dt-cell';
   own.innerHTML = '<to-field><select><option>Won</option></select></to-field>';
@@ -589,35 +589,35 @@ async function leads(props: Partial<ToTable<Lead>> = {}, rows: Lead[] = LEADS): 
 }
 const leadCell = (el: ToTable<Lead>, id: string, c: number) => el.querySelector<HTMLElement>(`[data-r="${el.shownRows.findIndex((r) => r.id === id)}"][data-c="${c}"]`)!;
 
-test('money in whole units; a column that fits its widest words; a row that grows to wrap them', async () => {
+test('whole-unit money, a column fitted to its text, and rows that wrap', async () => {
   const el = await leads();
   expect(leadCell(el, 'l1', 2).textContent?.trim()).toBe('$12,000');
   expect(leadCell(el, 'l2', 2).textContent?.trim()).toBe('$951');
-  // The company column is as wide as "Clear Channel" would be (none shows it yet: it is every row's words that count, and its heading's).
+  // The company column is wide enough for "Clear Channel", which is not visible yet, because all rows and the heading
+  // count.
   const company = el.querySelector<HTMLElement>('[role=columnheader][aria-colindex="2"]')!;
   const words = leadCell(el, 'l1', 1).querySelector('a')!;
   expect(company.offsetWidth).toBeGreaterThanOrEqual(words.offsetWidth);
   expect(company.offsetWidth).toBeLessThan(24 * 16);
-  // The long title wraps: its row is taller than the others, and the row after it begins below it.
+  // The long title wraps, so its row is taller, and the next row starts below it.
   const rows = [...el.querySelectorAll<HTMLElement>('.to-dt-body > [role=row]')];
   const [short, long, after] = rows.map((r) => r.getBoundingClientRect());
   expect(long.height).toBeGreaterThan(short.height * 1.5);
   expect(Math.round(after.top)).toBe(Math.round(long.bottom));
   expect(leadCell(el, 'l2', 0).scrollHeight).toBeLessThanOrEqual(leadCell(el, 'l2', 0).clientHeight + 1);
-  // The other cells of the tall row start at its top, in line with the title's first line, not halfway down it.
+  // The other cells in the tall row are aligned with the title's first line.
   const title = leadCell(el, 'l2', 0).getBoundingClientRect();
   const run = document.createRange();
   run.selectNodeContents(leadCell(el, 'l2', 2));
   const money = run.getBoundingClientRect();
   expect(money.top).toBeLessThan(title.top + short.height / 2);
-  // Its status chip too: centred on that first line, as the words beside it are, not on the row (Paul, 2026-10-24:
-  // "Status should be vertically aligned").
+  // So is its status chip.
   const chip = leadCell(el, 'l2', 3).querySelector('.to-chip')!.getBoundingClientRect();
   expect(Math.abs(chip.top + chip.height / 2 - (money.top + money.height / 2))).toBeLessThan(1.5);
   expect(chip.top + chip.height / 2).toBeLessThan(long.top + long.height / 2 - 4);
 });
 
-test('rows that grow are placed again when the table’s width changes: narrowed and widened, each row begins where the one above it ends in the next frame', async () => {
+test("wrapped rows are placed again in the next frame when the table's width changes", async () => {
   document.body.innerHTML = '';
   const host = document.createElement('div');
   host.style.width = '1100px';
@@ -635,23 +635,24 @@ test('rows that grow are placed again when the table’s width changes: narrowed
     const rows = [...el.querySelectorAll<HTMLElement>('.to-dt-body > [role=row]')].sort((a, b) => Number(a.dataset.r) - Number(b.dataset.r));
     return rows.every((r, i) => i === 0 || Math.abs(r.offsetTop - rows[i - 1].offsetTop - rows[i - 1].offsetHeight) < 1);
   };
-  // The next frame drawn: a frame's callbacks come before its layout, and the table hears of the new width after it.
+  // Waits for the next frame to be drawn. Its callbacks run before layout, and the table learns its new width after
+  // layout.
   const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
   await until(placed, 'rows overlap or leave gaps as drawn');
   const tall = el.querySelector<HTMLElement>('.to-dt-body > [role=row]')!.offsetHeight;
-  // Narrowed (a panel opening beside the page's column): the words wrap to more lines, and the rows under them move down at once.
+  // Narrower: the text wraps to more lines and the rows below move down at once.
   host.style.width = '480px';
   await frame();
   expect(el.querySelector<HTMLElement>('.to-dt-body > [role=row]')!.offsetHeight).toBeGreaterThan(tall);
   expect(placed()).toBe(true);
-  // Widened again: the rows close up, no gap left under the shorter ones.
+  // Wider again: the rows move up and leave no gap.
   host.style.width = '1100px';
   await frame();
   expect(el.querySelector<HTMLElement>('.to-dt-body > [role=row]')!.offsetHeight).toBe(tall);
   expect(placed()).toBe(true);
 });
 
-test('rows that grow are windowed by their heights: 5,000 drawn a few at a time, scrolled to the end and walked there', async () => {
+test('with wrapping rows, 5,000 are still drawn a few at a time', async () => {
   const many: Lead[] = Array.from({ length: 5000 }, (_, i) => ({ ...LEADS[i % 3], id: `x${i}`, title: i % 7 ? `Lead ${i}` : `${LONG} ${i}` }));
   const t0 = performance.now();
   const el = await leads({}, many);
@@ -660,7 +661,7 @@ test('rows that grow are windowed by their heights: 5,000 drawn a few at a time,
   const box = el.querySelector<HTMLElement>('.to-dt-box')!;
   box.scrollTop = box.scrollHeight;
   await until(() => !!el.querySelector('[aria-rowindex="5001"]'), 'the last row was never drawn');
-  // Each drawn row begins where the one above it ends.
+  // Each drawn row starts where the one above ends.
   await until(() => {
     const drawn = [...el.querySelectorAll<HTMLElement>('.to-dt-body > [role=row]')].sort((a, b) => Number(a.dataset.r) - Number(b.dataset.r));
     return drawn.every((r, i) => i === 0 || Number(r.dataset.r) !== Number(drawn[i - 1].dataset.r) + 1 || Math.abs(r.offsetTop - drawn[i - 1].offsetTop - drawn[i - 1].offsetHeight) < 1);
@@ -674,7 +675,7 @@ test('rows that grow are windowed by their heights: 5,000 drawn a few at a time,
   expect(last.bottom).toBeLessThanOrEqual(box.getBoundingClientRect().bottom + 1);
 });
 
-test('a record’s cell: a link, edited by a picker that searches the host’s records, the id told', async () => {
+test("a record's cell is a link, edited with a search over the host's records", async () => {
   const el = await leads();
   const told: RowChange<Lead>[] = [];
   el.addEventListener('rowchange', (e) => told.push((e as CustomEvent<RowChange<Lead>>).detail));
@@ -685,14 +686,14 @@ test('a record’s cell: a link, edited by a picker that searches the host’s r
   const field = el.querySelector<HTMLInputElement>('.to-dt-pick')!;
   expect(field.getAttribute('role')).toBe('combobox');
   expect(document.activeElement).toBe(field);
-  // Opened, the search is asked for '' at once; the records found are listed in a popover under the cell.
+  // Opening it searches for '' at once, and lists the results in a popover under the cell.
   await until(() => el.querySelectorAll('.to-rp-pop [role=option]').length === 3, 'the records were never listed');
   expect(asked).toStrictEqual(['']);
   expect(el.querySelector('.to-rp-pop')!.matches(':popover-open')).toBe(true);
   await userEvent.keyboard('clear');
   await until(() => el.querySelectorAll('.to-rp-pop [role=option]').length === 1, 'the search did not narrow');
   expect(asked.at(-1)).toBe('clear');
-  // Typed a letter at a time, only the last words are asked (a moment after the last key).
+  // Typed one letter at a time, only the last text is searched for, a moment after the last key.
   expect(asked.length).toBeLessThan(4);
   expect(field.getAttribute('aria-activedescendant')).toBe(el.querySelector('.to-rp-pop [role=option]')!.id);
   await userEvent.keyboard('{Enter}');
@@ -700,7 +701,7 @@ test('a record’s cell: a link, edited by a picker that searches the host’s r
   expect(told[0]).toMatchObject({ id: 'l2', column: 'company', value: 'c2', before: null, record: { id: 'c2', label: 'Clear Channel' } });
   expect(leadCell(el, 'l2', 1).textContent?.trim()).toBe('Clear Channel');
   expect(document.activeElement).toBe(leadCell(el, 'l2', 1));
-  // Escape lets the picker go; nothing told. A refusal puts the record back.
+  // Escape closes the picker without an event. A refused choice restores the old record.
   await userEvent.keyboard('{Enter}');
   await until(() => !!el.querySelector('.to-dt-pick'));
   await userEvent.keyboard('{Escape}');
@@ -716,7 +717,7 @@ test('a record’s cell: a link, edited by a picker that searches the host’s r
   expect(leadCell(el, 'l1', 1).textContent?.trim()).toBe('Aboard');
 });
 
-test('a row’s own editable: a row it says no to offers no field, and says it is read-only', async () => {
+test('a row can be read-only by its own `editable`', async () => {
   const el = await leads();
   const told: unknown[] = [];
   el.addEventListener('rowchange', (e) => told.push(e));
@@ -734,7 +735,7 @@ test('a row’s own editable: a row it says no to offers no field, and says it i
   expect(told.length).toBe(0);
 });
 
-test('a row’s actions: a menu at its end, by a click and by the keys, the action told', async () => {
+test("a row's actions are in a menu at its end", async () => {
   const el = await leads({
     rowActions: (r) => [
       { id: 'open', label: 'Open' },
@@ -755,7 +756,7 @@ test('a row’s actions: a menu at its end, by a click and by the keys, the acti
   expect(items[1].classList.contains('to-danger')).toBe(true);
   items[1].click();
   expect(told).toMatchObject([{ id: 'l1', action: 'delete' }]);
-  // By the keys: the arrows reach the actions' cell, Enter opens its menu, the menu's keys choose.
+  // By keys: arrows go to the actions' cell, Enter opens the menu, and the menu's keys choose.
   leadCell(el, 'l3', 3).focus();
   await userEvent.keyboard('{ArrowRight}');
   await until(() => document.activeElement === leadCell(el, 'l3', 4));
@@ -763,7 +764,7 @@ test('a row’s actions: a menu at its end, by a click and by the keys, the acti
   await until(() => menu.matches(':popover-open') && menu.contains(document.activeElement), 'Enter did not open the menu');
   await userEvent.keyboard('{Enter}');
   expect(told.at(-1)).toMatchObject({ id: 'l3', action: 'open' });
-  // Shift+F10 anywhere in a row opens its menu; Escape closes it.
+  // Shift+F10 in a row opens its menu, and Escape closes it.
   leadCell(el, 'l1', 0).focus();
   await userEvent.keyboard('{Shift>}{F10}{/Shift}');
   await until(() => menu.matches(':popover-open'));
@@ -771,7 +772,7 @@ test('a row’s actions: a menu at its end, by a click and by the keys, the acti
   await until(() => !menu.matches(':popover-open'));
 });
 
-test('words pasted on a cell in hand are kept as its value with no editor opened; a status by its option’s name; words a column cannot read, a box or a record, nothing', async () => {
+test("text pasted on a cell is saved if the column's type can read it", async () => {
   const el = await table();
   const told: RowChange<Row>[] = [];
   el.addEventListener('rowchange', (e) => told.push((e as CustomEvent<RowChange<Row>>).detail));
@@ -787,15 +788,15 @@ test('words pasted on a cell in hand are kept as its value with no editor opened
   expect(told.at(-1)).toMatchObject({ id: 'a', column: 'deal', value: 2000, before: 950 });
   expect(el.querySelector('.to-dt-editor')).toBeNull();
   expect(cell(el, 'Ada', 'Deal').textContent?.trim()).toBe('$2,000.00');
-  // A line alone: the editor is a line.
+  // Only the first line is used, because the field has one line.
   await paste('Bea', 'Name', 'Beatrix\nand more');
   expect(told.at(-1)).toMatchObject({ id: 'b', column: 'name', value: 'Beatrix' });
-  // A status by its option's label, whatever the case, or its value.
+  // A status by its option's label, in any case, or by its value.
   await paste('Bea', 'Stage', 'won');
   expect(told.at(-1)).toMatchObject({ id: 'b', column: 'stage', value: 'won' });
   await paste('Cy', 'Stage', 'WON');
   expect(told.at(-1)).toMatchObject({ id: 'c', column: 'stage', value: 'won' });
-  // Words where a number belongs, a status that is no option, a box: nothing told, nothing opened.
+  // Text in a number, an unknown status, or a checkbox: nothing is sent and nothing opens.
   const n = told.length;
   await paste('Dee', 'Deal', 'lots');
   await paste('Dee', 'Stage', 'Lost');
@@ -805,7 +806,7 @@ test('words pasted on a cell in hand are kept as its value with no editor opened
   expect(cell(el, 'Dee', 'Deal').textContent?.trim()).toBe('$1,200.00');
 });
 
-test('one click on a status’s cell opens its options, where another cell’s first click only takes it in hand', async () => {
+test('one click on a status cell opens its options, and on others only selects', async () => {
   const el = await table();
   cell(el, 'Bea', 'Stage').click();
   const choice = el.querySelector<HTMLElement>('to-menu.to-dt-choice [popover]')!;

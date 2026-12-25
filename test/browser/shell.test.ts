@@ -1,6 +1,5 @@
-// The shell: the home page, the route to an app, the link following every edit, the title in the head, a new
-// document's name, the Link and the Display Link, and the documents kept on the device (Saved only) listed
-// under their apps on the home page.
+// The shell: the home page and its list of kept documents, routing by link, writing the link after edits, titles and
+// names of new documents, Display Links, and where the focus goes when a document opens.
 import { test, expect, afterEach, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { link, mount, openShare, tick, until } from './helpers.ts';
@@ -16,7 +15,7 @@ import { currentHash } from '../../src/kit/core/route.ts';
 import type { ToShell } from '../../src/kit/core/shell.ts';
 import type { ToText } from '../../src/kit/text/text.ts';
 
-/** Words typed into Write's editor at the caret's place, `at` (the end of what is there). */
+/** Types in Write's editor with the caret at `at`, by default the end. */
 async function type(shell: ToShell, words: string, at = 0) {
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   const text = shell.querySelector<ToText>('to-text')!;
@@ -29,7 +28,7 @@ async function type(shell: ToShell, words: string, at = 0) {
   }
   await shell.updateComplete;
 }
-/** Saved on this device for the length of `body`, then Private again (which forgets it all). */
+/** Runs `body` with Save in browser on, then turns it off, which deletes all documents. */
 async function saved(body: () => Promise<void>) {
   setKeeping(true);
   try {
@@ -40,16 +39,19 @@ async function saved(body: () => Promise<void>) {
 }
 
 afterEach(() => (history.replaceState(null, '', location.pathname), afterEachRemove()));
-/** The documents told they are copies, forgotten: a test that opens a link sees the line afresh. */
+/** Clears the list of documents reported as copies, so that a test that opens a link sees the notice. */
 const afterEachRemove = () => store.remove('tinyoffice.copiesSaid');
 
-/** A document's text without the time the shell stamps it with at its first change (kit/core/envelope.ts), which it must carry. */
+/**
+ * Removes from a document's text the time that the shell writes at its first change (kit/core/envelope.ts), after
+ * checking that it is there.
+ */
 function unstamped(text: string): string {
   expect(text).toMatch(/\ncreated: \d{4}-\d\d-\d\dT\d\d:\d\dZ\n/);
   return text.replace(/\ncreated: [^\n]*\n/, '\n').replace(/^---\n---\n/, '');
 }
 
-/** What a new document of Write is called today: "New Document 2026-10-09 #1". */
+/** The name of a new Write document today: "New Document 2026-10-09 #1". */
 const fresh = (n = 1) => `New Document ${localDay()} #${n}`;
 
 test('the home page lists the apps as rows, each with its templates', async () => {
@@ -58,13 +60,13 @@ test('the home page lists the apps as rows, each with its templates', async () =
   expect(tile.querySelector('.to-app-name')!.textContent).toBe('Word Processor');
   expect(tile.querySelector<HTMLAnchorElement>('.to-app-open')!.getAttribute('href')).toBe('#/b2/write');
   const picker = tile.querySelector<HTMLButtonElement>('.to-templates-btn')!;
-  // The button is the affordance alone, to the right of the name: no "Blank" written on every tile.
+  // The button is only an icon at the right of the name.
   expect(picker.textContent!.trim()).toBe('');
   expect(picker.getAttribute('aria-label')).toBe('Templates for Word Processor');
   expect(tile.querySelector('.to-app-head')!.contains(picker)).toBe(true);
   expect(picker.getBoundingClientRect().left).toBeGreaterThan(tile.querySelector('.to-app-open')!.getBoundingClientRect().right - 1);
   picker.click();
-  // Blank at once; the templates, a file of their own, when they arrive.
+  // Blank shows at once. The templates are in a separate file and show when it arrives.
   await until(() => tile.querySelectorAll('[role=option] svg').length >= 26);
   const options = [...tile.querySelectorAll('[role=option]')];
   const names = options.map((o) => o.querySelector('.to-option-words span')!.textContent);
@@ -77,7 +79,7 @@ test('the home page lists the apps as rows, each with its templates', async () =
   expect(decodeDoc(location.hash.slice('#/b2/write/'.length))).toContain('# Meeting {.title}');
 });
 
-test('the Diagram Maker lists a blank page a kind and no Blank of its own, its first kind chosen; the Word Processor still starts with Blank', async () => {
+test('the Diagram Maker lists a blank page for each kind, and Write starts with Blank', async () => {
   const shell = await mount('');
   const tile = [...shell.querySelectorAll<HTMLElement>('.to-app')].find((x) => x.querySelector('.to-app-open .to-app-name')!.textContent === 'Diagram Maker')!;
   expect(tile.querySelector<HTMLAnchorElement>('.to-app-open')!.getAttribute('href')).toBe('#/b2/diagram');
@@ -93,7 +95,7 @@ test('the Diagram Maker lists a blank page a kind and no Blank of its own, its f
   (options[0] as HTMLElement).click();
   await until(() => location.hash.startsWith('#/b2/diagram/'));
   expect(decodeDoc(location.hash.slice('#/b2/diagram/'.length))).toContain('kind: mind');
-  // The Word Processor, beside it, keeps its Blank first.
+  // The Word Processor still has its Blank first.
   const home = await mount('');
   const write = home.querySelector<HTMLElement>('.to-app')!;
   write.querySelector<HTMLButtonElement>('.to-templates-btn')!.click();
@@ -101,7 +103,7 @@ test('the Diagram Maker lists a blank page a kind and no Blank of its own, its f
   expect(write.querySelector('[role=option] .to-option-words span')!.textContent).toBe('Blank');
 });
 
-test('the way home, followed from the keys, leaves the focus in the page’s column, not on nothing (walks: site at a phone, seed -557055075)', async () => {
+test("the logo followed from the keyboard puts the focus in the home page's column", async () => {
   const shell = await mount(`#/b2/write/${encodeDoc('---\ntitle: Plans\n---\nWords.\n')}`);
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   const home = shell.querySelector<HTMLAnchorElement>('a.to-here')!;
@@ -113,13 +115,12 @@ test('the way home, followed from the keys, leaves the focus in the page’s col
   expect(document.activeElement).toBe(shell.querySelector('main.to-main'));
 });
 
-test('the home page has no copy: every app, in order, its icon, its name and its templates; no lede, no blurbs, no headings but the hidden one', async () => {
+test('the home page has only the apps, in order, with icons, names and templates', async () => {
   const shell = await mount('');
   const h1 = shell.querySelector('to-home h1')!;
   expect(h1.textContent).toBe('Tiny Little Office');
   expect(h1.classList.contains('sr-only')).toBe(true);
-  // (A templates dialog's own heading is not the page's copy, and the foot, who made it and where its source is, comes
-  // after everything: test/browser/home.test.ts.)
+  // The heading in a templates dialog and the footer are not counted (see test/browser/home.test.ts for the footer).
   expect(shell.querySelector('to-home p:not(.to-home-foot p), to-home h2:not(.to-dialog h2), .to-app-open small')).toBeNull();
   for (const a of apps()) expect(shell.textContent).not.toContain(a.blurb);
   const tiles = [...shell.querySelectorAll('.to-app')];
@@ -131,7 +132,7 @@ test('the home page has no copy: every app, in order, its icon, its name and its
   }
 });
 
-test('the page’s first text, there before any script (index.html, scripts/seo.ts), goes as the shell starts: the shell draws what it said', async () => {
+test('the static text of index.html is removed when the shell starts', async () => {
   document.body.innerHTML = '<header id="to-first"><h1>Tiny Little Office</h1><ul><li><a href="write/">Word Processor</a></li></ul></header>';
   history.replaceState(null, '', location.pathname);
   const shell = document.createElement('to-shell') as ToShell;
@@ -142,7 +143,7 @@ test('the page’s first text, there before any script (index.html, scripts/seo.
   expect(shell.querySelector('.to-app-name')?.textContent).toBe('Word Processor');
 });
 
-test('under Private an edit keeps nothing, and the home page shows no documents', async () => {
+test('with Save in browser off, an edit is not kept and the home page lists nothing', async () => {
   expect(keeping()).toBe(false);
   const shell = await mount('#/b2/write');
   await type(shell, 'Not kept');
@@ -153,18 +154,18 @@ test('under Private an edit keeps nothing, and the home page shows no documents'
   expect(home.querySelector('.to-drive')).toBeNull();
 });
 
-test('under Saved a document typed in Write is kept, listed under Write, opened again, updated in place, forgotten', () =>
+test('with Save in browser on, a document is kept, listed, updated and forgotten', () =>
   saved(async () => {
-    // Opened blank, nothing is kept until something is typed.
+    // A blank document is not kept until something is typed.
     let shell = await mount('#/b2/write');
     await tick(1000);
     expect(library()).toEqual([]);
     await type(shell, 'Launch notes');
-    // The link read (as Share or leaving the page reads it), and the keep follows it.
+    // Reading the link, as Share does, writes it, and the document is then kept.
     link();
     await until(() => library().length === 1);
     const first = library()[0];
-    // Kept by its first words, which name it once it has some.
+    // It is named by its first words.
     expect(first).toMatchObject({ app: 'write', title: 'Launch notes', hash: location.hash });
     expect(history.state).toEqual({ kept: first.id });
     // The home page lists it under Write, with its time.
@@ -175,7 +176,7 @@ test('under Saved a document typed in Write is kept, listed under Write, opened 
     expect(rows[0].querySelector('.to-drive-words > span')!.textContent).toBe('Launch notes');
     expect(rows[0].querySelector('.to-drive-words small')!.textContent).toBe('now');
     expect(shell.querySelectorAll('.to-drive')).toHaveLength(1);
-    // Opened from there, it is the document; a second edit is the same entry.
+    // It opens from there, and a second edit updates the same entry.
     rows[0].querySelector<HTMLAnchorElement>('.to-drive-open')!.click();
     await until(() => shell.querySelector('to-text .tx p')?.textContent === 'Launch notes');
     await type(shell, ', again', 'Launch notes'.length);
@@ -186,7 +187,7 @@ test('under Saved a document typed in Write is kept, listed under Write, opened 
     expect(library()[0].id).toBe(first.id);
     shell = await mount('');
     expect(shell.querySelectorAll('.to-drive li')).toHaveLength(1);
-    // Forget takes it away, and with nothing kept nothing shows.
+    // Forget removes it, and the list is gone when it is empty.
     shell.querySelector<HTMLButtonElement>('.to-drive li button')!.click();
     await shell.updateComplete;
     await shell.querySelector<ToShell>('to-home')!.updateComplete;
@@ -194,7 +195,96 @@ test('under Saved a document typed in Write is kept, listed under Write, opened 
     expect(shell.querySelector('.to-drive')).toBeNull();
   }));
 
-test('more than five documents under an app: five, then "n more" unfolds the rest', () =>
+/** The document in an entry of the library. */
+const words = (i = 0) => unstamped(decodeDoc(library()[i].hash.split('/')[3]));
+/** The page left by the browser's Back, to the address before. */
+async function back(shell: ToShell) {
+  history.back();
+  await until(() => !shell.querySelector('to-write-editor'));
+}
+
+test('a reload shows the words kept last, though the address is older', () =>
+  saved(async () => {
+    const shell = await mount('#/b2/write');
+    await type(shell, 'One.');
+    const older = link();
+    await type(shell, ' Two.', 4);
+    link();
+    await until(() => library().length === 1 && words() === 'One. Two.\n');
+    // A browser reloads the address as it was before the page's last write.
+    history.replaceState(history.state, '', older);
+    document.body.innerHTML = '';
+    const again = document.body.appendChild(document.createElement('to-shell') as ToShell);
+    await until(() => again.querySelector('to-text .tx p')?.textContent === 'One. Two.');
+    await type(again, ' Three.', 9);
+    link();
+    await until(() => words() === 'One. Two. Three.\n');
+    expect(library()).toHaveLength(1);
+  }));
+
+test('Back in the middle of typing keeps the words, and Forward shows them, with Save in browser on or off', async () => {
+  const there = async () => {
+    const shell = await mount('');
+    location.hash = '#/b2/write';
+    await type(shell, 'Not yet in the link');
+    await back(shell);
+    if (keeping()) expect(words()).toBe('Not yet in the link\n');
+    history.forward();
+    await until(() => shell.querySelector('to-text .tx p')?.textContent === 'Not yet in the link');
+    expect(unstamped(decodeDoc(location.hash.split('/')[3]))).toBe('Not yet in the link\n');
+  };
+  await there();
+  await saved(there);
+});
+
+test('one saved document changed in two tabs becomes two, and neither is lost', () =>
+  saved(async () => {
+    const shell = await mount('#/b2/write');
+    await type(shell, 'Base.');
+    link();
+    await until(() => library().length === 1);
+    // The other tab's change.
+    keep({ ...library()[0], hash: `#/b2/write/${encodeDoc('Theirs.\n')}`, at: Date.now() });
+    await type(shell, ' Ours.', 5);
+    link();
+    await until(() => library().length === 2);
+    expect(words()).toBe('Base. Ours.\n');
+    expect(decodeDoc(library()[1].hash.split('/')[3])).toBe('Theirs.\n');
+    expect(history.state).toEqual({ kept: library()[0].id });
+  }));
+
+test('with the browser’s storage full the link is still written, and closing asks', () =>
+  saved(async () => {
+    const shell = await mount('#/b2/write');
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      await type(shell, 'No room');
+      expect(unstamped(decodeDoc(link().split('/')[3]))).toBe('No room\n');
+      await until(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+    } finally {
+      set.mockRestore();
+    }
+  }));
+
+test('a locked document opened as another kind is locked too', async () => {
+  const shell = await mount(`#/b2/write/${await pack('# Terms\n\n- Ana\n', await lockWith('pw'))}`);
+  await until(() => !!document.querySelector('to-dialog.to-unlock-dialog dialog[open]'));
+  const field = shell.querySelector<HTMLInputElement>('.to-unlock-field')!;
+  field.value = 'pw';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  shell.querySelector<HTMLButtonElement>('.to-unlock-go')!.click();
+  await until(() => !!shell.querySelector('to-write-editor to-text'));
+  const drawer = shell.querySelector<HTMLElement & { downloads: { group?: string; does(): void }[] }>('to-drawer')!;
+  drawer.downloads.find((x) => x.group)!.does();
+  await until(() => !location.hash.startsWith('#/b2/write'));
+  expect(location.hash).toMatch(/^#\/b2\/\w+\/e/);
+  await until(() => !!shell.editor);
+  expect(document.title).toContain('Locked document');
+});
+
+test('more than five documents under an app show five and "n more"', () =>
   saved(async () => {
     for (let i = 0; i < 8; i++) keep({ id: `d${i}`, app: 'write', title: i ? `Doc ${i}` : '', hash: `#/b2/write/y${i}`, at: Date.now() - i * 3600e3 });
     const shell = await mount('');
@@ -209,7 +299,7 @@ test('more than five documents under an app: five, then "n more" unfolds the res
     expect(write.querySelector('.to-drive-more')).toBeNull();
   }));
 
-test('at 390px: one column, nothing wider than the screen, every tap target 44px', async () => {
+test('at 390px nothing is wider than the screen and tap targets are 44px', async () => {
   await page.viewport(390, 844);
   try {
     await saved(async () => {
@@ -230,10 +320,10 @@ test('at 390px: one column, nothing wider than the screen, every tap target 44px
   }
 });
 
-test('a link opens its app, and every edit goes into the link', async () => {
+test('a link opens its app, and edits go into the link', async () => {
   const shell = await mount('#/b2/write');
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
-  // A new document is named at once: shown in the title box and the tab, written nowhere until a change.
+  // A new document's name shows in the title box and the tab at once, and is written only at the first change.
   expect(document.title).toBe(`${fresh()} · Tiny Little Office`);
   expect(shell.querySelector<HTMLInputElement>('.to-title')!.value).toBe(fresh());
   expect(location.hash).toBe('#/b2/write');
@@ -246,31 +336,31 @@ test('a link opens its app, and every edit goes into the link', async () => {
     text.tx.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: ch, bubbles: true, cancelable: true }));
     await text.updateComplete;
   }
-  // The link follows once typing pauses, and at once when it is read.
+  // The link is written after typing pauses, or at once when read.
   await until(() => /^#\/b2\/write\/[wv]/.test(link()), 'the link never followed the typing');
   await shell.updateComplete;
   expect(location.hash).toMatch(/^#\/b2\/write\/[wv]/);
-  // The first change carries the time it was first written into the head (the editor's own document is left as it was typed).
+  // The first change also writes the creation time in the head. The editor's own document does not get it.
   expect(unstamped(decodeDoc(location.hash.split('/')[3]))).toBe('Hello, link.\n');
   expect(shell.querySelector<HTMLInputElement>('.to-title')!.value).toBe('Hello, link.');
   expect(shell.editor!.value).toBe('Hello, link.\n');
-  // The title field writes the head, and the tab's name follows.
+  // The title field writes the head, and the tab's title changes.
   const title = shell.querySelector<HTMLInputElement>('.to-title')!;
   title.value = 'A note';
   title.dispatchEvent(new Event('change', { bubbles: true }));
   await shell.updateComplete;
   expect(unstamped(decodeDoc(location.hash.split('/')[3]))).toBe('---\ntitle: A note\n---\nHello, link.\n');
   expect(document.title).toBe('A note · Tiny Little Office');
-  // The same link, opened again, is the same document.
+  // The link opens the same document.
   const again = await mount(location.hash);
   await until(() => !!again.querySelector('to-text .tx p'));
   expect(again.querySelector('to-text .tx p')!.textContent).toBe('Hello, link.');
   expect(again.querySelector<HTMLInputElement>('.to-title')!.value).toBe('A note');
 });
 
-// The address is what the browser's history and its sync record: it is written when typing stops for fifteen seconds,
-// not at every gap between keys, and at once whenever it is read or the page is hidden (kit/core/shell.ts PAUSE).
-test('the link is written fifteen seconds after the typing stops, once; at once on the window’s blur, the page hidden, or a read', async () => {
+// Each write of the address adds to the browser's history and its sync. So it is written fifteen seconds after typing
+// stops (PAUSE in kit/core/shell.ts), or at once when it is read or the page is hidden.
+test('the link is written once after typing stops, or at once when needed', async () => {
   const shell = await mount('#/b2/write');
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   const text = shell.querySelector<ToText>('to-text')!;
@@ -284,24 +374,26 @@ test('the link is written fifteen seconds after the typing stops, once; at once 
   };
   const body = () => unstamped(decodeDoc(location.hash.split('/')[3] ?? '')).replace(/^---\n[^]*?\n---\n/, '');
   const written = vi.spyOn(history, 'replaceState');
+  /** The writes of the address; the first key also puts the document's id in history.state. */
+  const links = () => written.mock.calls.filter(([, , url]) => url);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
-    // Two keys ten seconds apart: nothing in the address until fifteen seconds after the second, then once.
+    // Two keys ten seconds apart: the address is written once, fifteen seconds after the second.
     await key('a');
     vi.advanceTimersByTime(10000);
     await key('b');
     vi.advanceTimersByTime(14999);
     expect(location.hash).toBe('#/b2/write');
-    expect(written).not.toHaveBeenCalled();
+    expect(links()).toHaveLength(0);
     vi.advanceTimersByTime(1);
     expect(body()).toBe('ab\n');
-    expect(written).toHaveBeenCalledTimes(1);
+    expect(links()).toHaveLength(1);
     // A key, then the window's blur: at once.
     await key('c');
     expect(body()).toBe('ab\n');
     window.dispatchEvent(new Event('blur'));
     expect(body()).toBe('abc\n');
-    // A key, then the page hidden (a phone's Home button): at once.
+    // A key, then the page is hidden, as by a phone's Home button: at once.
     await key('d');
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     try {
@@ -310,20 +402,19 @@ test('the link is written fifteen seconds after the typing stops, once; at once 
       delete (document as { visibilityState?: string }).visibilityState;
     }
     expect(body()).toBe('abcd\n');
-    // A key, then the link read: the typed document, without waiting.
+    // A key, then the link is read: at once.
     await key('e');
     expect(body()).toBe('abcd\n');
     expect(decodeDoc(currentHash().split('/')[3])).toMatch(/\nabcde\n$/);
-    expect(written).toHaveBeenCalledTimes(4);
+    expect(links()).toHaveLength(4);
   } finally {
     vi.useRealTimers();
     written.mockRestore();
   }
 });
 
-// A diagram's kind is chosen once, never typed: it is written at once, so a reload straight after keeps it (Paul,
-// 2026-10-18: "I switch to swimlanes. It works. I reload the URL, it's back to family tree").
-test('a diagram’s kind chosen is in the link at once, with no pause and no read', async () => {
+// Changing a diagram's kind is a single choice and not typing, so it is written at once and a reload keeps it.
+test("changing a diagram's kind writes the link at once", async () => {
   const shell = await mount(`#/b2/diagram/${encodeDoc('---\nkind: family\n---\n- Ada + Charles\n  - Byron\n')}`);
   await until(() => !!shell.querySelector('to-diagram-editor .cmd-diagram-kind > button'));
   const written = vi.spyOn(history, 'replaceState');
@@ -341,9 +432,9 @@ test('a diagram’s kind chosen is in the link at once, with no pause and no rea
   }
 });
 
-// A link shared with a network carries its preview card's id (?c=, kit/share/card.ts) for the network's fetcher alone.
-test('a link with ?c= opens its document, routed by the hash alone, and the address loses the card at once', async () => {
-  /** The shell started at an address with a query, as a network's reader arrives. */
+// ?c= is the id of a link's preview card (kit/share/card.ts), used only by the network that fetches it.
+test("a link with ?c= opens its document, and the card's id leaves the address", async () => {
+  /** Starts the shell at an address with a query, as a visitor from a network does. */
   const arrive = async (address: string) => {
     document.body.innerHTML = '';
     history.replaceState(null, '', `${location.pathname}${address}`);
@@ -358,17 +449,17 @@ test('a link with ?c= opens its document, routed by the hash alone, and the addr
   expect(shell.querySelector('to-text .tx p')!.textContent).toBe('From a post.');
   expect(location.search).toBe('');
   expect(location.hash).toBe(`#/b2/write/${encodeDoc(doc)}`);
-  // A link copied afterwards carries no stale card.
+  // A link copied afterwards has no card.
   expect(new URL(shell.link).search).toBe('');
-  // The routing never reads the query: a card's id with no document is the home page; another query is left alone.
+  // The query is not used for routing. A card's id with no document shows the home page, and other queries are kept.
   const home = await arrive('?c=k8hwicw&keep=1');
   expect(home.querySelector('to-home')).not.toBeNull();
   expect(location.search).toBe('?keep=1');
 });
 
-// Since 2026-10-15 the card's id is in the link's path, /c/<id>, the one page the site's Worker serves (with the card's
-// tags); the shell moves the address to the app's own page, the hash naming the app, so a link copied carries no card.
-test('a link at /c/<id> opens its document and the address becomes the app’s page; with no app in the hash, the site’s root', async () => {
+// New links have the card's id in the path, /c/<id>, a page that the site's Worker serves with the card's tags. The
+// shell changes the address to the app's own page, so that a copied link has no card.
+test("a link at /c/<id> opens its document at the app's own address", async () => {
   const path = location.pathname;
   const dir = path.replace(/[^/]*$/, '');
   const arrive = async (address: string) => {
@@ -396,19 +487,19 @@ test('a link at /c/<id> opens its document and the address becomes the app’s p
   }
 });
 
-test('an unreadable link is said so, not thrown', async () => {
+test('a link that cannot be read shows a message', async () => {
   const shell = await mount('#/b2/write/yNOTREALLY');
   await shell.updateComplete;
   expect(shell.querySelector('.to-empty')!.textContent).toContain('can’t be read');
   expect(shell.querySelector('.to-empty a')!.getAttribute('href')).toBe('#/b2/write');
 });
 
-test('an unknown app is the home page', async () => {
+test('an unknown app shows the home page', async () => {
   const shell = await mount('#/b2/nothing/abc');
   expect(shell.querySelector('to-home')).not.toBeNull();
 });
 
-test("Mod+Z is the editor's only from the editor: typed in a dialog's field, the header's title or the note box, it leaves the document alone", async () => {
+test('Mod+Z outside the editor does not undo in the document', async () => {
   const shell = await mount('#/b2/write');
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   const text = shell.querySelector<ToText>('to-text')!;
@@ -419,7 +510,7 @@ test("Mod+Z is the editor's only from the editor: typed in a dialog's field, the
     text.tx.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: ch, bubbles: true, cancelable: true }));
     await text.updateComplete;
   }
-  // The link follows once typing pauses, and at once when it is read.
+  // The link is written after typing pauses, or at once when read.
   await until(() => /^#\/b2\/write\/./.test(link()), 'the link never followed the typing');
   await shell.updateComplete;
   const doc = () => decodeDoc(link().split('/')[3] ?? '');
@@ -429,7 +520,7 @@ test("Mod+Z is the editor's only from the editor: typed in a dialog's field, the
     target.dispatchEvent(ev);
     return ev;
   };
-  // A dialog inside the editor, with a field: its own undo.
+  // A field in a dialog inside the editor has its own undo.
   const dialog = document.createElement('dialog');
   const field = document.createElement('input');
   dialog.append(field);
@@ -438,12 +529,12 @@ test("Mod+Z is the editor's only from the editor: typed in a dialog's field, the
   field.focus();
   expect(z(field).defaultPrevented).toBe(false);
   dialog.remove();
-  // The header's title, and an IME composing in the words.
+  // The header's title, and an IME composition in the text.
   expect(z(shell.querySelector('.to-title')!).defaultPrevented).toBe(false);
   expect(z(text.tx, { isComposing: true }).defaultPrevented).toBe(false);
   await shell.updateComplete;
   expect(unstamped(doc())).toBe('abc\n');
-  // In the words, the document's undo; blank again, it is not named either.
+  // In the text it undoes in the document. When the document is blank again it has no name.
   expect(z(text.tx).defaultPrevented).toBe(true);
   await text.updateComplete;
   await until(() => doc() === '', 'the link never followed the undo');
@@ -451,7 +542,7 @@ test("Mod+Z is the editor's only from the editor: typed in a dialog's field, the
   expect(doc()).toBe('');
 });
 
-test('a document that arrives with no name is named by its words, one with none "Untitled"; a new one is numbered past the names the library holds for today', () =>
+test('an unnamed document is named by its words, and new ones are numbered', () =>
   saved(async () => {
     let shell = await mount(`#/b2/write/${encodeDoc('Old words\n')}`);
     await until(() => !!shell.querySelector('to-write-editor to-text .tx p'));
@@ -467,14 +558,14 @@ test('a document that arrives with no name is named by its words, one with none 
     shell = await mount('#/b2/write');
     const box = shell.querySelector<HTMLInputElement>('.to-title')!;
     expect(box.value).toBe(fresh(2));
-    // Edited, the name is chosen whole, to be typed over.
+    // The suggested name is selected when edited, so typing replaces it.
     box.focus();
     expect([box.selectionStart, box.selectionEnd]).toEqual([0, fresh(2).length]);
     shell = await mount('#/b2/sheet');
     expect(shell.querySelector<HTMLInputElement>('.to-title')!.value).toBe(`New Spreadsheet ${localDay()} #1`);
   }));
 
-test('the Link and the Display Link; the Display Link shows the pages, no editor and no bar, and Edit goes back', async () => {
+test('a Display Link shows the pages with no editor, and Edit goes back', async () => {
   const payload = encodeDoc('---\ntitle: Notes\n---\nFirst words.\n');
   const shell = await mount(`#/b2/write/${payload}`);
   await until(() => !!shell.querySelector('to-write-editor'));
@@ -482,7 +573,7 @@ test('the Link and the Display Link; the Display Link shows the pages, no editor
   expect(shell.link).toBe(base);
   expect(shell.displayLink).toBe(`${base}?d`);
 
-  // Opened as the Display Link: the pages, the title, Edit; no header, no bar, no editor.
+  // The Display Link has the pages, the title and Edit, but no header, bar or editor.
   const display = await mount(`#/b2/write/${payload}?d`);
   await until(() => !!display.querySelector('.to-display-page svg'));
   expect(display.querySelector('.to-header, to-bar, to-write-editor, to-drawer')).toBeNull();
@@ -497,7 +588,7 @@ test('the Link and the Display Link; the Display Link shows the pages, no editor
   expect(display.querySelector('to-write-editor to-text .tx p')!.textContent).toBe('First words.');
 });
 
-test('a Display Link at 390px: the pages fit the screen', async () => {
+test("at 390px a Display Link's pages fit the screen", async () => {
   await page.viewport(390, 844);
   try {
     const shell = await mount(`#/b2/write/${encodeDoc('Words on a phone.\n')}?d`);
@@ -513,7 +604,7 @@ test('a Display Link at 390px: the pages fit the screen', async () => {
   }
 });
 
-test('home rows at 1100 and at 390: one column of full-width rows, the same shape, no cards', () =>
+test("the home page's rows are one full-width column at 1100 and at 390", () =>
   saved(async () => {
     keep({ id: 'x', app: 'write', title: 'Kept here', hash: '#/b2/write/yx', at: Date.now() });
     const shapes: { lefts: number; widths: number[]; border: string; shadow: string }[] = [];
@@ -530,11 +621,11 @@ test('home rows at 1100 and at 390: one column of full-width rows, the same shap
       for (const r of rows) expect(Math.round(r.getBoundingClientRect().width)).toBe(Math.round(main.width));
       const css = getComputedStyle(rows[0]);
       shapes.push({ lefts: new Set(rows.map((r) => Math.round(r.getBoundingClientRect().left))).size, widths: [], border: css.borderTopWidth + css.borderLeftWidth, shadow: css.boxShadow });
-      // The documents sit under their app, a preview's edge on its icon's (Paul, 2026-10-12: "They're indented very much
-      // to the right"; home.test.ts measures the rest).
+      // Documents are under their app, with the preview at the icon's edge. home.test.ts has the rest of the
+      // measurements.
       const preview = rows[0].querySelector('.to-drive-open to-preview')!.getBoundingClientRect();
       expect(Math.abs(preview.left - rows[0].querySelector('.to-app-open > .to-icon')!.getBoundingClientRect().left)).toBeLessThan(1);
-      // A thin rule between rows: a pixel, or the one device pixel the browser snaps it to under the size of everything.
+      // The line between rows is 1px, or the device pixel it is rounded to at this zoom.
       expect(parseFloat(css.borderBottomWidth)).toBeGreaterThan(0.5);
       expect(parseFloat(css.borderBottomWidth)).toBeLessThanOrEqual(1);
     }
@@ -543,7 +634,7 @@ test('home rows at 1100 and at 390: one column of full-width rows, the same shap
     await page.viewport(1100, 800);
   }));
 
-test('the templates list has a Close at its top that dismisses it', async () => {
+test('the templates list has a Close at its top', async () => {
   const shell = await mount('');
   const tile = shell.querySelector('.to-app, .to-tile')!;
   const picker = tile.querySelector<HTMLButtonElement>('.to-templates-btn')!;
@@ -551,20 +642,20 @@ test('the templates list has a Close at its top that dismisses it', async () => 
   await until(() => !!tile.querySelector('dialog[open] .to-listbox'));
   const close = tile.querySelector<HTMLButtonElement>('.to-listbox-close')!;
   expect(close.getAttribute('aria-label')).toBe('Close');
-  // The head is the dialog's, above the list, which scrolls under it.
+  // The heading belongs to the dialog, and the list scrolls under it.
   expect(tile.querySelector('.to-listbox-head')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(tile.querySelector('.to-listbox')!.getBoundingClientRect().top + 1);
   close.click();
   await until(() => !tile.querySelector('dialog[open] .to-listbox'));
 });
 
-test('§1 a document opens with the focus where a person starts: a new one, an opened one, from home and from the address; never the title box or the body', async () => {
+test('a document opens with the focus in its content, not in the title box', async () => {
   const typing = (shell: ToShell) => shell.querySelector<ToText>('to-write-editor to-text.write-text');
   const shell = await mount('#/b2/write');
   await until(() => !!typing(shell)?.hasFocus());
   expect(document.activeElement).not.toBe(shell.querySelector('.to-title'));
   expect(typing(shell)!.sel?.focus).toEqual({ block: 0, offset: 0 });
   expect(document.scrollingElement!.scrollTop).toBe(0);
-  // Another document in the same editor, from a link: its first words.
+  // Another document in the same editor, by a link: its first words.
   location.hash = `#/b2/write/${encodeDoc('# Plans\n\nWords.\n')}`;
   await until(() => typing(shell)?.querySelector('h1')?.textContent === 'Plans');
   typing(shell)!.sel = { anchor: { block: 1, offset: 2 }, focus: { block: 1, offset: 2 } };
@@ -578,7 +669,7 @@ test('§1 a document opens with the focus where a person starts: a new one, an o
   await until(() => document.activeElement?.getAttribute('aria-label') === 'A1');
 });
 
-test('§1 display mode and a locked document focus nothing; unlocked, the document takes the focus', async () => {
+test('a Display Link focuses nothing, and a locked document only once unlocked', async () => {
   const payload = encodeDoc('---\ntitle: Notes\n---\nFirst words.\n');
   const display = await mount(`#/b2/write/${payload}?d`);
   await until(() => !!display.querySelector('.to-display-page svg'));
@@ -595,8 +686,8 @@ test('§1 display mode and a locked document focus nothing; unlocked, the docume
   await until(() => !!shell.querySelector<ToText>('to-write-editor to-text')?.hasFocus());
 });
 
-// A deck's reader can present it (Paul, 2026-10-10: on a phone there was no way to play a deck from its link without editing).
-test('a deck’s Display Link has Present beside Edit, the same link with ?show; a text’s has Edit alone', async () => {
+// A deck's Display Link has Present, so that a reader can play it without editing it.
+test("a deck's Display Link has Present beside Edit, and a text's only Edit", async () => {
   const deck = await mount(`#/b2/deck/${encodeDoc('## One\n\n- a\n\n---\n\n## Two\n\n- b\n')}?d`);
   await until(() => !!deck.querySelector('.to-display-edit'));
   const present = deck.querySelector<HTMLAnchorElement>('.to-display-present')!;
@@ -607,26 +698,26 @@ test('a deck’s Display Link has Present beside Edit, the same link with ?show;
   expect(text.querySelector('.to-display-present')).toBeNull();
 });
 
-// A link is a copy, said once to someone who arrived by one: a quiet line under the Display Link's header,
-// once a document, closed by its ×; a document made here, opened as its pages, has none.
-test('a Display Link that arrived says once that it is a copy; one made here does not', async () => {
+// A visitor who arrives by a Display Link sees a line under the header, once for each document, that says it is a copy.
+// A document made here does not show it.
+test('a Display Link says once that it is a copy, unless it was made here', async () => {
   afterEachRemove();
   const words = 'Arrived words.\n';
   const line = (s: ToShell) => s.querySelector<HTMLElement>('.to-copies');
   let display = await mount(`#/b2/write/${encodeDoc(words)}?d`);
   await until(() => !!display.querySelector('.to-display-page svg'));
   expect(line(display)!.textContent).toContain('Anyone who opens this link gets their own copy.');
-  // Under the header, above the pages; a line, not a dialog.
+  // A line under the header and above the pages, not a dialog.
   expect(line(display)!.previousElementSibling!.matches('.to-display-head')).toBe(true);
   expect(line(display)!.closest('dialog')).toBeNull();
   line(display)!.querySelector<HTMLButtonElement>('.to-copies-close')!.click();
   await display.updateComplete;
   expect(line(display)).toBeNull();
-  // Once a document: the same link again says nothing.
+  // Opening the same link again shows nothing.
   display = await mount(`#/b2/write/${encodeDoc(words)}?d`);
   await until(() => !!display.querySelector('.to-display-page svg'));
   expect(line(display)).toBeNull();
-  // Made here and then shown as its pages: nothing to say.
+  // A document made here and then shown as pages does not have the line.
   const shell = await mount('#/b2/write');
   await type(shell, 'Made here.');
   location.hash = new URL(shell.displayLink).hash;
@@ -634,8 +725,8 @@ test('a Display Link that arrived says once that it is a copy; one made here doe
   expect(line(shell)).toBeNull();
 });
 
-// A document in the library is the reader's own: its Display Link says nothing about copies.
-test('a Display Link of a document kept in the library has no line about copies', async () => {
+// A document in the library belongs to the reader, so its Display Link has no such line.
+test('a Display Link of a kept document has no line about copies', async () => {
   afterEachRemove();
   await saved(async () => {
     const hash = `#/b2/write/${encodeDoc('Kept words.\n')}`;
@@ -646,10 +737,10 @@ test('a Display Link of a document kept in the library has no line about copies'
   });
 });
 
-// A document changed here is counted as told by its name (its app and `created` stamp), not only by the links this
-// page wrote: after a reload, which forgets those links, its Display Link stays quiet. Another link of the same
-// document, one this page never wrote, stands in for the reload; the library is emptied so it is not what keeps it quiet.
-test('a document made here stays quiet after a reload: told by its created stamp, kept under Saved', async () => {
+// A document changed here is remembered by its app and its `created` time as well as by its links, because a reload
+// forgets the links. In this test another link to the same document takes the place of a reload. The library is
+// emptied, so that it cannot be the reason for the missing line.
+test('a document made here has no line about copies after a reload', async () => {
   afterEachRemove();
   await saved(async () => {
     const shell = await mount('#/b2/write');
@@ -665,10 +756,10 @@ test('a document made here stays quiet after a reload: told by its created stamp
   });
 });
 
-// In each language's own voice: the line and Share's sentence are the language's, so a missing translation fails here.
-test('the copies line and Share’s sentence follow the language: Haitian Creole', async () => {
+// Both sentences are translated, so a missing translation fails here.
+test('the sentences about copies are in the chosen language, here Haitian Creole', async () => {
   afterEachRemove();
-  // Haitian Creole in this page alone: the choice never touches the origin's storage, which other test files share as they run.
+  // The language is set for this page only, because the other test files share the origin's storage.
   const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
   const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {});
   await setLanguage('ht');

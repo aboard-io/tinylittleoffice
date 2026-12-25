@@ -1,16 +1,15 @@
 /**
- * Share on a phone (WebKit, 390 by 844, a finger): the dialog is one sheet the screen's size, its lifetimes a
- * row of segments a tap chooses, nothing wider than the screen; arriving by a short link, the banner says how
- * long the link has left and stays inside the screen. Run on its own:
+ * Share on a phone (WebKit, 390 by 844, touch): the dialog fills the screen, a tap chooses a lifetime, and the banner
+ * for a visitor by a short link fits the screen. Run alone:
  *
- *   PW_PORT=4408 npx playwright test e2e/share-phone.spec.ts --workers=1
+ * PW_PORT=4408 npx playwright test e2e/share-phone.spec.ts --workers=1
  */
 import { test, expect } from '@playwright/test';
 
 const DAY = 86_400_000;
 const wide = (page: import('@playwright/test').Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test('share: on a phone, one full-screen sheet; a tap chooses a lifetime; the arrival banner fits', async ({ page }, info) => {
+test("on a phone Share fills the screen, and the short link's banner fits", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -27,7 +26,7 @@ test('share: on a phone, one full-screen sheet; a tap chooses a lifetime; the ar
   // A tap on "A month" chooses it.
   await dialog.locator('.to-ttl label', { hasText: 'A month' }).tap();
   await expect(dialog.locator('.to-ttl input:checked')).toHaveValue(String(30 * 86400));
-  // A month is the longest life: no year.
+  // A month is the longest lifetime.
   await expect(dialog.locator('.to-ttl label')).toHaveText(['An hour', 'A day', 'A week', 'A month']);
   for (const b of await dialog.locator('button:visible').all()) {
     const r = (await b.boundingBox())!;
@@ -37,7 +36,7 @@ test('share: on a phone, one full-screen sheet; a tap chooses a lifetime; the ar
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/share-phone.png` });
   expect(await wide(page)).toBeLessThanOrEqual(0);
 
-  // Arriving by a short link, three days left: the amber banner, its buttons inside the screen.
+  // Arriving by a short link with three days left: the amber banner, with its buttons on the screen.
   const hash = await page.evaluate(() => location.hash.split('?')[0]);
   await page.goto(`/?arrive#${hash.slice(1)}?s=abcdefg&x=${Date.now() + 3 * DAY}`);
   const banner = page.locator('.to-arrival');
