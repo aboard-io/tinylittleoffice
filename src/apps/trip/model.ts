@@ -16,6 +16,7 @@
  */
 import { column, columnsOf, plainText, type Doc, type Op, type TableBlock } from '../../doc/index.ts';
 import { language } from '../../kit/core/i18n.ts';
+import { fromCell, toCell } from '../../kit/text/words.ts';
 
 export interface Stop {
   /** Its row in the table. */
@@ -69,7 +70,7 @@ export function colsOf(b: TableBlock): Cols {
 function tableStops(b: TableBlock, c: Cols): Stop[] {
   return b.rows.flatMap((r, row) => {
     const [lat, lon] = [parseFloat(r[c.lat]), parseFloat(r[c.lon])];
-    return valid(lat, lon) ? [{ row, lat, lon, name: c.name >= 0 ? flat(r[c.name] ?? '') : '', note: c.note >= 0 ? flat(r[c.note] ?? '') : '' }] : [];
+    return valid(lat, lon) ? [{ row, lat, lon, name: c.name >= 0 ? flat(fromCell(r[c.name] ?? '')) : '', note: c.note >= 0 ? flat(fromCell(r[c.note] ?? '')) : '' }] : [];
   });
 }
 
@@ -105,7 +106,7 @@ function looseStops(doc: Doc): { stops: Omit<Stop, 'row'>[]; units?: Units } {
   }
   return { stops, units };
 }
-const stopRow = (s: Pick<Stop, 'lat' | 'lon' | 'name' | 'note'>): string[] => [flat(s.name), deg(s.lat), deg(s.lon), flat(s.note)];
+const stopRow = (s: Pick<Stop, 'lat' | 'lon' | 'name' | 'note'>): string[] => [toCell(flat(s.name)), deg(s.lat), deg(s.lon), toCell(flat(s.note))];
 const tripTable = (rows: string[][]): TableBlock => ({ k: 'table', cols: TRIP_HEAD.map(column), rows });
 
 /** Replaces loose lines with the table they describe. */
@@ -123,10 +124,10 @@ export function tabulate(doc: Doc): Op[] {
 function rowIn(b: TableBlock, c: Cols, s: Pick<Stop, 'lat' | 'lon' | 'name' | 'note'>): string[] {
   const row = b.cols.map(() => '');
   const put = (i: number, value: string) => i >= 0 && (row[i] = value);
-  put(c.name, flat(s.name));
+  put(c.name, toCell(flat(s.name)));
   put(c.lat, deg(s.lat));
   put(c.lon, deg(s.lon));
-  put(c.note, flat(s.note));
+  put(c.note, toCell(flat(s.note)));
   return row;
 }
 /** The table row for a new stop after stop `after`, or the table's end. */
@@ -147,7 +148,7 @@ export function addStop(doc: Doc, v: TripView, lat: number, lon: number, name = 
   if (v.cols.name < 0 && name)
     return [
       { op: 'cols', at: v.at, c: 0, n: 1, cols: [column('Place')] },
-      { op: 'rows', at: v.at, r, n: 1, rows: [[flat(name), ...row]] },
+      { op: 'rows', at: v.at, r, n: 1, rows: [[toCell(flat(name)), ...row]] },
     ];
   return [{ op: 'rows', at: v.at, r, n: 1, rows: [row] }];
 }
@@ -157,12 +158,12 @@ export function setText(doc: Doc, v: TripView, s: Stop, field: 'name' | 'note', 
   const words = flat(value);
   if (words === s[field]) return [];
   const c = v.cols[field];
-  if (c >= 0) return [{ op: 'cells', at: v.at, r: s.row, c, values: [[words]] }];
+  if (c >= 0) return [{ op: 'cells', at: v.at, r: s.row, c, values: [[toCell(words)]] }];
   const b = doc.blocks[v.at] as TableBlock;
   const where = field === 'name' ? 0 : b.cols.length;
   return [
     { op: 'cols', at: v.at, c: where, n: 1, cols: [column(field === 'name' ? 'Place' : 'Note')] },
-    { op: 'cells', at: v.at, r: s.row, c: where, values: [[words]] },
+    { op: 'cells', at: v.at, r: s.row, c: where, values: [[toCell(words)]] },
   ];
 }
 

@@ -43,7 +43,7 @@ import {
 } from '../../doc/index.ts';
 import { ACCENT } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
-import { clockString, dayString, isValidZone, localZone, partsToUtc, utcToParts } from './tz.ts';
+import { clockString, dayString, isValidZone, localZone, offsetMinutes, partsToUtc, utcToParts } from './tz.ts';
 
 export type Li = Extract<Block, { k: 'li' }>;
 export type Every = 'd' | 'w' | 'm' | 'y';
@@ -137,6 +137,17 @@ export function clockMinutes(day: number, h: number, min: number, zone: string):
   const { y, m, d } = dayToYmd(day);
   return Math.round(partsToUtc(y, m, d, h, min, zone) / 60000);
 }
+const offsetAt = (minute: number, zone: string) => offsetMinutes(minute * 60000, zone);
+/** How long a timed span is by the clock in `zone`: 10pm to 6am is eight hours, whatever clock change is between. */
+export function clockLength(s: Span, zone: string): number {
+  const long = s.dur + offsetAt(s.start + s.dur, zone) - offsetAt(s.start, zone);
+  return long > 0 ? long : s.dur;
+}
+/** The minutes from `start` to `long` minutes later by the clock. An end in the hour a clock skips is `long` minutes on. */
+export function lengthFrom(start: number, long: number, zone: string): number {
+  const dur = long + offsetAt(start, zone) - offsetAt(start + long, zone);
+  return dur > 0 ? dur : long;
+}
 export const spanStartMs = (s: Span): number => (s.kind === 'd' ? s.start * DAY_MS : s.start * 60000);
 export const spanEndMs = (s: Span): number => (s.kind === 'd' ? (s.start + s.dur) * DAY_MS : (s.start + s.dur) * 60000);
 
@@ -181,7 +192,7 @@ const SPOKEN = new RegExp(String.raw`(?:^|\s)(?:(?:at|@)\s*)?${HOUR}(?:\s?(?:-|â
 /**
  * The time at the start or the end of an event's words, in minutes from midnight, and its place in them. Null when
  * there is none; a number alone is not a time. With `half`, for a twelve-hour clock, 1:00 to 6:59 without am or pm is
- * the afternoon.
+ * the afternoon. "3:16" alone may be a verse or a score, so it sets the time and stays in the words.
  */
 export function timeIn(words: string, half: boolean): { from: number; dur: number; at: number; end: number } | null {
   for (const m of words.matchAll(SPOKEN)) {
@@ -203,7 +214,9 @@ export function timeIn(words: string, half: boolean): { from: number; dur: numbe
     // In "12:30-1:30" and "10am-1" the end is the next such time after the start.
     if (h2 && !p2 && +h2 <= 12 && to <= from && to + 720 > from) to += 720;
     if (Number.isNaN(from + to)) continue;
-    return { from, dur: to < from ? to + 1440 - from : to - from, at: before.trimEnd().length, end: before.trim() ? words.length : end + after.search(/\S/) };
+    const dur = to < from ? to + 1440 - from : to - from;
+    if (!h2 && !p1 && !/^\s*(?:at|@)/i.test(m[0])) return { from, dur, at: words.length, end: words.length };
+    return { from, dur, at: before.trimEnd().length, end: before.trim() ? words.length : end + after.search(/\S/) };
   }
   return null;
 }
@@ -280,6 +293,7 @@ export function occurrences<S extends Span>(s: S, fromDay: number, toDay: number
   if (!r) return b >= fromDay && a <= toDay ? [s] : [];
   const out: S[] = [];
   const clock = s.kind === 't' ? utcToParts(spanStartMs(s), zone) : null;
+  const long = clock ? clockLength(s, zone) : 0;
   const p = clock ?? dayToYmd(a);
   const step = r.every === 'd' ? 1 : r.every === 'w' ? 7 : 0;
   // Days and weeks are regular, so skip the ones before `fromDay`. Months and years are counted from the start,
@@ -291,7 +305,8 @@ export function occurrences<S extends Span>(s: S, fromDay: number, toDay: number
     if (!step && dayToYmd(day).d !== p.d) continue;
     seen++;
     if (day + b - a < fromDay) continue;
-    out.push({ ...s, start: clock ? clockMinutes(day, clock.h, clock.min, zone) : day });
+    const start = clock ? clockMinutes(day, clock.h, clock.min, zone) : day;
+    out.push({ ...s, start, dur: clock ? lengthFrom(start, long, zone) : s.dur });
   }
   return out;
 }
@@ -370,7 +385,8 @@ function shiftDraft(i: Draft, days: number, zone: string): Draft {
   if (!days) return i;
   if (i.kind === 'd') return { ...i, start: i.start + days };
   const p = utcToParts(spanStartMs(i), zone);
-  return { ...i, start: clockMinutes(ymdToDay(p.y, p.m, p.d) + days, p.h, p.min, zone) };
+  const start = clockMinutes(ymdToDay(p.y, p.m, p.d) + days, p.h, p.min, zone);
+  return { ...i, start, dur: lengthFrom(start, clockLength(i, zone), zone) };
 }
 /** An all-day span with a new length in days. */
 const resizeDraft = (i: Draft, days: number): Draft => (i.kind === 'd' ? { ...i, dur: Math.max(1, Math.round(days)) } : i);

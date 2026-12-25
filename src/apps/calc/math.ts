@@ -53,6 +53,7 @@ import {
   tauDependencies,
   toDependencies,
   unitDependencies,
+  type MathType,
 } from 'mathjs';
 import type { Engine, Result } from './model.ts';
 
@@ -109,7 +110,27 @@ const math = create(
 // Units that mathjs does not know by these names, and the logs as the keys name them: ln is natural, and log has base
 // ten.
 math.createUnit({ mph: '1 mi/h', kph: '1 km/h', tbsp: '1 tablespoon', tsp: '1 teaspoon' });
-math.import({ ln: math.log, log: math.log10 }, { override: true });
+const { log: natural, log10, factorial, pow } = math;
+/** Past 10,000! (some 35,000 digits) a line would hold the page for seconds. */
+const LARGEST = 40_000;
+const within = (v: unknown): unknown => {
+  if (math.isBigNumber(v) && !v.isNaN() && !(Math.abs(v.e) <= LARGEST)) throw new Error('Too large');
+  return v;
+};
+math.import(
+  {
+    ln: natural,
+    log: (x: MathType, base?: MathType) => (base === undefined ? log10(x as number) : natural(x as number, base as number)),
+    factorial: (n: MathType) => {
+      if (Number(n) > 10_000) throw new Error('Too large');
+      return factorial(n as number);
+    },
+    pow: (a: MathType, b: number) => within(pow(a, b)),
+  },
+  { override: true },
+);
+// Names in any alphabet, as the hand parser reads them.
+(math.parse as unknown as { isAlpha: (c: string) => boolean }).isAlpha = (c) => /[\p{L}\p{M}_$]/u.test(c);
 
 /** A result as text: a number as the calculator shows it, a quantity with its unit, or an expression. */
 const textOf = (v: unknown): string => {
@@ -145,6 +166,9 @@ const inUnits = (src: string): string =>
 function reason(message: string): Pick<Result, 'why' | 'word'> {
   const unknown = /Undefined (?:symbol|function) (\S+)/.exec(message);
   if (unknown) return { why: 'unknown', word: unknown[1] };
+  if (/^Too large/.test(message)) return { why: 'large' };
+  const extra = /Unexpected part "(\d[\d.]*)"/.exec(message);
+  if (extra) return { why: 'unknown', word: extra[1] };
   if (/Units do not match|expected: Unit,/.test(message)) return { why: 'units' };
   return /Unexpected end|Parenthesis|Value expected|Too few/.test(message) ? { why: 'unfinished' } : {};
 }

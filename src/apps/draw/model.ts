@@ -30,6 +30,7 @@
  */
 import { apply, columnsOf, parse, parseInline, plainText, write, writeInline, type Block, type Column, type Doc, type Op, type Run, type TableBlock, type TextNode } from '../../doc/index.ts';
 import { t } from '../../kit/core/i18n.ts';
+import { fromCell, keepWords, toCell } from '../../kit/text/words.ts';
 import { TILE_INKS, TILE_SIDES, parseTile, tileOf, type Tile } from '../../kit/draw/tile.ts';
 
 export const W = 640;
@@ -210,7 +211,7 @@ function rowShape(row: string[], cols: Cols): Shape | null {
     h: n('h') * GRID,
     f: (look ? +look[1] : Math.min(2, Math.max(0, parseInt(f, 10) || 0))) as Fill,
     // Not trimmed: an escaped space at an end was typed by a person.
-    text: cols.label >= 0 ? (row[cols.label] ?? '') : '',
+    text: cols.label >= 0 ? fromCell(row[cols.label] ?? '') : '',
   };
   if (isDrawn(k)) shape.pts = ptsOf(get('points'));
   if (look && look[2] in COLORS) shape.c = look[2] as Color;
@@ -243,7 +244,7 @@ export function shapeCells(s: Shape): Record<Field, string> {
     w: g(s.w),
     h: g(s.h),
     style: `${s.f}${s.c ?? ''}${s.z && s.z !== 2 ? s.z : ''}${s.k === 't' && s.al ? ALIGN_MARK[s.al] : ''}`,
-    label: s.text.replace(/\n/g, ' '),
+    label: toCell(s.text.replace(/\n/g, ' ')),
     points: isDrawn(s.k) ? ptsText(s.pts ?? []) : '',
     rot: s.rot && canTurn(s.k) ? String(normRot(s.rot)) : '',
   };
@@ -619,7 +620,7 @@ export function removeShapes(doc: Doc, picked: number[]): Op[] {
   if (!pick.size) return [];
   // The rows to remove, last first so that the numbers stay valid.
   const gone = [...new Set([...pick, ...v.shapes.flatMap((s, j) => (isLink(s.k) && (pick.has(s.x) || pick.has(s.y)) ? [j] : []))])].sort((a, b) => b - a);
-  const b = new Builder(doc);
+  const b = new Builder(doc).push(...keepWords(doc.blocks[v.at] as TableBlock, v.at, [v.cols.label]));
   for (const j of gone) b.push({ op: 'rows', at: v.at, r: v.rows[j], n: 1 });
   // New numbers for the shapes that stay.
   const now = (old: number) => (gone.includes(old) ? undefined : old - gone.filter((g) => g < old).length);
@@ -645,7 +646,7 @@ export function restackTo(doc: Doc, i: number, to: number): Op[] {
   const n = v.shapes.length;
   const at = Math.max(0, Math.min(n - 1, to));
   if (!s || at === i) return [];
-  const b = new Builder(doc);
+  const b = new Builder(doc).push(...keepWords(doc.blocks[v.at] as TableBlock, v.at, [v.cols.label]));
   // A row moves by being removed and inserted again.
   b.push({ op: 'rows', at: v.at, r: v.rows[i], n: 1 });
   const after = b.view;

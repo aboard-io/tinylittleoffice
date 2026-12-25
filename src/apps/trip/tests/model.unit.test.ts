@@ -264,3 +264,25 @@ test('a short walk fills its map, and one stop alone is shown at town scale', ()
   expect(Math.max(...crawl) - Math.min(...crawl)).toBeGreaterThan(300);
   expect(pins('Place | Lat:number | Lon:number\n--- | --- | ---\nHere | 53.3446 | -6.2764\n')).toEqual([336]);
 });
+
+test('a name or a note that begins with "=" stays the words it is when stops move or go', () => {
+  let doc = parse('');
+  for (const [name, lat] of [
+    ['Porto', 41],
+    ['=A1', 42],
+    ['Vigo', 43],
+  ] as const)
+    doc = applyAll(doc, addStop(doc, readTrip(doc), lat, -8, name));
+  doc = applyAll(doc, setText(doc, readTrip(doc), readTrip(doc).stops[2], 'note', '=A1 again'));
+  const said = (d: Doc) => readTrip(d).stops.map((s) => [s.name, s.note]);
+  expect(said(doc)).toEqual([
+    ['Porto', ''],
+    ['=A1', ''],
+    ['Vigo', '=A1 again'],
+  ]);
+  expect(said(applyAll(doc, removeStops(readTrip(doc), [0])))).toEqual([
+    ['=A1', ''],
+    ['Vigo', '=A1 again'],
+  ]);
+  expect(said(parse('Place | Lat | Lon\n--- | --- | ---\n=A1 | 1 | 2\n'))).toEqual([['=A1', '']]);
+});

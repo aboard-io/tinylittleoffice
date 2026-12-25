@@ -442,7 +442,10 @@ test("a time is read only at the start or end of an event's words", () => {
   expect(read('Party 10pm–1am')).toBe('22:00-1:00 Party');
   expect(read('Tea at 3:30')).toBe('15:30-16:30 Tea');
   expect(read('Tea @ 3:30', false)).toBe('3:30-4:30 Tea');
-  expect(read('Tee 03:30')).toBe('3:30-4:30 Tee');
+  // Alone, "3:16" may be a verse or a score: the time is set and the words stay.
+  expect(read('Standup 10:30')).toBe('10:30-11:30 Standup 10:30');
+  expect(read('Bible study John 3:16', false)).toBe('3:16-4:16 Bible study John 3:16');
+  expect(['Ratio 4:30', 'Psalm 23:10', '3:16 again'].map((s) => read(s)!.replace(/^\S+ /, ''))).toEqual(['Ratio 4:30', 'Psalm 23:10', '3:16 again']);
   expect(read('Noon 12pm')).toBe('12:00-13:00 Noon');
   expect(read('Room 12 10am')).toBe('10:00-11:00 Room 12');
   for (const s of ['Launch', 'Party 2027', 'Room 12', 'Won 3-1', 'Meet 10am sharp', 'Bus 25:00', 'Bus 13pm', '10am', '10amish talk', 'Repeat 9:75', '']) expect(read(s), s).toBeNull();
@@ -456,5 +459,26 @@ test('a time written in 12-hour or 24-hour form reads back the same', () => {
       const twelve = (n: number) => `${Math.floor(n / 60) % 12 || 12}:${two(n % 60)}${n < 720 ? 'am' : 'pm'}`;
       expect(timeIn(`Call ${twelve(from)}-${twelve(to)}`, half)).toEqual({ from, dur, at: 4, end: 4 + 2 + twelve(from).length + twelve(to).length });
     }),
+  );
+});
+
+test('a night shift ends at the same time on the clock when it repeats over, or is moved over, a clock change', () => {
+  const zone = 'America/New_York';
+  const doc = parse('---\nzone: America/New_York\n---\n- 2027-03-06 22:00 to 2027-03-07 06:00: Shift {every=week times=3}\n');
+  const v = readCal(doc);
+  const ends = occurrences(v.items[0], v.items[0].start / 1440 - 2, v.items[0].start / 1440 + 30, zone).map((s) => {
+    const p = utcToParts((s.start + s.dur) * 60000, zone);
+    return [p.d, p.h, p.min];
+  });
+  expect(ends).toEqual([
+    [7, 6, 0],
+    [14, 6, 0],
+    [21, 6, 0],
+  ]);
+  expect(write(applyAll(doc, moveItem(v, v.items[0], 7)))).toContain('2027-03-13 22:00 to 2027-03-14 06:00: Shift');
+  // Back in November, when the night is an hour longer.
+  const fall = readCal(parse('---\nzone: America/New_York\n---\n- 2027-10-30 22:00 to 2027-10-31 06:00: Shift\n'));
+  expect(write(applyAll(parse('---\nzone: America/New_York\n---\n- 2027-10-30 22:00 to 2027-10-31 06:00: Shift\n'), moveItem(fall, fall.items[0], 7)))).toContain(
+    '2027-11-06 22:00 to 2027-11-07 06:00: Shift',
   );
 });

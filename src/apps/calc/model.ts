@@ -21,7 +21,7 @@ const FN: Record<string, (a: number, b?: number) => number> = {
   cosh: Math.cosh,
   tanh: Math.tanh,
   ln: Math.log,
-  log: Math.log10,
+  log: (a, b) => (b === undefined ? Math.log10(a) : Math.log2(a) / Math.log2(b)),
   log2: Math.log2,
   sqrt: Math.sqrt,
   cbrt: Math.cbrt,
@@ -29,12 +29,14 @@ const FN: Record<string, (a: number, b?: number) => number> = {
   exp: Math.exp,
   floor: Math.floor,
   ceil: Math.ceil,
-  round: Math.round,
+  round: (a, b = 0) => Math.round(a * 10 ** b) / 10 ** b,
   min: (a, b = a) => Math.min(a, b),
   max: (a, b = a) => Math.max(a, b),
   pow: (a, b = 2) => Math.pow(a, b),
   fact: (n) => (n < 0 || n > 170 || n % 1 ? NaN : Array.from({ length: n }, (_, i) => i + 1).reduce((p, k) => p * k, 1)),
 };
+/** The functions that read a second argument. */
+const TWO = new Set(['log', 'round', 'min', 'max', 'pow']);
 const CONST: Record<string, number> = { pi: Math.PI, π: Math.PI, e: Math.E, tau: 2 * Math.PI };
 
 /**
@@ -48,22 +50,30 @@ function plainly(src: string, graph = false): string {
     .replace(/×/g, '*')
     .replace(/÷/g, '/')
     .replace(/−/g, '-')
-    .replace(/(\d+\.?\d*|\.\d+)\s*%\s*off\b/gi, '(1-$1%)*')
+    .replace(/(?<![\d.])(\d+(?:\.\d*)?|\.\d+)\s*%\s*off\b/gi, '(1-$1%)*')
     .replace(/(?<=[\d%)])\s*of\b/gi, '*')
-    .replace(/[$€£](?=\s*\.?\d)/g, '');
+    .replace(/[$€£](?=\s*\.?\d)/g, '')
+    .replace(/(?<![\d.,]|\d\s+)\d{1,3}(?:\s\d{3})+(?![\d,]|\s+\d)/g, (n) => n.replace(/\s/g, ''))
+    .replace(/(?<![\d./]|[\d.]\s+)(\d+)\s+(\d+)\/(\d+)(?![\d.])/g, (all, whole, a, b) => (+a < +b ? `(${whole}+${a}/${b})` : all));
   if (graph || /[a-z]\s*\(/i.test(s)) return s;
   return s.replace(/(?<=[\d)])\s+x\s+(?=[\d(.])/g, '*').replace(/\b\d{1,3}(?:,\d{3})+\b/g, (n) => n.replace(/,/g, ''));
 }
+/** Two numbers with only a space between them ("12 34"), which are not one number. */
+const SPLIT = /[\d.]\s+[\d.]/;
+/** A name: letters of any alphabet, with digits and "_" after the first. */
+const WORD = /^[\p{L}_][\p{L}\p{M}\p{Nd}_]*/u;
 /** A percentage that is a whole term: "20%" in "80 + 20%", but not in "80 + 20% * 5". */
-const PERCENT = /^(\d+\.?\d*|\.\d+)%(?=[-+),]|$)/;
+const PERCENT = /^(\d+(?:\.\d*)?|\.\d+)%(?=[-+),]|$)/;
 
 /**
  * The value of an expression, or NaN when it does not parse. `names` holds earlier lines' answers. sin takes radians.
  * Adding a percentage takes it of what comes before, as on a pocket calculator: 80 + 20% is 96. Percentages alone add
  * up: 5% + 3% is 0.08.
  */
-export function evaluate(src: string, x = NaN, names: Record<string, number> = {}): number {
-  const s = plainly(src, !isNaN(x)).replace(/\s+/g, '');
+export function evaluate(src: string, x = NaN, names: Record<string, unknown> = {}): number {
+  const plain = plainly(src, !isNaN(x));
+  if (SPLIT.test(plain)) return NaN;
+  const s = plain.replace(/\s+/g, '');
   let at = 0;
   const peek = () => s[at];
   const fail = (): never => {
@@ -85,16 +95,17 @@ export function evaluate(src: string, x = NaN, names: Record<string, number> = {
       at += m[0].length;
       return m[0].endsWith('%') ? parseFloat(m[0]) / 100 : parseFloat(m[0]);
     }
-    const w = /^[a-zπ_][a-z0-9_]*/i.exec(s.slice(at));
+    const w = WORD.exec(s.slice(at));
     if (!w) return fail();
     at += w[0].length;
-    const name = w[0].toLowerCase();
-    if (name in names) return names[name];
+    const name = w[0].normalize('NFC').toLowerCase();
+    const kept = names[name];
+    if (typeof kept === 'number') return kept;
     if (peek() === '(' && FN[name]) {
       at++;
       const a = expr();
       let b: number | undefined;
-      if (peek() === ',') (at++, (b = expr()));
+      if (peek() === ',' && TWO.has(name)) (at++, (b = expr()));
       if (s[at++] !== ')') fail();
       return FN[name](a, b);
     }
@@ -117,7 +128,7 @@ export function evaluate(src: string, x = NaN, names: Record<string, number> = {
     for (;;) {
       if (peek() === '*') (at++, (v *= power()));
       else if (peek() === '/') (at++, (v /= power()));
-      else if (peek() === '(' || /[a-zπ]/i.test(peek() ?? ''))
+      else if (peek() === '(' || /^\p{L}/u.test(s.slice(at, at + 2)))
         v *= power(); // 2(3+4), 2x, 3sin(x)
       else return v;
     }
@@ -158,29 +169,49 @@ export interface Result {
   text: string;
   value: unknown;
   /**
-   * Why there is no answer, when the engine can tell: an unknown `word`, units that do not match, an unfinished line,
-   * or a division by zero.
+   * Why there is no answer, when the engine can tell: an unknown `word`, units that do not match, an unfinished line, a
+   * division by zero, or a number too large to work out.
    */
-  why?: 'unknown' | 'units' | 'unfinished' | 'zero';
+  why?: 'unknown' | 'units' | 'unfinished' | 'zero' | 'large';
   word?: string;
 }
 const numbersIn = (scope: Record<string, unknown>) => Object.fromEntries(Object.entries(scope).filter(([, v]) => typeof v === 'number')) as Record<string, number>;
 
 /** The parser's answer when it can read the line, else the engine's. */
 export function result(src: string, scope: Record<string, unknown> = {}, x = NaN): Result {
-  const n = evaluate(src, x, numbersIn(scope));
+  const n = evaluate(src, x, scope);
   if (isFinite(n) || !engine) return { number: n, text: shown(n), value: n };
   return engine(plainly(src, !isNaN(x)), scope);
 }
 
-/** A line that names its answer. "unit price = 2.5" is stored as unit_price. */
-const NAMED = /^\s*([a-zπ_][a-z0-9_ ]*?)\s*=\s*(.+?)\s*$/i;
-/** The name a line gives its answer, or ''. The name of a function or a constant is not allowed. */
-const nameOf = (line: string): string => {
-  const m = NAMED.exec(line);
-  const name = m ? m[1].trim().toLowerCase().replace(/\s+/g, '_') : '';
+/** Words that can be a name. "unit price" is stored as unit_price. */
+const NAME = /^[\p{L}_][\p{L}\p{M}\p{Nd}_\s]*$/u;
+/** The name these words give an answer, or ''. The name of a function or a constant is not allowed. */
+const nameOf = (words: string): string => {
+  const name = NAME.test(words) ? words.normalize('NFC').toLowerCase().replace(/\s+/g, '_') : '';
   return name && !(name in FN) && !(name in CONST) && name !== 'ans' && name !== 'x' ? name : '';
 };
+
+/** A line in its two parts, before and after its first "=": "a = 12" is a and 12. One with none, or that compares ("a >= 3"), is all sum. */
+function parts(line: string): [words: string, sum: string] {
+  const at = line.indexOf('=');
+  const words = line.slice(0, Math.max(at, 0)).trim();
+  return !words || /[<>!]$/.test(words) || line[at + 1] === '=' ? ['', line] : [words, line.slice(at + 1).trim()];
+}
+
+/** A line worked out: what follows "=", unless a sum is before it ("2+2 = 4"). */
+function work(line: string, scope: Record<string, unknown>): Result {
+  const [words, sum] = parts(line);
+  if (!words) return result(line, scope);
+  return result(!NAME.test(words) && isFinite(evaluate(words, NaN, scope)) ? words : sum, scope);
+}
+/** The line's answer kept for the lines after it: by its name, and as ans. */
+function keep(line: string, r: Result, scope: Record<string, unknown>) {
+  if (!isFinite(r.number) && !r.text) return;
+  const name = nameOf(parts(line)[0]);
+  if (name) scope[name] = r.value;
+  scope.ans = r.value;
+}
 
 /**
  * Works out the lines in order. Returns each line's answer, as a number, as text and whole, and the names after the
@@ -189,15 +220,23 @@ const nameOf = (line: string): string => {
 export function tape(lines: string[]): { results: number[]; texts: string[]; all: Result[]; names: Record<string, number>; scope: Record<string, unknown> } {
   const scope: Record<string, unknown> = {};
   const all = lines.map((l) => {
-    const m = NAMED.exec(l);
-    const r = result(m ? m[2] : l, scope);
-    const ok = isFinite(r.number) || r.text !== '';
-    const name = nameOf(l);
-    if (name && ok) scope[name] = r.value;
-    if (ok) scope.ans = r.value;
+    const r = work(l, scope);
+    keep(l, r, scope);
     return r;
   });
   return { results: all.map((r) => r.number), texts: all.map((r) => r.text), all, names: numbersIn(scope), scope };
+}
+
+/** An answer as written after a sum: "4", "$1,200.50", "7e+12", "20%". */
+const ANSWER = /^[-−]?[$€£]?[\d.,\s]*\d(?:e[-+]?\d+)?%?$/i;
+/** A line without the answer written after its sum: "2+2 = 4" is "2+2", "a = 3 = 3" is "a = 3". Any other line is as typed. */
+function withoutAnswer(line: string, scope: Record<string, unknown>): string {
+  const at = line.lastIndexOf('=');
+  const [sum, answer] = [line.slice(0, Math.max(at, 0)).trim(), line.slice(at + 1).trim()];
+  if (!sum || NAME.test(sum) || /[<>!=]$/.test(sum)) return line;
+  const { text } = work(sum, scope);
+  const known = text !== '' && (!answer || answer === text || (ANSWER.test(answer) && isFinite(evaluate(sum, NaN, scope))));
+  return known ? withoutAnswer(sum, scope) : line;
 }
 
 /**
@@ -210,8 +249,7 @@ export const isNote = (line: string, answer: string): boolean => !answer && /[.:
 export function live(entry: string, lines: string[], mode: Mode): string {
   if (!entry.trim()) return '';
   if (mode === 'graph') return result(entry, {}, 1).text;
-  const m = NAMED.exec(entry);
-  return result(m && nameOf(entry) ? m[2] : entry, tape(lines).scope).text;
+  return work(entry, tape(lines).scope).text;
 }
 
 /** A number as the calculator shows it: up to 10 significant digits, with a true minus sign. */
@@ -262,6 +300,17 @@ const linesOf = (runs: Run[]): string[] =>
     .map((l) => l.trim())
     .filter(Boolean);
 
+/** The lines without the answers written after them, each read with the names kept before it. */
+function withoutAnswers(lines: string[]): string[] {
+  if (lines.every((l) => !l.includes('=') || NAME.test(l.slice(0, l.lastIndexOf('=')).trim()))) return lines;
+  const scope: Record<string, unknown> = {};
+  return lines.map((l) => {
+    const line = withoutAnswer(l, scope);
+    keep(line, work(line, scope), scope);
+    return line;
+  });
+}
+
 /** The paragraph of a tape. */
 export const tapeBlock = (lines: string[]): Block => ({ k: 'p', runs: [{ t: lines.join('\n') }] });
 
@@ -275,19 +324,13 @@ function isTape(blocks: Block[], lines: string[]): boolean {
 /**
  * Reads any document as a tape: every line of words, and the mode from the head, or "graph" when every line is "y =
  * …". A graph's lines lose their "y =". On a tape, a line loses an answer written after its expression ("2+2 = 4"),
- * but "a = 12" stays, because it names a value.
+ * but "a = 12" and "John's share = 40" stay as typed.
  */
 function loosely(doc: Doc): { mode: Mode; lines: string[]; title?: string } {
   const all = doc.blocks.flatMap((b) => (b.k === 'p' || b.k === 'li' || b.k === 'quote' ? linesOf(b.runs) : []));
   const heading = doc.blocks.find((b) => b.k === 'h');
   const mode: Mode = doc.head.mode === 'graph' || (!doc.head.mode && all.length > 0 && all.every((l) => /^y\s*=/i.test(l))) ? 'graph' : 'calc';
-  const lines = all
-    .map((l) => {
-      if (mode === 'graph') return l.replace(/^y\s*=\s*/i, '');
-      const m = /^(.+?)\s*=\s*([^=]*)$/.exec(l);
-      return m && !nameOf(l) ? m[1] : l;
-    })
-    .filter(Boolean);
+  const lines = (mode === 'graph' ? all.map((l) => l.replace(/^y\s*=\s*/i, '')) : withoutAnswers(all)).filter(Boolean);
   const title = !doc.head.title && heading && 'runs' in heading ? linesOf(heading.runs).join(' ') : undefined;
   return { mode, lines, title };
 }

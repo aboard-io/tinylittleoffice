@@ -68,7 +68,9 @@ const whyNot = (r: Result): string =>
         ? t('calc-unfinished')
         : r.why === 'zero'
           ? t('calc-cannot-divide-by-zero')
-          : t('calc-no-answer');
+          : r.why === 'large'
+            ? t('calc-number-too-large')
+            : t('calc-no-answer');
 
 /** The focus before an edit, for undo: chosen lines, the caret in a line, or the line being typed. */
 type Mark = { range: RowRange<number> } | { line: number; offset: number } | { entry: true };

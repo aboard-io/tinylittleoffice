@@ -3032,6 +3032,8 @@ calc-units-do-not-match = 단위가 맞지 않음
 calc-unfinished = 미완성
 # en: 34f88269e785b7f6eea2432dd5558521c92dad91
 calc-cannot-divide-by-zero = 0으로 나눌 수 없음
+# en: ed8fbfa69bc9e64f5b9a72d3bbe75a729e67a21c
+calc-number-too-large = 수가 너무 큽니다
 # en: cf23123f857abeda1d28fc9b85cc7eba8d20f3b1
 calc-take-away-line-n = { $n }번째 줄 삭제
 # en: fc9ce14b28c6f2c3b72caf056ca604b2b96f7d2b
