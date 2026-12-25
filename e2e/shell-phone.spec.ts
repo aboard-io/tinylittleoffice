@@ -27,7 +27,11 @@ test("Max Link Sizes, the size setting, Insert's filter and Present work by taps
   expect(r.x + r.width).toBeLessThanOrEqual(390.5);
   await expect(rooms.locator('tbody tr')).toHaveCount(15);
   await page.keyboard.press('Escape');
+  await expect(rooms).toBeHidden();
+  // Share comes back once Max Link Sizes has closed.
+  await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 
   await page.locator('.to-burger').tap();
   await page.locator('.to-size-more').tap();
@@ -40,6 +44,8 @@ test("Max Link Sizes, the size setting, Insert's filter and Present work by taps
   // Insert.
   await page.locator('to-write-editor to-text .tx').tap();
   await page.locator('to-write-editor to-insert > button').tap();
+  // The menu takes the focus a moment after it opens.
+  await expect(page.locator('to-write-editor to-insert .to-menu')).toBeFocused();
   await page.keyboard.type('ta');
   await expect(page.locator('to-write-editor to-insert [role=menuitem]')).toHaveCount(1);
   await page.keyboard.press('Escape');
