@@ -170,7 +170,7 @@ anything else of the document.
 | A hundred short links a day per address, counted under a keyed hash kept two days | A stranger using the shortener as free storage. A record of who made links |
 | A journal's entries encrypted under a key made from a secret the server never has. Each is bound to its journal, place and kind, and padded to a multiple of 256 bytes. The server keeps only a hash of the write token | The journal service reading a shared document, or moving or forging an entry, or telling a keystroke from a word by its size. A leak of its storage giving anyone a way to write |
 | A journal appends only at the next seq, and every copy applies the same order with the same kernel | Two people's edits leaving two different documents |
-| A hundred journals a day per address, each at most 32 MB, deleted a year after the last use | A stranger using the journal as free storage |
+| A hundred journals a day per address, each keeping about 32 MB (a full one drops what its latest snapshot covers), deleted a year after the last use | A stranger using the journal as free storage |
 | No logs in the site or the shortener: observability off, no console calls, both tested | A record of who asked for what |
 | The link guard before a document's link that leaves the site | A scam link disguised by its words |
 | A document never runs code and is never drawn as a web page | A phishing page served from our domain |

@@ -41,6 +41,8 @@ export interface Store extends Counter {
   make(journal: Journal, first: Entry): Promise<boolean>;
   /** Appends `entry` if its seq is the next, and updates the row, in one transaction. False when it is not the next. */
   append(id: string, entry: Entry, exp: number): Promise<boolean>;
+  /** Deletes the entries before the latest snapshot, and takes their size off the row, in one transaction. */
+  trim(id: string): Promise<void>;
   /** The entries from `from` on, in order. */
   read(id: string, from: number): Promise<Entry[]>;
   /** Moves the journal's expiry to `exp`. */
@@ -74,7 +76,10 @@ export function waiters(): Wake {
 
 /** The longest ciphertext of an entry, in base64url characters (about 256 KB). */
 export const MAX_ENTRY = 350_000;
-/** The most ciphertext in a journal, in characters. */
+/**
+ * The most ciphertext in a journal, in characters. A journal that reaches it drops the entries its latest snapshot
+ * covers. A snapshot is taken even then, because it covers all the others: they go at the next append.
+ */
 export const MAX_BYTES = 32 * 1024 * 1024;
 /** A journal expires a year after it was last written or read. */
 export const TTL = 365 * 86_400_000;
@@ -182,8 +187,13 @@ async function answer(req: Request, url: URL, store: Store, key: string, now: nu
     const b = await body(req, MAX_ENTRY + 1024);
     const entry = b && entryOf(b);
     if (!entry) return said('Bad request', site, 400);
-    if (journal.bytes + entry.c.length > MAX_BYTES) return said('This journal is full.', site, 413);
-    if (entry.seq !== journal.last + 1 || !(await store.append(id, entry, now + TTL))) {
+    const next = entry.seq === journal.last + 1;
+    if (next && journal.bytes + entry.c.length > MAX_BYTES) {
+      await store.trim(id);
+      const { bytes } = (await store.journal(id)) ?? journal;
+      if (entry.kind !== 'snapshot' && bytes + entry.c.length > MAX_BYTES) return said('This journal is full.', site, 413);
+    }
+    if (!next || !(await store.append(id, entry, now + TTL))) {
       // Stale: returns the entries the writer has not seen.
       return json({ entries: await store.read(id, Math.min(entry.seq, journal.last + 1)) }, site, 409);
     }
@@ -249,6 +259,13 @@ export class SqlStore implements Store {
         .bind(e.seq, e.kind, e.seq, e.c.length, exp, id, e.seq - 1),
     ]);
     return row.meta.changes === 1;
+  }
+  async trim(id: string) {
+    const covered = 'id = ? AND seq < (SELECT snapshot FROM journals WHERE id = ?)';
+    await this.db.batch([
+      this.db.prepare(`UPDATE journals SET bytes = bytes - (SELECT COALESCE(SUM(LENGTH(c)), 0) FROM entries WHERE ${covered}) WHERE id = ?`).bind(id, id, id),
+      this.db.prepare(`DELETE FROM entries WHERE ${covered}`).bind(id, id),
+    ]);
   }
   async read(id: string, from: number) {
     return (await this.db.prepare('SELECT seq, kind, iv, c FROM entries WHERE id = ? AND seq >= ? ORDER BY seq').bind(id, from).all<Entry>()).results;

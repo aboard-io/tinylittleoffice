@@ -68,6 +68,17 @@ export class JournalMemStore extends MemStore implements JournalStore {
     Object.assign(j, { last: e.seq, bytes: j.bytes + e.c.length, exp, ...(e.kind === 'snapshot' ? { snapshot: e.seq } : {}) });
     return true;
   }
+  async trim(id: string) {
+    const j = this.journals.get(id);
+    if (!j) return;
+    const all = this.entries.get(id)!;
+    // Characters as the databases count them.
+    for (const e of all) if (e.seq < j.snapshot) j.bytes -= [...e.c].length;
+    this.entries.set(
+      id,
+      all.filter((e) => e.seq >= j.snapshot),
+    );
+  }
   async read(id: string, from: number) {
     return (this.entries.get(id) ?? []).filter((e) => e.seq >= from);
   }

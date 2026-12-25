@@ -70,6 +70,8 @@ GET  /j/<id>?after=<seq>&wait=1                         the same, held up to 25 
   own changes over them and tries again.
 - Anyone with the id may read the ciphertext. A page of a site not listed in the service's `SITE` may not write.
 - One address may make a hundred journals a day. An entry holds at most 256 KB and a journal 32 MB.
+- A full journal drops the entries before its latest snapshot, and keeps the seqs of the rest. It answers 413 only when
+  nothing can go. It takes a snapshot even then, and the next append drops what that covers.
 - A journal is deleted a year after it was last written or read.
 - The server can withhold entries or cut the end off a journal. It cannot forge, reorder or read them. A reader can
   notice a cut only if it had already seen a later seq.
@@ -80,15 +82,19 @@ src/kit/share/multiparty.ts opens a journal as a document. An `ops` entry holds 
 the time, a mark for the client, and the kernel's operations. A `snapshot` holds the app and the whole text.
 
 - The text is the latest snapshot with the entries after it applied.
-- Changes the editor reports (`onOps`) are appended, all that are pending in one entry.
+- Changes the editor reports (`onOps`) are appended, all that are pending in one entry. What is too long for one entry
+  goes in several (src/kit/share/pieces.ts). A change that no entry can hold is dropped, with a `reset`.
 - Others' entries arrive by the held `GET`, are carried over the pending changes (`cross`) and go to the editor
   (`applyRemote`). Undo covers only this person's changes.
 - Every replica skips an entry whose operations do not apply, or that leaves a document its text would not keep.
-- When a replica no longer matches the journal, it drops its pending changes and loads the document again (`reset`).
-- After every 500 entries a writer appends a snapshot, so a new reader loads only recent changes.
+- When a replica no longer matches the journal, it drops its pending changes and loads the document again (`reset`). The
+  status is `dropped` when there were any.
+- After every 500 entries a writer appends a snapshot, so a new reader loads only recent changes. It also appends one when
+  the journal is full.
 
 `newShared(service, app, text, by)` makes a shared document and returns the writer's and the reader's address.
-`versions(address)` lists its history, and `textAt(address, seq)` gives the document at any entry.
+`versions(address)` lists its history, and `textAt(address, seq)` gives the document at any entry the
+journal still has.
 
 ## Sync, over the journal
 
@@ -133,7 +139,9 @@ To add a store, write a class with those methods and add it to `STORES` in test/
 - `count` adds one atomically. Each of the first hundred callers gets its own number; later ones get a number over `DAILY`.
 - `append` succeeds for exactly one writer at each seq. The entry, `last`, `snapshot`, `bytes` and `exp` change together
   or not at all, and a call that throws has changed nothing.
-- `read` returns the entries in order, with none missing up to `last`. An entry may be 350,000 characters.
+- `read` returns the entries in order, with none missing up to `last` but those a `trim` took. An entry may be 350,000
+  characters.
+- `trim` deletes the entries before the latest snapshot and takes their size off `bytes`, both or neither.
 - `sweep` deletes a journal together with its entries. Rows may expire before a sweep: the services check `exp`.
 - Text is any Unicode except U+0000. A picture comes back byte for byte.
 

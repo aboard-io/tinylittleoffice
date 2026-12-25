@@ -22,7 +22,16 @@ const CONFIG = 'backends/cloudflare/journal/wrangler.jsonc';
 const PATH = /^\/j\/([A-Za-z0-9_~-]{22})$/;
 
 /** An empty store, for paths that name no journal. The handler answers those with 404. */
-const none: Store = { journal: async () => null, make: async () => false, append: async () => false, read: async () => [], touch: async () => {}, sweep: async () => {}, count: async () => 1 };
+const none: Store = {
+  journal: async () => null,
+  make: async () => false,
+  append: async () => false,
+  trim: async () => {},
+  read: async () => [],
+  touch: async () => {},
+  sweep: async () => {},
+  count: async () => 1,
+};
 const nobody = waiters();
 
 /**
