@@ -92,7 +92,7 @@ Without the last two calls the theme and the size are kept in localStorage under
 ### Tell the editors where documents open
 
 Some things in an editor open another document or read a pasted link. The editor asks `host`. The default makes
-`#/…` links to the site the page is on, so a page of your own replaces both functions:
+`#/…` links to the site the page is on, so a page of your own replaces these functions:
 
 ```ts
 import { host } from 'tinylittleoffice/editors';
@@ -100,6 +100,8 @@ import { host } from 'tinylittleoffice/editors';
 Object.assign(host, {
   // Where a document opens: a placed document's Open in new tab, a slide's See more.
   link: (app: string, text: string) => `/open/${app}?doc=${keep(app, text)}`,
+  // The same document, opened: in a new tab, or here. Left out, it opens at `link`.
+  open: (app: string, text: string, here?: boolean) => location.assign(`/open/${app}?doc=${keep(app, text)}`),
   // The document a pasted link names, or null.
   read: (words: string) => find(words), // { lang: 'sheet', body: '…' }
 });

@@ -164,6 +164,7 @@ anything else of the document.
 | Every password made by the app (about 145 random bits). Its key is one HKDF-SHA-256 pass with a random salt, then AES-256-GCM with a fresh IV per edit | The link's holders reading a document whose password they were not given. A sealed document being altered. A person choosing a weak password |
 | A password never stored. The key is held in memory for the visit, non-extractable | A device or a backup giving the password away |
 | A locked document's title appears only on its own page: not in the tab, history, the library, a kept short link, a post, the embed, the QR file or the share sheet | History, tab sync and other apps telling what a sealed document is |
+| A document opened from a locked one (Show as slides, a placed table's Open in new tab) is sealed with the same password | The address and history of the new page holding part of a sealed document |
 | A short link's key only in its fragment | The short-link service reading documents |
 | No update, no delete and no key for either on a short link | A short link replaced under the people it was sent to |
 | Short links expire within a month and are swept every hour | A service keeping ciphertext for good |

@@ -102,7 +102,11 @@ A document, new or opened from a link, opens with the focus here, without scroll
 
 - With Save in browser off, leaving a document changed since it was opened or its link was copied asks first: Copy link and
   leave, Save in browser and leave, or Leave without saving. Escape stays.
-- The browser's Back does not ask. Closing the tab gets the browser's own warning.
+- The browser's Back does not ask. Forward brings the document back with its last words. Closing the tab gets the
+  browser's own warning.
+
+**A saved document in two tabs.** If both change it, the library keeps both: the second to save becomes a document of
+its own.
 
 **A file dropped anywhere on the page** opens:
 

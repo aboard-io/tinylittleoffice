@@ -12,7 +12,7 @@
  *
  * A document that exists only in its link (Save in browser off, changed, and the link not copied since) is asked
  * about once before the page leaves it: by a dialog for links inside the site and go(), by the browser's warning when
- * the tab closes, and not for the browser's Back, which returns to the link.
+ * the tab closes, and not for the browser's Back, since Forward brings the document back with its last words.
  *
  * The first time someone opens the Display Link of a document that is not theirs, a line under the header says it is
  * a copy (`copies`). The documents already told are kept as short digests, named by the app, `created` and `by`.
