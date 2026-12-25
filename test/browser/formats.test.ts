@@ -1,15 +1,15 @@
-// Every format of every app (kit/file/exports.ts formatsOf) builds, for the app's blank document, to bytes of the type it
-// says: the drawn ones too (the PDF, the PNG, a GIF, a WebM, a slide's pictures), which need the browser's canvas.
+// All export formats of all apps (formatsOf in kit/file/exports.ts) build a file of the right type from a blank
+// document. This includes the ones that need the browser's canvas: PDF, PNG, GIF, WebM and a slide's pictures.
 import { test, expect } from 'vitest';
 import { apps } from '../../src/kit/core/apps.ts';
 import { fileOf, formatsOf, formatsReady, htmlOf, printHtml } from '../../src/kit/file/exports.ts';
 import { pageSvg } from '../../src/kit/draw/draw.ts';
 import { looksLike } from '../formats-bytes.ts';
 
-test('every format of every app builds its blank document into a file of its type', async () => {
+test('all formats of all apps build a blank document into a file of their type', async () => {
   const seen: string[] = [];
   for (const def of apps()) {
-    // The formats that ask whether this browser makes them (a WebM), asked: Chromium here does.
+    // Some formats, such as WebM, ask whether the browser supports them. Chromium does.
     await formatsReady(def);
     for (const f of formatsOf(def)) {
       const made = await fileOf(f, { doc: def.blank(), ctx: { def, title: '', link: `${location.origin}/#/v1/${def.id}` } });
@@ -22,7 +22,7 @@ test('every format of every app builds its blank document into a file of its typ
   expect(seen).toEqual(expect.arrayContaining(['write.pdf', 'write.png', 'write.docx', 'anim.gif', 'anim.webm', 'deck.pptx', 'deck.webm', 'deck.zip', 'sheet.chart.png', 'draw.tile.png']));
 }, 120_000);
 
-test('the web page and the printed page say each page’s own alt, and no picture is given two roles', () => {
+test('each page of an export has its alt text, and no picture has two roles', () => {
   const pages = [
     { w: 100, h: 80, svg: '', alt: 'A bar chart of rain by month' },
     { w: 100, h: 80, svg: '', alt: 'A map of the route' },
@@ -33,6 +33,6 @@ test('the web page and the printed page say each page’s own alt, and no pictur
     expect([...svgs].map((s) => s.getAttribute('aria-label'))).toEqual(['A bar chart of rain by month', 'A map of the route', 'The trip']);
     for (const tag of made.match(/<svg [^>]*>/g)!) expect(tag.match(/ role=/g)?.length ?? 0, tag).toBeLessThanOrEqual(1);
   }
-  // A role given by the caller is the one the picture has.
+  // A role given by the caller replaces the default one.
   expect(pageSvg(pages[0], 'role="img" aria-label="Side 1"').match(/ role=/g)).toHaveLength(1);
 });

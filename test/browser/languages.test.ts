@@ -1,8 +1,7 @@
-// Each language, chosen from the drawer at 390px: <html lang> and dir follow it (ar runs right to left), the home
-// page, the drawer, the Word Processor's bar and the Share dialog draw with no English showing through, the bar
-// stays one row and nothing in the drawer is wider than its place. A string that does not fit is named by its id,
-// so the translator can shorten it. Two pseudo-languages from en.ftl (test/pseudo.ts, every string a third longer)
-// stand in for a language to come; a language's file in src/i18n/ is tested through its own file, fetched when asked for.
+// Each language, chosen in the drawer at 390px: <html lang> and dir change, the home page, drawer, bar and Share dialog
+// show no English, the bar is one row, and nothing overflows. A failure gives the message's id, so that a translator
+// can shorten it. Two pseudo-languages made from en.ftl, a third longer (test/pseudo.ts), check that there is room for
+// future languages.
 import { test, expect, afterEach } from 'vitest';
 import { page } from 'vitest/browser';
 import { mount, tick, until, openShare, settled } from './helpers.ts';
@@ -33,14 +32,14 @@ afterEach(async () => {
   history.replaceState(null, '', location.pathname);
 });
 
-/** The id a drawn string came from, in this language: its words, back to its message. */
+/** Finds the message id of a drawn text in this language. */
 function keyOf(strings: Strings, text: string): string {
   const words = text.replace(/\s+/g, ' ').trim();
   const hit = Object.entries(strings).find(([, v]) => v.trim() === words);
   return hit ? hit[0] : words;
 }
 
-/** The translated words in the row an element sits in, by id: what to shorten when the row does not fit. */
+/** The ids of the translated texts in an element's row, which are the ones to shorten if the row overflows. */
 function named(strings: Strings, el: HTMLElement): string[] {
   const row = el.closest<HTMLElement>('.to-field, .to-switch, .to-app-head, .to-btn, a') ?? el;
   const words = new Set(Object.values(strings).map((v) => v.trim()));
@@ -63,7 +62,7 @@ async function choose(shell: ToShell, code: string) {
   await until(() => document.documentElement.lang === code, 10_000);
 }
 
-/** Where a language falls short at 390px, each problem naming the id. */
+/** The problems of a language at 390px, each with the message's id. */
 async function check(strings: Strings): Promise<string[]> {
   const problems: string[] = [];
   const english = () => {
@@ -75,13 +74,13 @@ async function check(strings: Strings): Promise<string[]> {
   const home = await mount('');
   await settled();
   english();
-  // The drawer: drawn in the language, every line inside its place.
+  // The drawer is in the language and no line overflows.
   home.querySelector<HTMLButtonElement>('.to-burger')!.click();
   const drawer = home.querySelector<HTMLDialogElement>('dialog.to-drawer')!;
   await until(() => drawer.open && !!drawer.querySelector('.to-drawer-prefs'));
   await tick(50);
   english();
-  // The skip link, shown as the keys find it: inside the screen, its words wrapped.
+  // The skip link as it shows when focused: on the screen, with its text wrapped.
   const skip = home.querySelector<HTMLElement>('.to-skip');
   if (skip) {
     skip.style.transform = 'none';
@@ -96,7 +95,7 @@ async function check(strings: Strings): Promise<string[]> {
     const wide = el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible';
     if (wide || r.left < edge.left - 0.5 || r.right > edge.right + 0.5) for (const k of named(strings, el)) problems.push(`drawer, does not fit: "${k}"`);
   }
-  // The Word Processor's bar: one row, each label one line.
+  // The Word Processor's bar is one row, and each label one line.
   const shell = await mount(`#/v1/write/${encodeDoc('Hello\n')}`);
   await until(() => !!shell.querySelector('to-write-editor') && !!shell.querySelector('.to-editor to-bar button'));
   await settled();
@@ -123,7 +122,7 @@ async function check(strings: Strings): Promise<string[]> {
 
 for (const path of Object.keys(files)) {
   const code = fileCode(path);
-  test(`${code}: chosen in the drawer, loaded, and drawn at 390px with no English and nothing too long`, async () => {
+  test(`${code}: at 390px nothing is in English and nothing is too long`, async () => {
     await page.viewport(390, 844);
     expect(languages()).toContain(code);
     await choose(await mount(''), code);
@@ -133,7 +132,7 @@ for (const path of Object.keys(files)) {
   });
 }
 
-test('the pseudo-languages, a third longer than English: chosen, the direction follows, no English shows; too-long strings named', async () => {
+test('the pseudo-languages, a third longer than English, fit too', async () => {
   await page.viewport(390, 844);
   const all: string[] = [];
   for (const code of PSEUDO) {
@@ -150,7 +149,7 @@ test('the pseudo-languages, a third longer than English: chosen, the direction f
   expect(all).toEqual([]);
 });
 
-test('at the largest size (200%), the drawer, the bar and the skip link laid out at 390px still fit: nothing past the edge, in English and a third longer', async () => {
+test('at 200% the drawer, bar and skip link fit at 390px, also with longer text', async () => {
   await page.viewport(390, 844);
   keepSize(SIZE_MAX);
   const all: string[] = [];
@@ -161,7 +160,7 @@ test('at the largest size (200%), the drawer, the bar and the skip link laid out
   expect(all).toEqual([]);
 });
 
-test('the language is in the link, not on the device: chosen in the drawer it joins the address and Share’s link, the browser’s takes it out, and a link with it opens in it', async () => {
+test('the chosen language is kept in the link and not on the device', async () => {
   const stored = () => Object.keys(localStorage).filter((k) => /lang/i.test(k));
   const shell = await mount(`#/v1/write/${encodeDoc('Bonjou\n')}`);
   await until(() => !!shell.querySelector('to-write-editor'));
@@ -176,8 +175,8 @@ test('the language is in the link, not on the device: chosen in the drawer it jo
   shell.querySelector<HTMLElement>('to-write-editor')!.dispatchEvent(new CustomEvent('docchange', { detail: 'Bonjou tout moun\n', bubbles: true }));
   shell.flushLink();
   expect(parseHash(location.hash).lang).toBe('ht');
-  // Another page of the site, reached by a link without it, keeps the page's language: the home page, and a document
-  // opened from the library, a template, a dropped file or a zip (each a route to a link without it).
+  // Other pages of the site keep the language when their link does not have it: the home page, and a document opened
+  // from the library, a template, a dropped file or a zip.
   location.hash = '#/';
   await until(() => location.hash === '#/?lang=ht');
   expect(document.documentElement.lang).toBe('ht');
@@ -188,14 +187,14 @@ test('the language is in the link, not on the device: chosen in the drawer it jo
   expect(document.documentElement.lang).toBe('ht');
   location.hash = '#/';
   await until(() => location.hash === '#/?lang=ht');
-  // The browser's language again: out of the address and of every link made.
+  // Choosing the browser's own language removes it from the address and from new links.
   const select = shell.querySelector<HTMLSelectElement>('.to-drawer-lang select')!;
   select.value = '';
   select.dispatchEvent(new Event('change', { bubbles: true }));
   await until(() => location.hash === '#/' && document.documentElement.lang === 'en');
   expect(chosenLanguage()).toBeNull();
   expect(stored()).toEqual([]);
-  // A reload of a link in Kreyòl (the visit's memory gone, as a new page has none) opens in Kreyòl.
+  // A link in Haitian Creole opens in it after a reload, when the visit's memory is gone.
   const again = await mount('#/?lang=ht');
   await until(() => document.documentElement.lang === 'ht');
   expect(again.querySelector('.to-burger')!.getAttribute('aria-label')).not.toBe('Menu');
@@ -203,7 +202,7 @@ test('the language is in the link, not on the device: chosen in the drawer it jo
   expect(stored()).toEqual([]);
 });
 
-test('the embed code, the deck’s show link and its take-home QR carry the language chosen', async () => {
+test('embed code, show links and the QR code include the chosen language', async () => {
   const deck = '## Lansman {.title}\n\n---\n\n## Objektif\n\n- Voye l\n';
   const shell = await mount(`#/v1/deck/${encodeDoc(deck)}`);
   await until(() => !!shell.querySelector('to-deck-editor'));
@@ -229,11 +228,11 @@ test('the embed code, the deck’s show link and its take-home QR carry the lang
   expect(parseHash(new URL(show).hash)).toMatchObject({ app: 'deck', show: true, lang: 'ht' });
   expect(parseHash(new URL(shell.querySelector<ToShare>('to-share')!.showLink).hash).lang).toBe('ht');
   d.close();
-  // The take-home QR's link, in the language the deck is shown in.
+  // The link in the closing QR code has the language in which the deck is shown.
   expect(parseHash(new URL(takeHomeLink(parse(deck))).hash)).toMatchObject({ app: 'deck', display: true, lang: 'ht' });
 });
 
-test('a link in a language whose file is on its way draws nothing until it is here, so no English flashes; a slower file arriving after a newer choice is dropped', async () => {
+test("nothing is drawn until the link's language has loaded, and a late file is dropped", async () => {
   let arrive!: (m: string) => void;
   register('xx', () => new Promise((r) => (arrive = r)));
   const shell = await mount('#/?lang=xx');
@@ -246,7 +245,7 @@ test('a link in a language whose file is on its way draws nothing until it is he
   await until(() => document.documentElement.lang === 'xx' && !!shell.querySelector('.to-burger'));
   expect(shell.querySelector('.to-burger')!.getAttribute('aria-label')).not.toBe('Menu');
   expect(location.hash).toBe('#/?lang=xx');
-  // A slow choice overtaken by a quick one: the slow file, when it comes, is not put in force.
+  // A slow choice is followed by a fast one. When the slow file arrives it is not used.
   let late!: (m: string) => void;
   register('xy', () => new Promise((r) => (late = r)));
   register('xz', pseudoFtl('xz', en));
@@ -261,7 +260,7 @@ test('a link in a language whose file is on its way draws nothing until it is he
   expect(location.hash).toBe('#/?lang=xz');
 });
 
-test('a page of an app with an empty address ("/sheet/"): the language chosen joins a link to that app, not the home page', async () => {
+test(`on an app's own page ("/sheet/") the language is added to a link to that app`, async () => {
   const home = location.pathname;
   const page = home.replace(/[^/]*$/, '') + 'sheet/';
   try {

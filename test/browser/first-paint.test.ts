@@ -107,7 +107,7 @@ for (const [w, h] of [
     near(title.x, r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft), 'the title’s x');
     near(title.y + title.h / 2, r.top + r.height / 2, 'the title’s middle');
     expect(titleWeight).toBe(s.fontWeight);
-    // The first words: where the editor's first line is, in its type.
+    // The first line of text: where the editor's first line is, in the same type.
     const tx = shell.querySelector('to-write-editor .tx')!;
     const t = tx.getBoundingClientRect();
     near(at.x, t.left + parseFloat(getComputedStyle(tx).paddingLeft), 'the line’s x');
@@ -117,9 +117,10 @@ for (const [w, h] of [
   });
 }
 
-// The device's faces standing in for Plex (src/styles/fonts.css): each one, under a family of its own so Plex cannot
-// answer for it, sets a paragraph in as many lines as Plex does, its height within 3%; and its size is Plex's width
-// over the stand-in's, measured here on Liberation's faces (the twins of Arial, Times and Courier New), within 1%.
+// The fallback fonts for IBM Plex (src/styles/fonts.css). Each is declared under its own family name, and a paragraph
+// set in it has as many lines as in Plex and a height within 3%. Its size-adjust is Plex's width divided by the
+// fallback's, within 1%. It is measured here on the Liberation fonts, which have the metrics of Arial, Times and
+// Courier New.
 const PARAGRAPH =
   'A tiny office suite where the link is the document. No accounts. Nothing is saved anywhere unless you choose to keep it on this device. The Word Processor, the Spreadsheet, the Presentation Builder and the Outliner open from the home page, with a template for each: a cover letter, a budget, a deck for a talk, a plan for the week. Every change goes into the link, and the link is what you send.';
 const stand = [...document.styleSheets]
@@ -129,13 +130,13 @@ const stand = [...document.styleSheets]
     try {
       walk(sheet.cssRules);
     } catch {
-      // Another origin's sheet: none of ours.
+      // A stylesheet from another origin, which cannot be read.
     }
     return all;
   })
   .filter((r): r is CSSFontFaceRule => r instanceof CSSFontFaceRule && r.style.getPropertyValue('src').startsWith('local('));
 
-test('every Sans, Serif and Mono face has its stand-in in the page’s stylesheet', () => {
+test('the stylesheet has a fallback for each Sans, Serif and Mono face', () => {
   expect(stand.map((r) => `${r.style.getPropertyValue('font-family').replace(/["']/g, '')} ${r.style.getPropertyValue('font-weight')} ${r.style.getPropertyValue('font-style')}`)).toEqual([
     'IBM Plex Sans 400 normal',
     'IBM Plex Sans 400 italic',
@@ -153,14 +154,14 @@ test('every Sans, Serif and Mono face has its stand-in in the page’s styleshee
 
 const TWIN: Record<string, string> = { 'IBM Plex Sans': 'Liberation Sans', 'IBM Plex Serif': 'Liberation Serif', 'IBM Plex Mono': 'Liberation Mono' };
 for (const [i, rule] of stand.entries()) {
-  // The wordmark's stand-in (fonts.css) stands in for Plex Serif under a name of its own.
+  // The fallback for the Plex Serif wordmark has a family name of its own (fonts.css).
   const family = rule.style.getPropertyValue('font-family').replace(/["']/g, '').replace(' Stand-in', '');
   const weight = rule.style.getPropertyValue('font-weight');
   const style = rule.style.getPropertyValue('font-style');
-  test(`${family} ${weight} ${style}: the stand-in sets a paragraph in Plex's lines and height, and its size is Plex's width over its own`, async () => {
+  test(`${family} ${weight} ${style}: the fallback matches Plex in lines, height and width`, async () => {
     const d = (p: string) => rule.style.getPropertyValue(p);
     const name = `Stand-in ${i}`;
-    // The descriptors as the rule has them (size-adjust is one the DOM's types do not name yet).
+    // The rule's descriptors. The DOM's types do not have size-adjust yet.
     const descriptors: FontFaceDescriptors & { sizeAdjust: string } = {
       weight,
       style,
@@ -189,12 +190,12 @@ for (const [i, rule] of stand.entries()) {
     expect(Math.abs(lines(stood) - lines(plex)), `${lines(stood)} lines against Plex's ${lines(plex)}`).toBeLessThanOrEqual(1);
     expect(Math.abs(stood.getBoundingClientRect().height / plex.getBoundingClientRect().height - 1)).toBeLessThanOrEqual(0.03);
 
-    // The size, measured again: Plex's width over the twin's, on one line of the paragraph.
+    // The size, measured again on one line: Plex's width divided by the fallback's.
     const ctx = document.createElement('canvas').getContext('2d')!;
     const width = (font: string) => ((ctx.font = font), ctx.measureText(PARAGRAPH).width);
     const ratio = width(`${style} ${weight} 100px '${family}'`) / width(`${style} ${weight === '600' ? 700 : 400} 100px '${TWIN[family]}'`);
     expect(Math.abs(ratio * 100 - parseFloat(d('size-adjust'))), `size-adjust ${d('size-adjust')}, measured ${(ratio * 100).toFixed(2)}%`).toBeLessThanOrEqual(1);
-    // And the line: Plex's ascent and descent (1025 and 275 of 1000) over the size.
+    // The line height: Plex's ascent and descent (1025 and 275 of 1000), divided by the size.
     expect(parseFloat(d('ascent-override')) * parseFloat(d('size-adjust'))).toBeCloseTo(102.5 * 100, -1);
     expect(parseFloat(d('descent-override')) * parseFloat(d('size-adjust'))).toBeCloseTo(27.5 * 100, -1);
     document.fonts.delete(face);

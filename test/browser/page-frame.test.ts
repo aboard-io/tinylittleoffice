@@ -1,9 +1,7 @@
-// A host's page in the library's frame (docs/library.md, A host's page; kit/ui/page-frame.ts, src/styles/page-frame.css):
-// with the editors' stylesheet alone and none of the site's, a page draws a .to-page with a .to-page-head, a
-// .to-page-menu and a .to-column, holds a PageFrame, and has what the site's chrome has: the column the visible window's
-// height, its bar under the header on a wide screen and at the column's foot under a finger (and in a narrow window,
-// mobile first, `.foot`, its pinned tools pinned there), the header stepping aside while a box is typed in but for the
-// menu button, translucent in the corner, and the column following a keyboard's height.
+// The page frame for a host (kit/ui/page-frame.ts, src/styles/page-frame.css, docs/library.md). With only the editors'
+// stylesheet, a page with a .to-page, .to-page-head, .to-page-menu and .to-column behaves like the site: the column is
+// as tall as the visible window, the bar is under the header on a wide screen and at the bottom under a finger, and the
+// header hides while a box has the focus. A page with .foot also has the bar at the bottom in a narrow window.
 import { html, LitElement } from 'lit';
 import { afterEach, expect, test } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
@@ -11,10 +9,10 @@ import { cmdTool, mount, PageFrame, tool, UI } from '../../src/editors.ts';
 import { REDO, UNDO } from '../../src/kit/core/keys.ts';
 import { settled, until } from './wait.ts';
 
-/** The host's page: its own element, holding the library's frame. */
+/** The host's page: its own element with the library's frame. */
 class HostPage extends LitElement {
   frame = new PageFrame(this);
-  /** A page of records, with a bar of its own; else an empty column, for an editor. */
+  /** A page of records with a bar of its own, or an empty column for an editor. */
   records = true;
   createRenderRoot() {
     return this;
@@ -63,7 +61,7 @@ async function hostPage(cls = '', records = true): Promise<HostPage> {
 }
 const box = (el: Element | null) => el!.getBoundingClientRect();
 
-test('1440×900: the frame is the window’s height, the header at its top, the page’s bar under it, the main scrolling under the bar, the menu at the inline end', async () => {
+test("1440×900: the header is at the top, with the page's bar under it", async () => {
   await page.viewport(1440, 900);
   const el = await hostPage();
   expect(box(el).height).toBeCloseTo(innerHeight, 0);
@@ -77,13 +75,13 @@ test('1440×900: the frame is the window’s height, the header at its top, the 
   const menu = box(el.querySelector('.to-page-menu'));
   expect(menu.right).toBeGreaterThan(1440 - 70);
   expect(menu.bottom).toBeLessThanOrEqual(head.bottom);
-  // The plus and the menu button at 24px, the kit's tool drawn so (tool's `size`).
+  // The add and menu buttons have 24px icons (`size` of tool).
   expect(el.querySelector('.to-page-menu svg')!.getAttribute('width')).toBe('24');
-  // Under a mouse, wide, the pinned tools scroll with the rest.
+  // On a wide screen with a mouse, the pinned buttons scroll with the bar.
   expect(getComputedStyle(el.querySelector('.cmd-kit-undo')!).position).toBe('static');
 });
 
-test('390×844 with a finger: the bar at the column’s foot; a tap in a box hides the header, the menu in the corner, translucent; a keyboard makes the frame shorter; a tap outside brings the header back', async () => {
+test('390×844, touch: the bar is at the bottom, and the header hides while editing', async () => {
   await page.viewport(390, 844);
   await coarse(true);
   const vv = Object.assign(new EventTarget(), { offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, width: REAL.width, height: REAL.height, scale: 1 });
@@ -99,13 +97,13 @@ test('390×844 with a finger: the bar at the column’s foot; a tap in a box hid
   const menu = el.querySelector<HTMLElement>('.to-page-menu')!;
   expect(box(menu).top).toBeLessThan(20);
   expect(Number(getComputedStyle(menu).opacity)).toBeLessThan(1);
-  // The keyboard: the frame takes the visible window's height, gliding there.
+  // With a keyboard the frame takes the visible window's height, animated.
   vv.height -= 300;
   vv.dispatchEvent(new Event('resize'));
   await until(() => Math.abs(box(el).height - vv.height) < 0.5);
   await until(() => !el.hasAttribute('gliding'), 'the column never settled');
   expect(bar().bottom).toBeCloseTo(vv.height, 0);
-  // A tap outside the box: the header back.
+  // A tap outside the box shows the header.
   vv.height += 300;
   vv.dispatchEvent(new Event('resize'));
   await userEvent.click(el.querySelector('p')!);
@@ -113,7 +111,7 @@ test('390×844 with a finger: the bar at the column’s foot; a tap in a box hid
   expect(getComputedStyle(el.querySelector('.to-page-head')!).display).not.toBe('none');
 });
 
-test('700×800 under a mouse: a mobile-first page (.foot) has its bar at the column’s foot with Undo and Redo pinned at its end; another page has it under the header', async () => {
+test('700×800, mouse: only a .foot page has its bar at the bottom', async () => {
   await page.viewport(700, 800);
   let el = await hostPage();
   expect(box(el.querySelector('.to-page-bar')).top).toBeCloseTo(box(el.querySelector('.to-page-head')).bottom, 0);
@@ -126,12 +124,12 @@ test('700×800 under a mouse: a mobile-first page (.foot) has its bar at the col
   const undo = box(el.querySelector('.cmd-kit-undo'));
   expect(undo.right).toBeLessThanOrEqual(box(bar).right + 1);
   expect(undo.left).toBeGreaterThanOrEqual(box(bar).left);
-  // Wider than 720px, the bar goes back under the header.
+  // Wider than 720px, the bar is under the header again.
   await page.viewport(900, 800);
   await until(() => Math.abs(box(bar).top - box(el.querySelector('.to-page-head')).bottom) < 1, 'the bar never went back under the header');
 });
 
-test('an editor mounted in the frame’s column has its bar placed as the site’s is: under the header, at the foot under a finger', async () => {
+test('an editor mounted in the frame has its bar where the site has it', async () => {
   await page.viewport(1024, 768);
   const el = await hostPage('', false);
   const main = el.querySelector('main')!;

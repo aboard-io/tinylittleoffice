@@ -1,11 +1,6 @@
-// An app built outside the suite (docs/library.md, An app built outside), as its author makes it with
-// `tinylittleoffice/kit` and the kernel and nothing else: a tally of marks, its definition, its editor (a DocElement
-// of a few lines), its own commands and its own words in English and Spanish, registered beside the suite's apps and
-// mounted on a bare page. Typed in, it tells the page each change's ops, which applied to the text before give the text
-// after; Mod+Z takes the change back, as in any app; its key and its bar's button run its command; read-only, an item
-// activated is picked; and in another language its words are that language's. Everything is imported from src/kit.ts
-// and the kernel's entry (src/kernel.ts), the two an app built outside has, and nothing from the kit's own modules, so
-// this file is also the proof that the kit's surface is enough.
+// An app built outside the suite (docs/library.md): a tally of marks, with its own definition, editor, commands and
+// messages in English and Spanish, registered beside the suite's apps and mounted on a bare page. It imports only
+// src/kit.ts and src/kernel.ts, the two entry points such an app has, which shows that they are enough.
 import { expect, test } from 'vitest';
 import {
   DocElement,
@@ -31,14 +26,17 @@ import {
 import { applyAll, parse, plainText, write, type Doc, type Op } from '../../src/kernel.ts';
 import { until } from './wait.ts';
 
-/** A mark of the tally: its block, and its words. */
+/** A mark of the tally: its block and its text. */
 interface Mark {
   at: number;
   words: string;
 }
 const marksOf = (doc: Doc): Mark[] => doc.blocks.flatMap((b, at) => (b.k === 'li' ? [{ at, words: plainText(b.runs) }] : []));
 
-/** The tally's editor: each mark a line of words typed where it is drawn, its bar the command and undo, read-only a list to pick from. */
+/**
+ * The tally's editor: each mark is an editable line, the bar has the app's command and undo, and read-only it is a list
+ * to pick from.
+ */
 class TallyEditor extends DocElement<Mark[]> {
   private off?: () => void;
   protected read(doc: Doc): Mark[] {
@@ -96,7 +94,7 @@ tally-n-marks = { $n ->
 }
 `,
 );
-// Spanish says what it has; the rest is said in English, as the site's own messages are.
+// Spanish has only some of the messages. The others fall back to English, as the site's do.
 addStrings('es', 'tally-tally = Recuento\ntally-add = Añadir una marca\ntally-mark-n = Marca { $n }\n');
 
 const tally = defineApp({
@@ -128,7 +126,7 @@ const tally = defineApp({
 });
 registerApp(tally);
 
-/** What a page sharing the document hears, in order: each change's ops, then its text. */
+/** What the page receives, in order: each change's ops, then its text. */
 type Heard = { ops: Op[]; base: number } | string;
 async function mounted(start: string, readOnly = false) {
   document.body.innerHTML = '<main></main>';
@@ -138,18 +136,19 @@ async function mounted(start: string, readOnly = false) {
   return { ...m, heard, input };
 }
 
-test('an app built outside the suite is registered, found by its id, drawn small by its own view, and named in its words', () => {
+test('an outside app can be registered, found by id, named and drawn small', () => {
   expect(appOf('tally')).toBe(tally);
   expect([tally.name, tally.noun, tally.blurb]).toStrictEqual(['Tally', 'tally', 'Marks counted, one a line.']);
   const [page] = tally.view('- Milk\n- Eggs\n');
   expect([page.h, page.alt, page.svg.includes('>Eggs<')]).toStrictEqual([96, '2 marks', true]);
-  // Registered again, the same app is nothing to do (a module imported twice); another under its id throws.
+  // Registering the same app twice does nothing, since a module can be imported twice. A different app with the same id
+  // throws.
   registerApp(tally);
   expect(appOf('tally')).toBe(tally);
   expect(() => registerApp({ ...tally, blank: () => '- One\n' })).toThrow('an app "tally" is registered already');
 });
 
-test('mounted and typed in, it tells the page each change as ops that applied to the text before give the text after, and Mod+Z takes it back', async () => {
+test('its edits reach the page as ops, and Mod+Z undoes them', async () => {
   const start = '- One\n- Two\n';
   const { editor, heard, input } = await mounted(start);
   expect(editor.tagName.toLowerCase()).toBe('tally-editor');
@@ -162,7 +161,7 @@ test('mounted and typed in, it tells the page each change as ops that applied to
   expect(said.base).toBe(0);
   expect(write(applyAll(parse(start), said.ops))).toBe(after);
   expect(after).toBe('- One\n- Two!\n');
-  // Undo is the kit's: the page's Mod+Z, answered inside the editor (mount), takes the burst back with its inverse.
+  // Undo comes from mount, which handles Mod+Z inside the editor and sends the inverse ops.
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
   await until(() => heard.length === 4, 'the undo was never told');
   const undo = heard[2] as { ops: Op[]; base: number };
@@ -171,7 +170,7 @@ test('mounted and typed in, it tells the page each change as ops that applied to
   expect(heard[3]).toBe(start);
 });
 
-test('its own command: drawn in its bar in its words, and run by its key and by its button', async () => {
+test('its command is in its bar, and runs by its key and its button', async () => {
   const { editor, heard, input } = await mounted('- One\n');
   const button = editor.querySelector<HTMLButtonElement>('to-bar button.cmd-tally-add')!;
   expect(button.getAttribute('aria-label')).toBe('Add a mark');
@@ -183,7 +182,7 @@ test('its own command: drawn in its bar in its words, and run by its key and by 
   await until(() => heard.at(-1) === '- One\n-\n-\n', 'the button never added a mark');
 });
 
-test('read-only: no bar, nothing typed, and a mark activated is picked with its block and its own key', async () => {
+test('read-only, it has no bar, and a mark can be picked but not edited', async () => {
   const text = '- One\n- Two\n';
   const { editor, heard, input } = await mounted(text, true);
   const picks: Picked[] = [];
@@ -200,12 +199,12 @@ test('read-only: no bar, nothing typed, and a mark activated is picked with its 
   expect(editor.value).toBe(text);
 });
 
-test('in another language its words are that language’s, and a word it lacks there is said in English', async () => {
+test("its messages follow the page's language and fall back to English", async () => {
   const { editor } = await mounted('- One\n');
   try {
     await setLanguage('es');
     expect([t('tally-tally'), tally.name, t('tally-tally-lowercase'), t('tally-mark-n', { n: 2 })]).toStrictEqual(['Recuento', 'Recuento', 'tally', 'Marca 2']);
-    // The site's own words are Spanish too, and the editor drew itself again (onLanguage).
+    // The site's own messages are in Spanish too, and the editor has drawn itself again (onLanguage).
     expect(t('common-open')).toBe('Abrir');
     await until(() => editor.querySelector('button.cmd-tally-add')?.getAttribute('aria-label') === 'Añadir una marca', 'the bar never spoke Spanish');
   } finally {

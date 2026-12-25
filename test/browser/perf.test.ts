@@ -1,7 +1,6 @@
-// A keystroke costs what it changed (Paul, 2026-10-10: "it's starting to feel really slow"). In the Word
-// Processor with a 1,500-word document: the link is projected once typing pauses, not per key; it is flushed at once
-// before anything reads it (the window's blur, leaving the page, Edit link); the bar is drawn again only when what it
-// shows changes; and one keystroke's synchronous work stays inside a budget.
+// The cost of a keystroke in a 1,500-word document. The link is written only after typing pauses, or at once when
+// something is about to read it. The bar is drawn again only when it changes. The synchronous work of one keystroke has
+// a time limit.
 import { afterEach, expect, test, vi } from 'vitest';
 import { link, mount, onInBar, settled, tick, until } from './helpers.ts';
 import { decodeDoc, encodeDoc } from '../../src/kit/core/codec.ts';
@@ -16,7 +15,9 @@ afterEach(() => {
 });
 
 const WORDS = ['tiny', 'little', 'office', 'keeps', 'every', 'document', 'in', 'the', 'link', 'and', 'nothing', 'else', 'ever', 'leaves', 'this', 'page'];
-/** 1,500 words: a title, then thirty paragraphs of fifty words, every tenth with a bold word, a list now and then. */
+/**
+ * 1,500 words: a title and thirty paragraphs of fifty words, with a bold word in each tenth paragraph and some lists.
+ */
 function bigDoc(): string {
   const out = ['# A long letter {.title}', ''];
   let n = 0;
@@ -29,7 +30,7 @@ function bigDoc(): string {
   return out.join('\n');
 }
 
-/** The shell on the big document, the caret at the end of the last paragraph. */
+/** Opens the long document in the shell, with the caret at the end. */
 async function opened(): Promise<{ shell: ToShell; ed: ToWriteEditor; text: ToText }> {
   const shell = await mount(`#/v1/write/${encodeDoc(bigDoc())}`);
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
@@ -46,7 +47,7 @@ async function opened(): Promise<{ shell: ToShell; ed: ToWriteEditor; text: ToTe
   return { shell, ed, text };
 }
 const key = (text: ToText, ch: string) => text.tx.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data: ch, bubbles: true, cancelable: true }));
-/** Letters typed quickly: each drawn before the next, as a fast typist's are. */
+/** Types letters quickly, each drawn before the next. */
 async function typeFast(ed: ToWriteEditor, text: ToText, words: string) {
   for (const ch of words) {
     key(text, ch);
@@ -55,11 +56,14 @@ async function typeFast(ed: ToWriteEditor, text: ToText, words: string) {
   }
 }
 const linkText = () => decodeDoc(parseHash(location.hash).payload);
-/** The link's document once read, which flushes it (the shell writes it when typing stops for fifteen seconds). */
+/**
+ * The document in the link. Reading it flushes the link, which the shell otherwise writes after fifteen seconds without
+ * typing.
+ */
 const readText = () => decodeDoc(parseHash(link()).payload);
 const TYPED = ' and forty more letters typed quickly ok';
 
-test('typing forty letters quickly writes the link at most twice; docchange fires for every letter', async () => {
+test('forty letters typed quickly write the link at most twice', async () => {
   const { shell, ed, text } = await opened();
   const replace = vi.spyOn(history, 'replaceState');
   let changes = 0;
@@ -67,14 +71,14 @@ test('typing forty letters quickly writes the link at most twice; docchange fire
   expect(TYPED.length).toBe(40);
   await typeFast(ed, text, TYPED);
   expect(changes).toBe(40);
-  // The link is the document again once typing pauses, or at once when it is read.
+  // The link has the document after a pause, or at once when read.
   await until(() => readText().includes(TYPED), 'the link never caught up with the typing');
   expect(replace.mock.calls.length).toBeGreaterThan(0);
   expect(replace.mock.calls.length).toBeLessThanOrEqual(2);
   expect(linkText().includes(TYPED)).toBe(true);
 });
 
-test('the window losing focus, leaving the page and Edit link each flush the link at once', async () => {
+test('a window blur, leaving the page and Edit link write the link at once', async () => {
   const { shell, ed, text } = await opened();
   await typeFast(ed, text, ' blur');
   expect(linkText().includes(' blur')).toBe(false);
@@ -88,17 +92,17 @@ test('the window losing focus, leaving the page and Edit link each flush the lin
 
   await typeFast(ed, text, ' copy');
   expect(linkText().includes(' copy')).toBe(false);
-  // Edit link reads the link: it is current before the copy is made.
+  // Edit link reads the link, so it is current when it is copied.
   expect(decodeDoc(parseHash(new URL(shell.link).hash).payload).includes(' copy')).toBe(true);
   expect(linkText().includes(' copy')).toBe(true);
 });
 
-test('a reload after typing shows the typed text; undo after a pause still works', async () => {
+test('a reload after typing shows the new text, and undo works after a pause', async () => {
   const { ed, text } = await opened();
   await typeFast(ed, text, ' kept');
   window.dispatchEvent(new Event('pagehide'));
   const hash = location.hash;
-  // The page again, from its address alone.
+  // Open the page again from its address.
   const again = await mount(hash);
   await until(() => !!again.querySelector('to-write-editor to-text .tx'));
   const ed2 = again.querySelector<ToWriteEditor>('to-write-editor')!;
@@ -109,7 +113,7 @@ test('a reload after typing shows the typed text; undo after a pause still works
   await typeFast(ed3, text3, ' undone');
   await until(() => readText().includes(' undone'), 'the link never caught up with the typing');
   expect(linkText().includes(' undone')).toBe(true);
-  // The page at rest after the read, as it is before a person's next key (the chrome draws what the shell drew).
+  // Wait until the page is at rest, with the chrome drawn too.
   await settled();
   ed3.dispatchEvent(new CustomEvent('docundo', { cancelable: true }));
   await ed3.updateComplete;
@@ -118,9 +122,9 @@ test('a reload after typing shows the typed text; undo after a pause still works
   expect(linkText().includes(' undone')).toBe(false);
 });
 
-test('the bar is drawn again only when what it shows changes: under five times over forty letters', async () => {
+test('forty letters redraw the bar fewer than five times', async () => {
   const { ed, text } = await opened();
-  // Settled: the first letter turns Undo on, which is the bar changing.
+  // The first letter enables Undo, which changes the bar. Let that happen first.
   key(text, 'x');
   await ed.updateComplete;
   await tick(30);
@@ -128,7 +132,7 @@ test('the bar is drawn again only when what it shows changes: under five times o
   await typeFast(ed, text, TYPED);
   await tick(30);
   expect(draw.mock.calls.length).toBeLessThan(5);
-  // A mark at the caret is the bar changing: it is drawn, pressed.
+  // A mark at the caret changes the bar: its button is drawn pressed.
   text.exec('b');
   await ed.updateComplete;
   await tick(30);
@@ -138,9 +142,9 @@ test('the bar is drawn again only when what it shows changes: under five times o
   expect(onInBar(ed, 'text.bold')).toBe(true);
 });
 
-test('one keystroke in a 1,500-word document is under 12 ms of synchronous work', async () => {
+test('a keystroke in a 1,500-word document takes under 12 ms of synchronous work', async () => {
   const { ed, text } = await opened();
-  // Warm.
+  // Warm up.
   await typeFast(ed, text, 'warm up ');
   const sync: number[] = [];
   const drawn: number[] = [];
