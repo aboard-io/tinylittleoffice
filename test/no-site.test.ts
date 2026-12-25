@@ -1,13 +1,13 @@
-// No app makes a web page (Paul, 2026-10-11): a page of arbitrary HTML, style and script from a link, served
-// from our own domain, is a phishing kit, and no sandbox makes it safe. A document never runs code: ten apps,
-// none of them draws a web page of its own, and the site serves no frame script for one.
+// No app makes a web page. A page with any HTML, style and script from a link, served from our own domain, could be
+// used for phishing, and a sandbox does not prevent that. So a document cannot run code, and the site serves no script
+// for such a frame.
 import { test, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { apps, appOf } from '../src/kit/core/apps.ts';
 
 const file = (path: string) => new URL(`../${path}`, import.meta.url);
 
-test('ten apps, and no website among them', () => {
+test('there are ten apps, and none makes a web page', () => {
   expect(apps().map((a) => a.id)).toHaveLength(10);
   expect(appOf('site')).toBeUndefined();
   expect(apps().some((a) => 'page' in a)).toBe(false);

@@ -1,51 +1,64 @@
-// The glossary lint's parts (test/i18n-glossary.test.ts runs them): each product term of the English, the words a
-// language uses for it, and where a language says it another way.
+// The glossary lint, run by test/i18n-glossary.test.ts: the product's terms in English, the words that each language
+// uses for them, and the messages that use another word.
 //
-// How a term's words are found: the messages whose English is the term alone ("Share", "Share…", "Slides", "Key:") give
-// the language's word for it (alignment on one-term messages). Two words for one term there is drift. Then every short one
-// that holds the term as a word (a label, a button, a menu row: at most SHORT words) is looked at: its translation
-// should hold one of those words, matched by its stem (the word less its last few letters, so a plural, a gender or a
-// verb's ending still matches; any substring for a script without spaces, so a compound or an Arabic article still
-// matches). A sentence is left out: a sentence is free to say a thing as the language says it.
+// The messages whose English is the term alone ("Share", "Share…", "Slides", "Key:") give a language's word for it. If
+// there are two such words, that is reported. Then each short message (at most SHORT words) that contains the term is
+// checked: its translation should contain one of the words. Longer messages are sentences, which may be worded freely,
+// and are not checked.
 //
-// By script: Latin and Cyrillic by stem; Devanagari (Hindi) and Bengali by stem too, counted in letters as a reader
-// sees them (a vowel sign or a virama stays with its consonant: Intl.Segmenter's graphemes); Korean by its first
-// syllable block or two (a particle comes off the end: 링크를 is 링크); Chinese, Simplified and Traditional, and Japanese
-// by a character pair; Arabic by root; Urdu, in the Arabic script with Persian and Hindustani words beside the Arabic
-// ones, by root or by stem (an Arabic-derived word matches by its root, another by its stem; one that fails both is
-// reported, as anywhere).
+// Words are compared by script:
+// - Latin and Cyrillic: by stem, the word without its last few letters, so that plurals and endings match.
+// - Hindi and Bengali: also by stem, counted in graphemes (Intl.Segmenter), so that a vowel sign stays with its
+//   consonant.
+// - Korean: by the first one or two syllable blocks, because particles come at the end (링크를 is 링크).
+// - Chinese and Japanese: by a pair of characters.
+// - Arabic: by root.
+// - Urdu: by root or by stem, because it has Arabic, Persian and Hindustani words.
 
-/** A term of the product: its English word, the senses of that word that are not the term (keys or patterns), and why. */
+/**
+ * A term of the product: the English word, the messages where that word means something else (keys or patterns), and
+ * why.
+ */
 export interface Term {
   term: string;
   /**
-   * The term's word in each language, where no message is the term alone to align on ("Save" is only ever said with
-   * more): the glossary's own entry, which every short message holding the term must say.
+   * The word in each language, for a term that no message has alone (such as "Save"). All short messages with the term
+   * must use it.
    */
   words?: Record<string, string>;
-  /** Keys (exactly) or patterns of keys where the word means something else: "Slide" is a transition, "Neon sign" a sign. */
+  /**
+   * Exact keys, or patterns of keys, where the word means something else: "Slide" is a transition, "Neon sign" a sign.
+   */
   not?: (string | RegExp)[];
 }
 
-/** Keys of at most this many words are labels; longer ones are sentences and are not looked in. */
+/** Messages of at most this many words are labels. Longer ones are sentences and are not checked. */
 export const SHORT = 5;
 
-/** Words without placeholders: a plural's forms are words ({n|one card|# cards}: one card cards), a name is not. */
+/**
+ * The text without placeholders. The forms of a plural are kept ({n|one card|# cards}: one card cards), and a name is
+ * not.
+ */
 const bare = (s: string) => s.replace(/\{\w+\|([^}]*)\}/g, (_, f: string) => ` ${f.replace(/[|#]/g, ' ')} `).replace(/\{[^}]*\}/g, ' ');
 const words = (s: string) =>
   bare(s)
     .split(/[^\p{L}\p{M}\p{N}'’-]+/u)
     .filter(Boolean);
-/** A word without its placeholders, spaces, numbers, signs and the ordinal round a number (第 {n} 页: 页). */
+/** The text without placeholders, spaces, numbers, signs and the ordinal around a number (第 {n} 页: 页). */
 const core = (s: string) => [...bare(s).replace(/[\s\p{N}\p{P}第目]/gu, '')];
-/** How many words a key is, a plural read in its last form. */
+/** The number of words in a message, with a plural read in its last form. */
 const length = (key: string) => words(key.replace(/\{\w+\|([^}]*)\}/g, (_, f: string) => f.split('|').pop()!.replace(/#/g, ' '))).length;
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const HANGUL = /\p{Script=Hangul}/u;
-/** A word's letters as a reader counts them: a base and its marks one letter (हि, ক্ষ), a Hangul syllable one. */
+/**
+ * A word's letters as a reader counts them: a base with its marks is one letter (हि, ক্ষ), and so is a Hangul syllable.
+ */
 const graphemes = (w: string) => [...new Intl.Segmenter('und', { granularity: 'grapheme' }).segment(w)].map((g) => g.segment);
 
-/** A key with the term alone: "Share", "Share…", "Key {fp}", "Paper:" (case aside; a plural is a longer key). */
+/**
+ * Whether a message is the term alone: "Share", "Share…", "Key {fp}", "Paper:". Case is ignored, and a plural is a
+ * different message.
+ */
 export function alone(key: string, term: string): boolean {
   const k = bare(key)
     .replace(/[…:.]+$/u, '')
@@ -56,7 +69,7 @@ export function alone(key: string, term: string): boolean {
   return k === t;
 }
 
-/** Whether a key holds the term as a word or words (a plural "s" allowed). */
+/** Whether a message contains the term as a word, with an optional plural "s". */
 export function holds(key: string, term: string): boolean {
   const t = term.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(^|[^\\p{L}])${t}s?($|[^\\p{L}])`, 'iu').test(bare(key));
@@ -65,8 +78,8 @@ export function holds(key: string, term: string): boolean {
 const excluded = (key: string, t: Term) => !!t.not?.some((n) => (typeof n === 'string' ? n === key : n.test(key)));
 
 /**
- * A word's stem, for a script that spaces its words: lower case, the last letters off a long word (a plural, a gender, a
- * verb's ending), counted as a reader counts them; a Korean word's first syllable block or two.
+ * A word's stem, for scripts with spaces: lower case, without the last letters of a long word, counted as a reader
+ * counts them. For Korean the first one or two syllable blocks.
  */
 export function stem(word: string): string {
   const w = word
@@ -80,8 +93,8 @@ export function stem(word: string): string {
 }
 
 /**
- * An Arabic word's letters that carry its root: the article and the long vowels, hamza seats and endings out (رابط and
- * روابط are both ربط). Urdu's own letters for the same: ی and ے are long vowels, ہ and ۃ a word's ending (صفحہ, صفحات: صفح).
+ * The letters of an Arabic word's root, without the article, long vowels, hamza seats and endings (رابط and روابط are
+ * both ربط). For Urdu's own letters, ی and ے are long vowels, and ہ and ۃ are endings (صفحہ, صفحات: صفح).
  */
 const root = (w: string) =>
   w
@@ -95,42 +108,49 @@ const inOrder = (needle: string, hay: string) => {
   return i === needle.length;
 };
 
-/** Whether a translation says a word: by stem where words are spaced, by a character pair (or the one character) in Chinese and Japanese, by root in Arabic, by root or stem in Urdu. */
+/**
+ * Whether a translation contains a word: by stem where words have spaces, by a pair of characters (or the only one) in
+ * Chinese and Japanese, by root in Arabic, and by root or stem in Urdu.
+ */
 export function says(value: string, word: string): boolean {
   const v = bare(value).toLowerCase();
   const w = bare(word).trim().toLowerCase();
   if (CJK.test(w)) {
-    // The ordinal round a number is not the word (第 {n} 行, {n}行目: 行).
+    // The ordinal around a number does not count as the word (第 {n} 行, {n}行目: 行).
     const cs = core(w).filter((c) => !/\p{Script=Latin}/u.test(c));
     if (cs.length < 2) return cs.length === 1 && v.includes(cs[0]);
     return cs.slice(1).some((c, i) => v.includes(cs[i] + c));
   }
   if (/\p{Script=Arabic}/u.test(w)) {
     const vs = words(v).map(root);
-    // Urdu's letters say the word is Urdu: a word not from Arabic is found by its stem.
+    // Letters that only Urdu has mean that the word is not Arabic, so it is found by its stem.
     const urdu = /[ٹڈڑںھہۃیےکگپچژ]/u.test(w + v);
     return words(w).every((p) => root(p).length < 2 || vs.some((x) => inOrder(root(p), x)) || (urdu && v.includes(stem(p))));
   }
-  // A Korean word of one or two syllables is a whole word (링크, 행); elsewhere a word of one or two letters is a little word.
+  // A Korean word of one or two syllables is a full word (링크, 행). In other scripts a word of one or two letters is a
+  // particle.
   const parts = words(w).filter((p) => p.length >= 3 || HANGUL.test(p));
   if (!parts.length) return v.includes(w);
   return parts.every((p) => v.includes(stem(p)));
 }
 
-/** Two words for one term are the same word when either's stems are in the other (Diapositiva, Diapositivas). */
+/** Two words are the same word if the stem of either is in the other (Diapositiva, Diapositivas). */
 const same = (a: string, b: string) => says(a, b) || says(b, a);
 
 export interface Drift {
   term: string;
-  /** The words used for the term alone, each with the ids it was found on. */
+  /** The words used for the term alone, each with its message ids. */
   words: Map<string, string[]>;
-  /** Short messages that hold the term but whose translation says none of its words: the id, the English, the translation. */
+  /**
+   * Short messages that contain the term but whose translation has none of its words: the id, the English, the
+   * translation.
+   */
   elsewhere: { id: string; key: string; value: string }[];
 }
 
 /**
- * One language's drift: for each term, its words (more than one is drift) and the short messages that say it otherwise.
- * `en` and `strings` are id → words, flat (scripts/ftl.ts); a term is looked for in the English.
+ * Checks one language: for each term, its words (more than one is a problem) and the short messages that use another
+ * word. `en` and `strings` map ids to text (scripts/ftl.ts).
  */
 export function drift(en: Record<string, string>, strings: Record<string, string>, terms: Term[], lang = ''): Drift[] {
   const out: Drift[] = [];
@@ -144,7 +164,7 @@ export function drift(en: Record<string, string>, strings: Record<string, string
       const like = [...found.keys()].find((w) => same(w, value));
       if (!like) found.set(value, [id]);
       else if (core(value).length < core(like).length) {
-        // The shorter of two forms of one word stands for it (页 for 页面, 第 {n} 页): it is found in more.
+        // The shorter of two forms of a word is used, because it is found in more messages (页 for 页面, 第 {n} 页).
         const ids = found.get(like)!;
         found.delete(like);
         found.set(value, [...ids, id]);

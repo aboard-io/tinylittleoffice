@@ -1,5 +1,5 @@
-// The text layer (src/doc/text.ts): a document as what it says, for a screen reader, the Text view, the exports and
-// the API. textOf over the blocks every text app shares, and the nodes written as Markdown, stably.
+// The text layer (src/doc/text.ts): a document's content for screen readers, the Text view, the exports and the API. It
+// has textOf for the blocks that the text apps share, and writes the nodes as Markdown.
 import { expect, test } from 'vitest';
 import { parse, textMarkdown, textOf, textCounts, type TextNode } from '../../src/doc/index.ts';
 import { apps } from '../../src/kit/core/apps.ts';
@@ -16,7 +16,7 @@ test('headings, paragraphs with their marks and links', () => {
   const nodes = textOf(parse('# Title\n\n###### Small\n\nSome **bold** and *italic* words with a [link](https://example.com/).\n'));
   expect(nodes).toStrictEqual<TextNode[]>([
     { k: 'h', level: 1, runs: [{ t: 'Title' }] },
-    // h5 and h6 are drawn as h4: four levels are all a reader needs.
+    // h5 and h6 become h4, because four levels are enough for a reader.
     { k: 'h', level: 4, runs: [{ t: 'Small' }] },
     { k: 'p', runs: [{ t: 'Some ' }, { t: 'bold', b: true }, { t: ' and ' }, { t: 'italic', i: true }, { t: ' words with a ' }, { t: 'link', href: 'https://example.com/' }, { t: '.' }] },
   ]);
@@ -47,7 +47,7 @@ test('nested lists keep their order and their tasks', () => {
   ]);
 });
 
-test('a table as its values, worked out and formatted; a fence as written; a break between pages', () => {
+test('a table has its formatted values, a fence its text, a page break is a break', () => {
   const nodes = textOf(parse('Item | Cost:money\n--- | ---\nRent | 1200\nFood | 300\nTotal | =SUM(B1:B2)\n | \n\n---\n\n```\ncode here\n```\n'));
   expect(nodes).toStrictEqual<TextNode[]>([
     {
@@ -64,7 +64,7 @@ test('a table as its values, worked out and formatted; a fence as written; a bre
   ]);
 });
 
-test('footnotes are numbered where they sit and listed at the end; an icon is left out', () => {
+test('footnotes are numbered in place and listed at the end, and icons left out', () => {
   const nodes = textOf(parse('## :rocket: Lift off\n\nWords^[The *first* note.] and more^[Second.].\n'));
   expect(nodes).toStrictEqual<TextNode[]>([
     { k: 'h', level: 2, runs: [{ t: 'Lift off' }] },
@@ -74,14 +74,14 @@ test('footnotes are numbered where they sit and listed at the end; an icon is le
   expect(textMarkdown(nodes)).toBe('## Lift off\n\nWords[^1] and more[^2].\n\n[^1]: The *first* note.\n\n[^2]: Second.\n');
 });
 
-test('a document held in another is its own nodes when the host says so, else its text as written', () => {
+test('an inner document has its own nodes if the host reads it, else its text', () => {
   const doc = parse('Before.\n\n```sheet\nA | B\n--- | ---\n1 | 2\n```\n');
   expect(textOf(doc)[1]).toStrictEqual({ k: 'pre', lang: 'sheet', body: 'A | B\n--- | ---\n1 | 2' });
   const inner = (lang: string, body: string): TextNode => ({ k: 'doc', app: lang, title: '', nodes: textOf(parse(body)) });
   expect(textOf(doc, { inner })[1]).toStrictEqual({ k: 'doc', app: 'sheet', title: '', nodes: [{ k: 'table', head: ['A', 'B'], rows: [['1', '2']] }] });
 });
 
-test("every text app's templates: the nodes they hold, and their Markdown written again the same", async () => {
+test("all templates' Markdown is unchanged when read and written again", async () => {
   const kinds = new Set<string>();
   const walk = (ns: TextNode[]) => {
     for (const n of ns) {
@@ -96,20 +96,20 @@ test("every text app's templates: the nodes they hold, and their Markdown writte
       const nodes = textOf(parse(t.doc));
       walk(nodes);
       const md = textMarkdown(nodes);
-      // Written once, the Markdown is the text layer's own: read and written again, it is the same bytes.
+      // The Markdown is already in canonical form, so writing it again gives the same bytes.
       expect(textMarkdown(textOf(parse(md))), `${id}/${t.id}`).toBe(md);
     }
   }
   for (const k of ['h1', 'h2', 'p', 'list', 'table', 'quote', 'break', 'notes']) expect(kinds, k).toContain(k);
 });
 
-test('the Word Processor’s minutes: heading, words, a table and a list, in order', async () => {
+test("the Word Processor's minutes: heading, text, a table and a list, in order", async () => {
   const kinds = textOf(parse(await tpl('write', 'minutes'))).map((n) => (n.k === 'h' ? `h${n.level}` : n.k));
   expect(kinds[0]).toBe('h1');
   for (const k of ['p', 'table', 'list']) expect(kinds).toContain(k);
 });
 
-test('an outline: one nested list, footnotes at the end', async () => {
+test('an outline is one nested list, with footnotes at the end', async () => {
   const nodes = textOf(parse(await tpl('outline', 'packing')));
   expect(nodes.map((n) => n.k)).toEqual(['list', 'notes']);
   const top = nodes[0] as Extract<TextNode, { k: 'list' }>;
@@ -118,7 +118,7 @@ test('an outline: one nested list, footnotes at the end', async () => {
   expect(top.items[0].list!.items[4].list!.ord).toBe(true);
 });
 
-test('a deck: its slides between breaks, the speaker’s notes as quotes', async () => {
+test("a deck has breaks between slides, and speaker's notes as quotes", async () => {
   const nodes = textOf(parse(await tpl('deck', 'talk')));
   expect(nodes[0]).toStrictEqual({ k: 'h', level: 2, runs: [{ t: 'Small sites, made by hand' }] });
   expect(nodes.filter((n) => n.k === 'break').length).toBeGreaterThan(2);
@@ -133,13 +133,13 @@ test('the counts measure gives: words and headings', () => {
   expect(textCounts(textOf(parse('# One two\n\nThree four five.\n\n- six\n\nA | B\n--- | ---\nseven | eight\n')))).toEqual({ words: 10, headings: 1 });
 });
 
-test('the kit’s layer takes an app’s own when it has one, and a fenced document through its app', () => {
+test("an app's own text layer is used if it has one, also for a fence", () => {
   const write = apps().find((a) => a.id === 'write')!;
   const nodes = textLayer(write, 'Before.\n\n```sheet\nA | B\n--- | ---\n1 | 2\n```\n');
   expect(nodes[1]).toMatchObject({ k: 'doc', app: 'Spreadsheet', nodes: [{ k: 'table', head: ['A', 'B'], rows: [['1', '2']] }] });
 });
 
-test('the text layer’s HTML makes a cell that is an address a link: a web page, an email, a phone; other words stay words', async () => {
+test('in the HTML, a cell with a web, email or phone address is a link', async () => {
   const { textHtml } = await import('../../src/kit/text/text-view.ts');
   const html = textHtml([
     {

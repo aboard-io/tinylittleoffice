@@ -1,6 +1,6 @@
-// Every export format is one object (kit/file/exports.ts formatsOf): what it is, whether the browser shows it, how it is
-// built. Under node: the list's shape, nothing switching on an extension, and every format that needs no browser
-// built for every app's blank document (the drawn ones are test/browser/formats.test.ts's).
+// Each export format is an object (formatsOf in kit/file/exports.ts) with its name, whether the browser can show it,
+// and how to build it. This checks the list, and builds the formats that need no browser from a blank document of each
+// app. test/browser/formats.test.ts tests the ones that draw.
 import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { apps } from '../src/kit/core/apps.ts';
@@ -8,13 +8,13 @@ import { formatsOf, formatsReady, htmlOf } from '../src/kit/file/exports.ts';
 import type { AppDef, Export } from '../src/kit/core/app.ts';
 import { looksLike } from './formats-bytes.ts';
 
-test("nothing in the kit's exports switches on an extension, nor the shell on a kit format's", () => {
+test('the exports and the shell do not switch on a file extension', () => {
   const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
   expect(read('../src/kit/file/exports.ts')).not.toMatch(/ext\s*[!=]==|[!=]==\s*'(pdf|png|html|md|tlo)'/);
   expect(read('../src/kit/core/shell.ts')).not.toMatch(/[!=]==\s*'(pdf|png|html|md|tlo)'|exportAs\('/);
 });
 
-test("every app's formats: the kit's less the ones it makes its own way, then its own, each saying what it is", () => {
+test("an app's formats are the kit's, with its own versions, and then its own", () => {
   for (const def of apps()) {
     const list = formatsOf(def);
     const exts = list.map((f) => f.ext);
@@ -25,8 +25,8 @@ test("every app's formats: the kit's less the ones it makes its own way, then it
       expect(f.mime, `${def.id}.${f.ext}`).toMatch(/^[a-z]+\/[\w.+-]+(;charset=utf-8)?$/);
       expect(['own', 'text', null], `${def.id}.${f.ext}`).toContain(f.shows);
     }
-    // An app's own comes after the kit's, and its version of a kit format is the one listed; one this place cannot
-    // make (a WebM: no video encoder under node) is not listed.
+    // An app's own formats come after the kit's, and its version of a kit format replaces it. A format that cannot be
+    // made here is not listed, such as WebM, since node has no video encoder.
     for (const own of def.exports ?? []) expect(list.find((f) => f.ext === own.ext)).toBe(own.available ? undefined : own);
   }
   const write = formatsOf(apps().find((a) => a.id === 'write')!);
@@ -35,12 +35,15 @@ test("every app's formats: the kit's less the ones it makes its own way, then it
   expect(Object.fromEntries(write.map((f) => [f.ext, f.shows]))).toEqual({ pdf: 'own', png: 'own', tlo: 'text', json: 'text', docx: null, md: 'text', rtf: null, html: 'own' });
 });
 
-/** Whether a build failed only for want of a browser (a canvas, the page; kit/file/exports.ts's "not drawn"): left to the browser test. */
+/**
+ * Whether a build failed only because it needs a browser (the "not drawn" error in kit/file/exports.ts). Those are left
+ * to the browser test.
+ */
 const wantsBrowser = (err: unknown) =>
   (err instanceof Error && err.message === 'not drawn') ||
   (err instanceof ReferenceError && /\b(document|window|navigator|OffscreenCanvas|Image|createImageBitmap|HTMLCanvasElement|Blob|FileReader|DOMParser|XMLSerializer|fetch)\b/.test(err.message));
 
-test("every format that needs no browser builds, for every app's blank document, to bytes of its type", async () => {
+test('formats that need no browser build a file of their type for all apps', async () => {
   let built = 0;
   for (const def of apps()) {
     const doc = def.blank();
@@ -59,7 +62,7 @@ test("every format that needs no browser builds, for every app's blank document,
   expect(built).toBeGreaterThan(40);
 });
 
-test('a web page made of a document begins with its text layer, the pages after it hidden from a screen reader', async () => {
+test('a web page begins with the text layer and hides its pages from screen readers', async () => {
   const sheet = apps().find((a) => a.id === 'sheet')!;
   const html = (await formatsOf(sheet)
     .find((f) => f.ext === 'html')!
@@ -70,11 +73,11 @@ test('a web page made of a document begins with its text layer, the pages after 
   expect(main).toMatch(/<table><thead><tr><th scope="col">Item<\/th>/);
   expect(main).toContain('<td>$1,200.00</td>');
   expect(main).toMatch(/<div class="pages" aria-hidden="true">\s*<figure>/);
-  // Its own words, not a function of the pages.
+  // The text is the document's own.
   expect(htmlOf([], 'T', '', '<p>Hello</p>')).toContain('<article class="to-text sr-only"><p>Hello</p></article>');
 });
 
-test('the Animator and the Deck have a WebM after the GIF; a format is listed once its check says this browser can make it, and asked once', async () => {
+test('the Animator and the Deck list WebM only where the browser can encode it', async () => {
   const exts = (id: string) => (apps().find((a) => a.id === id)!.exports ?? []).map((f) => [f.ext, f.label(), !!f.available]);
   expect(exts('anim')).toEqual([
     ['gif', 'Animated GIF', false],
@@ -95,7 +98,7 @@ test('the Animator and the Deck have a WebM after the GIF; a format is listed on
   const listed = formatsOf(def).map((f) => f.ext);
   expect(listed).toContain('yes');
   expect(listed).not.toContain('no');
-  // Under node there is no video encoder: no WebM, however long one waits.
+  // Node has no video encoder, so there is no WebM row.
   const anim = apps().find((a) => a.id === 'anim')!;
   await formatsReady(anim);
   expect(formatsOf(anim).map((f) => f.ext)).not.toContain('webm');

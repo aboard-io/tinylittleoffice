@@ -1,9 +1,7 @@
-// The links in the wild: every link a release of the site made (test/links/corpus.json, made by scripts/link-corpus.sh
-// from the releases' own code and never rewritten) opens on this tree as the document it was made from, byte for
-// byte, in an app that still is; sealed ones open with their passwords. And the ways a link is carried and changed on
-// its way (a "+" escaped, the hash alone, the site's root for the app's page, a short link's arrival, a Display Link,
-// a preview card's id in the path or the query) leave the document as it was. A failure here is a link somebody has
-// that would stop opening: fix the code, never the corpus.
+// Links from all releases of the site (test/links/corpus.json, made by scripts/link-corpus.sh with the releases' own
+// code) must open as the documents they were made from, byte for byte, and locked ones with their passwords. They must
+// also open after the changes that programs make to links on the way, such as escaping "+". The corpus is frozen. A
+// failure means that existing links would stop opening, so fix the code and not the corpus.
 import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -20,7 +18,7 @@ const { entries } = JSON.parse(readFileSync(new URL('links/corpus.json', import.
 const sha = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
 const label = (e: Entry) => `${e.name} (${e.made[0]}${e.made.length > 1 ? ` +${e.made.length - 1}` : ''})`;
 
-test('the corpus is there: every release whose link changed, every app, every kind of link', () => {
+test('the corpus has all releases, apps and kinds of link', () => {
   expect(entries.length).toBeGreaterThanOrEqual(400);
   const made = new Set(entries.flatMap((e) => e.made));
   for (const tag of ['v1.0.0', 'v1.1.0', 'v1.2.0', 'v1.2.32', 'v1.2.36', 'v1.2.37', 'v1.2.38']) expect(made, tag).toContain(tag);
@@ -50,7 +48,7 @@ for (const e of entries.filter((e) => e.kind === 'sealed'))
     expect(await unseal(`${e.password}x`, route.payload), 'and no other password').toBeNull();
   });
 
-/** How a link is changed on its way, each of which still opens it as it was. */
+/** The ways in which a link is changed on its way. It must still open the same document. */
 const CARRIED: [string, (link: string) => string][] = [
   ['its "+" escaped', (l) => l.replaceAll('+', '%2B')],
   ['the hash alone', (l) => l.slice(l.indexOf('#'))],
@@ -69,7 +67,7 @@ for (const [how, change] of CARRIED)
     expect(wrong.map(label)).toEqual([]);
   });
 
-test('a preview card’s id, in the path or the query, leaves the app’s page and the document as they were', () => {
+test("a preview card's id in the path or the query does not change the document", () => {
   const isApp = (id: string) => !!appOf(id);
   for (const e of packed.slice(0, 40)) {
     const hash = e.link.slice(e.link.indexOf('#'));
@@ -79,15 +77,16 @@ test('a preview card’s id, in the path or the query, leaves the app’s page a
     expect(withoutCard(e.link, isApp), e.name).toBe(e.link);
     expect(sha(read(withoutCard(`https://tinylittleoffice.com/c/abc1234${hash}`, isApp)).text)).toBe(e.sha256);
   }
-  // A card's page with no document is the site's root; a site not at a host's root keeps its folder.
+  // A card's page with no document goes to the site's root. A site in a folder keeps its folder.
   expect(withoutCard('https://tinylittleoffice.com/c/abc1234', isApp)).toBe('https://tinylittleoffice.com/');
   expect(withoutCard('https://aboard-io.github.io/tinylittleoffice/c/abc1234#/v1/write/yABC', isApp)).toBe('https://aboard-io.github.io/tinylittleoffice/write/#/v1/write/yABC');
-  // The ids the server makes now, whatever their length.
+  // The ids that the server makes now, of any length.
   expect(withoutCard(`https://tinylittleoffice.com/c/${newId(CARD_ID)}#/b2/write/wABC`, isApp)).toBe('https://tinylittleoffice.com/write/#/b2/write/wABC');
 });
 
-test('a link a newer Tiny Little Office made is never read as a document here: refused, and kept as a link when pasted', () => {
-  // The same payloads under #/v3/: a newer format could share the flags and the alphabet, so this codec would guess.
+test('a link from a newer version is refused, and pasted as a link', () => {
+  // The same payloads under #/v3/. A newer format could use the same flags and alphabet, so reading them here would be
+  // a guess.
   for (const e of packed) {
     const newer = e.link.replace(/#\/v\d+\//, '#/v3/');
     expect(() => read(newer), e.name).toThrow(/newer Tiny Little Office/);
@@ -96,7 +95,7 @@ test('a link a newer Tiny Little Office made is never read as a document here: r
   expect(linkToFence(packed[0].link)).not.toBeNull();
 });
 
-test('a link cut short says so, rather than opening as an empty document', () => {
+test('a link that was cut says so, and does not open as an empty document', () => {
   const long = packed.find((e) => e.link.length > 600)!;
   expect(() => read(long.link.slice(0, long.link.length - 40))).toThrow(/cannot be read/);
 });

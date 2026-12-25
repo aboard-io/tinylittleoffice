@@ -208,13 +208,13 @@ test("fuzz: spaces at a line's end and inside marks, empty lines, marks on an ic
   expect(parse('## [ ](https://x.y/) word\n').blocks[0]).toStrictEqual({ k: 'h', level: 2, runs: [{ t: 'word' }] });
   // A mark that starts before a space does not include the space.
   expect(parse('a *b*** **word****\n').blocks[0]).toStrictEqual({ k: 'p', runs: [{ t: 'a ' }, { t: 'b', i: true }, { t: ' ' }, { t: '**word', b: true }, { t: '**' }] });
-  // A paragraph's line with no words is dropped; a quote's last empty lines too, which its attributes would swallow.
+  // A paragraph's line with no words is dropped. So are a quote's last empty lines, which its attributes would take in.
   expect(parse('word\n<u>\n').blocks[0]).toStrictEqual({ k: 'p', runs: [{ t: 'word' }] });
   expect(parse('> word\n> <u>{#id}\n').blocks[0]).toStrictEqual({ k: 'quote', runs: [{ t: 'word' }], a: { id: 'id' } });
   expect(parse('> a  \n').blocks[0]).toStrictEqual({ k: 'quote', runs: [{ t: 'a' }] });
-  // An icon carries no marks: the writer cannot say them.
+  // An icon has no marks, because the writer cannot write them.
   expect(parse('==:star:==\n').blocks[0]).toStrictEqual({ k: 'p', runs: [{ t: '', ic: 'star' }] });
-  // Words meeting an icon's colon are escaped so they do not read as an icon.
+  // Text next to an icon's colon is escaped so that it does not read as an icon.
   const d: Doc = { head: {}, blocks: [{ k: 'p', runs: [{ t: ':x' }, { t: '', ic: 'star' }] }] };
   expect(parse(write(d))).toStrictEqual(d);
 });

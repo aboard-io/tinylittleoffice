@@ -1,5 +1,4 @@
-// The kit's GIF encoder: the header, the loop block, the frames' control blocks, and a decoder of our own that
-// reads every frame back pixel for pixel, across the 4096-code boundary too.
+// The kit's GIF encoder. A small decoder here reads each frame back pixel for pixel, also past the limit of 4096 codes.
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { encodeGif, quantize, type GifFrame } from '../src/kit/file/gif.ts';
@@ -12,7 +11,7 @@ const solid = (w: number, h: number, rgba: number[]): Uint8ClampedArray => {
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
 const u16 = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8);
 
-/** A tiny reader for the test: the first frame's palette, pixels and control block. */
+/** A small reader: the first frame's palette, pixels and control block. */
 function decodeFirstFrame(gif: Uint8Array) {
   assert.deepEqual([...gif.subarray(0, 6)], ascii('GIF89a'));
   let p = 13;
@@ -48,7 +47,7 @@ function decodeFirstFrame(gif: Uint8Array) {
     p += gif[p] + 1;
   }
 
-  // LZW, the decoder side.
+  // The LZW decoder.
   const clear = 1 << minCodeSize,
     eoi = clear + 1;
   let codeSize = minCodeSize + 1,
@@ -93,7 +92,7 @@ function decodeFirstFrame(gif: Uint8Array) {
   return { width, height, palette, pixels, delay, transparent, disposal };
 }
 
-test('two solid frames: header, screen size, loop block, trailer', () => {
+test('two solid frames have a header, a screen size, a loop block and a trailer', () => {
   const frames: GifFrame[] = [
     { data: solid(8, 8, [255, 0, 0, 255]), delayMs: 100 },
     { data: solid(8, 8, [0, 0, 255, 255]), delayMs: 5 },
@@ -115,7 +114,7 @@ test('two solid frames: header, screen size, loop block, trailer', () => {
   assert.equal(encodeGif(8, 8, [], { loop: 3 })[29], 3);
 });
 
-test('loop: false leaves the loop block out, so the GIF plays once; the frames still read back', () => {
+test('loop: false leaves out the loop block, so the GIF plays once', () => {
   const once = encodeGif(2, 2, [{ data: solid(2, 2, [255, 0, 0, 255]), delayMs: 100 }], { loop: false });
   assert.equal(String.fromCharCode(...once).includes('NETSCAPE2.0'), false);
   assert.equal(once[13], 0x21);
@@ -123,17 +122,17 @@ test('loop: false leaves the loop block out, so the GIF plays once; the frames s
   assert.equal(decodeFirstFrame(once).width, 2);
 });
 
-test('delay is in hundredths and never below 2', () => {
+test('delay is in hundredths of a second and at least 2', () => {
   const gif = encodeGif(2, 2, [{ data: solid(2, 2, [1, 2, 3, 255]), delayMs: 5 }]);
   assert.equal(decodeFirstFrame(gif).delay, 2);
 });
 
-test('a 256-colour frame round-trips pixel for pixel', () => {
+test('a 256-color frame reads back pixel for pixel', () => {
   const w = 64,
     h = 64;
   const data = new Uint8ClampedArray(w * h * 4);
   for (let p = 0; p < w * h; p++) {
-    const c = (p * 7919) & 255; // 256 distinct colours, scattered so LZW works hard
+    const c = (p * 7919) & 255; // 256 colors, scattered so that LZW compresses badly
     data.set([c, (c * 3) & 255, 255 - c, 255], p * 4);
   }
   const gif = encodeGif(w, h, [{ data, delayMs: 40 }]);
@@ -147,7 +146,7 @@ test('a 256-colour frame round-trips pixel for pixel', () => {
   }
 });
 
-test('a big noisy frame crosses the 4096-code boundary and still decodes', () => {
+test('a large noisy frame passes the limit of 4096 codes and still decodes', () => {
   const w = 200,
     h = 200;
   const data = new Uint8ClampedArray(w * h * 4);
@@ -162,10 +161,10 @@ test('a big noisy frame crosses the 4096-code boundary and still decodes', () =>
   for (let p = 0; p < w * h; p++) assert.equal(f.palette[f.pixels[p] * 3], data[p * 4]);
 });
 
-test('see-through pixels get a transparent index', () => {
+test('transparent pixels get a transparent index', () => {
   const data = solid(4, 4, [0, 200, 0, 255]);
-  data[3] = 0; // first pixel clear
-  data[7] = 100; // second pixel mostly clear
+  data[3] = 0; // first pixel transparent
+  data[7] = 100; // second pixel mostly transparent
   const f = decodeFirstFrame(encodeGif(4, 4, [{ data, delayMs: 50 }]));
   assert.notEqual(f.transparent, -1);
   assert.equal(f.pixels[0], f.transparent);
@@ -174,7 +173,7 @@ test('see-through pixels get a transparent index', () => {
   assert.deepEqual([...f.palette.subarray(f.pixels[2] * 3, f.pixels[2] * 3 + 3)], [0, 200, 0]);
 });
 
-test('quantize keeps a 1000-colour gradient close', () => {
+test('quantize keeps a gradient of 1000 colors close', () => {
   const n = 1000;
   const data = new Uint8ClampedArray(n * 4);
   for (let i = 0; i < n; i++) {

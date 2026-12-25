@@ -1,10 +1,7 @@
-// The kit entry (src/kit.ts, `tinylittleoffice/kit`) for an app built outside the suite: at run time it is the editors'
-// own file (packages/doc/package.json names dist/editors.js for "./kit"), so the editors entry must export every name
-// the kit's declarations promise, read here from both sources, following an `export *` into the file it names. Neither
-// entry runs under node (they define custom elements), so their exports are read, not imported; test/package.test.ts
-// holds the built file to the same. And the registry an outside app is put in, under node: after the suite's apps,
-// found by appOf, never listed by apps(), drawn where another document places one, and never under a name the registry
-// knows.
+// The kit entry (src/kit.ts, `tinylittleoffice/kit`) for an app built outside the suite. At run time it is the editors'
+// file (packages/doc/package.json names dist/editors.js for "./kit"), so the editors entry must export all the names in
+// the kit's declarations. Neither can be imported in node, because they define custom elements, so their exports are
+// read from the source. test/package.test.ts checks the built file. Also the registry of outside apps, in node.
 import { describe, expect, test } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -17,7 +14,7 @@ import { LOCKED_LANG } from '../src/kit/share/locked.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 
-/** The names a module of the tree exports, with those of every module of the tree it exports whole. */
+/** The names that a module exports, including those of modules it exports whole. */
 function namesOf(path: string): Map<string, boolean> {
   const { names, all } = exportsOf(readFileSync(join(ROOT, path), 'utf8'));
   const out = new Map(names.map((n) => [n.name, n.type]));
@@ -44,7 +41,7 @@ describe('the kit entry', () => {
     });
   });
 
-  test('serves an app’s author the contract, the registry, the commands, the words, the ui, the drawing, the table’s words and Lit', () => {
+  test('it exports what an app needs: the registry, commands, text, ui, drawing, Lit', () => {
     for (const name of [
       'defineApp',
       'DocElement',
@@ -69,14 +66,14 @@ describe('the kit entry', () => {
       expect(kit.get(name), name).toBe(true);
   });
 
-  test('serves a host’s page what its chrome draws with: the mark, the window pinned, the frame, the themes, the rest of Lucide, a day as the table says it', () => {
+  test("it exports what a host's page needs, such as the frame and the themes", () => {
     for (const name of ['mark', 'pinWindow', 'PageFrame', 'THEMES', 'themeName', 'setTheme', 'theme', 'loadIcons', 'ensureIcons', 'dateText']) expect(kit.get(name), name).toBe(false);
     for (const name of ['Theme', 'FrameOpts']) expect(kit.get(name), name).toBe(true);
   });
 
-  test('the editors entry exports every name the kit does, as a value where the kit’s is one, since "./kit" is its file at run time', () => {
+  test("the editors entry exports all the kit's names, as values where the kit does", () => {
     expect([...kit].filter(([name, type]) => !editors.has(name) || (!type && editors.get(name)))).toStrictEqual([]);
-    // And what it served a page before the kit came.
+    // It also exports what it had before the kit entry existed.
     for (const name of ['setup', 'mount', 'editorTag', 'apps', 'appOf', 'host', 'setTheme', 'keepSize', 'languages', 'chosenLanguage', 'pageCommands', 'toast'])
       expect(editors.has(name), name).toBe(true);
   });
@@ -98,34 +95,34 @@ describe('an app registered from outside the suite', () => {
     view: () => [{ w: 100, h: 50, svg: '<g id="tally-drawn"/>' }],
   });
 
-  test('comes after the suite’s, is found by its id, and the suite’s list stays the suite’s', () => {
+  test("it comes after the suite's apps, is found by id, and is not in their list", () => {
     const suite = apps().map((a) => a.id);
     registerApp(tally);
     expect(appOf('tally')).toBe(tally);
     expect(apps().map((a) => a.id)).toStrictEqual(suite);
   });
 
-  test('a document of it placed in another is drawn by its own view', () => {
+  test('its document inside another is drawn with its own view', () => {
     const [page] = appOf('write')!.view('# Count\n\n```tally\n- One\n```\n');
     expect(page.svg).toContain('<g id="tally-drawn"/>');
   });
 
-  test('never takes a name the registry knows: its own for another app, an app’s, the QR code’s, the picture’s or a locked document’s', () => {
+  test('it cannot use an id that is taken', () => {
     for (const id of ['write', QR_LANG, IMAGE_LANG, LOCKED_LANG]) expect(() => registerApp({ ...tally, id }), id).toThrow(`an app "${id}" is registered already`);
     expect(() => registerApp({ ...tally, title: () => 'Another' })).toThrow('an app "tally" is registered already');
     expect(appOf('write')!.name).toBe('Word Processor');
   });
 
-  test('the same app registered again is nothing to do: its module imported twice, or reloaded unchanged', () => {
+  test('registering the same app again does nothing', () => {
     registerApp(tally);
     registerApp({ ...tally });
-    // A module loaded again makes its functions again, the same code.
+    // A module that loads again makes new functions with the same code.
     registerApp({ ...tally, title: () => '', retitle: (doc) => doc });
     expect(appOf('tally')).toBe(tally);
     registerApp(appOf('write')!);
   });
 
-  test('is never registered by the site: only the registry, the kit and the Board’s entry for a page (src/board.ts, which the site never imports) name registerApp in their code', () => {
+  test('the site does not call registerApp', () => {
     const code = (f: string) =>
       readFileSync(join(ROOT, f), 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')

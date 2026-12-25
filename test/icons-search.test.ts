@@ -1,12 +1,13 @@
-// The icon library: the starter set's keywords, the stemmer, suggestions and search (kit/draw/icons-search.ts), and the whole of Lucide joining it.
+// The icon library (kit/draw/icons-search.ts): the starter set's keywords, the stemmer, suggestions and search, and
+// loading all of Lucide.
 import { expect, test } from 'vitest';
 import { KEYWORDS, iconCategories, iconCount, searchIcons, stem, suggestIcons } from '../src/kit/draw/icons-search.ts';
 import { LIBRARY, iconNamed } from '../src/kit/draw/icons.ts';
 
-/** The starter set's names, taken before the full library joins it. */
+/** The starter set's names, read before the full library is added. */
 const LIBRARY_NAMES = Object.keys(LIBRARY);
 
-test('every starter icon has keywords, and nothing else does', () => {
+test('the starter icons have keywords, and nothing else does', () => {
   expect(Object.keys(KEYWORDS).sort()).toEqual([...LIBRARY_NAMES].sort());
   for (const name of LIBRARY_NAMES) expect(iconNamed(name), name).toBeDefined();
 });
@@ -21,7 +22,7 @@ test('stem', () => {
   expect(stem('plan')).toBe('plan');
 });
 
-test('suggestions follow the words', () => {
+test('suggestions come from the text', () => {
   expect(suggestIcons('Launch plan', ['Build it', 'Ship it', 'Tell people'])[0]).toBe('rocket');
   expect(suggestIcons('Our goals for Q3')[0]).toBe('target');
   expect(suggestIcons('Pricing')[0]).toBe('dollar');
@@ -45,9 +46,8 @@ test('search by name, prefix and keyword', () => {
   expect(iconCategories()).toEqual([]);
 });
 
-test('the whole library brings all of Lucide, found by name and tag, in categories', async () => {
-  // (Under node the picker's dialog is never opened; its import alone joins the icons, as the app file holding it does
-  // in the built site.)
+test('the full library has all of Lucide, by name and tag, in categories', async () => {
+  // The picker's dialog is not opened here. Importing it adds the icons, as in the built site.
   await import('../src/kit/ui/icons-picker.ts');
   const { allIcons } = await import('../src/kit/draw/icons-full.ts');
   expect(allIcons.length).toBeGreaterThan(1500);
@@ -57,7 +57,7 @@ test('the whole library brings all of Lucide, found by name and tag, in categori
   expect(iconNamed('a-arrow-down')).toBeDefined();
   expect(searchIcons('accessib')).toContain('accessibility');
   expect(searchIcons('chart column')).toContain('chart-column');
-  // The short names documents already use keep working, and searching nothing still shows the starter set.
+  // Short names used in older documents still work, and an empty search still shows the starter set.
   expect(iconNamed('dollar')).toBeDefined();
   expect(searchIcons('')).toHaveLength(LIBRARY_NAMES.length);
   expect(searchIcons('a').length).toBeLessThanOrEqual(180);

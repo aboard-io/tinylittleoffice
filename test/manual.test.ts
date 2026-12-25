@@ -1,6 +1,4 @@
-// What is this?: the manual is a deck kept in the tree (src/kit/ui/manual.tlo), compiled into the drawer's row as its
-// link, so every build carries it as it is (Paul, 2026-10-14: "put the tlo for the deck under version control and
-// compile it as a link into that button").
+// What is this? opens a deck kept in the tree (src/kit/ui/manual.tlo), which the build compiles into a link.
 import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,7 +8,7 @@ import { decodeDoc } from '../src/kit/core/codec.ts';
 import { appOf } from '../src/kit/core/apps.ts';
 import { appInHead } from '../src/kit/core/plain.ts';
 
-test('the manual is the deck in src/kit/ui/manual.tlo, whole, opened in the Presentation Builder under its title', () => {
+test('What is this? opens the deck in src/kit/ui/manual.tlo with its title', () => {
   const file = readFileSync(join(import.meta.dirname, '../src/kit/ui/manual.tlo'), 'utf8');
   const [app, text] = appInHead(file);
   expect(app).toBe('deck');
@@ -20,8 +18,8 @@ test('the manual is the deck in src/kit/ui/manual.tlo, whole, opened in the Pres
   expect(decodeDoc(route.payload)).toBe(text);
   const def = appOf('deck')!;
   expect(def.title(text)).toBe('Introducing Tiny Little Office');
-  // A slide for what it is, how it is made, each app, the languages: more than a dozen, and the closing code.
+  // Slides on what it is, how it is made, each app and the languages, and the QR code at the end.
   expect(def.view(text, { still: true }).length).toBeGreaterThan(12);
-  // Built once: the same link each time it is asked for.
+  // The link is built once and is the same each time.
   expect(manualHash()).toBe(manualHash());
 });

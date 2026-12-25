@@ -1,5 +1,6 @@
-// The op log: entries hold the ops and their inverse; typing folds within 700 ms under one key; undo hands back the
-// inverse and the selection from before, redo the ops and the selection after; a new change ends the redo list.
+// The undo log. An entry has the ops and their inverse. Typing within 700 ms under one key joins one entry. Undo
+// returns the inverse and the selection before, redo the ops and the selection after. A new change clears the redo
+// list.
 import { expect, test } from 'vitest';
 import { applyAll, parse, write, type Doc, type Op } from '../src/doc/index.ts';
 import { History } from '../src/kit/text/history.ts';
@@ -7,7 +8,7 @@ import { caret } from '../src/kit/text/textops.ts';
 
 const text = (at: number, from: number, to: number, s: string): Op => ({ op: 'text', at, from, to, runs: s ? [{ t: s }] : [] });
 
-test('record, undo, redo: ops back and forth with the caret', () => {
+test('undo and redo return the ops and the caret', () => {
   let now = 1000;
   const h = new History(() => now);
   let d = parse('abc\n');
@@ -29,7 +30,7 @@ test('record, undo, redo: ops back and forth with the caret', () => {
   expect(h.undo()).toBeNull();
 });
 
-test('typing within 700 ms folds into one entry; a pause, another key, or an undo starts a new one', () => {
+test('typing within 700 ms is one entry, until a pause, another key or an undo', () => {
   let now = 0;
   const h = new History(() => now);
   let d: Doc = { head: {}, blocks: [{ k: 'p', runs: [] }] };
@@ -56,11 +57,11 @@ test('typing within 700 ms folds into one entry; a pause, another key, or an und
   const u = h.undo()!;
   expect(write(applyAll(d, u.ops))).toBe('abcde\n');
   d = applyAll(d, u.ops);
-  // After an undo the top entry does not take more letters.
+  // After an undo the last entry takes no more letters.
   now = 1650;
   type('g', 5, 'type');
   expect(h.length).toBe(4);
-  // The folded entry (under g, e and d) undoes as one, back to the caret where the burst began.
+  // The joined entry (g, e and d) is undone at once, with the caret where the typing began.
   h.undo();
   h.undo();
   h.undo();
@@ -70,7 +71,7 @@ test('typing within 700 ms folds into one entry; a pause, another key, or an und
   expect(write(applyAll(parse('abcd\n'), [text(0, 3, 4, '')]))).toBe('abc\n');
 });
 
-test('a change after an undo clears what could be redone; empty ops record nothing', () => {
+test('a change after an undo clears redo, and empty ops are not recorded', () => {
   const h = new History(() => 0);
   const d = parse('x\n');
   h.record(d, [text(0, 1, 1, 'y')], null, null);
