@@ -69,7 +69,7 @@ test("in the workbook each money column has its own currency or the document's",
   const sheet = strFromU8(files['xl/worksheets/sheet1.xml']);
   expect(styles).toContain('formatCode="&quot;£&quot;#,##0.00"');
   expect(styles).toContain('formatCode="&quot;€&quot;#,##0.00"');
-  expect(styles).toContain('<cellXfs count="6">');
+  expect(styles).toContain('<cellXfs count="7">');
   expect(sheet).toContain('<c r="B2" s="2"><v>85</v></c>');
   expect(sheet).toContain('<c r="C2" s="4"><v>90</v></c>');
   expect(sheet).toContain('<c r="D2" s="5"><v>3</v></c>');

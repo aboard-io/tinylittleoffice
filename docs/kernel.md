@@ -391,7 +391,7 @@ export function tableAt(doc: Doc, at: number): Table | null;
 export function withTable(doc: Doc, at: number, t: Table): Op[];
 
 export const firstTable = (doc: Doc): number;
-// Cells: refToRC, rcToRef, rangeOf, rangeRef, mapRefs, refText, shiftFormula, remapRefs, copyCells, pasteCells,
+// Cells: refToRC, rcToRef, rangeOf, rangeRef, mapRefs, refText, shiftFormula, copyCells, pasteCells,
 // clearCells, fillCells, seriesOf, sortRows, usedSize, nameKey, namedCells, ROWS, MAX_COLS
 // Locks: lockedRanges, isLocked, withLock, remapLock
 

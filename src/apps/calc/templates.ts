@@ -1,6 +1,6 @@
 /**
  * The Calculator's templates other than Blank: everyday sums, then money over time and health, then graphs.
- * templates.md says what each is for. A line of words that ends in a full stop or a colon is a note (`isNote`). A
+ * templates.md says what each is for. A line of words that ends in a period or a colon is a note (`isNote`). A
  * test checks that each is written exactly as the kernel writes it.
  */
 import type { Template } from '../../kit/core/app.ts';
