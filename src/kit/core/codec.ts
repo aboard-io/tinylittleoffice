@@ -138,6 +138,8 @@ export function packDoc(doc: string): { flag: Flag; bytes: Uint8Array } {
 
 /** The most a document may inflate to, so a small link cannot unpack to gigabytes. */
 export const MAX_DOC_BYTES = 4 * 1024 * 1024;
+/** Whether a document is too long for a link: one that long would not open again. */
+export const tooLong = (text: string): boolean => text.length > MAX_DOC_BYTES || (text.length > MAX_DOC_BYTES / 3 && new TextEncoder().encode(text).length > MAX_DOC_BYTES);
 
 /** How much of a link is inflated at a time, in bytes. Deflate grows at most about a thousandfold. */
 const SLICE = 1024;

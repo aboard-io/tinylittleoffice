@@ -54,6 +54,8 @@ shell-open-it = 열기
 shell-save-in-browser-is-off = ‘브라우저에 저장’이 꺼져 있어 아무것도 저장되지 않습니다. 메뉴에서 켜세요.
 # en: d623bd339b8ae0d991941d94a2231761afcac817
 shell-storage-is-full = 이 브라우저의 저장 공간이 가득 차서 이 문서를 저장하지 못했습니다. 링크를 복사하거나 저장된 문서를 삭제하세요.
+# en: 08859ea8c912d0be5e19a41c98421d991830b40f
+shell-document-too-long = 이 문서는 링크에 담기에는 너무 길어서 마지막 변경 내용이 저장되지 않았습니다. 계속하려면 문서를 줄이세요.
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = 앱으로 건너뛰기
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

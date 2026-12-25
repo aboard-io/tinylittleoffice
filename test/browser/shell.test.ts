@@ -4,8 +4,8 @@ import { test, expect, afterEach, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { link, mount, openShare, tick, until } from './helpers.ts';
 import { apps } from '../../src/kit/core/apps.ts';
-import { decodeDoc } from '../../src/kit/core/codec.ts';
-import { forgetAll, keep, library, localDay } from '../../src/kit/share/library.ts';
+import { decodeDoc, isSealed } from '../../src/kit/core/codec.ts';
+import { forgetAll, keep, Keeper, library, localDay } from '../../src/kit/share/library.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
 import { keeping, setKeeping, store } from '../../src/kit/core/store.ts';
 import { lockWith } from '../../src/kit/share/privacy.ts';
@@ -167,7 +167,7 @@ test('with Save in browser on, a document is kept, listed, updated and forgotten
     const first = library()[0];
     // It is named by its first words.
     expect(first).toMatchObject({ app: 'write', title: 'Launch notes', hash: location.hash });
-    expect(history.state).toEqual({ kept: first.id });
+    expect(history.state).toMatchObject({ kept: first.id });
     // The home page lists it under Write, with its time.
     shell = await mount('');
     const write = shell.querySelector('.to-app')!;
@@ -237,6 +237,71 @@ test('Back in the middle of typing keeps the words, and Forward shows them, with
   await saved(there);
 });
 
+test('going back and forward twice shows the last words, not those of the first time', async () => {
+  const shell = await mount('');
+  location.hash = '#/b2/write';
+  await type(shell, 'First');
+  await back(shell);
+  history.forward();
+  await until(() => shell.querySelector('to-text .tx p')?.textContent === 'First');
+  await type(shell, ' second', 5);
+  link();
+  await back(shell);
+  history.forward();
+  await until(() => !!shell.querySelector('to-text .tx p')?.textContent);
+  expect(shell.querySelector('to-text .tx p')!.textContent).toBe('First second');
+});
+
+test('with storage full, a reload shows the link’s newer words, and a new password leaves no unlocked copy', () =>
+  saved(async () => {
+    const shell = await mount('#/b2/write');
+    await type(shell, 'Saved.');
+    link();
+    await until(() => library().length === 1);
+    const real = Storage.prototype.setItem;
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+      if (localStorage.getItem('tinyoffice.library') !== null || v.length > 2000) throw new DOMException('full', 'QuotaExceededError');
+      real.call(this, k, v);
+    });
+    try {
+      await type(shell, ' Later.', 6);
+      const newer = link();
+      await until(() => shell.querySelector('to-toast')!.textContent!.includes('full'));
+      history.replaceState(history.state, '', newer);
+      document.body.innerHTML = '';
+      const again = document.body.appendChild(document.createElement('to-shell') as ToShell);
+      await until(() => !!again.querySelector('to-text .tx p'));
+      expect(again.querySelector('to-text .tx p')!.textContent).toBe('Saved. Later.');
+      const keeper = new Keeper();
+      keeper.adopt('');
+      keeper.soon({ app: 'write', title: '', hash: `#/b2/write/${await pack('Secret', await lockWith('pw'))}` });
+      keeper.flush();
+      expect(library().map((k) => isSealed(k.hash.split('/')[3]))).toEqual([true]);
+    } finally {
+      set.mockRestore();
+    }
+  }));
+
+test('an edit to a document opened by its saved link survives an immediate reload', () =>
+  saved(async () => {
+    const hash = `#/b2/write/${encodeDoc('Base.\n')}`;
+    keep({ id: 'k1', app: 'write', title: 'Base.', hash, at: Date.now() - 5000 });
+    const shell = await mount(hash);
+    await type(shell, ' More.', 5);
+    expect(history.state).toMatchObject({ kept: 'k1' });
+  }));
+
+test('a document too long for its link says so, and the link keeps the last text that fits', async () => {
+  const shell = await mount(`#/b2/write/${encodeDoc('Short.\n')}`);
+  await until(() => !!shell.querySelector('to-write-editor'));
+  const before = location.hash;
+  shell.querySelector('to-write-editor')!.dispatchEvent(new CustomEvent('docchange', { detail: 'long '.repeat(900_000), bubbles: true, composed: true }));
+  shell.flushLink();
+  expect(location.hash).toBe(before);
+  await until(() => shell.querySelector('to-toast')!.textContent!.includes('too long'));
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+});
+
 test('one saved document changed in two tabs becomes two, and neither is lost', () =>
   saved(async () => {
     const shell = await mount('#/b2/write');
@@ -250,7 +315,7 @@ test('one saved document changed in two tabs becomes two, and neither is lost', 
     await until(() => library().length === 2);
     expect(words()).toBe('Base. Ours.\n');
     expect(decodeDoc(library()[1].hash.split('/')[3])).toBe('Theirs.\n');
-    expect(history.state).toEqual({ kept: library()[0].id });
+    expect(history.state).toMatchObject({ kept: library()[0].id });
   }));
 
 test('with the browser’s storage full the link is still written, and closing asks', () =>

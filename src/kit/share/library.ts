@@ -6,7 +6,8 @@ import { keeping, store } from '../core/store.ts';
 import { language, t } from '../core/i18n.ts';
 import { dateString } from '../core/dates.ts';
 import type { AppDef } from '../core/app.ts';
-import { LINK } from '../core/route.ts';
+import { isSealed } from '../core/codec.ts';
+import { LINK, parseHash } from '../core/route.ts';
 import { toast } from '../core/say.ts';
 
 export interface Kept {
@@ -26,6 +27,8 @@ const valid = (k: Kept) => !!k && typeof k.id === 'string' && typeof k.app === '
 
 /** A kept document with the link prefix written now ("#/b2/" or "#/v2/"), so its own link still finds it after the beta ends. */
 const asWritten = (k: Kept): Kept => ({ ...k, hash: k.hash.replace(/^#\/[vb]2\//, LINK) });
+
+const sealedAt = (hash: string) => isSealed(parseHash(hash).payload);
 
 /** Every kept document, newest first. */
 export function library(): Kept[] {
@@ -137,7 +140,7 @@ export function firstFree(titles: string[], name: string): number {
 export class Keeper {
   /** The open document's entry: its id, and its hash as this tab last read or wrote it. */
   private at: { id: string | null; seen: string } = { id: null, seen: '' };
-  /** Documents the page left before their link was written, by id, while Save in browser is off. */
+  /** Documents the page left before their link was written, by id, while Save in browser is off or storage is full. */
   private away = new Map<string, Kept>();
   /** Whether the last keep failed because storage is full. The person is told once, not at every change. */
   full = false;
@@ -148,10 +151,11 @@ export class Keeper {
   get id() {
     return this.at.id;
   }
-  /** The entry history.state names, whose document can be newer than the address: a reload does not wait for the link to be written. */
+  /** The entry history.state names, if it is newer than the address: a reload does not wait for the link to be written. */
   newest(): Kept | null {
-    const id = (history.state as { kept?: unknown } | null)?.kept;
-    return typeof id === 'string' ? (library().find((k) => k.id === id) ?? this.away.get(id) ?? null) : null;
+    const { kept, linked = 0 } = (history.state ?? {}) as { kept?: string; linked?: number };
+    const [entry] = [...library(), ...this.away.values()].filter((k) => k.id === kept && k.at >= linked).sort((a, b) => b.at - a.at);
+    return entry ?? null;
   }
   /** Finds this document's entry: the one in history.state, else the one kept with this link. */
   adopt(hash: string) {
@@ -159,11 +163,12 @@ export class Keeper {
     const entry = library().find((k) => (typeof kept === 'string' ? k.id === kept : k.hash === hash));
     this.at = { id: typeof kept === 'string' ? kept : (entry?.id ?? null), seen: entry?.hash ?? '' };
   }
-  state = () => (this.id ? { kept: this.id } : null);
+  /** What history.state holds: the entry's id, and when the address was last known to hold the document. */
+  state = () => (this.id ? { kept: this.id, linked: Date.now() } : null);
   /** Names the entry at a document's first change, so a reload finds it before its link is written. */
   begin() {
-    if (this.id) return;
-    this.at.id = crypto.randomUUID();
+    if ((history.state as { kept?: string } | null)?.kept) return;
+    this.at.id ??= crypto.randomUUID();
     history.replaceState(this.state(), '');
   }
   soon(entry: Omit<Kept, 'id' | 'at'>, wait = 800) {
@@ -188,20 +193,29 @@ export class Keeper {
     this.pending = null;
     if (pending) this.put(at, pending);
     return (entry) => {
-      const id = (at.id ??= crypto.randomUUID());
-      if (keeping()) this.put(at, { ...entry, id, at: Date.now() });
-      else this.away.set(id, { ...entry, id, at: Date.now() });
+      const last = { ...entry, id: (at.id ??= crypto.randomUUID()), at: Date.now() };
+      if (!keeping() || !this.put(at, last)) this.away.set(at.id, { ...last, id: at.id });
     };
   }
-  /** Writes an entry. If another tab has changed it since this one read it, this one becomes an entry of its own. */
-  private put(at: { id: string | null; seen: string }, entry: Kept) {
+  /**
+   * Writes an entry, and returns whether there was room. If another tab has changed it since this one read it, this one
+   * becomes an entry of its own.
+   */
+  private put(at: { id: string | null; seen: string }, entry: Kept): boolean {
     const stored = library().find((k) => k.id === entry.id);
     if (stored && stored.hash !== at.seen && stored.hash !== entry.hash) at.id = crypto.randomUUID();
     const was = this.full;
-    this.full = !keep({ ...entry, id: at.id!, at: Date.now() });
+    const put = () => keep({ ...entry, id: at.id!, at: Date.now() });
+    this.full = !put();
+    // A document given a password must not leave its unlocked copy behind, whether or not the locked one fits.
+    if (this.full && stored && stored.id === at.id && sealedAt(entry.hash) && !sealedAt(stored.hash)) {
+      forget(stored.id);
+      this.full = !put();
+    }
     if (!this.full) at.seen = entry.hash;
     else if (!was) toast(t('shell-storage-is-full'));
     this.told();
+    return !this.full;
   }
 }
 

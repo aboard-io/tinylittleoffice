@@ -24,7 +24,7 @@ import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import type { AppDef, Doc, DocChange, Editor } from './app.ts';
 import { appOf, siteRoot } from './apps.ts';
 import { host } from './host.ts';
-import { decodeDoc, encodeDoc, withBreaks } from './codec.ts';
+import { decodeDoc, encodeDoc, tooLong, withBreaks } from './codec.ts';
 import { withHead, takeHead } from '../../doc/tlo.ts';
 import type { Head } from '../../doc/model.ts';
 import { isWholeSeal, type Locker, pack } from '../share/crypt.ts';
@@ -155,6 +155,7 @@ export class ToShell extends LitElement {
   private pendingView = ''; // a view asked for in the link ("text.png/…"), done once the editor is up
   /** The payload's length with its breaks (withBreaks), which the meter and Share compare with the limit. */
   private payloadLength = 0;
+  private long = false; // whether the document is too long for its link
   private kept = new Keeper(() => this.guard()); // this document's entry in the library
   private staged: Doc | null = null; // the editor's last text, not yet in the link; null when the link is up to date
   private projectTimer = 0;
@@ -318,6 +319,7 @@ export class ToShell extends LitElement {
     this.app = def ? id : null;
     this.pendingView = view;
     this.changed = false;
+    this.long = false;
     this.copied = false;
     this.payloadLength = withBreaks(payload).length;
     // A newer version's payload is not decoded, since this codec could misread it as another document. A sealed
@@ -449,6 +451,10 @@ export class ToShell extends LitElement {
     this.doc = blank ? doc : this.envelopeOn(doc);
     this.changed = true;
     this.copied = false;
+    // The link keeps the last text that fits.
+    const was = this.long;
+    this.long = tooLong(this.doc);
+    if (this.long) return void (was || toast(t('shell-document-too-long')));
     const sealing = this.sealing;
     const run = ++sealing.run;
     const entry = this.entry();
@@ -496,9 +502,9 @@ export class ToShell extends LitElement {
 
   /* ---------- leaving a document that lives only in its link ---------- */
 
-  /** Whether leaving would lose the document: it has changed, its link has not been copied since, and Save in browser is off or the browser's storage is full. */
+  /** Whether leaving would lose the document: it has changed, its link has not been copied since, and Save in browser is off, the browser's storage is full, or it is too long for a link. */
   private get onlyInLink(): boolean {
-    return !!this.def && (!keeping() || this.kept.full) && (this.changed || this.staged !== null) && !this.copied;
+    return !!this.def && (!keeping() || this.kept.full || this.long) && (this.changed || this.staged !== null) && !this.copied;
   }
   /** Registers the browser's closing warning only while leaving would lose the document. */
   private guard() {

@@ -655,6 +655,29 @@ test('one change past what an entry holds goes in several that make the same doc
   }
 }, 60_000);
 
+test('changes wait while the journal is full and the document is too long for a snapshot', async () => {
+  const store = new MemStore();
+  const done = served(store);
+  try {
+    const { address } = await newShared(SERVICE, 'write', '.\n', 'ann');
+    const a = (await openShared(address, 'ann'))!;
+    a.changed([insert(0, 0, 'k'.repeat(180_000))]);
+    await until(() => a.status === 'saved');
+    a.changed([insert(0, 0, 'm'.repeat(150_000))]);
+    await until(() => a.status === 'saved');
+    const row = [...store.journals.values()][0];
+    row.bytes = MAX_BYTES;
+    a.changed([insert(0, 0, 'one ')]);
+    await until(() => a.status === 'failed');
+    row.bytes = 0;
+    await until(() => a.status === 'saved');
+    expect(await textAt(address, a.seq)).toMatch(/^one m/);
+    await a.close();
+  } finally {
+    done();
+  }
+});
+
 test('a change no entry can hold is dropped and said so: the status, the document as the journal has it; the next change is taken', async () => {
   const store = new MemStore();
   const done = served(store);

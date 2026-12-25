@@ -60,6 +60,8 @@ shell-open-it = L’ouvrir
 shell-save-in-browser-is-off = Enregistrer dans le navigateur est désactivé : rien n’est donc enregistré. Activez-le dans le menu.
 # en: d623bd339b8ae0d991941d94a2231761afcac817
 shell-storage-is-full = Le stockage de ce navigateur est plein : ce document n’est pas enregistré. Copiez son lien, ou supprimez un document enregistré.
+# en: 08859ea8c912d0be5e19a41c98421d991830b40f
+shell-document-too-long = Ce document est trop long pour son lien : les dernières modifications ne sont pas enregistrées. Raccourcissez-le pour continuer.
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = Aller aux applis
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

@@ -49,6 +49,7 @@ shell-nothing-to-keep-yet = Nothing to save yet
 shell-open-it = Open it
 shell-save-in-browser-is-off = Save in browser is off, so nothing is saved. Turn it on in the menu.
 shell-storage-is-full = This browser’s storage is full, so this document isn’t saved. Copy its link, or delete a saved document.
+shell-document-too-long = This document is too long for its link, so the last changes are not saved. Shorten it to go on.
 shell-skip-to-apps = Skip to the apps
 shell-skip-to-document = Skip to the document
 shell-this-device-keeps-another-version = A different version of “{ $title }” from { $when } is saved on this device.

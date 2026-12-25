@@ -59,6 +59,8 @@ shell-open-it = Aprilo
 shell-save-in-browser-is-off = Salva nel browser è disattivato, quindi non viene salvato nulla. Attivalo nel menu.
 # en: d623bd339b8ae0d991941d94a2231761afcac817
 shell-storage-is-full = Lo spazio di questo browser è pieno, quindi questo documento non è salvato. Copia il suo link, o elimina un documento salvato.
+# en: 08859ea8c912d0be5e19a41c98421d991830b40f
+shell-document-too-long = Questo documento è troppo lungo per il suo link, quindi le ultime modifiche non sono salvate. Accorcialo per continuare.
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = Vai alle app
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

@@ -59,6 +59,8 @@ shell-open-it = Abrir
 shell-save-in-browser-is-off = Salvar no navegador está desativado, então nada é salvo. Ative no menu.
 # en: d623bd339b8ae0d991941d94a2231761afcac817
 shell-storage-is-full = O armazenamento deste navegador está cheio, então este documento não foi salvo. Copie o link dele ou exclua um documento salvo.
+# en: 08859ea8c912d0be5e19a41c98421d991830b40f
+shell-document-too-long = Este documento é longo demais para o link, então as últimas alterações não foram salvas. Encurte-o para continuar.
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = Ir para os apps
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

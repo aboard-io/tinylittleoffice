@@ -58,6 +58,8 @@ shell-open-it = Openen
 shell-save-in-browser-is-off = Opslaan in browser staat uit, dus er wordt niets opgeslagen. Zet het aan in het menu.
 # en: d623bd339b8ae0d991941d94a2231761afcac817
 shell-storage-is-full = De opslag van deze browser is vol, dus dit document is niet opgeslagen. Kopieer de link, of verwijder een opgeslagen document.
+# en: 08859ea8c912d0be5e19a41c98421d991830b40f
+shell-document-too-long = Dit document is te lang voor zijn link, dus de laatste wijzigingen zijn niet bewaard. Maak het korter om verder te gaan.
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = Direct naar de apps
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

@@ -196,12 +196,15 @@ export async function openShared(address: string, by: string): Promise<Shared | 
     if ('seq' in r) seq = snapshotAt = r.seq;
     return r;
   };
-  /** Appends `ops`, which make `next`. A full journal has room again after a snapshot, when it can drop what came before. */
+  /**
+   * Appends `ops`, which make `next`. A full journal has room again after a snapshot, when it can drop what came before.
+   * It stays full for a document too long for a snapshot's one entry; then the changes wait here as `failed`.
+   */
   const send = async (ops: Op[], next: Doc): Promise<Appended> => {
     const append = () => journal.append(seq + 1, 'ops', { by, at: Date.now(), client, ops } satisfies Ops);
     const r = await append().catch(async (e) => {
       if (!(e instanceof JournalError && e.status === 413)) throw e;
-      const s = await snap();
+      const s = await snap().catch(() => Promise.reject(e));
       return 'seq' in s ? append() : s;
     });
     if ('seq' in r) [seq, pending, doc] = [r.seq, pending.slice(ops.length), next];
@@ -224,7 +227,7 @@ export async function openShared(address: string, by: string): Promise<Shared | 
             continue;
           }
           const r = await send(ops, next).catch((e) => {
-            if (e instanceof JournalError && (e.status === 400 || e.status === 413)) return null;
+            if (e instanceof JournalError && e.status === 400) return null;
             throw e;
           });
           if (!r) await reset();
