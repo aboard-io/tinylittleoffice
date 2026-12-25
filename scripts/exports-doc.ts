@@ -46,6 +46,9 @@ ${KIT_FORMATS.map(
 Text files are UTF-8. Only CSV has a byte order mark, which Excel needs. A file is named after the document's title, or
 after its kind if it has none.
 
+In CSV, words that a spreadsheet would read as a formula have an apostrophe in front: those that begin with \`=\` or \`@\`,
+and those that begin with \`+\` or \`-\` and hold \`(\`, \`!\` or \`|\`.
+
 An animation plays in a link, an embed, a slideshow and a web page. In print, a PDF or a PNG it is a still picture.
 
 ## Each app's own

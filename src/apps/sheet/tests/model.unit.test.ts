@@ -1,10 +1,12 @@
 // The sheet's model under Node, with no DOM: how a document is read as a sheet, and the ops each command gives.
+import fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { createHash } from 'node:crypto';
 import { strFromU8, unzipSync } from 'fflate';
 import { pageSvg } from '../../../kit/draw/draw.ts';
 import { applyAll, invertAll, parse, tableAt, write, type Doc } from '../../../doc/index.ts';
 import { chartData, suggestChart } from '../../../kit/draw/chart.ts';
+import { csv } from '../../../kit/file/csv.ts';
 import { toExcelFormula } from '../../../kit/file/xlsx.ts';
 import {
   addColumn,
@@ -338,6 +340,15 @@ test('CSV and Excel have the column names, then values or formulas', () => {
     'VLOOKUP("a,b", A1:C9, IF(1,2,3),FALSE)+_xlfn.XLOOKUP(1,A1:A2,B1:B2)+VLOOKUP(1,A1:B2,2,TRUE)',
   );
   expect(toExcelFormula('=1+#REF')).toBe('1+#REF!');
+  // A newer function has Excel's prefix, and a chain of powers has brackets, since Excel reads one from the left.
+  expect(toExcelFormula('=days(B1,A1)')).toBe('_xlfn.DAYS(B1,A1)');
+  const excel = (f: string) => toExcelFormula(f);
+  expect(excel('=2^3^2')).toBe('2^(3^2)');
+  expect(excel('=2^3^2^1+1')).toBe('2^(3^(2^1))+1');
+  expect(excel('=-2^-3^2*4')).toBe('-2^(-3^2)*4');
+  expect(excel('=SUM(A1^A2^2,(1+1)^SUM(1,2)^2%)/2^1E-3^2')).toBe('SUM(A1^(A2^2),(1+1)^(SUM(1,2)^2%))/2^(1E-3^2)');
+  expect(excel('="2^3^2"&2^2&"^"&3^2=4')).toBe('"2^3^2"&2^2&"^"&3^2=4');
+  expect(excel('=-2^2')).toBe('-2^2');
   const xlsx = def.exports!.find((x) => x.ext === 'xlsx')!.build(MODEL, { def, title: '', link: '' }) as Uint8Array;
   expect(xlsx.length).toBeGreaterThan(500);
   expect([xlsx[0], xlsx[1]]).toEqual([0x50, 0x4b]);
@@ -350,7 +361,7 @@ test('CSV and Excel have the column names, then values or formulas', () => {
 
 test('escaped text is exported as text, not as a formula', () => {
   const kept = "Item | Note:rich | Total:number\n--- | --- | ---\n'=SUM(1) | \\\\=SUM(2) | =1+1\n";
-  expect(sheetToCsv(parse(kept), ',')).toBe('Item,Note,Total\r\n=SUM(1),=SUM(2),2\r\n');
+  expect(sheetToCsv(parse(kept), ',')).toBe("Item,Note,Total\r\n'=SUM(1),'=SUM(2),2\r\n");
   const book = def.exports!.find((x) => x.ext === 'xlsx')!.build(kept, { def, title: '', link: '' }) as Uint8Array;
   const sheet = strFromU8(unzipSync(book)['xl/worksheets/sheet1.xml']);
   // The text is written as inline strings without its escape. The one formula is a formula.
@@ -572,4 +583,26 @@ test("a wide sheet's thumbnail is landscape with only its first six columns", ()
   // A sheet with a chart has the chart as its thumbnail, which is already landscape.
   const chart = def.view('---\nchart: bar\n---\n' + SHEET10, { small: true, thumb: true })[0];
   expect(chart.w).toBeGreaterThan(chart.h);
+});
+
+test('words that a spreadsheet would read as a formula have an apostrophe in the CSV', () => {
+  const cells = (...words: string[]) => csv([words]).trimEnd();
+  expect(sheetToCsv(parse(`Link | B\n--- | ---\n'=HYPERLINK("http://e.vil";"x") | 1\n`), ',')).toBe(`Link,B\r\n"'=HYPERLINK(""http://e.vil"";""x"")",1\r\n`);
+  // The column's name, and the words that a formula makes.
+  expect(sheetToCsv(parse('@SUM(1) | B\n--- | ---\n="="&"1+1" | =0-5\n'), ',')).toBe("'@SUM(1),B\r\n'=1+1,-5\r\n");
+  expect(cells('@home', '\t=1', '\r=1', "+cmd|' /C calc'!A0", '-SUM(1)', '=1')).toBe(`'@home,'\t=1,"'\r=1",'+cmd|' /C calc'!A0,'-SUM(1),'=1`);
+  // Phone numbers, negative numbers and other words stay as they are.
+  expect(cells('+44 20 7946 0958', '-5', '-$1.50', '- milk', 'a=b', "'Tis", 'me@x.example')).toBe("+44 20 7946 0958,-5,-$1.50,- milk,a=b,'Tis,me@x.example");
+});
+
+test('the words of a CSV are read back by taking off the apostrophe', () => {
+  const guarded = /^'(?='*(?:[=@\t\r]|[+-][^]*[(!|]))/;
+  fc.assert(
+    fc.property(fc.string({ unit: fc.constantFrom("'", '=', '@', '\t', '\r', '+', '-', '(', '|', '"', ',', 'a', '1', '\n') }), (words) => {
+      const line = csv([[words]]).slice(0, -2);
+      const cell = line.startsWith('"') ? line.slice(1, -1).replace(/""/g, '"') : line;
+      expect(cell).not.toMatch(/^[=@\t\r]|^[+-][^]*[(!|]/);
+      expect(cell.replace(guarded, '')).toBe(words);
+    }),
+  );
 });
