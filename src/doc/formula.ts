@@ -15,7 +15,7 @@
  * text or on a slide is worked out in place, as a sheet's is.
  */
 import type { ColType, Doc } from './model.ts';
-import { dayToYmd, firstTable, namedCells, refToRC, tableAt, ymdString, ymdToDay, type Table } from './table.ts';
+import { dayToYmd, firstTable, mapRefs, namedCells, refToRC, shiftFormula, tableAt, usedSize, ymdString, ymdToDay, type Table } from './table.ts';
 
 /** Every function the engine knows: name, example arguments, what it does. */
 export const FUNCTIONS: [string, string, string][] = [
@@ -565,6 +565,54 @@ export function formulaReads(raw: string, named: Map<string, [number, number]>):
     else if (tok.t === 'fn' && tok.v !== 'AVERAGE' && !FUNCTIONS.some(([f]) => f === tok.v)) unknown.push(tok.v);
   }
   return { cells, unknown };
+}
+
+/** The functions that make a total. */
+const TOTALS = /\b(SUM|AVG|AVERAGE|MIN|MAX|COUNT|MEDIAN|PRODUCT|SUMIF|COUNTIF)\s*\(/i;
+
+/**
+ * The first of the last rows a sort leaves in place, or the number of rows. Those are the totals: from the first row
+ * with no typed number and a formula over every row above it (=SUM(B1:B6) in row 7), if every row below holds no typed
+ * number, or reads a total, or is read by one ("Pay", then "Left over"). So is any row right above them or at the
+ * table's end that would point at itself if it moved: one with a formula that reads other rows of its own column
+ * (=B1+B2), unless that is the formula of the row above copied down.
+ */
+export function footRow(t: Table): number {
+  const n = usedSize(t).rows;
+  const raw = (r: number, c: number) => t.rows[r]?.[c] ?? '';
+  const typed = (r: number) => t.cols.some((col, c) => !raw(r, c).startsWith('=') && typeof parseLiteral(raw(r, c), col.type) === 'number');
+  /** Each reference in row r: its first row, last row and column. */
+  const reads = (r: number, only = /^/): [number, number, number][] => {
+    const out: [number, number, number][] = [];
+    t.cols.forEach((_, c) => {
+      const f = raw(r, c);
+      // A formula copied down from the row above (a running total) is data, not a total row.
+      if (!only.test(f) || (only === TOTALS && r > 0 && shiftFormula(raw(r - 1, c), 1, 0) === f)) return;
+      mapRefs(f, (a, b = a) => (out.push([Math.min(a.r, b.r), Math.max(a.r, b.r), Math.min(a.c, b.c)]), null));
+    });
+    return out;
+  };
+  const between = (from: number, to: number, c: number, ok: (v: string) => boolean) => Array.from({ length: Math.max(0, to - from) }, (_, i) => raw(from + i, c)).every(ok);
+  const isWords = (c: number) => (v: string) => !v.startsWith('=') && typeof parseLiteral(v, t.cols[c].type) !== 'number';
+  const totals = (r: number) => !typed(r) && reads(r, TOTALS).some(([a, b, c]) => b > a && b < r && c < t.cols.length && between(0, a, c, isWords(c)) && between(b + 1, r, c, (v) => v === ''));
+  let foot = n;
+  for (let f = 1; f < n && foot === n; f++) {
+    if (!totals(f)) continue;
+    const under = Array.from({ length: n - f }, (_, i) => f + i);
+    const joined = (r: number) => reads(r).some(([a, b]) => a >= f && b < r) || under.some((k) => k > r && reads(k).some(([a, b]) => a === r && b === r));
+    if (under.every((r) => !typed(r) || joined(r))) foot = f;
+  }
+  const blank = (r: number) => t.cols.every((_, c) => raw(r, c) === '');
+  /** Whether a formula in row r reads other rows of its own column and is not the one above copied down. */
+  const fixed = (r: number) =>
+    t.cols.some((_, c) => {
+      const f = raw(r, c);
+      let own = false;
+      mapRefs(f, (a, b = a) => ((own ||= Math.min(a.c, b.c) <= c && c <= Math.max(a.c, b.c) && (a.r !== r || b.r !== r)), null));
+      return own && shiftFormula(raw(r - 1, c), 1, 0) !== f;
+    });
+  for (let r = foot - 1; r > 0 && (blank(r) || fixed(r)); r--) if (!blank(r)) foot = r;
+  return foot;
 }
 
 /** The table at block `at` (the document's first, unless said) worked out; null where there is no table. */

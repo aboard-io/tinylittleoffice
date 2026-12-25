@@ -67,6 +67,8 @@ shell-nothing-to-keep-yet = Jeszcze nic do zapisania
 shell-open-it = Otwórz
 # en: ef6e207cc7cea57220ad9a73fc6040b0085bf63e
 shell-save-in-browser-is-off = „Zapisuj w przeglądarce” jest wyłączone, więc nic nie jest zapisywane. Włącz to w menu.
+# en: d623bd339b8ae0d991941d94a2231761afcac817
+shell-storage-is-full = Pamięć tej przeglądarki jest pełna, więc ten dokument nie jest zapisany. Skopiuj jego link albo usuń zapisany dokument.
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = Przejdź do aplikacji
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

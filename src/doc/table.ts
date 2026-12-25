@@ -305,31 +305,93 @@ export function pasteCells(t: { cols: Column[] }, r: number, c: number, text: st
   return { r: g.r0, c: g.c0, values, range: g };
 }
 
+/** A cell in a formula's reference: its row and column, from 0. */
+interface Corner {
+  r: number;
+  c: number;
+}
+/**
+ * A formula with each reference replaced by what `to` returns for it, or kept if that is null. `to` gets the cell, or a
+ * range's two ends in the order written. Quoted words and text that names no cell are left alone.
+ */
+export function mapRefs(raw: string, to: (a: Corner, b?: Corner) => string | null): string {
+  if (!raw.startsWith('=')) return raw;
+  const corner = (ref: string): Corner | null => {
+    const at = refToRC(ref.toUpperCase());
+    return at && { r: at[0], c: at[1] };
+  };
+  return raw.replace(/"[^"]*"|\b([A-Za-z]\d{1,4})(?::([A-Za-z]\d{1,4}))?\b/g, (whole: string, x?: string, y?: string) => {
+    const a = x ? corner(x) : null;
+    const b = y ? corner(y) : undefined;
+    return (a && b !== null ? to(a, b) : null) ?? whole;
+  });
+}
+
+/** A value a sort treats as a number: one worked out, or words that write one. Else NaN. */
+const numberIn = (v: string | number) => (typeof v === 'number' ? v : /^[+-]?(\d+\.?\d*|\.\d+)%?$/.test(v.trim()) ? parseFloat(v) : NaN);
+
+/** A formula's references to cells of row `from`, its own, once that row is row `to`: a cell, and a range within the row. */
+const ownRow = (raw: string, from: number, to: number): string =>
+  from === to ? raw : mapRefs(raw, (a, b) => (a.r !== from || (b && b.r !== from) ? null : rcToRef(to, a.c) + (b ? ':' + rcToRef(to, b.c) : '')));
+
+/** The columns a formula in row `r` reads in its own row, and those it reads in other rows. */
+function readsOf(raw: string, r: number): { own: string; other: Set<number> } {
+  const own = new Set<number>();
+  const other = new Set<number>();
+  mapRefs(raw, (a, b = a) => {
+    const at = a.r !== r || b.r !== r ? other : own;
+    for (let c = Math.min(a.c, b.c); c <= Math.max(a.c, b.c); c++) at.add(c);
+    return null;
+  });
+  return { own: [...own].sort().join(), other };
+}
+
+/**
+ * The columns whose cells a sort leaves in place, and the first row it moves. Such a column is one formula copied down
+ * that reads other rows, as a balance does (=F1+D2-E2); its first cell may differ. A balance runs from its first cell,
+ * so the rows above that stay, and that row too unless its formula reads the same cells of its row as the ones below.
+ */
+function inPlace(t: { cols: Column[]; rows: string[][] }, used: number): { cols: Set<number>; from: number } {
+  const cols = new Set<number>();
+  let from = 0;
+  t.cols.forEach((_, c) => {
+    const [top, step, ...rest] = Array.from({ length: used }, (_, r) => r).filter((r) => cellAt(t, r, c) !== '');
+    if (step === undefined || !cellAt(t, step, c).startsWith('=')) return;
+    const as = (r: number) => shiftFormula(cellAt(t, step, c), r - step, 0) === cellAt(t, r, c);
+    const { own, other } = readsOf(cellAt(t, step, c), step);
+    if (!other.size || !rest.every(as) || (!rest.length && !as(top))) return;
+    cols.add(c);
+    if (other.has(c)) from = Math.max(from, readsOf(cellAt(t, top, c), top).own === own ? top : top + 1);
+  });
+  return { cols, from };
+}
+
 /**
  * The rows in order of column `c`, numbers before words, blanks last, as
  * the cells to write from the top. (The names above the columns are not a
- * row.) Formulas move with their rows as they are.
+ * row.) A cell goes by its value, where `values` (evaluateTable) gives them, and a formula
+ * that reads cells of its own row reads them there still; what it names in
+ * other rows, a sum's range above all, stays as it is. A column that runs
+ * down the rows, such as a balance, stays in place (inPlace). The rows from
+ * `used` on (a total: formula.ts footRow) are left where they are.
  */
-export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, descending = false): Cells {
-  const used = usedSize(t).rows;
-  const num = (s: string) => (/^[+-]?(\d+\.?\d*|\.\d+)%?$/.test(s.trim()) ? parseFloat(s) : NaN);
-  const key = (row: string[]) => row[c] ?? '';
-  const sorted =
-    used < 2
-      ? t.rows.slice(0, used)
-      : t.rows
-          .slice(0, used)
-          .map((row, i) => ({ row, i }))
-          .sort((a, b) => {
-            const x = key(a.row),
-              y = key(b.row);
-            if (x === '' || y === '') return x === '' ? (y === '' ? a.i - b.i : 1) : -1;
-            const nx = num(x),
-              ny = num(y);
-            const d = !isNaN(nx) && !isNaN(ny) ? nx - ny : isNaN(nx) === isNaN(ny) ? x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' }) : isNaN(nx) ? 1 : -1;
-            return (descending && x !== '' && y !== '' ? -d : d) || a.i - b.i;
-          })
-          .map(({ row }) => row);
+export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, descending = false, values?: (string | number | null)[][], used = usedSize(t).rows): Cells {
+  const key = (row: string[], i: number) => (values ? values[i]?.[c] : row[c]) ?? '';
+  const { cols, from } = inPlace(t, used);
+  const sorted = t.rows
+    .slice(0, used)
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => {
+      if (a.i < from || b.i < from) return a.i - b.i;
+      const x = key(a.row, a.i),
+        y = key(b.row, b.i);
+      if (x === '' || y === '') return x === '' ? (y === '' ? a.i - b.i : 1) : -1;
+      const nx = numberIn(x),
+        ny = numberIn(y);
+      const d = !isNaN(nx) && !isNaN(ny) ? nx - ny : isNaN(nx) === isNaN(ny) ? String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' }) : isNaN(nx) ? 1 : -1;
+      return (descending && x !== '' && y !== '' ? -d : d) || a.i - b.i;
+    })
+    .map(({ row, i }, to) => row.map((v, k) => (cols.has(k) ? t.rows[to][k] : ownRow(v, i, to))));
   return { r: 0, c: 0, values: sorted };
 }
 

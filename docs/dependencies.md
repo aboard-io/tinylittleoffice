@@ -107,7 +107,7 @@ the picker; neither source is a dependency.
 ## For building and testing
 
 None of these reaches the site; they build it, check it and deploy it. With what they bring, the lockfile
-holds 196 packages for development.
+holds 198 packages for development.
 
 | Package | Version | License | The native API it beat, and why | Adds |
 | --- | --- | --- | --- | --- |
@@ -121,6 +121,6 @@ holds 196 packages for development.
 | `playwright` | 1.64.0 | Apache-2.0 | The browsers themselves (Chromium, WebKit) for the browser tests and e2e, pinned to @playwright/test's version. Tests only. | not shipped |
 | `prettier` | 3.9.10 | MIT | The one style of the code (npm run format writes it, npm run lint checks it: .prettierrc is single quotes, lines to 200, templates left as written). Node has no formatter, and a style held by hand drifted with every builder. Not built into the site. | not shipped |
 | `typescript` | 7.0.2 | Apache-2.0 | The type check (npm run lint), and its scanner reads the source for the lints of the code (test/lints.ts: the words in templates, the module graph). Node strips types natively and runs the scripts as written, but checks none of them, and has no tokenizer for TypeScript. Not built into the site. | not shipped |
-| `vite` | 8.3.4 | MIT | The build. Browsers load ES modules unbundled, but a page per app, one app file and the templates and languages beside it under hashed names a browser may keep forever, the service worker's list, minified code and the CSP's script hashes are a build's work. The service worker itself (src/sw.ts) is the browser's own Service Worker and Cache Storage, with no library. Not built into the site. | not shipped |
+| `vite` | 8.4.4 | MIT | The build. Browsers load ES modules unbundled, but a page per app, one app file and the templates and languages beside it under hashed names a browser may keep forever, the service worker's list, minified code and the CSP's script hashes are a build's work. The service worker itself (src/sw.ts) is the browser's own Service Worker and Cache Storage, with no library. Not built into the site. | not shipped |
 | `vitest` | 5.0.5 | MIT | The unit and browser tests. node:test runs the unit tests' shape but not in a browser; one runner for both layers keeps one way to write a test. Not built into the site. | not shipped |
 | `wrangler` | 4.157.0 | MIT OR Apache-2.0 | Deploys the two Workers and runs them locally (npm run deploy, tinier:dev). Cloudflare's REST API could, by hand; wrangler is Cloudflare's own tool for it. Not built into the site. | not shipped |

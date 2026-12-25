@@ -9,7 +9,7 @@ import { addColumn, deleteRows, insertRows, moveRows, putRect, reorderRefs, rows
 import { chartOf, chartOfSheet, gridPage, sheetPages, sheetToCsv, tablePage } from '../view.ts';
 import { templates } from '../templates.ts';
 import def from '../def.ts';
-import { fillCells, clearCells, sortRows } from '../../../doc/index.ts';
+import { evaluateTable, fillCells, footRow, clearCells, sortRows } from '../../../doc/index.ts';
 
 const SHEET = 'Item | Cost:money\n--- | ---\nRent | 1200\nFood | 450\nTotal | =SUM(B1:B2)\n';
 const MODEL =
@@ -115,9 +115,10 @@ test('a column goes by what it holds until renamed; renamed, it keeps its name w
 
 test('sort, fill, clear and paste write rectangles; a sort moves whole rows through the lock; the chart and the lock are head fields', () => {
   const sorted = after(SHEET, (d) => sortBy(d, 1, true));
-  expect(colA(sorted)).toEqual(['Total', 'Rent', 'Food']);
+  expect(colA(sorted)).toEqual(['Rent', 'Food', 'Total']);
+  // The last row reads the one above it (=visitors-C1), so it would read itself if it moved.
   const m = after(MODEL, (d) => sortBy(d, 4, false));
-  expect(tableAt(parse(m), 0)!.rows.map((r) => r[3])).toEqual(['Rate', 'Visitors']);
+  expect(tableAt(parse(m), 0)!.rows.map((r) => r[3])).toEqual(['Visitors', 'Rate']);
   // A fill down of the first row of a block.
   const doc = parse(SHEET);
   const filled = write(applyAll(doc, putRect(doc, fillCells(tableAt(doc, 0)!, { r0: 2, c0: 1, r1: 2, c1: 1 }, { r0: 2, c0: 1, r1: 4, c1: 1 }))));
@@ -393,4 +394,34 @@ test('a thumbnail of a ten-column sheet is landscape: the first six columns at a
   // A charted sheet's thumbnail is its chart, landscape already.
   const chart = def.view('---\nchart: bar\n---\n' + SHEET10, { small: true, thumb: true })[0];
   expect(chart.w).toBeGreaterThan(chart.h);
+});
+
+test('sorting rows keeps each formula reading its own row', () => {
+  const rent = 'Who | Room:number | Share:number\n--- | --- | ---\nDana | 120 | =B1*2\nAnn | 200 | =SUM(B2:B2)*2\nBob | 90 | =B3/SUM(B1:B3)*820\n';
+  const shares = (text: string) => Object.fromEntries(readSheet(parse(text)).values.map((r) => [r[0], r[2]]));
+  const was = { Dana: 240, Ann: 400, Bob: 180 };
+  expect(shares(rent)).toEqual(was);
+  const byName = after(rent, (d) => sortBy(d, 0));
+  expect(colA(byName)).toEqual(['Ann', 'Bob', 'Dana']);
+  expect(shares(byName)).toEqual(was);
+  expect(tableAt(parse(byName), 0)!.rows.map((r) => r[2])).toEqual(['=SUM(B1:B1)*2', '=B2/SUM(B1:B3)*820', '=B3*2']);
+  expect(colA(after(rent, (d) => sortBy(d, 2)))).toEqual(['Bob', 'Dana', 'Ann']);
+  expect(colA(after(rent, (d) => sortBy(d, 2, true)))).toEqual(['Ann', 'Dana', 'Bob']);
+});
+
+const isError = (v: unknown) => typeof v === 'string' && v.startsWith('#');
+test('a template sorted by any column has no new error, and its totals come to the same', () => {
+  // The cup's semifinals name the winners of certain rows, so its rows have one order.
+  for (const { id, doc: text } of templates().filter((x) => x.id !== 'bracket')) {
+    const doc = parse(text);
+    const t = tableAt(doc, 0)!;
+    const was = evaluateTable(t).values;
+    const totals = (v: typeof was) => v.slice(footRow(t)).map((r) => r.map((x) => (typeof x === 'number' ? +x.toFixed(6) : x)));
+    for (let c = 0; c < t.cols.length; c++)
+      for (const down of [false, true]) {
+        const now = evaluateTable(tableAt(applyAll(doc, sortBy(doc, c, down)), 0)!).values;
+        expect(now.flat().filter(isError), `${id} by ${t.cols[c].name}`).toStrictEqual(was.flat().filter(isError));
+        expect(totals(now), `${id} by ${t.cols[c].name}`).toStrictEqual(totals(was));
+      }
+  }
 });

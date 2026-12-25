@@ -54,6 +54,8 @@ shell-nothing-to-keep-yet = 目前沒有可儲存的內容
 shell-open-it = 開啟
 # en: ef6e207cc7cea57220ad9a73fc6040b0085bf63e
 shell-save-in-browser-is-off = 「在瀏覽器中儲存」已關閉，所以不會儲存任何內容。請在選單中開啟。
+# en: d623bd339b8ae0d991941d94a2231761afcac817
+shell-storage-is-full = 此瀏覽器的儲存空間已滿，這份文件沒有儲存。請複製它的連結，或刪除一份已儲存的文件。
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = 跳到應用程式
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

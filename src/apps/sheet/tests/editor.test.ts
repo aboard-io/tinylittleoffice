@@ -122,8 +122,9 @@ test('a column head opens what it holds, a sort, add and remove; names follow th
   names()[2].dispatchEvent(new Event('change', { bubbles: true }));
   await el.updateComplete;
   expect(last()).toMatch(/^Item \| Cost:money \| Paid on:date\n/);
-  await pick(el, head(1), 'High to low');
-  expect(last()).toMatch(/\nTotal \| =SUM\(B1:B2\) \|\nRent \| 1200 \|\nFood \| 450 \|\n$/);
+  await pick(el, head(1), 'Low to high');
+  // The total stays at the foot: anywhere else it would add itself up.
+  expect(last()).toMatch(/\nFood \| 450 \|\nRent \| 1200 \|\nTotal \| =SUM\(B1:B2\) \|\n$/);
   await pick(el, head(1), 'Add a column after');
   expect([...el.querySelectorAll('th .cl')].map((x) => x.textContent)).toEqual(['A', 'B', 'C', 'D']);
   expect(last()).toMatch(/^Item \| Cost:money \| ColC \| Paid on:date\n/);
@@ -961,4 +962,20 @@ test('a Link column’s cell opens a web address, an email or a phone number; wo
   expect(go('B1')!.href).toBe('https://aboard.com/');
   expect(go('B2')!.href).toBe('mailto:paul@example.com');
   expect(go('B3')).toBeNull();
+});
+
+test('typing right after a tap keeps every letter: the cell is not selected again under it', async () => {
+  const { el, last } = await editor('What | Price\n--- | ---\nRent | 5\n');
+  const input = cell(el, 'A1');
+  input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  input.focus();
+  input.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  // In the same moment, before any timer: as fast hands on a slow phone do it.
+  document.execCommand('insertText', false, 'F');
+  await tick();
+  await el.updateComplete;
+  document.execCommand('insertText', false, 'o');
+  await el.updateComplete;
+  expect(cell(el, 'A1').value).toBe('Fo');
+  expect(last()).toContain('Fo | 5');
 });

@@ -54,6 +54,8 @@ shell-nothing-to-keep-yet = Noch nichts zu speichern
 shell-open-it = Öffnen
 # en: ef6e207cc7cea57220ad9a73fc6040b0085bf63e
 shell-save-in-browser-is-off = „Im Browser speichern“ ist aus, also wird nichts gespeichert. Schalte es im Menü ein.
+# en: d623bd339b8ae0d991941d94a2231761afcac817
+shell-storage-is-full = Der Speicher dieses Browsers ist voll, deshalb ist dieses Dokument nicht gespeichert. Kopier seinen Link oder lösch ein gespeichertes Dokument.
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = Zu den Apps springen
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

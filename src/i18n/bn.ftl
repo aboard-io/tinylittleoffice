@@ -2984,6 +2984,8 @@ diagram-print-place-cards = নামের কার্ড প্রিন্�
 diagram-print-place-cards-card-guest = নামের কার্ড প্রিন্ট করুন: অতিথি প্রতি একটি, লেটার শিটে আটটি, কেটে নেওয়ার জন্য
 # en: ef6e207cc7cea57220ad9a73fc6040b0085bf63e
 shell-save-in-browser-is-off = “ব্রাউজারে সংরক্ষণ” বন্ধ, তাই কিছুই সংরক্ষিত হয় না। মেনু থেকে চালু করুন।
+# en: d623bd339b8ae0d991941d94a2231761afcac817
+shell-storage-is-full = এই ব্রাউজারের স্টোরেজ ভর্তি, তাই এই ডকুমেন্ট সংরক্ষিত হয়নি। এর লিংক কপি করুন, অথবা সংরক্ষিত কোনো ডকুমেন্ট মুছুন।
 # en: 28d1a54d2e35ad87c0d19942f68d70ddbf67bcee
 sheet-put-back-what-cell-held = সেলের আগের মান ফেরান
 # en: 2b69414b3787eaa8a38f2f1a9c4a48aff7dd78a5
