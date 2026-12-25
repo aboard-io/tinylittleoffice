@@ -255,6 +255,7 @@ export class ToAnimEditor extends DocElement<AnimView> {
   /** Focuses the stage, or Draw's canvas in Draw mode. */
   async focusFirst() {
     await this.updateComplete;
+    await this.drawEl?.updateComplete;
     if (this.mode === 'draw') this.drawEl?.querySelector<HTMLElement>('.draw-wrap')?.focus({ preventScroll: true });
     else this.focusStage();
   }

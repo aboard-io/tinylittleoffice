@@ -129,6 +129,19 @@ test('typing on an item edits its line, and its connections follow the name', as
   expect(document.activeElement).toBe(thing(el, 'Ben Okoro'));
 });
 
+test('another key removes the suggested item, and the focus goes to the picture', async () => {
+  const { el } = await editor(ORG);
+  await tap(el, thing(el, 'Eve Marsh'));
+  action(el, 'Add below').click();
+  await settle(el);
+  await type(el, 'Flo');
+  await key(el, 'Enter');
+  const ghost = el.querySelector<SVGGElement>('.dg-pic g.dg-thing.ghost')!;
+  expect(document.activeElement).toBe(ghost);
+  await press(el, ghost, 'ArrowLeft');
+  await until(() => !ghost.isConnected && el.contains(document.activeElement));
+});
+
 test('Enter closes an existing item, and offers a next one after a new item', async () => {
   const { el, last } = await editor(ORG);
   const n = things(el).length;

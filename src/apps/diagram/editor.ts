@@ -311,6 +311,11 @@ export class ToDiagramEditor extends DocElement<DiagramView> {
     (this.gOf(hit, at) ?? this.wrap)?.focus({ preventScroll: true });
   }
 
+  /** The suggested thing had the focus and is gone: another key was pressed. */
+  protected focusLost() {
+    void this.focusThing(null);
+  }
+
   /* ---------- the words, typed over the picture ---------- */
 
   private get wordsEl(): ToText | null {

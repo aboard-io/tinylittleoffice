@@ -89,6 +89,19 @@ export function firstAt(entry: Pick<Entry, 'ops'>): number {
 
 const BURST = 700;
 
+const hasFocus = () => !!document.activeElement && document.activeElement !== document.body;
+/**
+ * When what has the focus is removed, hidden or disabled, the browser leaves the focus nowhere, and the next Tab starts
+ * at the top of the page. Calls `then`, which puts it somewhere, if nothing else has within two frames. `e` is the
+ * "focusout", if there was one.
+ */
+export function whenFocusLost(e: FocusEvent | undefined, then: () => void) {
+  if (e?.relatedTarget) return;
+  const was = e?.target as Element | undefined;
+  const usable = () => !!was?.isConnected && !was.matches(':disabled') && was.getClientRects().length > 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => !hasFocus() && !usable() && then()));
+}
+
 export abstract class DocElement<V> extends LitElement {
   static properties: PropertyDeclarations = { value: {}, readOnly: { type: Boolean, attribute: 'readonly', reflect: true }, own: { attribute: false } };
   declare value: string;
@@ -121,6 +134,7 @@ export abstract class DocElement<V> extends LitElement {
     super.connectedCallback();
     this.addEventListener('docundo', this.onUndo);
     this.addEventListener('docredo', this.onRedo);
+    this.addEventListener('focusout', this.onUnfocused);
     matchMedia(PHONE).addEventListener('change', this.onPhone);
     // Capturing, so these run before any listener inside.
     for (const type of REFUSED) this.addEventListener(type, this.onRefused, true);
@@ -131,6 +145,7 @@ export abstract class DocElement<V> extends LitElement {
     super.disconnectedCallback();
     this.removeEventListener('docundo', this.onUndo);
     this.removeEventListener('docredo', this.onRedo);
+    this.removeEventListener('focusout', this.onUnfocused);
     matchMedia(PHONE).removeEventListener('change', this.onPhone);
     for (const type of REFUSED) this.removeEventListener(type, this.onRefused, true);
     for (const type of ['click', 'keydown']) this.removeEventListener(type, this.onPick, true);
@@ -197,17 +212,16 @@ export abstract class DocElement<V> extends LitElement {
   }
   private barSel = '';
 
-  /** Whether the focus was in here before this draw. */
+  /** Whether the focus was in here before this draw. Not every browser fires "focusout" for what a draw removes. */
   private hadFocus = false;
   protected updated(changed: PropertyValues) {
     super.updated(changed);
-    const lost = () => this.isConnected && (!document.activeElement || document.activeElement === document.body);
-    // An app may move the focus itself once it has drawn, so this looks again a frame later.
-    if (this.hadFocus && lost()) requestAnimationFrame(() => lost() && this.focusLost());
+    if (this.hadFocus && !hasFocus()) this.onUnfocused();
   }
-  /** Called when a draw removed what had the focus. The default puts it on the document's column. */
+  private onUnfocused = (e?: FocusEvent) => whenFocusLost(e, () => this.isConnected && this.focusLost());
+  /** Called when what had the focus in here was removed, hidden or disabled. The default puts it on the dialog the editor is in, or on the page's column. */
   protected focusLost(): void {
-    this.closest<HTMLElement>('main.to-main')?.focus({ preventScroll: true });
+    this.closest<HTMLElement>('dialog, main.to-main')?.focus({ preventScroll: true });
   }
 
   protected willUpdate(changed: PropertyValues) {

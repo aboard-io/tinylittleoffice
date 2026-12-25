@@ -372,6 +372,30 @@ test('when a redraw removes what had the focus, the focus stays in the document'
   await until(() => document.activeElement === anim.querySelector('.draw-wrap'));
 });
 
+test('when a control with the focus is hidden or disabled, the focus goes to the document, or to the open dialog', async () => {
+  const shell = await mount('#/b2/write');
+  await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
+  const main = shell.querySelector<HTMLElement>('main.to-main')!;
+  const button = main.appendChild(document.createElement('button'));
+  button.textContent = 'Here';
+  button.focus();
+  button.disabled = true;
+  await until(() => document.activeElement === main);
+  button.disabled = false;
+  button.focus();
+  button.style.display = 'none';
+  await until(() => document.activeElement === main);
+  button.remove();
+  shell.showKeys();
+  await until(() => !!shell.querySelector('dialog[open]'));
+  const close = shell.querySelector<HTMLButtonElement>('dialog[open] .to-dialog-head button')!;
+  close.focus();
+  close.disabled = true;
+  await until(() => document.activeElement === shell.querySelector('dialog[open]'));
+  close.disabled = false;
+  shell.querySelector<HTMLDialogElement>('dialog[open]')!.close();
+});
+
 test('See more on a slide of a locked deck opens the document sealed', async () => {
   const text = `# Long\n\n\`\`\`write\n${'A secret line of the letter.\n\n'.repeat(60)}\`\`\`\n`;
   const shell = await mount(`#/b2/deck/${await pack(text, await lockWith('pw'))}`);

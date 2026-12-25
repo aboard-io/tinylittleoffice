@@ -32,6 +32,7 @@ import { ENVELOPE_KEYS, isoMinute } from './envelope.ts';
 import { ensureIcons, icon, iconNames, onIcons, UI } from '../draw/icons.ts';
 import { chosenLanguage, languagePending, languages, onLanguage, setLanguage, t } from './i18n.ts';
 import { exportItems, formatsReady, printDoc, viewAs } from '../file/exports.ts';
+import { whenFocusLost } from './element.ts';
 import { go, LINK_VERSION, onFlush, parseHash, routeHash, siteOf, withLang, withoutCard, withText } from './route.ts';
 import { keeping, onPrivacy, reopen, setPrivate } from '../share/privacy.ts';
 import { copyText } from '../share/share.ts';
@@ -210,6 +211,7 @@ export class ToShell extends LitElement {
     on(document, 'visibilitychange', this.onVisibility);
     on(this, 'focusout', this.flushLink);
     on(this, 'focusin', this.noteText);
+    on(this, 'focusout', this.onFocusLost as EventListener);
     on(this, 'to-share-open', () => void this.openShare());
     on(this, 'to-rooms-open', () => void this.openShare(true));
     on(this, 'to-link-copied', () => ((this.copied = true), this.guard()));
@@ -285,6 +287,12 @@ export class ToShell extends LitElement {
 
   /** The app whose page this is ("/text/"), or another folder's name. */
   private pageApp = () => location.pathname.split('/').slice(-2)[0];
+
+  /** Focus lost outside the editor goes to the open dialog, or to the document's column. An editor sees to its own (kit/core/element.ts). */
+  private onFocusLost = (e: FocusEvent) => {
+    if (this.editor?.contains(e.target as Node)) return;
+    whenFocusLost(e, () => (document.querySelector<HTMLElement>('dialog:modal') ?? this.querySelector<HTMLElement>('main.to-main'))?.focus({ preventScroll: true }));
+  };
 
   private onHash = () => {
     // The address has already changed, so what was typed since the last write goes to the library alone.
@@ -734,6 +742,7 @@ export class ToShell extends LitElement {
     const row = drawer.querySelector<ToMenu>('to-menu.to-drawer-download');
     // The row is low in the drawer, so it is scrolled to the top to leave room for the table.
     reveal(row, { block: 'start' });
+    row?.querySelector<HTMLElement>(':scope > button')?.focus({ preventScroll: true });
     row?.open();
   }
   /** Opens this document as a new plain link in a new tab. */
