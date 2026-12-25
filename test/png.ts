@@ -1,5 +1,5 @@
 // A PNG of `size` bytes for the tests that post a card. It passes the card's check (pngSize in
-// backends/cards/cards.ts): the signature, IHDR, one IDAT of filler and IEND, each chunk with its CRC.
+// backends/cards/cards.ts): the first eight bytes, IHDR, one IDAT of filler and IEND, each chunk with its CRC.
 import { crc32 } from '../backends/cards/cards.ts';
 
 export function png(w = 1200, h = 630, size = 2000): Uint8Array {

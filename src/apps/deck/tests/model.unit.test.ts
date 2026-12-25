@@ -202,7 +202,7 @@ test('each format has its page count, page size and print sheets', () => {
   expect(two).toHaveLength(2);
   expect([two[0].w, two[0].h]).toEqual([816, 1056]);
   expect(two[0].svg).not.toContain('rotate(180');
-  // A booklet grows four pages at a time, by its content or its setting. Its sheets are ordered for a center staple.
+  // A booklet grows four pages at a time, by its content or its setting. `saddle` orders its sheets for a center staple.
   const booklet = parse(tpl('booklet'));
   expect(pageCount(booklet, settingsOf(booklet))).toBe(8);
   expect(pageCount(booklet, { ...settingsOf(booklet), pages: 12 })).toBe(12);
@@ -360,7 +360,7 @@ test('all templates are canonical, named and drawn', () => {
 });
 
 test("without a browser, PowerPoint embeds a host's PNG in its proportions", () => {
-  // A PNG's signature and header, 640 by 320, which is all the writer reads.
+  // A PNG's first eight bytes and header, 640 by 320, which is all the writer reads.
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 2, 128, 0, 0, 1, 64]);
   const url = `data:image/png;base64,${btoa(String.fromCharCode(...png))}`;
   const text = '---\ntitle: Pictures\n---\n# A picture\n\n```image {alt="A cat"}\nasset:cat\n```\n';
