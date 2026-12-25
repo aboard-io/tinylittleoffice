@@ -172,8 +172,17 @@ test('sort, fill, clear and paste write rectangles, and only sort moves locked c
   const sorted = after(SHEET, (d) => sortBy(d, 1, true));
   expect(colA(sorted)).toEqual(['Rent', 'Food', 'Total']);
   expect(colA(after(SHEET, (d) => sortBy(d, 1, false)))).toEqual(['Food', 'Rent', 'Total']);
-  const m = after(MODEL, (d) => sortBy(d, 4, false));
-  expect(tableAt(parse(m), 0)!.rows.map((r) => r[3])).toEqual(['Rate', 'Visitors']);
+  // Typed amounts and dates sort by value, and a total row stays last, also when it adds cells one by one.
+  const bills = (total: string) =>
+    `Item | Cost:money | Due:date | Qty:number\n--- | --- | --- | ---\nRent | $1,200 | 3/1/2027 | 1\nFood | $45 | 12/1/2026 | 2\nFun | $300 | 2027-01-05 | 3\nTotal | ${total} | | 6\n`;
+  for (const total of ['=B1+B2+B3', '=SUM(B1,B2,B3)', '=SUM(B1:B3)']) {
+    expect(colA(after(bills(total), (d) => sortBy(d, 1)))).toEqual(['Food', 'Fun', 'Rent', 'Total']);
+    expect(colA(after(bills(total), (d) => sortBy(d, 2)))).toEqual(['Food', 'Fun', 'Rent', 'Total']);
+  }
+  const assumptions = (text: string) => tableAt(parse(after(text, (d) => sortBy(d, 4, false))), 0)!.rows.map((r) => r[3]);
+  expect(assumptions(MODEL.replace('=visitors-C1', '=visitors*2'))).toEqual(['Rate', 'Visitors']);
+  // The last row's =visitors-C1 would read itself in the first, so it stays.
+  expect(assumptions(MODEL)).toEqual(['Visitors', 'Rate']);
   // Fill down from the first row of a block.
   const doc = parse(SHEET);
   const filled = write(applyAll(doc, putRect(doc, fillCells(tableAt(doc, 0)!, { r0: 2, c0: 1, r1: 2, c1: 1 }, { r0: 2, c0: 1, r1: 4, c1: 1 }))));

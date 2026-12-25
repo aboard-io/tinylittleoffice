@@ -225,7 +225,7 @@ export function putRect(doc: Doc, cells: Cells, force?: true): Op[] {
 /** Sorts the rows by column c. A total row and the rows under it stay at the bottom. */
 export function sortBy(doc: Doc, c: number, descending = false): Op[] {
   const b = ensure(new Builder(doc), c + 1);
-  return b.push(...putRect(b.doc, sortRows(b.table, c, descending, evaluateTable(b.table).values, footRow(b.table)), true)).ops;
+  return b.push(...putRect(b.doc, sortRows(b.table, c, descending, evaluateTable(b.table).values, footRow(b.table, true)), true)).ops;
 }
 
 /**
@@ -247,7 +247,7 @@ export function insertRows(doc: Doc, r: number, n: number): Op[] {
     row.forEach((v, c) => {
       const wider = mapRefs(v, (p, q) => {
         if (!q || p.r !== (r === top ? r + n : top) || q.r !== foot - 1 + (r === top ? n : 0) || (q.r === i && !q.fixR)) return null;
-        return r === top ? refText({ ...p, r }, q) : refText(p, { ...q, r: q.r + n });
+        return r === top ? refText({ ...p, r }, q) : refText(p, { ...q, r: Math.min(ROWS - 1, q.r + n) });
       });
       if (wider !== v) b.push({ op: 'cells', at: b.at, r: i, c, values: [[wider]], force: true });
     }),

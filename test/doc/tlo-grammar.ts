@@ -74,7 +74,7 @@ escape     = "\\" , ( "*" | "_" | "{" | "[" | "]" | "#" | "|" | "~" | "=" | ":" 
 /** The words for the grammar's ? name ? terms: ordinary ones, and ones that have caused bugs. */
 export const POOLS: Record<string, string[]> = {
   key: ['title', 'by', 'chart', 'lock', 'currency', 'zone', 'theme', 'mode', 'kind', 'x-y'],
-  value: ['Hello', 'Two words', '"quoted"', 'bar', 'A1:B2', '$', 'Europe/London', 'שלום', '🚀 launch', 'a: b'],
+  value: ['Hello', 'Two words', '"quoted"', '""twice""', '"a" and "b"', '" a "', 'bar', 'A1:B2', '$', 'Europe/London', 'שלום', '🚀 launch', 'a: b'],
   words: [
     'word',
     'Two words',
@@ -125,7 +125,7 @@ export const POOLS: Record<string, string[]> = {
   ident: ['a', 'id', 'big', 'x-y', 'due', 'depth', 'chart', 'lock', '2', 'alt', 'w', 'class'],
   name: ['Name', 'Qty', 'Price', '# of units', 'Time', '', '🚀 Launch', 'שם', 'a|b', 'Note'],
   currency: ['£', 'GBP', 'R$', 'eur'],
-  cell: ['1', '2.5', 'words', '=A1+B1', '=SUM(A1:B3)', 'a \\| b', 'x\\\\y', '1<br>2', '🚀', 'שלום', '| lead', '-', '#'],
+  cell: ['1', '2.5', 'words', '=A1+B1', '=SUM(A1:B3)', '=SUM(A1:A1000)', '=SUM(A2:Z2)', 'a \\| b', 'x\\\\y', '1<br>2', '🚀', 'שלום', '| lead', '-', '#'],
   lang: ['sheet', 'Draw', 'js', 'qr', 'notes', 'image'],
   // The body of a host's picture is its reference, one word (doc/image.ts).
   body: ['a | b', '--- | ---', '```', '~~~', 'x', '', '# not a heading', '  indented', 'asset:abc', 'atlas:img_7Hq'],
@@ -343,6 +343,8 @@ const arbitraryCell = pick([
   'words',
   '=A1+B1',
   '=SUM(A1:B3)',
+  '=SUM(A1:A1000)',
+  '=SUM(A2:Z2)',
   'a | b',
   'x\\y',
   'two\nlines',
@@ -413,10 +415,10 @@ export const arbitraryBlock: fc.Arbitrary<Block> = blockOf(arbitraryLine, arbitr
 /** One block as an editor may have it before it is written, with marks at the edges of its text. */
 export const edgyBlock: fc.Arbitrary<Block> = blockOf(edgyLine, edgyLines);
 
-/** A head with the shell's keys and an app's, and values on one line with no spaces at their ends. */
-const arbitraryHead = fc
-  .dictionary(pick(['title', 'by', 'chart', 'lock', 'currency', 'zone', 'x-y']), pick(['Hello', 'Two words', 'bar', 'A1:B2', '$', 'שלום', '🚀 launch', 'a: b']), { maxKeys: 4 })
-  .map((h) => ({ ...h }));
+/** Head values on one line, some with quotes or spaces at their ends. */
+const headValue = pick(['Hello', 'Two words', 'bar', 'A1:B2', '$', 'שלום', '🚀 launch', 'a: b', '"Heroes"', '"Hamlet" and "Lear"', '"', '""', ' lead', 'trail ', '" "']);
+/** A head with the shell's keys and an app's. */
+const arbitraryHead = fc.dictionary(pick(['title', 'by', 'chart', 'lock', 'currency', 'zone', 'x-y']), headValue, { maxKeys: 4 }).map((h) => ({ ...h }));
 
 /**
  * A kernel document, a head and blocks, that the format can express. With `edges`, also with marks at the edges of the
@@ -458,7 +460,9 @@ export function arbitraryOp(doc: Doc): fc.Arbitrary<Op> {
   /** The position, or the one before it if it would cut an emoji in two. */
   const whole = (at: number, i: number) => (cutsPair((doc.blocks[at] as Extract<Block, { runs: Run[] }>).runs, i) ? i - 1 : i);
   const ops: fc.Arbitrary<Op>[] = [
-    fc.record({ key: pick(['title', 'lock', 'chart', 'new']), value: fc.option(pick(['x', 'A1:B2', 'bar']), { nil: undefined }) }).map(({ key, value }): Op => ({ op: 'head', key, value })),
+    fc
+      .record({ key: pick(['title', 'lock', 'chart', 'new']), value: fc.option(fc.oneof(pick(['x', 'A1:B2', 'bar']), headValue), { nil: undefined }) })
+      .map(({ key, value }): Op => ({ op: 'head', key, value })),
     fc
       .integer({ min: 0, max: n })
       .chain((at) => fc.record({ n: fc.integer({ min: 0, max: n - at }), blocks: fc.array(arbitraryBlock, { maxLength: 2 }) }).map((x): Op => ({ op: 'splice', at, ...x }))),
@@ -481,7 +485,7 @@ export function arbitraryOp(doc: Doc): fc.Arbitrary<Op> {
       }),
     );
   if (tables.length) {
-    const cell = pick(['', '9', '=A1', '=SUM(A1:C9)', 'w', '=B2*2', '=$B2+SUM(A$1:$C$3)']);
+    const cell = pick(['', '9', '=A1', '=SUM(A1:C9)', 'w', '=B2*2', '=$B2+SUM(A$1:$C$3)', '=SUM(A1:A1000)', '=SUM(A2:Z2)']);
     ops.push(
       pick(tables).chain((at) => {
         const t = doc.blocks[at] as Extract<Block, { k: 'table' }>;

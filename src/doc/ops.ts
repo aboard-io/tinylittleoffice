@@ -11,6 +11,7 @@
 import { attr, isAtomic, isText, normalRuns, type Attrs, type Block, type Column, type Doc, type Run, type TableBlock, type TextBlock } from './model.ts';
 import { inHead, isLocked, lockText, MAX_COLS, movedIn, movedOut, remapLock, remapRefs, stays, tableAt, type Moved } from './table.ts';
 import { checkBlock, fitColumn, fitRuns, keptHead, MAX_ROWS } from './json.ts';
+import { oneLine } from './tlo.ts';
 
 /** One of the eight edits, told apart by `op`. Every index counts from 0: `at` a block, `r` a table's row (the first under its header is 0), `c` a column, `from` and `to` characters. */
 export type Op =
@@ -214,7 +215,7 @@ export function apply(doc: Doc, op: Op): Doc {
   switch (op.op) {
     case 'head': {
       const head = { ...doc.head };
-      op.value === undefined ? delete head[op.key] : (head[op.key] = op.value);
+      op.value === undefined ? delete head[op.key] : (head[op.key] = oneLine(op.value));
       return { head, blocks: doc.blocks };
     }
     case 'splice':

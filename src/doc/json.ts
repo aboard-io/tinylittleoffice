@@ -8,7 +8,7 @@
  */
 import SCHEMA from '../../packages/doc/schema/tlo.schema.json' with { type: 'json' };
 import type { Block, Column, Doc, Run } from './model.ts';
-import { parse, withHead, write } from './tlo.ts';
+import { oneLine, parse, withHead, write } from './tlo.ts';
 
 interface Schema {
   $ref?: string;
@@ -125,14 +125,14 @@ export function checkBlock(b: Block, what: string): void {
 
 /**
  * Throws unless the header would keep this key and value: a key of lower-case letters, digits, "-" and "_", not
- * "__proto__", and a string that reads back the same.
+ * "__proto__", and one line that reads back the same (U+2028 and U+2029 as a space, which `apply` writes).
  */
 export function keptHead(key: unknown, value: unknown): void {
   if (typeof key !== 'string' || !KEY.test(key) || key === '__proto__') throw new RangeError(`${say(key)} is no head key`);
   if (value === undefined) return;
   if (typeof value !== 'string') throw new RangeError(`${key}'s value is ${say(value)}, not a string`);
   const back = parse(withHead('', { [key]: value })).head;
-  if (Object.keys(back).length !== (value ? 1 : 0) || (value && back[key] !== value)) throw new RangeError(`the head does not keep ${say(value)} under ${key}`);
+  if (/[\n\r]/.test(value) || Object.keys(back).length !== (value ? 1 : 0) || (value && back[key] !== oneLine(value))) throw new RangeError(`the head does not keep ${say(value)} under ${key}`);
 }
 
 /**

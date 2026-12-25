@@ -11,7 +11,7 @@
  */
 import type { ColType, Doc } from './model.ts';
 import { writeInline } from './tlo.ts';
-import { dayToYmd, firstTable, mapRefs, namedCells, refToRC, shiftFormula, tableAt, usedSize, ymdString, ymdToDay, type Table } from './table.ts';
+import { bareNumber, dayToYmd, firstTable, mapRefs, namedCells, rangeOf, refToRC, shiftFormula, tableAt, usedSize, ymdString, ymdToDay, type Table } from './table.ts';
 
 /** Every function: its name, example arguments, and what it does. */
 export const FUNCTIONS: [string, string, string][] = [
@@ -305,9 +305,45 @@ function rangeCells(a: string, b: string): [number, number][] {
   return out;
 }
 
-/** A currency code or short symbol before an amount (the sign may come first), and one after it. */
-const MONEY_BEFORE = /^([+-]?)\s*(?:[a-z]{3}|[^\d\s.+-]{1,3})\s*(?=[+-]?\.?\d)/i;
-const MONEY_AFTER = /(?<=[\d.])\s*(?:[a-z]{3}|[^\d\s.+-]{1,3})$/i;
+/** The day number of a date as typed, or null where there is no such day ("2027-02-31"). */
+function dayOf(y: number, m: number, d: number): number | null {
+  const at = dayToYmd(ymdToDay(y, m, d));
+  return at.y === y && at.m === m && at.d === d ? dateToSerial(y, m, d) : null;
+}
+
+const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+/** An amount with what may be a currency before it, after it or both. The sign comes before the first currency or after it. */
+const MONEY = /^([+-]?)(?:\s*(\p{L}{1,3}\.|[^\d\s.,+()%-]{1,4})\s*)?([+-]?)([\d.,]+(?:e[+-]?\d+)?)(?:\s*([^\d\s.,+()%-]{1,4}\.?))?$/iu;
+/** A currency's symbol, some with a country's letters ("US$", "$CA"). "K$" and "M€" are thousands and millions, so they are none. */
+const SYMBOL = /^(\p{Sc}|(?![KMBT]\p{Sc}|MM|MN|BN)[A-Z]{1,3}\p{Sc}|\$(US|CA|AU))$/u;
+/** The currencies written with letters that are not a code. */
+const LETTERS = new Set('kr Kr KR kč Kč KČ zł zl Zł ZŁ Ft lei Lei LEI Fr SFr Rs rs RM Rp R KSh S/ лв руб р грн дин ден ƒ 元 円 圓 원'.split(' '));
+/** Currencies whose thousands are parted by a dot, so "1.200 €" may be 1200 or 1.2. */
+const DOTTED = /^(€|kr\.?|r\$|₺|₫|lei|rp\.?|дин|eur|dkk|nok|isk|brl|try|vnd|idr|ron|rsd)$/i;
+let codes: Set<string> | null = null;
+const isCurrency = (s: string): boolean => {
+  if (SYMBOL.test(s) || LETTERS.has(s.replace(/\.$/, ''))) return true;
+  codes ??= new Set([...Intl.supportedValuesOf('currency'), 'BTC', 'ETH']);
+  return /^([A-Z]{3}|[a-z]{3})$/.test(s) && codes.has(s.toUpperCase());
+};
+
+/** An amount as typed in a money column ("£1,200", "1200 GBP", "(500)" for -500, "1.200,50 €"), or null where it is not surely one. */
+function amountOf(s: string): number | null {
+  const owed = /^([^()\d+-]*)\(([^()+-]+)\)([^()\d+-]*)$/.exec(s);
+  if (owed) {
+    const n = amountOf(owed.slice(1).join('').trim());
+    return n === null ? null : 0 - n;
+  }
+  const m = MONEY.exec(s);
+  if (!m) return null;
+  const [, sign, before, inner, typed, after] = m;
+  const signs = [before, after].filter((c) => c !== undefined);
+  if ((sign && inner) || !signs.every(isCurrency)) return null;
+  if (/^[1-9]\d{0,2}\.\d{3}$/.test(typed) && signs.some((c) => DOTTED.test(c))) return null;
+  const european = /^(\d+|\d{1,3}(\.\d{3})+),\d{1,2}$|^\d{1,3}(\.\d{3}){2,}$/.test(typed);
+  const n = european ? typed.replace(/\./g, '').replace(',', '.') : bareNumber(typed);
+  return NUMBER.test(n) ? parseFloat(sign + inner + n) : null;
+}
 
 /**
  * A cell as typed, read by its column's type: a number, a date's day number, 1 or 0 for a check, or words. Empty is
@@ -325,20 +361,19 @@ export function parseLiteral(raw: string, type: string = 'text', today = todaySe
   if (type === 'rich') return raw;
   if (type === 'check') return /^(x|y|yes|true|1|done|☑|✓|✔)$/i.test(s) ? 1 : 0;
   if (type === 'date') {
-    // Dates are written 2027-03-01, 3/1/2027 or "today".
+    // Dates are written 2027-03-01, 3/1/2027 or "today". The day comes first where the first number is no month: 25/12/2026.
     const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
-    if (iso) return dateToSerial(+iso[1], +iso[2], +iso[3]);
+    if (iso) return dayOf(+iso[1], +iso[2], +iso[3]) ?? raw;
     const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
-    if (us) return dateToSerial(+us[3], +us[1], +us[2]);
+    if (us) return (+us[1] > 12 ? dayOf(+us[3], +us[2], +us[1]) : dayOf(+us[3], +us[1], +us[2])) ?? raw;
     if (/^today$/i.test(s)) return today();
   }
   // Money and percentages may be typed with their signs and commas.
-  const plain = s.replace(/^([+-]?)\$/, '$1').replace(/(\d),(?=\d{3})/g, '$1');
+  const plain = bareNumber(s);
   const pct = /^([+-]?(?:\d+\.?\d*|\.\d+))%$/.exec(plain);
   if (pct && type !== 'text') return parseFloat(pct[1]) / 100;
-  // A money column accepts a currency before or after the amount: "£1,200", "1200 GBP".
-  const n = type === 'money' ? plain.replace(MONEY_BEFORE, '$1').replace(MONEY_AFTER, '') : plain;
-  if (/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(n) && (n === s || type === 'money' || type === 'number' || type === 'percent')) return type === 'percent' ? parseFloat(n) / 100 : parseFloat(n);
+  if (type === 'money') return amountOf(s) ?? raw;
+  if (NUMBER.test(plain) && (plain === s || type === 'number' || type === 'percent')) return type === 'percent' ? parseFloat(plain) / 100 : parseFloat(plain);
   return raw;
 }
 
@@ -358,32 +393,81 @@ export function asWords(words: string, type: string = 'text'): string {
 
 const TRUTH: Record<string, number> = { TRUE: 1, FALSE: 0 };
 
+/** `x`, not below 0, to a whole number, a half up. A half is one to 15 digits, as in Excel: 1.005 * 100 is 100.49999999999999. */
+const halfUp = (x: number): number => (+x.toPrecision(15) % 1 === 0.5 ? Math.ceil(+x.toPrecision(15)) : Math.round(x));
+/** A number to so many decimal places (below 0, tens), its size without the sign made whole by `whole`. */
+function toPlaces(v: number, places: number, whole: (x: number) => number): number {
+  const f = Math.pow(10, Math.abs(places));
+  return Math.sign(v) * (places < 0 ? whole(Math.abs(v) / f) * f : whole(Math.abs(v) * f) / f);
+}
+
+/** Marks a cell being worked out: read then, it is a cycle. */
+const BUSY = Symbol();
+/** Thrown where a cell waits on more formulas than ROOM allows. */
+const DEEPER = Symbol();
+/**
+ * How much may wait on the call stack at once: 40 for each waiting formula, and its characters up to 400. It bounds the
+ * stack by itself, so a long chain of cells comes to the same in every browser.
+ */
+const ROOM = 1000;
+
 /** Works out every cell of a table, with `today` as the date. A cell past the rows is null. */
 export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
-  const cache = new Map<string, CellValue>();
-  const visiting = new Set<string>();
+  const done: (CellValue | typeof BUSY | undefined)[][] = t.rows.map(() => []);
+  /** The formulas being worked out, each read by the one before. */
+  const waiting: [number, number][] = [];
+  let used = 0;
+  let next: [number, number] | null = null;
   const named = namedCells(t);
   const types = t.cols.map((c) => c.type);
   const todayIs = () => today;
 
   function cell(r: number, c: number): CellValue {
-    const key = `${r},${c}`;
-    if (cache.has(key)) return cache.get(key)!;
-    if (visiting.has(key)) throw new FormulaError('#CIRC');
-    const raw = t.rows[r]?.[c] ?? '';
+    const raw = t.rows[r]?.[c];
+    if (raw === undefined) return null;
+    const had = done[r][c];
+    if (had === BUSY) throw new FormulaError('#CIRC');
+    if (had !== undefined) return had;
+    if (!raw.startsWith('=')) return (done[r][c] = parseLiteral(raw, types[c], todayIs));
+    if (used > ROOM) {
+      next = [r, c];
+      throw DEEPER;
+    }
+    const cost = Math.min(raw.length, 400) + 40;
+    used += cost;
+    done[r][c] = BUSY;
+    waiting.push([r, c]);
     let v: CellValue;
-    if (raw.startsWith('=')) {
-      visiting.add(key);
+    try {
+      v = evalNode(parseFormula(tokenize(raw.slice(1))));
+    } catch (e) {
+      if (e === DEEPER) throw e;
+      v = e instanceof FormulaError ? e.code : '#ERR';
+    }
+    waiting.pop();
+    used -= cost;
+    return (done[r][c] = v);
+  }
+
+  /**
+   * A cell's value however long the chain it reads. Where the chain is too long for the call stack, the cell at its end
+   * is worked out first, then each formula that waits, the last first. They stay BUSY meanwhile, so a cycle is found
+   * where it would be without this.
+   */
+  function settled(r: number, c: number): CellValue {
+    next = [r, c];
+    while (next || waiting.length) {
+      const at: [number, number] = next ?? waiting.pop()!;
+      if (!next) done[at[0]][at[1]] = undefined;
+      next = null;
+      used = 0;
       try {
-        v = evalNode(parseFormula(tokenize(raw.slice(1))));
+        cell(...at);
       } catch (e) {
-        v = e instanceof FormulaError ? e.code : '#ERR';
-      } finally {
-        visiting.delete(key);
+        if (e !== DEEPER) throw e;
       }
-    } else v = parseLiteral(raw, types[c], todayIs);
-    cache.set(key, v);
-    return v;
+    }
+    return cell(r, c);
   }
 
   /** A value as the number a sum wants: words that write one ("6%", "$1,200", in a column of words) are it, as in Excel. */
@@ -428,11 +512,15 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
     const out: number[] = [];
     for (const a of args) {
       if (a.k === 'range') {
-        for (const [r, c] of rangeCells(a.v[0], a.v[1])) {
-          const v = cell(r, c);
-          if (typeof v === 'number') out.push(v);
-          else sound(v);
-        }
+        const [p, q] = a.v.map(refToRC);
+        if (!p || !q) throw new FormulaError('#REF');
+        const g = rangeOf(p, q);
+        for (let r = g.r0; r <= g.r1; r++)
+          for (let c = g.c0; c <= g.c1; c++) {
+            const v = cell(r, c);
+            if (typeof v === 'number') out.push(v);
+            else sound(v);
+          }
       } else out.push(num(evalNode(a)));
     }
     return out;
@@ -539,9 +627,8 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
             return xs().reduce((s, x) => s * x, 1);
           case 'ROUNDUP':
           case 'ROUNDDOWN': {
-            const f = Math.pow(10, arg(1, 0));
-            const v = arg(0) * f;
-            return (n.fn === 'ROUNDUP' ? Math.sign(v) * Math.ceil(Math.abs(v) - 1e-9) : Math.trunc(v + Math.sign(v) * 1e-9)) / f;
+            const places = arg(1, 0);
+            return toPlaces(arg(0), places, n.fn === 'ROUNDUP' ? (x) => Math.ceil(x - 1e-9) : (x) => Math.trunc(x + 1e-9));
           }
           case 'NPV': {
             // As in Excel, the first cash flow is one period away.
@@ -590,17 +677,28 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
             if (range?.k !== 'range' || !test || (n.fn === 'SUMIF' && sums && sums.k !== 'range')) throw new FormulaError('#VALUE');
             const want = evalNode(test);
             const op = typeof want === 'string' ? /^(<>|<=|>=|<|>|=)(.*)$/.exec(want) : null;
-            const target = op ? parseLiteral(op[2]) : want;
-            const matches = (v: CellValue) => {
-              if (op && op[1] !== '=' && op[1] !== '<>' && typeof target === 'number') return typeof v === 'number' && BINARY[op[1]](v, target) === 1;
-              const same = typeof target === 'string' && typeof v === 'string' ? v.trim().toLowerCase() === target.trim().toLowerCase() : v === target || (v === null && target === '');
+            const target = (op ? op[2] : (want ?? '')) as string | number;
+            const above = op && op[1] !== '=' && op[1] !== '<>';
+            /** The target as a number, if it is one: as written ("5"), as column c reads it ("2027-03-01", "x") or with its signs ("$1,000", "50%"). */
+            const inColumn = new Map<number, string | number>();
+            const targetIn = (c: number): string | number => {
+              if (!inColumn.has(c)) {
+                const read = typeof target === 'number' ? [target] : [parseLiteral(target), parseLiteral(target, types[c], todayIs), parseLiteral(target, 'number')];
+                inColumn.set(c, read.find((x) => typeof x === 'number') ?? target);
+              }
+              return inColumn.get(c)!;
+            };
+            const matches = (v: CellValue, c: number) => {
+              const to = typeof v === 'number' || above ? targetIn(c) : target;
+              if (above) return typeof v === typeof to && !isError(v) && BINARY[op[1]](order(v, to), 0) === 1;
+              const same = v === null ? target === '' : typeof v === typeof to && (v !== '' || !op) && order(v, to) === 0;
               return op?.[1] === '<>' ? !same : same;
             };
             const over = rangeCells(range.v[0], range.v[1]);
             const into = sums?.k === 'range' ? rangeCells(sums.v[0], sums.v[1]) : over;
             let total = 0;
             over.forEach(([r, c], i) => {
-              if (!matches(cell(r, c))) return;
+              if (!matches(cell(r, c), c)) return;
               if (n.fn === 'COUNTIF') return void total++;
               const at = into[i];
               if (!at) return;
@@ -662,11 +760,8 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
           }
           case 'INT':
             return Math.floor(num(evalNode(n.args[0])));
-          case 'ROUND': {
-            const v = num(evalNode(n.args[0]));
-            const f = Math.pow(10, arg(1, 0));
-            return Math.round(v * f) / f;
-          }
+          case 'ROUND':
+            return toPlaces(num(evalNode(n.args[0])), arg(1, 0), halfUp);
           case 'MOD': {
             const a = num(evalNode(n.args[0]));
             const b = num(evalNode(n.args[1]));
@@ -679,7 +774,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
     }
   }
 
-  return { values: t.rows.map((row, r) => row.map((_, c) => cell(r, c))), named };
+  return { values: t.rows.map((row, r) => row.map((_, c) => settled(r, c))), named };
 }
 
 /** What a formula reads: the cells it points at (row, column), and the functions and names that do not exist. Empty for a formula that cannot be parsed. */
@@ -709,8 +804,12 @@ const TOTALS = /\b(SUM|AVG|AVERAGE|MIN|MAX|COUNT|MEDIAN|PRODUCT|SUMIF|COUNTIF)\s
  * row with no typed number and a formula over every row above it (=SUM(B1:B6) in row 7), if every row below holds no
  * typed number, or reads a total, or is read by one ("Pay", then "Left over"). If more data follows, there are none, and
  * this gives the number of rows.
+ *
+ * `sorting` asks for the first of the last rows a sort leaves in place. Those are the totals, and any row right above
+ * them or at the table's end that would point at itself if it moved: one with a formula that reads other rows of its own
+ * column (=B1+B2), unless that is the formula of the row above copied down.
  */
-export function footRow(t: Table): number {
+export function footRow(t: Table, sorting = false): number {
   const n = usedSize(t).rows;
   const raw = (r: number, c: number) => t.rows[r]?.[c] ?? '';
   const typed = (r: number) => t.cols.some((col, c) => !raw(r, c).startsWith('=') && typeof parseLiteral(raw(r, c), col.type) === 'number');
@@ -728,13 +827,25 @@ export function footRow(t: Table): number {
   const between = (from: number, to: number, c: number, ok: (v: string) => boolean) => Array.from({ length: Math.max(0, to - from) }, (_, i) => raw(from + i, c)).every(ok);
   const isWords = (c: number) => (v: string) => !v.startsWith('=') && typeof parseLiteral(v, t.cols[c].type) !== 'number';
   const totals = (r: number) => !typed(r) && reads(r, TOTALS).some(([a, b, c]) => b > a && b < r && c < t.cols.length && between(0, a, c, isWords(c)) && between(b + 1, r, c, (v) => v === ''));
-  for (let f = 1; f < n; f++) {
+  let foot = n;
+  for (let f = 1; f < n && foot === n; f++) {
     if (!totals(f)) continue;
-    const foot = Array.from({ length: n - f }, (_, i) => f + i);
-    const joined = (r: number) => reads(r).some(([a, b]) => a >= f && b < r) || foot.some((k) => k > r && reads(k).some(([a, b]) => a === r && b === r));
-    if (foot.every((r) => !typed(r) || joined(r))) return f;
+    const under = Array.from({ length: n - f }, (_, i) => f + i);
+    const joined = (r: number) => reads(r).some(([a, b]) => a >= f && b < r) || under.some((k) => k > r && reads(k).some(([a, b]) => a === r && b === r));
+    if (under.every((r) => !typed(r) || joined(r))) foot = f;
   }
-  return n;
+  if (!sorting) return foot;
+  const blank = (r: number) => t.cols.every((_, c) => raw(r, c) === '');
+  /** Whether a formula in row r reads other rows of its own column and is not the one above copied down. */
+  const fixed = (r: number) =>
+    t.cols.some((_, c) => {
+      const f = raw(r, c);
+      let own = false;
+      mapRefs(f, (a, b = a) => ((own ||= Math.min(a.c, b.c) <= c && c <= Math.max(a.c, b.c) && (a.r !== r || b.r !== r)), null));
+      return own && shiftFormula(raw(r - 1, c), 1, 0) !== f;
+    });
+  for (let r = foot - 1; r > 0 && (blank(r) || fixed(r)); r--) if (!blank(r)) foot = r;
+  return foot;
 }
 
 /** Evaluates the table at block `at`, by default the document's first. Null where there is no table. */

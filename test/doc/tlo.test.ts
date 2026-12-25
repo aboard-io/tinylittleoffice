@@ -1,7 +1,24 @@
 // TLO: Markdown read into blocks and written back. The same text always gives the same blocks.
 import { expect, test } from 'vitest';
 import { rng } from './helpers.ts';
-import { column, isInnerDoc, noteRuns, pages, parse, parseInline, parseLines, plainText, sections, splitAttrs, write, writeInline, type Block, type Doc, type Run } from '../../src/doc/index.ts';
+import {
+  column,
+  isInnerDoc,
+  noteRuns,
+  pages,
+  parse,
+  parseInline,
+  parseLines,
+  plainText,
+  sections,
+  splitAttrs,
+  withHead,
+  write,
+  writeInline,
+  type Block,
+  type Doc,
+  type Run,
+} from '../../src/doc/index.ts';
 
 const t = (s: string): Run[] => [{ t: s }];
 
@@ -440,4 +457,24 @@ test('tlo: an address with a pair of brackets is read whole in a link', () => {
   // It is written as it was read. A single bracket is escaped, so that it does not end the address.
   expect(write(d)).toBe('- the [Art Deco](https://en.wikipedia.org/wiki/Grand_Concourse_(Bronx)) houses\n');
   expect(write({ head: {}, blocks: [{ k: 'p', runs: [{ t: 'b', href: 'https://x.y/(a' }] }] })).toBe('[b](https://x.y/%28a)\n');
+});
+
+test('a head value in quotes: one pair is taken off on reading, and a value with quotes or spaces at its own ends is written with one more', () => {
+  const title = (line: string) => parse(`---\ntitle: ${line}\n---\nx\n`).head.title;
+  // What a text already holds reads as it did.
+  expect(['"Two words"', '""Heroes""', '"Hamlet" and "Lear"', 'The "end"', '"', '" a "'].map(title)).toStrictEqual(['Two words', '"Heroes"', 'Hamlet" and "Lear', 'The "end"', '"', ' a ']);
+  for (const [value, line] of [
+    ['"Heroes"', '""Heroes""'],
+    ['"Hamlet" and "Lear"', '""Hamlet" and "Lear""'],
+    ['""', '""""'],
+    ['"', '"'],
+    ['The "end"', 'The "end"'],
+    [' a', '" a"'],
+  ]) {
+    expect(write({ head: { title: value }, blocks: [] })).toBe(`---\ntitle: ${line}\n---\n`);
+    expect(title(line)).toBe(value);
+    expect(parse(withHead('x\n', { title: value })).head.title).toBe(value);
+  }
+  // Every kind of line break is a space, so the head stays a head.
+  expect(withHead('x\n', { title: 'a\u2028b\r\nc\nd' })).toBe('---\ntitle: a b c d\n---\nx\n');
 });

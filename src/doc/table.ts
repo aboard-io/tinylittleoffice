@@ -153,19 +153,25 @@ export function shiftFormula(raw: string, dr: number, dc: number): string {
 
 /**
  * A formula's references after rows or columns move: `rows(r)` is where row r is now, `cols(c)` where column c is,
- * null if taken out. A range grows over rows put in inside it and shrinks over rows taken out. A reference to a row
- * or column that was taken out becomes #REF. Quoted words stay as they are.
+ * null if taken out. A range grows over rows put in inside it and shrinks over rows taken out. One that ends at the
+ * last row or column a reference may name still ends there. A reference to a row or column that was taken out becomes
+ * #REF. Quoted words stay as they are.
  * A "$" makes no difference here, since the cell itself has moved.
  */
 export function remapRefs(raw: string, rows: Moved, cols: Moved, gone: { rows?: [number, number]; cols?: [number, number] } = {}): string {
   /** One end of a range: where its row or column went, or the nearest one left. */
   const end = (to: Moved, at: number, taken: [number, number] | undefined, first: boolean) => to(at) ?? (taken ? taken[0] - (first ? 0 : 1) : at);
+  /** The far end, held at the grid's last line, unless the whole range from `near` was taken out. */
+  const far = (to: Moved, near: number, at: number, taken: [number, number] | undefined, last: number) => {
+    const now = end(to, at, taken, false);
+    return at === last && !(taken && near >= taken[0] && at <= taken[1]) ? last : Math.min(now, last);
+  };
   return mapRefs(raw, (a, b) => {
     if (!b) return refText({ ...a, r: rows(a.r) ?? -1, c: cols(a.c) ?? -1 });
     const [top, foot] = a.r > b.r ? [b, a] : [a, b];
     const [left, right] = a.c > b.c ? [b, a] : [a, b];
     const p = { r: end(rows, top.r, gone.rows, true), fixR: top.fixR, c: end(cols, left.c, gone.cols, true), fixC: left.fixC };
-    const q = { r: end(rows, foot.r, gone.rows, false), fixR: foot.fixR, c: end(cols, right.c, gone.cols, false), fixC: right.fixC };
+    const q = { r: far(rows, top.r, foot.r, gone.rows, ROWS - 1), fixR: foot.fixR, c: far(cols, left.c, right.c, gone.cols, MAX_COLS - 1), fixC: right.fixC };
     return q.r < p.r || q.c < p.c ? '#REF' : refText(p, q);
   });
 }
@@ -301,18 +307,31 @@ export function pasteCells(t: { cols: Column[] }, r: number, c: number, text: st
   return { r: g.r0, c: g.c0, values, range: g };
 }
 
-/** A cell a sort treats as a number, percentages included, else NaN. */
-const numberIn = (s: string) => (/^[+-]?(\d+\.?\d*|\.\d+)%?$/.test(s.trim()) ? parseFloat(s) : NaN);
+/** An amount as typed without its "$" and the commas between its thousands. Other commas stay, so "0,125" is no number. */
+export const bareNumber = (s: string): string => s.replace(/^([+-]?)\$/, '$1').replace(/^[+-]?[1-9]\d*(,\d{3})+(?![\d,])/, (n) => n.replace(/,/g, ''));
+
+/** A value a sort treats as a number: one worked out, or words that write one ("$1,200", "6%"). Else NaN. */
+const numberIn = (v: string | number) => {
+  if (typeof v === 'number') return v;
+  const n = bareNumber(v.trim());
+  return /^[+-]?(\d+\.?\d*|\.\d+)%?$/.test(n) ? parseFloat(n) / (n.endsWith('%') ? 100 : 1) : NaN;
+};
 
 /**
  * The sort order of two non-empty cells: numbers by value, before words; words as a reader orders them, ignoring case
  * and accents, "Item 2" before "Item 10". The caller places blanks. Used by sortRows and a host's table
  * (kit/ui/table-model.ts).
  */
-export function compareCells(x: string, y: string): number {
+export function compareCells(x: string | number, y: string | number): number {
   const nx = numberIn(x),
     ny = numberIn(y);
-  return !isNaN(nx) && !isNaN(ny) ? nx - ny : isNaN(nx) === isNaN(ny) ? (words ??= new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })).compare(x, y) : isNaN(nx) ? 1 : -1;
+  return !isNaN(nx) && !isNaN(ny)
+    ? nx - ny
+    : isNaN(nx) === isNaN(ny)
+      ? (words ??= new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })).compare(String(x), String(y))
+      : isNaN(nx)
+        ? 1
+        : -1;
 }
 /** Made once: `localeCompare` with options builds a collator on each call, which is slow over thousands of rows. */
 let words: Intl.Collator | null = null;
@@ -334,13 +353,13 @@ const ownRow = (raw: string, from: number, to: number): string =>
 /**
  * The rows in order of column `c`, numbers before words, blanks last, as
  * the cells to write from the top. (The names above the columns are not a
- * row.) A formula goes by what it comes to, where `values` says it, and one
+ * row.) A cell goes by its value, where `values` (evaluateTable) gives them, and a formula
  * that reads cells of its own row reads them there still; what it names in
  * other rows, a sum's range above all, stays as it is. The rows from
  * `used` on (a total: formula.ts footRow) are left where they are.
  */
-export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, descending = false, values?: unknown[][], used = usedSize(t).rows): Cells {
-  const key = (row: string[], i: number) => (values && row[c]?.startsWith('=') ? String(values[i]?.[c] ?? '') : (row[c] ?? ''));
+export function sortRows(t: { cols: Column[]; rows: string[][] }, c: number, descending = false, values?: (string | number | null)[][], used = usedSize(t).rows): Cells {
+  const key = (row: string[], i: number) => (values ? values[i]?.[c] : row[c]) ?? '';
   const sorted =
     used < 2
       ? t.rows.slice(0, used)

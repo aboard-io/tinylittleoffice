@@ -69,8 +69,12 @@ describe('checkOp: the kind, the numbers, the ranges', () => {
     refused({ op: 'head', key: 'a b', value: 'x' }, /is no head key/);
     refused({ op: 'head', key: 'a', value: 7 }, /not a string/);
     refused({ op: 'head', key: 'a', value: 'two\nlines' }, /does not keep/);
-    refused({ op: 'head', key: 'a', value: ' lead' }, /does not keep/);
-    refused({ op: 'head', key: 'a', value: '"quoted"' }, /does not keep/);
+    for (const value of [' lead', '"quoted"', '"Hamlet" and "Lear"', '"', '""', '" "', 'x\u00a0']) {
+      kept({ op: 'head', key: 'title', value });
+      expect(parse(write(apply(DOC, { op: 'head', key: 'title', value }))).head.title, value).toBe(value);
+    }
+    // U+2028 and U+2029, which a title pasted from elsewhere may hold, are a space in the document as in its text.
+    expect(apply(DOC, { op: 'head', key: 'title', value: 'a\u2028b\u2029c' }).head.title).toBe('a b c');
     kept({ op: 'head', key: 'title', value: 'Budget: Q3' });
     kept({ op: 'head', key: 'title' });
     kept({ op: 'head', key: 'title', value: '' });
