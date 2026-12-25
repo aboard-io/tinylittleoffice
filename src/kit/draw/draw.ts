@@ -4,9 +4,10 @@
  */
 import type { Page } from '../core/app.ts';
 
+/** Words for XML: escaped, and without the characters that XML does not allow. */
 export const xml = (s: string) =>
   s
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff\p{Cs}]/gu, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

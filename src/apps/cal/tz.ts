@@ -3,6 +3,7 @@
  * and "parts" are the date and clock in a zone. Days are counted from 1970-01-01.
  */
 import { dayToYmd, ymdString } from '../../doc/index.ts';
+import type { ZoneChange } from '../../kit/file/ics.ts';
 
 export interface Parts {
   y: number;
@@ -63,16 +64,37 @@ export function offsetMinutes(ms: number, zone: string): number {
 }
 
 /**
- * The instant at which a clock in a zone reads this date and time. A time skipped by a clock change gives a real one
- * near it.
+ * The instant at which a clock in a zone reads this date and time. A time that a clock change repeats is the first of
+ * the two, and a time that it skips is as much later as the clock moved, as in calendar files (RFC 5545).
  */
 export function partsToUtc(y: number, m: number, d: number, h: number, min: number, zone: string): number {
   const guess = Date.UTC(y, m - 1, d, h, min);
-  const off = offsetMinutes(guess, zone);
-  let utc = guess - off * 60000;
-  const off2 = offsetMinutes(utc, zone);
-  if (off2 !== off) utc = guess - off2 * 60000;
-  return utc;
+  const DAY = 86400000;
+  const before = guess - offsetMinutes(guess - DAY, zone) * 60000;
+  const after = guess - offsetMinutes(guess + DAY, zone) * 60000;
+  const reads = (ms: number) => ms + offsetMinutes(ms, zone) * 60000 === guess;
+  return !reads(before) && reads(after) ? after : before;
+}
+
+/** A zone's clock changes from one instant to another. The first is the offset at the start. */
+export function zoneChanges(fromMs: number, toMs: number, zone: string): ZoneChange[] {
+  let was = offsetMinutes(fromMs, zone);
+  const out: ZoneChange[] = [{ at: fromMs, from: was, to: was }];
+  // The shortest time between two changes is about a month, in Morocco.
+  const WEEK = 7 * 86400000;
+  for (let ms = fromMs + WEEK; ms < toMs + WEEK; ms += WEEK) {
+    const now = offsetMinutes(ms, zone);
+    if (now === was) continue;
+    let [low, high] = [ms - WEEK, ms];
+    while (high - low > 60000) {
+      const mid = Math.round((low + high) / 120000) * 60000;
+      if (offsetMinutes(mid, zone) === was) low = mid;
+      else high = mid;
+    }
+    out.push({ at: high, from: was, to: now });
+    was = now;
+  }
+  return out;
 }
 
 /** A zone's short name at an instant: "EST", "GMT+2". */

@@ -15,7 +15,7 @@ export function sheetHeadings(t: Table, cols: number): string[] | null {
 }
 
 /** Functions with another name in Excel's files. */
-const EXCEL: Record<string, string> = { AVG: 'AVERAGE', WORKDAYS: 'NETWORKDAYS', XLOOKUP: '_xlfn.XLOOKUP' };
+const EXCEL: Record<string, string> = { AVG: 'AVERAGE', DAYS: '_xlfn.DAYS', WORKDAYS: 'NETWORKDAYS', XLOOKUP: '_xlfn.XLOOKUP' };
 
 /** How many arguments Excel takes for each of our functions. With too few or too many, Excel says that the file needs repair. */
 const TAKES: Record<string, [least: number, most?: number]> = {
@@ -67,6 +67,39 @@ function completed(formula: string): string | null {
 }
 
 /**
+ * A formula with brackets in each chain of powers: 2^3^2 is 2^(3^2) here, and Excel reads it as (2^3)^2. A minus sign
+ * before a number comes before its power in both.
+ */
+function powers(formula: string): string {
+  const out: string[] = [];
+  /** For each open bracket: where the last power's exponent starts, or -1, and the brackets to close after it. */
+  const open = [{ from: -1, close: 0 }];
+  const end = () => {
+    const chain = open[open.length - 1];
+    out.push(')'.repeat(chain.close));
+    Object.assign(chain, { from: -1, close: 0 });
+  };
+  /** Whether a "+" or "-" here is the sign of what follows. */
+  let sign = true;
+  for (const part of formula.match(/"[^"]*"|[A-Z_$][\w$]*|(?:\d+\.?\d*|\.\d+)(?:E[+-]?\d+)?|\s+|[^]/gi) ?? []) {
+    const chain = open[open.length - 1];
+    if (part === '^') {
+      if (chain.from >= 0) {
+        out.splice(chain.from, 0, '(');
+        chain.close++;
+      }
+      chain.from = out.length + 1;
+    } else if (/^[*/&=<>,)]$/.test(part) || (/^[+-]$/.test(part) && !sign)) end();
+    if (part === '(') open.push({ from: -1, close: 0 });
+    else if (part === ')') open.pop();
+    out.push(part);
+    if (part.trim()) sign = /^[-+*/^&=<>,(]$/.test(part);
+  }
+  end();
+  return out.join('');
+}
+
+/**
  * A formula in Excel's syntax, moved `off` rows down for the row of names. A named cell (namedCells) becomes its reference. Quoted text is not changed. Null when
  * Excel cannot read it.
  */
@@ -79,7 +112,7 @@ export function toExcelFormula(raw: string, named?: Map<string, [number, number]
   const say = (k: { r: number; c: number; fixR: boolean; fixC: boolean }) => `${k.fixC ? '$' : ''}${COL_NAMES[k.c]}${k.fixR ? '$' : ''}${k.r + 1 + off}`;
   const formula = completed(mapRefs(raw, (a, b) => (b ? `${say(a)}:${say(b)}` : say(a))).slice(1));
   if (formula === null) return null;
-  return formula
+  return powers(formula)
     .split(/("[^"]*")/)
     .map((part, i) =>
       i % 2

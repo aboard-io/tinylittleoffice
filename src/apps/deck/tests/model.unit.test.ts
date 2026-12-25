@@ -52,6 +52,11 @@ test('slides are separated by rules, with a headline, icon, layout, words and no
   ]);
 });
 
+test('numbers on a slide count on across deeper items', () => {
+  const [s] = slidesOf(parse('## A\n\n1. one\n  - detail\n2. two\n  1. inner\n3. three\n- dot\n1. again\n'));
+  expect(s.items.map((it) => it.n)).toEqual([1, undefined, 2, 1, 3, undefined, 1]);
+});
+
 test('selected slides can be deleted, duplicated and copied together', () => {
   const doc = parse('## A\n\n---\n\n## B\n\n- b\n\n---\n\n## C\n\n---\n\n## D\n');
   const titles = (d: typeof doc) => slidesOf(d).map((s) => plainText(s.title));

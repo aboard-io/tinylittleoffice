@@ -2,7 +2,7 @@
 // Markdown exports.
 import { unzipSync, strFromU8 } from 'fflate';
 import { expect, test } from 'vitest';
-import { applyAll, evaluate, firstTable, formatCell, isRule, parse, write, type TableBlock } from '../../../doc/index.ts';
+import { applyAll, evaluate, firstTable, formatCell, isRule, listNumbers, parse, plainText, write, type TableBlock } from '../../../doc/index.ts';
 import write_ from '../def.ts';
 import { lint } from '../../../lint.ts';
 // Registers the apps, so that a document inside the text is drawn by its own app.
@@ -527,4 +527,36 @@ test("a formula's range past the last row is unchanged as rows come and go", () 
     ['1', '=SUM(A1:A3)'],
     ['2', ''],
   ]);
+});
+
+/** The numbers that Word shows: a list's level counts on across lists of the same kind, and a w:num may start it again once. */
+function wordNumbers(doc: string, numbering: string): string[] {
+  const starts = new Map([...numbering.matchAll(/<w:num w:numId="(\d+)">.*?<\/w:num>/g)].map((m) => [m[1], /w:ilvl="(\d+)"><w:startOverride w:val="(\d+)"/.exec(m[0])]));
+  const counts: number[] = [];
+  const seen = new Set<string>();
+  return [...doc.matchAll(/<w:ilvl w:val="(\d+)"\/><w:numId w:val="(\d+)"\/>.*?<w:t xml:space="preserve">([^<]*)/g)].map(([, l, id, words]) => {
+    if (id === '1') return `* ${words}`;
+    const level = +l;
+    const start = starts.get(id);
+    if (start && +start[1] === level && !seen.has(id)) counts[level] = +start[2] - 1;
+    seen.add(id);
+    counts.length = level + 1;
+    counts[level] = (counts[level] ?? 0) + 1;
+    return `${counts[level]}. ${words}`;
+  });
+}
+
+test('.docx numbers its lists as the text does', () => {
+  const text =
+    '1. first\n  - detail\n2. second\n3. third\n  1. inner\n    1. deep\n      1. deeper\n      2. deeper still\n    2. deep two\n  2. inner two\n4. fourth\n  1. anew\n- bullet\n1. again\n\nWords.\n\n1. new\n2. [ ] a task\n3. after the task\n';
+  const doc = parse(text);
+  const files = unzipSync(docToDocx(doc, ctx));
+  const shown = wordNumbers(strFromU8(files['word/document.xml']), strFromU8(files['word/numbering.xml']));
+  const number = listNumbers();
+  const want = doc.blocks.flatMap((b) => {
+    const n = number(b);
+    return b.k === 'li' && b.done === undefined ? [`${n ? `${n}.` : '*'} ${plainText(b.runs)}`] : [];
+  });
+  expect(shown).toEqual(want);
+  expect(shown.slice(0, 4)).toEqual(['1. first', '* detail', '2. second', '3. third']);
 });

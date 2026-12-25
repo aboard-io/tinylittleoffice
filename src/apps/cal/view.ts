@@ -7,9 +7,9 @@ import { csv } from '../../kit/file/csv.ts';
 import { ACCENT, FAINT, INK, LINE, MUTED, SHADE, clip, r, rect, text } from '../../kit/draw/draw.ts';
 import { t } from '../../kit/core/i18n.ts';
 import { dateWords } from '../../kit/core/dates.ts';
-import { icsDate, icsStamp, icsText, vcalendar } from '../../kit/file/ics.ts';
+import { icsDate, icsLocal, icsStamp, icsText, vcalendar, vtimezone } from '../../kit/file/ics.ts';
 import { CAL_COLORS, clockMinutes, ganttBars, ganttRange, occurrences, readCal, repeatText, spanDays, spanEndMs, spanStartMs, type CalView, type Every } from './model.ts';
-import { clockString, dayString, pad2, utcToParts } from './tz.ts';
+import { clockString, dayString, offsetMinutes, pad2, utcToParts, zoneChanges } from './tz.ts';
 
 const CW = 100;
 const CH = 84;
@@ -119,17 +119,27 @@ export function calPages(doc: Doc, small = false): Page[] {
 
 const FREQ: Record<Every, string> = { d: 'DAILY', w: 'WEEKLY', m: 'MONTHLY', y: 'YEARLY' };
 
+/** At least how many days apart a repeat's times are, with the months and years that have no such day. */
+const APART: Record<Every, number> = { d: 1, w: 7, m: 62, y: 2922 };
+/** How many days of clock changes the file has for a repeat without an end: fifty years. */
+const ENDLESS = 18263;
+
 /**
- * The calendar as iCalendar. An all-day event's DTEND is the day after its last, as the format requires. Timed events
- * are in UTC, and progress goes in the description.
+ * The calendar as iCalendar. An all-day event's DTEND is the day after its last, as the format requires. A timed event
+ * is in UTC, but one that repeats is in the calendar's zone, so that it keeps its time of day over a clock change.
+ * Progress goes in the description.
  */
 export function calToIcs(doc: Doc, stampMs: number): string {
   const v = readCal(doc);
   const zone = v.tz;
   const stamp = icsStamp(stampMs);
-  const events = v.items.map((s, i) => {
+  // A repeat that is over before it starts is nowhere in the calendar.
+  const items = v.items.filter((s) => s.repeat?.until === undefined || s.repeat.until >= spanDays(s, zone)[0]);
+  const events = items.map((s, i) => {
+    const local = (name: string, ms: number) => icsLocal(name, zone, ms + offsetMinutes(ms, zone) * 60000);
     const lines = ['BEGIN:VEVENT', `UID:${s.kind}${s.start.toString(36)}-${s.dur.toString(36)}-${i}@tinylittleoffice`, `DTSTAMP:${stamp}`];
     if (s.kind === 'd') lines.push(`DTSTART;VALUE=DATE:${icsDate(dayString(s.start))}`, `DTEND;VALUE=DATE:${icsDate(dayString(s.start + s.dur))}`);
+    else if (s.repeat) lines.push(local('DTSTART', spanStartMs(s)), local('DTEND', spanEndMs(s)));
     else lines.push(`DTSTART:${icsStamp(spanStartMs(s))}`, `DTEND:${icsStamp(spanEndMs(s))}`);
     if (s.repeat) {
       // UNTIL must have DTSTART's type: a date, or the end of that day as an instant.
@@ -142,7 +152,17 @@ export function calToIcs(doc: Doc, stampMs: number): string {
     lines.push('END:VEVENT');
     return lines;
   });
-  return vcalendar(events);
+  const timed = items.filter((s) => s.kind === 't' && s.repeat);
+  if (!timed.length) return vcalendar(events);
+  const first = Math.min(...timed.map((s) => spanDays(s, zone)[0]));
+  const last = Math.max(
+    ...timed.map((s) => {
+      const [, b] = spanDays(s, zone);
+      const { every, count, until } = s.repeat!;
+      return Math.min(b + ENDLESS, count ? b + count * APART[every] : (until ?? Infinity) + s.dur / 1440 + 1);
+    }),
+  );
+  return vcalendar([vtimezone(zone, zoneChanges((first - 2) * 86400000, (last + 2) * 86400000, zone)), ...events]);
 }
 
 /** The calendar as rows: a schedule's tasks with their progress, or a calendar's spans. */

@@ -3,6 +3,7 @@
 // app. test/browser/formats.test.ts tests the ones that draw.
 import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
 import { apps } from '../src/kit/core/apps.ts';
 import { formatsOf, formatsReady, htmlOf } from '../src/kit/file/exports.ts';
 import type { AppDef, Export } from '../src/kit/core/app.ts';
@@ -102,4 +103,26 @@ test('the Animator and the Deck list WebM only where the browser can encode it',
   const anim = apps().find((a) => a.id === 'anim')!;
   await formatsReady(anim);
   expect(formatsOf(anim).map((f) => f.ext)).not.toContain('webm');
+});
+
+test('an XML file has no character that XML does not allow, whatever is in the words', async () => {
+  const bad = 'a\u0001\ufffe\uffff\ud800b\udc00c 😀';
+  const texts: Record<string, [ext: string, text: string]> = {
+    write: ['docx', `---\ntitle: ${bad}\n---\n# ${bad}\n\n- ${bad}\n\n[${bad}](https://a.example/?q=\ufffe) and ${bad}[^1]\n\n[^1]: ${bad}\n`],
+    outline: ['opml', `---\ntitle: ${bad}\n---\n- ${bad}\n`],
+    deck: ['pptx', `---\ntitle: ${bad}\n---\n# ${bad}\n\n- ${bad}\n`],
+    sheet: ['xlsx', `${bad} | B\n--- | ---\n${bad} | ="${bad}"\n`],
+    trip: ['gpx', `---\ntitle: ${bad}\n---\nPlace | Lat:number | Lon:number | Note\n--- | --- | --- | ---\n${bad} | 1 | 2 | ${bad}\n`],
+  };
+  for (const def of apps().filter((d) => texts[d.id])) {
+    const [ext, text] = texts[def.id];
+    const out = await formatsOf(def)
+      .find((f) => f.ext === ext)!
+      .build(text, { def, title: bad, link: 'https://tinylittleoffice.com/' });
+    const zipped = typeof out !== 'string' && out[0] === 0x50;
+    const files = zipped ? Object.values(unzipSync(out)).map((b) => strFromU8(b)) : [typeof out === 'string' ? out : strFromU8(out as Uint8Array)];
+    // A lone surrogate is written in UTF-8 as U+FFFD.
+    for (const xml of files) expect(xml, def.id).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffd-\uffff]|\p{Cs}/u);
+    expect(files.join(''), def.id).toContain('abc 😀');
+  }
 });

@@ -829,6 +829,9 @@ const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationsh
 /** Paper sizes and margins in twentieths of a point: Letter with 1in, A4 with 25 mm. */
 const TWIPS: Record<string, { w: number; h: number; m: number }> = { letter: { w: 12240, h: 15840, m: 1440 }, a4: { w: 11906, h: 16838, m: 1417 } };
 
+/** How many levels a list has in Word. */
+const LEVELS = 9;
+
 /** A run as WordprocessingML. `rel` returns the id of a link's relationship. `small` is for the footnotes. */
 function docxRun(run: Run, rel: (url: string) => string, next: () => number = noteNumbers(), small = false): string {
   if (run.ic) return '';
@@ -876,10 +879,11 @@ export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
     return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Picture ${n}" descr="${said}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="${PIC_NS}"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${m.path.slice(6)}" descr="${said}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   };
   const site = siteAt(ctx.link);
-  // Each numbered list has its own numbering, so that each starts at 1.
+  // Each numbered list has its own numbering, so that it starts where listNumbers does.
   const nums: string[] = [];
-  let numbered = 0;
-  let prev = '';
+  const number = listNumbers();
+  /** The numbering of the list at each depth, and its last number. */
+  const lists: { id: number; n: number }[] = [];
   const paras: string[] = [];
   const next = noteNumbers();
   const title = titleBlock(doc);
@@ -907,8 +911,7 @@ export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
     const jc =
       (look.indent && para ? `${blocks[at + 1]?.k === 'p' ? '<w:spacing w:after="0"/>' : ''}${blocks[at - 1]?.k === 'p' ? '<w:ind w:firstLine="360"/>' : ''}` : '') +
       (how ? `<w:jc w:val="${how}"/>` : '');
-    const last = prev;
-    prev = b.k === 'li' ? (b.ord ? 'ol' : 'ul') : b.k;
+    const n = number(b);
     if (b.k === 'table') {
       const v = tableView(doc, doc.blocks.indexOf(b));
       if (!v) continue;
@@ -971,9 +974,16 @@ export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
         paras.push(`<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:ind w:left="${720 * (b.depth + 1)}" w:hanging="360"/>${jc}</w:pPr>${plain(b.done ? '☑ ' : '☐ ')}${runs}</w:p>`);
         continue;
       }
-      if (b.ord && last !== 'ol')
-        nums.push(`<w:num w:numId="${(numbered = nums.length + 2)}"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`);
-      paras.push(`<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="${Math.min(b.depth, 2)}"/><w:numId w:val="${b.ord ? numbered : 1}"/></w:numPr>${jc}</w:pPr>${runs}</w:p>`);
+      const level = Math.min(b.depth, LEVELS - 1);
+      let id = 1;
+      if (n) {
+        const list = lists[b.depth];
+        const on = n > 1 && list?.n === n - 1;
+        id = on ? list.id : nums.length + 2;
+        if (!on) nums.push(`<w:num w:numId="${id}"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="${level}"><w:startOverride w:val="${n}"/></w:lvlOverride></w:num>`);
+        lists[b.depth] = { id, n };
+      }
+      paras.push(`<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="${id}"/></w:numPr>${jc}</w:pPr>${runs}</w:p>`);
       continue;
     }
     const style = b.k === 'h' ? (b === title ? 'Title' : b.level === 1 ? 'Heading1' : 'Heading2') : b.k === 'quote' ? 'Quote' : '';
@@ -992,8 +1002,8 @@ export function docToDocx(doc: Doc, ctx: ExportContext): Uint8Array {
   const sect = `<w:sectPr>${look.columns ? '<w:type w:val="continuous"/>' : ''}${page}${look.columns ? `<w:cols w:num="${look.columns}" w:space="360"/>` : ''}</w:sectPr>`;
   const bullets = ['•', '–', '·'];
   const level = (i: number, kind: 'bullet' | 'decimal') =>
-    `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${kind}"/><w:lvlText w:val="${kind === 'bullet' ? bullets[i] : `%${i + 1}.`}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr>${kind === 'bullet' ? '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/></w:rPr>' : ''}</w:lvl>`;
-  const levels = (kind: 'bullet' | 'decimal') => [0, 1, 2].map((i) => level(i, kind)).join('');
+    `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${kind}"/><w:lvlText w:val="${kind === 'bullet' ? bullets[i % 3] : `%${i + 1}.`}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (i + 1)}" w:hanging="360"/></w:pPr>${kind === 'bullet' ? '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/></w:rPr>' : ''}</w:lvl>`;
+  const levels = (kind: 'bullet' | 'decimal') => Array.from({ length: LEVELS }, (_, i) => level(i, kind)).join('');
   // The look's fonts, for the default text and the heading styles.
   const face = (f: Look['body']) => `<w:rFonts w:ascii="${NAMED[f].name}" w:hAnsi="${NAMED[f].name}" w:cs="${NAMED[f].name}"/>`;
   const heading = (id: string, name: string, size: number, before: number) => {

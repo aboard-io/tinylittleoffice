@@ -49,6 +49,7 @@ import {
   type Run,
   hasClass,
 } from '../../doc/index.ts';
+import { xml } from '../../kit/draw/draw.ts';
 import type { TextBlock as PdfBlock } from '../../kit/file/textpdf.ts';
 
 export type { Dir };
@@ -868,7 +869,6 @@ export function outlineToMind(v: OutlineView, head: Doc['head'] = {}): string {
  * children: "[1] the note".
  */
 export function toOpml(v: OutlineView, title: string): string {
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const items = liveItems(v);
   let out = '';
   let open = 0;
@@ -876,8 +876,8 @@ export function toOpml(v: OutlineView, title: string): string {
     const { runs, notes } = it.doc ? { runs: it.runs, notes: [] } : notesApart(it.runs);
     const kids = hasChildren(items, i);
     const pad = '  '.repeat(it.depth + 2);
-    out += `${pad}<outline text="${esc(it.doc ? it.doc.split('\n')[0] : plainText(runs))}"${kids || notes.length ? '>' : '/>'}\n`;
-    for (const [k, fn] of notes.entries()) out += `${pad}  <outline text="${esc(`[${k + 1}] ${notePlain(fn)}`)}"/>\n`;
+    out += `${pad}<outline text="${xml(it.doc ? it.doc.split('\n')[0] : plainText(runs))}"${kids || notes.length ? '>' : '/>'}\n`;
+    for (const [k, fn] of notes.entries()) out += `${pad}  <outline text="${xml(`[${k + 1}] ${notePlain(fn)}`)}"/>\n`;
     if (notes.length && !kids) out += `${pad}</outline>\n`;
     if (kids) open++;
     // Close the elements that end here.
@@ -888,7 +888,7 @@ export function toOpml(v: OutlineView, title: string): string {
     }
   });
   while (open-- > 0) out += `  </outline>\n`;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>${esc(title)}</title></head>\n  <body>\n${out}  </body>\n</opml>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>${xml(title)}</title></head>\n  <body>\n${out}  </body>\n</opml>\n`;
 }
 
 /* ---------- the PDF with text ---------- */

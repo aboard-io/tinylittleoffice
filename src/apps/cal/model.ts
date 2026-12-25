@@ -145,7 +145,8 @@ export function clockLength(s: Span, zone: string): number {
 }
 /** The minutes from `start` to `long` minutes later by the clock. An end in the hour a clock skips is `long` minutes on. */
 export function lengthFrom(start: number, long: number, zone: string): number {
-  const dur = long + offsetAt(start, zone) - offsetAt(start + long, zone);
+  const p = utcToParts(start * 60000, zone);
+  const dur = clockMinutes(ymdToDay(p.y, p.m, p.d), p.h, p.min + long, zone) - start;
   return dur > 0 ? dur : long;
 }
 export const spanStartMs = (s: Span): number => (s.kind === 'd' ? s.start * DAY_MS : s.start * 60000);
@@ -159,30 +160,37 @@ export function spanDays(s: Span, zone: string): [number, number] {
   return [ymdToDay(a.y, a.m, a.d), ymdToDay(b.y, b.m, b.d)];
 }
 
+const TIME = String.raw`([01]?\d|2[0-4]):([0-5]\d)(?!\d)`;
+const START = new RegExp(String.raw`^(?:\s+|\s*[–-]\s*)${TIME}`);
+const END_DAY = String.raw`^\s*(?:to|–|-)\s*(?:(\d{4})-(\d\d?)-(\d\d?)`;
+const LAST_DAY = new RegExp(`${END_DAY})`);
+const END = new RegExp(String.raw`${END_DAY}(?:\s+${TIME})?|${TIME})`);
+
 /**
  * Reads the dates at the start of an item, and the number of characters they take, with the ": " after them:
  * "2027-03-01", "2027-03-01 to 2027-03-03", "2027-03-10 09:00", "2027-03-10 09:00-10:30", "2027-03-10 22:00 to
- * 2027-03-11 01:00". An end time before the start time is on the next day.
+ * 2027-03-11 01:00". An end time before the start time is on the next day. What cannot be a start or an end, such as
+ * a day before the first, is part of the words, so that an edit keeps it.
  */
 export function readWhen(text: string, zone: string): { kind: 'd' | 't'; start: number; dur: number; used: number } | null {
   const date = /^(\d{4})-(\d\d?)-(\d\d?)/.exec(text);
   if (!date) return null;
   const a = ymdToDay(+date[1], +date[2], +date[3]);
   let rest = text.slice(date[0].length);
-  const t0 = /^\s+(\d\d?):(\d\d)/.exec(rest);
+  const t0 = START.exec(rest);
   if (t0) rest = rest.slice(t0[0].length);
-  // The end: "to" or a dash, then a day, a time or both.
-  const end = /^\s*(?:to|–|-)\s*(?:(\d{4})-(\d\d?)-(\d\d?)(?:\s+(\d\d?):(\d\d))?|(\d\d?):(\d\d))/.exec(rest);
-  if (end) rest = rest.slice(end[0].length);
-  const sep = /^\s*:?\s*/.exec(rest)![0];
-  const used = text.length - rest.length + sep.length;
+  const from = t0 ? +t0[1] * 60 + +t0[2] : 0;
+  const end = (t0 ? END : LAST_DAY).exec(rest);
   const b = end?.[1] ? ymdToDay(+end[1], +end[2], +end[3]) : a;
+  // Minutes by the clock from the start to the end.
+  let long = (b - a) * 1440;
+  if (end?.[4] ?? end?.[6]) long += +(end[4] ?? end[6]) * 60 + +(end[5] ?? end[7]) - from;
+  if (end?.[6] && long < 0) long += 1440;
+  if (end && long >= 0) rest = rest.slice(end[0].length);
+  const used = text.length - rest.length + /^\s*:?\s*/.exec(rest)![0].length;
   if (!t0) return { kind: 'd', start: a, dur: Math.max(1, b - a + 1), used };
-  const from = clockMinutes(a, +t0[1], +t0[2], zone);
-  const [h, min] = end?.[6] ? [+end[6], +end[7]] : end?.[4] ? [+end[4], +end[5]] : [+t0[1], +t0[2]];
-  let to = clockMinutes(b, h, min, zone);
-  if (end?.[6] && to < from) to = clockMinutes(b + 1, h, min, zone);
-  return { kind: 't', start: from, dur: Math.max(0, to - from), used };
+  const start = clockMinutes(a, 0, from, zone);
+  return { kind: 't', start, dur: long > 0 ? lengthFrom(start, long, zone) : 0, used };
 }
 
 /** A typed time: "10am", "10:30", "12:30-1:30 pm", "9 to 11am", with an optional "at" or "@" before it. */
@@ -209,10 +217,12 @@ export function timeIn(words: string, half: boolean): { from: number; dur: numbe
     let from = minutes(h1, m1, p1 ?? (h2 ? p2 : undefined));
     let to = h2 ? minutes(h2, m2, p2) : 0;
     if (h2 && p2 && !p1 && from > to) from = (from + 720) % 1440;
-    if (!p1 && !p2 && half && /^[1-6]$/.test(h1)) from += 720;
+    // An hour over 12 means a 24-hour clock.
+    const day24 = [h1, h2].some((h) => +h > 12);
+    if (!p1 && !p2 && half && !day24 && /^[1-6]$/.test(h1)) from += 720;
     if (!h2) to = from + 60;
     // In "12:30-1:30" and "10am-1" the end is the next such time after the start.
-    if (h2 && !p2 && +h2 <= 12 && to <= from && to + 720 > from) to += 720;
+    if (h2 && !p2 && !day24 && to <= from && to + 720 > from) to += 720;
     if (Number.isNaN(from + to)) continue;
     const dur = to < from ? to + 1440 - from : to - from;
     if (!h2 && !p1 && !/^\s*(?:at|@)/i.test(m[0])) return { from, dur, at: words.length, end: words.length };
@@ -241,10 +251,8 @@ function leadOf(runs: Run[]): string {
   return s.split('\n')[0];
 }
 
-function readItem(b: Li, at: number, zone: string): Item | null {
-  const when = readWhen(leadOf(b.runs), zone);
-  if (!when) return null;
-  const label = sliceRuns(b.runs, when.used, runLength(b.runs));
+/** An item's color, repeat and progress, from its attributes. */
+function readMarks(b: Li): Pick<Draft, 'color' | 'repeat' | 'done'> {
   const every = (Object.keys(EVERY) as Every[]).find((k) => k === attr(b, 'every') || EVERY[k] === attr(b, 'every')?.toLowerCase());
   let repeat: Repeat | undefined;
   if (every) {
@@ -255,8 +263,15 @@ function readItem(b: Li, at: number, zone: string): Item | null {
     else if (until !== null) repeat.until = until;
   }
   const done = b.done ? 100 : Math.round(Math.min(100, Math.max(0, parseFloat((attr(b, 'done') ?? '').replace('%', '')) || 0)));
+  return { color: colorKey(attr(b, 'color')) ?? '', ...(repeat ? { repeat } : {}), done };
+}
+
+function readItem(b: Li, at: number, zone: string): Item | null {
+  const when = readWhen(leadOf(b.runs), zone);
+  if (!when) return null;
+  const label = sliceRuns(b.runs, when.used, runLength(b.runs));
   const { used: _, ...span } = when;
-  return { ...span, color: colorKey(attr(b, 'color')) ?? '', ...(repeat ? { repeat } : {}), label, done, at, block: b, depth: b.depth, words: plainText(label).replace(/\n/g, ' ').trim() };
+  return { ...span, ...readMarks(b), label, at, block: b, depth: b.depth, words: plainText(label).replace(/\n/g, ' ').trim() };
 }
 
 /**
@@ -338,19 +353,27 @@ export function writeZone(v: CalView, viewer: string, except?: Item): { zone: st
   return { zone: viewer, ops: [{ op: 'head', key: 'zone', value: viewer }] };
 }
 
-/** The item's block for a draft. Attributes that this app does not manage are kept. */
+/** The item's block for a draft. Attributes that this app does not manage, or that the draft does not change, stay as typed. */
 export function itemBlock(d: Draft, zone: string, base?: Li, depth = base?.depth ?? 0): Li {
   const kv: Record<string, string> = {};
-  if (d.color && CAL_COLORS[d.color]) kv.color = CAL_COLORS[d.color].word;
-  if (d.repeat) {
+  const was = base && readMarks(base);
+  /** Copies attributes as typed. */
+  const keep = (...keys: string[]) => {
+    for (const k of keys) if (base?.a?.kv?.[k] !== undefined) kv[k] = base.a.kv[k];
+  };
+  if (was?.color === d.color) keep('color');
+  else if (d.color && CAL_COLORS[d.color]) kv.color = CAL_COLORS[d.color].word;
+  if (was && was.repeat?.every === d.repeat?.every && was.repeat?.count === d.repeat?.count && was.repeat?.until === d.repeat?.until) keep('every', 'times', 'until');
+  else if (d.repeat) {
     kv.every = EVERY[d.repeat.every];
     if (d.repeat.count) kv.times = String(d.repeat.count);
     else if (d.repeat.until !== undefined) kv.until = dayString(d.repeat.until);
   }
-  if (d.done > 0 && d.done < 100) kv.done = `${Math.round(d.done)}%`;
+  if (was?.done === d.done) keep('done');
+  else if (d.done > 0 && d.done < 100) kv.done = `${Math.round(d.done)}%`;
   for (const [k, v] of Object.entries(base?.a?.kv ?? {})) if (!MANAGED.includes(k)) kv[k] = v;
   const a: Attrs = { ...(base?.a?.id ? { id: base.a.id } : {}), ...(base?.a?.cls?.length ? { cls: base.a.cls } : {}), ...(Object.keys(kv).length ? { kv } : {}) };
-  const label = d.label.filter((r) => r.t !== '\n');
+  const label = d.label.map((r) => ({ ...r, t: r.t.replace(/\n/g, ' ') }));
   const li: Li = { k: 'li', depth: Math.max(0, Math.min(MAX_DEPTH, depth)), runs: normalRuns([{ t: `${whenText(d, zone)}:${runLength(label) ? ' ' : ''}` }, ...label]) };
   if (base?.ord) li.ord = true;
   if (d.done >= 100) li.done = true;
