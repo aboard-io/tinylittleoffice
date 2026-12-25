@@ -9,6 +9,7 @@ import {
   firstTable,
   formatCell,
   formatValue,
+  FUNCTIONS,
   namedCells,
   nameKey,
   parse,
@@ -19,6 +20,7 @@ import {
   type ColType,
   type Table,
 } from '../../src/doc/index.ts';
+import { toExcelFormula } from '../../src/kit/file/xlsx.ts';
 
 /** A table from rows of cells with unnamed columns of the given types, or text. */
 const grid = (rows: string[][], types: string[] = []): Table => {
@@ -302,4 +304,88 @@ test('a chain of formulas as long as a sheet comes to its end whichever way it r
   expect(snake('1')[0][0]).toBe(26000);
   expect(new Set(snake('=A1').flat())).toStrictEqual(new Set(['#CIRC']));
   expect(long((r, c) => (r < 1000 ? `=SUM(${col[c]}${r + 1}:${col[c]}1000)` : '1'), 2)[990][0]).toBe(256);
+});
+
+/** Each formula worked out on its own, under the given rows. */
+const under = (rows: string[][], types: string[], ...formulas: string[]) =>
+  values(grid([...rows, ...formulas.map((f) => [f])], types))
+    .slice(rows.length)
+    .map((r) => r[0]);
+
+test('ROUNDUP and ROUNDDOWN keep an amount that already has so many places, at any size', () => {
+  expect(
+    under([], [], '=ROUNDDOWN(262144.04,2)', '=ROUNDUP(262144.04,2)', '=ROUNDDOWN(-262144.04,2)', '=ROUNDDOWN(8388608.29,2)', '=ROUNDUP(9007199254740991,0)', '=ROUNDDOWN(0.999999999,0)'),
+  ).toStrictEqual([262144.04, 262144.04, -262144.04, 8388608.29, 9007199254740991, 0]);
+  for (let cents = 100_000_003; cents < 1e13; cents = cents * 3 + 1) expect(under([], [], `=ROUNDDOWN(${cents / 100},2)`, `=ROUNDUP(${cents / 100},2)`)).toStrictEqual([cents / 100, cents / 100]);
+});
+
+test('WEEKDAY, PMT, FV, PV and WORKDAYS read their last arguments as Excel does', () => {
+  expect(under([], [], ...['', ',1', ',2', ',3', ',9'].map((type) => `=WEEKDAY(DATE(2026,12,25)${type})`))).toStrictEqual([6, 6, 5, 4, '#NUM']);
+  expect(under([], [], ...[1, 2, 3].map((type) => `=WEEKDAY(DATE(2026,12,27),${type})`))).toStrictEqual([1, 7, 6]);
+  const money = under([], [], '=PMT(0.05,10,1000,0,1)', '=PMT(0.05,10,1000)', '=FV(0.05,10,-100,0,1)', '=PV(0.05,10,-100,0,1)', '=PMT(0,10,1000,0,1)');
+  [-123.33769, -129.50457, 1320.67872, 810.78217, -100].forEach((v, i) => expect(money[i]).toBeCloseTo(v, 4));
+  // Friday 25 December and Friday 1 January, a Saturday, a day twice and one outside the dates.
+  const days = [
+    ['', '2026-12-25'],
+    ['', '2027-01-01'],
+    ['', '2026-12-26'],
+    ['', '2026-12-25'],
+    ['', '2027-02-01'],
+    ['', ''],
+  ];
+  const count = (more: string) => under(days, ['text', 'date'], `=WORKDAYS(DATE(2026,12,21),DATE(2027,1,3)${more})`, `=WORKDAYS(DATE(2027,1,3),DATE(2026,12,21)${more})`);
+  expect([count(''), count(',B1:B6'), count(',B1'), count(',DATE(2026,12,25)'), count(',B6')]).toStrictEqual([
+    [10, -10],
+    [8, -8],
+    [9, -9],
+    [9, -9],
+    [10, -10],
+  ]);
+  expect(under([['', 'soon']], [], '=WORKDAYS(1,9,B1)')).toStrictEqual(['#VALUE']);
+});
+
+test('a function given more arguments than it takes is #VALUE, and the Excel export takes as many as we do', () => {
+  const free = ['SUM', 'AVG', 'MIN', 'MAX', 'COUNT', 'MEDIAN', 'PRODUCT', 'AND', 'OR', 'NPV'];
+  for (const [fn] of FUNCTIONS) {
+    const call = (n: number) => `=${fn}(${Array(n).fill('1').join(',')})`;
+    const most = [9, 8, 7, 6, 5, 4, 3, 2, 1, 0].find((n) => toExcelFormula(call(n)) !== null)!;
+    if (free.includes(fn)) expect(most, fn).toBe(9);
+    else expect(under([], [], call(most + 1)), fn).toStrictEqual(['#VALUE']);
+  }
+  expect(under([], [], '=ROUND(1.234,2,5)', '=TODAY(1)', '=XLOOKUP(1,A1:A2,A1:A2,0,0,1)')).toStrictEqual(['#VALUE', '#VALUE', '#VALUE']);
+});
+
+test('a cell or a name alone counts as a range of one cell: empty cells and words are passed over', () => {
+  const on = (...f: string[]) =>
+    under(
+      [
+        ['', '10', ''],
+        ['', '', 'words'],
+        ['', '20', '#5'],
+        ['', 'Spare', ''],
+      ],
+      ['text', 'number', 'text'],
+      ...f,
+    );
+  expect(on('=AVG(B1,B2)', '=MIN(B1,B2)', '=PRODUCT(B1,B2)', '=COUNT(B1,B2)', '=MAX(B1,C2)', '=MEDIAN(B1,B2,B3)')).toStrictEqual([10, 10, 10, 1, 10, 15]);
+  expect(on('=SUM(B1,C2)', '=SUM(B1,C2:C3)', '=AVG(B2)', '=PRODUCT(B2)', '=MIN(B2)', '=SUM(B1,1/0)', '=SUM(B1,"words")')).toStrictEqual([10, 10, '#DIV/0', 0, 0, '#DIV/0', '#VALUE']);
+  // A box without a tick is not true, and an empty rate is none.
+  expect(on('=AND(B1,B2)', '=OR(B1,B2)', '=NPV(B2,B1,B3)')).toStrictEqual([0, 1, 30]);
+  // IRR's second argument is a guess, not a cash flow.
+  expect(values(grid([['-100', '110', '=IRR(A1:B1)', '=IRR(A1:B1,0.2)']]))[0].slice(2)).toStrictEqual([0.1, 0.1]);
+  const named = grid(
+    [
+      ['Rent', '10', '=SUM(rent,spare)'],
+      ['Spare', '', '=COUNT(rent,spare)'],
+    ],
+    ['name', 'number', 'number'],
+  );
+  expect(values(named).map((r) => r[2])).toStrictEqual([10, 1]);
+});
+
+test('a number that is no date in a date column shows as typed', () => {
+  const show = (raw: string) => formatCell(parseLiteral(raw, 'date'), 'date');
+  expect(['1000000000', '-1000000000', '20261225', '46381'].map(show)).toStrictEqual(['1000000000', '-1000000000', '20261225', '2026-12-25']);
+  expect(formatCell(dateToSerial(9999, 12, 31), 'date')).toBe('9999-12-31');
+  expect(values(grid([['1000000000', '="on "&A1']], ['date']))[0][1]).toBe('on 1000000000');
 });

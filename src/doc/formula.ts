@@ -54,6 +54,13 @@ export const FUNCTIONS: [string, string, string][] = [
   ['WEEKDAY', 'A1', 'Day of the week, 1 = Sunday'],
 ];
 
+/** The most arguments a function takes, where there is a limit. More give #VALUE. */
+const MOST: Record<string, number> = {
+  ...{ TODAY: 0, ABS: 1, DAY: 1, INT: 1, MONTH: 1, NOT: 1, SQRT: 1, YEAR: 1 },
+  ...{ COUNTIF: 2, DAYS: 2, EDATE: 2, IFERROR: 2, IRR: 2, MOD: 2, ROUND: 2, ROUNDDOWN: 2, ROUNDUP: 2, WEEKDAY: 2 },
+  ...{ DATE: 3, IF: 3, SUMIF: 3, WORKDAYS: 3, VLOOKUP: 4, FV: 5, PMT: 5, PV: 5, XLOOKUP: 5 },
+};
+
 /** The types a sheet's column may have, which decide how its cells are read and shown. */
 export const COLUMN_TYPES: { id: ColType; name: string; hint: string }[] = [
   { id: 'text', name: 'Text', hint: 'Shown as typed' },
@@ -78,10 +85,10 @@ export const todaySerial = (): number => {
   const n = new Date();
   return dateToSerial(n.getFullYear(), n.getMonth() + 1, n.getDate());
 };
-/** A day number as "2027-03-01". */
+/** A day number as "2027-03-01", or the number itself outside the years 1 to 9999. */
 export const serialToIso = (serial: number): string => {
   const { y, m, d } = serialToDate(serial);
-  return ymdString(y, m, d);
+  return y >= 1 && y <= 9999 ? ymdString(y, m, d) : formatValue(serial);
 };
 
 /** A cell's value: a number, words, an error code starting with #, or null when empty. */
@@ -320,11 +327,13 @@ const SYMBOL = /^(\p{Sc}|(?![KMBT]\p{Sc}|MM|MN|BN)[A-Z]{1,3}\p{Sc}|\$(US|CA|AU))
 const LETTERS = new Set('kr Kr KR kč Kč KČ zł zl Zł ZŁ Ft lei Lei LEI Fr SFr Rs rs RM Rp R KSh S/ лв руб р грн дин ден ƒ 元 円 圓 원'.split(' '));
 /** Currencies whose thousands are parted by a dot, so "1.200 €" may be 1200 or 1.2. */
 const DOTTED = /^(€|kr\.?|r\$|₺|₫|lei|rp\.?|дин|eur|dkk|nok|isk|brl|try|vnd|idr|ron|rsd)$/i;
+/** The codes that are words in lower case, as in "all 5". */
+const WORDS = new Set('all bam bob cop cup gel mad mop pen rub sos top try'.split(' '));
 let codes: Set<string> | null = null;
 const isCurrency = (s: string): boolean => {
   if (SYMBOL.test(s) || LETTERS.has(s.replace(/\.$/, ''))) return true;
   codes ??= new Set([...Intl.supportedValuesOf('currency'), 'BTC', 'ETH']);
-  return /^([A-Z]{3}|[a-z]{3})$/.test(s) && codes.has(s.toUpperCase());
+  return /^([A-Z]{3}|[a-z]{3})$/.test(s) && !WORDS.has(s) && codes.has(s.toUpperCase());
 };
 
 /** An amount as typed in a money column ("£1,200", "1200 GBP", "(500)" for -500, "1.200,50 €"), or null where it is not surely one. */
@@ -395,6 +404,11 @@ const TRUTH: Record<string, number> = { TRUE: 1, FALSE: 0 };
 
 /** `x`, not below 0, to a whole number, a half up. A half is one to 15 digits, as in Excel: 1.005 * 100 is 100.49999999999999. */
 const halfUp = (x: number): number => (+x.toPrecision(15) % 1 === 0.5 ? Math.ceil(+x.toPrecision(15)) : Math.round(x));
+/** `x`, not below 0, cut to a whole number by `cut`. One that is whole to 15 digits is that number: 262144.04 * 100 is 26214403.999999996. */
+const cutTo =
+  (cut: (x: number) => number) =>
+  (x: number): number =>
+    +x.toPrecision(15) === Math.round(x) ? Math.round(x) : cut(x);
 /** A number to so many decimal places (below 0, tens), its size without the sign made whole by `whole`. */
 function toPlaces(v: number, places: number, whole: (x: number) => number): number {
   const f = Math.pow(10, Math.abs(places));
@@ -508,21 +522,24 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
     return best;
   }
 
+  /** The values of the cells in a range, or of the one a reference or a name gives. Any other argument is one number. */
+  function* given(a: Node): Generator<CellValue> {
+    const at = a.k === 'range' ? a.v.map(refToRC) : a.k === 'ref' ? [refToRC(a.v)] : a.k === 'name' && named.has(a.v) ? [named.get(a.v)!] : null;
+    if (!at) return void (yield num(evalNode(a)));
+    const [p, q = p] = at;
+    if (!p || !q) throw new FormulaError('#REF');
+    const g = rangeOf(p, q);
+    for (let r = g.r0; r <= g.r1; r++) for (let c = g.c0; c <= g.c1; c++) yield cell(r, c);
+  }
+
+  /** The numbers in some arguments. A cell that is empty or holds words is passed over. */
   function flatten(args: Node[]): number[] {
     const out: number[] = [];
-    for (const a of args) {
-      if (a.k === 'range') {
-        const [p, q] = a.v.map(refToRC);
-        if (!p || !q) throw new FormulaError('#REF');
-        const g = rangeOf(p, q);
-        for (let r = g.r0; r <= g.r1; r++)
-          for (let c = g.c0; c <= g.c1; c++) {
-            const v = cell(r, c);
-            if (typeof v === 'number') out.push(v);
-            else sound(v);
-          }
-      } else out.push(num(evalNode(a)));
-    }
+    for (const a of args)
+      for (const v of given(a)) {
+        if (typeof v === 'number') out.push(v);
+        else sound(v);
+      }
     return out;
   }
 
@@ -562,7 +579,10 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
         return BINARY[n.op](a, b);
       }
       case 'call': {
+        if (n.args.length > (MOST[n.fn] ?? Infinity)) throw new FormulaError('#VALUE');
         const xs = () => flatten(n.args);
+        /** As `xs`, but a cell named alone counts even if empty: a box without a tick is false. */
+        const truths = () => n.args.flatMap((a) => (a.k === 'range' ? flatten([a]) : [num(evalNode(a))]));
         const arg = (i: number, fallback?: number) => {
           if (n.args[i]) return num(evalNode(n.args[i]));
           if (fallback === undefined) throw new FormulaError('#VALUE');
@@ -579,8 +599,12 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
             return serialToDate(arg(0)).m;
           case 'DAY':
             return serialToDate(arg(0)).d;
-          case 'WEEKDAY':
-            return serialToDate(arg(0)).wd + 1;
+          case 'WEEKDAY': {
+            // 1 counts from Sunday as 1, 2 from Monday as 1, and 3 from Monday as 0.
+            const [{ wd }, type] = [serialToDate(arg(0)), Math.trunc(arg(1, 1))];
+            if (![1, 2, 3].includes(type)) throw new FormulaError('#NUM');
+            return type === 1 ? wd + 1 : ((wd + 6) % 7) + (type === 2 ? 1 : 0);
+          }
           case 'DAYS':
             return Math.floor(arg(0)) - Math.floor(arg(1));
           case 'EDATE': {
@@ -591,12 +615,14 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
             return dateToSerial(first.getUTCFullYear(), first.getUTCMonth() + 1, Math.min(d, last));
           }
           case 'WORKDAYS': {
-            // Monday to Friday, both ends included.
+            // Monday to Friday, both ends included, without the holidays in the third argument.
+            const off = new Set<number>();
+            if (n.args[2]) for (const day of given(n.args[2])) if (day !== null) off.add(Math.floor(num(day)));
             const [a, b] = [Math.floor(arg(0)), Math.floor(arg(1))];
             const [lo, hi] = a <= b ? [a, b] : [b, a];
             if (hi - lo > 200000) throw new FormulaError('#NUM');
             let count = 0;
-            for (let day = lo; day <= hi; day++) if (![0, 6].includes(serialToDate(day).wd)) count++;
+            for (let day = lo; day <= hi; day++) if (![0, 6].includes(serialToDate(day).wd) && !off.has(day)) count++;
             return a <= b ? count : -count;
           }
           case 'IF':
@@ -613,9 +639,9 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
             return evalNode(n.args[1]);
           }
           case 'AND':
-            return xs().every((x) => x !== 0) ? 1 : 0;
+            return truths().every((x) => x !== 0) ? 1 : 0;
           case 'OR':
-            return xs().some((x) => x !== 0) ? 1 : 0;
+            return truths().some((x) => x !== 0) ? 1 : 0;
           case 'NOT':
             return arg(0) === 0 ? 1 : 0;
           case 'MEDIAN': {
@@ -624,19 +650,22 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
             return v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
           }
           case 'PRODUCT':
-            return xs().reduce((s, x) => s * x, 1);
+            // With no numbers it is 0, as in Excel.
+            return ((v) => (v.length ? v.reduce((s, x) => s * x, 1) : 0))(xs());
           case 'ROUNDUP':
           case 'ROUNDDOWN': {
             const places = arg(1, 0);
-            return toPlaces(arg(0), places, n.fn === 'ROUNDUP' ? (x) => Math.ceil(x - 1e-9) : (x) => Math.trunc(x + 1e-9));
+            return toPlaces(arg(0), places, cutTo(n.fn === 'ROUNDUP' ? Math.ceil : Math.trunc));
           }
           case 'NPV': {
             // As in Excel, the first cash flow is one period away.
-            const [rate, ...flows] = xs();
+            const rate = arg(0);
+            const flows = flatten(n.args.slice(1));
             return flows.reduce((s, x, i) => s + x / Math.pow(1 + rate, i + 1), 0);
           }
           case 'IRR': {
-            const flows = xs();
+            // The second argument is a guess, which the search does not need.
+            const flows = flatten(n.args.slice(0, 1));
             if (!flows.some((x) => x > 0) || !flows.some((x) => x < 0)) throw new FormulaError('#NUM');
             const npv = (rate: number) => flows.reduce((s, x, i) => s + x / Math.pow(1 + rate, i), 0);
             // Bisection is slower than Newton's method but cannot diverge.
@@ -650,24 +679,25 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
             }
             return Math.round(((lo + hi) / 2) * 1e10) / 1e10;
           }
+          // In PMT, FV and PV the last argument is not 0 when payments fall at the start of each period.
           case 'PMT': {
-            const [rate, nper, pv, fv] = [arg(0), arg(1), arg(2), arg(3, 0)];
+            const [rate, nper, pv, fv, early] = [arg(0), arg(1), arg(2), arg(3, 0), arg(4, 0)];
             if (nper === 0) throw new FormulaError('#NUM');
             if (rate === 0) return -(pv + fv) / nper;
             const g = Math.pow(1 + rate, nper);
-            return (-rate * (pv * g + fv)) / (g - 1);
+            return (-rate * (pv * g + fv)) / (g - 1) / (early ? 1 + rate : 1);
           }
           case 'FV': {
-            const [rate, nper, pmt, pv] = [arg(0), arg(1), arg(2), arg(3, 0)];
+            const [rate, nper, pmt, pv, early] = [arg(0), arg(1), arg(2), arg(3, 0), arg(4, 0)];
             if (rate === 0) return -(pv + pmt * nper);
             const g = Math.pow(1 + rate, nper);
-            return -(pv * g + (pmt * (g - 1)) / rate);
+            return -(pv * g + ((pmt * (g - 1)) / rate) * (early ? 1 + rate : 1));
           }
           case 'PV': {
-            const [rate, nper, pmt, fv] = [arg(0), arg(1), arg(2), arg(3, 0)];
+            const [rate, nper, pmt, fv, early] = [arg(0), arg(1), arg(2), arg(3, 0), arg(4, 0)];
             if (rate === 0) return -(fv + pmt * nper);
             const g = Math.pow(1 + rate, nper);
-            return -(fv + (pmt * (g - 1)) / rate) / g;
+            return -(fv + ((pmt * (g - 1)) / rate) * (early ? 1 + rate : 1)) / g;
           }
           case 'SUMIF':
           case 'COUNTIF': {
@@ -711,7 +741,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
           case 'XLOOKUP': {
             // As in Excel: what, where to look (one row or one column), what to give back, what to say when it is not there, and -1 or 1 for the nearest below or above.
             const [, look, back, none] = n.args;
-            if (look?.k !== 'range' || back?.k !== 'range' || n.args.length > 5) throw new FormulaError('#VALUE');
+            if (look?.k !== 'range' || back?.k !== 'range') throw new FormulaError('#VALUE');
             const [from, to] = [look, back].map((x) => rangeCells(...x.v));
             const line = (g: [number, number][]) => g[0][0] === g[g.length - 1][0] || g[0][1] === g[g.length - 1][1];
             if (from.length !== to.length || !line(from) || !line(to)) throw new FormulaError('#VALUE');
@@ -723,7 +753,7 @@ export function evaluateTable(t: Table, today = todaySerial()): Evaluated {
           case 'VLOOKUP': {
             // An exact match, unless the fourth argument is TRUE: then the nearest below, for bands (grades, tax rates). Excel's default is the other way about.
             const table = n.args[1];
-            if (table?.k !== 'range' || n.args.length > 4) throw new FormulaError('#VALUE');
+            if (table?.k !== 'range') throw new FormulaError('#VALUE');
             const cells = rangeCells(...table.v);
             const [c, wide] = [Math.trunc(arg(2)), cells[cells.length - 1][1] - cells[0][1] + 1];
             if (c < 1) throw new FormulaError('#VALUE');
