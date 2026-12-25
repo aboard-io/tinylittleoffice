@@ -284,6 +284,21 @@ test('a locked document opened as another kind is locked too', async () => {
   expect(document.title).toContain('Locked document');
 });
 
+test('See more on a slide of a locked deck opens the document sealed', async () => {
+  const text = `# Long\n\n\`\`\`write\n${'A secret line of the letter.\n\n'.repeat(60)}\`\`\`\n`;
+  const shell = await mount(`#/b2/deck/${await pack(text, await lockWith('pw'))}`);
+  await until(() => !!document.querySelector('to-dialog.to-unlock-dialog dialog[open]'));
+  const field = shell.querySelector<HTMLInputElement>('.to-unlock-field')!;
+  field.value = 'pw';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  shell.querySelector<HTMLButtonElement>('.to-unlock-go')!.click();
+  await until(() => !!shell.querySelector('a.see-more'));
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+  shell.querySelector('a.see-more text, a.see-more')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  await until(() => opened.mock.calls.length > 0);
+  expect(opened.mock.calls[0][0]).toMatch(/#\/b2\/write\/e/);
+});
+
 test('more than five documents under an app show five and "n more"', () =>
   saved(async () => {
     for (let i = 0; i < 8; i++) keep({ id: `d${i}`, app: 'write', title: i ? `Doc ${i}` : '', hash: `#/b2/write/y${i}`, at: Date.now() - i * 3600e3 });

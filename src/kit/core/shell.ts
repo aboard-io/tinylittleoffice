@@ -511,6 +511,14 @@ export class ToShell extends LitElement {
   private onUnload = (e: Event) => (this.flushLink(), e.preventDefault());
   /** Asks before following a link inside the site, when leaving would lose the document. */
   private onFollow = (e: MouseEvent) => {
+    // A slide's "See more" holds the text of the document placed there. From a locked deck it opens sealed (host.open).
+    const more = this.locker && (e.target as Element | null)?.closest?.('a.see-more');
+    const placed = more && host.read(new URL(more.getAttribute('href')!, siteRoot()).href);
+    if (placed && placed.lang !== LOCKED_LANG) {
+      e.preventDefault();
+      host.open(placed.lang, placed.body);
+      return;
+    }
     const a = (e.target as Element | null)?.closest?.('a[href^="#/"]') as HTMLAnchorElement | null;
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== '_self') || !this.onlyInLink) return;
     e.preventDefault();
