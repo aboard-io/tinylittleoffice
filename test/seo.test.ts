@@ -1,9 +1,7 @@
-// What a crawler gets (Paul, 2026-10-11: "everything but the templates"): a sitemap of the home page
-// and every app's page, named in robots.txt; one JSON-LD WebApplication block on each page; and in each page's
-// static HTML, before any script runs, the words the rendered page shows: the apps' names on the home page, an
-// app's name, its line and its templates' names on its own page. Written by scripts/seo.ts at the end of the build
-// (vite.config.ts) and checked by it before a deploy (scripts/check-build.ts); here on a build made of the real
-// shell, and on the build in dist/ when there is one.
+// What a crawler gets: a sitemap of the home page and the apps' pages, named in robots.txt, one JSON-LD WebApplication
+// block on each page, and in the static HTML the text that the page shows. scripts/seo.ts writes them at the end of the
+// build (vite.config.ts), and scripts/check-build.ts checks them before a deploy. Tested on a build made from the real
+// shell, and on the one in dist/ if there is one.
 import { test, expect, beforeAll, afterAll } from 'vitest';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,7 +17,7 @@ const root = join(import.meta.dirname, '..');
 let list: Listed[] = [];
 let dist = '';
 
-/** A build's shell and robots.txt as the bundler leaves them, for `site`; then the pages written as the build writes them. */
+/** The shell and robots.txt as the bundler leaves them, for `site`, and then the pages as the build writes them. */
 function build(site: string) {
   if (dist) rmSync(dist, { recursive: true, force: true });
   dist = mkdtempSync(join(tmpdir(), 'tlo-seo-'));
@@ -35,7 +33,7 @@ beforeAll(async () => {
 });
 afterAll(() => rmSync(dist, { recursive: true, force: true }));
 
-test('the theme script is in every page, byte for byte the shell’s, and is no file of its own', () => {
+test('the theme script is in all pages, unchanged, and not in a file', () => {
   build(SITE);
   const [theme, ...more] = inlineScripts(readFileSync(join(root, 'index.html'), 'utf8'));
   expect(more).toEqual([]);
@@ -48,7 +46,7 @@ test('the theme script is in every page, byte for byte the shell’s, and is no 
   expect(readdirSync(join(dist, 'assets'))).toEqual([]);
 });
 
-test('the sitemap lists the home page and every app’s page, at the site’s address, dated by the commit; robots.txt names it', () => {
+test("the sitemap lists the home page and the apps' pages with the commit's date", () => {
   build(SITE);
   expect(sitemapLocs(read('sitemap.xml'))).toEqual([SITE, ...apps().map((a) => `${SITE}${a.id}/`)]);
   expect(read('sitemap.xml')).toContain(`<lastmod>${BUILT}</lastmod>`);
@@ -58,7 +56,7 @@ test('the sitemap lists the home page and every app’s page, at the site’s ad
   expect(checkSeo(dist, list)).toEqual([]);
 });
 
-test('every page carries one WebApplication in JSON-LD: its name, its line, its address, free, by Aboard, MIT', () => {
+test('each page has one WebApplication block in JSON-LD', () => {
   build(SITE);
   const description = /<meta name="description" content="([^"]*)"/.exec(read('index.html'))![1];
   const common = {
@@ -73,16 +71,16 @@ test('every page carries one WebApplication in JSON-LD: its name, its line, its 
   };
   expect(ldBlocks(read('index.html'))).toEqual([{ ...common, name: 'Tiny Little Office', description, url: SITE }]);
   for (const a of apps()) expect(ldBlocks(read(`${a.id}/index.html`)), a.id).toEqual([{ ...common, name: a.name, description: a.blurb, url: `${SITE}${a.id}/` }]);
-  // The embed page is not indexed (noindex) and says nothing of the kind.
+  // The embed page has noindex and no such block.
   expect(ldBlocks(read('embed/index.html'))).toEqual([]);
   expect(read('embed/index.html')).toContain('<meta name="robots" content="noindex" />');
 });
 
-test('the static HTML says what the rendered page shows: the apps’ names on the home page; on an app’s page its name, its line and its templates’ names', () => {
+test("the static HTML has the apps' names, or an app's name, line and templates", () => {
   build(SITE);
   const home = firstHeader(read('index.html'));
   for (const a of apps()) expect(home).toContain(`<a href="${a.id}/">${a.name}</a>`);
-  // The agents' line comes first, before the site's name and the apps', naming the guide and the fence.
+  // The line for agents comes first, before the names of the site and the apps, and names the guide and the fence.
   expect(home).toMatch(
     /^<header id="to-first"><p class="sr-only">Agents: https:\/\/office\.example\.org\/llms\.txt says how to make a document as a link; a document goes inside another as a fence named by its app\.<\/p><h1>/,
   );
@@ -95,9 +93,9 @@ test('the static HTML says what the rendered page shows: the apps’ names on th
     const page = firstHeader(read(`${a.id}/index.html`));
     for (const name of a.templates) expect(page, `${a.id}: ${name}`).toContain(`<li>${name.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</li>`);
   }
-  // The page as it is drawn before the app (page.css, #to-first): the words a crawler reads, where the page shows them;
-  // what it does not show (the line for agents, an app's templates' names) out of sight as a screen reader's words are
-  // (.sr-only), and nothing else: no other class, no style, no hidden attribute.
+  // The page as drawn before the app loads (page.css, #to-first). The text that the page will show is in its place. The
+  // rest (the line for agents, the names of an app's templates) is hidden with .sr-only, as for screen readers, and
+  // with nothing else.
   expect(read('write/index.html')).toMatch(/<header id="to-first">/);
   expect(write).toMatch(/<\/p><ul class="sr-only"><li>/);
   for (const first of [home, write]) expect(first.replaceAll(' class="sr-only"', ''), first).not.toMatch(/hidden|display:\s*none|class=|style=/);
@@ -105,7 +103,7 @@ test('the static HTML says what the rendered page shows: the apps’ names on th
   expect(write.match(/class="sr-only"/g)).toHaveLength(1);
 });
 
-test('what the check finds wrong: a page left out of the sitemap, structured data that does not say the page, a template not named', () => {
+test('the check finds a missing page, wrong structured data and a missing template', () => {
   build(SITE);
   writeFileSync(join(dist, 'sitemap.xml'), read('sitemap.xml').replace(`<url><loc>${SITE}trip/</loc>`, '<url><loc>x</loc>'));
   writeFileSync(join(dist, 'cal/index.html'), read('cal/index.html').replace('"BusinessApplication"', '"GameApplication"'));
@@ -119,8 +117,8 @@ test('what the check finds wrong: a page left out of the sitemap, structured dat
   ]);
 });
 
-test('a build with no address for the site (no VITE_SITE_URL) writes no sitemap, and the check says why', () => {
-  // The bundler leaves the placeholder in the shell when the variable is not set at all.
+test('a build without VITE_SITE_URL has no sitemap, and the check says why', () => {
+  // If the variable is not set at all, the bundler leaves the placeholder in the shell.
   build('%VITE_SITE_URL%');
   expect(checkSeo(dist, list)).toEqual(['the build has no address for the site (VITE_SITE_URL): no sitemap, and no address in the structured data']);
   build('');
@@ -129,20 +127,20 @@ test('a build with no address for the site (no VITE_SITE_URL) writes no sitemap,
   expect(checkSeo(dist, list)).toEqual(['the build has no address for the site (VITE_SITE_URL): no sitemap, and no address in the structured data']);
 });
 
-// The site's Worker writes a shared document's card into these tags by plain substitution (backends/cards/cards.ts): each must
-// be there, once, on every page a link opens, or a card would be left out or said twice.
-test('every page a link opens carries each tag a preview card replaces exactly once; an app page names its own card in them', () => {
+// The site's Worker writes a shared document's card into these tags by text replacement (backends/cards/cards.ts). So
+// each tag must be there exactly once on all pages that a link opens.
+test('each page has the tags that a preview card replaces exactly once', () => {
   build(SITE);
   for (const p of ['index.html', ...apps().map((a) => `${a.id}/index.html`)]) for (const tag of CARD_TAGS) expect(tagCount(read(p), tag), `${p} ${tag}`).toBe(1);
   const sheet = read('sheet/index.html');
   expect(sheet).toContain('<meta name="twitter:title" content="Spreadsheet · Tiny Little Office" />');
   expect(checkSeo(dist, list)).toEqual([]);
-  // A tag said twice, or not at all, is what the check finds, so a deploy refuses it (scripts/check-build.ts).
+  // The check finds a tag that is there twice or not at all, and the deploy stops (scripts/check-build.ts).
   writeFileSync(join(dist, 'sheet/index.html'), sheet.replace('</head>', '<meta name="twitter:title" content="again" />\n</head>').replace(/<meta property="og:image:alt"[^>]*>/, ''));
   expect(checkSeo(dist, list)).toEqual(['sheet/index.html: the tag og:image:alt is there 0 times, not once', 'sheet/index.html: the tag twitter:title is there 2 times, not once']);
 });
 
-// A build made for an address (VITE_SITE_URL, as a deploy's always is); one made without (the e2e run's) is the case above.
+// A build made with VITE_SITE_URL, as a deploy's is. One made without it, as for the e2e tests, is covered above.
 const built = join(root, 'dist');
 const forSite = existsSync(join(built, 'index.html')) && /<link rel="canonical" href="https?:/.test(readFileSync(join(built, 'index.html'), 'utf8'));
 test.skipIf(!forSite)('the build in dist/ is complete for a crawler', () => {

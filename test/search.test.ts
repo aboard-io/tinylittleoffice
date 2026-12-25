@@ -1,4 +1,4 @@
-// Searching documents: every word somewhere, the best first, where each word is shown.
+// Searching documents: all words must be found, the best results come first, and each shows its matching text.
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { search, termsOf, type Searchable } from '../src/kit/share/search.ts';
@@ -17,7 +17,7 @@ const DOCS: Searchable[] = [
 ];
 const show = (q: string) => search(DOCS, q).map((f) => [f.id, f.title.map((s) => (s.hit ? `[${s.t}]` : s.t)).join(''), f.context.map((c) => c.map((s) => (s.hit ? `[${s.t}]` : s.t)).join(''))]);
 
-test('a word in the title comes before one in the text; the newest wins a tie', () => {
+test('a word in the title comes before one in the text, and the newest wins a tie', () => {
   assert.deepEqual(
     show('budget').map((r) => r[0]),
     ['budget', 'notes', 'trip'],
@@ -25,7 +25,7 @@ test('a word in the title comes before one in the text; the newest wins a tie', 
   assert.deepEqual(show('budget')[0][1], '[Budget] 2027');
 });
 
-test('every word must be there, in any order; quotes keep words together', () => {
+test('all words must be there, in any order, and quotes keep words together', () => {
   assert.deepEqual(
     show('lisbon budget').map((r) => r[0]),
     ['notes', 'trip'],
@@ -35,7 +35,7 @@ test('every word must be there, in any order; quotes keep words together', () =>
   assert.deepEqual(termsOf('  a "b c"  d '), ['a', 'b c', 'd']);
 });
 
-test('case and accents do not matter, and the text is shown as written', () => {
+test('case and accents are ignored, and the text is shown as written', () => {
   assert.deepEqual(show('CAFE'), [['budget', 'Budget 2027', ['[Café] supplies 300']]]);
 });
 
@@ -55,7 +55,7 @@ test('the folder and the app are searched too', () => {
   );
 });
 
-test("a document's lines come from the kernel: words without their marks, a table's rows, a document inside", async () => {
+test("a document's lines are its text, its table rows and its inner documents", async () => {
   const { linesOf } = await import('../src/kit/share/search.ts');
   const text = '---\ntitle: Plan\nzone: Europe/Lisbon\n---\n# The **launch**\n\n- [ ] Call *Dee*\n\n| Item | Cost:money |\n|---|---|\n| Rent | 1200 |\n\n```outline\n- Pack\n```\n';
   assert.deepEqual(linesOf(text), ['Europe/Lisbon', 'The launch', 'Call Dee', 'Rent · 1200', 'Pack']);

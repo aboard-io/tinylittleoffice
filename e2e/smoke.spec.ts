@@ -1,14 +1,12 @@
 /**
- * The smoke run on the built site, at desktop size in Chromium and at iPhone size (390 by 844) in WebKit:
- * the home page loads, the Word Processor opens from it (named at once), its Display Link reads, nothing throws, nothing is wider than the screen, and
- * axe finds nothing. With SHOTS set, a screenshot of each goes there (the phone's are the report's).
+ * A quick check of the built site, on a desktop (Chromium) and at iPhone size (WebKit, 390 by 844): the home page
+ * loads, the Word Processor opens from it, its Display Link shows, nothing throws, nothing is wider than the screen,
+ * and axe finds nothing. With SHOTS set, a screenshot of each is saved there.
  *
- * And the build's shape as a browser meets it (Paul, 2026-10-12: "as few network round trips as possible"): the home
- * page and every app's page, visited cold, ask for at most five files before their first paint (the page, the app
- * file, the stylesheet and the two Latin faces; the theme script is in the page), each named by the page itself; a second page of the
- * site in the same visit asks the network for nothing the first had (every hashed file is kept a year: public/_headers,
- * which `npm run preview` serves with); a page in French asks for the French file and nothing else the home page had.
- * Read from the page's own timing of what it fetched, in Chromium, which reports when it first painted.
+ * Also the number of requests, read from the page's own timing in Chromium, which reports the first paint. The home
+ * page and each app's page request at most five files before the first paint of a first visit: the page, the app file,
+ * the stylesheet and the two Latin fonts. A second page in the same visit loads none of them again, because hashed
+ * files are cached for a year (public/_headers). A page in French loads only the French file in addition.
  */
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -18,12 +16,12 @@ const SHOTS = process.env.SHOTS;
 async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${page.viewportSize()!.width}.png`, fullPage: false });
 }
-// The theme script in the page tells iOS alone that the page may not zoom, so a tap in a box no longer zooms and
-// sticks (iOS still lets a person pinch); axe's meta-viewport rule cannot know that, so it is left out of the phone's run.
+// The theme script turns off zooming on iOS, so that a tap in a field does not zoom. iOS still allows a pinch. axe's
+// meta-viewport rule cannot know that, so it is left out on the phone.
 const axe = (page: Page) => new AxeBuilder({ page }).disableRules(['meta-viewport']).analyze();
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test('home loads, the Word Processor opens, nothing throws, axe passes', async ({ page }) => {
+test('the home page loads, the Word Processor opens, and axe finds nothing', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -41,8 +39,7 @@ test('home loads, the Word Processor opens, nothing throws, axe passes', async (
   await page.keyboard.type('A line written on the phone.');
   await expect.poll(() => link(page)).toMatch(/#\/b2\/write\/[wv]/);
   await expect(area.locator('p')).toHaveText('A line written on the phone.');
-  // Done (the keyboard's, on a phone): the words let go, and the header, which steps aside on a phone while they have
-  // the focus (kit/ui/chrome.ts), is back.
+  // Done on the phone's keyboard: the text loses the focus, and the header shows again (kit/ui/chrome.ts).
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   // A new document is named by its first words.
   await expect(page.locator('.to-title')).toHaveValue('A line written on the phone.');
@@ -53,8 +50,8 @@ test('home loads, the Word Processor opens, nothing throws, axe passes', async (
   await shot(page, 'write');
   expect((await axe(page)).violations).toEqual([]);
 
-  // The Insert menu opens inside the screen and Escape closes it. On a phone the bar comes with the focus
-  // (kit/ui/chrome.ts indoc; responsive.css; while reading it is away, and inert), so the words are tapped first.
+  // The Insert menu opens on the screen, and Escape closes it. On a phone the bar shows only with the focus in the
+  // document and is otherwise inert (indoc in kit/ui/chrome.ts), so tap the text first.
   await area.click();
   await page.getByRole('button', { name: 'Insert' }).click();
   await expect(page.locator('to-insert [role=menu]')).toBeVisible();
@@ -62,7 +59,7 @@ test('home loads, the Word Processor opens, nothing throws, axe passes', async (
   await expect(page.locator('to-insert [role=menu]')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Insert' })).toBeFocused();
 
-  // The Display Link: the pages to read, no editor, nothing wider than the screen; a tap on Edit goes back.
+  // The Display Link has the pages and no editor, and nothing is wider than the screen. A tap on Edit goes back.
   const editing = page.url();
   await page.goto(`${editing}?d`);
   await page.reload();
@@ -75,7 +72,7 @@ test('home loads, the Word Processor opens, nothing throws, axe passes', async (
   await expect(area).toBeVisible();
   await expect(area.locator('p')).toHaveText('A line written on the phone.');
 
-  // The drawer opens; the Theme select turns the page dark.
+  // The drawer opens, and the Theme select turns the page dark.
   await page.locator('.to-burger').click();
   await expect(page.locator('dialog.to-drawer')).toBeVisible();
   await shot(page, 'drawer');
@@ -86,8 +83,9 @@ test('home loads, the Word Processor opens, nothing throws, axe passes', async (
   expect(errors).toEqual([]);
 });
 
-test('a link that leaves the site asks first, in a dialog inside the screen', async ({ page }) => {
-  // "Read [the report](https://reports.example/q3) today.", as its link (the codec's raw form: "r" and base64url).
+test('a link that leaves the site asks first, in a dialog on the screen', async ({ page }) => {
+  // "Read [the report](https://reports.example/q3) today." as a link in the codec's uncompressed form: "r" and
+  // base64url.
   await page.goto(`/#/v1/write/r${Buffer.from('Read [the report](https://reports.example/q3) today.\n').toString('base64url')}`);
   const link = page.locator('to-write-editor to-text .tx a').first();
   await expect(link).toBeVisible();
@@ -110,7 +108,7 @@ test('a link that leaves the site asks first, in a dialog inside the screen', as
   await expect(dialog).toHaveCount(0);
 });
 
-test('the person’s own size is the 100%: a browser set to 20px type draws a rem at 20 × 1.3, and the nav at its own share of it', async ({ page }, info) => {
+test("the browser's own font size counts: at 20px a rem is 20 × 1.3", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'the default size is set through Chromium');
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.setFontSizes', { fontSizes: { standard: 20, fixed: 13 } });
@@ -121,15 +119,17 @@ test('the person’s own size is the 100%: a browser set to 20px type draws a re
       .locator(sel)
       .first()
       .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  // kit/ui/zoom.ts BASE: the normal size draws everything at 1.3 of the browser's default.
+  // BASE in kit/ui/zoom.ts: the normal size is 1.3 times the browser's default.
   expect(await px('html')).toBeCloseTo(26, 1);
   expect(await px('.to-header')).toBeCloseTo(26, 1);
 });
 
 interface Fetched {
-  /** Each file asked for before the first paint, by its path, and what in the page asked for it. */
+  /** The files requested before the first paint, by path, with what requested each. */
   beforePaint: { path: string; by: string }[];
-  /** Every file the page has asked for so far, by its path, and whether it came over the network (not from a cache). */
+  /**
+   * The files that the page has requested so far, by path, and whether each came over the network and not from a cache.
+   */
   all: { path: string; network: boolean }[];
 }
 const fetched = (page: Page): Promise<Fetched> =>
@@ -143,14 +143,14 @@ const fetched = (page: Page): Promise<Fetched> =>
     };
   });
 
-/** A page opened and drawn: the shell has taken the static words away. */
+/** Waits until the page is drawn: the shell has removed the static text. */
 async function open(page: Page, url: string) {
   await page.goto(url);
   await expect(page.locator('#to-first')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
-test('every page, visited cold, asks for at most five files before its first paint, each named by the page; a second page asks for nothing the first had', async ({ browser, browserName }) => {
+test('a first visit loads at most five files before the first paint, a second page none', async ({ browser, browserName }) => {
   test.skip(browserName !== 'chromium', 'paint timing is read in Chromium');
   const pages = ['/', '/write/', '/outline/', '/deck/', '/sheet/', '/calc/', '/draw/', '/diagram/', '/anim/', '/cal/', '/trip/'];
   for (const url of pages) {
@@ -158,12 +158,12 @@ test('every page, visited cold, asks for at most five files before its first pai
     const page = await context.newPage();
     await open(page, url);
     const f = await fetched(page);
-    // The page itself and at most four more, which the page's own head names: a script or a link (the stylesheet, a
-    // preloaded face), never a stylesheet's or a script's import.
+    // The page itself and at most four more, which must be named in the page's head by a script or a link. A file
+    // imported by a stylesheet or a script would load later.
     expect(f.beforePaint.length, `${url}: ${JSON.stringify(f.beforePaint)}`).toBeLessThanOrEqual(4);
     for (const r of f.beforePaint) expect(['script', 'link'], `${url}: ${r.path}`).toContain(r.by);
     expect(f.beforePaint.map((r) => r.path)).toEqual(expect.arrayContaining([expect.stringMatching(/^\/assets\/app-[\w-]{8}\.js$/), expect.stringMatching(/^\/assets\/app-[\w-]{8}\.css$/)]));
-    // A second page of the site in the same visit: nothing the first fetched is asked of the network again.
+    // A second page of the site in the same visit loads nothing from the network that the first did.
     const had = new Set(f.all.map((r) => r.path));
     await open(page, url === '/' ? '/write/' : '/');
     expect(
@@ -174,7 +174,7 @@ test('every page, visited cold, asks for at most five files before its first pai
   }
 });
 
-test('a page in French asks for its page and the French file, and nothing else the home page had', async ({ page, browserName }) => {
+test('a page in French loads only the page and the French file', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'read in Chromium, as above');
   await open(page, '/');
   const had = new Set((await fetched(page)).all.map((r) => r.path));
@@ -184,32 +184,29 @@ test('a page in French asks for its page and the French file, and nothing else t
   expect(f.all.filter((r) => r.network && (had.has(r.path) || /^\/assets\//.test(r.path))).map((r) => r.path)).toEqual([expect.stringMatching(/^\/assets\/lang-fr-[\w-]{8}\.js$/)]);
 });
 
-/** Where a page's words are, in the order the page before the app and the page the shell draws both have them. */
+/** The positions of a page's text, in the same order for the static page and for the page that the shell draws. */
 interface Placed {
   at: number;
   words: { what: string; x: number; y: number }[];
-  /** The faces still on their way when the words were placed. */
+  /** The fonts that were still loading when the text was measured. */
   loading: string[];
 }
 
 /**
- * The page before the app (Paul, 2026-10-12: "What can we do about fouc"): over a slow line, cold, the static header the
- * build writes is drawn as the page it becomes (kit.css, #to-first) and the device's faces stand in for Plex at Plex's
- * size (src/styles/fonts.css), so from the first paint through the shell's start and the faces' arrival nothing on the
- * page moves. Two measures, on the home page and the Word Processor's, at a phone's width and a desktop's, over 1.5 Mbps
- * with 150 ms of latency (the line the jump was seen on):
+ * The static page that is shown before the app must look like the page that the shell draws (kit.css, #to-first), with
+ * the device's fonts scaled to Plex's size (src/styles/fonts.css), so that nothing moves while the app and the fonts
+ * load. Measured on the home page and the Word Processor's, at a phone's width and a desktop's, over 1.5 Mbps with 150
+ * ms of latency:
+ * - The layout shifts that Chromium reports (`layout-shift` entries, none after an input), added up until the shell and
+ *   its fonts have loaded, are under 0.05. Google calls 0.1 good. Chromium does not count the replacement of the static
+ *   page as a shift, so this measures the change of fonts.
+ * - The text of the static page in its last frame, compared with the same text once the shell and the fonts are drawn
+ *   (the wordmark and the apps' names, or an app's name in the title box and its description), has moved by at most two
+ *   pixels.
  *
- *   - the layout shifts Chromium reports (`layout-shift` entries, none after an input), summed from the page's start
- *     until the shell has drawn and every face it asked for is in: under 0.05 (Google's "good" is 0.1). The shell's
- *     page replaces the static one rather than moving it, which Chromium does not count as a shift (the build before
- *     this measured 0 too), so this holds the faces' swap, and
- *   - the jump itself: the words of the page before the app, where they were in the last frame before the shell took
- *     them away, against the same words where the shell draws them once the faces are in (the wordmark and every app's
- *     name; an app's name in the title box and its line where the first words go): within two pixels.
- *
- * What each measured is in the test's annotations.
+ * The test's annotations have the measured values.
  */
-test('over a slow line the page before the app is the page the app draws, and nothing moves as the app and the faces arrive', async ({ browser, browserName }) => {
+test('on a slow line, nothing moves while the app and the fonts load', async ({ browser, browserName }) => {
   test.skip(browserName !== 'chromium', 'layout shifts are reported in Chromium');
   test.setTimeout(180_000);
   for (const viewport of [
@@ -225,7 +222,7 @@ test('over a slow line the page before the app is the page the app draws, and no
           for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; startTime: number }[])
             if (!e.hadRecentInput) w.shifts.push({ value: e.value, at: Math.round(e.startTime) });
         }).observe({ type: 'layout-shift', buffered: true });
-        // Every frame while the static header is there: where its words are drawn (the last frame's is what the shell replaces).
+        // Records in each frame where the static page's text is. The last frame is the one that the shell replaces.
         w.before = null;
         const rect = (el: Element, what: string) => {
           const r = document.createRange();

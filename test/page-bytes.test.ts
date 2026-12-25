@@ -1,6 +1,6 @@
-// Nothing drawn outside the page follows the screen's lengths (the stylesheet in rem and em, no zoom on the root): the pages of three documents, as pageSvg writes them and as their thumbnails are drawn, are the bytes
-// they were before. The hashes were taken from the tree before the change and are kept here; a change to how a page
-// is drawn changes them on purpose, in its own commit.
+// The pages of three documents, as pageSvg writes them and as thumbnails, must be the same bytes as when these hashes
+// were taken. The stylesheet's lengths and the zoom must not affect them. If you change how a page is drawn, update the
+// hashes in the same commit.
 import { test, expect } from 'vitest';
 import { createHash } from 'node:crypto';
 import { appOf } from '../src/kit/core/apps.ts';
@@ -14,7 +14,7 @@ const DOCS: [string, string][] = [
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 
-/** Every page of each, then its thumbnail, hashed. */
+/** Hashes all pages of each document, and then its thumbnail. */
 const drawn = () =>
   DOCS.map(([id, doc]) => {
     const app = appOf(id)!;
@@ -23,16 +23,10 @@ const drawn = () =>
     return `${id}: ${hash(pages.join('\n'))} ${hash(thumb.join('\n'))}`;
   });
 
-test('the pages of three documents, and their thumbnails, are the same bytes as before the stylesheet went to rem', () => {
+test('the pages and thumbnails of three documents are the expected bytes', () => {
   expect(drawn()).toEqual(EXPECTED);
 });
 
-// Taken again when the type became IBM Plex: the pages name Plex first, a bold word is 600, and the widths
-// they are laid out by are Plex's (kit/draw/draw.ts textWidth). The deck's page again when the codec's dictionary primed America/New_York
-// the page's QR code carries the deck's link, and the link's bytes moved. Again when Plex Sans Hebrew joined the stack
-// the pages name (2026-10-12: Hebrew and Yiddish). The Word Processor's thumbnail again when a page drawn small was
-// cut to what is on it (2026-10-13, Paul: the letter on a slide "incredibly tiny"); its pages are the same bytes. The
-// deck's pages again when its closing slide's words became plain English (2026-10-15: "Final slide: a QR code of this
-// deck"); its thumbnail is the same bytes. The deck's pages again when links became v2's (2026-11-28, issue #23): that
-// QR code carries the new link; nothing else on them moved. Again for the beta's prefix, #/b2/: under #/v2/ the hash is the old one.
+// The deck's pages include a QR code of its link, so they also change when the link format or its dictionary does. All
+// of them change with the font stack or its width table (textWidth in kit/draw/draw.ts).
 const EXPECTED = ['write: 7fa7e906573f1eb5 191769917eca34cf', 'deck: f0ca5c3cd4544fe8 4591013f70b3b48d', 'draw: ae66f4e757ef97b9 ae66f4e757ef97b9'];

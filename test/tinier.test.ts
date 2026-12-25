@@ -1,5 +1,6 @@
-// tinier: links kept for their time and handed back, never changed; a hundred a day from one address, counted
-// under a keyed hash kept for a day; what it refuses; the D1 rows and their schema, on SQLite.
+// The shortener (backends/tinier): links that are kept for their lifetime and cannot be changed, a hundred a day from
+// one address (counted under a keyed hash that is kept for a day), what it refuses, and the D1 tables, tested on
+// SQLite.
 import { test, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -26,7 +27,7 @@ const req = (method: string, path: string, body?: unknown, ip = '1.2.3.4') =>
 const post = (body: unknown, ip?: string) => req('POST', '/api', body, ip);
 const LINK = { c: 'abc~_123', iv: 'xyz', ttl: 3600 };
 
-test('tinier: a link is kept for its time, handed back as it came, and then gone', async () => {
+test('tinier: a link is kept for its lifetime, returned unchanged, and then deleted', async () => {
   const store = new MemStore();
   const made = await handle(post(LINK), store, KEY, PAGE, NOW);
   expect(made.status).toBe(201);
@@ -46,7 +47,7 @@ test('tinier: a link is kept for its time, handed back as it came, and then gone
   expect(page.headers.get('content-security-policy')).toMatch(/default-src 'none'.*frame-ancestors 'none'; base-uri 'none'; form-action 'none'/);
   for (const res of [page, got, made]) expect(res.headers.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains');
 
-  // Past its time it is gone, and asking for it is what removes it.
+  // After its lifetime it is gone, and the request for it deletes it.
   const late = await handle(req('GET', `/api/${id}`), store, KEY, PAGE, exp + 1);
   expect(late.status).toBe(404);
   expect(store.rows.size).toBe(0);
@@ -55,7 +56,7 @@ test('tinier: a link is kept for its time, handed back as it came, and then gone
   expect(await latePage.text()).toBe('<p></p>');
 });
 
-test('tinier: a short link cannot be changed or recalled: anything but making and reading a link answers 404, the same as an unknown link, and the row is as it was', async () => {
+test('tinier: a short link cannot be changed, and other requests get a 404', async () => {
   const store = new MemStore();
   const { id } = (await (await handle(post(LINK), store, KEY, PAGE, NOW)).json()) as { id: string };
   const unknown = await handle(req('GET', '/api/zzzzzzz'), store, KEY, PAGE, NOW);
@@ -75,11 +76,11 @@ test('tinier: a short link cannot be changed or recalled: anything but making an
   expect(pre.headers.get('access-control-allow-methods')).toBe('POST, GET');
 });
 
-test('tinier: what it refuses; the lifetimes are an hour, a day, a week and a month', async () => {
+test('tinier: invalid requests are refused, and there are four lifetimes', async () => {
   const store = new MemStore();
   const bad = async (body: unknown, status: number) => expect((await handle(post(body), store, KEY, PAGE, NOW)).status, JSON.stringify(body)).toBe(status);
   await bad('not json', 400);
-  // Not sent as JSON, or from another site's page: refused before it is read, and never counted.
+  // A request not sent as JSON, or from another site's page, is refused before it is read, and is not counted.
   expect(
     (
       await handle(
@@ -107,21 +108,21 @@ test('tinier: what it refuses; the lifetimes are an hour, a day, a week and a mo
     ).status,
   ).toBe(400);
   expect(store.brakes.size).toBe(0);
-  await bad({ c: 'abc', iv: 'xyz', ttl: 99 }, 400); // a lifetime that is not on the menu
-  await bad({ c: 'abc', iv: 'xyz', ttl: 365 * 86400 }, 400); // a year is no longer on it
+  await bad({ c: 'abc', iv: 'xyz', ttl: 99 }, 400); // a lifetime that is not offered
+  await bad({ c: 'abc', iv: 'xyz', ttl: 365 * 86400 }, 400); // a year is not offered
   await bad({ c: 'has spaces', iv: 'xyz', ttl: 3600 }, 400); // not base64url
   await bad({ c: 'a'.repeat(MAX_BYTES + 1), iv: 'xyz', ttl: 3600 }, 400); // too long
   await bad({ c: 'abc', iv: 'x'.repeat(40), ttl: 3600 }, 400);
   expect(store.rows.size).toBe(0);
-  // What it was refused is not counted against the address.
+  // Refused requests do not count against the address.
   expect(store.brakes.size).toBe(0);
-  expect((await handle(post({ c: 'a'.repeat(MAX_BYTES), iv: 'xyz', ttl: 30 * 86400 }), store, KEY, PAGE, NOW)).status).toBe(201); // the cap and the month fit
+  expect((await handle(post({ c: 'a'.repeat(MAX_BYTES), iv: 'xyz', ttl: 30 * 86400 }), store, KEY, PAGE, NOW)).status).toBe(201); // the largest size and a month are accepted
   expect(MAX_BYTES).toBe(16 * 1024);
   expect(SHORT_MAX).toBe(MAX_BYTES); // the client's limit is the server's
   expect([...TTLS].sort()).toEqual([3600, 86400, 7 * 86400, 30 * 86400].sort());
-  expect([...TTLS].sort()).toEqual(EXPIRIES.map((e) => e.seconds).sort()); // the client's menu is the server's
+  expect([...TTLS].sort()).toEqual(EXPIRIES.map((e) => e.seconds).sort()); // the client's lifetimes are the server's
   expect((await handle(req('GET', '/api/nothere'), store, KEY, PAGE)).status).toBe(404);
-  // The API is /api and /api/<id>, nothing beside: a path that only begins so is the landing page's 404.
+  // The API is only /api and /api/<id>. A path that merely starts like that gets the landing page's 404.
   const { id: made } = (await (await handle(post(LINK), store, KEY, PAGE, NOW)).json()) as { id: string };
   expect((await handle(req('GET', `/apiX${made}`), store, KEY, PAGE, NOW)).status).toBe(404);
   expect((await handle(req('GET', `/apiX${made}`), store, KEY, PAGE, NOW)).headers.get('content-type')).toMatch(/^text\/html/);
@@ -131,7 +132,7 @@ test('tinier: what it refuses; the lifetimes are an hour, a day, a week and a mo
   expect((await handle(req('GET', '/nope'), store, KEY, PAGE)).status).toBe(404);
 });
 
-test('tinier: a hundred links a day from one address; the 101st is refused until the next UTC day, which counts afresh', async () => {
+test('tinier: one address can make a hundred links each UTC day', async () => {
   const store = new MemStore();
   expect(DAILY).toBe(100);
   const noon = Date.UTC(2026, 9, 11, 12);
@@ -139,21 +140,21 @@ test('tinier: a hundred links a day from one address; the 101st is refused until
   const refused = await handle(post(LINK), store, KEY, PAGE, noon + 200);
   expect(refused.status).toBe(429);
   expect(await refused.json()).toEqual({ error: 'A hundred links a day from one address; try tomorrow.' });
-  // Retry-After: the seconds until the next UTC day.
+  // Retry-After is the number of seconds until the next UTC day.
   expect(refused.headers.get('retry-after')).toBe(String(Math.ceil((Date.UTC(2026, 9, 12) - (noon + 200)) / 1000)));
   expect(refused.headers.get('access-control-allow-origin')).toBe('https://tinylittleoffice.com');
   expect(store.rows.size).toBe(100);
-  // Reading is never braked; another address is not held back.
+  // Reading has no limit, and another address has its own count.
   const [id] = store.rows.keys();
   expect((await handle(req('GET', `/api/${id}`), store, KEY, PAGE, noon + 300)).status).toBe(200);
   expect((await handle(post(LINK, '5.6.7.8'), store, KEY, PAGE, noon + 300)).status).toBe(201);
-  // A minute before midnight, still refused; just after, the new day counts from one.
+  // A minute before midnight it is still refused. Just after, the count starts again.
   expect((await handle(post(LINK), store, KEY, PAGE, Date.UTC(2026, 9, 12) - 60_000)).status).toBe(429);
   expect((await handle(post(LINK), store, KEY, PAGE, Date.UTC(2026, 9, 12) + 1)).status).toBe(201);
   expect(store.brakes.get(await brakeHash(KEY, dayOf(Date.UTC(2026, 9, 12)), '1.2.3.4'))!.n).toBe(1);
 });
 
-test('tinier: the count is kept under a keyed hash of the day and the address; no address is in the store', async () => {
+test('tinier: counts are under a keyed hash, and no address is stored', async () => {
   const day = dayOf(NOW);
   const h = await brakeHash(KEY, day, '1.2.3.4');
   expect(h).toMatch(/^[A-Za-z0-9_~]{43}$/);
@@ -172,7 +173,7 @@ test('tinier: the count is kept under a keyed hash of the day and the address; n
   expect(everything).not.toContain('203');
 });
 
-test('tinier: the sweep forgets expired links and the counts of any day but today and yesterday', async () => {
+test('tinier: the sweep deletes expired links and counts older than yesterday', async () => {
   for (let i = 0; i < 50; i++) expect(newId()).toMatch(/^[abcdefghijkmnpqrstuvwxyz23456789]{7}$/);
   const store = new MemStore();
   const today = dayOf(NOW);
@@ -184,28 +185,28 @@ test('tinier: the sweep forgets expired links and the counts of any day but toda
   expect([...store.brakes.keys()]).toEqual([`h${today - 1}`, `h${today}`]);
 });
 
-// D1's few calls over node's SQLite, and the migrations in order: the self-hosted process's own store (backends/node/sqlite.ts),
-// so these tests hold the SQL the Workers run on D1 and the store the process runs on one SQLite file alike.
+// The few D1 calls over node's SQLite, with the migrations in order. This is the self-hosted server's own store
+// (backends/node/sqlite.ts), so these tests check both the SQL that the Workers run on D1 and that store.
 const migrations = () => readdirSync(MIGRATIONS).sort();
 const schema = () => migrate(new DatabaseSync(':memory:'));
 const columns = (db: DatabaseSync, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
 
-test("tinier's migrations: wrangler's NNNN_name.sql form, numbered from one, the directory its backends/cloudflare/site/wrangler.jsonc names, and the deploy applies them", () => {
+test("tinier's migrations are numbered files that wrangler and the deploy apply", () => {
   const files = migrations();
   expect(files.length).toBeGreaterThanOrEqual(3);
   files.forEach((f, i) => expect(f).toMatch(new RegExp(`^${String(i + 1).padStart(4, '0')}_[a-z0-9_]+\\.sql$`)));
   expect(readFileSync(new URL('../backends/cloudflare/tinier/wrangler.jsonc', import.meta.url), 'utf8')).toContain('"migrations_dir": "../../tinier/migrations"');
-  // One way to make the tables: the migrations. No schema file of its own beside them.
+  // The tables are made only by the migrations, with no separate schema file.
   expect(existsSync(new URL('../backends/tinier/schema.sql', import.meta.url))).toBe(false);
 });
 
-test("tinier's migrations apply in order on a fresh database, and on production's, which has the four columns and its links already", () => {
+test("tinier's migrations apply to a new database and to production's", () => {
   const fresh = schema();
   expect(columns(fresh, 'links')).toEqual(['id', 'c', 'iv', 'exp']);
   expect(columns(fresh, 'brakes')).toEqual(['h', 'n', 'day']);
   expect(columns(fresh, 'cards')).toEqual(['id', 'app', 'title', 'text', 'png', 'exp']);
-  // Production was made by hand before wrangler kept a record of migrations, so it applies every one: each must take a
-  // database that has the links table, and keep its rows.
+  // Production's tables were made by hand before wrangler recorded migrations, so it applies all of them. Each must
+  // therefore accept a database that already has the links table, and keep its rows.
   const live = new DatabaseSync(':memory:');
   live.exec('CREATE TABLE links (id TEXT PRIMARY KEY, c TEXT NOT NULL, iv TEXT NOT NULL, exp INTEGER NOT NULL)');
   live.prepare('INSERT INTO links VALUES (?, ?, ?, ?)').run('abcdefg', 'c', 'iv', 1);
@@ -213,11 +214,11 @@ test("tinier's migrations apply in order on a fresh database, and on production'
   expect(columns(live, 'links')).toEqual(['id', 'c', 'iv', 'exp']);
   expect(columns(live, 'brakes')).toEqual(['h', 'n', 'day']);
   expect(live.prepare('SELECT * FROM links').all()).toEqual([{ id: 'abcdefg', c: 'c', iv: 'iv', exp: 1 }]);
-  // And again, as a database that has them all would take them.
+  // Applying them all again must work too.
   expect(() => migrate(live)).not.toThrow();
 });
 
-test("tinier on D1: production's four columns and the brakes table, and the Worker's SQL run against them", async () => {
+test("tinier on D1: the Worker's SQL runs against production's tables", async () => {
   const db = schema();
   expect(columns(db, 'links')).toEqual(['id', 'c', 'iv', 'exp']);
   expect(columns(db, 'brakes')).toEqual(['h', 'n', 'day']);
@@ -229,20 +230,20 @@ test("tinier on D1: production's four columns and the brakes table, and the Work
   expect(rows.length).toBe(100);
   const got = await handle(req('GET', `/api/${rows[0].id}`), store, KEY, PAGE, noon);
   expect(await got.json()).toEqual({ c: LINK.c, iv: LINK.iv, exp: noon + 3_600_000 });
-  // One row for the address that day, its count at the hundred (nothing past it is written: the 101st and every
-  // request after it are refused without a write), and nothing of the address in it.
+  // One row for the address on that day, with its count at a hundred, and without the address. Refused requests after
+  // that write nothing.
   const brakes = db.prepare('SELECT * FROM brakes').all();
   expect(brakes).toEqual([{ h: await brakeHash(KEY, dayOf(noon), '1.2.3.4'), n: 100, day: dayOf(noon) }]);
   expect((await handle(post(LINK), store, KEY, PAGE, noon + 1)).status).toBe(429);
   expect(db.prepare('SELECT n FROM brakes').get()).toEqual({ n: 100 });
   expect(JSON.stringify(brakes)).not.toContain('1.2.3.4');
-  // Two days on, the sweep leaves no link (each lived an hour) and no count.
+  // Two days later the sweep leaves no link (each was kept for an hour) and no count.
   await store.sweep(noon + 2 * DAY);
   expect(db.prepare('SELECT count(*) AS n FROM links').get()).toEqual({ n: 0 });
   expect(db.prepare('SELECT count(*) AS n FROM brakes').get()).toEqual({ n: 0 });
 });
 
-test('cards on D1: kept as they came, the picture a BLOB handed back byte for byte, and swept a month on', async () => {
+test('cards on D1 are returned byte for byte, and deleted after a month', async () => {
   const db = schema();
   const store = new D1Store(sqlite(db));
   const png = Uint8Array.from({ length: 3000 }, (_, i) => (i * 7) % 256);
@@ -255,15 +256,15 @@ test('cards on D1: kept as they came, the picture a BLOB handed back byte for by
   expect(await store.card('abcdefg')).toBeNull();
 });
 
-test('tinier: without BRAKE_KEY the Worker refuses, and says what is missing', () => {
+test('tinier: without BRAKE_KEY the Worker refuses and says what is missing', () => {
   expect(() => brakeKey(undefined)).toThrow(/BRAKE_KEY is not set.*wrangler secret put BRAKE_KEY.*\.dev\.vars/);
   expect(() => brakeKey('')).toThrow(/BRAKE_KEY/);
   expect(brakeKey(KEY)).toBe(KEY);
-  // The Worker asks for it before anything is answered.
+  // The Worker checks for it before it answers anything.
   expect(readFileSync(new URL('../backends/cloudflare/tinier/worker.ts', import.meta.url), 'utf8')).toMatch(/handle\(req, new D1Store\(env\.DB\), brakeKey\(env\.BRAKE_KEY\)/);
 });
 
-test('tinier: no per-minute limiter and no brake in memory; the key is a secret, never in the repo', () => {
+test('tinier: the daily limit is in the database, and its key is not in the repository', () => {
   const read = (f: string) => readFileSync(new URL(`../backends/${f}`, import.meta.url), 'utf8');
   expect(read('cloudflare/tinier/wrangler.jsonc')).not.toMatch(/ratelimits|LIMITER/);
   expect(read('cloudflare/tinier/worker.ts')).not.toMatch(/LIMITER|brake\(/);
@@ -273,22 +274,22 @@ test('tinier: no per-minute limiter and no brake in memory; the key is a secret,
   expect(readFileSync(new URL('../.gitignore', import.meta.url), 'utf8')).toMatch(/^\.dev\.vars$/m);
 });
 
-test('tinier: a copy of the site on this machine names itself, and its short links may lead only there', async () => {
+test('tinier: a local copy of the site has short links that lead only to itself', async () => {
   const site = 'https://pefdev.exe.xyz:4178';
   const page = "<script>const site = '{{site}}';</script><p>{{id}}</p>";
   const made = await handle(post(LINK), new MemStore(), KEY, page, Date.now(), site);
   expect(made.headers.get('access-control-allow-origin')).toBe(site);
   const home = await (await handle(req('GET', '/'), new MemStore(), KEY, page, Date.now(), site)).text();
   expect(home).toMatch(/const site = 'https:\/\/pefdev\.exe\.xyz:4178'/);
-  // Without one, it is the real site.
+  // Without the variable it is the real site.
   const real = await (await handle(req('GET', '/'), new MemStore(), KEY, page)).text();
   expect(real).toMatch(/const site = 'https:\/\/tinylittleoffice\.com'/);
 });
 
-test('tinier: SITE may name the site and its mirror, comma-separated; the API answers each by its own origin, a short link may lead under either and nowhere else (docs/mirror.md)', async () => {
+test('tinier: SITE can list the site and its mirror, and links lead only to those', async () => {
   const both = 'https://tinylittleoffice.com, https://aboard-io.github.io/tinylittleoffice/';
   expect(sitesOf(both)).toEqual(['https://tinylittleoffice.com', 'https://aboard-io.github.io/tinylittleoffice']);
-  // The production shortener's var names both (backends/cloudflare/tinier/wrangler.jsonc).
+  // The production shortener's variable has both (backends/cloudflare/tinier/wrangler.jsonc).
   expect(readFileSync(new URL('../backends/cloudflare/tinier/wrangler.jsonc', import.meta.url), 'utf8')).toMatch(
     /"SITE": "https:\/\/tinylittleoffice\.com,https:\/\/aboard-io\.github\.io\/tinylittleoffice"/,
   );
@@ -300,7 +301,7 @@ test('tinier: SITE may name the site and its mirror, comma-separated; the API an
   for (const [origin, allowed, status] of [
     ['https://aboard-io.github.io', 'https://aboard-io.github.io', 201],
     ['https://tinylittleoffice.com', 'https://tinylittleoffice.com', 201],
-    // A page of any other site may read a link, never make one (a review, 2026-10-17).
+    // A page of any other site can read a link but not make one.
     ['https://elsewhere.example', 'https://tinylittleoffice.com', 400],
     [null, 'https://tinylittleoffice.com', 201],
   ] as const) {
@@ -309,25 +310,26 @@ test('tinier: SITE may name the site and its mirror, comma-separated; the API an
     expect(res.headers.get('access-control-allow-origin'), String(origin)).toBe(allowed);
     expect(res.headers.get('vary')).toBe('origin');
   }
-  // One site, as before: its own origin, and no Vary.
+  // With one site: its own origin, and no Vary.
   const one = await handle(from('https://aboard-io.github.io'), new MemStore(), KEY, PAGE, NOW);
   expect(one.headers.get('access-control-allow-origin')).toBe('https://tinylittleoffice.com');
   expect(one.headers.get('vary')).toBeNull();
-  // The landing page: the site's own card, and every site a link may lead under.
+  // The landing page has the site's own card and the sites that a link may lead to.
   const page = "<meta content='{{site}}/og.png'><script>const sites = '{{sites}}'.split(',');</script><p>{{id}}</p>";
   const home = await (await handle(req('GET', '/'), new MemStore(), KEY, page, NOW, both)).text();
   expect(home).toContain("content='https://tinylittleoffice.com/og.png'");
   expect(home).toContain("const sites = 'https://tinylittleoffice.com,https://aboard-io.github.io/tinylittleoffice'.split(',');");
-  // The real landing page leads to a mirror link, and not to another page of the mirror's host.
+  // The real landing page follows a mirror link, but not to another page on the mirror's host.
   const { service, short } = shortener(both);
   for (const [long, goes] of [
     ['https://aboard-io.github.io/tinylittleoffice/write/#/v1/write/yA', true],
     ['https://tinylittleoffice.com/write/#/v1/write/yA', true],
     ['https://www.tinylittleoffice.com/write/#/v1/write/yA', true],
     ['https://aboard-io.github.io/another/#/v1/write/yA', false],
-    // The address as the browser reads it: ".." resolved, so a link under the mirror's path cannot lead out of it.
+    // The address is compared after the browser has resolved it, "..", included, so that a link cannot leave the
+    // mirror's path.
     ['https://aboard-io.github.io/tinylittleoffice/../another/#/v1/write/yA', false],
-    // A site under a path takes no www of its host's.
+    // A site under a path does not get the www form of its host.
     ['https://www.aboard-io.github.io/tinylittleoffice/write/#/v1/write/yA', false],
     ['https://tinylittleoffice.com.evil.example/write/#/v1/write/yA', false],
     ['javascript:alert(1)', false],
@@ -338,10 +340,10 @@ test('tinier: SITE may name the site and its mirror, comma-separated; the API an
   }
 });
 
-test('tinier: the Workers log nothing, the shortener’s and the site’s alike; the one process on a machine says only where it listens', async () => {
+test('tinier: the Workers log nothing, and the local server only its addresses', async () => {
   const { readdirSync } = await import('node:fs');
   const dir = new URL('../backends/', import.meta.url);
-  // Every service and every Worker; backends/node/server.ts alone prints the three addresses it listens on, once.
+  // The services and Workers. Only backends/node/server.ts prints, once, the three addresses it listens on.
   const files = readdirSync(dir, { recursive: true })
     .map(String)
     .filter((n) => ((n.endsWith('.ts') && !n.endsWith('.d.ts')) || n.endsWith('.html')) && n !== 'node/server.ts');
@@ -350,11 +352,11 @@ test('tinier: the Workers log nothing, the shortener’s and the site’s alike;
   for (const w of ['tinier', 'site', 'journal']) expect(readFileSync(new URL(`cloudflare/${w}/wrangler.jsonc`, dir), 'utf8'), w).toMatch(/"observability": \{ "enabled": false \}/);
 });
 
-test('tinier: the landing page opens a link whose key, IV and ciphertext are written with "~" or "-", and hands on only the id and the expiry', async () => {
+test('tinier: the landing page opens links written with "~" or "-"', async () => {
   const { store, service, short } = shortener();
   const long = 'https://tinylittleoffice.com/text/#/v1/text/yA~b';
-  // A key and an IV whose base64url holds 62 and 63 in several places.
-  // (The service, in this process, draws its id from the same source.)
+  // A key and an IV whose base64url has 62 and 63 in several places. The service runs in this process and takes its id
+  // from the same random source.
   const link = await drawing([Uint8Array.from({ length: 32 }, (_, i) => (i % 3 ? 0xfb : 0xff)), new Uint8Array(12).fill(0xfb), new Uint8Array(7)], () => short(long));
   const [id, row] = [...store.rows][0];
   expect(link.split('#')[1] + row.iv).toMatch(/~.*_.*~/);
@@ -364,7 +366,7 @@ test('tinier: the landing page opens a link whose key, IV and ciphertext are wri
   }
 });
 
-test('tinier: no page or answer of the shortener is indexed (X-Robots-Tag), and its robots.txt lets every fetcher in, so a shared link’s preview can still be read', async () => {
+test('tinier: nothing is indexed, but robots.txt allows crawlers', async () => {
   const store = new MemStore();
   const made = await handle(post(LINK), store, KEY, PAGE, NOW);
   const { id } = (await made.json()) as { id: string };
@@ -375,7 +377,7 @@ test('tinier: no page or answer of the shortener is indexed (X-Robots-Tag), and 
   expect(robots.status).toBe(200);
   expect(robots.headers.get('content-type')).toBe('text/plain; charset=utf-8');
   const text = await robots.text();
-  // Never a Disallow: the link-card fetchers of X and Facebook honor robots.txt, and must read a shared link's preview.
+  // There must be no Disallow, because X and Facebook follow robots.txt when they fetch a shared link's preview.
   expect(text).toMatch(/^User-agent: \*$/m);
   expect(text).toMatch(/^Allow: \/$/m);
   expect(text).not.toMatch(/^Disallow:/im);

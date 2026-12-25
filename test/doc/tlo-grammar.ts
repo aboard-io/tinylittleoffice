@@ -23,7 +23,7 @@ import { apply as applyOp, cutsPair, runLength, type Op } from '../../src/doc/op
 
 /**
  * TLO as ISO 14977 EBNF, read by `readGrammar` below. "=" defines, "|" chooses, "," between terms is optional, [ ] is
- * optional, { } is repeated, ( ) groups, "…" is a literal with JSON's escapes (\n a new line, \\ a backslash, " a
+ * optional, { } is repeated, ( ) groups, "…" is a literal with JSON's escapes (\n a new line, \\ a backslash, \" a
  * quote, \u0060 a backtick), and ? name ? is a pool of words in POOLS. In a recursive rule the first choice does not
  * recurse, so that a deep generation ends.
  */

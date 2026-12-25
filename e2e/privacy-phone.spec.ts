@@ -1,15 +1,14 @@
 /**
- * Privacy on a phone: a sealed link opens with the unlock dialog inside the screen, its field 16px (no zoom),
- * a wrong password said so and the right one opening the document; the lock beside the title a finger big,
- * the header one row; a locked document placed in a text, its card tapped open. Real layout on a real phone engine (the phone project: WebKit, 390 by 844):
+ * Passwords on a phone (WebKit, 390 by 844): the unlock dialog of a locked link fits the screen, a wrong password gives
+ * a message and the right one opens the document, and a locked document inside a text opens from its card. Run alone:
  *
- *   PW_PORT=4420 npx playwright test e2e/privacy-phone.spec.ts --project=phone --workers=1
+ * PW_PORT=4420 npx playwright test e2e/privacy-phone.spec.ts --project=phone --workers=1
  */
 import { test, expect } from '@playwright/test';
 import { newLocker, seal } from '../src/kit/share/crypt.ts';
 import { encodeDoc, packDoc } from '../src/kit/core/codec.ts';
 
-test('a sealed link on a phone: the unlock dialog inside 390px, a wrong password, then the document', async ({ page }, info) => {
+test('on a phone the unlock dialog fits, and opens the document', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -37,7 +36,7 @@ test('a sealed link on a phone: the unlock dialog inside 390px, a wrong password
   await expect(dialog).toBeHidden();
   const zoom = await page.evaluate(() => window.visualViewport?.scale ?? 1);
   expect(zoom).toBe(1);
-  // The lock beside the title: a finger big, and the header one row inside the screen.
+  // The lock beside the title is large enough for a finger, and the header is one row.
   const pill = (await page.locator('.to-header .to-trust').boundingBox())!;
   expect(pill.height).toBeGreaterThanOrEqual(44);
   expect(pill.width).toBeGreaterThanOrEqual(44);
@@ -55,7 +54,7 @@ test('a sealed link on a phone: the unlock dialog inside 390px, a wrong password
   expect(errors).toEqual([]);
 });
 
-test('a locked document placed in a text on a phone: the locked card, a tap asks for the password, then it is drawn', async ({ page }, info) => {
+test('on a phone a locked card in a text opens with its password', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -76,7 +75,7 @@ test('a locked document placed in a text on a phone: the locked card, a tap asks
   expect(errors).toEqual([]);
 });
 
-test('the password the app made, on a phone: all of it in view inside 390px, Copy and Make another a finger big', async ({ page }, info) => {
+test('on a phone the whole password is visible, with Copy and Make another', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -89,7 +88,7 @@ test('the password the app made, on a phone: all of it in view inside 390px, Cop
   await expect(dialog).toBeVisible();
   const made = dialog.locator('.to-password-made');
   await expect(made).toHaveValue(/^[^-]{5}(-[^-]{5}){4}$/);
-  // The whole password shown, nothing scrolled out of the box, and the box inside the screen.
+  // The password is shown whole without scrolling, and its box is on the screen.
   const fit = await made.evaluate((el: HTMLInputElement) => ({ over: el.scrollWidth - el.clientWidth, size: parseFloat(getComputedStyle(el).fontSize), readOnly: el.readOnly }));
   expect(fit.over).toBeLessThanOrEqual(0);
   expect(fit.size).toBeGreaterThanOrEqual(16);
@@ -100,7 +99,7 @@ test('the password the app made, on a phone: all of it in view inside 390px, Cop
     expect(r.x + r.width).toBeLessThanOrEqual(390.5);
     expect(r.height).toBeGreaterThanOrEqual(44);
   }
-  // A tap on the box zooms nothing: there is nothing to type.
+  // A tap on the box does not zoom, because it cannot be edited.
   await made.tap();
   expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
   const first = await made.inputValue();

@@ -1,7 +1,7 @@
-// A real Postgres for the tests, and no package for it: a private cluster in a temporary directory, on a socket there
-// and no port, stopped and removed after; and the little of a client the stores need (backends/postgres/postgres.ts
-// Client) over the wire protocol: the extended query, its parameters and answers as text, read as node-postgres reads
-// them (an int8 as a string, a bytea as a Buffer).
+// A real Postgres for the tests, without an npm package. It starts a private cluster in a temporary directory, on a
+// socket and no port, and removes it afterwards. It also has the small part of a client that the stores need (Client in
+// backends/postgres/postgres.ts): extended queries over the wire protocol, with parameters and results as text,
+// converted as node-postgres does (an int8 to a string, a bytea to a Buffer).
 import { execFileSync, spawn } from 'node:child_process';
 import { chownSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { connect as dial, type Socket } from 'node:net';
@@ -9,7 +9,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Client } from '../backends/postgres/postgres.ts';
 
-/** Where initdb and postgres are: PG_BIN, the path, or a Debian package's folder, the newest first; null for none. */
+/**
+ * The folder of initdb and postgres: PG_BIN, the path, or a Debian package's folder (the newest). Null if there is
+ * none.
+ */
 export function postgresBin(): string | null {
   const debian = '/usr/lib/postgresql';
   const packaged = existsSync(debian) ? readdirSync(debian).sort((a, b) => Number(b) - Number(a)) : [];
@@ -34,10 +37,13 @@ const param = (v: unknown) => {
   const b = Buffer.from(v instanceof Uint8Array ? `\\x${Buffer.from(v).toString('hex')}` : String(v), 'utf8');
   return Buffer.concat([i32(b.length), b]);
 };
-/** A column's text as node-postgres reads it by its type: int2 and int4 numbers, bytea bytes, all else (int8 too) the text. */
+/**
+ * Converts a column's text by its type as node-postgres does: int2 and int4 to numbers, bytea to bytes, and the rest,
+ * int8 included, stays text.
+ */
 const value = (type: number, b: Buffer) => (type === 21 || type === 23 ? Number(b) : type === 17 ? Buffer.from(b.subarray(2).toString(), 'hex') : b.toString());
 
-/** One connection, one query at a time. */
+/** One connection, with one query at a time. */
 class Connection implements Client {
   private socket: Socket;
   private held = Buffer.alloc(0);
@@ -50,12 +56,12 @@ class Connection implements Client {
     this.socket = dial(path);
     this.socket.on('data', (d) => this.read(d as Buffer));
     this.socket.on('error', (e) => this.settle.fail(e));
-    // A server still starting says so and hangs up.
+    // A server that is still starting says so and closes the connection.
     this.socket.on('close', () => this.settle.fail(this.error ?? new Error('the server hung up')));
     const hello = Buffer.concat([i32(196608), cstr('user'), cstr('postgres'), cstr('database'), cstr('postgres'), Buffer.from([0])]);
     this.last = this.send(Buffer.concat([i32(hello.length + 4), hello]));
   }
-  /** Resolved once the server takes queries. */
+  /** Resolves when the server accepts queries. */
   ready() {
     return this.last;
   }
@@ -114,10 +120,13 @@ class Connection implements Client {
   }
 }
 
-/** A cluster of its own, and a pool of `size` connections to it: each query on the next, so queries at once run at once. */
+/**
+ * A cluster and a pool of `size` connections. Each query goes to the next connection, so that queries made together run
+ * together.
+ */
 export async function startPostgres(bin: string, size = 8): Promise<Client & { end(): Promise<void> }> {
   const dir = mkdtempSync(join(tmpdir(), 'tlo-pg-'));
-  // Postgres refuses to run as root: root starts it as the `postgres` user, or as nobody.
+  // Postgres refuses to run as root, so root starts it as the `postgres` user, or as nobody.
   const root = process.getuid?.() === 0;
   const [, uid, gid] = /^postgres:[^:]*:(\d+):(\d+):/m.exec(root ? readFileSync('/etc/passwd', 'utf8') : '') ?? ['', 65534, 65534];
   const as = root ? { uid: Number(uid), gid: Number(gid), cwd: dir } : { cwd: dir };

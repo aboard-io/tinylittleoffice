@@ -1,27 +1,27 @@
-// What a JSON Schema of the registry's takes, made at random, and what it nearly takes: the inputs a fuzz of a
-// program's commands is fed (test/doc-commands.test.ts), read from each command's own schema, so a command added is
-// fuzzed by being declared. The subset is the one src/doc/json.ts reads; KEYWORDS names it.
+// Random values for a command's JSON Schema, valid and nearly valid, to fuzz the commands in test/doc-commands.test.ts.
+// They are made from each command's own schema, so a new command is fuzzed without more work. KEYWORDS lists the subset
+// of JSON Schema that src/doc/json.ts reads.
 import fc from 'fast-check';
 import type { Schema } from '../src/kit/core/commands.ts';
 
 type S = Schema & { type?: string; $ref?: string; properties?: Record<string, S>; required?: string[]; items?: S; enum?: unknown[]; const?: unknown; oneOf?: S[]; additionalProperties?: false | S };
 type Defs = Record<string, S>;
 
-/** The keywords src/doc/json.ts holds a value to, and the ones that only say something. */
+/** The keywords that src/doc/json.ts checks, and those that are only descriptive. */
 export const KEYWORDS = ['type', 'properties', 'required', 'items', 'enum', 'const', 'oneOf', 'additionalProperties', '$ref', '$defs', 'description', 'examples'];
 
 const deref = (s: S, defs: Defs): S => (s.$ref ? defs[s.$ref.replace('#/$defs/', '')] : s);
-/** The field that tells a union's members apart. */
+/** The field that distinguishes the members of a union. */
 const tagOf = (s: S) => Object.keys(s.oneOf![0].properties!).find((k) => s.oneOf!.every((b) => b.properties![k]?.const !== undefined))!;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Every schema inside one, itself among them. */
+/** The schemas inside a schema, and itself. */
 export const within = (s: S): S[] => [
   s,
   ...[...Object.values(s.properties ?? {}), ...Object.values((s.$defs as Defs) ?? {}), ...(s.oneOf ?? []), s.items, s.additionalProperties].filter(isObject).flatMap((x) => within(x as S)),
 ];
 
-/** Values a schema takes; `named`, the values of the fields a test has a better idea of (a link, a text), by their names. */
+/** Values that a schema accepts. `named` gives better values for fields by their name, such as a link or a text. */
 export function arbitraryOf(schema: S, named: Record<string, fc.Arbitrary<unknown>> = {}, defs = (schema.$defs ?? {}) as Defs): fc.Arbitrary<unknown> {
   const s = deref(schema, defs);
   if (s.const !== undefined) return fc.constant(s.const);
@@ -37,7 +37,7 @@ export function arbitraryOf(schema: S, named: Record<string, fc.Arbitrary<unknow
   return fc.record(Object.fromEntries(Object.entries(s.properties).map(([k, p]) => [k, named[k] ?? arbitraryOf(p, named, defs)])), { requiredKeys: s.required ?? [], noNullPrototype: true });
 }
 
-/** Each way to put one thing wrong in a value a schema takes: the value with it wrong, and the path a refusal names. */
+/** The ways to make one error in a valid value: the changed value, and the path that a refusal must name. */
 export function brokenOf(schema: S, v: unknown, path: string, defs = (schema.$defs ?? {}) as Defs): { value: unknown; path: string }[] {
   const s = deref(schema, defs);
   if (s.oneOf) {

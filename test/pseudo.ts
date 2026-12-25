@@ -1,8 +1,8 @@
 /**
- * A pseudo-language made from en.ftl, for testing a translation before one exists: every letter accented and
- * every word a third longer (as German and French run), each plural given the forms the language has. en-xa
- * runs left to right; ar-xb, with Arabic's six plural forms, right to left. Not shipped: tests register it, as a
- * Fluent file (pseudoFtl). (No node imports here: the browser tests use it too.)
+ * Pseudo-languages made from en.ftl, for testing without a translation. Letters get accents, words are a third longer
+ * (as in German and French), and plurals get the forms that the language has. en-xa runs left to right. ar-xb runs
+ * right to left and has Arabic's six plural forms. They do not ship, and tests register them as Fluent files
+ * (pseudoFtl). Do not import node modules here, because the browser tests use this file too.
  */
 import { message } from '../scripts/ftl.ts';
 
@@ -10,11 +10,11 @@ type Strings = Record<string, string>;
 
 const FROM = 'abcdeghiklnorstuyzABCDEGHIKLNORSTUYZ';
 const TO = 'àƀçđéĝĥîķļñöŕšţûýžÀƁÇĐÉĜĤÎĶĻÑÖŔŠŢÛÝŽ';
-// Each word accented and a third longer, as a longer language's words are (a padded string's tail would be one
-// unbreakable word no language writes).
+// Accents each word and makes it a third longer. Padding only the end of the string would make one long word that
+// cannot wrap, unlike a real language.
 const accent = (s: string) => s.replace(/[\p{L}\p{N}'’-]+/gu, (w) => [...w].map((c) => (FROM.includes(c) ? TO[FROM.indexOf(c)] : c)).join('') + 'ʰ'.repeat(Math.ceil(w.length / 3)));
 
-/** One string: its words accented and lengthened, outside its placeholders. */
+/** One message, with accents and longer words outside its placeholders. */
 export function pseudoString(code: string, s: string): string {
   const cats: string[] = new Intl.PluralRules(code).resolvedOptions().pluralCategories;
   const order = ['zero', 'one', 'two', 'few', 'many', 'other'].filter((c) => cats.includes(c));
@@ -32,9 +32,9 @@ export function pseudoString(code: string, s: string): string {
     .join('');
 }
 
-/** Every message, flat (scripts/ftl.ts), id → its pseudo-words. */
+/** All messages in the flat form of scripts/ftl.ts: id to pseudo-text. */
 export const pseudo = (code: string, en: Strings): Strings => Object.fromEntries(Object.entries(en).map(([k, v]) => [k, pseudoString(code, v)]));
-/** Messages given as id → flat words (scripts/ftl.ts), written as a Fluent file: a pseudo-language, a test's dictionary. */
+/** Writes flat messages (id to text, scripts/ftl.ts) as a Fluent file, for a pseudo-language or a test's dictionary. */
 export const ftlOf = (messages: Strings, code: string): string =>
   Object.entries(messages)
     .map(([id, flat]) => message(id, flat, code))

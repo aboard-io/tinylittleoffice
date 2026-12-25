@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 
 /**
- * The page at rest, for a spec about to measure it: the fonts in, every transition and animation that ends ended, and
- * two frames drawn after them (test/browser/helpers.ts `settled`, in the page). A condition, where a fixed pause hoped
- * for one: under load a pause is too short, and at rest it is time wasted.
+ * Waits until the page can be measured: fonts loaded, finite transitions and animations ended, and two more frames
+ * drawn (like `settled` in test/browser/helpers.ts). A fixed pause would be too short on a loaded machine and wasted
+ * time on others.
  */
 export const settled = (page: Page): Promise<void> =>
   page.evaluate(async () => {

@@ -1,4 +1,5 @@
-// The agent skill and /llms.txt are written from their template and the registry (npm run skill); test/lints.test.ts holds them current.
+// The agent skill and /llms.txt, written from their template and the registry (npm run skill). test/lints.test.ts
+// checks that they are up to date.
 import { test, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,7 +9,7 @@ import { SHORT_LINK_MAX } from '../src/kit/share/short.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 
-test('the skill names every app, teaches the plain link, and leaves no placeholder behind', async () => {
+test('the skill names all apps, teaches the plain link, and has no placeholder left', async () => {
   const skill = await makeSkill();
   expect(skill.startsWith('---\nname: tinyoffice\ndescription: ')).toBe(true);
   expect(skill).toMatch(/\nlicense: MIT\n---\n/);
@@ -19,21 +20,20 @@ test('the skill names every app, teaches the plain link, and leaves no placehold
   expect(makeLlms(skill).startsWith('# Tiny Little Office links')).toBe(true);
 });
 
-test('the skill says the short link’s limit as the site counts it', async () => {
+test("the skill gives the short link's limit as the site counts it", async () => {
   expect(await makeSkill()).toContain(`a link of at most ${SHORT_LINK_MAX.toLocaleString('en')} characters`);
 });
 
-// The skill as Claude Code reads one (Paul, 2026-10-15, after Oskar Austegard's rewrite of it as a short SKILL.md and a
-// reference an app: "make skills work like they are supposed to work"): SKILL.md, read whole when the skill is chosen,
-// holds what every document needs; the rest is a reference each, read when the task needs it.
-test('the skill is a folder: a short SKILL.md that names a reference an app, one for the API and one for the editors, and together they are the whole guide', { timeout: 60_000 }, async () => {
+// Claude Code reads SKILL.md whole when it chooses the skill, so it has only what all documents need. The rest is in
+// references, read when needed.
+test('the skill is a short SKILL.md with a reference for each app, the API and editors', { timeout: 60_000 }, async () => {
   const guide = await makeSkill();
   const folder = skillFolder(guide);
   const skill = folder['SKILL.md'];
   expect(new TextEncoder().encode(skill).length).toBeLessThan(16 * 1024);
   expect(skill.split('\n').length).toBeLessThan(200);
   expect(skill.startsWith('---\nname: tinyoffice\n')).toBe(true);
-  // What every document needs is in SKILL.md: the link, the rules, the format, the apps and how to check.
+  // What all documents need is in SKILL.md: the link, the rules, the format, the apps and how to check.
   for (const h of [
     'The URL',
     'Sharing: a link is a copy',
@@ -46,7 +46,7 @@ test('the skill is a folder: a short SKILL.md that names a reference an app, one
     'Good practice',
   ])
     expect(skill).toContain(`\n## ${h}\n`);
-  // Each app's reference, named after its table, with the app's words and one of its templates as a link.
+  // Each app's reference is named after its table, with the app's text and one of its templates as a link.
   for (const a of apps()) {
     expect(skill).toContain(`[${a.id}](references/${a.id}.md)`);
     const ref = folder[`references/${a.id}.md`];
@@ -60,9 +60,8 @@ test('the skill is a folder: a short SKILL.md that names a reference an app, one
   expect(folder['references/api.md']).toContain('\n## Without a browser\n');
   expect(folder['references/editors.md']).toMatch(/^# Driving the editors\n/);
   expect(Object.keys(folder).sort()).toStrictEqual(['SKILL.md', 'references/api.md', 'references/editors.md', ...apps().map((a) => `references/${a.id}.md`)].sort());
-  // Nothing lost, nothing twice: every heading of the guide outside its examples is in exactly one file (but the
-  // headings that only group the apps' sections, "## Words", "## Numbers", which the folder has no need of), and every
-  // line of the guide is in one of them.
+  // Each heading of the guide outside its examples is in exactly one file, except headings that only group the apps'
+  // sections ("## Words", "## Numbers"), and each line of the guide is in one of the files.
   const outside = (t: string) => {
     const kept: string[] = [];
     let fence = 0;
@@ -86,7 +85,7 @@ test('the skill is a folder: a short SKILL.md that names a reference an app, one
     ).toHaveLength(1);
   const lines = new Set(all.split('\n'));
   for (const l of full.split('\n')) if (l.trim() && !/^#{2,3} /.test(l)) expect(lines.has(l), l.slice(0, 80)).toBe(true);
-  // The committed folder is this one, with no file of an earlier version left in it.
+  // The folder in the repository is the same, with no files from an earlier version.
   const dir = join(ROOT, 'skill/tinyoffice');
   expect(readdirSync(dir).sort()).toStrictEqual(['SKILL.md', 'SKILL.tpl.md', 'references']);
   expect(readdirSync(join(dir, 'references')).sort()).toStrictEqual(

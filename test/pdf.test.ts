@@ -1,4 +1,5 @@
-// The .pdf file (a JPEG a page) and the Outliner's text PDF: well-formed files, their cross-reference tables true.
+// The .pdf file with a JPEG for each page, and the Outliner's text PDF. Both must be well-formed, with correct
+// cross-reference tables.
 import { test, expect } from 'vitest';
 import { pdf } from '../src/kit/file/pdf.ts';
 import { measure, textPdf } from '../src/kit/file/textpdf.ts';
@@ -6,7 +7,7 @@ import { outlineBlocks, readOutline } from '../src/apps/outline/model.ts';
 import { parse } from '../src/doc/index.ts';
 
 const latin1 = (b: Uint8Array) => Array.from(b, (c) => String.fromCharCode(c)).join('');
-/** Every object the xref table points at starts where it says. */
+/** The xref table gives the correct offset for each object. */
 function xrefHolds(s: string) {
   const at = Number(/startxref\n(\d+)\n%%EOF\n$/.exec(s)![1]);
   expect(s.slice(at, at + 4)).toBe('xref');
@@ -18,7 +19,7 @@ function xrefHolds(s: string) {
   rows.forEach((row, i) => expect(s.slice(Number(row.slice(0, 10)), Number(row.slice(0, 10)) + `${i + 1} 0 obj`.length)).toBe(`${i + 1} 0 obj`));
 }
 
-test('a page a JPEG, each the size of its page (px as 3/4 pt), numbered when there are more than one', () => {
+test('each page is a JPEG at its size, numbered if there are several', () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
   const s = latin1(
     pdf(
@@ -39,7 +40,7 @@ test('a page a JPEG, each the size of its page (px as 3/4 pt), numbered when the
   expect(latin1(pdf([{ w: 816, h: 1056, pw: 816, ph: 1056, jpeg }]))).not.toContain(' Tj');
 });
 
-test('the Outliner as a text PDF: the lone top item the title, its children sections (bookmarked), deeper ones bullets, the notes after', () => {
+test("the Outliner's text PDF has a title, bookmarked sections, bullets and notes", () => {
   const v = readOutline(parse('- Launch\n  - Product\n    - Pricing^[Set by **Ben**]\n  - Marketing\n    - Press\n'));
   const blocks = outlineBlocks(v, '', 'Notes');
   expect(blocks.map((b) => [b.kind, b.depth ?? null, b.runs.map((r) => r.t).join('')])).toEqual([
@@ -53,14 +54,14 @@ test('the Outliner as a text PDF: the lone top item the title, its children sect
   ]);
   const s = latin1(textPdf(blocks, 'Launch'));
   expect(s).toContain('(Launch) Tj');
-  // "Product", a bookmark in the reader's outline.
+  // "Product", a bookmark in the PDF's outline.
   expect(s).toContain('/Title <FEFF00500072006f0064007500630074>');
   expect(s).toContain('/PageMode /UseOutlines');
   xrefHolds(s);
   expect(measure('ab', 10)).toBeCloseTo(11.12);
 });
 
-test('code in a text PDF is set in Courier, one of the faces every reader has, and measured at its 600 a character', () => {
+test('code in a text PDF is in Courier, 600 units a character', () => {
   const s = latin1(textPdf([{ kind: 'p', runs: [{ t: 'run ' }, { t: 'npx tlo', c: true }] }]));
   expect(s).toContain('/BaseFont /Courier ');
   expect(s).toMatch(/BT \/F5 11 Tf 0 g 1 0 0 1 [\d.]+ [\d.]+ Tm \(npx \) Tj ET/);

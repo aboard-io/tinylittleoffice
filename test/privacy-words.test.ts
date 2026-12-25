@@ -1,6 +1,5 @@
-// The privacy words say what is true (the review of 2026-10-11: "the app tells me 'no cookies, no
-// trace' while my browser's history keeps every document I typed"). The browser's history holds every link opened
-// here, and a link is the document: no string may promise otherwise, and the ones that answer it stay.
+// The messages about privacy must be true. The browser's history keeps the links that were opened, and a link contains
+// the document, so no message may say that nothing is left behind, and the messages that explain this must stay.
 import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,22 +7,22 @@ import { flatMessages } from '../scripts/ftl.ts';
 
 const source = readFileSync(join(import.meta.dirname, '..', 'src', 'i18n', 'en.ftl'), 'utf8');
 
-test("no string promises what the browser's history makes untrue", () => {
+test("no message promises what the browser's history makes untrue", () => {
   expect(source).not.toMatch(/no trace/i);
   expect(source).not.toMatch(/nothing is kept/i);
-  // A short link cannot be forgotten or recalled, so nothing may offer to.
+  // A short link cannot be deleted or recalled, so no message may offer that.
   expect(source).not.toMatch(/Anyone who has it will find nothing|Forget this short link/i);
-  // No picture is fetched for a document: the map is the one thing that asks the web by itself.
+  // Documents do not load pictures from the web. Only the map makes requests on its own.
   expect(source).not.toMatch(/picture service|trusted list/i);
 });
 
-test('the words that say what is true are there', () => {
+test('the messages that explain it are there', () => {
   const keys = Object.values(flatMessages(source, 'en'));
   expect(keys).toContain('Your browser’s history');
   expect(keys).toContain('Every document you open, in full, unless it has a password.');
-  // A short link is not promised to be recallable: it cannot be, and the Share dialog says so.
+  // The Share dialog says that a short link cannot be recalled.
   expect(keys).toContain('A short link can’t be edited or deleted. It expires automatically.');
-  // The menu's switch says what it does both ways (Paul, 2026-10-11), and About's paragraphs are cut until he writes them.
+  // The menu's switch says what turning it off does.
   expect(keys).toContain('Turn off to remove all files and settings.');
   expect(keys).toContain('Save in browser and leave');
 });

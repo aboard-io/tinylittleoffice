@@ -1,6 +1,5 @@
-// The repository as a stranger finds it at github.com/aboard-io/tinylittleoffice: no old name
-// and no path of the machine it was built on, the package's metadata, the license and a brief README and nothing else beside them, and a CI that runs every
-// check the deploy runs (scripts/deploy.mjs), in workflow files that are YAML.
+// The public repository: no old names or local paths, correct package metadata, a license and a short README, and a CI
+// that runs the same checks as the deploy (scripts/deploy.mjs).
 import { test, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -18,18 +17,18 @@ const ymls = (dir: string): string[] =>
     .filter((f) => /\.ya?ml$/.test(f))
     .map((f) => `${dir}/${f}`);
 
-test('the reader takes what the files use and refuses what it does not', () => {
+test('the YAML reader accepts what the files use and refuses the rest', () => {
   expect(yaml('a: 1\nb:\n  - x\n  - k: v\n    l: [m, "n"]\nc: |\n  one\n    two\nd: true\ne: x@1 # v1\n')).toEqual({ a: 1, b: ['x', { k: 'v', l: ['m', 'n'] }], c: 'one\n  two\n', d: true, e: 'x@1' });
   for (const bad of ['a: 1\n\tb: 2\n', 'a:\n  b: 1\n c: 2\n', 'a: {b: 1}\n', 'a: 1\na: 2\n', 'a: b: c\n']) expect(() => yaml(bad), bad).toThrow();
 });
 
-test('every YAML file in .github is YAML', () => {
+test('the YAML files in .github are valid', () => {
   const files = ymls('.github');
   expect(files).toEqual(expect.arrayContaining(['.github/workflows/ci.yml', '.github/dependabot.yml']));
   for (const f of files) expect(() => yaml(read(f)), f).not.toThrow();
 });
 
-test('no old name and no path of this machine anywhere in the tree (docs/history is a record, and kept)', () => {
+test('no old name or local path is in the tree, except in docs/history', () => {
   const old = ['ftrain', 'tinyoffice'].join('/');
   const home = ['', 'home', 'exedev'].join('/');
   const r = spawnSync('git', ['grep', '-n', '-I', '-F', '-e', old, '-e', home, '--', '.', ':!docs/history'], { cwd: root, encoding: 'utf8' });
@@ -37,7 +36,7 @@ test('no old name and no path of this machine anywhere in the tree (docs/history
   expect(`https://github.com/${REPO}`).toBe(URL);
 });
 
-test('the packages say what they are and where they live: the site stays unpublished, the command line is the npm package', () => {
+test("the site's package is private, and the command line's is published with metadata", () => {
   for (const path of ['package.json', 'packages/doc/package.json']) {
     const p = JSON.parse(read(path));
     expect(p.private, path).toBe(path === 'package.json' ? true : undefined);
@@ -51,25 +50,27 @@ test('the packages say what they are and where they live: the site stays unpubli
   expect(JSON.parse(read('package-lock.json')).name).toBe('tinylittleoffice');
 });
 
-// The repository's front matter is the license and the README, both brief, and nothing else (Paul, 2026-10-12: "We
-// really only want license and README, both as brief as possible"): no code of conduct, no contributing guide, no
-// security policy (a hole is reported through GitHub's private vulnerability reporting, which the README names), no
-// issue or pull request templates. The README keeps its truth about saving (test/docs.test.ts).
-test('a stranger finds the license and a brief README, and no other front matter', () => {
+// The repository has only a license and a README, both short: no code of conduct, contributing guide, security policy
+// or templates. The README says that a security problem is reported through GitHub's private vulnerability reporting.
+// test/docs.test.ts checks what it says about saving.
+test('the repository has a license and a short README, and no other such files', () => {
   expect(read('LICENSE')).toMatch(/^MIT License\n\nCopyright \(c\) 2026 Paul Ford\n/);
   expect(read('LICENSE').trim().split('\n').length).toBeLessThanOrEqual(21);
-  // Paul's README of 2026-10-13 lists the apps and a sample document for each; still one screen or two, no more.
+  // The README lists the apps with a sample document for each, in one or two screens.
   expect(read('README.md').trim().split('\n').length).toBeLessThanOrEqual(90);
   expect(read('README.md')).not.toMatch(/security@/);
   for (const f of ['CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/ISSUE_TEMPLATE']) expect(existsSync(join(root, f)), f).toBe(false);
   expect(readdirSync(join(root, '.github')).sort()).toEqual(['dependabot.yml', 'workflows']);
 });
 
-/** What the deploy runs before it ships (scripts/deploy.mjs's run(what, cmd)), less Wrangler's deploys and the --full e2e run. */
+/**
+ * What the deploy runs before it ships (run(what, cmd) in scripts/deploy.mjs), without Wrangler's deploys and the full
+ * e2e run.
+ */
 const deployChecks = () =>
   [...read('scripts/deploy.mjs').matchAll(/run\('([^']+)', '([^']+)'\)/g)].map((m) => m[2].replaceAll(' -s ', ' ')).filter((cmd) => !cmd.startsWith('npx wrangler') && cmd !== 'npx playwright test');
 
-test('CI runs, on every push and pull request, every check the deploy runs, in Chromium and WebKit with the fonts the measuring tests need', () => {
+test("CI runs the deploy's checks on pushes and pull requests, in both browsers", () => {
   const ci = yaml(read('.github/workflows/ci.yml')) as { on: Record<string, unknown>; jobs: Record<string, { 'runs-on': string; steps: { run?: string }[] }> };
   expect(Object.keys(ci.on).sort()).toEqual(['pull_request', 'push', 'workflow_dispatch']);
   const job = Object.values(ci.jobs)[0];

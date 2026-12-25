@@ -578,7 +578,7 @@ test('a document opens with the focus in its content, not in the title box', asy
   await until(() => document.activeElement?.getAttribute('aria-label') === 'A1');
 });
 
-test('Display Links and locked documents focus nothing until opened for editing', async () => {
+test('a Display Link focuses nothing, and a locked document only once unlocked', async () => {
   const payload = encodeDoc('---\ntitle: Notes\n---\nFirst words.\n');
   const display = await mount(`#/b2/write/${payload}?d`);
   await until(() => !!display.querySelector('.to-display-page svg'));

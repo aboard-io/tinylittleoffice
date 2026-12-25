@@ -1,15 +1,14 @@
 /**
- * Every preview is the one box, 4:3, whatever the page's shape (Paul, 2026-10-10: "All previews of docs and templates
- * should be the same size"; kit/draw/draw.ts CROPPED), at desktop size and on an iPhone-sized WebKit: in the templates list
- * a wide page is 96 by 72 at the size of 100% (kit/ui/zoom.ts BASE draws it 1.3 times that), and a kept document's
- * preview under its app 72 by 54; the list is inside the screen, and nothing is wider than it. With SHOTS set, a
- * screenshot of each list and of the home page with the kept documents.
+ * Thumbnails are the same 4:3 box for all page shapes (CROPPED in kit/draw/draw.ts), on a desktop and at iPhone size in
+ * WebKit: 96 by 72 in the templates list and 72 by 54 for a kept document, at the size of 100% (drawn 1.3 times that,
+ * BASE in kit/ui/zoom.ts). The list fits the screen. With SHOTS set, screenshots of the lists and the home page are
+ * saved.
  */
 import { test, expect, type Page } from '@playwright/test';
 
 const SHOTS = process.env.SHOTS;
 const shot = async (page: Page, name: string) => SHOTS && (await page.screenshot({ path: `${SHOTS}/thumbs-${name}-${page.viewportSize()!.width}.png` }));
-/** What 1px at the size of 100% is drawn at: the root's font size over 16 (kit/ui/zoom.ts BASE, 1.3). */
+/** The drawn length of 1px at the size of 100%: the root's font size over 16 (1.3, BASE in kit/ui/zoom.ts). */
 const base = (page: Page) => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16);
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -20,7 +19,7 @@ const WIDE: [string, string][] = [
   ['Presentation Builder', 'A talk'],
 ];
 
-test('the templates list and the kept documents draw a wide document in the one 4:3 box', async ({ page }) => {
+test('a wide document has the same 4:3 thumbnail in the templates list and at home', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tinyoffice.keep', '1'));
   await page.goto('/');
   const kept: { app: string; hash: string }[] = [];
@@ -40,8 +39,8 @@ test('the templates list and the kept documents draw a wide document in the one 
     await shot(page, app.split(' ')[0].toLowerCase());
     await option.click();
     await expect(page).toHaveURL(/#\/b2\/\w+\//);
-    // The editor settles the link (its name, its place in the library) before the page goes home. (On a phone the new
-    // document has the focus in its first box, and the header has stepped aside for the keyboard: the title is there, unseen.)
+    // Wait until the editor has written the link with its name before going to the home page. On a phone the new
+    // document has the focus and the header is hidden, so the title is there but not visible.
     await expect(page.locator('.to-title')).toBeAttached();
     await expect
       .poll(async () => {
@@ -53,14 +52,14 @@ test('the templates list and the kept documents draw a wide document in the one 
     kept.push({ app, hash: new URL(page.url()).hash });
     await page.goto('/');
   }
-  // Kept under their apps (seeded, so the check does not hang on when a template counts as kept).
+  // The documents are put in the library directly, so that the test does not depend on when a template counts as kept.
   await page.evaluate((all) => {
     const ids: Record<string, string> = { Spreadsheet: 'sheet', Calendar: 'cal', 'Diagram Maker': 'diagram', 'Presentation Builder': 'deck' };
     localStorage.setItem('tinyoffice.library', JSON.stringify(all.map((k, i) => ({ id: 'k' + i, app: ids[k.app], title: k.app, hash: k.hash, at: Date.now() - i }))));
   }, kept);
   await page.reload();
   for (const [app] of WIDE) {
-    // A preview is drawn once it scrolls into sight (kit/ui/preview.ts): the box is brought there, then its drawing looked for.
+    // A preview is drawn when it scrolls into view (kit/ui/preview.ts), so scroll to it first.
     const preview = page.locator(`section.to-app[aria-label="${app}"] .to-drive to-preview`).first();
     await preview.scrollIntoViewIfNeeded();
     await expect(preview.locator('svg')).toBeVisible();

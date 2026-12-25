@@ -362,7 +362,7 @@ test('tlo: narrow tables, text like a heading, and backslashes survive', () => {
   }
 });
 
-test('tlo: ordered items count past deeper ones, and a space closes no mark', () => {
+test('tlo: ordered items count past deeper ones, and a plain space ends a mark', () => {
   const li = (depth: number, ord: boolean, s: string): Block => ({ k: 'li', depth, ...(ord ? { ord: true } : {}), runs: t(s) });
   expect(write({ head: {}, blocks: [li(0, false, 'a'), li(1, false, 'b'), li(0, true, 'c')] })).toBe('- a\n  - b\n1. c\n');
   expect(write({ head: {}, blocks: [li(0, true, 'a'), li(1, false, 'x'), li(0, true, 'b')] })).toBe('1. a\n  - x\n2. b\n');

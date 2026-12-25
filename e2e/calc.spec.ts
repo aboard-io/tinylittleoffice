@@ -1,16 +1,16 @@
 /**
- * Calculator on the built site, under the site's own Content-Security-Policy (read from dist/_headers, so no
- * eval and no Function constructor may run): the keys and the line work out a sum, the mathjs engine arrives and
- * converts units, the graph draws; the bar is one row and nothing is wider than the screen. Run on its own:
+ * The Calculator on the built site with the site's own Content-Security-Policy (from dist/_headers), which allows no
+ * eval and no Function constructor. The keys and the line calculate, mathjs loads and converts units, and the graph is
+ * drawn. The bar is one row, and nothing is wider than the screen. Run alone:
  *
- *   PW_PORT=4196 npx playwright test e2e/calc.spec.ts --workers=1
+ * PW_PORT=4196 npx playwright test e2e/calc.spec.ts --workers=1
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import { link } from './link.ts';
 
-test('calc: keys and the line, units from the engine under the policy, a graph', async ({ page }) => {
+test('the Calculator calculates, converts units and draws a graph under the policy', async ({ page }) => {
   const policy = /Content-Security-Policy: (.+)/.exec(readFileSync(join(import.meta.dirname, '../dist/_headers'), 'utf8'))![1];
   await page.route('**/*', async (route) => {
     if (route.request().resourceType() !== 'document') return route.continue();
@@ -19,7 +19,7 @@ test('calc: keys and the line, units from the engine under the policy, a graph',
   });
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  // A script the policy refused says so on the console.
+  // The browser reports a script that the policy blocks on the console.
   page.on('console', (m) => m.type() === 'error' && /Content Security Policy|Refused|unsafe-eval/i.test(m.text()) && errors.push(m.text()));
   await page.goto('/#/v1/calc');
   const display = page.locator('.calc-display');
@@ -29,7 +29,7 @@ test('calc: keys and the line, units from the engine under the policy, a graph',
   await page.locator('.calc-key[aria-label="="]').click();
   await expect(page.locator('.calc-ans')).toHaveText(['= 42']);
   await expect.poll(() => link(page)).toMatch(/#\/b2\/calc\/./);
-  // The engine: mathjs, in the app file, run under a policy with no eval.
+  // The engine, mathjs, is in the app file and runs without eval.
   await display.fill('3 inch to cm');
   await expect(page.locator('.calc-live')).toHaveText('= 7.62 cm');
   await display.press('Enter');
@@ -56,7 +56,7 @@ test('calc: keys and the line, units from the engine under the policy, a graph',
   expect(errors).toEqual([]);
 });
 
-test('calc: on a phone, a tape line is chosen by its grip and moved by the bar under it; nothing zooms or scrolls', async ({ page }, info) => {
+test('on a phone, a line is selected by its grip and moved with its bar', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -68,7 +68,8 @@ test('calc: on a phone, a tape line is chosen by its grip and moved by the bar u
   }
   await expect(page.locator('.calc-line')).toHaveCount(3);
   await expect(page.locator('.calc-line').nth(2)).toHaveValue('a + 1');
-  // The grip is a finger's width to hit, whatever it draws; a tap on it chooses the line, the bar above it.
+  // The grip can be touched over a finger's width, more than what is drawn. A tap on it selects the line and shows the
+  // bar.
   const grip = page.locator('.calc-grip').nth(2);
   const box = (await grip.boundingBox())!;
   const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.calc-grip') !== null, { x: box.x + box.width / 2, y: box.y + box.height / 2 - 18 });

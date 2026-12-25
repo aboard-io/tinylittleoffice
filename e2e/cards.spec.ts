@@ -1,12 +1,11 @@
 /**
- * Preview cards through the dev Workers: the built site served by its own Worker (`wrangler dev`, as `npm run
- * site:dev` runs it) and the shortener (`wrangler dev -c backends/cloudflare/tinier/wrangler.jsonc`), on one local D1 with the migrations
- * applied. A document's Share, Bluesky with the preview on: the browser draws the first page, the Worker keeps it, the
- * compose box gets the link with /c/<id>; that page says the card in its tags, the picture decodes at 1200 by
- * 630. Desktop Chromium only (one Worker pair). Run on
- * its own:
+ * Preview cards through the local Workers: the built site on its own Worker (`wrangler dev`, as `npm run site:dev` runs
+ * it) and the shortener (`wrangler dev -c backends/cloudflare/tinier/wrangler.jsonc`), with one local D1. Sharing a
+ * document to Bluesky with the preview on draws the first page in the browser, stores it in the Worker, and opens
+ * Bluesky with the link /c/<id>, a page with the card in its tags. Only in desktop Chromium, because there is one pair
+ * of Workers. Run alone:
  *
- *   npx playwright test e2e/cards.spec.ts --project=desktop
+ * npx playwright test e2e/cards.spec.ts --project=desktop
  */
 import { test, expect } from '@playwright/test';
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
@@ -22,7 +21,7 @@ const tinier = `http://127.0.0.1:${TINIER_PORT}`;
 let dir = '';
 const workers: ChildProcess[] = [];
 
-/** Until the address answers, or a minute has passed. */
+/** Waits until the address answers, at most a minute. */
 async function up(url: string) {
   for (let i = 0; i < 1200; i++) {
     try {
@@ -52,9 +51,9 @@ test.afterAll(() => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-test('a document shared to Bluesky with its preview: the card is kept, the /c/<id> page says it, the picture is 1200 by 630', async ({ page, request }, info) => {
+test('sharing to Bluesky stores a card, and /c/<id> has it in its tags', async ({ page, request }, info) => {
   test.skip(info.project.name !== 'desktop', 'desktop only');
-  // The compose box is not opened: the address it would open at is kept instead.
+  // Bluesky is not opened. The address that would open is recorded.
   await page.addInitScript(() => {
     window.open = (url?: string | URL) => (((window as unknown as { opened: string }).opened = String(url)), null);
   });
@@ -72,12 +71,12 @@ test('a document shared to Bluesky with its preview: the card is kept, the /c/<i
   const link = /https?:\/\/\S+/.exec(new URL(compose).searchParams.get('text')!)![0];
   const id = /\/c\/([a-z0-9]{12})#/.exec(link)?.[1];
   expect(id, link).toBeTruthy();
-  // The address the reader arrives at: the card is gone from it as the page starts, the document is there on the app's page.
+  // The visitor's address: the shell removes the card's id, and the document opens on the app's page.
   await page.goto(link.replace(/^https?:\/\/[^/]+/, site));
   await expect(page.locator('to-write-editor to-text .tx')).toContainText('Tomatoes by the fence');
   expect(new URL(page.url()).pathname).toBe('/write/');
 
-  // What a network's fetcher reads.
+  // What a network's crawler reads.
   const shared = await request.get(`${site}/c/${id}`);
   expect(shared.status()).toBe(200);
   expect(shared.headers()['cache-control']).toBe('public, max-age=3600, no-transform');
@@ -87,7 +86,7 @@ test('a document shared to Bluesky with its preview: the card is kept, the /c/<i
   expect(content(html, 'og:description')).toBe('Tomatoes by the fence, beans on the trellis.');
   expect(content(html, 'og:image')).toMatch(new RegExp(`/card/${id}\\.png$`));
   expect(content(html, 'twitter:card')).toBe('summary_large_image');
-  // The page keeps the site's policy.
+  // The page has the site's policy.
   expect(shared.headers()['content-security-policy']).toMatch(/default-src 'self'/);
   const pic = await request.get(`${site}/card/${id}.png`);
   expect(pic.headers()['content-type']).toBe('image/png');
