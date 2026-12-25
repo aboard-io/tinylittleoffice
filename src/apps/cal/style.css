@@ -60,7 +60,8 @@
     min-width: 0;
     /* At most as tall as a day is wide (a seventh of the grid), unless its events need more. */
     min-height: min(5.75rem, 100cqw / 7);
-    padding: 0.125rem 0.1875rem 0.25rem;
+    --cal-pad: 0.1875rem;
+    padding: 0.125rem var(--cal-pad) 0.25rem;
     border-top: 1px solid var(--to-border);
     cursor: pointer;
   }
@@ -99,7 +100,7 @@
   }
   .cal-chip {
     display: block;
-    width: 100%;
+    align-self: stretch;
     min-height: 1.25rem;
     padding: 1px 0.25rem;
     font: inherit;
@@ -112,7 +113,7 @@
     color: var(--to-ink);
     background: color-mix(in oklab, var(--c) 18%, var(--to-surface));
     border: 0;
-    border-left: 0.1875rem solid var(--c);
+    border-inline-start: 0.1875rem solid var(--c);
     border-radius: 0.25rem;
     cursor: pointer;
   }
@@ -122,13 +123,15 @@
     background: color-mix(in oklab, var(--c) 80%, #000);
   }
   .cal-chip.cont {
-    border-left: 0;
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
+    border-inline-start: 0;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    margin-inline-start: calc(-1 * var(--cal-pad) - 1px);
   }
   .cal-chip.more {
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+    margin-inline-end: calc(-1 * var(--cal-pad) - 1px);
   }
   .cal-rep {
     margin-right: 0.125rem;
@@ -465,6 +468,7 @@
 
   @media (max-width: 599px) {
     .cal-cell {
+      --cal-pad: 1px;
       padding: 1px 1px 0.1875rem;
     }
     .cal-chip {
