@@ -1,8 +1,8 @@
 {
-  "$comment": "Limits for the build, checked by scripts/budgets.ts at the end of npm run build: gzipped bytes (level 9), files in dist/, and requests before a page's first paint. They catch growth nobody meant. Where growth is worth it, raise a limit in its own commit and say why there. Most are about 5% above the size when set. The app file holds every app and its limit is 700 KB. The stylesheet includes MapLibre's rules (3,858 bytes). `api` is /api.js, which includes the 16 KB dictionary that packs links; `apiParts` is what it loads later. The files are the pages, one templates file for each app, one file for each language, the fonts, icons and cards, the files for agents (llms, examples) and the map's two. The requests are the page, the app file, the stylesheet and two fonts.",
+  "$comment": "Limits for the build, checked by scripts/budgets.ts at the end of npm run build: gzipped bytes (level 9), files in dist/, and requests before a page's first paint. They catch growth nobody meant. Where growth is worth it, raise a limit in its own commit and say why there. Most are about 5% above the size when set. The app file holds every app and its limit is 700 KB. `api` is /api.js, which includes the 16 KB dictionary that packs links; `apiParts` is what it loads later. The files are the pages, one templates file for each app, one file for each language, the fonts, icons and cards, the files for agents (llms, examples) and the map's two. The requests are the page, the app file, the stylesheet and two fonts.",
   "gzipLevel": 9,
   "app": 716800,
-  "stylesheet": 36000,
+  "stylesheet": 27300,
   "templates": {
     "anim": 3836,
     "cal": 5511,

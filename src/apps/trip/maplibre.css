@@ -1,3 +1,62 @@
-/* MapLibre's own stylesheet, loaded with the map. It is in the apps' layer, so that the rules in style.css come
-   after it. */
-@import 'maplibre-gl/dist/maplibre-gl.css' layer(apps);
+/* The rules a MapLibre map needs with pins and its credits, from maplibre-gl.css (BSD-3-Clause, MapLibre contributors).
+   The rest of that file is for controls this map does not have. When maplibre-gl is upgraded, compare the two. */
+@layer apps {
+  .maplibregl-map {
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    overflow: hidden;
+    position: relative;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+  }
+  .maplibregl-canvas,
+  .maplibregl-marker {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+  .maplibregl-marker {
+    will-change: transform;
+  }
+  .maplibregl-interactive,
+  .maplibregl-marker-draggable {
+    cursor: grab;
+    user-select: none;
+  }
+  .maplibregl-interactive:active {
+    cursor: grabbing;
+  }
+  .maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan,
+  .maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas {
+    touch-action: none;
+  }
+  .maplibregl-boxzoom {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    background: #fff;
+    border: 0.125rem dotted #202020;
+    opacity: 0.5;
+  }
+  .maplibregl-ctrl-bottom-right {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    padding: 0 0.3125rem;
+    background: #ffffff80;
+  }
+  .maplibregl-ctrl-attrib-button,
+  .maplibregl-attrib-empty {
+    display: none;
+  }
+  .maplibregl-ctrl-attrib a {
+    color: #000000bf;
+    text-decoration: none;
+  }
+  .maplibregl-ctrl-attrib a:hover {
+    text-decoration: underline;
+  }
+}
