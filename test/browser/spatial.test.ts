@@ -1,9 +1,7 @@
-// The spatial canvases (docs/editing.md "Pinch and size", kit/ui/pinch.ts pinchZoom): two fingers spreading over the
-// Drawing Tool's canvas, the Diagram Maker's picture (an outline drawn as a mind map or a family tree is one), and the
-// Animator's stage zoom that picture about the fingers and leave the size of everything alone; the point under the
-// fingers stays under them; two fingers moving together pan the frame; lifted, the zoom is rounded to the canvas's
-// step. The same gesture on the bar beside the canvas is the size of everything and leaves the zoom alone; the Trip
-// Planner's map is Leaflet's. At the largest size the bars around the canvases are the nav's, one row, on a 390px screen.
+// Pinch on the canvases (pinchZoom in kit/ui/pinch.ts, docs/editing.md): the Drawing Tool, the Diagram Maker and the
+// Animator zoom the picture about the fingers, pan when two fingers move together, and round the zoom to the canvas's
+// step on release. The size of the interface does not change. The same gesture on the bar does the opposite. The Trip
+// Planner's map handles its own pinch.
 import { test, expect, afterEach } from 'vitest';
 import { page } from 'vitest/browser';
 import { mount, tick, until, settled } from './helpers.ts';
@@ -31,7 +29,7 @@ interface Canvas {
   editor: string;
   frame: string;
   picture: string;
-  /** The editor's zoom as it is drawn now (the Diagram Maker's 0 is "fits": measured). */
+  /** The editor's zoom as drawn. The Diagram Maker's 0 means "fit to the frame", so it is measured. */
   zoom: (el: HTMLElement & { zoom: number }) => number;
   /** The step the zoom is rounded to when the fingers lift. */
   step: number;
@@ -70,7 +68,10 @@ const CANVASES: Canvas[] = [
 ];
 
 type Pt = [number, number];
-/** Two touch pointers put down at a and b (on what is there), moved to a2 and b2 in steps, and lifted unless `hold`. */
+/**
+ * Presses two touch pointers at a and b, on the elements there, moves them to a2 and b2 in steps, and lifts them unless
+ * `hold` is set.
+ */
 async function pinch(a: Pt, b: Pt, a2: Pt, b2: Pt, hold = false) {
   const fire = (type: string, id: number, [x, y]: Pt) => {
     const target = document.elementFromPoint(x, y) ?? document.body;
@@ -116,7 +117,7 @@ async function open(c: Canvas): Promise<{ shell: ToShell; el: HTMLElement & { zo
   return { shell, el, frame: el.querySelector<HTMLElement>(c.frame)!, picture: () => el.querySelector(c.picture)! };
 }
 
-/** The middle of what shows of the picture in its frame. */
+/** The middle of the visible part of the picture. */
 function middle(frame: HTMLElement, picture: Element): Pt {
   const f = frame.getBoundingClientRect();
   const p = picture.getBoundingClientRect();
@@ -127,7 +128,7 @@ function middle(frame: HTMLElement, picture: Element): Pt {
   return [(left + right) / 2, (top + bottom) / 2];
 }
 
-/** Where a point of the picture (a fraction of its box) is now, from where it should be. */
+/** The distance between a point of the picture (as a fraction of its box) and where it should be. */
 function drift(picture: Element, at: Pt, x: number, y: number): Pt {
   const r = picture.getBoundingClientRect();
   return [Math.abs(r.left + at[0] * r.width - x), Math.abs(r.top + at[1] * r.height - y)];
@@ -138,14 +139,14 @@ const fraction = (picture: Element, x: number, y: number): Pt => {
 };
 
 for (const c of CANVASES) {
-  test(`two fingers spreading over ${c.name} zoom it about them and leave the size alone; together they pan it`, async () => {
+  test(`a pinch over ${c.name} zooms it about the fingers, and two fingers pan it`, async () => {
     await page.viewport(390, 844);
     const { el, frame, picture } = await open(c);
     expect(frame.hasAttribute('data-spatial')).toBe(true);
     const z0 = c.zoom(el);
     const w0 = picture().getBoundingClientRect().width;
-    // Fitted to the frame's width: 60px apart to 120px about the middle, held, is twice the picture, the point under
-    // the fingers kept under them across (the picture is no taller than its frame yet, so down it stays at the top).
+    // From fitted to the frame's width, spreading the fingers from 60px to 120px doubles the picture. The point under
+    // them stays horizontally. Vertically the picture is shorter than its frame, so it stays at the top.
     let [mx, my] = middle(frame, picture());
     let at = fraction(picture(), mx, my);
     let lift = await pinch([mx - 30, my], [mx + 30, my], [mx - 60, my], [mx + 60, my], true);
@@ -157,7 +158,7 @@ for (const c of CANVASES) {
     const z1 = c.zoom(el);
     expect(z1).not.toBe(z0);
     expect(Math.abs(z1 / c.step - Math.round(z1 / c.step)), 'lifted, the zoom is on its step').toBeLessThan(1e-9);
-    // Larger than its frame both ways, from the middle of the frame: the point is kept across and down.
+    // Once the picture is larger than its frame both ways, the point stays in both directions.
     el.zoom = z1 * Math.max(1, (1.3 * frame.clientHeight) / picture().getBoundingClientRect().height);
     await (el as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) / 2;
@@ -175,7 +176,7 @@ for (const c of CANVASES) {
     await lift();
     const z = c.zoom(el);
     expect(Math.abs(z / c.step - Math.round(z / c.step))).toBeLessThan(1e-9);
-    // Two fingers moving together, the same way: the frame scrolls with them, and the zoom stays.
+    // Two fingers moving together scroll the frame and leave the zoom alone.
     await tick(50);
     const [sx, sy] = [frame.scrollLeft, frame.scrollTop];
     await pinch([mx - 30, my], [mx + 30, my], [mx - 70, my - 20], [mx - 10, my - 20]);
@@ -186,7 +187,7 @@ for (const c of CANVASES) {
   });
 }
 
-test('the same gesture on the bar beside a canvas is the size of everything, and leaves the zoom alone', async () => {
+test('a pinch on the bar beside a canvas changes the size and not the zoom', async () => {
   await page.viewport(390, 844);
   for (const c of CANVASES.slice(0, 3)) {
     stepSize(0);
@@ -200,7 +201,7 @@ test('the same gesture on the bar beside a canvas is the size of everything, and
   }
 });
 
-test('a pinch on the Trip Planner’s map is Leaflet’s, not the size of everything', async () => {
+test("a pinch on the Trip Planner's map does not change the size", async () => {
   await page.viewport(390, 844);
   const shell = await mount(`#/v1/trip/${encodeDoc('Place | Lat:number | Lon:number | Note\n--- | --- | --- | ---\nLisbon | 38.7223 | -9.1393 |\nPorto | 41.1579 | -8.6291 |\n')}`);
   await until(() => !!shell.querySelector('.trip-map'));
@@ -213,7 +214,7 @@ test('a pinch on the Trip Planner’s map is Leaflet’s, not the size of everyt
   expect(size()).toBe(1);
 });
 
-test('at 200% on a 390px screen the bars round the canvases are the nav’s, one row, and the pictures are as they were', async () => {
+test('at 200% on a 390px screen the bars are one row and the pictures unchanged', async () => {
   await page.viewport(390, 844);
   const before: number[] = [];
   for (const c of CANVASES.slice(0, 3)) {
@@ -233,7 +234,7 @@ test('at 200% on a 390px screen the bars round the canvases are the nav’s, one
     expect(b.left).toBeGreaterThanOrEqual(-0.5);
     expect(b.right).toBeLessThanOrEqual(innerWidth + 0.5);
     expect(b.bottom).toBeLessThanOrEqual(innerHeight + 0.5);
-    // The canvas is the same picture at the same zoom: nothing in it reflowed.
+    // The canvas has the same picture at the same zoom.
     expect(c.zoom(el) || picture().getBoundingClientRect().width / frame.clientWidth, c.name).toBeCloseTo(before[n], 5);
     expect(frame.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth + 0.5);
     if (c.editor === 'to-anim-editor') {

@@ -1,6 +1,6 @@
-// The WebM (kit/file/webm.ts): the Animator's sample and the Deck's film, encoded by the browser's own VideoEncoder and muxed
-// by ours, play in a <video> at the stage's width for as long as their frames last; the frame a player draws is the
-// frame that was drawn (the bitrate, chosen by comparing two); and a browser with no encoder has no WebM row.
+// WebM export (kit/file/webm.ts). The Animator's sample and the Deck's film are encoded by the browser's VideoEncoder
+// and written by our own muxer. They must play in a <video> at the right width and length, with frames close to the
+// drawn ones. A browser with no encoder has no WebM row.
 import { test, expect, afterEach, vi } from 'vitest';
 import { appOf } from '../../src/kit/core/apps.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
@@ -19,7 +19,7 @@ afterEach(() => {
   history.replaceState(null, '', location.pathname);
 });
 
-/** The file in a <video>, its metadata read. */
+/** Loads the file in a <video> and waits for its metadata. */
 async function play(bytes: Uint8Array): Promise<HTMLVideoElement> {
   const video = document.createElement('video');
   video.muted = true;
@@ -34,7 +34,7 @@ async function play(bytes: Uint8Array): Promise<HTMLVideoElement> {
   return video;
 }
 
-/** The picture the player shows at `s` seconds, as RGBA. */
+/** The frame that the player shows at `s` seconds, as RGBA. */
 async function frameAt(video: HTMLVideoElement, s: number): Promise<Uint8ClampedArray> {
   const seeked = new Promise((done) => video.addEventListener('seeked', done, { once: true }));
   video.currentTime = s;
@@ -46,7 +46,7 @@ async function frameAt(video: HTMLVideoElement, s: number): Promise<Uint8Clamped
   return g.getImageData(0, 0, c.width, c.height).data;
 }
 
-/** How far two pictures are apart: the mean difference of a channel, 0 to 255. */
+/** The mean difference between two pictures per channel, from 0 to 255. */
 const diff = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
   let sum = 0;
   for (let i = 0; i < a.length; i++) if (i % 4 !== 3) sum += Math.abs(a[i] - b[i]);
@@ -55,7 +55,7 @@ const diff = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
 
 const sample = async (id: string) => (await appOf(id)!.templates())[0].doc;
 
-test("the Animator's sample, saved as WebM, plays at the stage's size for as long as its frames", async () => {
+test("the Animator's sample plays as WebM at its size and length", async () => {
   const doc = await sample('anim');
   const { pages, delayMs } = animFrames(parse(doc));
   const bytes = (await animWebm(doc))!;
@@ -66,7 +66,7 @@ test("the Animator's sample, saved as WebM, plays at the stage's size for as lon
   video.remove();
 }, 60_000);
 
-test("the Deck's film, saved as WebM, plays 960 wide for as long as its frames", async () => {
+test("the Deck's film plays as WebM, 960 wide, at its length", async () => {
   const deck = appOf('deck')!;
   const doc = await sample('deck');
   const pages = deckFrames(doc);
@@ -74,16 +74,16 @@ test("the Deck's film, saved as WebM, plays 960 wide for as long as its frames",
   const video = await play(bytes);
   expect(video.videoWidth).toBe(960);
   expect(video.videoHeight).toBe(2 * Math.round((960 * pages[0].h) / pages[0].w / 2));
-  // As long as its frames' holds together: each holds for its words (deckFrames), three seconds at the least.
+  // The film's length is the sum of the times its frames are held (deckFrames), three seconds or more each.
   const held = pages.reduce((n, p) => n + p.ms, 0);
   expect(pages.every((p) => p.ms >= 3000)).toBe(true);
   expect(Math.abs(video.duration * 1000 - held)).toBeLessThanOrEqual(1500);
-  // A player can seek: the last frame is there to be shown.
+  // The player can seek to the last frame.
   expect((await frameAt(video, video.duration - 0.7)).length).toBe(video.videoWidth * video.videoHeight * 4);
   video.remove();
 }, 120_000);
 
-test('the bitrate: six Mbit/s is the default (crisp words on a slide, Paul, 2026-10-14: "too jpeggy" at one), its frame at least as close to the drawing as one Mbit/s gives', async () => {
+test('the default bitrate, six Mbit/s, is at least as close to the drawing as one', async () => {
   const doc = await sample('anim');
   const { pages, delayMs } = animFrames(parse(doc));
   const drawn: HTMLCanvasElement[] = [];
@@ -101,13 +101,14 @@ test('the bitrate: six Mbit/s is the default (crisp words on a slide, Paul, 2026
     video.remove();
   }
   console.log('webm bitrates', JSON.stringify(tried));
-  // The kept rate (6 Mbit/s, kit/file/webm.ts BITRATE) is the default; its frame is within a hair of the drawing and no further from it than the lean rate's.
+  // The default rate is BITRATE in kit/file/webm.ts. Its frame is very close to the drawing, and no further from it
+  // than the lower rate's.
   expect((await animWebm(doc))!.length).toBe(tried[6_000_000].bytes);
   expect(tried[6_000_000].off).toBeLessThan(3);
   expect(tried[6_000_000].off).toBeLessThanOrEqual(tried[1_000_000].off + 0.5);
 }, 120_000);
 
-test('a browser with no video encoder has no WebM row in the Download table, and the GIF stays', async () => {
+test('with no video encoder the Download table has GIF but no WebM', async () => {
   vi.stubGlobal('VideoEncoder', undefined);
   const shell = await mount(`#/v1/anim/${encodeDoc(await sample('anim'))}`);
   await until(() => !!shell.querySelector('to-anim-editor'), 10_000);
@@ -115,7 +116,7 @@ test('a browser with no video encoder has no WebM row in the Download table, and
   shell.querySelector<HTMLButtonElement>('.to-drawer-download > button')!.click();
   const labels = () => [...shell.querySelectorAll<HTMLElement>('.to-drawer-download .to-menu-row')].map((r) => r.getAttribute('aria-label'));
   await until(() => labels().includes('Animated GIF'));
-  // Asked, and answered no: still none.
+  // The browser was asked again and said no, so there is still no row.
   await new Promise((r) => setTimeout(r, 200));
   await shell.updateComplete;
   expect(labels()).toContain('Animated GIF');

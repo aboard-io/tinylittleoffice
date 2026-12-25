@@ -1,8 +1,6 @@
-// <to-text> in a real Chromium: typing through beforeinput, Enter and Backspace per shape, marks, chips, cards, the
-// clipboard, the selection round trip for every kind of block, an IME composition, undo and redo through the op log,
-// the selection bubble, footnote marks asking their host for the note (`text-note`: the notes are typed where the
-// host draws them, kit/draw/notes.ts, tested with the hosts), and a 390px run (no page scroll on focus; the bubble inside
-// the visual viewport).
+// <to-text> in Chromium: typing through beforeinput, Enter and Backspace in the three shapes (doc, lines, line), marks,
+// chips, cards, the clipboard, selections, IME composition, undo, the selection bubble, footnote marks, accessibility,
+// and a 390px screen.
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { apply, applyAll, parse, write, type Doc, type Op } from '../../src/doc/index.ts';
@@ -16,12 +14,12 @@ import '../../src/styles.css';
 import '../../src/kit/text/text.ts';
 import { appOf } from '../../src/kit/core/apps.ts';
 
-/** The smallest host: applies the ops with the kernel, keeps the op log, hands the blocks back. */
+/** A minimal host: applies the ops with the kernel, keeps the op log, and passes the blocks back. */
 class Host {
   doc: Doc;
   history = new History();
   events: string[] = [];
-  /** What each `text-note` asked for. */
+  /** The details of each `text-note` event. */
   notes: NoteAt[] = [];
   el: ToText;
   constructor(tlo: string, shape: Shape) {
@@ -90,18 +88,18 @@ async function paste(h: Host, data: Record<string, string>) {
   await h.el.updateComplete;
 }
 
-test('typing goes through beforeinput into ops: words, smart quotes, the caret after them', async () => {
+test('typing gives ops, with smart quotes, and the caret follows', async () => {
   const h = await mount();
   await typeIn(h, 'Hello "there"');
   expect(h.tlo).toBe('Hello “there”\n');
   expect(h.el.sel).toEqual(caret(0, 13));
   expect(domSel().offset).toBe(13);
   expect(h.el.tx.querySelector('p')!.textContent).toBe('Hello “there”');
-  // Typing at the start of an empty editor made the one paragraph first.
+  // Typing in an empty editor first created its paragraph.
   expect(h.history.length).toBe(1);
 });
 
-test('the marks in force: Bold with nothing selected marks what is typed next', async () => {
+test('Bold with nothing selected marks what is typed next', async () => {
   const h = await mount('ab\n', 'doc', caret(0, 2));
   h.el.exec('b');
   await typeIn(h, 'cd');
@@ -111,7 +109,7 @@ test('the marks in force: Bold with nothing selected marks what is typed next', 
   expect(h.el.tx.querySelector('b')!.textContent).toBe('cd');
 });
 
-test('Enter splits per shape: doc and lines split the block, a heading leaves a paragraph, a line says text-enter', async () => {
+test('Enter splits a block in doc and lines, and sends text-enter in line', async () => {
   const h = await mount('# Head\n\nwords here\n', 'doc', caret(1, 5));
   await key(h, 'Enter');
   expect(h.tlo).toBe('# Head\n\nwords\n\n\\ here\n');
@@ -124,7 +122,7 @@ test('Enter splits per shape: doc and lines split the block, a heading leaves a 
   const lines = await mount('- a\n- b\n', 'lines', caret(1, 1));
   await key(lines, 'Enter');
   expect(lines.tlo).toBe('- a\n- b\n-\n');
-  // Enter on an empty item takes it out of the list instead.
+  // Enter on an empty item takes it out of the list.
   await key(lines, 'Enter');
   expect(lines.doc.blocks).toHaveLength(3);
   expect(lines.doc.blocks[2]).toMatchObject({ k: 'p', runs: [] });
@@ -132,21 +130,21 @@ test('Enter splits per shape: doc and lines split the block, a heading leaves a 
   await key(line, 'Enter');
   expect(line.tlo).toBe('one\n');
   expect(line.events).toContain('text-enter');
-  // A line break inside a paragraph is '\n' in the words, drawn as <br>.
+  // A line break in a paragraph is '\n' in the model, drawn as <br>.
   const p = await mount('ab\n', 'doc', caret(0, 1));
   await key(p, 'Shift+Enter');
   expect(p.tlo).toBe('a\nb\n');
   expect(p.el.tx.querySelectorAll('br[data-nl]')).toHaveLength(1);
 });
 
-test('Backspace joins blocks, unlists an item, takes an embed out, and says text-exit at the start of a lines editor', async () => {
+test('Backspace joins blocks, takes items out of a list and deletes cards', async () => {
   const h = await mount('a\n\n- b\n\n```sheet\nX\n--- \n1\n```\n\nc\n', 'doc', caret(1, 0));
   await key(h, 'Backspace');
   expect(h.doc.blocks[1]).toMatchObject({ k: 'p', runs: [{ t: 'b' }] });
   await key(h, 'Backspace');
   expect(h.tlo.startsWith('ab\n')).toBe(true);
   expect(h.el.sel).toEqual(caret(0, 1));
-  // The card before c goes with one Backspace at c's start; Delete at the end before a card does the same.
+  // One Backspace at the start of c deletes the card before it. Delete at the end before a card does the same.
   h.el.sel = caret(2, 0);
   await key(h, 'Backspace');
   expect(h.doc.blocks.map((b) => b.k)).toEqual(['p', 'p']);
@@ -156,15 +154,15 @@ test('Backspace joins blocks, unlists an item, takes an embed out, and says text
   await key(lines, 'Backspace');
   expect(lines.events).toContain('text-exit');
   expect(lines.tlo).toBe('a\n');
-  // In a line, the key alone says it: Safari on iOS sends no beforeinput for a Backspace with nothing to delete
-  // (Paul, 2026-10-10), so a keydown that no beforeinput follows still reaches the host, and is taken.
+  // In a line, the keydown must be enough: Safari on iOS sends no beforeinput for a Backspace with nothing to delete.
+  // So a keydown that no beforeinput follows is sent to the host.
   const line = await mount('ab\n', 'line', caret(0, 0));
   const down = new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true });
   line.el.querySelector<HTMLElement>('[contenteditable]')!.dispatchEvent(down);
   expect(down.defaultPrevented).toBe(true);
   expect(line.events).toContain('text-exit');
   expect(line.tlo).toBe('ab\n');
-  // Not at the start, the key is the browser's and the beforeinput that follows does the deleting.
+  // Away from the start the browser gets the key, and the beforeinput that follows does the deletion.
   line.el.sel = caret(0, 1);
   await tick();
   const mid = new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true });
@@ -172,10 +170,10 @@ test('Backspace joins blocks, unlists an item, takes an embed out, and says text
   expect(mid.defaultPrevented).toBe(false);
 });
 
-test('a heading pulled up into an empty line stays a heading: one <h1> left, nothing stale styled as it, the caret at its start', async () => {
+test('a heading joined to an empty line stays a heading, in one <h1>', async () => {
   for (const how of ['Delete', 'Backspace'] as const) {
     const h = await mount('# Title\n', 'doc', caret(0, 0));
-    // The empty line above the heading, as Enter at its start leaves it.
+    // An empty line above the heading, as Enter at its start leaves it.
     await key(h, 'Enter');
     expect(h.doc.blocks.map((b) => b.k)).toEqual(['p', 'h']);
     const heading = h.el.tx.querySelector('h1')!;
@@ -192,7 +190,7 @@ test('a heading pulled up into an empty line stays a heading: one <h1> left, not
     expect(h.el.sel).toEqual(caret(0, 0));
     expect(domSel().node && heading.contains(domSel().node!)).toBe(true);
   }
-  // And the empty line below the heading goes the same way, the caret at the heading's end.
+  // Delete on an empty line below the heading does the same, with the caret at the heading's end.
   const below = await mount('# Title\n', 'doc', caret(0, 5));
   await key(below, 'Enter');
   await key(below, 'Backspace');
@@ -202,9 +200,9 @@ test('a heading pulled up into an empty line stays a heading: one <h1> left, not
   expect(below.el.sel).toEqual(caret(0, 5));
 });
 
-/** The text a server holds that applies each op it is told to what its text reads back, from `tlo`. */
+/** The text held by a server that applies each op to the document its text reads back as, starting from `tlo`. */
 const told = (tlo: string, ops: Op[]): string => ops.reduce((t, op) => write(apply(parse(t), op)), tlo);
-/** The ops of each change the editor tells, from now on. */
+/** Collects the ops of each change from now on. */
 function heard(h: Host): Op[][] {
   const all: Op[][] = [];
   h.el.addEventListener('text-ops', (e) => all.push((e as CustomEvent<TextOps>).detail.ops));
@@ -212,9 +210,10 @@ function heard(h: Host): Op[][] {
 }
 const tags = (h: Host) => [...h.el.tx.children].map((c) => c.tagName);
 
-test('a heading is one line: Backspace before a paragraph of lines gives it the first line, and lines pasted into it leave a paragraph after it', async () => {
-  // Backspace at the start of a paragraph of two lines after a heading: the heading takes the first line, the
-  // paragraph keeps the second, the caret where the two met; one op, which a server keeping the text holds alike.
+test('a heading is one line, so joining or pasting several lines leaves a paragraph', async () => {
+  // Backspace at the start of a two-line paragraph after a heading: the heading takes the first line and the paragraph
+  // keeps the second, with the caret at the join. It is one op, which gives the same result on a server that stores
+  // text.
   const start = '## A\n\nB\nC {.right}\n\nD\n';
   const h = await mount(start, 'doc', caret(1, 0));
   const ops = heard(h);
@@ -228,7 +227,7 @@ test('a heading is one line: Backspace before a paragraph of lines gives it the 
   expect(ops).toHaveLength(1);
   expect(told(start, ops[0])).toBe(h.tlo);
   expect(parse(h.tlo).blocks).toStrictEqual(h.doc.blocks);
-  // Undo puts the paragraph back whole; Delete at the heading's end then does the same as Backspace did.
+  // Undo restores the paragraph. Delete at the heading's end then gives the same result as Backspace did.
   h.step('undo');
   await h.el.updateComplete;
   expect(h.tlo).toBe(start);
@@ -238,8 +237,8 @@ test('a heading is one line: Backspace before a paragraph of lines gives it the 
   expect(h.tlo).toBe('## AB\n\nC {.right}\n\nD\n');
   expect(h.el.sel).toEqual(caret(0, 1));
 
-  // Two lines pasted into a heading as words: the heading keeps the first, the second and the heading's words after
-  // the caret are a paragraph after it, the caret at the end of the pasted words.
+  // Two lines pasted into a heading: the heading keeps the first. The second and the heading's words after the caret
+  // become a paragraph, with the caret at the end of the pasted text.
   const p = await mount('## Head\n\nAfter\n', 'doc', caret(0, 2));
   const pasted = heard(p);
   await paste(p, { 'text/plain': 'x\ny' });
@@ -249,7 +248,7 @@ test('a heading is one line: Backspace before a paragraph of lines gives it the 
   expect(p.el.sel).toEqual(caret(1, 1));
   expect(told('## Head\n\nAfter\n', pasted[0])).toBe(p.tlo);
   expect(parse(p.tlo).blocks).toStrictEqual(p.doc.blocks);
-  // A heading of two lines from a page (<h2>a<br>b</h2>) is a heading and a paragraph, pasted or read.
+  // A heading of two lines in HTML (<h2>a<br>b</h2>) becomes a heading and a paragraph, pasted or read.
   expect(htmlToBlocks('<h2>a<br>b</h2>')).toEqual([
     { k: 'h', level: 2, runs: [{ t: 'a' }] },
     { k: 'p', runs: [{ t: 'b' }] },
@@ -259,7 +258,7 @@ test('a heading is one line: Backspace before a paragraph of lines gives it the 
   await tick();
   expect(q.tlo).toBe('## Headx\n\ny\n\nAfter\n');
   expect(q.el.sel).toEqual(caret(1, 1));
-  // An item and a quote hold lines: pasted into one, the lines stay in it.
+  // An item or a quote can hold several lines, so pasted lines stay in it.
   const li = await mount('- ab\n\n> cd\n', 'doc', caret(0, 1));
   await paste(li, { 'text/plain': 'x\ny' });
   li.el.sel = caret(1, 1);
@@ -269,7 +268,7 @@ test('a heading is one line: Backspace before a paragraph of lines gives it the 
   expect(parse(li.tlo).blocks).toStrictEqual(li.doc.blocks);
 });
 
-test('marks over a selection: one op, the <b> drawn, the selection kept on the same words', async () => {
+test('a mark over a selection is one op and keeps the selection', async () => {
   const h = await mount('make this bold\n', 'doc', { anchor: { block: 0, offset: 5 }, focus: { block: 0, offset: 9 } });
   expect(domSel().text).toBe('this');
   h.el.exec('b');
@@ -287,11 +286,11 @@ test('marks over a selection: one op, the <b> drawn, the selection kept on the s
   expect(h.el.tx.querySelector('a')!.getAttribute('href')).toBe('https://x.y/');
 });
 
-test('icon and footnote chips are atomic: one character each, skipped by the caret, taken out by one Backspace', async () => {
+test('icon and footnote chips are one character, deleted by one Backspace', async () => {
   const h = await mount('a :star: b^[a note] c\n', 'doc', caret(0, 3));
   expect(h.el.tx.querySelector('.ic')!.getAttribute('contenteditable')).toBe('false');
   expect(h.el.tx.querySelector('.fn')!.textContent).toBe('1');
-  // The caret after the icon sits in the text after it.
+  // The caret after the icon is in the text that follows it.
   expect(domSel().node!.nodeType).toBe(Node.TEXT_NODE);
   expect(domSel().offset).toBe(0);
   await key(h, 'Backspace');
@@ -299,7 +298,7 @@ test('icon and footnote chips are atomic: one character each, skipped by the car
   h.el.sel = caret(0, 4);
   await key(h, 'Delete');
   expect(h.tlo).toBe('a  b c\n');
-  // A footnote put in is its mark, numbered; the host is asked for its note (whose words it draws and takes, kit/draw/notes.ts).
+  // A new footnote is a numbered mark, and the host is asked to open its note, which it draws (kit/draw/notes.ts).
   const n = await mount('x\n', 'doc', caret(0, 1), true);
   n.el.exec('fn');
   await n.el.updateComplete;
@@ -307,14 +306,14 @@ test('icon and footnote chips are atomic: one character each, skipped by the car
   expect(n.notes).toEqual([{ block: 0, nth: 0 }]);
   expect(n.el.tx.querySelector('.fn')!.textContent).toBe('1');
   expect(document.querySelector('to-note-pop, .to-note-pop')).toBeNull();
-  // Where the host draws no notes, there is no footnote to put in.
+  // If the host draws no notes, a footnote cannot be inserted.
   const none = await mount('x\n', 'doc', caret(0, 1));
   none.el.exec('fn');
   await none.el.updateComplete;
   expect(none.tlo).toBe('x\n');
 });
 
-test('a footnote mark asks its host for its note: a tap, or Enter on it, says text-note with the block and which of its marks', async () => {
+test('a tap or Enter on a footnote mark sends text-note with its block and index', async () => {
   const h = await mount('one^[a] two^[b]\n\nthree^[c]\n', 'doc', caret(0, 0), true);
   const chips = h.el.tx.querySelectorAll<HTMLElement>('.fn');
   expect([...chips].map((c) => c.textContent)).toEqual(['1', '2', '3']);
@@ -324,14 +323,14 @@ test('a footnote mark asks its host for its note: a tap, or Enter on it, says te
     { block: 0, nth: 1 },
     { block: 1, nth: 0 },
   ]);
-  // The mark numbers on from where the host says its span starts.
+  // Marks are numbered from the start that the host gives.
   h.el.noteStart = 4;
   await h.el.updateComplete;
   expect(h.el.tx.querySelector('.fn')!.textContent).toBe('5');
   expect(h.tlo).toBe('one^[a] two^[b]\n\nthree^[c]\n');
 });
 
-test('cards for what is not words: drawn non-editable, skipped by the caret, a tap says text-embed', async () => {
+test('cards are not editable, are skipped by the caret, and send text-embed on a tap', async () => {
   const h = await mount('a\n\n```sheet\nA\n---\n1\n```\n\n---\n\n~ A -> B\n\nb\n', 'doc', caret(0, 1));
   const cards = [...h.el.tx.querySelectorAll('.tx-card')];
   expect(cards).toHaveLength(3);
@@ -343,7 +342,7 @@ test('cards for what is not words: drawn non-editable, skipped by the caret, a t
   expect(h.events).toContain('text-embed');
 });
 
-test('the selection round trip: every offset of every kind of block comes back as it was set', async () => {
+test('a selection set at any offset of any kind of block reads back the same', async () => {
   const h = await mount(
     '# Head {.title}\n\nSome **bold** [words](https://x.y) :star: and^[n] more\nline two\n\n- a\n  1. b\n\n> quoted\n\n```sheet\nA\n---\n1\n```\n\n![p](https://p.q/r.png)\n\n---\n\nA | B\n--- | ---\n1 | 2\n\n~ a -> b\n\nend\n',
   );
@@ -361,7 +360,7 @@ test('the selection round trip: every offset of every kind of block comes back a
       h.el.sel = caret(i, off);
       expect(h.el.readSel()).toEqual(caret(i, off));
     }
-    // A range across the block, both ways round.
+    // A range over the whole block, in both directions.
     h.el.sel = { anchor: { block: i, offset: 0 }, focus: { block: i, offset: len } };
     expect(h.el.readSel()).toEqual({ anchor: { block: i, offset: 0 }, focus: { block: i, offset: len } });
   }
@@ -370,7 +369,7 @@ test('the selection round trip: every offset of every kind of block comes back a
   expect(domSel().text).toBe('ead\nSom');
 });
 
-test('paste, each source: our HTML, a Tiny Little Office link, an address (words), HTML from elsewhere, Markdown, words', async () => {
+test('paste reads our HTML, links, other HTML, Markdown and plain text', async () => {
   const h = await mount('ab\n', 'doc', caret(0, 1));
   await paste(h, { 'text/plain': '# T\n\n- i\n', 'text/html': '<meta name="generator" content="TinyLittleOffice"><h1>T</h1>' });
   expect(h.tlo).toBe('aT\n\n- ib\n');
@@ -395,8 +394,8 @@ test('paste, each source: our HTML, a Tiny Little Office link, an address (words
   await paste(words, { 'text/plain': 'just words' });
   expect(words.tlo).toBe('ajust wordsb\n');
   expect(words.el.sel).toEqual(caret(0, 11));
-  // iOS's share-sheet Copy (#74): the address only as text/uri-list, the words empty or the page's title. A
-  // Tiny Little Office link is its document all the same; another address is the address, not the title.
+  // Copy in iOS's share sheet gives the address only as text/uri-list, with the plain text empty or the page's title. A
+  // Tiny Little Office link still becomes its document, and another address is pasted as the address and not the title.
   const shared = await mount('ab\n', 'doc', caret(0, 1));
   await paste(shared, { 'text/plain': 'Costs', 'text/uri-list': `https://tinylittleoffice.com/#/v1/sheet/${encodeDoc('A | B\n--- | ---\n1 | 2\n')}` });
   expect(shared.doc.blocks.map((b) => b.k)).toEqual(['p', 'fence', 'p']);
@@ -408,21 +407,21 @@ test('paste, each source: our HTML, a Tiny Little Office link, an address (words
   expect(line.tlo).toBe('aTwo oneb\n');
 });
 
-test('htmlToBlocks reads tags, styles, lists, headings, pictures (as words with a link) and tables', () => {
+test('htmlToBlocks reads marks, styles, lists, headings, pictures and tables', () => {
   const blocks = htmlToBlocks(
     '<h2>Head</h2><p>Plain <strong>b</strong> <em>i</em> <u>u</u> <s>s</s> <mark>h</mark> <a href="https://x.y/">link</a> <a href="https://z.w">https://z.w</a> <span style="background-color: yellow">bg</span></p><ol><li>one</li><li>two</li></ol><p><img src="https://p.q/r.png" alt="pic"></p><table><tr><th>A</th><th>N:number</th></tr><tr><td>a</td><td>1</td></tr></table><pre>  kept   spaces</pre>',
   );
   expect(write({ head: {}, blocks })).toBe(
     '## Head\n\nPlain **b** *i* ++u++ ~~s~~ ==h== [link](https://x.y/) https://z.w ==bg==\n\n1. one\n2. two\n\n[pic](https://p.q/r.png)\n\nA | N:number\n--- | ---\na | 1\n\nkept   spaces\n',
   );
-  // A <br> is a line break; Google Docs' bold-that-is-not is not bold.
+  // A <br> is a line break. Google Docs wraps its content in a <b> that is not bold.
   expect(htmlToBlocks('<p>a<br>b</p><b style="font-weight:normal">c</b>')).toEqual([
     { k: 'p', runs: [{ t: 'a\nb' }] },
     { k: 'p', runs: [{ t: 'c' }] },
   ]);
 });
 
-test('copy writes the selection as words and as HTML with the marker and the TLO; cut takes it out too', async () => {
+test('copy writes text, and HTML that holds the TLO, and cut also deletes', async () => {
   const h = await mount('# Head\n\nSome **bold** words\n', 'doc', { anchor: { block: 0, offset: 2 }, focus: { block: 1, offset: 9 } });
   const dt = new DataTransfer();
   h.el.tx.dispatchEvent(new ClipboardEvent('copy', { clipboardData: dt, bubbles: true, cancelable: true }));
@@ -439,8 +438,8 @@ test('copy writes the selection as words and as HTML with the marker and the TLO
   expect(h.el.sel).toEqual(caret(0, 2));
 });
 
-test("the spaces at a copied fragment's ends survive the paste; a copy across whole blocks still pastes as blocks", async () => {
-  // "a sentence " with its space, cut from the middle of a paragraph and pasted inside other words.
+test('a copied fragment keeps the spaces at its ends, and whole blocks paste as blocks', async () => {
+  // "a sentence " cut with its space from the middle of a paragraph and pasted inside other text.
   const h = await mount('First a sentence here.\n\nSecond.\n', 'doc', { anchor: { block: 0, offset: 6 }, focus: { block: 0, offset: 17 } });
   const dt = new DataTransfer();
   h.el.tx.dispatchEvent(new ClipboardEvent('cut', { clipboardData: dt, bubbles: true, cancelable: true }));
@@ -451,7 +450,7 @@ test("the spaces at a copied fragment's ends survive the paste; a copy across wh
   await paste(h, { 'text/plain': dt.getData('text/plain'), 'text/html': dt.getData('text/html') });
   expect(h.tlo).toBe('First here.\n\na sentence Second.\n');
   expect(h.el.sel).toEqual(caret(1, 11));
-  // A leading space too, and the marks with it.
+  // A leading space is kept too, with its marks.
   const m = await mount('one **two** three\n', 'doc', { anchor: { block: 0, offset: 3 }, focus: { block: 0, offset: 8 } });
   const md = new DataTransfer();
   m.el.tx.dispatchEvent(new ClipboardEvent('copy', { clipboardData: md, bubbles: true, cancelable: true }));
@@ -459,7 +458,7 @@ test("the spaces at a copied fragment's ends survive the paste; a copy across wh
   await m.el.updateComplete;
   await paste(m, { 'text/plain': md.getData('text/plain'), 'text/html': md.getData('text/html') });
   expect(m.doc.blocks[0]).toMatchObject({ runs: [{ t: ' ' }, { t: 'two', b: true }, { t: ' one ' }, { t: 'two', b: true }, { t: ' three' }] });
-  // Two whole blocks copied go in as blocks, as before: the first one's words join the line, the second stands on its own.
+  // Two whole blocks: the text of the first joins the line, and the second becomes a block.
   const w = await mount('# Head\n\nBody\n\nend\n', 'doc', { anchor: { block: 0, offset: 0 }, focus: { block: 1, offset: 4 } });
   const wd = new DataTransfer();
   w.el.tx.dispatchEvent(new ClipboardEvent('copy', { clipboardData: wd, bubbles: true, cancelable: true }));
@@ -471,12 +470,12 @@ test("the spaces at a copied fragment's ends survive the paste; a copy across wh
   expect(w.doc.blocks).toHaveLength(4);
 });
 
-test('an IME composition: the browser writes into the block, compositionend reads it back as one op', async () => {
+test('an IME composition is read from the DOM at compositionend as one op', async () => {
   const h = await mount('hello world\n', 'doc', caret(0, 5));
   const p = h.el.tx.querySelector('p')!;
   const textNode = [...p.childNodes].find((n) => n.nodeType === Node.TEXT_NODE) as Text;
   p.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-  // What the browser does during a composition, which we let through: the DOM changes under us.
+  // During a composition the browser changes the DOM itself.
   textNode.data = 'hello ä world';
   p.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertCompositionText', data: 'ä', bubbles: true, cancelable: true }));
   expect(h.tlo).toBe('hello world\n');
@@ -487,7 +486,8 @@ test('an IME composition: the browser writes into the block, compositionend read
   expect(h.history.length).toBe(1);
   expect(h.el.sel).toEqual(caret(0, 7));
   expect(h.el.tx.querySelector('p')!.textContent).toBe('hello ä world');
-  // Android's deleteContentBackward while composing is left to the browser too. (The block was drawn anew: a new element.)
+  // Android's deleteContentBackward during a composition is left to the browser too. (The block has a new element,
+  // since it was drawn again.)
   const p2 = h.el.tx.querySelector('p')!;
   expect(p2).not.toBe(p);
   p2.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
@@ -500,8 +500,8 @@ test('an IME composition: the browser writes into the block, compositionend read
   expect(h.tlo).toBe('hello  world\n');
 });
 
-test('a space typed after a bold word is plain, as the text says it (2026-10-17): the editor holds what its writing reads back as', async () => {
-  // Bold, a word, a space, bold off, a plain word: the space is not bold, in the model as in "**a** b".
+test('a space typed after a bold word is plain, as in the written text', async () => {
+  // Bold on, a word, a space, bold off, a plain word: the space is not bold in the model, as in "**a** b".
   const h = await mount('');
   h.el.exec('b');
   await typeIn(h, 'a ');
@@ -522,7 +522,7 @@ test('a space typed after a bold word is plain, as the text says it (2026-10-17)
   }
 });
 
-test('a space typed at the end of a bold word: plain, the caret after it, the bold still in force; a bold word after it is one bold; Backspace returns into the bold', async () => {
+test('after a bold word and a space, bold is still on for the next word', async () => {
   const h = await mount('');
   h.el.exec('b');
   await typeIn(h, 'a ');
@@ -532,26 +532,26 @@ test('a space typed at the end of a bold word: plain, the caret after it, the bo
   expect(h.el.readSel()).toEqual(caret(0, 2));
   expect(h.el.marks).toEqual({ b: true });
   expect(h.el.tx.querySelector('b')!.textContent).toBe('a');
-  // A bold word after the space: one bold, the space in it.
+  // A second bold word joins the first, and the space between them is bold.
   await typeIn(h, 'b c');
   expect(h.tlo).toBe('**a b c**\n');
   expect(h.el.tx.querySelector('b')!.textContent).toBe('a b c');
   expect(parse(h.tlo).blocks).toStrictEqual(h.doc.blocks);
-  // Backspace over a space typed after it: back in the bold, and what is typed next is bold.
+  // Backspace over the space returns into the bold, and what is typed next is bold.
   await typeIn(h, ' ');
   await key(h, 'Backspace');
   expect(h.doc.blocks).toStrictEqual([{ k: 'p', runs: [{ t: 'a b c', b: true }] }]);
   expect(h.el.marks).toEqual({ b: true });
   await typeIn(h, 'd');
   expect(h.tlo).toBe('**a b cd**\n');
-  // Words taken out after a bold space leave it plain, the bold in force: what is typed next is bold, the space too.
+  // Deleting a word after a bold space leaves the space plain and bold on. What is typed next is bold, with the space.
   await key(h, 'Backspace');
   await key(h, 'Backspace');
   expect(h.doc.blocks).toStrictEqual([{ k: 'p', runs: [{ t: 'a b', b: true }, { t: ' ' }] }]);
   expect(h.el.marks).toEqual({ b: true });
   await typeIn(h, 'e');
   expect(h.tlo).toBe('**a b e**\n');
-  // The caret moved away and back by the person: the marks there are the space's own.
+  // After the caret moves away and back, the marks are those of the space.
   await typeIn(h, ' ');
   await tick();
   const para = h.el.tx.querySelector('p')!;
@@ -567,7 +567,7 @@ test('a space typed at the end of a bold word: plain, the caret after it, the bo
   expect(h.el.marks).toEqual({});
 });
 
-test('an IME composition after a bold word and a space: the composed word is bold, and so is the space before it', async () => {
+test('a composed word after a bold word and a space is bold, with the space', async () => {
   const h = await mount('');
   h.el.exec('b');
   await typeIn(h, 'a ');
@@ -577,7 +577,7 @@ test('an IME composition after a bold word and a space: the composed word is bol
   expect(textNode.data).toBe(' ');
   document.getSelection()!.collapse(textNode, 1);
   p.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-  // The browser writes the composed word where the caret is: after the plain space, plain.
+  // The browser puts the composed word at the caret, after the plain space, with no mark.
   textNode.data = ' 日本';
   p.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertCompositionText', data: '日本', bubbles: true, cancelable: true }));
   document.getSelection()!.collapse(textNode, 3);
@@ -589,7 +589,7 @@ test('an IME composition after a bold word and a space: the composed word is bol
   expect(parse(h.tlo).blocks).toStrictEqual(h.doc.blocks);
 });
 
-test('undo and redo through the op log: a typing burst is one step, the caret comes back with it', async () => {
+test('a burst of typing is one undo step, and undo restores the caret', async () => {
   const h = await mount('ab\n', 'doc', caret(0, 2));
   await typeIn(h, 'cd');
   await key(h, 'Enter');
@@ -612,14 +612,14 @@ test('undo and redo through the op log: a typing burst is one step, the caret co
   await h.el.updateComplete;
   expect(h.tlo).toBe('abcd\n');
   expect(h.el.sel).toEqual(caret(0, 4));
-  // The browser's own undo (historyUndo) asks the host instead.
+  // The browser's own undo (historyUndo) is sent to the host.
   let asked = 0;
   h.el.addEventListener('docundo', () => asked++);
   input(h.el, 'historyUndo');
   expect(asked).toBe(1);
 });
 
-test('the bar keeps the selection: Tab indents an item, Mod+B bolds, every beforeinput is prevented', async () => {
+test("the bar's commands and keys keep the selection", async () => {
   const h = await mount('- a\n- b\n', 'lines', caret(1, 1));
   h.el.tx.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
   await h.el.updateComplete;
@@ -645,7 +645,7 @@ const bubbleOpen = () => !!bubble()?.matches(':popover-open');
 const inBubble = (label: string) => bubble().querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
 const range = (block: number, from: number, to: number, end = block): Sel => ({ anchor: { block, offset: from }, focus: { block: end, offset: to } });
 
-test('the selection bubble: up under words selected, Bold pressed from it stays up and shows pressed, gone when the selection collapses', async () => {
+test('the selection bubble stays while its buttons are used and closes on collapse', async () => {
   const h = await mount('A word or two, then this bold\n', 'doc', range(0, 20, 24));
   await until(bubbleOpen);
   const words = document.getSelection()!.getRangeAt(0).getBoundingClientRect();
@@ -653,7 +653,7 @@ test('the selection bubble: up under words selected, Bold pressed from it stays 
   expect(r.top).toBeGreaterThanOrEqual(words.bottom);
   expect(Math.abs(r.left + r.width / 2 - (words.left + words.width / 2))).toBeLessThan(2);
   expect(inBubble('Bold')!.getAttribute('aria-pressed')).toBe('false');
-  // Words in a paragraph, not the whole of it: no list toggle.
+  // Part of a paragraph is selected, so there is no list button.
   expect(inBubble('Bulleted list')).toBeNull();
   inBubble('Bold')!.click();
   await h.el.updateComplete;
@@ -666,7 +666,7 @@ test('the selection bubble: up under words selected, Bold pressed from it stays 
   await until(() => !bubbleOpen());
 });
 
-test('marks-only: the bubble has the six marks and nothing else, Mod+K is no link, and a paste brings words without their link', async () => {
+test('with marks-only the bubble has only the six marks, and paste drops links', async () => {
   document.body.innerHTML = '';
   const h = new Host('A label here\n', 'line');
   h.el.marksOnly = true;
@@ -688,13 +688,13 @@ test('marks-only: the bubble has the six marks and nothing else, Mod+K is no lin
   expect(h.tlo).toBe('siteA ++label++ here\n');
 });
 
-test('the selection bubble: not for a range inside a card, never with no-bubble, and Link from it opens the link box in its place', async () => {
+test('the bubble does not show inside a card or with no-bubble', async () => {
   const h = await mount('a b\n\n```sheet\nXyz\n--- \n1\n```\n\nc\n', 'doc', range(0, 0, 1));
   await until(bubbleOpen);
   const gist = h.el.tx.querySelector('.tx-card .tx-card-gist')!.firstChild!;
   document.getSelection()!.setBaseAndExtent(gist, 0, gist, 2);
   await until(() => !bubbleOpen());
-  // Turned off by its host.
+  // The host has turned it off.
   const off = await mount('make this bold\n', 'doc', null);
   off.el.setAttribute('no-bubble', '');
   await off.el.updateComplete;
@@ -702,7 +702,7 @@ test('the selection bubble: not for a range inside a card, never with no-bubble,
   await tick(50);
   expect(domSel().text).toBe('this');
   expect(bubbleOpen()).toBe(false);
-  // Link: the bubble goes, the link box comes; setting the address brings the bubble back with Link pressed.
+  // Link replaces the bubble with the link box. Setting the address brings the bubble back with Link pressed.
   const l = await mount('make this a link\n', 'doc', range(0, 5, 9));
   await until(bubbleOpen);
   inBubble('Link')!.click();
@@ -715,7 +715,7 @@ test('the selection bubble: not for a range inside a card, never with no-bubble,
   await until(() => bubbleOpen() && inBubble('Link')!.getAttribute('aria-pressed') === 'true');
 });
 
-test('the selection bubble: the lists over whole blocks of a doc or lines editor, not in a line; Footnote puts the mark after the words', async () => {
+test('the bubble has list buttons for whole blocks, and Footnote where notes are drawn', async () => {
   const h = await mount('one\n\ntwo\n', 'doc', range(0, 0, 3, 1));
   await until(bubbleOpen);
   expect(inBubble('Bulleted list')!.getAttribute('aria-pressed')).toBe('false');
@@ -730,7 +730,8 @@ test('the selection bubble: the lists over whole blocks of a doc or lines editor
   await until(bubbleOpen);
   expect(inBubble('Bold')).not.toBeNull();
   expect(inBubble('Bulleted list')).toBeNull();
-  // Footnote is offered only where the host draws the notes; from the bubble the mark goes after the words, and the host is asked for its note.
+  // Footnote is only offered where the host draws notes. It puts the mark after the selection and asks the host to open
+  // the note.
   expect(inBubble('Footnote')).toBeNull();
   const fn = await mount('a word here\n', 'doc', range(0, 2, 6), true);
   await until(bubbleOpen);
@@ -740,7 +741,7 @@ test('the selection bubble: the lists over whole blocks of a doc or lines editor
   await until(() => !bubbleOpen());
 });
 
-test('at 390px: focusing scrolls nothing, nothing is wider than the screen, the bubble sits inside the visual viewport', async () => {
+test('at 390px a focus scrolls nothing and the bubble is on the screen', async () => {
   await page.viewport(390, 844);
   try {
     const h = await mount(
@@ -757,7 +758,7 @@ test('at 390px: focusing scrolls nothing, nothing is wider than the screen, the 
     expect(parseFloat(getComputedStyle(h.el.tx).fontSize)).toBeGreaterThanOrEqual(16);
     expect(h.el.tx.getAttribute('enterkeyhint')).toBe('enter');
     const vv = window.visualViewport!;
-    // The selection bubble under words selected: inside the visual viewport, below the words (the native callout sits above), covering none of them.
+    // The bubble is inside the visual viewport and below the selection, because the system's own menu is above it.
     window.scrollTo(0, 0);
     h.el.sel = { anchor: { block: 0, offset: 20 }, focus: { block: 0, offset: 60 } };
     await until(bubbleOpen);
@@ -774,7 +775,7 @@ test('at 390px: focusing scrolls nothing, nothing is wider than the screen, the 
   }
 });
 
-test('the box holds the blocks and nothing else: one line of words is one line tall, whatever the shape', async () => {
+test('the box contains only its blocks, so one line of text is one line tall', async () => {
   for (const shape of ['line', 'lines', 'doc'] as const) {
     const h = await mount('- [ ] One line\n', shape);
     const tx = h.el.tx;
@@ -783,14 +784,14 @@ test('the box holds the blocks and nothing else: one line of words is one line t
   }
 });
 
-test('a block typed in keeps its element (updated in place, never swapped under the caret); a composed block is drawn afresh', async () => {
+test('a block keeps its DOM element while typing, but not after a composition', async () => {
   const h = await mount('- one\n- two\n', 'lines', caret(0, 3));
   const li = h.el.tx.querySelector('li')!;
   await typeIn(h, 's');
   expect(h.tlo).toBe('- ones\n- two\n');
   expect(h.el.tx.querySelector('li')).toBe(li);
   expect(li.textContent).toBe('ones');
-  // A letter typed never puts a stray node in: the element holds exactly what the model says.
+  // After typing, the element holds exactly what the model has, with no stray nodes.
   await key(h, 'Backspace');
   expect(h.el.tx.querySelector('li')).toBe(li);
   expect(li.textContent).toBe('one');
@@ -798,7 +799,7 @@ test('a block typed in keeps its element (updated in place, never swapped under 
   expect(domSel().offset).toBe(3);
 });
 
-test('in a line, Delete at the end says text-exit (forward) and Backspace at the start says it (back); Select All twice says text-selectall', async () => {
+test('a line sends text-exit at its ends, and text-selectall on a second Mod+A', async () => {
   const h = await mount('- one\n', 'line', caret(0, 3));
   const dirs: string[] = [];
   h.el.addEventListener('text-exit', (e) => dirs.push((e as CustomEvent<{ dir: string }>).detail.dir));
@@ -816,15 +817,15 @@ test('in a line, Delete at the end says text-exit (forward) and Backspace at the
     h.el.tx.dispatchEvent(ev);
     return ev.defaultPrevented;
   };
-  // The caret alone: the first press is the browser's (the line), not ours.
+  // With only a caret, the first press is left to the browser, which selects the line.
   expect(press()).toBe(false);
   expect(all).toBe(0);
-  // The line whole: the host is asked for everything.
+  // With the whole line selected, the host is asked to select everything.
   h.el.sel = { anchor: caret(0, 0).anchor, focus: caret(0, 3).focus };
   await h.el.updateComplete;
   expect(press()).toBe(true);
   expect(all).toBe(1);
-  // An empty line counts as whole.
+  // An empty line counts as wholly selected.
   const e = await mount('', 'line', caret(0, 0));
   let empties = 0;
   e.el.addEventListener('text-selectall', () => empties++);
@@ -832,7 +833,7 @@ test('in a line, Delete at the end says text-exit (forward) and Backspace at the
   expect(empties).toBe(1);
 });
 
-/* ---------- after the editing audit (docs/editing.md §1, §2, §7) ---------- */
+/* ---------- the editing keys all editors share (docs/editing.md) ---------- */
 
 const press = (target: EventTarget, init: KeyboardEventInit) => {
   const ev = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
@@ -840,7 +841,7 @@ const press = (target: EventTarget, init: KeyboardEventInit) => {
   return ev;
 };
 
-test("Mod+A in lines: the first press is the browser's, with the box already whole the host is asked for everything; a doc takes it itself", async () => {
+test('in lines a second Mod+A asks the host to select all, and a doc does it itself', async () => {
   const h = await mount('- one\n- two\n', 'lines', caret(0, 1));
   let all = 0;
   h.el.addEventListener('text-selectall', () => all++);
@@ -850,7 +851,7 @@ test("Mod+A in lines: the first press is the browser's, with the box already who
   await h.el.updateComplete;
   expect(press(h.el.tx, { key: 'a', ctrlKey: true }).defaultPrevented).toBe(true);
   expect(all).toBe(1);
-  // A doc takes Select All itself, every press: the whole document as its own selection, the host not asked.
+  // A doc handles each Mod+A itself: it selects the whole document and does not ask the host.
   const d = await mount('a\n\nb\n', 'doc', range(0, 0, 1));
   d.el.addEventListener('text-selectall', () => all++);
   expect(press(d.el.tx, { key: 'a', ctrlKey: true }).defaultPrevented).toBe(true);
@@ -859,7 +860,7 @@ test("Mod+A in lines: the first press is the browser's, with the box already who
   expect(all).toBe(1);
 });
 
-test('the link box asked for on an empty line comes at that line, not under the whole document', async () => {
+test('the link box for an empty line opens at that line', async () => {
   const h = await mount('one\n\ntwo\n\nthree\n\nfour\n\nfive\n\nsix\n\nseven\n', 'doc', caret(0, 3));
   await key(h, 'Enter');
   const p = h.el.tx.children[1];
@@ -870,9 +871,9 @@ test('the link box asked for on an empty line comes at that line, not under the 
   expect(Math.abs(box.top - p.getBoundingClientRect().bottom)).toBeLessThan(30);
 });
 
-test('Escape steps out one step per press: the link box closes (and the key stops), then a range collapses to its focus, then the host hears text-escape', async () => {
+test('Escape closes the link box, then collapses the selection, then sends text-escape', async () => {
   const h = await mount('see [this](https://x.y) words\n', 'doc', caret(0, 0));
-  // The caret put in the link by the DOM (a tap): the link bubble comes.
+  // A caret placed in a link through the DOM, as by a tap, opens the link's bubble.
   const linked = [...h.el.tx.querySelector('a')!.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
   document.getSelection()!.collapse(linked, 2);
   await until(() => !!document.querySelector('.to-link-pop:popover-open'));
@@ -883,20 +884,20 @@ test('Escape steps out one step per press: the link box closes (and the key stop
   expect(press(h.el.tx, { key: 'Escape' }).defaultPrevented).toBe(true);
   expect(document.querySelector('.to-link-pop:popover-open')).toBeNull();
   expect(reached + escapes).toBe(0);
-  // A range: it collapses to where the selection was going.
+  // A range collapses to its focus.
   h.el.sel = range(0, 9, 14);
   await h.el.updateComplete;
   await tick();
   expect(press(h.el.tx, { key: 'Escape' }).defaultPrevented).toBe(true);
   expect(h.el.sel).toEqual(caret(0, 14));
   expect(reached + escapes).toBe(0);
-  // A caret: the host is told and the key goes on.
+  // With only a caret, the host is told and the key is not handled here.
   expect(press(h.el.tx, { key: 'Escape' }).defaultPrevented).toBe(false);
   expect(escapes).toBe(1);
   expect(reached).toBe(1);
 });
 
-test('Escape in the address box gives the focus and the selection back to the words; a tap outside hides the box', async () => {
+test('Escape in the address box returns to the text, and a tap outside closes it', async () => {
   const h = await mount('make this a link\n', 'doc', range(0, 5, 9));
   h.el.exec('link');
   await until(() => document.activeElement?.classList.contains('to-link-input') ?? false);
@@ -905,7 +906,7 @@ test('Escape in the address box gives the focus and the selection back to the wo
   expect(h.el.hasFocus()).toBe(true);
   expect(h.el.sel).toEqual(range(0, 5, 9));
   expect(domSel().text).toBe('this');
-  // Asked again, then a tap on the page outside the box and the editor.
+  // Opened again, then a tap on the page outside the box and the editor.
   h.el.exec('link');
   await until(() => !!document.querySelector('.to-link-pop:popover-open'));
   const out = document.createElement('div');
@@ -915,7 +916,7 @@ test('Escape in the address box gives the focus and the selection back to the wo
   await until(() => !document.querySelector('.to-link-pop:popover-open'));
 });
 
-test('Shift+Enter: a line break in a paragraph, an item and a quote, in doc and lines; a heading splits; a line says shift in text-enter', async () => {
+test('Shift+Enter breaks a line in a block, splits a heading, and is reported by a line', async () => {
   const h = await mount('- ab\n\n> cd\n\n# ef\n', 'doc', caret(0, 1));
   await key(h, 'Shift+Enter');
   expect(h.doc.blocks[0]).toMatchObject({ k: 'li', runs: [{ t: 'a\nb' }] });
@@ -925,7 +926,7 @@ test('Shift+Enter: a line break in a paragraph, an item and a quote, in doc and 
   h.el.sel = caret(2, 1);
   await key(h, 'Shift+Enter');
   expect(h.doc.blocks).toHaveLength(4);
-  // What is written reads back as the same blocks.
+  // The written text reads back as the same blocks.
   expect(parse(h.tlo).blocks.slice(0, 2)).toEqual(h.doc.blocks.slice(0, 2));
   const lines = await mount('- ab\n', 'lines', caret(0, 1));
   await key(lines, 'Shift+Enter');
@@ -939,7 +940,7 @@ test('Shift+Enter: a line break in a paragraph, an item and a quote, in doc and 
   expect(line.tlo).toBe('one\n');
 });
 
-test('Backspace on an empty item with children takes it away and brings them out a level; the caret ends the block before', async () => {
+test('Backspace on an empty item with children deletes it and outdents them', async () => {
   const h = await mount('- a\n-\n  - b\n    - c\n- d\n', 'doc', caret(1, 0));
   await key(h, 'Backspace');
   expect(h.tlo).toBe('- a\n- b\n  - c\n- d\n');
@@ -947,7 +948,7 @@ test('Backspace on an empty item with children takes it away and brings them out
   expect(domSel().offset).toBe(1);
 });
 
-test('Enter at the end of an item whose children follow makes their first child; elsewhere a sibling', async () => {
+test('Enter at the end of an item with children adds a first child', async () => {
   const h = await mount('- a\n  - b\n', 'doc', caret(0, 1));
   await key(h, 'Enter');
   expect(h.doc.blocks.map((b) => (b.k === 'li' ? b.depth : -1))).toEqual([0, 1, 1]);
@@ -956,7 +957,7 @@ test('Enter at the end of an item whose children follow makes their first child;
   expect(h.tlo).toBe('- a\n  - x\n  - b\n');
 });
 
-test('"> " makes a quote; a shortcut undoes in two steps, the kind and then the marker as typed', async () => {
+test('"> " makes a quote, and undo first restores the kind, then the marker', async () => {
   const h = await mount('', 'doc');
   await typeIn(h, '> ');
   expect(h.doc.blocks[0]).toMatchObject({ k: 'quote', runs: [] });
@@ -969,7 +970,7 @@ test('"> " makes a quote; a shortcut undoes in two steps, the kind and then the 
   await l.el.updateComplete;
   expect(l.doc.blocks[0]).toMatchObject({ k: 'p', runs: [{ t: '- ' }] });
   expect(l.el.sel).toEqual(caret(0, 2));
-  // The bar's Quote: setKind takes 'quote', and asking again makes it a paragraph.
+  // In the bar Quote calls setKind('quote'), and again makes it a paragraph.
   l.el.exec('quote');
   await l.el.updateComplete;
   expect(l.doc.blocks[0].k).toBe('quote');
@@ -978,7 +979,7 @@ test('"> " makes a quote; a shortcut undoes in two steps, the kind and then the 
   expect(l.doc.blocks[0].k).toBe('p');
 });
 
-test('Tab is taken only when the item moves: on the first item it moves the focus; nothing during an IME composition', async () => {
+test('Tab moves the focus when an item cannot indent', async () => {
   const h = await mount('- a\n- b\n', 'doc', caret(0, 1));
   expect(press(h.el.tx, { key: 'Tab' }).defaultPrevented).toBe(false);
   expect(h.tlo).toBe('- a\n- b\n');
@@ -989,12 +990,12 @@ test('Tab is taken only when the item moves: on the first item it moves the focu
   expect(press(h.el.tx, { key: 'Tab' }).defaultPrevented).toBe(true);
   await h.el.updateComplete;
   expect(h.tlo).toBe('- a\n  - b\n');
-  // At the third level an item goes no deeper, and Tab goes on.
+  // An item at the third level cannot go deeper, so Tab moves the focus.
   const deep = await mount('- a\n  - b\n    - c\n      - d\n', 'doc', caret(3, 0));
   expect(press(deep.el.tx, { key: 'Tab' }).defaultPrevented).toBe(false);
 });
 
-test('Alt+Up/Down moves an item with its family past its neighbour; the caret goes with it', async () => {
+test('Alt+Up and Down move an item with its children and the caret', async () => {
   const h = await mount('- a\n- b\n  - c\n- d\n', 'doc', caret(1, 1));
   expect(press(h.el.tx, { key: 'ArrowDown', altKey: true }).defaultPrevented).toBe(true);
   await h.el.updateComplete;
@@ -1006,14 +1007,14 @@ test('Alt+Up/Down moves an item with its family past its neighbour; the caret go
   await h.el.updateComplete;
   expect(h.tlo).toBe('- b\n  - c\n- a\n- d\n');
   expect(h.el.sel).toEqual(caret(0, 1));
-  // At the top there is nowhere to go: the key is the browser's.
+  // At the top it cannot move, and the key is left to the browser.
   expect(press(h.el.tx, { key: 'ArrowUp', altKey: true }).defaultPrevented).toBe(false);
-  // Not in a paragraph.
+  // In a paragraph the keys are not used.
   const p = await mount('a\n\nb\n', 'doc', caret(0, 0));
   expect(press(p.el.tx, { key: 'ArrowDown', altKey: true }).defaultPrevented).toBe(false);
 });
 
-test("Mod+Enter on a task item ticks and unticks it; on other words it is the host's", async () => {
+test('Mod+Enter ticks a task, and elsewhere is left to the host', async () => {
   const h = await mount('- [ ] buy milk\n\nwords\n', 'doc', caret(0, 3));
   let reached = 0;
   document.body.addEventListener('keydown', () => reached++);
@@ -1031,22 +1032,22 @@ test("Mod+Enter on a task item ticks and unticks it; on other words it is the ho
   expect(reached).toBe(1);
 });
 
-test("a click anywhere in a task's box ticks it, the box measured at the size of everything", async () => {
+test("a click anywhere in a task's box ticks it, at any zoom", async () => {
   const h = await mount('- [ ] buy milk\n', 'doc', caret(0, 3));
   const li = h.el.tx.querySelector<HTMLElement>('li')!;
   const r = li.getBoundingClientRect();
-  // The box's right edge on the screen: its padding, drawn at the zoom (1.3 at the normal size).
+  // The right edge of the box on the screen: the item's padding at the current zoom, 1.3 at the normal size.
   const edge = r.left + parseFloat(getComputedStyle(li).paddingLeft);
   li.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: edge - 2, clientY: r.top + r.height / 2 }));
   await h.el.updateComplete;
   expect(h.tlo).toBe('- [x] buy milk\n');
-  // Past it, in the words: nothing ticks.
+  // A click past it, in the text, ticks nothing.
   li.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: edge + 4, clientY: r.top + r.height / 2 }));
   await h.el.updateComplete;
   expect(h.tlo).toBe('- [x] buy milk\n');
 });
 
-test('Mod+Shift+X strikes through and Mod+Shift+H highlights the words selected', async () => {
+test('Mod+Shift+X strikes through, and Mod+Shift+H highlights', async () => {
   const h = await mount('make this\n', 'doc', range(0, 5, 9));
   press(h.el.tx, { key: 'X', ctrlKey: true, shiftKey: true });
   await h.el.updateComplete;
@@ -1056,7 +1057,7 @@ test('Mod+Shift+X strikes through and Mod+Shift+H highlights the words selected'
   expect(h.doc.blocks[0]).toMatchObject({ runs: [{ t: 'make ' }, { t: 'this', s: true, h: true }] });
 });
 
-test('Mod+E marks the words selected as code, drawn in Plex Mono the size of its words, and again unmarks them; collapsed, the next words typed are code', async () => {
+test('Mod+E marks the selection as code, or what is typed next', async () => {
   const h = await mount('run npx tlo now\n', 'doc', range(0, 4, 11));
   press(h.el.tx, { key: 'e', ctrlKey: true });
   await h.el.updateComplete;
@@ -1065,23 +1066,23 @@ test('Mod+E marks the words selected as code, drawn in Plex Mono the size of its
   expect(code.textContent).toBe('npx tlo');
   expect(getComputedStyle(code).fontFamily).toContain('Mono');
   expect(getComputedStyle(code).fontSize).toBe(getComputedStyle(code.parentElement!).fontSize);
-  // The model is read back from the DOM with its code (a <code> is c).
+  // The DOM read back has the code: a <code> is c in the model.
   expect(h.el.marks.c).toBe(true);
   press(h.el.tx, { key: 'e', ctrlKey: true });
   await h.el.updateComplete;
   expect(h.tlo).toBe('run npx tlo now\n');
   expect(h.el.tx.querySelector('code')).toBeNull();
-  // At a caret, Mod+E is for what is typed next, as Mod+B is.
+  // With only a caret, Mod+E applies to what is typed next, like Mod+B.
   h.el.sel = caret(0, 15);
   await h.el.updateComplete;
   press(h.el.tx, { key: 'e', ctrlKey: true });
   await typeIn(h, ' ok');
-  // (The space typed first is at the code's edge: plain, as the text says it.)
+  // The space typed first is at the edge of the code, so it is plain.
   expect(h.doc.blocks[0]).toMatchObject({ runs: [{ t: 'run npx tlo now ' }, { t: 'ok', c: true }] });
   expect(h.tlo).toBe('run npx tlo now `ok`\n');
 });
 
-test('Code is in the selection bubble after Highlight, and pressed shows pressed', async () => {
+test('the bubble has Code after Highlight, pressed when it applies', async () => {
   const h = await mount('A word or two\n', 'doc', range(0, 2, 6));
   await until(bubbleOpen);
   const labels = [...bubble().querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
@@ -1092,7 +1093,7 @@ test('Code is in the selection bubble after Highlight, and pressed shows pressed
   await until(() => inBubble('Code')?.getAttribute('aria-pressed') === 'true');
 });
 
-test('a paste of HTML keeps <code> in the words as code, and a copy writes it', async () => {
+test('paste reads <code>, and copy writes it', async () => {
   expect(htmlToBlocks('<p>run <code>npx tlo</code> now</p>')).toStrictEqual([{ k: 'p', runs: [{ t: 'run ' }, { t: 'npx tlo', c: true }, { t: ' now' }] }]);
   const h = await mount('run `npx tlo` now\n', 'doc', range(0, 0, 11));
   const dt = new DataTransfer();
@@ -1100,7 +1101,7 @@ test('a paste of HTML keeps <code> in the words as code, and a copy writes it', 
   expect(dt.getData('text/html')).toContain('<code>npx tlo</code>');
 });
 
-test("no selection is written during an IME composition: a host's caret waits for compositionend", async () => {
+test('a selection set by the host during an IME composition waits for its end', async () => {
   const h = await mount('hello world\n', 'doc', caret(0, 5));
   const p = h.el.tx.querySelector('p')!;
   p.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
@@ -1114,7 +1115,7 @@ test("no selection is written during an IME composition: a host's caret waits fo
   expect(h.tlo).toBe('hello world\n');
 });
 
-test("editing surfaces: touch-action manipulation on the box; under a finger the bubble's buttons and a task's box are 44px", async () => {
+test('a double tap does not zoom, and buttons and task boxes are 44px for touch', async () => {
   const h = await mount('- [ ] task\n', 'doc', caret(0, 0));
   expect(getComputedStyle(h.el.tx).touchAction).toBe('manipulation');
   const coarse: string[] = [];
@@ -1131,8 +1132,8 @@ test("editing surfaces: touch-action manipulation on the box; under a finger the
   expect(coarse.some((r) => r.includes('li[data-done]') && r.includes('var(--to-touch)'))).toBe(true);
 });
 
-test('a space at the end of a link ends it: letters typed after a link stay in it, the space is plain and what follows is normal text (Paul, 2026-10-15; a phone has no second space, no Escape, no arrow)', async () => {
-  // (A link with words beside it; a link alone on its line is words like any other.)
+test('a space at the end of a link ends the link', async () => {
+  // The link has text beside it, because a link alone on its line is a separate case.
   const h = await mount('my site\n', 'doc', { anchor: { block: 0, offset: 3 }, focus: { block: 0, offset: 7 } });
   h.el.exec('link', 'https://x.y/');
   await h.el.updateComplete;
@@ -1140,17 +1141,17 @@ test('a space at the end of a link ends it: letters typed after a link stay in i
   h.el.sel = caret(0, 7);
   await tick();
   await typeIn(h, 's');
-  // A letter: the link's.
+  // A letter typed after the link belongs to it.
   expect(h.doc.blocks[0]).toMatchObject({ runs: [{ t: 'my ' }, { t: 'sites', href: 'https://x.y/' }] });
   await typeIn(h, ' ');
-  // The space: plain, and what follows is normal text.
+  // A space is plain, and so is what follows.
   expect(h.doc.blocks[0]).toMatchObject({ runs: [{ t: 'my ' }, { t: 'sites', href: 'https://x.y/' }, { t: ' ' }] });
   await typeIn(h, 'now');
   expect(h.tlo).toBe('my [sites](https://x.y/) now\n');
   expect(h.el.tx.querySelector('a')!.textContent).toBe('sites');
 });
 
-test('a list is a list to a screen reader: each item its level, its place and how many; a task says its state; the marks are not read', async () => {
+test('screen readers get lists with levels and positions, and the state of tasks', async () => {
   const h = await mount('- one\n  - one a\n  - one b\n- two\n- [x] bought\n- [ ] to buy\n\nAfter.\n\n1. first\n');
   const items = [...h.el.tx.querySelectorAll('li')];
   expect(items.map((li) => [li.getAttribute('role'), li.getAttribute('aria-level'), li.getAttribute('aria-posinset'), li.getAttribute('aria-setsize')])).toEqual([
@@ -1162,11 +1163,11 @@ test('a list is a list to a screen reader: each item its level, its place and ho
     ['listitem', '1', '4', '4'],
     ['listitem', '1', '1', '1'],
   ]);
-  // Each run of items is one list: the paragraph between ends the first.
+  // Consecutive items are one list, so the paragraph between them ends the first.
   const lists = [...h.el.tx.querySelectorAll(':scope > [role=list]')];
   expect(lists.map((l) => l.children.length)).toEqual([6, 1]);
   expect(items.every((li) => li.parentElement!.getAttribute('role') === 'list')).toBe(true);
-  // A task's state is words before its words, out of the caret's way; the box drawn is not read.
+  // A task's state is hidden text before its words, where the caret cannot go. The drawn box is not read.
   const state = (li: Element) => li.querySelector('.sr-only')!;
   const said = (li: Element) => state(li).textContent!.trim();
   expect(said(items[4])).toBe('done');
@@ -1174,21 +1175,21 @@ test('a list is a list to a screen reader: each item its level, its place and ho
   expect(state(items[4]).getAttribute('contenteditable')).toBe('false');
   expect(items[0].querySelector('.sr-only')).toBeNull();
   for (const li of [items[0], items[4], items[6]]) expect(getComputedStyle(li, '::before').content).toMatch(/\/ ""$/);
-  // The state is not words of the item: the caret counts past it, and the item's words are as they were.
+  // The state is not part of the item's text, so offsets do not count it.
   h.el.sel = caret(5, 2);
   await h.el.updateComplete;
   await tick(30);
   expect(h.el.readSel()).toEqual(caret(5, 2));
   await typeIn(h, 'X');
   expect(h.tlo).toContain('- [ ] toX buy\n');
-  // A task split by Enter: the new one says its state too, and the places are counted again.
+  // After Enter splits a task, the new item has a state and the positions are updated.
   await key(h, 'Enter');
   const now = [...h.el.tx.querySelectorAll('li')];
   expect(said(now[6])).toBe('not done');
   expect(now.slice(0, 7).map((li) => li.getAttribute('aria-setsize'))).toEqual(['5', '2', '2', '5', '5', '5', '5']);
 });
 
-test('an empty box with a placeholder: the placeholder is aria-placeholder, and what is drawn of it is not read as the words', async () => {
+test('an empty box gives its placeholder as aria-placeholder and not as text', async () => {
   document.body.innerHTML = '';
   const el = document.createElement('to-text');
   el.placeholder = 'Say something';
@@ -1199,9 +1200,8 @@ test('an empty box with a placeholder: the placeholder is aria-placeholder, and 
   expect(getComputedStyle(el.tx, '::before').content).toBe('"Say something" / ""');
 });
 
-// Paul, 2026-10-12: "there's no padding in the 'what' box". The placeholder is drawn where the words will be: inside the
-// box's padding, not at its border's corner, so its first letter is where the first typed letter lands.
-test('a padded box: the placeholder starts at the box’s content edge, where the first typed letter goes', async () => {
+// The placeholder is drawn inside the box's padding, where the first letter will be.
+test('in a box with padding the placeholder starts where the text does', async () => {
   document.body.innerHTML = '';
   const el = document.createElement('to-text');
   el.placeholder = 'Event';
@@ -1210,7 +1210,8 @@ test('a padded box: the placeholder starts at the box’s content edge, where th
   el.tx.style.cssText = 'padding: 13px; border: 1px solid';
   const box = el.tx.getBoundingClientRect();
   const before = getComputedStyle(el.tx, '::before');
-  // The pseudo-element's content box, from the box's padding edge (where an absolute child's inset is measured).
+  // The pseudo-element's content box, measured from the box's padding edge, which an absolute child's inset is relative
+  // to.
   const left = box.left + el.tx.clientLeft + parseFloat(before.left) + parseFloat(before.paddingLeft);
   const top = box.top + el.tx.clientTop + parseFloat(before.top) + parseFloat(before.paddingTop);
   expect(left).toBeCloseTo(box.left + 1 + 13, 0);
@@ -1222,9 +1223,9 @@ test('a padded box: the placeholder starts at the box’s content edge, where th
   expect(r.getClientRects()[0].left).toBeCloseTo(left, 0);
 });
 
-// A walk's finding (lists at a desktop: Mod+K in words, then Enter): the link box set empty where there was no
-// link changed nothing, and left the focus on the body. It comes back to the words, as Escape brings it.
-test('Mod+K in words, then Enter with the box empty: no link, and the focus back in the words', async () => {
+// Enter in an empty link box with no link used to leave the focus on the body. It goes back to the text, as with
+// Escape.
+test('Mod+K and Enter with no address add no link and return to the text', async () => {
   const h = await mount('Some words here\n', 'doc', caret(0, 2));
   h.el.tx.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
   const box = () => h.el.querySelector<HTMLInputElement>('to-link-pop .to-link-input');
@@ -1236,7 +1237,7 @@ test('Mod+K in words, then Enter with the box empty: no link, and the focus back
   expect(h.el.hasFocus()).toBe(true);
 });
 
-test("an empty box's caret sits before its placeholder <br>, never after it: Safari draws none after a block's last <br> (Paul, 2026-10-13: a new slide's boxes took typing with no caret)", async () => {
+test('the caret in an empty box is before its <br>, since Safari draws none after it', async () => {
   const h = await mount('', 'line', caret(0, 0));
   h.el.focus();
   await h.el.updateComplete;
@@ -1252,9 +1253,10 @@ test("an empty box's caret sits before its placeholder <br>, never after it: Saf
   expect(sel.anchorOffset).toBeLessThanOrEqual(Array.prototype.indexOf.call(p.childNodes, br));
 });
 
-test('Cut from a button after the words were given anew cuts what is selected in them, never a range they no longer hold', async () => {
+test('Cut after the blocks were replaced cuts only what is selected now', async () => {
   const h = await mount('Rename me', 'line', { anchor: { block: 0, offset: 0 }, focus: { block: 0, offset: 8 } });
-  // The Diagram Maker closes a thing's words this way: the same element, hidden, its blocks emptied, its selection kept.
+  // The Diagram Maker closes an item's words this way: the element is hidden, its blocks are emptied, and its selection
+  // stays.
   const empty = parse('');
   h.doc = empty;
   h.el.blocks = empty.blocks;

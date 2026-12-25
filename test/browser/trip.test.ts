@@ -1,8 +1,7 @@
-// (Zooms are one less than home.ts writes them: MapLibre's tiles are 512px to Leaflet's 256.)
-// The Trip Planner's map where it opens (src/apps/trip/home.ts) and what it keeps out of reach: a blank trip opens on
-// the country of the site's language (Japan for Japanese with no region), a trip with stops on its stops, and Where I
-// am refused leaves that country; no position is asked for until the button is tapped. A pin the map has panned out of
-// its own box is inert, and comes back when the map brings it back.
+// The Trip Planner's map: where it opens (src/apps/trip/home.ts), Where I am, and pins outside the visible map. A blank
+// trip opens on the country of the browser's language, and a trip with stops on its stops. The device's location is
+// requested only by the button. Pins outside the map's box are inert. The zooms here are one less than in home.ts,
+// because MapLibre's tiles are 512px and home.ts counts in 256px ones.
 import { afterEach, expect, test } from 'vitest';
 import '../../src/styles.css';
 import '../../src/apps/trip/editor.ts';
@@ -34,11 +33,11 @@ async function editor(value = ''): Promise<ToTripEditor> {
   return el;
 }
 
-/** The browser's languages, as navigator.languages says them, for one test. */
+/** Stubs navigator.languages for one test. */
 function browserSays(tags: string[]) {
   Object.defineProperty(navigator, 'languages', { value: tags, configurable: true });
 }
-/** The browser's geolocation faked: each ask counted, answered by `answer`. */
+/** Stubs the browser's geolocation: counts the requests and answers with `answer`. */
 function fakeGeo(answer: { lat: number; lon: number } | 'refuse') {
   const asks: PositionOptions[] = [];
   const geo = {
@@ -69,7 +68,7 @@ afterEach(async () => {
   if (language() !== 'en') await setLanguage(null);
 });
 
-test('a blank trip in Japanese with no region opens on Japan, asking nothing of the device; in English, on New York City', async () => {
+test("a blank trip opens on the language's country, without asking for a location", async () => {
   const asks = fakeGeo({ lat: 51.5, lon: -0.12 });
   browserSays(['ja']);
   await setLanguage('ja');
@@ -83,13 +82,13 @@ test('a blank trip in Japanese with no region opens on Japan, asking nothing of 
   expect(mapOf(ny).getCenter().lat).toBeCloseTo(40.71, 1);
   expect(mapOf(ny).getCenter().lng).toBeCloseTo(-74.01, 1);
   expect(mapOf(ny).getZoom()).toBe(11);
-  // The browser's region wins: Spanish in Argentina.
+  // The region in the language counts: Spanish of Argentina.
   browserSays(['es-AR', 'en']);
   await setLanguage('es');
   expect(near(await editor(), 'AR')).toBe(true);
 });
 
-test('a trip with stops opens on its stops, never the country', async () => {
+test('a trip with stops opens on its stops', async () => {
   browserSays(['ja']);
   await setLanguage('ja');
   const el = await editor(LISBON_PORTO);
@@ -101,7 +100,7 @@ test('a trip with stops opens on its stops, never the country', async () => {
   expect(c.lng).toBeLessThan(-8);
 });
 
-test('Where I am centers the map on the device at a city’s zoom; refused, the map goes back to the country it opened on', async () => {
+test('Where I am centers on the device, and returns to the country if refused', async () => {
   browserSays(['fr-CA']);
   await setLanguage('fr');
   const asks = fakeGeo({ lat: 45.5019, lon: -73.5674 });
@@ -116,25 +115,25 @@ test('Where I am centers the map on the device at a city’s zoom; refused, the 
   fakeGeo('refuse');
   await locate(el);
   await until(() => near(el, 'CA'));
-  // No geolocation at all: the country too.
+  // With no geolocation at all it returns to the country too.
   Object.defineProperty(navigator, 'geolocation', { value: undefined, configurable: true });
   mapOf(el).jumpTo({ center: [0, 0], zoom: 3 });
   await locate(el);
   await until(() => near(el, 'CA'));
 });
 
-test('a pin panned out of the map’s box is inert, out of Tab’s reach, and reachable again once in view', async () => {
+test("a pin outside the map's box is inert until it is back in view", async () => {
   const el = await editor(LISBON_PORTO);
   await settled();
   const pins = () => [...el.querySelectorAll<HTMLElement>('.trip-map .trip-pin')];
-  // Walk what Tab reaches in the map: every pin, each inside the map's box.
+  // Checks each pin that Tab reaches: it must be inside the map's box.
   const reachable = () => pins().filter((p) => !p.closest('[inert]') && p.tabIndex >= 0);
   expect(reachable()).toHaveLength(3);
-  // Far away: every pin is out of the map's box.
+  // Far away: all pins are outside the box.
   mapOf(el).jumpTo({ center: [120, -30], zoom: 6 });
   await tick(30);
   expect(reachable()).toHaveLength(0);
-  // Lisbon alone in view, the others off its box at a street's zoom.
+  // Lisbon alone is in view, at a street's zoom.
   mapOf(el).jumpTo({ center: [-9.1393, 38.7223], zoom: 14 });
   await tick(30);
   expect(reachable().map((p) => p.textContent)).toEqual(['1']);
@@ -147,9 +146,9 @@ test('a pin panned out of the map’s box is inert, out of Tab’s reach, and re
   el.fit(false);
   await tick(30);
   expect(reachable()).toHaveLength(3);
-  // A zoom on its way (the map's own +, animated): the pins it leaves outside go out of reach as the map moves.
+  // During an animated zoom by the map's + button, pins that leave the box become inert.
   mapOf(el).easeTo({ center: [-9.1393, 38.7223], zoom: 13 });
-  // (On its way the map passes places where another pin alone is in its box: the end is Lisbon's pin alone.)
+  // On the way, other pins may be alone in the box for a moment. At the end only Lisbon's is.
   await until(
     () =>
       reachable()
@@ -157,7 +156,7 @@ test('a pin panned out of the map’s box is inert, out of Tab’s reach, and re
         .join() === '1',
   );
   expect(reachable().map((p) => p.textContent)).toEqual(['1']);
-  // Presented, the map is a show: no pin is a stop to Tab to, until the show ends.
+  // While presenting, no pin can be focused.
   await el.present();
   expect(reachable()).toHaveLength(0);
   el.endPresenting();
@@ -166,20 +165,20 @@ test('a pin panned out of the map’s box is inert, out of Tab’s reach, and re
   expect(reachable().length).toBeGreaterThan(0);
 });
 
-// The walks found the focus left on the hidden box that holds a phone's keyboard up (kit/ui/chrome.ts startEditing): a
-// tap that makes a new document whose link is the one on view (Blank, on a blank trip) opens nothing, so nothing took
-// the focus from it. The document on view takes it where a person starts (docs/editing.md §1): an empty trip's map.
-test('390×844 with a finger: Blank chosen on a blank trip leaves the focus where a person starts, never on the keyboard’s hold', async () => {
+// On a phone, a tap that makes a new document first focuses a hidden input to raise the keyboard (startEditing in
+// kit/ui/chrome.ts). If the new document's link is the current one, as with Blank on a blank trip, nothing opens, so
+// the document must take the focus itself: here the empty trip's map.
+test('390×844, touch: Blank on a blank trip puts the focus on the map', async () => {
   const coarse = (on: boolean) => cdp().send('Emulation.setTouchEmulationEnabled', on ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
   await page.viewport(390, 844);
   await coarse(true);
   try {
     const shell = await mount(`${LINK}trip`);
     await until(() => !!shell.querySelector('.trip-map.maplibregl-map'), 8000);
-    // The drawer lists no apps or templates (Paul, 2026-10-12): the blank trip from inside the trip is New trip, in This document.
+    // A blank trip is made from inside a trip with New trip, in the drawer's This document.
     const drawer = await openDrawerDoc(shell);
     drawer.querySelector<HTMLAnchorElement>('.to-drawer-new')!.click();
-    // (The map's canvas is its tab stop: MapLibre's keys listen there.)
+    // The map's canvas takes Tab, because MapLibre listens for keys there.
     await until(() => document.activeElement === shell.querySelector('.trip-map .maplibregl-canvas'), 'Blank never opened the trip with its map in hand');
     expect(location.hash).toBe(`${LINK}trip`);
     expect(document.activeElement?.classList.contains('to-keyboard-hold')).toBe(false);

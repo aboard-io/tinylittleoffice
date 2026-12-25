@@ -1,29 +1,26 @@
-// Random walks over the chrome's state machine. The bugs found by hand on a phone (the bar parked
-// mid-screen, a dialog cut by the edge, the keyboard taking focus) are invariants broken after some sequence of
-// actions; fast-check's model-based testing walks thousands of sequences. The model and its steps are
-// test/walks-model.ts; here each step is done to the real page (a registry command in force, a key, a word, a tap, a
-// scroll, the drawer, a menu, Share, the templates, the drawer's search, a pinch, a phone's keyboard, another app and back),
-// and after every one the invariants are asserted, each failure naming the steps that led to it:
+// Random walks through the interface with fast-check's model-based testing. The model and its steps are in
+// test/walks-model.ts. Here each step is done on the real page (a command, a key, a word, a tap, a scroll, the drawer,
+// a menu, Share, the templates, a search, a pinch, a phone's keyboard, another app and back), and these rules are
+// checked after it:
 //
-//   focus      the focus is inside whatever is open, else inside the document or the chrome; never under aria-hidden
-//   back       after Escape (or a tap on a dialog's backdrop) the focus is where it was when the thing opened (or on what
-//              was tapped to open it, or, for a command's dialog opened from a button, on the words it acts on)
-//   modal      at most one modal <dialog> is open, and none is shown while another is (one hands over to the next)
-//   window     the window never scrolls, nor the chrome round the column (the column does)
-//   link       the address, flushed, is the document the shell holds, which the kernel writes back as it reads it
-//   bar        the app's bar, where it is shown, is one row inside the visible window
-//   undo       on a phone, wherever the bar is shown, its Undo is inside the visible window
-//   hidden     nothing faded away (opacity 0, no pointer) or slid out of the visible window can be tabbed or swiped to:
-//              what is away is inert (the phone's bar while reading, kit/ui/chrome.ts); a thing the column has scrolled
-//              away (a map's pin above the fold) is not away
-//   overflow   no words run off the screen sideways; the page is no wider than the window
-//   names      everything open has an accessible name
-//   keystroke  a word typed costs under the keystroke budget (perf.test.ts: 12 ms of synchronous work)
-//   errors     nothing throws
+// - focus: the focus is inside whatever is open, or else in the document or the shell, and not under aria-hidden.
+// - back: after Escape, or a tap on a dialog's backdrop, the focus is where it was when the thing opened, on what was
+//   tapped to open it, or, for a command's dialog opened from a button, in the text it acts on.
+// - modal: at most one modal <dialog> is open at a time.
+// - window: neither the window nor the shell scrolls, only the column.
+// - link: the flushed address is the document that the shell holds, in canonical form.
+// - bar: the app's bar, when shown, is one row inside the visible window.
+// - undo: on a phone, Undo is inside the visible window when the bar is shown.
+// - hidden: anything faded out or moved out of the window is inert, so it cannot be focused. An element that the column
+//   has scrolled away does not count.
+// - overflow: no text runs off the screen sideways, and the page is no wider than the window.
+// - names: everything open has an accessible name.
+// - keystroke: typing a word stays under the budget of perf.test.ts, 12 ms of synchronous work.
+// - errors: nothing throws.
 //
-// One test per app family at a phone's size (390×844, a coarse pointer) and a desktop's (1440×900). The default
-// suite runs short walks from fixed seeds; `npm run walks` runs 200-step walks from fresh seeds. A failure prints the
-// seed, the path and the replay path; VITE_WALK_SEED, VITE_WALK_PATH and VITE_WALK_REPLAY replay it.
+// There is one test for each family of apps at a phone's size (390×844, touch) and at a desktop's (1440×900). The
+// default suite runs short walks from fixed seeds, and `npm run walks` runs 200 steps from fresh seeds. A failure
+// prints the seed and the paths. Set VITE_WALK_SEED, VITE_WALK_PATH and VITE_WALK_REPLAY to replay it.
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import fc from 'fast-check';
@@ -45,39 +42,42 @@ import { KNOWN } from '../walks-known.ts';
 import { allowed, FAMILIES, familyCommands, KEYS, stepName, WORDS, type Model, type Open, type Size, type Step } from '../walks-model.ts';
 
 const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
-/** The longest walk: short in the default suite, 200 steps under `npm run walks`. */
+/** The number of steps in a walk: short in the default suite, 200 under `npm run walks`. */
 const STEPS = Number(env.VITE_WALK_STEPS) || 16;
-/** Steps drawn for a walk of STEPS: some are passed over where they are not allowed. */
+/** The number of steps drawn for a walk of STEPS. Some are skipped because they are not possible at that point. */
 const DRAWN = STEPS * 3;
-/** Walks a test: one in the default suite. */
+/** Walks in each test: one in the default suite. */
 const RUNS = Number(env.VITE_WALK_RUNS) || 1;
-/** A seed to replay; else fixed seeds in the default suite, fresh ones under `npm run walks` (VITE_WALK_FRESH). */
+/** A seed to replay, else fixed seeds in the default suite and fresh ones under `npm run walks` (VITE_WALK_FRESH). */
 const SEED = env.VITE_WALK_SEED ? Number(env.VITE_WALK_SEED) : undefined;
 const PATH = env.VITE_WALK_PATH || undefined;
 const REPLAY = env.VITE_WALK_REPLAY || undefined;
 const FRESH = !!env.VITE_WALK_FRESH;
-/** The keystroke budget of perf.test.ts. */
+/** The keystroke budget, as in perf.test.ts. */
 const KEYSTROKE_MS = 12;
 
 const SIZES: Record<Size, [number, number]> = { phone: [390, 844], desktop: [1440, 900] };
-/** How tall a phone's keyboard is. */
+/** The height of a phone's keyboard. */
 const KEYBOARD = 300;
 
-/* ---------- the page's doubles: a finger, a visible window a keyboard shortens, nothing that leaves ---------- */
+/* ---------- stubs: touch, a visual viewport, and what would leave the page ---------- */
 
 const coarse = (on: boolean) => cdp().send('Emulation.setTouchEmulationEnabled', on ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
 const REAL_VV = window.visualViewport!;
 type FakeVV = EventTarget & { offsetTop: number; offsetLeft: number; pageTop: number; pageLeft: number; width: number; height: number; scale: number };
-/** A visual viewport of our own, the window's size until a keyboard takes some of its height. */
+/** A stub visual viewport, as tall as the window until a keyboard takes part of it. */
 function fakeViewport(): FakeVV {
   const vv = Object.assign(new EventTarget(), { offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, width: innerWidth, height: innerHeight, scale: 1 });
   Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv });
   return vv;
 }
 
-/** Where the focus was when each dialog or popover opened: a dialog's showModal and a popover's beforetoggle say. */
+/** Records where the focus was when each dialog or popover opened, from showModal and beforetoggle. */
 const openedFrom = new WeakMap<Element, Element | null>();
-/** Each showModal() made while another modal was open, said by the next check: stacked, even if closed again within the step. */
+/**
+ * Records each showModal() made while another modal was open, for the next check, even if it closed again within the
+ * step.
+ */
 const stacked: string[] = [];
 const showModal = HTMLDialogElement.prototype.showModal;
 function watchOpening() {
@@ -98,7 +98,7 @@ const onBeforeToggle = (e: Event) => {
   if ((e as ToggleEvent).newState === 'open') openedFrom.set(e.target as Element, document.activeElement);
 };
 
-/* ---------- the real side ---------- */
+/* ---------- the state of the real page ---------- */
 
 interface Layer {
   el: Element;
@@ -113,11 +113,11 @@ interface Real {
   log: string[];
   /** What is open, in the order it opened. */
   layers: Layer[];
-  /** The link to come back to after a route away. */
+  /** The link to return to after visiting another app. */
   backTo: string;
-  /** Errors the page raised since the last step. */
+  /** Errors since the last step. */
   errors: string[];
-  /** The focus was tabbed out past a modal's ends (to the browser's own, in a real one). */
+  /** Whether Tab moved the focus past a modal's ends, where a real browser goes to its own controls. */
   out: boolean;
 }
 
@@ -127,7 +127,7 @@ const editorOf = (r: Real): Ed => r.shell.editor as Ed;
 const column = (r: Real) => r.shell.querySelector<HTMLElement>('.to-main');
 const frame = () => new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res())));
 
-/** An element in words, for a message: its tag, its class, its name. */
+/** Describes an element for a message: its tag, class and name. */
 function describeEl(el: Element | null): string {
   if (!el) return 'nothing';
   if (el === document.body) return 'the body';
@@ -137,7 +137,7 @@ function describeEl(el: Element | null): string {
   return `<${el.tagName.toLowerCase()}${cls}>${name ? ` "${name}"` : ''}${host && host !== el ? ` in <${host.tagName.toLowerCase()}${typeof host.className === 'string' && host.className ? '.' + host.className.trim().split(/\s+/)[0] : ''}>` : ''}`;
 }
 
-/** The open things, in the order they opened (the new ones after the old). */
+/** The open things in the order they opened, with new ones last. */
 function openNow(prev: Layer[]): Layer[] {
   const open = [...document.querySelectorAll('dialog[open]'), ...[...document.querySelectorAll('[popover]')].filter((p) => p.matches(':popover-open') && !p.matches('.to-pinch-pill'))];
   const kind = (el: Element): Layer['kind'] => (el.matches('dialog.to-drawer') ? 'drawer' : el.matches('dialog') ? 'dialog' : el.matches('.to-context') ? 'context' : 'menu');
@@ -146,7 +146,10 @@ function openNow(prev: Layer[]): Layer[] {
 }
 const presenting = (ed: Ed) => !!ed && ((ed.showing ?? -1) >= 0 || (ed.presenting ?? -1) >= 0);
 
-/** The page at rest after a step: drawn, the column settled, the chrome's own movements done, a new editor up. */
+/**
+ * Waits until the page is at rest after a step: drawn, the column still, the shell's transitions done, and a new editor
+ * ready.
+ */
 async function settle(r: Real) {
   await frame();
   const moving = () =>
@@ -166,7 +169,7 @@ async function settle(r: Real) {
   await frame();
 }
 
-/* ---------- the steps, done ---------- */
+/* ---------- doing the steps ---------- */
 
 const KEY_SPELLED: Record<(typeof KEYS)[number], string> = {
   Escape: '{Escape}',
@@ -179,8 +182,11 @@ const KEY_SPELLED: Record<(typeof KEYS)[number], string> = {
   ArrowRight: '{ArrowRight}',
   'Mod+A': '{Control>}a{/Control}',
 };
-/** A tap at a point of the window, on whatever is there (a dialog's backdrop included). */
-/** What the last tap landed on, by the thing it opened: a dialog a tap opens gives the focus back to what was tapped. */
+/** A tap at a point of the window, on the topmost element there, which can be a dialog's backdrop. */
+/**
+ * What the last tap landed on, for each thing it opened, because a dialog opened by a tap returns the focus to what was
+ * tapped.
+ */
 const tappedFor = new WeakMap<Element, Element>();
 let tapped: Element | null = null;
 const tapAt = (x: number, y: number) => (
@@ -188,7 +194,10 @@ const tapAt = (x: number, y: number) => (
   userEvent.click(document.documentElement, { position: { x: Math.round(x), y: Math.round(y) }, force: true } as never)
 );
 const visible = (el: Element | null): el is HTMLElement => !!el && (el as HTMLElement).offsetParent !== null;
-/** Whether a person could tap it now: laid out, not faded or slid away, and the thing under its middle. */
+/**
+ * Whether a person could tap it now: it has a box, is not faded or moved away, and is the topmost element at its
+ * middle.
+ */
 function tappable(el: Element | null): el is HTMLElement {
   if (!visible(el)) return false;
   const b = el.getBoundingClientRect();
@@ -196,7 +205,7 @@ function tappable(el: Element | null): el is HTMLElement {
   return !!hit && (el === hit || el.contains(hit)) && getComputedStyle(el).opacity !== '0';
 }
 
-/** The context a registry command acts on, where the walk is: the page, the words in hand, the rows chosen, the editor. */
+/** The context for a command at this point of the walk: the page, the text, the selected rows or the editor. */
 function contextOf(cmd: Command, r: Real): unknown {
   const ed = editorOf(r);
   if (cmd.scope === 'kit') return r.shell.page;
@@ -209,17 +218,16 @@ function contextOf(cmd: Command, r: Real): unknown {
 }
 
 /**
- * The focus where a person's way to a command leaves it: a command with keys runs where the focus is (its keys were
- * pressed there); one reached by a menu of the bar runs with the focus on that menu's button (a menu item chosen gives
- * it back there, menu.ts), or on More ▾ if the command is under it, unless the menu keeps the focus in
- * the words; a bar button that takes the focus has it.
+ * Puts the focus where it would be when a person runs the command. A key runs where the focus is. An item from one of
+ * the bar's menus runs with the focus on the menu's button (menu.ts returns it there), or on More ▾, unless the menu
+ * keeps the focus in the text. A bar button that takes the focus has it.
  */
 function placeFocus(cmd: Command) {
   if (cmd.keys) return;
   const cls = (id: string) => `.cmd-${id.replace(/\./g, '-')}`;
   const menu = cmd.where.find((w) => w.startsWith('menu:'))?.slice(5);
   const opener = menu ? registered().find((c) => c.scope === cmd.scope && c.menu === menu) : undefined;
-  // A menu drawn as the bar's <to-menu> carries its command's class; Insert ▾ is <to-insert>.
+  // A command drawn as a <to-menu> in the bar has its own class on the menu. Insert ▾ is <to-insert>.
   const menuEl = opener
     ? (document.querySelector<HTMLElement>(`to-menu${cls(opener.id)}:not([keep])`) ?? (menu === 'insert' ? document.querySelector<HTMLElement>('.to-editor to-bar to-insert') : null))
     : null;
@@ -229,12 +237,15 @@ function placeFocus(cmd: Command) {
     ? more.querySelector<HTMLElement>(':scope:not([keep]) > button')
     : (menuEl?.querySelector<HTMLElement>(':scope > button') ?? (cmd.takesFocus && cmd.where.includes('bar') ? document.querySelector<HTMLElement>(`button${cls(cmd.id)}`) : null));
   if (!visible(button)) return;
-  // Reaching it closes a menu open elsewhere, as the tap on its button would.
+  // Getting there closes a menu that is open elsewhere, as a tap on the button would.
   for (const m of document.querySelectorAll<HTMLElement>('.to-menu[popover]:popover-open')) if (!m.contains(button)) m.hidePopover();
   button.focus({ preventScroll: true });
 }
 
-/** The keystroke budget broken by a word typed: the median of its letters' synchronous work, over KEYSTROKE_MS. */
+/**
+ * The error when a typed word exceeds the keystroke budget: the median synchronous work of its letters is over
+ * KEYSTROKE_MS.
+ */
 let slowWord = '';
 const warmed = new WeakSet<Element>();
 async function typeWord(word: string) {
@@ -249,12 +260,13 @@ async function typeWord(word: string) {
     await text.updateComplete;
   }
   const median = [...sync].sort((a, b) => a - b)[sync.length >> 1];
-  // The first word into a box warms it, as perf.test.ts's "warm up " does: its cost is the code's first run, not a keystroke's.
+  // The first word in a box is not measured, because it includes the code's first run (perf.test.ts types a word to
+  // warm up).
   if (!warmed.has(text)) return void warmed.add(text);
   if (median > KEYSTROKE_MS) slowWord = `"${word}" took ${median.toFixed(1)} ms a letter (median of ${sync.length}), over ${KEYSTROKE_MS} ms`;
 }
 
-/** Two fingers on the column, spreading or closing a step (kit/ui/pinch.ts). */
+/** A pinch on the column, by one step out or in (kit/ui/pinch.ts). */
 async function pinch(r: Real, wider: boolean) {
   const col = column(r);
   if (!col) return;
@@ -277,7 +289,7 @@ async function pinch(r: Real, wider: boolean) {
   fire('pointerup', 12, cx + to, cy);
 }
 
-/** The drawer open, as a person opens it: the menu button. */
+/** Opens the drawer with the menu button. */
 async function openDrawer(r: Real): Promise<HTMLElement | null> {
   const burger = r.shell.querySelector<HTMLElement>('.to-burger');
   if (!tappable(burger)) return null;
@@ -286,7 +298,7 @@ async function openDrawer(r: Real): Promise<HTMLElement | null> {
   return r.shell.querySelector<HTMLElement>('dialog.to-drawer[open]');
 }
 
-/** A template of another app, as its link. */
+/** The link of a template of another app. */
 const templateLink = async (app: string) => {
   const def = appOf(app)!;
   return routeHash(app, encodeDoc((await def.templates())[0]?.doc ?? def.blank()));
@@ -325,7 +337,7 @@ async function act(s: Step, r: Real): Promise<string> {
       if (!top) return '(nothing open)';
       const box = top.el.getBoundingClientRect();
       const h = r.vv?.height ?? innerHeight;
-      // A point outside it: beside it, or above or below it; none where it covers the window.
+      // A point outside it: beside, above or below. None if it covers the window.
       const spots: [number, number][] = [
         [box.left / 2, h / 2],
         [(box.right + innerWidth) / 2, h / 2],
@@ -348,7 +360,8 @@ async function act(s: Step, r: Real): Promise<string> {
         ? describeEl(hit)
         : `nothing at ${Math.round(x)},${Math.round(y)} (the column ${Math.round(box.left)},${Math.round(box.top)}–${Math.round(box.right)},${Math.round(box.bottom)}; the window ${innerWidth}×${innerHeight}, the visible ${r.vv?.height ?? innerHeight})`;
       await tapAt(x, y);
-      // The trip's map adds a stop once a second tap can no longer come (trip/editor.ts DOUBLE): quicker than a person opens anything over it.
+      // The trip's map adds a stop only after a second tap is no longer possible (DOUBLE in trip/editor.ts), so wait
+      // that long.
       if (hit?.closest('.trip-map')) await new Promise((r) => setTimeout(r, 350));
       return `on ${on}`;
     }
@@ -385,7 +398,7 @@ async function act(s: Step, r: Real): Promise<string> {
       return '';
     }
     case 'search': {
-      // The drawer's search by its key (a phone's way to it is the menu button: the drawer step).
+      // The drawer's search by its key. On a phone the way there is the menu button, which is the drawer step.
       if (r.size !== 'desktop') return '(a key: no keyboard)';
       await userEvent.keyboard('{Control>}k{/Control}');
       return '';
@@ -410,12 +423,12 @@ async function act(s: Step, r: Real): Promise<string> {
   }
 }
 
-/* ---------- the invariants ---------- */
+/* ---------- the rules ---------- */
 
 class Broken extends Error {}
-/** Where the focus was as the step began. */
+/** Where the focus was when the step began. */
 let focusBefore: Element | null = null;
-/** The findings met so far that are known and left for the next round (test/walks-known.ts), by their id. */
+/** The ids of known problems met so far (test/walks-known.ts), which do not fail a walk. */
 const met = new Set<string>();
 function broke(r: Real, rule: string, detail: string): void {
   const known = KNOWN.find((k) => k.rule === rule && k.matches.test(detail));
@@ -423,7 +436,7 @@ function broke(r: Real, rule: string, detail: string): void {
   throw new Broken(`walk broke "${rule}": ${detail}\n  in ${r.family} at ${r.size} size, after ${r.log.length} steps:\n${r.log.map((l, i) => `    ${i + 1}. ${l}`).join('\n')}`);
 }
 
-/** The accessible name an element is given (aria-label, or the words of what aria-labelledby names). */
+/** An element's accessible name from aria-label, or from the elements in aria-labelledby. */
 function nameOf(el: Element): string {
   return nameOfEl(el);
 }
@@ -436,7 +449,7 @@ const nameOfEl = (el: Element) =>
       .join(' ')
   ).trim();
 
-/** What clips an element sideways: the boxes round it, up to the top layer it is in, that hide what overflows them. */
+/** The boxes around an element, up to its top layer, that hide what overflows them sideways. */
 function clipped(el: Element, rect: DOMRect, cache: Map<Element, string>): { left: number; right: number } {
   let [left, right] = [rect.left, rect.right];
   for (let at = el.parentElement; at && at !== document.body && at !== document.documentElement; at = at.parentElement) {
@@ -451,7 +464,7 @@ function clipped(el: Element, rect: DOMRect, cache: Map<Element, string>): { lef
   return { left, right };
 }
 
-/** Undo, in a phone's bar that is shown: inside the visible window, whatever the bar is scrolled to. */
+/** On a phone, Undo in a bar that is shown is inside the visible window, at any scroll position of the bar. */
 function undoOnScreen(r: Real, bar: HTMLElement, h: number) {
   const undo = bar.querySelector<HTMLElement>('button.cmd-kit-undo');
   if (!undo) return broke(r, 'undo', `the bar has no Undo`);
@@ -466,11 +479,11 @@ function undoOnScreen(r: Real, bar: HTMLElement, h: number) {
     );
 }
 
-/** What a Tab or a swipe reaches. */
+/** What Tab or a swipe can reach. */
 const REACHABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
 /**
- * A box placed by a transform that is inside every box clipping it and inside what the nearest scroller scrolls: out of
- * the window only as far as the scroll has taken it (a map's pin above the fold), which a scroll brings back.
+ * Whether an element that a transform moved is outside the window only because of scrolling: it is inside all the boxes
+ * that clip it and inside the scrollable content. An example is a map's pin above the visible part of the column.
  */
 function scrolledAway(at: HTMLElement, b: DOMRect): boolean {
   for (let p = at.parentElement; p && p !== document.body; p = p.parentElement) {
@@ -486,15 +499,15 @@ function scrolledAway(at: HTMLElement, b: DOMRect): boolean {
   return false;
 }
 /**
- * The first thing a Tab or a swipe reaches that a person cannot see: under a box faded away (opacity 0 and no pointer:
- * not a fade on hover) or slid by a transform out of the visible window `h` tall (not the skip link, which comes in
- * with the focus); '' when there is none.
+ * The first focusable element that a person cannot see, because an ancestor is faded out (opacity 0 and no pointer
+ * events, so not a hover effect) or moved by a transform out of a visible window `h` tall. Returns '' if there is none.
+ * The skip link is an exception, since it appears on focus.
  */
 function hiddenReachable(h: number): string {
   const looks = new Map<Element, CSSStyleDeclaration>();
   const look = (el: Element) => looks.get(el) ?? looks.set(el, getComputedStyle(el)).get(el)!;
   for (const el of document.querySelectorAll<HTMLElement>(REACHABLE)) {
-    // The skip link is off the screen until it has the focus, and then on it: that is what it is for.
+    // The skip link is off the screen until it has the focus, by design.
     if (el.closest('[inert], [aria-hidden="true"], .to-skip') || !el.checkVisibility({ visibilityProperty: true })) continue;
     for (let at: HTMLElement | null = el; at && at !== document.body; at = at.parentElement) {
       const s = look(at);
@@ -524,14 +537,14 @@ function check(r: Real, s: Step, before: Layer[]) {
   // focus
   const inLayer = (l: Layer) => !!at && l.el.contains(at);
   const topModal = [...r.layers].reverse().find((l) => l.el.matches('dialog:modal'));
-  // Tab past a modal's ends takes the focus out of the page to the browser's own (a native <dialog> traps nothing; in the
-  // test's frame it lands on the body, under the dialog): the page has none to place until a Tab brings it back.
-  // The same past the page's last control or before its first: out to the browser's own, until a Tab or a tap brings it back.
+  // Tab past the ends of a modal, or of the page, moves the focus to the browser's own controls, because a native
+  // <dialog> does not trap it. In the test's frame it lands on the body. There is then nothing to check until a Tab or
+  // a tap returns it.
   if (s.kind === 'key' && (s.key === 'Tab' || s.key === 'Shift+Tab') && (at === document.body || !document.hasFocus())) r.out = true;
   else if (at !== document.body) r.out = false;
   const away = !document.hasFocus() || r.out;
   if (away) {
-    // Out of the page: nothing here holds the focus.
+    // The focus is outside the page.
   } else if (topModal) {
     const above = r.layers.slice(r.layers.indexOf(topModal));
     if (!above.some(inLayer)) broke(r, 'focus', `a modal is open (${describeEl(topModal.el)}) and the focus is outside it, on ${describeEl(at)}`);
@@ -541,7 +554,7 @@ function check(r: Real, s: Step, before: Layer[]) {
   if (at && at !== document.body && at.closest('[aria-hidden="true"], [inert]'))
     broke(r, 'focus', `${describeEl(at)} has the focus inside ${describeEl(at.closest('[aria-hidden="true"], [inert]'))}, which is hidden from a screen reader`);
 
-  // back: Escape (or a tap outside a dialog) closed the topmost thing, and nothing else opened.
+  // back: Escape, or a tap outside a dialog, closed the topmost thing and nothing else opened.
   const closed = before.filter((l) => !r.layers.some((x) => x.el === l.el));
   const opened = r.layers.filter((l) => !before.some((x) => x.el === l.el));
   const last = before[before.length - 1];
@@ -550,9 +563,9 @@ function check(r: Real, s: Step, before: Layer[]) {
       const was = openedFrom.get(last.el);
       const hit = tappedFor.get(last.el);
       const onTapped = !!hit && !!at && (hit.contains(at) || at.contains(hit) || hit.closest('td, th, li, [role=gridcell], [role=option]')?.contains(at) === true);
-      // Or it never held the focus (a popover beside the focused button) and the focus stayed where it was.
+      // It may never have had the focus (a popover beside the focused button), and the focus did not move.
       const stayed = !!focusBefore && !last.el.contains(focusBefore) && at === focusBefore;
-      // Or a command's dialog, opened from a button (the bar's, a menu's, the drawer's), gives the focus to the words it acts on.
+      // A command's dialog opened from a button gives the focus to the text it acts on.
       const onWords = !!was?.matches('button, [role^=menuitem]') && !!at?.closest('to-text') && !!editorOf(r)?.contains(at);
       if (was && was !== document.body && was.isConnected && (was as HTMLElement).offsetParent !== null && at !== was && !onTapped && !onWords && !stayed)
         broke(r, 'back', `${describeEl(last.el)} closed and the focus is on ${describeEl(at)}, not back on ${describeEl(was)} where it was when it opened`);
@@ -561,7 +574,7 @@ function check(r: Real, s: Step, before: Layer[]) {
 
   // window
   if (window.scrollX || window.scrollY) broke(r, 'window', `the window scrolled to ${window.scrollX}, ${window.scrollY}`);
-  // Nor the chrome round the column (kit/ui/chrome.ts): only the column's main scrolls.
+  // The shell around the column does not scroll either (kit/ui/chrome.ts).
   for (const box of r.shell.querySelectorAll<HTMLElement>('to-chrome, .to-column'))
     if (box.scrollTop || box.scrollLeft) broke(r, 'window', `${describeEl(box)} scrolled to ${box.scrollLeft}, ${box.scrollTop}: only the column scrolls`);
 
@@ -603,7 +616,7 @@ function check(r: Real, s: Step, before: Layer[]) {
         if (Math.max(...tops) - Math.min(...tops) >= least / 2)
           broke(r, 'bar', `the bar is more than one row: its buttons' tops run from ${Math.round(Math.min(...tops))} to ${Math.round(Math.max(...tops))}`);
       }
-      // undo: on a phone Undo is pinned at the bar's end, outside its scroll, so it is always on screen.
+      // undo: on a phone Undo is pinned at the bar's end, outside its scroll.
       if (r.size === 'phone') undoOnScreen(r, bar, h);
     }
   }
@@ -639,12 +652,12 @@ function check(r: Real, s: Step, before: Layer[]) {
   }
 }
 
-/* ---------- the walk, as fast-check's commands ---------- */
+/* ---------- the walk as fast-check commands ---------- */
 
 class Walk implements fc.AsyncCommand<Model, Real> {
   constructor(readonly step: Step) {}
   check(m: Readonly<Model>) {
-    // A walk is STEPS steps taken: more are drawn (a step not allowed where the walk is is passed over), the rest left.
+    // A walk has STEPS steps. More are drawn, because a step that is not possible is skipped, and the rest are not run.
     if ((current?.log.length ?? 0) >= STEPS) return false;
     const step = this.step;
     return allowed(step, m as Model, step.kind === 'command' ? registered().find((c) => c.id === step.id) : undefined);
@@ -655,11 +668,11 @@ class Walk implements fc.AsyncCommand<Model, Real> {
     const note = await act(this.step, r);
     await settle(r);
     r.log.push(`${stepName(this.step)}${note ? ` ${note}` : ''}  [the focus then on ${describeEl(document.activeElement)}]`);
-    // The model follows the page: what is open, the app, presenting, scrolled, the keyboard.
+    // The model copies its state from the page: what is open, the app, presenting, scrolled, the keyboard.
     r.layers = openNow(before);
     for (const l of r.layers) if (!before.includes(l) && tapped) tappedFor.set(l.el, tapped);
     tapped = null;
-    // The topmost modal, if any, stands for what is open: nothing behind it can be reached.
+    // If a modal is open, only the topmost one counts, since nothing behind it can be reached.
     const top = [...r.layers].reverse().find((l) => l.el.matches('dialog:modal')) ?? r.layers[r.layers.length - 1];
     m.open = top?.kind ?? null;
     m.focusWas = top ? describeEl(openedFrom.get(top.el) ?? null) : null;
@@ -674,9 +687,12 @@ class Walk implements fc.AsyncCommand<Model, Real> {
   }
 }
 
-/** The steps of a family's walk: its commands (weighted: there are many), the keys, words, taps and the chrome's own. */
+/**
+ * The steps for a family of apps: its commands (with a higher weight, as there are many), keys, words, taps and the
+ * shell's own.
+ */
 function stepsOf(family: string): fc.Arbitrary<Walk>[] {
-  // Sorted: the same seed is the same walk whatever was registered before.
+  // Sorted, so that a seed gives the same walk whatever the order of registration.
   const ids = familyCommands(registered(), family)
     .map((c) => c.id)
     .sort();
@@ -705,7 +721,7 @@ function stepsOf(family: string): fc.Arbitrary<Walk>[] {
   ];
 }
 
-/** A walk's start: the app open on its first template, nothing open, the keyboard down, the normal size. */
+/** The start of a walk: the app open on its first template, nothing else open, no keyboard, the normal size. */
 async function start(app: string, family: string, size: Size): Promise<{ model: Model; real: Real }> {
   stepSize(0);
   slowWord = '';
@@ -724,7 +740,8 @@ let current: Real | null = null;
 const onError = (e: ErrorEvent | PromiseRejectionEvent) => {
   const reason = 'reason' in e ? e.reason : e.error;
   const message = String(reason?.message ?? reason ?? (e as ErrorEvent).message);
-  // A clipboard the test browser refuses, a picture or a map tile it cannot fetch, a frame's own: the browser's, not the walk's.
+  // Errors from the test browser and not from the page: a refused clipboard, an image or a map tile that cannot load,
+  // and errors in other frames.
   if (/clipboard|Document is not focused|NotAllowedError|Failed to fetch|NetworkError|ResizeObserver loop|play\(\) request/i.test(message)) return;
   current?.errors.push(message);
 };
@@ -752,9 +769,9 @@ afterEach(async () => {
 afterAll(() => page.viewport(414, 896));
 
 /**
- * A family's walk: fast-check's commands, every walk DRAWN long as generated (fc.commands draws a length from 0 to its
- * most; it has no least, so its length's generator is swapped for one that always says DRAWN, its shrinking kept, so a
- * failure still shrinks to the fewest steps that break the rule). Throws if fast-check's commands change shape.
+ * A family's walk as fast-check commands, always DRAWN long. fc.commands draws a random length with no minimum, so its
+ * length generator is replaced by one that always gives DRAWN and still shrinks, so that a failure is reduced to the
+ * fewest steps. Throws if fast-check's internals change.
  */
 function walkOf(family: string): fc.Arbitrary<Iterable<Walk>> {
   const arb = fc.commands(stepsOf(family), { maxCommands: DRAWN, size: 'max', replayPath: REPLAY }) as unknown as { lengthArb: fc.Arbitrary<number> };
@@ -764,7 +781,7 @@ function walkOf(family: string): fc.Arbitrary<Iterable<Walk>> {
   return arb as unknown as fc.Arbitrary<Iterable<Walk>>;
 }
 
-/** A fixed seed a family and size in the default suite, so it is the same walk every time. */
+/** In the default suite each family and size has a fixed seed, so it is the same walk each time. */
 const fixedSeed = (family: string, size: Size) => [...`${family}:${size}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
 
 for (const size of ['phone', 'desktop'] as Size[])
@@ -773,7 +790,7 @@ for (const size of ['phone', 'desktop'] as Size[])
       test(`${family} (${FAMILIES[family].join(', ')}): the chrome's invariants hold after every step`, { timeout: Math.max(120_000, STEPS * RUNS * 2_000) }, async () => {
         await page.viewport(...SIZES[size]);
         await coarse(size === 'phone');
-        // Every app of the family's commands in the registry, for the steps to choose from.
+        // The apps in the family with commands in the registry.
         for (const id of FAMILIES[family]) {
           const cmds = await appOf(id)!.commands?.();
           if (cmds) register(cmds.default);
@@ -793,9 +810,8 @@ for (const size of ['phone', 'desktop'] as Size[])
       });
   });
 
-// The review of 2026-10-11: "Undo is never on screen in any app's bar". Every app at a phone's size, its bar shown (the
-// focus in the document), the bar scrolled to its start and to its end: Undo is inside the visible window each time.
-test('on a phone, every app’s Undo is on screen wherever its bar is scrolled', { timeout: 120_000 }, async () => {
+// For each app on a phone, with its bar shown and scrolled to either end, Undo is inside the visible window.
+test('on a phone Undo is on the screen in all apps, wherever the bar is scrolled', { timeout: 120_000 }, async () => {
   await page.viewport(...SIZES.phone);
   await coarse(true);
   const all = Object.entries(FAMILIES).flatMap(([family, ids]) => ids.map((app) => [app, family] as const));
@@ -806,8 +822,8 @@ test('on a phone, every app’s Undo is on screen wherever its bar is scrolled',
     const chrome = real.shell.querySelector<HTMLElement & { indoc: boolean }>('to-chrome')!;
     const bar = [...editorOf(real).querySelectorAll('to-bar')].find((b) => visible(b as Element) && !(b as Element).closest('dialog, [popover]')) as HTMLElement;
     expect(bar, app).toBeTruthy();
-    // The focus in the bar (the document's, so the bar is shown). The bar is shown first: while it is away (reading, or
-    // under a docked context row) it is inert (kit/ui/chrome.ts), and an inert button takes no focus.
+    // Put the focus in the bar, which counts as the document's, so the bar is shown. The bar must be shown first,
+    // because a hidden bar is inert (kit/ui/chrome.ts) and its buttons cannot be focused.
     for (const c of document.querySelectorAll<HTMLElement & { hide(): void }>('to-context')) c.hide();
     chrome.indoc = true;
     await settle(real);
@@ -815,7 +831,7 @@ test('on a phone, every app’s Undo is on screen wherever its bar is scrolled',
     await settle(real);
     expect(bar.contains(document.activeElement), app).toBe(true);
     expect(document.documentElement.hasAttribute('data-context-row'), app).toBe(false);
-    // Shown, so the rule looks (it passes over a bar slid away).
+    // The bar is shown, since the rule skips a hidden one.
     await until(() => getComputedStyle(bar).opacity === '1' && getComputedStyle(bar).transform === 'none').catch(() => undefined);
     expect([getComputedStyle(bar).opacity, getComputedStyle(bar).transform], app).toEqual(['1', 'none']);
     expect(bar.querySelector('button.cmd-kit-undo'), app).toBeTruthy();
@@ -827,8 +843,8 @@ test('on a phone, every app’s Undo is on screen wherever its bar is scrolled',
   }
 });
 
-// The rules themselves: each catches what it is for, so a walk that passes has looked.
-test('each rule of the walks breaks on the fault it is for, naming it', async () => {
+// Checks that each rule fails on the fault it is for.
+test('each rule reports the fault it is for', async () => {
   await page.viewport(...SIZES.desktop);
   await coarse(false);
   const { real } = await start('write', 'text', 'desktop');
@@ -893,7 +909,7 @@ test('each rule of the walks breaks on the fault it is for, naming it', async ()
       return () => ((stacked.length = 0), [a, b].forEach((d) => (d.close(), d.remove())));
     }),
   ).toMatch(/^walk broke "modal": 2 modal dialogs open/);
-  // Shown over another and closed again before the step ended: still one modal over another.
+  // A modal shown over another counts even if it closed again before the step ended.
   expect(
     breaks(() => {
       const [a, b] = [add('dialog', ''), add('dialog', '')];
@@ -944,8 +960,8 @@ test('each rule of the walks breaks on the fault it is for, naming it', async ()
       return () => (bar.style.cssText = was);
     }),
   ).toMatch(/^walk broke "hidden": .* is slid out of the window/);
-  // A thing placed by a transform inside what the column scrolls (a map's pin, Leaflet's) and scrolled away with it is
-  // where a scroll brings it back, not slid away; slid out of its own clipping box (a pin panned off its map), it is.
+  // An element placed by a transform inside the scrolled column (a map's pin) and scrolled away with it is not hidden,
+  // because scrolling brings it back. One moved out of the box that clips it (a pin panned off its map) is.
   const pinned = (pan: number) =>
     breaks(() => {
       const column = real.shell.querySelector<HTMLElement>('.to-main')!;
@@ -985,7 +1001,8 @@ test('each rule of the walks breaks on the fault it is for, naming it', async ()
       return () => undefined;
     }),
   ).toMatch(/^walk broke "errors": boom/);
-  // back: a dialog opened from the words, closed by Escape; the focus put back on the words is quiet, put elsewhere breaks.
+  // back: a dialog opened from the text is closed by Escape. The focus back in the text passes, and anywhere else
+  // fails.
   const escape: Step = { kind: 'key', key: 'Escape' };
   const elsewhere = [...real.shell.querySelectorAll<HTMLElement>('to-chrome button')].find((b) => visible(b) && !b.closest('to-write-editor'))!;
   expect(elsewhere).toBeTruthy();

@@ -1,8 +1,6 @@
-// Two faults Paul saw in the Word Processor (2026-10-10), with real keys through the shell: Mod+A did not select
-// the document ("that seems symptomatic"), and a long document would not stay scrolled up ("it just keeps pushing
-// me back down"). Select All in a doc is the editor's own model selection, cards and all; the page scrolls to the
-// caret only after an edit the person made, never after a draw, a restore or an autosave. (The words
-// scroll in the shell's column, .to-main, and the window never does.)
+// Select All in the Word Processor, and the scroll position while reading, with real keys through the shell. Select All
+// selects the editor's whole model, cards included. The column (.to-main) scrolls to the caret only after an edit by
+// the person, and not after a draw, a restore or an autosave.
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { link, mount, tick, until } from './helpers.ts';
@@ -33,7 +31,7 @@ async function write(tlo: string): Promise<{ shell: ToShell; el: ToWriteEditor }
 const scrolled = () => document.querySelector<HTMLElement>('.to-main')!.scrollTop;
 const scrollUp = () => (document.querySelector<HTMLElement>('.to-main')!.scrollTop = 0);
 
-test('Mod+A in the Word Processor selects the whole document, cards too: Backspace empties it, typing replaces it, Escape collapses', async () => {
+test('Mod+A in the Word Processor selects the whole document, cards included', async () => {
   const { el } = await write(MIXED);
   const text = el.text;
   const n = text.blocks.length;
@@ -43,23 +41,23 @@ test('Mod+A in the Word Processor selects the whole document, cards too: Backspa
   await frame();
   await userEvent.keyboard('{Control>}a{/Control}');
   await frame();
-  // The model: from the start of the first words to the end of the last.
+  // In the model: from the start of the first words to the end of the last.
   const last = n - 2;
   expect(text.sel).toEqual({ anchor: { block: 0, offset: 0 }, focus: { block: last, offset: 'The last words.'.length } });
-  // The DOM: every block inside the range, the cards at both ends too.
+  // In the DOM: all blocks are in the range, also cards at both ends.
   const r = document.getSelection()!.getRangeAt(0);
   for (const b of text.tx.children) expect(r.intersectsNode(b)).toBe(true);
-  // Escape collapses to the focus.
+  // Escape collapses the selection to its focus.
   await userEvent.keyboard('{Escape}');
   await frame();
   expect(text.sel).toEqual(caret(last, 'The last words.'.length));
-  // Again, then Backspace: one empty paragraph is left, the table, the page break and the sheet gone with the words.
+  // Select all again and press Backspace: one empty paragraph is left.
   await userEvent.keyboard('{Control>}a{/Control}');
   await frame();
   await userEvent.keyboard('{Backspace}');
   await until(() => text.blocks.length === 1);
   expect(text.blocks[0]).toEqual({ k: 'p', runs: [] });
-  // Typing over everything replaces it.
+  // Typing replaces the whole document.
   await userEvent.keyboard('Hello');
   await until(() => text.tx.textContent === 'Hello');
   await userEvent.keyboard('{Control>}a{/Control}');
@@ -69,7 +67,7 @@ test('Mod+A in the Word Processor selects the whole document, cards too: Backspa
   expect(text.blocks).toEqual([{ k: 'p', runs: [{ t: 'X' }] }]);
 });
 
-test('Mod+A then typing over a document that starts with a card replaces the card too; Delete empties it', async () => {
+test('Mod+A also covers a card at the start of the document', async () => {
   const { el } = await write('~ A -> B\n\nWords between.\n\nCol | Two\n--- | ---\n1 | 2\n');
   const text = el.text;
   text.tx.focus();
@@ -87,7 +85,7 @@ test('Mod+A then typing over a document that starts with a card replaces the car
   expect(text.blocks).toEqual([{ k: 'p', runs: [] }]);
 });
 
-test('Mod+A then Mod+C copies the whole document, cards and all', async () => {
+test('Mod+A and Mod+C copy the whole document, cards included', async () => {
   const { el } = await write(MIXED);
   const text = el.text;
   text.tx.focus();
@@ -99,7 +97,7 @@ test('Mod+A then Mod+C copies the whole document, cards and all', async () => {
   const got: Record<string, string> = {};
   const ev = new ClipboardEvent('copy', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
   text.tx.dispatchEvent(ev);
-  // The words alone as text (a table's cells by tabs, a fence's body); the exact TLO inside our HTML.
+  // The plain text has a table's cells separated by tabs and a fence's body. The HTML holds the exact TLO.
   got.text = ev.clipboardData!.getData('text/plain');
   expect(got.text).toContain('A heading');
   expect(got.text).toContain('Col\tTwo');
@@ -112,7 +110,7 @@ test('Mod+A then Mod+C copies the whole document, cards and all', async () => {
 
 const BIG = `${Array.from({ length: 300 }, (_, i) => `Paragraph ${i + 1}, long enough to take a line or two of the page when it is drawn.`).join('\n\n')}\n`;
 
-test('a long document stays where the reader scrolled it: no draw, restore or autosave pulls it back to the caret', async () => {
+test('drawing, restoring and saving do not scroll the document to the caret', async () => {
   await page.viewport(414, 700);
   const { shell, el } = await write(BIG);
   const text = el.text;
@@ -123,32 +121,33 @@ test('a long document stays where the reader scrolled it: no draw, restore or au
   await frame();
   await userEvent.keyboard('more');
   await until(() => (shell as unknown as { edited: string }).edited.includes('Paragmoreraph 300'));
-  // Typed at the end: the caret is on the screen.
+  // After typing at the end the caret is on the screen.
   expect(scrolled()).toBeGreaterThan(1000);
-  // The reader scrolls up at once (a wheel), and the editor's selection is written again under them (a restore, a draw).
+  // The reader scrolls up with the wheel, and the editor's selection is then set again, as by a restore or a draw.
   document.dispatchEvent(new WheelEvent('wheel', { deltaY: -5000, bubbles: true }));
   scrollUp();
   text.sel = text.sel;
   await text.updateComplete;
   await frame();
   expect(scrolled()).toBe(0);
-  // The pause's work (the link's projection, the library's keep, the title), brought on by a read of the link: no scroll.
+  // Reading the link does the work of a typing pause (writing the link, keeping the document, the title), and nothing
+  // scrolls.
   link();
   await frame();
   expect(scrolled()).toBe(0);
-  // A selection put back by the host with nothing done (an undo point restored, a note left): still there.
+  // The host sets a selection without an edit, as after undo or on leaving a note: nothing scrolls.
   text.sel = caret(n - 1, 3);
   el.requestUpdate();
   await el.updateComplete;
   await text.updateComplete;
   await frame();
   expect(scrolled()).toBe(0);
-  // A letter typed is the person's own edit: the caret is brought back into view.
+  // Typing a letter is an edit, so the caret scrolls into view.
   await userEvent.keyboard('Q');
   await until(() => scrolled() > 1000);
 });
 
-test('an arrow key with the caret off the screen brings it back; with it on the screen the page does not jump', async () => {
+test('an arrow key scrolls to the caret only when it is off the screen', async () => {
   await page.viewport(414, 700);
   const { el } = await write(BIG);
   const text = el.text;
@@ -162,7 +161,7 @@ test('an arrow key with the caret off the screen brings it back; with it on the 
   await frame();
   await tick(300);
   expect(scrolled()).toBe(0);
-  // Typed at the end, scrolled up: a letter typed brings the caret back into view (an edit the person made).
+  // Type at the end and scroll up: typing a letter scrolls back to the caret.
   const n = text.blocks.length;
   text.sel = caret(n - 1, 0);
   await text.updateComplete;
@@ -173,7 +172,7 @@ test('an arrow key with the caret off the screen brings it back; with it on the 
   await until(() => scrolled() > 1000);
 });
 
-test('in the Outliner and the Presentation Builder Select All is still the box first, then the host (lines and a line)', async () => {
+test('in the Outliner and the Presentation Builder Mod+A selects the box, then all', async () => {
   for (const [app, tlo, sel] of [
     ['outline', '- one\n- two\n- three\n', 'to-outline-editor to-text'],
     ['deck', '# A slide\n\n- one point\n- another\n\n---\n\n# Two\n', 'to-deck-editor to-text[shape=lines]'],
@@ -189,7 +188,7 @@ test('in the Outliner and the Presentation Builder Select All is still the box f
     await frame();
     await userEvent.keyboard('{Control>}a{/Control}');
     await frame();
-    // The first press: the box's words, and nothing of the host's.
+    // The first press selects the box's text only.
     expect(document.getSelection()!.toString()).toBe(app === 'outline' ? 'one' : 'one point\nanother');
     expect(host.rows.range).toBe(null);
     await userEvent.keyboard('{Control>}a{/Control}');
@@ -197,7 +196,7 @@ test('in the Outliner and the Presentation Builder Select All is still the box f
   }
 });
 
-test('Backspace after an emoji takes all of it', async () => {
+test('Backspace after an emoji deletes the whole emoji', async () => {
   for (const emoji of ['🚀', '👍🏽', '👩‍👩‍👧', '🇫🇷']) {
     const { el } = await write(`Go${emoji}\n`);
     el.text.tx.focus();

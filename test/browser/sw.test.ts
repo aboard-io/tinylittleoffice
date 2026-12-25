@@ -1,9 +1,8 @@
-// Offline through Save in browser (kit/share/offline.ts): under Private nothing registers a service worker, at load or
-// when any other switch is turned; turned on (the drawer's switch, as a person turns it) or on at load, the site's
-// worker registers, at the site's root; turned off, every registration goes and every cache the worker made is deleted,
-// and no one else's. The browser's worker API is faked, so a registration is counted rather than made (the worker
-// itself, on the built site, is e2e/offline.spec.ts's); the caches are the browser's own. Runs alone (vitest.config.ts):
-// it turns Saved on and off.
+// The offline copy of the site, which Save in browser controls (kit/share/offline.ts). With it off, no service worker
+// is registered. Turned on, or on at load, the worker is registered at the site's root. Turned off, all registrations
+// and the worker's caches are removed, and other caches stay. The worker API is stubbed, and the caches are real.
+// e2e/offline.spec.ts tests the worker itself. This file runs alone (vitest.config.ts), because it changes Save in
+// browser.
 import { test, expect, afterEach, vi } from 'vitest';
 import { mount, until } from './helpers.ts';
 import { keeping, setKeeping } from '../../src/kit/core/store.ts';
@@ -18,7 +17,7 @@ afterEach(async () => {
   for (const k of await caches.keys()) await caches.delete(k);
 });
 
-/** A fake worker API: what registered, and each registration's unregister. */
+/** A stub worker API that records registrations and unregistrations. */
 function fakeWorkers() {
   const registrations: { scriptURL: string; unregister: () => Promise<boolean> }[] = [];
   const register = vi.fn(async (url: string | URL) => {
@@ -30,7 +29,7 @@ function fakeWorkers() {
   return { register, registrations };
 }
 
-/** The drawer's switches, opened as a person opens them: Save in browser first. */
+/** The drawer's switches, with Save in browser first. */
 async function switches(): Promise<HTMLInputElement[]> {
   const shell = await mount('#/v1/outline');
   shell.querySelector<HTMLButtonElement>('.to-burger')!.click();
@@ -42,7 +41,7 @@ const turn = (box: HTMLInputElement) => {
   box.dispatchEvent(new Event('change', { bubbles: true }));
 };
 
-test('under Private nothing registers: not at load, and not when every other switch is turned', async () => {
+test('with Save in browser off no worker is registered, whatever else is turned on', async () => {
   const { register } = fakeWorkers();
   await offlineAtLoad();
   const [saved, ...others] = await switches();
@@ -53,7 +52,7 @@ test('under Private nothing registers: not at load, and not when every other swi
   expect(await navigator.serviceWorker.getRegistrations()).toEqual([]);
 });
 
-test('Save in browser turned on registers the worker at the site’s root; on at load, it registers again', async () => {
+test('Save in browser registers the worker at the root, when turned on and at load', async () => {
   const { register } = fakeWorkers();
   const [saved] = await switches();
   turn(saved);
@@ -64,7 +63,7 @@ test('Save in browser turned on registers the worker at the site’s root; on at
   expect(register).toHaveBeenCalledTimes(2);
 });
 
-test('Save in browser turned off: no registration and none of the worker’s caches remain; another cache of the origin stays', async () => {
+test('turning Save in browser off removes the worker and its caches only', async () => {
   const { registrations } = fakeWorkers();
   setKeeping(true);
   await offlineAtLoad();
