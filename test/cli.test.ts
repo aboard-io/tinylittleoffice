@@ -1,10 +1,13 @@
 // The command line program (packages/doc/tinyoffice.ts), run by node.
-import { test, expect } from 'vitest';
+import { test, expect, vi } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Each test starts node a few times, which takes longer when the other tests run beside it.
+vi.setConfig({ testTimeout: 30_000 });
 
 const CLI = fileURLToPath(new URL('../packages/doc/tinyoffice.ts', import.meta.url));
 const run = (args: string[], input = '') => execFileSync(process.execPath, [CLI, ...args], { input, encoding: 'utf8' });

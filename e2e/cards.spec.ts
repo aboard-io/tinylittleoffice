@@ -42,12 +42,19 @@ test.beforeAll(async ({}, info) => {
   const env = { ...process.env, CI: 'true' };
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'tinier', '--local', '-c', 'backends/cloudflare/site/wrangler.jsonc', '--persist-to', dir], { env, stdio: 'ignore' });
   const run = (args: string[]) => workers.push(spawn('npx', ['wrangler', 'dev', '--persist-to', dir, ...args], { env, stdio: 'ignore', detached: true }));
+  // One after the other: two that start together can pick the same internal port, and then one of them exits.
   run(['-c', 'backends/cloudflare/site/wrangler.jsonc', '--port', String(SITE_PORT), '--var', 'BRAKE_KEY:e2e-site']);
+  await up(`${site}/`);
   run(['-c', 'backends/cloudflare/tinier/wrangler.jsonc', '--port', String(TINIER_PORT), '--var', 'BRAKE_KEY:e2e-tinier', '--var', `SITE:${site}`]);
-  await Promise.all([up(`${site}/`), up(`${tinier}/`)]);
+  await up(`${tinier}/`);
 });
 test.afterAll(() => {
-  for (const w of workers) if (w.pid) process.kill(-w.pid, 'SIGTERM');
+  for (const w of workers)
+    try {
+      process.kill(-w.pid!, 'SIGTERM');
+    } catch {
+      // It has stopped already. The others still have to be stopped.
+    }
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 

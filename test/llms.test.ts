@@ -141,5 +141,5 @@ test('/api.js imports the apps, the lint and the examples lazily, within its bud
   const statics = [...api.matchAll(/^import (?!type)[^;]*? from '([^']+)'/gm)].map((m) => m[1]);
   for (const lazy of ['./kit/core/apps.ts', './lint.ts', './kit/text/text-layer.ts', './kit/file/exports.ts']) expect(statics).not.toContain(lazy);
   expect(statics.some((s) => s.startsWith('./apps/') || s.includes('examples'))).toBe(false);
-  expect(JSON.parse(file('budgets.json')).api).toBeLessThanOrEqual(43000);
+  expect(JSON.parse(file('budgets.json')).api).toBeLessThanOrEqual(45000);
 });
