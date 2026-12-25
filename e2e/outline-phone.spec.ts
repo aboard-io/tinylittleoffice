@@ -176,14 +176,18 @@ test('outline: on a phone, a finger drags a row by its handle (pointer events, n
   });
   await expect.poll(() => page.locator('to-outline-editor').evaluate((el) => (el as HTMLElement & { value: string }).value)).toBe('- B\n- C\n- A\n');
   await expect(page.locator('.to-rows-target')).toHaveCount(0);
-  // A finger's tap on a handle chooses; a second tap on another extends (the bar is the bottom row on a phone,
+  // A finger's tap on a handle chooses; held on another, it extends (the bar is the bottom row on a phone,
   // kit/ui/context.ts docked: clear of the rows, inside the screen).
   await page.locator('.ol-row[data-at="1"] .ol-handle').tap();
   await expect(page.locator('.ol-row[data-at="1"]')).toHaveClass(/\branged\b/);
   const bar = (await page.locator('.ol-context .to-context').boundingBox())!;
   expect(bar.y).toBeGreaterThanOrEqual((await page.locator('.ol-row[data-at="2"]').boundingBox())!.y + (await page.locator('.ol-row[data-at="2"]').boundingBox())!.height);
   expect(bar.y + bar.height).toBeLessThanOrEqual(await page.evaluate(() => window.visualViewport!.height + 0.5));
-  await page.locator('.ol-row[data-at="2"] .ol-handle').tap();
+  const finger = { pointerId: 12, isPrimary: true, button: 0, pointerType: 'touch' };
+  const last = page.locator('.ol-row[data-at="2"] .ol-handle');
+  await last.dispatchEvent('pointerdown', finger);
+  await expect(page.locator('.ol-row.ranged')).toHaveCount(2);
+  await last.dispatchEvent('pointerup', finger);
   await expect(page.locator('.ol-row.ranged')).toHaveCount(2);
   expect(await page.evaluate(() => document.scrollingElement!.scrollTop)).toBe(0);
   expect(errors).toEqual([]);
