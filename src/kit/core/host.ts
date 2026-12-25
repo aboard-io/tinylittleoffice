@@ -29,7 +29,7 @@ export interface HostImages {
 }
 
 export interface Host {
-  /** The address where a document opens in its app. `display` gives its Display Link, and `lang` the language it opens in. */
+  /** The address where a document opens in its app. `display` gives its Present link, and `lang` the language it opens in. */
   link(lang: string, body: string, opts?: { display?: boolean; lang?: string | null }): string;
   /** The document a link names, or null. A sealed one is returned as a locked fence. */
   read(words: string): Placed | null;

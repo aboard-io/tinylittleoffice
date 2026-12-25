@@ -14,7 +14,7 @@
  * about once before the page leaves it: by a dialog for links inside the site and go(), by the browser's warning when
  * the tab closes, and not for the browser's Back, which returns to the link.
  *
- * The first time someone opens the Display Link of a document that is not theirs, a line under the header says it is
+ * The first time someone opens the Present link of a document that is not theirs, a line under the header says it is
  * a copy (`copies`). The documents already told are kept as short digests, named by the app, `created` and `by`.
  */
 import { LitElement, html, nothing } from 'lit';
@@ -77,7 +77,7 @@ import '../ui/compare.ts';
  */
 const PAUSE = 15000;
 
-/** The links this page has written, so their Display Links are not called someone else's copy. */
+/** The links this page has written, so their Present links are not called someone else's copy. */
 const madeHere = new Set<string>();
 /** The digests of documents already told they are copies, the newest last (at most 300). */
 const COPIES_SAID = 'tinyoffice.copiesSaid';
@@ -127,8 +127,8 @@ export class ToShell extends LitElement {
   declare doc: Doc;
   declare tag: string; // the editor element's tag, once its module has arrived
   declare unreadable: boolean; // the link cannot be read, most often because it was cut short when copied
-  declare display: boolean; // the Display Link: pages, not the editor
-  declare reading: boolean; // the Display Link shown as its words ("&text")
+  declare display: boolean; // the Present link: pages, not the editor
+  declare reading: boolean; // the Present link shown as its words ("&text")
   declare fresh: string; // a new document's name until it is given one: "New Spreadsheet 2026-10-09 #1"
   declare changed: boolean; // edited since it was opened
   declare expires: number; // when the short link it arrived by expires, ms since the epoch, or 0
@@ -146,7 +146,7 @@ export class ToShell extends LitElement {
   private sealRun = 0; // the newest seal under way, so that an older one finishing late is dropped
   private presentSoon = false; // a deck's show link: present once the editor is up
   private focusSoon = false; // just opened for editing: call focusFirst once drawn
-  /** The Display Link's zoom from a pinch: the pages' width over the column's, 1 to 4. */
+  /** The Present link's zoom from a pinch: the pages' width over the column's, 1 to 4. */
   private viewZoom = 1;
   private unpinch = () => {};
   private refocus = false; // the address changed while the page had the focus: focus the column if there is no editor
@@ -222,7 +222,7 @@ export class ToShell extends LitElement {
     // The size of everything (kit/ui/zoom.ts). A pinch sets it outside the spatial canvases (kit/ui/pinch.ts).
     applySize();
     pinchSizes();
-    // In the Display Link and the embed, a pinch zooms the pages in place, from one to four times the column's width
+    // In the Present link and the embed, a pinch zooms the pages in place, from one to four times the column's width
     // in steps of a quarter.
     this.unpinch = pinchZoom(this, {
       frame: () => this.querySelector<HTMLElement>('main.to-display[data-spatial]'),
@@ -416,7 +416,7 @@ export class ToShell extends LitElement {
   }
   /** Runs when <to-chrome> has drawn: rests animations, and moves the focus or starts presenting. */
   private drawn = () => {
-    // With reduced motion, animations in the Display Link and the embed rest at their last frame
+    // With reduced motion, animations in the Present link and the embed rest at their last frame
     // (kit/draw/motion.ts).
     const shown = (this.display || this.embed) && reducedMotion() ? this.querySelector('main.to-display') : null;
     if (shown) motion(shown, true);
@@ -602,7 +602,7 @@ export class ToShell extends LitElement {
   get link(): string {
     return this.linkTo(false);
   }
-  /** The Display Link of this document. */
+  /** The Present link of this document. */
   get displayLink(): string {
     return this.linkTo(true);
   }
@@ -731,7 +731,7 @@ export class ToShell extends LitElement {
       .view(this.doc)
       .map((p, i) => html`<div class="to-display-page" style="--page-w:${p.w / 16}rem" aria-label=${t('common-page-n', { n: i + 1 })} role="group">${unsafeSVG(pageSvg(p))}</div>`)}</div>`;
 
-  /** The Display Link (text layer, pages, Edit), or the embed (the pages and Open in Tiny Little Office; a locked card with Unlock when sealed). */
+  /** The Present link (text layer, pages, Edit), or the embed (the pages and Open in Tiny Little Office; a locked card with Unlock when sealed). */
   private renderPlain(def: AppDef) {
     const { payload, arrived } = parseHash(location.hash);
     if (this.embed) {

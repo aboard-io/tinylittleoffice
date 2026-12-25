@@ -4,7 +4,7 @@
  *
  * - ".<view>" after the app opens the document as a view: a file to download ("text.pdf"), or "embed", its pages
  *   alone for another site's frame (served at "<site>embed/").
- * - "?d" is the Display Link: the pages, to read or print. "?d&text" shows its words instead (withText).
+ * - "?d" is the Present link: the pages, to read or print. "?d&text" shows its words instead (withText).
  * - "?show" opens a deck presenting.
  * - "?s=<id>&x=<expires>" (ms since the epoch) is added by a short link (kit/share/short.ts), and the shell shows how
  *   long it has left. tinier appends it, so "?d?s=…" is read as "?d&s=…". Links the shell shares leave it out.
@@ -34,7 +34,7 @@ export interface Route {
   version: number;
   /** The view asked for, or '' for the editor. */
   view: string;
-  /** The Display Link. */
+  /** The Present link. */
   display: boolean;
   /** The short link it arrived by: its id and when it expires (ms since the epoch). */
   arrived: { id: string; expires: number } | null;
@@ -44,7 +44,7 @@ export interface Route {
   show?: true;
   /** The language the link opens in. Absent when its maker chose none. */
   lang?: string;
-  /** A Display Link shown as its text layer (kit/text/text-view.ts). Absent when not. */
+  /** A Present link shown as its text layer (kit/text/text-view.ts). Absent when not. */
   text?: true;
 }
 

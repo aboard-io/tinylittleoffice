@@ -156,7 +156,7 @@ export interface AppDef {
   title(doc: Doc): string;
   /** The document with this name. */
   retitle(doc: Doc, title: string): Doc;
-  /** The document drawn as pages, at least one. For the Display Link, embeds, print, PDF, PNG, previews and thumbnails. */
+  /** The document drawn as pages, at least one. For the Present link, embeds, print, PDF, PNG, previews and thumbnails. */
   view(doc: Doc, opts?: ViewOpts): Page[];
   exports?: Export[];
   handoffs?: Handoff[];

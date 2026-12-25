@@ -230,7 +230,7 @@ export class ToDrawer extends LitElement {
     const chosen = chosenLanguage() ?? '';
     return html`<dialog class="to-drawer" aria-label=${t('common-tiny-little-office')} @close=${this.onClose} @toggle=${{ handleEvent: this.onToggle, capture: true }} @click=${(e: Event) => e.target === this.dialog && this.close()}>
       <div class="to-drawer-inner">
-        <!-- The head is the language picker, then (away from home) the mark as the way home beside Close (Paul, 2026-10-12); the name is not said again here (2026-10-10). -->
+        <!-- The language picker, then the logo as a link home (except on the home page) beside Close. -->
         <header class="to-drawer-head">
           <label class="to-field to-drawer-lang" title=${t('drawer-language')}>
             <select aria-label=${t('drawer-language')} @change=${(e: Event) => void setLanguage((e.target as HTMLSelectElement).value || null)}>
@@ -250,7 +250,7 @@ export class ToDrawer extends LitElement {
             <span class="to-switch-words"><b>${t('drawer-save-in-browser')}</b><small>${keeping() ? t('drawer-turn-off-to-remove-all') : t('drawer-turn-on-to-save-files')}</small></span>
           </label>
         </section>
-        <!-- The size of everything: the eye and the stepper, no words (Paul, 2026-10-12); its name is the screen reader's. -->
+        <!-- The size setting: an eye icon and the stepper, with a name for screen readers. -->
         <div class="to-field to-size" role="group" aria-label=${t('drawer-size-of-everything')}>${icon(UI.view, 18)}<div class="to-size-step">
             ${this.sizeButton(SMALLER, 'to-size-less', icon(UI.minus, 16))}${this.sizeButton(NORMAL_SIZE, 'to-size-now', `${Math.round(size() * 100)}%`)}${this.sizeButton(LARGER, 'to-size-more', icon(UI.plus, 16))}
           </div>
