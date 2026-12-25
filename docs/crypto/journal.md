@@ -60,6 +60,10 @@ the test vectors in `test/vectors/journal.json`.
   the order has the same document ([kernel.md](../kernel.md) §12).
 - Every replica skips an entry whose operations do not apply to the document, or would leave one that does not read back as
   written. They all run the same kernel, so they skip the same entries and stay equal.
+- A journal that reaches its largest size drops the entries before its latest snapshot, which holds all they did. No seq
+  changes: the first entry left is that snapshot, at its own seq, and the next append is at the next seq. A client that had
+  read only up to an entry now gone sees the gap in the seqs, and loads the document again from the snapshot. A full journal
+  still takes a snapshot, so its writer can make room.
 
 ## What the service stores
 
@@ -70,7 +74,8 @@ the test vectors in `test/vectors/journal.json`.
   [short-links.md](short-links.md).
 
 On Cloudflare each journal's rows are in its Durable Object's own SQLite database, and the counts are in the shortener's D1
-database. On one machine every row is in one database. An entry is at most 256 KB, and a journal at most 32 MB.
+database. On one machine every row is in one database. An entry is at most 256 KB. A journal keeps at most 32 MB, and one
+entry more while a snapshot waits to replace what it covers.
 
 ## What someone with the id can do
 
@@ -78,7 +83,7 @@ database. On one machine every row is in one database. An entry is at most 256 K
 |---|---|
 | the id | read the ciphertext, the order, the kinds, the sizes and the times, but no words, authors or app |
 | a reader's address | also read every word |
-| a writer's address | also write |
+| a writer's address | also write. A writer who fills the journal can push its history out, as far as the latest snapshot |
 | the server or its storage | withhold a journal or cut it short, but not forge, move or read an entry. A reader that has seen a longer order detects the cut |
 
 The limits of this:
@@ -88,6 +93,7 @@ The limits of this:
 - An entry names its place but not what came before it. A server could show two people two different orders, made of entries
   that were each written for their place.
 - `by` is whatever the writer says.
+- Someone who opens a journal for the first time cannot tell whether entries were dropped because it was full or withheld.
 
 ## Checking it yourself
 

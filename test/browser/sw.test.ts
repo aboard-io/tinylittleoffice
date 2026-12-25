@@ -19,9 +19,9 @@ afterEach(async () => {
 
 /** A stub worker API that records registrations and unregistrations. */
 function fakeWorkers() {
-  const registrations: { scriptURL: string; unregister: () => Promise<boolean> }[] = [];
+  const registrations: { scope: string; unregister: () => Promise<boolean> }[] = [];
   const register = vi.fn(async (url: string | URL) => {
-    const r = { scriptURL: String(url), unregister: vi.fn(async () => (registrations.splice(registrations.indexOf(r), 1), true)) };
+    const r = { scope: new URL('.', url).href, unregister: vi.fn(async () => (registrations.splice(registrations.indexOf(r), 1), true)) };
     registrations.push(r);
     return r;
   });
@@ -63,18 +63,22 @@ test('Save in browser registers the worker at the root, when turned on and at lo
   expect(register).toHaveBeenCalledTimes(2);
 });
 
-test('turning Save in browser off removes the worker and its caches only', async () => {
-  const { registrations } = fakeWorkers();
+test('turning Save in browser off removes the worker and its caches, and no other project’s', async () => {
+  const { register, registrations } = fakeWorkers();
+  await register(new URL('/another-project/sw.js', location.href));
+  await register(new URL('/sw.js', location.href));
+  const theirs = [...registrations];
   setKeeping(true);
   await offlineAtLoad();
-  expect(registrations.length).toBe(1);
+  expect(registrations.length).toBe(3);
   await (await caches.open('tlo-0123456789ab')).put('/kept', new Response('kept'));
   await (await caches.open('someone-else')).put('/theirs', new Response('theirs'));
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   const [saved] = await switches();
   expect(saved.checked).toBe(true);
   turn(saved);
-  await until(() => registrations.length === 0, 'the worker was never unregistered');
+  await until(() => registrations.length < 3, 'the worker was never unregistered');
   await expect.poll(() => caches.keys()).toEqual(['someone-else']);
+  expect(registrations).toEqual(theirs);
   expect(keeping()).toBe(false);
 });

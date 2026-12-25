@@ -10,7 +10,8 @@
  */
 import { applyAll, cross, keptDoc, parse, write, type Doc, type Op } from '../../doc/index.ts';
 import { random } from './box.ts';
-import { Journal, journalAddress, newSecret, openEntry, parseAddress, writerKeys, type Entry, type Kind } from './journal.ts';
+import { Journal, journalAddress, JournalError, newSecret, openEntry, parseAddress, writerKeys, type Appended, type Entry, type Kind } from './journal.ts';
+import { opBytes, pieces } from './pieces.ts';
 
 /** An ops entry's content. `client` lets a writer recognize its own entries. */
 export interface Ops {
@@ -28,11 +29,15 @@ export interface Snapshot {
 }
 /** A writer appends a snapshot after this many entries, so a new reader loads only recent changes. */
 export const SNAPSHOT_EVERY = 500;
-/** The most characters of ops in one entry. Sealed, they stay under the server's MAX_ENTRY (backends/journal/journal.ts). */
-const MOST = 150_000;
+/** The most bytes of ops in one entry, by its JSON. Sealed, they stay under MAX_ENTRY (journal.ts). */
+const MOST = 200_000;
 
-/** Whether the journal has every change made here. After `failed` they are sent again until it does. */
-export type Status = 'saved' | 'saving' | 'failed';
+/**
+ * Whether the journal has every change made here. After `failed` they are sent again until it does. `dropped` means
+ * the last changes were given up and the document loaded again (a reset): one was too big for the journal, or could
+ * not be combined with someone else's.
+ */
+export type Status = 'saved' | 'saving' | 'failed' | 'dropped';
 
 /** An open shared document. */
 export interface Shared {
@@ -45,7 +50,10 @@ export interface Shared {
   readonly seq: number;
   /** Sends the editor's ops. */
   changed(ops: Op[]): void;
-  /** Others' ops, already carried over the pending ones, for the editor's applyRemote. */
+  /**
+   * Others' ops, already carried over the pending ones, for the editor's applyRemote. The first listener, here or of
+   * `onReset`, starts the following, so it is told of everything since the document was opened.
+   */
   onRemote(fn: (ops: Op[]) => void): () => void;
   /** The document was loaded again; the text is the editor's new value. */
   onReset(fn: (text: string) => void): () => void;
@@ -111,8 +119,8 @@ export async function openShared(address: string, by: string): Promise<Shared | 
   let chain: Promise<unknown> = Promise.resolve();
   const serially = <T>(f: () => Promise<T>): Promise<T> => (chain = chain.then(f, f)) as Promise<T>;
 
-  /** Loads the document from the journal: the latest snapshot and what follows. */
-  const load = async (): Promise<void> => {
+  /** Loads the document from the journal: the latest snapshot and what follows. Returns whether that dropped a change made here. */
+  const load = async (): Promise<boolean> => {
     const got = await journal.read();
     const first = got.entries[0];
     const snap = first && first.kind === 'snapshot' ? snapshotOf(await openEntry(at.keys, first)) : null;
@@ -125,14 +133,16 @@ export async function openShared(address: string, by: string): Promise<Shared | 
     }
     doc = d;
     app = snap.app;
-    seq = got.last;
+    seq = got.entries.at(-1)!.seq;
     snapshotAt = got.snapshot;
+    const lost = !!at.keys.token && pending.length > 0;
     pending = [];
     client = clientId();
+    return lost;
   };
   /** Loads the document again and tells the page. */
   const reset = async (): Promise<void> => {
-    await load();
+    if (await load()) now('dropped');
     const text = write(doc);
     for (const fn of resets) fn(text);
   };
@@ -169,14 +179,35 @@ export async function openShared(address: string, by: string): Promise<Shared | 
       seq = e.seq;
     }
   };
-  /** The pending ops for one entry: about MOST characters at most, or all of them if the first part does not apply alone. */
-  const batch = (): Op[] => {
+  /** The pending ops for one entry, as many of the first as fit in MOST and apply alone, or all of them if none do; and the document they make, or null. */
+  const batch = (): [Op[], Doc | null] => {
+    if (opBytes(pending[0]) > MOST) pending = [...pieces(doc, pending[0], MOST), ...pending.slice(1)];
     let size = 0;
-    const n = pending.findIndex((op) => (size += JSON.stringify(op).length) > MOST);
-    const some = pending.slice(0, n < 0 ? undefined : Math.max(1, n));
-    return applied(doc, some) ? some : pending.slice();
+    const n = pending.findIndex((op) => (size += opBytes(op)) > MOST);
+    for (let k = n < 0 ? 0 : Math.max(1, n); k > 0; k--) {
+      const next = applied(doc, pending.slice(0, k));
+      if (next) return [pending.slice(0, k), next];
+    }
+    return [pending, applied(doc, pending)];
   };
-  /** Appends everything pending, again after each stale answer. If the journal does not answer or refuses, tries again later. */
+  /** Appends a snapshot of the document. */
+  const snap = async (): Promise<Appended> => {
+    const r = await journal.append(seq + 1, 'snapshot', { by, at: Date.now(), app, text: write(doc) } satisfies Snapshot);
+    if ('seq' in r) seq = snapshotAt = r.seq;
+    return r;
+  };
+  /** Appends `ops`, which make `next`. A full journal has room again after a snapshot, when it can drop what came before. */
+  const send = async (ops: Op[], next: Doc): Promise<Appended> => {
+    const append = () => journal.append(seq + 1, 'ops', { by, at: Date.now(), client, ops } satisfies Ops);
+    const r = await append().catch(async (e) => {
+      if (!(e instanceof JournalError && e.status === 413)) throw e;
+      const s = await snap();
+      return 'seq' in s ? append() : s;
+    });
+    if ('seq' in r) [seq, pending, doc] = [r.seq, pending.slice(ops.length), next];
+    return r;
+  };
+  /** Appends everything pending, again after each stale answer. If the journal does not answer, tries again later. An entry it will never take is dropped. */
   const flush = (): Promise<void> => {
     flushing = true;
     clearTimeout(retry);
@@ -186,28 +217,25 @@ export async function openShared(address: string, by: string): Promise<Shared | 
       try {
         while (pending.length) {
           now('saving');
-          const ops = batch();
+          const [ops, next] = batch();
           // Ops that do not apply mean this replica no longer matches the journal.
-          const next = applied(doc, ops);
           if (!next) {
             await reset();
-            break;
+            continue;
           }
-          const r = await journal.append(seq + 1, 'ops', { by, at: Date.now(), client, ops } satisfies Ops);
-          if ('seq' in r) {
-            seq = r.seq;
-            pending = pending.slice(ops.length);
-            doc = next;
-            if (seq - snapshotAt >= SNAPSHOT_EVERY) {
-              // A snapshot only makes opening faster, so a failure here loses nothing.
-              const s = await journal.append(seq + 1, 'snapshot', { by, at: Date.now(), app, text: write(doc) } satisfies Snapshot).catch(() => null);
-              if (s && 'seq' in s) ((seq = s.seq), (snapshotAt = s.seq));
-            }
+          const r = await send(ops, next).catch((e) => {
+            if (e instanceof JournalError && (e.status === 400 || e.status === 413)) return null;
+            throw e;
+          });
+          if (!r) await reset();
+          else if ('seq' in r) {
+            // A snapshot only makes opening faster, so a failure here loses nothing.
+            if (seq - snapshotAt >= SNAPSHOT_EVERY) await snap().catch(() => null);
           } else if (r.entries.length) await take(r.entries);
           else await reset();
         }
         wait = 1000;
-        now('saved');
+        if (status !== 'dropped') now('saved');
       } catch {
         now('failed');
         if (closed) return;
@@ -232,9 +260,17 @@ export async function openShared(address: string, by: string): Promise<Shared | 
     }
   };
 
+  let following = false;
+  /** Adds a listener. The first starts the following: an entry taken before anyone listens would never reach the editor. */
+  const listen = <T>(set: Set<T>, fn: T): (() => void) => {
+    set.add(fn);
+    if (!following) void follow();
+    following = true;
+    return () => void set.delete(fn);
+  };
+
   await load();
   const text = write(doc);
-  void follow();
   return {
     app,
     text,
@@ -245,11 +281,11 @@ export async function openShared(address: string, by: string): Promise<Shared | 
     changed(ops) {
       if (closed || !ops.length) return;
       pending = [...pending, ...ops];
-      if (at.keys.token && status === 'saved') now('saving');
+      if (at.keys.token && status !== 'failed') now('saving');
       if (!flushing) void flush();
     },
-    onRemote: (fn) => (remotes.add(fn), () => void remotes.delete(fn)),
-    onReset: (fn) => (resets.add(fn), () => void resets.delete(fn)),
+    onRemote: (fn) => listen(remotes, fn),
+    onReset: (fn) => listen(resets, fn),
     get status() {
       return status;
     },
@@ -269,7 +305,7 @@ export interface Version {
   at: number;
   kind: Kind;
 }
-/** Every entry from the first, opened. Null for an address that is not a journal's, or a journal that will not open. */
+/** Every entry the journal still has, opened. Null for an address that is not a journal's, or a journal that will not open. */
 async function history(address: string): Promise<{ entries: Entry[]; contents: (Ops | Snapshot)[] } | null> {
   const at = await parseAddress(address);
   if (!at) return null;
@@ -282,15 +318,15 @@ async function history(address: string): Promise<{ entries: Entry[]; contents: (
   }
   return { entries, contents };
 }
-/** A shared document's history, oldest first. */
+/** A shared document's history, oldest first. A journal that filled up starts at a later snapshot. */
 export async function versions(address: string): Promise<Version[] | null> {
   const h = await history(address);
   return h && h.entries.map((e, i) => ({ seq: e.seq, by: h.contents[i].by, at: h.contents[i].at, kind: e.kind }));
 }
-/** The document as it was after the entry at `seq`. */
+/** The document as it was after the entry at `seq`, or null when the journal no longer has it. */
 export async function textAt(address: string, seq: number): Promise<string | null> {
   const h = await history(address);
-  if (!h || !h.entries.length || !('text' in h.contents[0])) return null;
+  if (!h || !h.entries.length || h.entries[0].seq > seq || !('text' in h.contents[0])) return null;
   let doc = parse(h.contents[0].text);
   for (const [i, c] of h.contents.entries()) {
     if (h.entries[i].seq > seq) break;

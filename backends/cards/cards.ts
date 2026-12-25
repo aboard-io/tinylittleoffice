@@ -7,8 +7,8 @@
  *   GET  /card/<id>.png   the picture                                 (404 once gone)
  *   GET  /c/<id>          the page of the card's app, with the card's tags
  *
- * The PNG's chunks and checksums are checked before it is kept. Pictures and pages read from the database are also
- * kept in `Edge` (caches.default on Cloudflare), the picture for the card's life and the page for an hour.
+ * The PNG's chunks and checksums are checked before it is kept. Pictures and cards read from the database are also
+ * kept in `Edge` (caches.default on Cloudflare) for the card's life. A page is not: it names the build's files.
  */
 import { bodyText, braked, type Counter } from '../tinier/brake.ts';
 
@@ -140,12 +140,14 @@ export async function postCard(req: Request, store: CardStore, key: string, now:
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
+const forItsLife = (exp: number, now: number) => `public, max-age=${Math.max(0, Math.floor((exp - now) / 1000))}`;
+
 /**
- * The cached answer for the request's address, or what `fill` returns, which is then cached. A hit is copied, because
- * its headers cannot be changed on Cloudflare.
+ * The cached answer for an address, or what `fill` returns, which is then cached. A hit is copied, because its
+ * headers cannot be changed on Cloudflare.
  */
-async function fromEdge(req: Request, edge: Edge, fill: () => Promise<Response | null>): Promise<Response | null> {
-  const key = new Request(req.url);
+async function fromEdge(url: string, edge: Edge, fill: () => Promise<Response | null>): Promise<Response | null> {
+  const key = new Request(url);
   const hit = await edge.match(key);
   if (hit) return new Response(hit.body, hit);
   const res = await fill();
@@ -156,9 +158,9 @@ async function fromEdge(req: Request, edge: Edge, fill: () => Promise<Response |
 /** GET /card/<id>.png. The cache keeps it for the card's life; the client may keep it for a year. */
 export async function cardPng(req: Request, id: string, store: CardStore, edge: Edge, now: number): Promise<Response> {
   const headers = { 'content-type': 'image/png', 'x-content-type-options': 'nosniff' };
-  const res = await fromEdge(req, edge, async () => {
+  const res = await fromEdge(req.url, edge, async () => {
     const row = await store.cardPng(id);
-    return row && row.exp >= now ? new Response(row.png.slice(), { headers: { ...headers, 'cache-control': `public, max-age=${Math.max(0, Math.floor((row.exp - now) / 1000))}` } }) : null;
+    return row && row.exp >= now ? new Response(row.png.slice(), { headers: { ...headers, 'cache-control': forItsLife(row.exp, now) } }) : null;
   });
   if (!res) return new Response('No such card, or it has expired.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   res.headers.set('cache-control', IMMUTABLE);
@@ -204,19 +206,20 @@ export function tagged(page: string, card: Card, image: string): string {
 
 /**
  * GET /c/<id>: the page of the card's app (`pageOf(app)`) with the card's tags. The document stays in the fragment,
- * and the shell moves the address to the app's page. An unknown or expired card redirects to `home`; a 302 keeps the
+ * and the shell moves the address to the app's page. It is asked for each time, since its scripts' names change with a
+ * deploy; the card's words are kept in `edge`, under an address the site does not answer. An unknown or expired card redirects to `home`; a 302 keeps the
  * fragment, so the document still opens. no-transform stops Cloudflare adding its analytics script to the page.
  */
-export async function cardPage(req: Request, id: string, store: CardStore, edge: Edge, now: number, image: string, pageOf: (app: string) => Promise<Response>, home: string): Promise<Response> {
-  const res = await fromEdge(req, edge, async () => {
+export async function cardPage(id: string, store: CardStore, edge: Edge, now: number, image: string, pageOf: (app: string) => Promise<Response>, home: string): Promise<Response> {
+  const kept = await fromEdge(image.replace(/png$/, 'json'), edge, async () => {
     const card = await store.card(id);
-    if (!card || card.exp < now) return null;
-    const page = await pageOf(card.app);
-    if (page.status !== 200 || !(page.headers.get('content-type') ?? '').startsWith('text/html')) return null;
-    const headers = new Headers(page.headers);
-    headers.set('cache-control', 'public, max-age=3600, no-transform');
-    for (const h of ['content-length', 'etag', 'last-modified']) headers.delete(h);
-    return new Response(tagged(await page.text(), card, image), { status: 200, headers });
+    return card && card.exp >= now ? new Response(JSON.stringify(card), { headers: { 'cache-control': forItsLife(card.exp, now) } }) : null;
   });
-  return res ?? Response.redirect(home, 302);
+  const card = kept && ((await kept.json()) as Card);
+  const page = card && (await pageOf(card.app));
+  if (!page || page.status !== 200 || !(page.headers.get('content-type') ?? '').startsWith('text/html')) return Response.redirect(home, 302);
+  const headers = new Headers(page.headers);
+  headers.set('cache-control', 'no-cache, no-transform');
+  for (const h of ['content-length', 'etag', 'last-modified']) headers.delete(h);
+  return new Response(tagged(await page.text(), card, image), { status: 200, headers });
 }

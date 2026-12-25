@@ -25,7 +25,6 @@ export async function handleSite(req: Request, { assets, store, key, edge, now }
     return id && req.method === 'GET' ? cardPng(req, id, store, edge, now) : none();
   }
   const shared = /^\/c\/([a-z0-9]{7,12})$/.exec(url.pathname)?.[1];
-  if (shared && req.method === 'GET')
-    return cardPage(req, shared, store, edge, now, `${url.origin}/card/${shared}.png`, (app) => assets.fetch(new Request(`${url.origin}/${app}/`, req)), `${url.origin}/`);
+  if (shared && req.method === 'GET') return cardPage(shared, store, edge, now, `${url.origin}/card/${shared}.png`, (app) => assets.fetch(new Request(`${url.origin}/${app}/`, req)), `${url.origin}/`);
   return assets.fetch(req);
 }

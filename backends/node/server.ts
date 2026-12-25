@@ -23,6 +23,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { sitesOf } from '../tinier/brake.ts';
 import { D1Store } from '../tinier/d1.ts';
 import { handle, type Store } from '../tinier/tinier.ts';
 import { handle as handleJournal, SCHEMA, SqlStore, waiters, type Store as JournalStore } from '../journal/journal.ts';
@@ -107,11 +108,14 @@ export async function start(o: Options, own?: Rows): Promise<{ site: Server; tin
   const page = readFileSync(resolve(ROOT, 'backends/tinier/page.html'), 'utf8');
   // The suffix keeps cards' counts apart from links'.
   const cardKey = `${o.key}\ncards`;
+  // A proxy may end TLS, so a request's scheme is not known here. Its origin is the site's, by the Host it names.
+  const origins = sitesOf(o.site).map((s) => new URL(s));
+  const originOf = (host?: string) => (origins.find((u) => u.host === host) ?? origins[0]).origin;
   const listen = (port: number, answer: (req: Request) => Promise<Response>) =>
     new Promise<Server>((ready) => {
       const server = createServer(async (req, res) => {
         try {
-          const request = await toRequest(req, `http://${req.headers.host || 'localhost'}`, o.ipHeader);
+          const request = await toRequest(req, originOf(req.headers.host), o.ipHeader);
           await send(res, request ? await answer(request) : new Response('Too large', { status: 413 }), String(req.headers['accept-encoding'] ?? ''));
         } catch {
           if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });

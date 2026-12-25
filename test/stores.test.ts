@@ -219,6 +219,37 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
     expect(await journals.journal('k')).toBeNull();
   });
 
+  test('a trim removes what the latest snapshot covers, and the next seq stays', async () => {
+    await journals.make(journal('j'), entry(1));
+    await journals.make(journal('k'), entry(1));
+    await journals.append('j', entry(2, 'covered'), NOW);
+    await journals.trim('j');
+    expect((await whole('j')).row).toMatchObject({ last: 2, snapshot: 1 });
+    await journals.append('j', entry(3, 'whole', 'snapshot'), NOW + 1);
+    await journals.append('j', entry(4, 'after'), NOW + 2);
+    await Promise.all([journals.trim('j'), journals.trim('j')]);
+    await journals.trim('nothing');
+    const kept = [entry(3, 'whole', 'snapshot'), entry(4, 'after')];
+    expect(await journals.read('j', 1)).toEqual(kept);
+    expect(await journals.journal('j')).toEqual({ ...journal('j', NOW + 2), last: 4, snapshot: 3, bytes: 10 });
+    expect(await journals.append('j', entry(4), NOW)).toBe(false);
+    expect(await journals.append('j', entry(5), NOW)).toBe(true);
+    expect((await whole('k')).row).toMatchObject({ last: 1 });
+  });
+
+  test('a trim while others write: the size stays that of the entries there', async () => {
+    await journals.make(journal('j'), entry(1));
+    for (const round of range(Math.min(runs, 40))) {
+      const { last } = (await journals.journal('j'))!;
+      await Promise.all([journals.trim('j'), journals.append('j', entry(last + 1, 'x'.repeat(round), round % 3 ? 'ops' : 'snapshot'), NOW), journals.trim('j')]);
+      const row = (await journals.journal('j'))!;
+      const entries = await journals.read('j', 1);
+      expect(row).toMatchObject({ last: last + 1, bytes: entries.reduce((n, e) => n + e.c.length, 0) });
+      expect(entries.at(-1)!.seq).toBe(last + 1);
+      expect(entries[0].seq).toBeLessThanOrEqual(row.snapshot);
+    }
+  });
+
   test('with many writers at one seq, one entry is appended', async () => {
     await journals.make(journal('j'), entry(1));
     for (const seq of range(5, 2)) {
@@ -303,6 +334,7 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
                 r.journals.append(i, next ? { ...e, seq: ((await r.journals.journal(i))?.last ?? 0) + 1 } : e, exp),
           ),
           id.map((i) => (r) => r.journals.journal(i)),
+          id.map((i) => (r) => r.journals.trim(i)),
           fc.tuple(id, fc.integer({ min: 0, max: 6 })).map(
             ([i, from]) =>
               (r) =>

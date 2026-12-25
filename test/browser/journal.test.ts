@@ -4,9 +4,10 @@ import { expect, test } from 'vitest';
 import type { ToWriteEditor } from '../../src/apps/write/editor.ts';
 import { decodeDoc } from '../../src/kit/core/codec.ts';
 import { parseHash, routeHash } from '../../src/kit/core/route.ts';
-import { open, place } from '../../src/kit/share/backends.ts';
-import { newShared } from '../../src/kit/share/multiparty.ts';
+import { open, place, type Opened } from '../../src/kit/share/backends.ts';
+import { newShared, textAt } from '../../src/kit/share/multiparty.ts';
 import { newLocker, pack } from '../../src/kit/share/crypt.ts';
+import { Journal, parseAddress } from '../../src/kit/share/journal.ts';
 import { handle, waiters, type Store } from '../../backends/journal/journal.ts';
 import { JournalMemStore } from '../memstore.ts';
 import { tick, until } from './wait.ts';
@@ -108,4 +109,59 @@ test("two editors on one journal get each other's edits, and a reader cannot wri
   } finally {
     done();
   }
+});
+
+test('a deck written loosely: what the editor settles as it opens is kept, over a change that came meanwhile, and so is the first edit', async () => {
+  const store = new JournalMemStore();
+  const done = served(store);
+  try {
+    mains('a', 'b');
+    const { address } = await newShared(SERVICE, 'deck', '# Talk\n\n## One\n\nWords.\n\n## Two\n\nMore.\n', 'ann');
+    const opened = (await open(address, { by: 'ann' }))!;
+    const said: string[] = [];
+    opened.status!((s) => said.push(s));
+    // Someone else's change, after the document is read and before it is drawn.
+    const w = new Journal(SERVICE, (await parseAddress(address))!.keys);
+    await w.append(2, 'ops', { by: 'bob', at: 0, client: 'b', ops: [{ op: 'head', key: 'title', value: 'Ours' }] });
+    const a = await place(opened, document.querySelector('#a')!);
+    const seqs = () => store.journals.values().next().value!.last;
+    await until(() => seqs() === 3 && said.at(-1) === 'saved', 'what the editor settled never reached the journal');
+    expect(a.editor.value).toMatch(/title: Ours[^]*---\n\n/);
+    expect(await textAt(address, 3)).toBe(a.editor.value);
+    (a.editor as unknown as ToWriteEditor).edit([{ op: 'text', at: (a.editor as unknown as ToWriteEditor).doc.blocks.length - 1, from: 0, to: 0, runs: [{ t: 'New ' }] }]);
+    await until(() => seqs() === 4 && said.at(-1) === 'saved', 'the first edit never reached the journal');
+    expect(await textAt(address, 4)).toBe(a.editor.value);
+    expect(a.editor.value).toContain('New More.');
+    expect(said).not.toContain('dropped');
+    // Opened again, it is as it was left, and nothing is written.
+    const b = await place((await open(address, { by: 'bob' }))!, document.querySelector('#b')!);
+    expect(b.editor.value).toBe(a.editor.value);
+    expect(seqs()).toBe(4);
+    await a.close();
+    await b.close();
+  } finally {
+    done();
+  }
+});
+
+test('an address made late for an earlier edit is not told after a later one’s', async () => {
+  mains('a');
+  const ready: (() => void)[] = [];
+  const opened: Opened = {
+    app: 'write',
+    text: 'One.\n',
+    address: 'start',
+    changed: (_ops, text) => new Promise((done) => ready.push(() => done(text))),
+    close: async () => {},
+  };
+  const moved: string[] = [];
+  const { editor } = await place(opened, document.querySelector('#a')!, (a) => moved.push(a));
+  const edit = (t: string) => (editor as unknown as ToWriteEditor).edit([{ op: 'text', at: 0, from: 0, to: 0, runs: [{ t }] }]);
+  edit('a');
+  edit('b');
+  ready[1]();
+  await tick();
+  ready[0]();
+  await tick();
+  expect(moved).toEqual(['baOne.\n']);
 });
