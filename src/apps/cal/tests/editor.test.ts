@@ -768,6 +768,25 @@ test('a time typed in an event’s words sets when it is as they are typed, and 
   expect(last()).toContain('- 2027-03-12: Room 10:30 key\n');
 });
 
+test('a time typed over a clock change ends when the words say', async () => {
+  const { el, last } = await editor('---\nzone: America/New_York\n---\n- 2027-03-01: Launch\n');
+  el.zone = 'America/New_York';
+  await settle(el);
+  for (const [iso, said, kept] of [
+    ['2027-03-13', 'Shift 10pm to 6am', '- 2027-03-13 22:00 to 2027-03-14 06:00: Shift\n'],
+    ['2027-03-14', 'Call 1:30am-3:30am', '- 2027-03-14 01:30-03:30: Call\n'],
+    ['2027-03-15', 'Standup 10:30', '- 2027-03-15 10:30-11:30: Standup 10:30\n'],
+  ]) {
+    cell(el, iso).focus();
+    cell(el, iso).click();
+    await settle(el);
+    await type(el, said);
+    button(dialog(), 'Done').click();
+    await settle(el);
+    expect(last()).toContain(kept);
+  }
+});
+
 test('the schedule draws a repeating task on each of its days in view, only its first time to drag', async () => {
   const { el } = await editor(DOC.replace('green: Sam\n', 'green: Sam\nview: gantt\n'));
   const marks = [...el.querySelectorAll<SVGRectElement>('.cal-chart .track.again')];

@@ -492,7 +492,7 @@ Lines and shapes:
 - In the month, the arrows walk the days and PageUp and PageDown the months. Shift+Arrows select days, and Enter makes an
   event over them.
 - A time typed at the start or end of an event's words ("Standup 10am") sets its time and leaves the words on Done, unless
-  the time was set by hand.
+  the time was set by hand. A lone "10:30" sets the time and stays in the words, since "John 3:16" is not a time.
 - The schedule's tasks are rows. Mod+Alt+Left and Mod+Alt+Right move a task a day, and Alt+Enter opens its dates.
 - Entries in the month are drawn small. Every entry is also in the list below it, in 44px rows.
 

@@ -65,12 +65,14 @@ import {
   shiftTasks,
   toggleDone,
   EVERY,
+  clockLength,
   clockMinutes,
   dayOf,
   draftOf,
   everyText,
   ganttBars,
   ganttRange,
+  lengthFrom,
   moveItem,
   nameColor,
   newDraft,
@@ -429,8 +431,10 @@ export class ToCalEditor extends DocElement<CalView> {
     if (this.view.gantt || e.said === null || (e.said === undefined && (d.kind === 't' || d.dur > 1)) || d.label.some(isAtomic)) return;
     const day = e.said ?? d.start;
     const time = timeIn(plainText(d.label), this.half);
-    if (time) this.editing = { ...e, said: day, d: { ...d, kind: 't', start: clockMinutes(day, 0, time.from, this.zone), dur: time.dur } };
-    else if (e.said !== undefined) this.editing = { ...e, said: undefined, d: { ...d, kind: 'd', start: day, dur: 1 } };
+    if (time) {
+      const [start, end] = [time.from, time.from + time.dur].map((min) => clockMinutes(day, 0, min, this.zone));
+      this.editing = { ...e, said: day, d: { ...d, kind: 't', start, dur: end > start ? end - start : time.dur } };
+    } else if (e.said !== undefined) this.editing = { ...e, said: undefined, d: { ...d, kind: 'd', start: day, dur: 1 } };
   }
   /** When it is, set by hand: the words are words from here on. */
   private byHand(p: Partial<Draft>) {
@@ -457,7 +461,7 @@ export class ToCalEditor extends DocElement<CalView> {
     const s = this.editing!.d;
     const at = this.at(date, time);
     // Moving the start moves the whole span; its length stays.
-    if (at !== null && at !== s.start) this.byHand({ start: at });
+    if (at !== null && at !== s.start) this.byHand({ start: at, dur: s.kind === 'd' ? s.dur : lengthFrom(at, clockLength(s, this.zone), this.zone) });
   }
   private setEnd(date: string, time: string) {
     const s = this.editing!.d;
