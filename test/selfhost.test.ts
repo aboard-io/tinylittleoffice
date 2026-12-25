@@ -3,7 +3,7 @@
 // and over Postgres where there is one.
 import { test, expect, afterAll, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
+import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -179,3 +179,32 @@ test.each(BIN ? ['SQLite', 'Postgres'] : ['SQLite'])(
     }
   },
 );
+
+test('behind a proxy that ends TLS: the page’s own card is taken, and its addresses and redirects are the site’s, whatever Host and path a request names', async () => {
+  const running = await start({ ...options({ BRAKE_KEY: 'k', SITE: 'https://office.test, https://copy.test' }), port: 0, tinierPort: 0, journalPort: 0, host: '127.0.0.1', db: ':memory:', dist });
+  const { port } = running.site.address() as AddressInfo;
+  // node:http, since fetch does not send a Host or a path as given.
+  const ask = (method: string, path: string, headers: Record<string, string>, body = '') =>
+    new Promise<{ status?: number; location?: string; text: string }>((done, fail) =>
+      request({ port, host: '127.0.0.1', method, path, headers }, async (res) => done({ status: res.statusCode, location: res.headers.location, text: Buffer.concat(await res.toArray()).toString() }))
+        .on('error', fail)
+        .end(body),
+    );
+  const card = JSON.stringify({ png: png(), title: 'Our plan', text: 'Words.', app: 'write' });
+  const from = (origin: string) => ({ host: new URL(origin).host, origin, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' });
+  try {
+    for (const site of ['https://office.test', 'https://copy.test']) {
+      const made = await ask('POST', '/card', from(site), card);
+      expect(made.status, site).toBe(201);
+      const { id } = JSON.parse(made.text) as { id: string };
+      expect((await ask('GET', `/c/${id}`, { host: new URL(site).host })).text).toContain(`<meta property="og:image" content="${site}/card/${id}.png">`);
+      expect((await ask('GET', '/c/zzzzzzz', { host: new URL(site).host })).location).toBe(`${site}/`);
+    }
+    expect((await ask('POST', '/card', { ...from('https://evil.test'), 'sec-fetch-site': 'same-origin' }, card)).status).toBe(400);
+    expect((await ask('GET', '/c/zzzzzzz', { host: 'evil.test' })).location).toBe('https://office.test/');
+    // A path that reads as another host's address stays a path here.
+    expect((await ask('GET', '//evil.test/c/zzzzzzz', { host: 'office.test' })).location).toBeUndefined();
+  } finally {
+    await running.close();
+  }
+});
