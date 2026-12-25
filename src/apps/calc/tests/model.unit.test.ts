@@ -371,3 +371,57 @@ test('the templates: real working, canonical, a tape already, every line an answ
   expect(answer('zones')[5]).toBe('1');
   expect(answer('power')[4]).toBe('75.6');
 });
+
+test('a line with "=" stays as typed; only an answer written after a sum goes', () => {
+  setEngine(engine);
+  let doc = parse('');
+  const lines = [
+    'größe = 12',
+    'rent (monthly) = 1200',
+    "John's share = rent/3",
+    '2nd payment = 400',
+    'x = 5',
+    'e = 3',
+    'tax% = 8',
+    'a >= 3',
+    '5 + 5 = total',
+    '12 * 2 = 24 apples',
+    '3 m = 4',
+    'größe * 2',
+    'цена = 3 inch',
+    'цена to cm',
+  ];
+  for (const line of lines) {
+    doc = applyAll(doc, addLine(readCalc(doc), line));
+    doc = applyAll(doc, tidy(doc));
+  }
+  expect(readCalc(doc)).toMatchObject({ lines, loose: false });
+  expect(tape(lines).texts).toEqual(['12', '1200', '', '400', '5', '3', '8', '', '10', '24', '4', '24', '3 inch', '7.62 cm']);
+  expect(live('größe = 12', [], 'calc')).toBe('12');
+  const read = (...ls: string[]) => readCalc(parse(ls.join('\n') + '\n')).lines;
+  expect(read('2+2 = 4', 'a = 3 = 3', 'a/9 = 0.33', '3 inch to cm = 7.62 cm', '7 + 1 =', '1+1 = 2 = 2')).toEqual(['2+2', 'a = 3', 'a/9', '3 inch to cm', '7 + 1', '1+1']);
+});
+
+test('a line of digits, a large factorial and a tape of 2,000 names take no time', () => {
+  setEngine(engine);
+  const start = performance.now();
+  for (const s of ['1'.repeat(3000), '1+' + '1'.repeat(3000), '1'.repeat(3000) + '% off']) result(s);
+  for (const s of ['20000000!', '20000000! m', '9^9^9', '9^9^9^9', '(1/3)^1e9 m']) expect(result(s), s).toEqual({ number: NaN, text: '', value: NaN, why: 'large' });
+  expect(result('10000!').text).toBe('2.846259681e+35659');
+  live(
+    'n1999 + 1',
+    Array.from({ length: 2000 }, (_, i) => `n${i} = ${i}`),
+    'calc',
+  );
+  // It took more than ten seconds.
+  expect(performance.now() - start).toBeLessThan(1000);
+});
+
+test('a second argument counts, and numbers with a space between them are not joined', () => {
+  const on = (s: string) => evaluate(s);
+  expect(['round(2.567, 2)', 'round(2.567)', 'log(8,2)', 'log(100)', '5 1/2', '-5 1/2', '3 * 2 1/2', '1 234', '1 234 567 + 1'].map(on)).toEqual([2.57, 3, 3, 2, 5.5, -5.5, 7.5, 1234, 1234568]);
+  expect(['12 34', '1 23', '5 3/2', '3/4 1/2', '1.5 2', 'sqrt(16, 2)'].map(on)).toEqual([NaN, NaN, NaN, NaN, NaN, NaN]);
+  setEngine(engine);
+  expect(result('12 34')).toMatchObject({ text: '', why: 'unknown', word: '34' });
+  expect(['2 1/2 inch to cm', 'floor(2.567, 1)', 'max(1,2,3)', 'log(8,2) m'].map((s) => result(s).text)).toEqual(['6.35 cm', '2.5', '3', '3 m']);
+});

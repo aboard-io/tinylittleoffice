@@ -1723,6 +1723,8 @@ calc-units-do-not-match = Units don’t match
 # Beside a line cut short, such as "5 +" or "(3".
 calc-unfinished = Unfinished
 calc-cannot-divide-by-zero = Can’t divide by 0
+# Beside a line such as "20000000!", whose answer has more digits than the calculator works out.
+calc-number-too-large = Number too large
 calc-take-away-line-n = Delete line { $n }
 calc-sum = Sum
 calc-type-or-tap = Type or tap

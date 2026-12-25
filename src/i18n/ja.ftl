@@ -3056,6 +3056,8 @@ calc-units-do-not-match = 単位が合いません
 calc-unfinished = 未完成
 # en: 34f88269e785b7f6eea2432dd5558521c92dad91
 calc-cannot-divide-by-zero = 0では割れません
+# en: ed8fbfa69bc9e64f5b9a72d3bbe75a729e67a21c
+calc-number-too-large = 数が大きすぎます
 # en: cf23123f857abeda1d28fc9b85cc7eba8d20f3b1
 calc-take-away-line-n = { $n }行目を削除
 # en: fc9ce14b28c6f2c3b72caf056ca604b2b96f7d2b
