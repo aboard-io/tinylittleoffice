@@ -1,6 +1,6 @@
-// `tinyoffice mcp` (packages/doc/mcp.ts): the protocol's frames, right and malformed, the names a tool may have, and
-// the server as a client runs it, over stdin and stdout, where nothing but the protocol is ever written. What the
-// tools do is test/doc-commands.test.ts's.
+// `tinyoffice mcp` (packages/doc/mcp.ts): the protocol's messages, valid and not, the names of tools, and the server as
+// a client runs it over stdin and stdout, where only the protocol may be written. test/doc-commands.test.ts tests what
+// the tools do.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
@@ -23,7 +23,7 @@ const open = (cmds: readonly Command[] = [own('own.echo')]) => {
 const ask = (method: string, params?: unknown, id: unknown = 1) => ({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) });
 
 describe('the protocol', () => {
-  test('initialize answers in the revision asked for when it speaks it, and in its newest when not', async () => {
+  test('initialize answers in the requested revision if known, else in the newest', async () => {
     const say = open();
     const { result } = await say(ask('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'c', version: '1' } }));
     expect(result).toMatchObject({ protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'tinylittleoffice', version: '1.2.3' } });
@@ -31,7 +31,7 @@ describe('the protocol', () => {
     for (const protocolVersion of ['1999-01-01', undefined, 7]) expect((await say(ask('initialize', { protocolVersion }))).result.protocolVersion).toBe('2025-11-25');
   });
 
-  test('ping is answered, under an id that is 0 or a string too; a notification, and an answer to nothing, are not', async () => {
+  test('ping is answered for any id, and notifications and responses are not', async () => {
     const say = open();
     for (const id of [0, 7, '', 'a']) expect(await say(ask('ping', undefined, id))).toStrictEqual({ jsonrpc: '2.0', id, result: {} });
     for (const quiet of [
@@ -43,7 +43,7 @@ describe('the protocol', () => {
       expect(await say(quiet)).toBeUndefined();
   });
 
-  test('what is no call is an error of JSON-RPC’s, by its code', async () => {
+  test('an invalid request gets the right JSON-RPC error code', async () => {
     const say = open();
     const code = async (message: unknown) => (await say(message)).error.code;
     expect(await code('{')).toBe(-32700);
@@ -54,7 +54,7 @@ describe('the protocol', () => {
     for (const name of ['nope', undefined, 'constructor', 'own.echo']) expect(await code(ask('tools/call', { name })), String(name)).toBe(-32602);
   });
 
-  test('a batch is answered in one list, less what asks for nothing; a batch of nothing but those is not answered', async () => {
+  test('a batch is answered in one list, without its notifications', async () => {
     const say = open();
     const quiet = { jsonrpc: '2.0', method: 'notifications/x' };
     expect(await say([ask('ping'), quiet, 7])).toMatchObject([
@@ -64,7 +64,7 @@ describe('the protocol', () => {
     expect(await say([quiet])).toBeUndefined();
   });
 
-  test('property: whatever a line holds, there is an answer in the protocol’s form or none, and the next request is answered', async () => {
+  test('property: any line gets a valid answer or none, and the server continues', async () => {
     const say = open(DOC_COMMANDS);
     const field = fc.oneof(fc.jsonValue(), fc.constantFrom('2.0', 'tools/call', 'tools/list', 'initialize', 'ping', 1, null));
     const near = fc.record({ jsonrpc: field, id: field, method: field, params: field, result: field }, { requiredKeys: [] });
@@ -96,7 +96,7 @@ describe('the protocol', () => {
 });
 
 describe('the tools', () => {
-  test('are tools() of the commands, for the actor alone, each under a name a provider takes, with what it gives and whether it only reads', async () => {
+  test('the tools are the commands the actor may run, with valid names and schemas', async () => {
     const say = open([...DOC_COMMANDS, own('own.team', { who: ['team'] }), own('own.page', { who: undefined })]);
     const { tools } = (await say(ask('tools/list'))).result;
     expect(tools.map((t: { name: string }) => t.name)).toStrictEqual(DOC_COMMANDS.map((c) => c.id.replace('.', '_')));
@@ -104,27 +104,27 @@ describe('the tools', () => {
       expect(t.name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
       expect(t).toMatchObject({ inputSchema: { type: 'object' }, outputSchema: { type: 'object' }, annotations: { readOnlyHint: true, openWorldHint: false } });
     }
-    // A command is spoken of by the name it is called by, never by its id.
+    // A description names other commands by their tool names and not by their ids.
     expect(JSON.stringify(tools)).not.toMatch(/\bdoc\.[a-z]/);
-    // What a model reads before it has done anything: a budget, as budgets.json is the site's.
+    // The size limit for what a model reads before it has done anything.
     expect(JSON.stringify(tools).length).toBeLessThan(20_000);
     for (const name of ['own_team', 'own_page']) expect((await say(ask('tools/call', { name }))).error.code).toBe(-32602);
   });
 
-  test('two ids one name would serve, or an id no name can, stop the server', () => {
+  test('the server does not start if two tools would share a name', () => {
     expect(() => open([own('own.a.b'), own('own.a_b')])).toThrow(/own_a_b/);
     expect(() => open([own('own.é')])).toThrow(/cannot be a tool's name/);
     expect(() => open([own(`own.${'x'.repeat(70)}`)])).toThrow(/cannot be a tool's name/);
   });
 
-  test('a command that throws is a result saying why, with its ids as names, and no stack', async () => {
+  test('a command that throws gives a result with the reason and no stack trace', async () => {
     const say = open([own('own.fail', { does: () => Promise.reject(new Error('Ask own.fail, or own.other, later')) })]);
     expect((await say(ask('tools/call', { name: 'own_fail' }))).result).toStrictEqual({ content: [{ type: 'text', text: 'Ask own_fail, or own.other, later' }], isError: true });
   });
 });
 
 describe('the server, as a client runs it', () => {
-  test('a line a message, split anywhere and ending with the stream; a string may hold U+2028; nothing else reaches stdout, though a command logs', () => {
+  test('messages are lines, however split, and stdout has nothing else', () => {
     const script = `
       import { serve } from ${JSON.stringify(at('packages/doc/mcp.ts'))};
       await serve([{ id: 'own.log', scope: 'own', label: () => 'Log', where: [], who: ['assistant'], does: ({ input }) => (console.log('stray'), process.stdout.write('stray'), input) }], 'assistant', '1');`;
@@ -145,7 +145,7 @@ describe('the server, as a client runs it', () => {
     ]);
   });
 
-  test('`tinyoffice mcp` makes a document and edits it, and ends when its input does', () => {
+  test('`tinyoffice mcp` makes a document, edits it, and stops when its input ends', () => {
     const lines = [
       ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } }, 1),
       { jsonrpc: '2.0', method: 'notifications/initialized' },

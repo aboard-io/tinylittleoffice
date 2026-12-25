@@ -1,6 +1,6 @@
-// A short link in the shell: made in Share, opened by a visitor, its lifetime shown. It cannot be changed or
-// recalled once made (Paul, 2026-10-11), so the dialog has no Update, Extend or Forget, the address carries no
-// key, and nothing in it but the document and, for a visitor, the short link's id and expiry.
+// A short link in the shell: made in Share, and opened by a visitor with its lifetime shown. It cannot be changed or
+// recalled, so the dialog has no button for that. The address has only the document and, for a visitor, the short
+// link's id and expiry.
 import { test, expect, afterEach, vi } from 'vitest';
 import { link, mount, until, openShare } from './helpers.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
@@ -27,7 +27,7 @@ async function open(shell: ToShell) {
 }
 const NOTHING_TO_OWN = '.to-update, .to-extend, .to-forget, .to-owner, .to-owner-field, .to-keep, .to-share-own';
 
-test('a short link made here: the lifetime from the row, the link big with Copy and its expiry; nothing to update or forget', async () => {
+test('a new short link shows Copy and its expiry, with nothing to update or forget', async () => {
   const shell = await mount(`${LINK}write/${encodeDoc('Hello')}`);
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   const before = location.hash;
@@ -38,7 +38,7 @@ test('a short link made here: the lifetime from the row, the link big with Copy 
     return new Response(JSON.stringify({ id: 'qrstuvw', exp }), { status: 201, headers: { 'content-type': 'application/json' } });
   });
   const dialog = await open(shell);
-  // The lifetimes end at a month, and the section says the link cannot be changed or recalled.
+  // The longest lifetime is a month, and the section says that the link cannot be changed or recalled.
   expect([...section(shell).querySelectorAll('.to-ttl label')].map((l) => l.textContent)).toEqual(['An hour', 'A day', 'A week', 'A month']);
   expect(section(shell).textContent).toContain('A short link can’t be edited or deleted. It expires automatically.');
   expect(section(shell).querySelector(NOTHING_TO_OWN)).toBeNull();
@@ -48,7 +48,7 @@ test('a short link made here: the lifetime from the row, the link big with Copy 
   section(shell).querySelector<HTMLButtonElement>('.to-make')!.click();
   await until(() => !!section(shell).querySelector('.to-short-field'));
 
-  // One POST: ciphertext, its IV and the lifetime; no owner, nothing readable.
+  // One POST with the ciphertext, its IV and the lifetime.
   expect(sent.map((r) => r.method)).toEqual(['POST']);
   expect(sent[0].url).toMatch(/\/api$/);
   expect(Object.keys(sent[0].body).sort()).toEqual(['c', 'iv', 'ttl']);
@@ -57,12 +57,12 @@ test('a short link made here: the lifetime from the row, the link big with Copy 
   const field = section(shell).querySelector<HTMLInputElement>('.to-short-field')!;
   expect(field.readOnly).toBe(true);
   expect(field.value).toMatch(/^https:\/\/tinier\.tinylittleoffice\.com\/qrstuvw#[A-Za-z0-9_~]{43}$/);
-  // The key in the link opens what was sent: the document's link.
+  // The key in the link decrypts it to the document's link.
   expect(await unshorten(sent[0].body.c as string, sent[0].body.iv as string, field.value.split('#')[1])).toBe(shell.link);
   expect(section(shell).querySelector('.to-short-expires')!.textContent).toMatch(/^Expires in 30 days \(/);
   expect(section(shell).querySelector(NOTHING_TO_OWN)).toBeNull();
 
-  // Copy at the field's right copies the short link.
+  // Copy at the right of the field copies the short link.
   let copied = '';
   const clip = navigator.clipboard.writeText;
   navigator.clipboard.writeText = async (s: string) => void (copied = s);
@@ -72,20 +72,20 @@ test('a short link made here: the lifetime from the row, the link big with Copy 
   } finally {
     navigator.clipboard.writeText = clip;
   }
-  // The address is the document and nothing else.
+  // The address has only the document.
   expect(location.hash).toBe(before);
   expect(location.hash).not.toContain('?');
   dialog.close();
-  await until(() => !shell.querySelector<ToShare>('to-share')!.sharing); // the dialog's close event, a task later
-  // Opened again: a new short link can be made; the one made is in the list kept here.
+  await until(() => !shell.querySelector<ToShare>('to-share')!.sharing); // wait for the dialog's close event, a task later
+  // Opened again, it can make another, and the first is in the list.
   await open(shell);
   expect(section(shell).querySelector('.to-make')).not.toBeNull();
   expect(shell.querySelector('.to-kept-list summary')!.textContent).toBe('1 short link saved here');
 });
 
-test('opened by a short link: its lifetime shown; an edit leaves the address the document alone; a key or o in the address is not read', async () => {
+test('a document opened by a short link shows its lifetime until it is edited', async () => {
   const exp = Date.now() + 12 * DAY + 60_000;
-  // A k and an o in the query are ignored.
+  // k and o in the query are ignored.
   const shell = await mount(`${LINK}write/${encodeDoc('Hello')}?s=abcdefg&k=${'K'.repeat(43)}&o=${'O'.repeat(43)}&x=${exp}`);
   await until(() => !!shell.querySelector('to-write-editor to-text .tx'));
   expect(shell.querySelector('.to-arrival-words')!.textContent).toBe('This link expires in 12 days');
@@ -100,7 +100,7 @@ test('opened by a short link: its lifetime shown; an edit leaves the address the
   dialog.close();
   await until(() => !shell.querySelector<ToShare>('to-share')!.sharing);
 
-  // An edit: the document is a new one, and the address is its link alone.
+  // After an edit it is a new document, and the address has only its link.
   const text = shell.querySelector<ToText>('to-text')!;
   text.sel = { anchor: { block: 0, offset: 5 }, focus: { block: 0, offset: 5 } };
   for (const ch of ' again') {

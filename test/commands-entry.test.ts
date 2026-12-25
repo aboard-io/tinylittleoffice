@@ -1,7 +1,6 @@
-// The commands entry (src/commands.ts, `tinylittleoffice/commands`) as a program uses it, under node with no page: a
-// command declared with its program's half (input, output, who, doc), registered, served as tools to one actor and not
-// another, and documented. These commands are registered in this file's own registry: Vitest gives each test file its
-// modules afresh, so the site's registry that test/commands.test.ts loads (scripts/commands.ts) never holds them.
+// The commands entry (src/commands.ts, `tinylittleoffice/commands`) as a program without a page uses it: a command with
+// input, output, who and doc is registered, listed as a tool for the actors that may run it, and documented. The
+// commands here are not in the site's registry, because Vitest loads the modules anew for each test file.
 import { describe, expect, test } from 'vitest';
 import { command, docsOf, labelOf, register, registered, run, tools, type Schema } from '../src/commands.ts';
 
@@ -21,21 +20,21 @@ const create = command<Board>({
   doc: 'Create a lead for a company.',
   does: (b) => b.made.push('lead'),
 });
-// No doc: its description is its label, a message of en.ftl said in English.
+// No doc: its description is its label, a message of en.ftl in English.
 const bold = command<Board>({ id: 'records.bold', scope: 'records', label: 'bar-bold', where: ['bar'], who: ['team'], reads: true, does: () => true });
-// No who: a page's own, served to no program.
+// No who: it belongs to a page and is not offered to programs.
 const pageOnly = command<Board>({ id: 'records.page', scope: 'records', label: () => 'Only on the page', where: ['bar'], does: () => true });
 register([create, bold, pageOnly]);
 
 describe('the commands entry', () => {
-  test('registers and runs a command declared with its program’s half', () => {
+  test("a command with a program's fields can be registered and run", () => {
     expect(registered().map((c) => c.id)).toStrictEqual(['records.create', 'records.bold', 'records.page']);
     const board: Board = { made: [] };
     run(create, board);
     expect(board.made).toStrictEqual(['lead']);
   });
 
-  test('tools() serves an actor the commands it may run, as MCP names a tool’s fields', () => {
+  test("tools() gives an actor the commands it may run, with MCP's field names", () => {
     expect(tools(registered(), 'assistant')).toStrictEqual([{ name: 'records.create', description: 'Create a lead for a company.', inputSchema: input }]);
     expect(tools(registered(), 'team')).toStrictEqual([
       { name: 'records.create', description: 'Create a lead for a company.', inputSchema: input },
@@ -44,11 +43,11 @@ describe('the commands entry', () => {
     expect(tools(registered(), 'guest')).toStrictEqual([]);
   });
 
-  test('a label that is a message’s id is said in English with nothing set up', () => {
+  test("a label that is a message's id is given in English with no setup", () => {
     expect(labelOf(bold)).toBe('Bold');
   });
 
-  test('docsOf() names every command, in order, with its scope, who, whether it reads, and its schemas', () => {
+  test('docsOf() lists all commands in order, with scope, who and schemas', () => {
     const md = docsOf(registered());
     expect(md.indexOf('## `records.create`')).toBeLessThan(md.indexOf('## `records.bold`'));
     expect(md.indexOf('## `records.bold`')).toBeLessThan(md.indexOf('## `records.page`'));

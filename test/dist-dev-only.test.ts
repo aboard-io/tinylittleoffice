@@ -1,6 +1,7 @@
-// Nothing of the dev tools ships: the grammar and its generators (test/doc/tlo-grammar.ts),
-// fast-check, the command registry's lints and its tables' writer (test/commands.test.ts, scripts/commands.ts), the dictionary's training (scripts/dictionary.ts), and the lints of the code, the budgets and the generated files' check (test/lints.ts, scripts/budgets.ts, scripts/generated.ts) never reach the built site. Runs on the build in
-// dist/ when there is one (after `npm run build`); with none it has nothing to look at.
+// No development code is in the built site: the grammar and its generators (test/doc/tlo-grammar.ts), fast-check, the
+// command registry's lints and table writer, the dictionary's training (scripts/dictionary.ts), and the lints and
+// budgets (test/lints.ts, scripts/budgets.ts, scripts/generated.ts). It needs a build in dist/, and with none it has
+// nothing to check.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
@@ -9,7 +10,7 @@ const dist = join(import.meta.dirname, '../dist');
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /\.(js|html|css)$/.test(e.name) ? [join(dir, e.name)] : []));
 
-/** Words only the dev tools hold (names are minified away, words are not): the grammar's, its reader's, fast-check's, the trainer's. */
+/** Strings found only in the development tools. Names are minified, but strings are not. */
 const DEV_ONLY = [
   'block      = paragraph | heading',
   'grammar: no rule',

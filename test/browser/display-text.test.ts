@@ -1,6 +1,5 @@
-// A Display Link can be read (Paul, 2026-10-11: "Deal with the Display Link"): its text layer first, for a screen
-// reader, the pages after it hidden from one; the Text button shows the words reflowed instead of the pages, and
-// says so in the address ("&text"), so the link opens that way.
+// The text of a Display Link. For screen readers it comes first, and the pages are hidden from them. The Text button
+// shows the text instead of the pages and adds "&text" to the address, so that the link opens that way.
 import { test, expect } from 'vitest';
 import { mount, tick, until } from './helpers.ts';
 import { apps } from '../../src/kit/core/apps.ts';
@@ -12,7 +11,7 @@ const minutes = (
     .templates()
 ).find((t) => t.id === 'minutes')!.doc;
 
-test('the text layer comes first, the pages after it hidden from a screen reader; Text shows it and says so in the address', async () => {
+test('the text comes first for screen readers, and the Text button shows it', async () => {
   const shell = await mount(`#/v1/write/${encodeDoc(minutes)}?d`);
   await until(() => !!shell.querySelector('.to-display-page svg'));
   const main = shell.querySelector('main.to-display')!;
@@ -24,7 +23,7 @@ test('the text layer comes first, the pages after it hidden from a screen reader
   expect(text.querySelector('table th')!.getAttribute('scope')).toBe('col');
   expect(text.getAttribute('lang')).toBe(document.documentElement.lang);
   expect(pages.getAttribute('aria-hidden')).toBe('true');
-  // Read by a screen reader, not seen: the pages are what a sighted person sees.
+  // Visually hidden: only screen readers get it, and sighted people see the pages.
   expect(text.getBoundingClientRect().width).toBeLessThanOrEqual(1);
   expect(pages.getBoundingClientRect().height).toBeGreaterThan(100);
   expect(main.hasAttribute('data-spatial')).toBe(true);
@@ -37,13 +36,13 @@ test('the text layer comes first, the pages after it hidden from a screen reader
   const shown = shell.querySelector<HTMLElement>('main.to-display > .to-display-text')!;
   expect(shown.getBoundingClientRect().width).toBeGreaterThan(200);
   expect(shell.querySelector<HTMLElement>('main.to-display > .to-display-pages')!.hidden).toBe(true);
-  // Words reflow: a pinch is the size of everything, not a picture's zoom.
+  // The text reflows, so a pinch changes the text size and does not zoom a picture.
   expect(shell.querySelector('main.to-display')!.hasAttribute('data-spatial')).toBe(false);
   expect(shell.querySelector('.to-display-mode')!.textContent!.trim()).toBe('Pages');
-  // The heading in the words is the page's, in the theme's ink, not a picture of paper.
+  // The heading uses the page's text color, in the theme.
   expect(getComputedStyle(shown.querySelector('h1')!).color).toBe(getComputedStyle(shell).color);
 
-  // And back.
+  // And back to the pages.
   shell.querySelector<HTMLButtonElement>('.to-display-mode')!.click();
   await until(() => !location.hash.includes('text'));
   await tick();
@@ -51,7 +50,7 @@ test('the text layer comes first, the pages after it hidden from a screen reader
   expect(location.hash).toMatch(/\?d$/);
 });
 
-test('"&text" in the link opens the words; the embed has no text layer', async () => {
+test('"&text" in the link opens the text, and an embed has no text layer', async () => {
   const shell = await mount(`#/v1/write/${encodeDoc('# Hello\n\nSome words.\n')}?d&text`);
   await until(() => !!shell.querySelector('.to-display-text h1'));
   expect(shell.querySelector<HTMLElement>('.to-display-pages')!.hidden).toBe(true);
@@ -61,14 +60,14 @@ test('"&text" in the link opens the words; the embed has no text layer', async (
   expect(embed.querySelector('.to-display-text, .to-display-mode')).toBeNull();
 });
 
-test('a spatial app reads as its own text: a diagram’s things and connections', async () => {
+test("a diagram's text lists its items and connections", async () => {
   const shell = await mount(`#/v1/diagram/${encodeDoc('---\nkind: net\n---\n- Shop\n- Warehouse\n~ Shop -> Warehouse: orders\n')}?d`);
   await until(() => !!shell.querySelector('.to-display-text h2'));
   expect([...shell.querySelectorAll('.to-display-text h2')].map((h) => h.textContent)).toEqual(['Shop', 'Warehouse', 'Connections']);
   expect(shell.querySelector('.to-display-text li')!.textContent).toBe('Shop → Warehouse: orders');
 });
 
-test('a link in the words behind the pages shows them when the keyboard reaches it', async () => {
+test('focusing a link in the hidden text shows the text', async () => {
   const shell = await mount(`#/v1/write/${encodeDoc('See [the site](https://example.com/).\n')}?d`);
   await until(() => !!shell.querySelector('.to-display-text a'));
   const words = shell.querySelector<HTMLElement>('.to-display-text')!;

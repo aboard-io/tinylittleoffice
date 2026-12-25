@@ -1,22 +1,5 @@
-// The Board on a bare page, registered and mounted through `tinylittleoffice/editors` as a page that is not the site
-// mounts any app, in a real browser: found by its id, drawn by its own element; a template's lanes and cards; the lanes
-// and cards from the document; a title typed into its cell (a burst one undo, the caret back with it, the change told
-// as ops that reapply); Enter, Backspace and Delete in a title; a title as its column shows it and typed back as words
-// ("'007" shown 007, 007 typed written "'007", =1+1 never a formula, a money title its amount); the keys (Up/Down, Left/Right at a title's ends,
-// Alt+Up/Down, Mod+Alt+Left/Right, Mod+D); a lane's name kept on Enter, put back by Escape, and renamed from its menu;
-// Insert ▾ and a lane's menu; cards chosen whole with the bar under them (Open, Move to…), Mod+Left/Right, the
-// clipboard; a card opened, its fields typed in a dialog and kept as one step (those typed alone, an edit from elsewhere
-// kept); a card dragged from anywhere on it into another lane, a slot where it would land and its ghost, told as ops,
-// and undone; a mouse's threshold, a finger's press before it carries and its scroll before that, the edges scrolled; the
-// hand-off to the Spreadsheet where the page's host says documents open; on a wide screen the lanes in a row that
-// scrolls sideways, and at phone width one under another, a finger tall, the bars one row, the page never wider;
-// every card and lane named; another's ops taken in; read-only, no bar, nothing typed or carried, a card activated
-// picked; pickable, a card activated picked while it is still typed and carried, never when not asked for; and carried
-// only, no bar, no lane's menu and nothing typed, pasted, cut or added, every op told a card's move (a drag, the keys,
-// Move to…, the dialog's lane), an undo a move taken back or nothing, and a card picked there too. These are the
-// Board's tests as they were in its package of its own, and the proof that it is the same Board in the library; and
-// what came after: a lane renamed where it is drawn (kept, let go, refused, and a page's own), the lanes' changes told
-// first, a card's fields as the page says or its columns' types do, and a lane's sum.
+// The Board's editor in a real browser, mounted through `tinylittleoffice/editors` as a page other than the site mounts
+// an app. The model's tests are in model.unit.test.ts.
 import { expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { applyAll, parse, write, type Op } from '../../../doc/index.ts';
@@ -78,9 +61,9 @@ async function pick(el: ToBoardEditor, opener: HTMLElement, label: string) {
   item.click();
   await settle(el);
 }
-/** A card, the whole of it: what a pointer presses, taps and carries (there is no grip). */
+/** A whole card, which is what a pointer presses, taps and drags. There is no grip. */
 const grip = (el: HTMLElement, i: number, j: number) => cards(el, i)[j];
-/** A card's row of chips and people, a place on it outside its title. */
+/** A card's row of chips and people: a place on the card outside its title. */
 const meta = (el: HTMLElement, i: number, j: number) => cards(el, i)[j].querySelector<HTMLElement>('.board-meta')!;
 async function tapGrip(el: ToBoardEditor, i: number, j: number, o: MouseEventInit = {}) {
   grip(el, i, j).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...o }));
@@ -97,7 +80,7 @@ async function clip(el: ToBoardEditor, type: 'copy' | 'cut' | 'paste', on: HTMLE
   await settle(el);
   return dt;
 }
-/** A drag by a mouse: pressed on the card, moved to (x, y), let go there. */
+/** A mouse drag: press on the card, move to (x, y), release. */
 function drag(g: HTMLElement, x: number, y: number, pointerId: number) {
   const h = g.getBoundingClientRect();
   for (const [type, px, py] of [
@@ -108,7 +91,7 @@ function drag(g: HTMLElement, x: number, y: number, pointerId: number) {
     g.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId, isPrimary: true, button: 0, pointerType: 'mouse', clientX: px, clientY: py }));
 }
 
-test('registered, the Board is found by its id and mounted by tinylittleoffice/editors as its own element; registering again does nothing', async () => {
+test('mount finds the Board by its id, and registering it twice does nothing', async () => {
   expect(appOf('board')).toBe(def);
   registerBoard();
   install();
@@ -117,12 +100,12 @@ test('registered, the Board is found by its id and mounted by tinylittleoffice/e
   expect(el.tagName.toLowerCase()).toBe('to-board-editor');
   expect(el.classList.contains('to-editor')).toBe(true);
   expect(document.querySelectorAll('to-shell, to-chrome')).toHaveLength(0);
-  // Its stylesheet is on the page: the lanes are panels, the board a container the lanes reflow in.
+  // The stylesheet is on the page: the lanes are panels and the board is a container.
   expect(getComputedStyle(el).display).toBe('block');
   expect(getComputedStyle(el.querySelector('.board')!).display).toBe('flex');
 });
 
-test('the lanes and cards from the document: names, counts, titles, fields; the focus starts in the first card', async () => {
+test("draws the document's lanes, counts, titles and fields, and focuses the first card", async () => {
   const { el } = await editor();
   expect(drawn(el)).toEqual([
     ['To do', ['Book the room']],
@@ -130,7 +113,7 @@ test('the lanes and cards from the document: names, counts, titles, fields; the 
     ['Done', []],
   ]);
   expect(lanes(el).map((l) => l.querySelector('.board-count')!.textContent)).toEqual(['1', '2', '0']);
-  // Owner is a person: initials, the name said on hover and to a screen reader.
+  // Owner is a person column: it draws initials, with the name in the tooltip and for screen readers.
   const ben = cards(el, 0)[0].querySelector<HTMLElement>('.board-person')!;
   expect([ben.querySelector('[aria-hidden]')!.textContent, ben.title, ben.querySelector('.sr-only')!.textContent]).toEqual(['B', 'Owner: Ben', 'Owner: Ben']);
   expect(lanes(el)[2].querySelector('.board-none')!.textContent).toBe('No cards');
@@ -141,12 +124,12 @@ test('the lanes and cards from the document: names, counts, titles, fields; the 
   expect(document.activeElement).toBe(title(el, 0, 0).tx);
 });
 
-test('typing a title writes its cell, told as ops that reapply; a burst one undo, the caret back where the typing began', async () => {
+test('typing a title writes its cell, and one undo takes back the burst', async () => {
   const { el, last, heard } = await editor();
   await caretIn(el, title(el, 1, 0), 5);
   await type(el, () => title(el, 1, 0), 'XY');
   expect(last()).toBe(HEAD + 'WriteXY the brief | Doing | Ana\n' + B + C);
-  // Every change is told first as its ops, which applied to the text before give the text after.
+  // Each change is announced first as ops. Applied to the old text they give the new text.
   const told = heard.filter((h): h is { ops: Op[]; base: number } => typeof h !== 'string');
   expect(told.length).toBeGreaterThan(0);
   expect(
@@ -164,7 +147,7 @@ test('typing a title writes its cell, told as ops that reapply; a burst one undo
   expect(title(el, 1, 0).sel?.focus.offset).toBe(5);
 });
 
-test('Mod+Z inside the board undoes, as mount answers the page’s keys', async () => {
+test('Mod+Z inside the board undoes', async () => {
   const { el, last } = await editor();
   await caretIn(el, title(el, 0, 0));
   await type(el, () => title(el, 0, 0), '!');
@@ -174,9 +157,9 @@ test('Mod+Z inside the board undoes, as mount answers the page’s keys', async 
   await until(() => last() === BOARD, 'Mod+Z never took the typing back');
 });
 
-test('Enter, Backspace and Delete in a title: the next card, a split, an empty card gone, two cards joined', async () => {
+test('Enter, Backspace and Delete in a title add, split, remove and join cards', async () => {
   const { el, last } = await editor();
-  // At the end: the next card, empty, in the same lane, the caret in it.
+  // Enter at the end adds an empty card after it in the same lane, with the caret in it.
   await caretIn(el, title(el, 1, 0));
   key(title(el, 1, 0).tx, 'Enter');
   input(title(el, 1, 0), 'insertParagraph');
@@ -184,12 +167,12 @@ test('Enter, Backspace and Delete in a title: the next card, a split, an empty c
   await until(() => cards(el, 1).length === 3);
   expect(drawn(el)[1]).toEqual(['Doing', ['Write the brief', '', 'Send invites']]);
   expect(document.activeElement).toBe(title(el, 1, 1).tx);
-  // Backspace in the empty card: it goes, the caret to the end of the card before.
+  // Backspace in the empty card removes it and puts the caret at the end of the card before.
   input(title(el, 1, 1), 'deleteContentBackward');
   await settle(el);
   expect(last()).toBe(BOARD);
   expect(document.activeElement).toBe(title(el, 1, 0).tx);
-  // In the middle: split there.
+  // Enter in the middle splits the card.
   await caretIn(el, title(el, 1, 0), 5);
   input(title(el, 1, 0), 'insertParagraph');
   await settle(el);
@@ -200,14 +183,14 @@ test('Enter, Backspace and Delete in a title: the next card, a split, an empty c
   input(title(el, 1, 1), 'deleteContentBackward');
   await settle(el);
   expect(drawn(el)[1]).toEqual(['Doing', ['Writethe brief', 'Send invites']]);
-  // Delete at the end joins the next card in (it has no fields to lose).
+  // Delete at the end joins the next card, which has no fields to lose.
   await caretIn(el, title(el, 1, 0));
   input(title(el, 1, 0), 'deleteContentForward');
   await settle(el);
   expect(drawn(el)[1]).toEqual(['Doing', ['Writethe briefSend invites']]);
 });
 
-test('a title is its cell as the Spreadsheet shows it, typed back as words: 007 shown and written "\'007", =1+1 never a formula, split and joined as typed', async () => {
+test("a title shows its cell's value, and typed text is stored as text", async () => {
   const { el, last } = await editor();
   const made = async (i: number, j: number) => {
     await caretIn(el, title(el, i, j));
@@ -216,22 +199,21 @@ test('a title is its cell as the Spreadsheet shows it, typed back as words: 007 
     await settle(el);
     await until(() => cards(el, i).length === n + 1, 'Enter never made a card');
   };
-  // A new card after Book the room, 007 typed into it a key at a time: the card shows 007 (the words typed kept as
-  // the editor's draft, never the cell's "'007" put back under the caret), and the table's cell is "'007".
+  // Type 007 into a new card one key at a time. The card shows 007 throughout and the table's cell is "'007". The
+  // stored form must not replace the text under the caret.
   await made(0, 0);
   await type(el, () => title(el, 0, 1), '007');
   expect(drawn(el)[0]).toEqual(['To do', ['Book the room', '007']]);
   expect(title(el, 0, 1).sel?.focus.offset).toBe(3);
   expect(last()).toBe(HEAD + A + B + "'007 | To do |\n" + C);
   expect(cards(el, 0)[1].getAttribute('aria-label')).toBe('007');
-  // Undone, the typing goes (the row as it was, its title empty), then the card.
+  // The first undo empties the title, the second removes the card.
   await undo(el);
   expect(drawn(el)[0]).toEqual(['To do', ['Book the room', '']]);
   expect((parse(last()!).blocks[0] as { rows: string[][] }).rows[2]).toEqual(['', 'To do', '']);
   await undo(el);
   expect(last()).toBe(BOARD);
-  // =1+1 typed is words, shown as typed, never worked out; more typed after a space, then split where Enter is pressed:
-  // each half shows the words it was given, and joined again by Backspace at the second's start, the words run together.
+  // A typed =1+1 stays text. Split it with Enter and join it again with Backspace: each half shows its own words.
   await made(0, 0);
   await type(el, () => title(el, 0, 1), '=1+1 008');
   expect(drawn(el)[0]).toEqual(['To do', ['Book the room', '=1+1 008']]);
@@ -249,7 +231,7 @@ test('a title is its cell as the Spreadsheet shows it, typed back as words: 007 
   expect(title(el, 0, 1).sel?.focus.offset).toBe(4);
 });
 
-test('a card over a cell written "\'007" shows 007: in the document, and from a table pasted; its fields as their columns show them', async () => {
+test(`a card whose cell is "'007" shows 007, also when pasted from a table`, async () => {
   const { el, last } = await board(HEAD + "'007 | To do | '1200\n" + A);
   expect(drawn(el)).toEqual([
     ['To do', ['007']],
@@ -263,7 +245,7 @@ test('a card over a cell written "\'007" shows 007: in the document, and from a 
   expect(last()).toBe(HEAD + "'007 | To do | '1200\n" + A + "'008 | Doing | Ana\n'=SUM(1) | Doing |\n");
 });
 
-test('a title column of money (a table with no column of words): its amount shown as the Spreadsheet shows it; words typed written as words, shown as typed', async () => {
+test('a money column used as the title shows amounts, and typed words stay words', async () => {
   const text = '---\nlanes: To do\n---\nCost:money | Status:option\n--- | ---\n120 | To do\n';
   const { el, last } = await board(text);
   expect(drawn(el)).toEqual([['To do', ['$120.00']]]);
@@ -279,7 +261,7 @@ test('a title column of money (a table with no column of words): its amount show
   expect(said(x())).toBe('$120.00');
 });
 
-test('the keys in a title: Up/Down from card to card, Alt+Up/Down along the lane, Mod+Alt+Left/Right across lanes, Mod+D again', async () => {
+test('arrow keys in a title move the caret between cards and move cards', async () => {
   const { el, last } = await editor();
   await caretIn(el, title(el, 1, 0), 3);
   key(title(el, 1, 0).tx, 'ArrowDown');
@@ -317,7 +299,7 @@ test('the keys in a title: Up/Down from card to card, Alt+Up/Down along the lane
   expect(document.activeElement).toBe(title(el, 1, 2).tx);
 });
 
-test('a card moved along its lane and across lanes is told as ops (docops) that reapply to the same board', async () => {
+test('moving a card sends ops that rebuild the same board', async () => {
   const { el, last } = await editor();
   const told: { ops: Op[]; base: number }[] = [];
   el.addEventListener('docops', (e) => told.push((e as CustomEvent<{ ops: Op[]; base: number }>).detail));
@@ -338,22 +320,22 @@ test('a card moved along its lane and across lanes is told as ops (docops) that 
   ).toBe(last());
 });
 
-/** A lane's name made a field by a double click, as a person renames it. */
+/** Double-clicks a lane's name, which makes it a field. */
 async function rename(el: ToBoardEditor, i: number) {
   laneName(el, i).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
   await settle(el);
 }
-/** Lane `i` put in hand as a person puts it: a double click on its head, outside its name (on its count). */
+/** Selects lane `i` by a double click on its head, on the count so that the name is not hit. */
 async function hold(el: ToBoardEditor, i: number) {
   lanes(el)
     [i].querySelector<HTMLElement>('.board-head .board-count')!
     .dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
   await settle(el);
 }
-/** The buttons of lane `i` in hand, where its menu was. */
+/** The buttons of the selected lane `i`. */
 const handTools = (el: HTMLElement, i: number) => [...lanes(el)[i].querySelectorAll<HTMLButtonElement>('.board-hand-tools button')];
 const toolNames = (el: HTMLElement, i: number) => handTools(el, i).map((b) => b.getAttribute('aria-label'));
-/** Lane `i` put in hand and its button `label` pressed. */
+/** Selects lane `i` and presses its button `label`. */
 async function tool(el: ToBoardEditor, i: number, label: string) {
   await hold(el, i);
   const b = handTools(el, i).find((x) => x.getAttribute('aria-label') === label);
@@ -361,7 +343,10 @@ async function tool(el: ToBoardEditor, i: number, label: string) {
   b.click();
   await settle(el);
 }
-/** A lane's own command (commands.ts `board.lane.<id>`) run as the drawer's search runs it: on the lane in hand, else the caret's lane. */
+/**
+ * Runs a lane command (`board.lane.<id>`) as the drawer's search does. It acts on the selected lane, or the caret's
+ * lane when none is selected.
+ */
 async function runLane(el: ToBoardEditor, id: string) {
   const cmd = COMMANDS.find((c) => c.id === `board.lane.${id}`)!;
   expect(!cmd.when || cmd.when(el), `${cmd.id} in force`).toBe(true);
@@ -370,27 +355,27 @@ async function runLane(el: ToBoardEditor, id: string) {
 }
 const shaping = (el: HTMLElement) => lanes(el).map((l) => l.hasAttribute('data-shaping'));
 
-test('a lane’s name is shown, and renamed where it is drawn: a double click, Enter or F2 make it a field; Enter keeps it (its cards’ cells and lanes:), Escape lets it go', async () => {
+test("a lane's name is edited in place: Enter keeps it, Escape cancels", async () => {
   const { el, last } = await editor();
-  // Shown, a heading: the focus takes it, typing does not.
+  // As a heading it takes focus and ignores typing.
   expect(laneName(el, 1).tx.getAttribute('contenteditable')).toBe('false');
   expect(laneName(el, 1).getAttribute('title')).toBe('Double-click to rename');
   await rename(el, 1);
   expect(laneName(el, 1).tx.getAttribute('contenteditable')).toBe('true');
   expect(document.activeElement).toBe(laneName(el, 1).tx);
-  // Its words chosen whole, so what is typed replaces them.
+  // The name is selected, so typing replaces it.
   expect(laneName(el, 1).sel).toMatchObject({ anchor: { offset: 0 }, focus: { offset: 5 } });
   await caretIn(el, laneName(el, 1));
   await type(el, () => laneName(el, 1), ' now');
-  // Typed, nothing is written yet.
+  // Nothing is written while typing.
   expect(el.value).toBe(BOARD);
   input(laneName(el, 1), 'insertParagraph');
   await settle(el);
   expect(last()).toBe('---\nlanes: To do, Doing now, Done\n---\nTask | Status:option | Owner\n--- | --- | ---\nWrite the brief | Doing now | Ana\n' + B + 'Send invites | Doing now |\n');
-  // Kept, the name is shown again, the focus on it.
+  // Enter shows the name again and focuses it.
   expect(laneName(el, 1).tx.getAttribute('contenteditable')).toBe('false');
   expect(document.activeElement).toBe(laneName(el, 1).tx);
-  // Escape: what was typed goes, the name as it was.
+  // Escape restores the old name.
   key(laneName(el, 0).tx, 'Enter');
   await settle(el);
   expect(laneName(el, 0).tx.getAttribute('contenteditable')).toBe('true');
@@ -401,14 +386,14 @@ test('a lane’s name is shown, and renamed where it is drawn: a double click, E
   expect(said(laneName(el, 0))).toBe('To do');
   expect(laneName(el, 0).tx.getAttribute('contenteditable')).toBe('false');
   expect(last()).toContain('lanes: To do, Doing now, Done');
-  // F2 too; the focus leaving keeps what was typed.
+  // F2 also opens the field, and a blur keeps the name.
   key(laneName(el, 2).tx, 'F2');
   await settle(el);
   await caretIn(el, laneName(el, 2));
   await type(el, () => laneName(el, 2), '!');
   await caretIn(el, title(el, 0, 0));
   expect(last()).toContain('lanes: To do, Doing now, Done!');
-  // Down on a name shown goes to its first card.
+  // Down on a lane's name goes to its first card.
   laneName(el, 1).tx.focus();
   key(laneName(el, 1).tx, 'ArrowDown');
   await settle(el);
@@ -417,7 +402,7 @@ test('a lane’s name is shown, and renamed where it is drawn: a double click, E
   expect(last()).toContain('lanes: To do, Doing now, Done\n');
 });
 
-test('a lane’s name that is empty or another lane’s is refused and said; Enter keeps the field, the focus leaving puts the name back', async () => {
+test('an empty or duplicate lane name is refused with a message', async () => {
   const { el, last } = await editor();
   const said = () => lanes(el)[1].querySelector('.board-lane-error')?.textContent ?? '';
   await rename(el, 1);
@@ -434,7 +419,7 @@ test('a lane’s name that is empty or another lane’s is refused and said; Ent
   await settle(el);
   expect(said()).toBe('There is already a lane called Done.');
   expect(el.value).toBe(BOARD);
-  // A name typed again takes the message away; the focus leaving a refused name puts the old one back, said.
+  // Typing again clears the message. A blur with a refused name restores the old one, with a message.
   await type(el, () => laneName(el, 1), '!');
   expect(said()).toBe('');
   laneName(el, 1).sel = { anchor: { block: 0, offset: 0 }, focus: { block: 0, offset: 5 } };
@@ -445,7 +430,7 @@ test('a lane’s name that is empty or another lane’s is refused and said; Ent
   expect(last()).toBeUndefined();
 });
 
-test('a lane’s change is told first, and a page refuses it or makes it itself: lanerename, laneadd, lanemove, lanedelete; own-lanes makes none here', async () => {
+test('a page can refuse a lane change, or make it itself with own-lanes', async () => {
   const { el, last } = await editor();
   const heard: [string, unknown][] = [];
   let refuse = true;
@@ -455,7 +440,7 @@ test('a lane’s change is told first, and a page refuses it or makes it itself:
       expect(e.bubbles && e.cancelable).toBe(true);
       if (refuse) e.preventDefault();
     });
-  // Refused, each: the board as it was.
+  // The page refuses each change, and the board stays the same.
   await rename(el, 1);
   await type(el, () => laneName(el, 1), 'Active');
   input(laneName(el, 1), 'insertParagraph');
@@ -473,7 +458,7 @@ test('a lane’s change is told first, and a page refuses it or makes it itself:
   ]);
   expect(last()).toBeUndefined();
   expect(drawn(el).map(([n]) => n)).toEqual(['To do', 'Doing', 'Done']);
-  // Let be, each is made.
+  // The page allows each change, and it is made.
   refuse = false;
   await rename(el, 1);
   await type(el, () => laneName(el, 1), 'Active');
@@ -482,7 +467,7 @@ test('a lane’s change is told first, and a page refuses it or makes it itself:
   await tool(el, 0, 'Move right');
   expect(drawn(el).map(([n]) => n)).toEqual(['Active', 'To do', 'Done']);
   expect(heard.at(-1)).toStrictEqual(['lanemove', { name: 'To do', from: 0, to: 1 }]);
-  // own-lanes: told, never made here; the page gives the board its new document.
+  // With own-lanes the board only announces the change. The page then gives it the new document.
   el.ownLanes = true;
   await settle(el);
   const before = last();
@@ -499,7 +484,7 @@ test('a lane’s change is told first, and a page refuses it or makes it itself:
   expect(drawn(el).map(([n]) => n)).toEqual(['Active', 'To do', 'Done']);
 });
 
-test('carried only, a page that makes its lanes’ changes (own-lanes) has them offered and told: Rename and a lane in hand, no card added, nothing changed here', async () => {
+test('carried only with own-lanes offers lane changes but changes nothing itself', async () => {
   const { el, heard } = await editor();
   const told: unknown[] = [];
   el.addEventListener('lanerename', (e) => told.push((e as CustomEvent).detail));
@@ -515,7 +500,7 @@ test('carried only, a page that makes its lanes’ changes (own-lanes) has them 
   expect(shaping(el)).toEqual([false, true, false]);
   expect(toolNames(el, 1)).toEqual(['Move left', 'Move right', 'Delete lane']);
   expect(lanes(el)[1].querySelectorAll('.board-dots button')).toHaveLength(8);
-  // The rest of a lane's own are the drawer's search's: in force on the lane in hand, Add a card not among them.
+  // The other lane commands in the drawer's search work on the selected lane, except Add a card.
   const offered = COMMANDS.filter((c) => c.id.startsWith('board.lane.') && c.id !== 'board.lane.new' && (!c.when || c.when(el))).map((c) => c.id);
   expect(offered).toEqual(['board.lane.rename', 'board.lane.left', 'board.lane.right', 'board.lane.narrow', 'board.lane.widen', 'board.lane.collapse', 'board.lane.color', 'board.lane.delete']);
   await rename(el, 1);
@@ -528,14 +513,14 @@ test('carried only, a page that makes its lanes’ changes (own-lanes) has them 
   expect(el.value).toBe(BOARD);
 });
 
-test('Insert ▾ a card after the one in hand and a lane after the one in hand; a lane in hand adds, moves and deletes', async () => {
+test("Insert adds a card or lane after the current one, and a lane's buttons work", async () => {
   const { el, last } = await editor();
   const insert = () => el.querySelector<HTMLButtonElement>('to-insert > button')!;
   await caretIn(el, title(el, 1, 0));
   await pick(el, insert(), 'Card');
   expect(drawn(el)[1]).toEqual(['Doing', ['Write the brief', '', 'Send invites']]);
   expect(document.activeElement).toBe(title(el, 1, 1).tx);
-  // A new card is a row of the table, in its lane, after the card in hand (just before the lane's next card).
+  // A new card is a table row in the same lane, after the current card and before the lane's next one.
   expect((parse(last()!).blocks[0] as { rows: string[][] }).rows).toEqual([
     ['Write the brief', 'Doing', 'Ana'],
     ['Book the room', 'To do', 'Ben'],
@@ -545,7 +530,7 @@ test('Insert ▾ a card after the one in hand and a lane after the one in hand; 
   await pick(el, insert(), 'Lane');
   expect(drawn(el).map(([n]) => n)).toEqual(['To do', 'Doing', 'New lane', 'Done']);
   expect(last()).toContain('lanes: To do, Doing, New lane, Done');
-  // A new lane's name is a field at once, its words chosen to type over; Escape keeps the name it was given.
+  // A new lane's name is a field with its text selected. Escape keeps the default name.
   expect(laneName(el, 2).tx.getAttribute('contenteditable')).toBe('true');
   expect(document.activeElement).toBe(laneName(el, 2).tx);
   key(laneName(el, 2).tx, 'Escape');
@@ -553,14 +538,15 @@ test('Insert ▾ a card after the one in hand and a lane after the one in hand; 
   await hold(el, 2);
   expect(toolNames(el, 2)).toEqual(['Move left', 'Move right', 'Add a card', 'Delete lane']);
   for (const b of handTools(el, 2)) expect(b.title).toBe(b.getAttribute('aria-label'));
-  // Moved, it stays in hand where it goes.
+  // The lane stays selected after it moves.
   await tool(el, 2, 'Move right');
   expect(drawn(el).map(([n]) => n)).toEqual(['To do', 'Doing', 'Done', 'New lane']);
   expect(shaping(el)).toEqual([false, false, false, true]);
   expect(handTools(el, 3).find((b) => b.getAttribute('aria-label') === 'Move right')!.disabled).toBe(true);
   await tool(el, 3, 'Move left');
   expect(drawn(el).map(([n]) => n)).toEqual(['To do', 'Doing', 'New lane', 'Done']);
-  // Rename lane (the drawer's search): the name where it is drawn, chosen whole, so typing replaces it; kept on Enter, the lane still in hand.
+  // Rename lane in the drawer's search opens the name as a field with its text selected. The lane stays selected after
+  // Enter.
   await runLane(el, 'rename');
   expect(document.activeElement).toBe(laneName(el, 2).tx);
   expect(laneName(el, 2).sel).toMatchObject({ anchor: { offset: 0 }, focus: { offset: 8 } });
@@ -569,14 +555,14 @@ test('Insert ▾ a card after the one in hand and a lane after the one in hand; 
   input(laneName(el, 2), 'insertParagraph');
   await settle(el);
   expect(last()).toContain('lanes: To do, Doing, Review, Done');
-  // Kept, the name is shown and has the focus.
+  // Enter shows the name again and focuses it.
   expect(document.activeElement).toBe(laneName(el, 2).tx);
   expect(drawn(el)[2]).toEqual(['Review', []]);
   expect(shaping(el)).toEqual([false, false, true, false]);
   await tool(el, 2, 'Add a card');
   expect(drawn(el)[2]).toEqual(['Review', ['']]);
   expect(document.activeElement).toBe(title(el, 2, 0).tx);
-  // The focus in a card, the lane is let go.
+  // Focusing a card deselects the lane.
   expect(shaping(el)).toEqual([false, false, false, false]);
   await tool(el, 2, 'Delete lane');
   expect(drawn(el).map(([n]) => n)).toEqual(['To do', 'Doing', 'Done']);
@@ -585,14 +571,14 @@ test('Insert ▾ a card after the one in hand and a lane after the one in hand; 
   expect(drawn(el).map(([n]) => n)).toEqual(['To do', 'Doing', 'Review', 'Done']);
 });
 
-test('a tap on a card outside its title chooses it with the bar under it; Move to… a lane, Mod+Left/Right carry the chosen; Delete takes them away', async () => {
+test('a tap outside the title selects a card, which the bar and keys then move or delete', async () => {
   const { el, last } = await editor();
   await tapGrip(el, 1, 0);
   await tapGrip(el, 1, 1, { shiftKey: true });
   expect(ranged(el)).toEqual(['Write the brief', 'Send invites']);
   const labels = [...el.querySelectorAll('.board-context button')].map((b) => b.getAttribute('aria-label'));
   expect(labels).toEqual(['Edit', 'Move up', 'Move down', 'Open', 'Move to…', 'Duplicate', 'Copy', 'Cut', 'Paste', 'Delete']);
-  // Move to…: a menu of the lanes, the one they are in checked and not to be chosen.
+  // Move to… lists the lanes, with the current one checked and disabled.
   contextButton(el, 'Move to…').click();
   await until(() => !!el.querySelector('to-menu.board-moveto [popover]:popover-open'));
   const items = [...el.querySelectorAll<HTMLButtonElement>('to-menu.board-moveto [role^=menuitem]')];
@@ -612,7 +598,7 @@ test('a tap on a card outside its title chooses it with the bar under it; Move t
   key(el.querySelector<HTMLElement>('.board')!, 'ArrowLeft', { altKey: true, ctrlKey: true });
   await settle(el);
   expect(drawn(el)[1]).toEqual(['Doing', ['Write the brief', 'Send invites']]);
-  // Mod+Right: the lane after; the status cells say so.
+  // Mod+Right moves the cards to the next lane by writing their status cells.
   key(el.querySelector<HTMLElement>('.board')!, 'ArrowRight', { ctrlKey: true });
   await settle(el);
   expect(last()).toBe(HEAD + 'Write the brief | Done | Ana\nSend invites | Done |\n' + B);
@@ -626,7 +612,7 @@ test('a tap on a card outside its title chooses it with the bar under it; Move t
   expect(drawn(el)[1]).toEqual(['Doing', []]);
 });
 
-test('Mod+C/V on chosen cards: a table as TLO and our HTML out, cards back in; lines pasted in a title are cards after it', async () => {
+test('copied cards paste as cards, and lines pasted in a title become cards', async () => {
   const { el, last } = await editor();
   await tapGrip(el, 0, 0);
   const board = el.querySelector<HTMLElement>('.board')!;
@@ -642,31 +628,31 @@ test('Mod+C/V on chosen cards: a table as TLO and our HTML out, cards back in; l
   expect(drawn(el)[0]).toEqual(['To do', ['Book the room', 'Buy pens', 'Buy paper']]);
 });
 
-test('a card dragged from anywhere on it, no grip, by a mouse: into another lane before the card under the pointer, a slot where it would land, a ghost, told as ops', async () => {
+test('a mouse drags a card into another lane, with a slot and a ghost', async () => {
   const { el, last, heard } = await editor();
   expect(el.querySelector('.board-grip, [data-board-handle]')).toBeNull();
-  // Pressed on its title's words, not yet typed in.
+  // The press is on the title's words, before the title has focus.
   const g = title(el, 0, 0).tx;
   const h = g.getBoundingClientRect();
   const to = cards(el, 1)[1].getBoundingClientRect();
   const from = cards(el, 0)[0].getBoundingClientRect();
   const at = (type: string, x: number, y: number) => pointer(g, type, x, y, 7);
   at('pointerdown', h.left + 4, h.top + 4);
-  // The mouse's press is the board's: no caret, no words selected under it.
+  // The board takes the press, so there is no caret and no text selection.
   const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: h.left + 4, clientY: h.top + 4 });
   g.dispatchEvent(down);
   expect(down.defaultPrevented).toBe(true);
   at('pointermove', to.left + 40, to.top + 4);
   await settle(el);
   expect(el.over).toEqual({ lane: 1, pos: 1 });
-  // The card leaves its lane; a slot its height is where it would land, before Send invites.
+  // A slot as tall as the card shows where it would land, before Send invites.
   expect(getComputedStyle(cards(el, 0)[0]).display).toBe('none');
   const slot = lanes(el)[1].querySelector<HTMLElement>('.board-slot')!;
   expect(slot.nextElementSibling).toBe(cards(el, 1)[1]);
   expect(Math.abs(slot.getBoundingClientRect().height - from.height)).toBeLessThan(1.5);
   expect(slot.getAttribute('aria-hidden')).toBe('true');
   expect(lanes(el)[0].querySelector('.board-slot')).toBeNull();
-  // A ghost of the card's face follows the pointer, kept from the hands of a screen reader.
+  // A ghost of the card follows the pointer, hidden from screen readers.
   const ghost = document.querySelector<HTMLElement>('.board-ghost')!;
   expect(ghost.querySelector('.board-title')!.textContent).toBe('Book the room');
   expect(ghost.querySelector('.board-person')).not.toBeNull();
@@ -674,7 +660,7 @@ test('a card dragged from anywhere on it, no grip, by a mouse: into another lane
   expect(Math.abs(ghost.getBoundingClientRect().width - from.width)).toBeLessThan(6);
   expect(Math.abs(parseFloat(ghost.style.left) - (to.left + 40 - (h.left + 4 - from.left)))).toBeLessThan(2);
   at('pointerup', to.left + 40, to.top + 4);
-  // The click the drag ends with is no tap: nothing chosen, no caret.
+  // The click that ends the drag does not count as a tap: nothing is selected and no caret is placed.
   const click = new MouseEvent('click', { bubbles: true, cancelable: true });
   el.querySelector('.board')!.dispatchEvent(click);
   expect(click.defaultPrevented).toBe(true);
@@ -687,22 +673,22 @@ test('a card dragged from anywhere on it, no grip, by a mouse: into another lane
     ['Done', []],
   ]);
   expect(last()).toBe(HEAD + A + 'Book the room | Doing | Ben\n' + C);
-  // The page heard the move as ops before its text, ops that make the same board from the one before.
+  // The page received the move as ops before the text, and the ops give the same board.
   const [ops, text] = heard.slice(-2) as [{ ops: Op[]; base: number }, string];
   expect(text).toBe(last());
   expect(write(applyAll(parse(BOARD), ops.ops))).toBe(text);
-  // One undo brings it back.
+  // One undo reverts it.
   await undo(el);
   expect(last()).toBe(BOARD);
   el.dispatchEvent(new CustomEvent('docredo', { cancelable: true }));
   await settle(el);
   expect(last()).toBe(HEAD + A + 'Book the room | Doing | Ben\n' + C);
-  // Into an empty lane, past its end, from the card's chips.
+  // Drag by the card's chips into an empty lane, past its end.
   const empty = lanes(el)[0].getBoundingClientRect();
   drag(meta(el, 1, 0), empty.left + 40, empty.bottom - 6, 8);
   await settle(el);
   expect(drawn(el)[0]).toEqual(['To do', ['Write the brief']]);
-  // Escape lets a drag go: the card where it was.
+  // Escape cancels a drag.
   const now = last();
   const c = cards(el, 1)[0].getBoundingClientRect();
   pointer(cards(el, 1)[0], 'pointerdown', c.left + 8, c.top + 8, 9);
@@ -716,7 +702,7 @@ test('a card dragged from anywhere on it, no grip, by a mouse: into another lane
   expect(document.querySelector('.board-ghost')).toBe(null);
 });
 
-test('a mouse moves 6px before a press carries: less is a click, which puts the caret where it was in a title, or chooses the card', async () => {
+test('a mouse press that moves less than 6px is a click', async () => {
   const { el } = await editor();
   const card = cards(el, 1)[0];
   const r = card.getBoundingClientRect();
@@ -732,7 +718,7 @@ test('a mouse moves 6px before a press carries: less is a click, which puts the 
   el.querySelector('.board')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   await settle(el);
   expect(el.value).toBe(BOARD);
-  // A click, moved less: the card chosen; on a title's words, the caret where it was clicked.
+  // A click outside the title selects the card. A click on the title's words places the caret there.
   pointer(meta(el, 1, 0), 'pointerdown', r.left + 10, r.bottom - 10, 22);
   pointer(meta(el, 1, 0), 'pointermove', r.left + 13, r.bottom - 8, 22);
   pointer(meta(el, 1, 0), 'pointerup', r.left + 13, r.bottom - 8, 22);
@@ -752,7 +738,7 @@ test('a mouse moves 6px before a press carries: less is a click, which puts the 
   await settle(el);
   expect(document.activeElement).toBe(x);
   expect(title(el, 0, 0).sel?.focus.offset).toBe(4);
-  // Pressed in the words being typed, the press is the words': no drag.
+  // A press inside the title being edited belongs to the text and starts no drag.
   pointer(x, 'pointerdown', p.left + 1, w.top + 4, 24);
   pointer(x, 'pointermove', p.left + 80, w.top + 40, 24);
   await settle(el);
@@ -760,12 +746,12 @@ test('a mouse moves 6px before a press carries: less is a click, which puts the 
   pointer(x, 'pointerup', p.left + 80, w.top + 40, 24);
 });
 
-test('a finger: moved at once it scrolls and carries nothing; held a moment the card lifts, the page no longer scrolls, and moved it is carried', async () => {
+test('a finger scrolls when it moves at once, and drags after a hold', async () => {
   const { el, last } = await editor();
   const card = () => cards(el, 1)[0];
   const r = card().getBoundingClientRect();
   const to = lanes(el)[2].getBoundingClientRect();
-  // Moved before the card lifts: the page's scroll, no press of the board's (the browser lets it go, pointercancel).
+  // Moving before the card lifts scrolls the page: the browser sends pointercancel.
   pointer(card(), 'pointerdown', r.left + 10, r.top + 10, 31, 'touch');
   pointer(card(), 'pointermove', r.left + 10, r.top + 40, 31, 'touch');
   pointer(card(), 'pointermove', to.left + 40, to.top + 60, 31, 'touch');
@@ -773,11 +759,11 @@ test('a finger: moved at once it scrolls and carries nothing; held a moment the 
   expect(el.carrying).toBe(-1);
   expect(el.lifting).toBe(-1);
   pointer(card(), 'pointercancel', to.left + 40, to.top + 60, 31, 'touch');
-  // A short tap is still a tap: no lift, the card chosen by the click that follows.
+  // A short tap lifts nothing, and the click after it selects the card.
   pointer(card(), 'pointerdown', r.left + 10, r.top + 10, 32, 'touch');
   pointer(card(), 'pointerup', r.left + 10, r.top + 10, 32, 'touch');
   expect(el.lifting).toBe(-1);
-  // Held still, the card lifts; a touchmove then is the board's, not the page's scroll; and the card is carried.
+  // After a hold the card lifts. A touchmove then moves the card instead of scrolling the page.
   pointer(card(), 'pointerdown', r.left + 10, r.top + 10, 33, 'touch');
   await until(() => el.lifting === 0, 'the card never lifted');
   await settle(el);
@@ -796,13 +782,13 @@ test('a finger: moved at once it scrolls and carries nothing; held a moment the 
   await settle(el);
   expect(drawn(el)[2]).toEqual(['Done', ['Write the brief']]);
   expect(last()).toBe(HEAD + 'Write the brief | Done | Ana\n' + B + C);
-  // A touchmove with no card lifted is the page's.
+  // With no card lifted, a touchmove scrolls the page.
   const free = new TouchEvent('touchmove', { bubbles: true, cancelable: true });
   cards(el, 0)[0].dispatchEvent(free);
   expect(free.defaultPrevented).toBe(false);
 });
 
-test('while a card is carried near an edge the board scrolls: its lanes sideways, and a lane’s cards where the page gives a lane a height', async () => {
+test('dragging a card near an edge scrolls the board or the lane', async () => {
   await page.viewport(1100, 800);
   const { el } = await editor((await def.templates!()).find((x) => x.id === 'pipeline')!.doc);
   const board = el.querySelector<HTMLElement>('.board')!;
@@ -815,7 +801,7 @@ test('while a card is carried near an edge the board scrolls: its lanes sideways
   pointer(cards(el, 0)[0], 'pointerup', b.right - 8, r.top + 30, 41);
   await settle(el);
   board.scrollLeft = 0;
-  // A lane of its own height: its cards scroll under a card held near its foot.
+  // A lane with a height of its own scrolls when a card is held near its bottom.
   el.style.setProperty('--to-board-lane-h', '6rem');
   await settle(el);
   const list = lanes(el)[0].querySelector<HTMLElement>('.board-cards')!;
@@ -830,7 +816,7 @@ test('while a card is carried near an edge the board scrolls: its lanes sideways
   await settle(el);
 });
 
-test('a blank board: To do, Doing and Done, no cards; the focus on the first lane’s name, which Enter renames', async () => {
+test("a blank board has three empty lanes and focuses the first lane's name", async () => {
   const { el, last } = await editor(def.blank());
   expect(def.blank()).toBe('---\nlanes: To do, Doing, Done\n---\nTitle | Status:option\n--- | ---\n');
   expect(drawn(el)).toEqual([
@@ -850,7 +836,7 @@ test('a blank board: To do, Doing and Done, no cards; the focus on the first lan
   expect(document.activeElement).toBe(laneName(el, 0).tx);
 });
 
-test('on a wide screen the lanes are a row that scrolls sideways on its own, the page never wider', async () => {
+test('on a wide screen the lanes scroll sideways and the page does not', async () => {
   await page.viewport(1100, 800);
   const { el } = await editor((await def.templates!()).find((x) => x.id === 'pipeline')!.doc);
   const board = el.querySelector<HTMLElement>('.board')!;
@@ -860,7 +846,7 @@ test('on a wide screen the lanes are a row that scrolls sideways on its own, the
   expect(board.scrollWidth).toBeGreaterThan(board.clientWidth);
   expect(getComputedStyle(board).overflowX).toBe('auto');
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
-  // A card in a lane out of sight is brought into it when its title takes the focus.
+  // Focusing the title of a card in a hidden lane scrolls that lane into view.
   const far = lanes(el).length - 1;
   await el.focusTitle(Number(cards(el, far)[0].dataset.row));
   await settle(el);
@@ -869,7 +855,7 @@ test('on a wide screen the lanes are a row that scrolls sideways on its own, the
   expect(r.right).toBeLessThanOrEqual(box.right + 1);
 });
 
-test('at phone width: the lanes stacked, the full width, cards a finger tall, 16px words, the page never wider', async () => {
+test('at phone width the lanes stack and nothing is wider than the page', async () => {
   await page.viewport(390, 844);
   try {
     const { el } = await editor();
@@ -878,7 +864,7 @@ test('at phone width: the lanes stacked, the full width, cards a finger tall, 16
     expect(a.width).toBeGreaterThan(300);
     for (const x of el.querySelectorAll<HTMLElement>('.board-lane, .board-card')) expect(x.getBoundingClientRect().right).toBeLessThanOrEqual(390);
     for (const c of el.querySelectorAll<HTMLElement>('.board-card')) expect(c.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    // A lane in hand: its buttons and its dots a finger's, and no handles, the lanes being the column's width.
+    // A selected lane has finger-sized buttons and dots. It has no width handles, because lanes fill the column.
     await hold(el, 1);
     expect(shaping(el)).toEqual([false, true, false]);
     const fingers = lanes(el)[1].querySelectorAll<HTMLElement>('.board-hand-tools button, .board-dot');
@@ -888,11 +874,11 @@ test('at phone width: the lanes stacked, the full width, cards a finger tall, 16
     key(laneName(el, 1).tx, 'Escape');
     await settle(el);
     for (const x of el.querySelectorAll<HTMLElement>('.board-title .tx, .board-lane-name .tx')) expect(parseFloat(getComputedStyle(x).fontSize)).toBeGreaterThanOrEqual(16);
-    // The bar, and the bar under chosen cards, each one row inside the screen.
+    // The bar and the bar for selected cards each fit the screen in one row.
     const oneRow = (bar: HTMLElement) => {
       const kids = [...bar.children].filter((x) => (x as HTMLElement).offsetWidth > 0);
       expect(kids.length).toBeGreaterThan(0);
-      // One row: every button and separator centered on the same line (a separator is shorter than a button).
+      // One row: all buttons and separators share a center line. A separator is shorter than a button.
       const mid = (x: Element) => Math.round((x.getBoundingClientRect().top + x.getBoundingClientRect().bottom) / 2);
       expect(new Set(kids.map(mid)).size).toBe(1);
       expect(bar.getBoundingClientRect().right).toBeLessThanOrEqual(390.5);
@@ -906,7 +892,7 @@ test('at phone width: the lanes stacked, the full width, cards a finger tall, 16
   }
 });
 
-test('a template opened draws its lanes and its cards, each card with its fields', async () => {
+test('a template opens with its lanes, cards and fields', async () => {
   const doc = (await def.templates!()).find((x) => x.id === 'project')!.doc;
   const { el } = await editor(doc);
   expect(drawn(el)).toEqual([
@@ -914,7 +900,7 @@ test('a template opened draws its lanes and its cards, each card with its fields
     ['Doing', ['Draft the press release', 'Build the landing page']],
     ['Done', ['Write the launch brief', 'Book the photographer']],
   ]);
-  // Owner a person, Due a day, short, in the reader's language.
+  // Owner is a person, and Due is a short day in the reader's language.
   const card = cards(el, 1)[0];
   expect(card.querySelector<HTMLElement>('.board-person')!.title).toBe('Owner: Maya');
   expect(card.querySelector<HTMLElement>('.board-date')!.title).toBe('Due: 2026-11-09');
@@ -922,7 +908,7 @@ test('a template opened draws its lanes and its cards, each card with its fields
   expect(card.querySelector('.board-fields')).toBeNull();
 });
 
-test('every lane and every card has a name: the lane’s, the card’s title; the card and its title say which card in which lane', async () => {
+test('lanes and cards have accessible names that say which card in which lane', async () => {
   const { el } = await editor();
   expect(lanes(el).map((l) => l.getAttribute('aria-label'))).toEqual(['To do', 'Doing', 'Done']);
   expect([...el.querySelectorAll('.board-card')].map((c) => c.getAttribute('aria-label'))).toEqual(['Book the room', 'Write the brief', 'Send invites']);
@@ -933,7 +919,7 @@ test('every lane and every card has a name: the lane’s, the card’s title; th
   expect(el.querySelector('.board')!.getAttribute('aria-label')).toBe('Board');
 });
 
-test('Left at a title’s start and Right at its end go to the card beside it in the lane before or after; elsewhere they are the caret’s', async () => {
+test('Left and Right at the ends of a title go to the card in the next lane', async () => {
   const { el } = await editor();
   await caretIn(el, title(el, 1, 1), 2);
   key(title(el, 1, 1).tx, 'ArrowRight');
@@ -942,17 +928,17 @@ test('Left at a title’s start and Right at its end go to the card beside it in
   await caretIn(el, title(el, 1, 1));
   key(title(el, 1, 1).tx, 'ArrowRight');
   await settle(el);
-  // Done has no card: its name.
+  // Done has no card, so its name takes the focus.
   expect(document.activeElement).toBe(laneName(el, 2).tx);
   await caretIn(el, title(el, 1, 1), 0);
   key(title(el, 1, 1).tx, 'ArrowLeft');
   await settle(el);
-  // To do holds one card: its last.
+  // To do has one card, so the focus goes to it.
   expect(document.activeElement).toBe(title(el, 0, 0).tx);
   expect(title(el, 0, 0).sel?.focus.offset).toBe('Book the room'.length);
 });
 
-test('a card opened (Alt+Enter, Open, a double click) is its fields in a dialog; Done keeps them as one step, the lane a move; Escape keeps nothing', async () => {
+test("a card's dialog saves its fields as one step, and Escape cancels", async () => {
   const { el, last } = await editor();
   await caretIn(el, title(el, 1, 0), 4);
   key(title(el, 1, 0).tx, 'Enter', { altKey: true });
@@ -964,7 +950,7 @@ test('a card opened (Alt+Enter, Open, a double click) is its fields in a dialog;
   expect(fields().map((f) => f.querySelector('span')!.textContent)).toEqual(['Task', 'Status', 'Owner']);
   const inputs = () => dialog().querySelectorAll<HTMLInputElement>('.board-field input');
   expect(document.activeElement).toBe(inputs()[0]);
-  // The status column is a list of the lanes, its options the column's own words.
+  // The status column is a list of the lanes, with the column's own words.
   const select = dialog().querySelector<HTMLSelectElement>('select')!;
   expect([...select.options].map((o) => o.value)).toEqual(['To do', 'Doing', 'Done']);
   expect(select.value).toBe('Doing');
@@ -978,12 +964,12 @@ test('a card opened (Alt+Enter, Open, a double click) is its fields in a dialog;
   await settle(el);
   await until(() => !dialog().dialog?.open);
   expect(last()).toBe(HEAD + 'Write the brief | Done | Ana Lee\n' + B + C);
-  // The focus back in the card's title, where it now is, the caret where it was.
+  // The focus returns to the card's title in its new place, with the caret where it was.
   await settle(el);
   expect(document.activeElement).toBe(title(el, 2, 0).tx);
   await undo(el);
   expect(last()).toBe(BOARD);
-  // Chosen, Open in the bar under it; Escape: nothing written, the card chosen again.
+  // Open in the bar for a selected card. Escape writes nothing and selects the card again.
   await tapGrip(el, 0, 0);
   contextButton(el, 'Open').click();
   await until(() => !!dialog().dialog?.open);
@@ -995,7 +981,7 @@ test('a card opened (Alt+Enter, Open, a double click) is its fields in a dialog;
   await settle(el);
   expect(last()).toBe(BOARD);
   expect(ranged(el)).toEqual(['Book the room']);
-  // A double click on the card's fields; the dialog's Delete takes it away.
+  // A double click on the card's fields opens it, and Delete in the dialog removes it.
   cards(el, 0)[0]
     .querySelector('.board-meta')!
     .dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
@@ -1007,7 +993,7 @@ test('a card opened (Alt+Enter, Open, a double click) is its fields in a dialog;
   expect(drawn(el)[0]).toEqual(['To do', []]);
 });
 
-test('Done writes the fields typed alone: what an edit from elsewhere changed while the dialog was open stays', async () => {
+test('Done writes only the edited fields, so changes made elsewhere stay', async () => {
   const head = '---\nlanes: To do, Doing, Done\n---\nTask | Status:option | Owner | Due:date\n--- | --- | --- | ---\n';
   const rest = 'Book the room | To do | Ben | 2026-11-02\n';
   const { el, last } = await editor(head + 'Write the brief | Doing | Ana | 2026-11-01\n' + rest);
@@ -1017,12 +1003,12 @@ test('Done writes the fields typed alone: what an edit from elsewhere changed wh
   await until(() => !!dialog().dialog?.open);
   await settle(el);
   const inputs = () => dialog().querySelectorAll<HTMLInputElement>('.board-field input');
-  // A date asks for the order it is typed in, in the page's language.
+  // The date field's hint gives the order of day and month in the page's language.
   expect(inputs()[2].placeholder).toBe('YYYY-MM-DD');
   inputs()[1].value = 'Ana Lee';
   inputs()[1].dispatchEvent(new Event('input', { bubbles: true }));
   await settle(el);
-  // Someone else renames the card, moves it to Done and changes its date; then Done here.
+  // Another person renames the card, moves it to Done and changes its date. Then Done is pressed here.
   el.value = head + 'Write the whole brief | Done | Ana | 2026-11-09\n' + rest;
   await settle(el);
   inputs()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
@@ -1031,7 +1017,7 @@ test('Done writes the fields typed alone: what an edit from elsewhere changed wh
   expect(last()).toBe(head + 'Write the whole brief | Done | Ana Lee | 2026-11-09\n' + rest);
 });
 
-test('a finger held half a second on a card chooses it, the bar under it up, and the click after is no tap; moved then, it is carried', async () => {
+test('holding a finger on a card selects it, and moving after the hold drags it', async () => {
   const { el } = await editor();
   const g = grip(el, 1, 0);
   const h = g.getBoundingClientRect();
@@ -1043,7 +1029,7 @@ test('a finger held half a second on a card chooses it, the bar under it up, and
   await settle(el);
   expect(el.value).toBe(BOARD);
   expect(ranged(el)).toEqual(['Write the brief']);
-  // Held again, then moved: carried after all.
+  // Hold again and move: the card is dragged.
   pointer(g, 'pointerdown', h.left + 4, h.top + 4, 10, 'touch');
   await until(() => el.lifting === 0);
   const to = lanes(el)[2].getBoundingClientRect();
@@ -1053,7 +1039,7 @@ test('a finger held half a second on a card chooses it, the bar under it up, and
   expect(drawn(el)[2]).toEqual(['Done', ['Write the brief']]);
 });
 
-test('the bar hands the cards to the Spreadsheet: the same table, opened where the page’s host says documents open', async () => {
+test('the bar opens the same table in the Spreadsheet where the host opens documents', async () => {
   const { el } = await editor();
   const open = vi.spyOn(window, 'open').mockImplementation(() => null);
   const link = host.link;
@@ -1070,13 +1056,13 @@ test('the bar hands the cards to the Spreadsheet: the same table, opened where t
   }
 });
 
-test('another’s ops taken in (applyRemote): the board drawn again, nothing told back, and an undo takes back only what was done here', async () => {
+test("undo after another person's ops takes back only the local change", async () => {
   const { el, last, heard, applyRemote } = await editor();
   await caretIn(el, title(el, 0, 0));
   await type(el, () => title(el, 0, 0), '!');
   const mine = last()!;
   const told = heard.length;
-  // Someone else carries Send invites (row 2) to Done.
+  // Another person moves Send invites (row 2) to Done.
   applyRemote(moveCard(parse(mine), 2, 'Done', 0));
   await settle(el);
   expect(drawn(el)).toEqual([
@@ -1093,7 +1079,7 @@ test('another’s ops taken in (applyRemote): the board drawn again, nothing tol
   ]);
 });
 
-test('read-only: no bar and no lane in hand, nothing typed or carried, and a card activated is picked with its table and its row', async () => {
+test('a read-only board allows no edits, and activating a card picks it', async () => {
   const { el, heard } = await board(BOARD, { readOnly: true });
   const picks: Picked[] = [];
   el.addEventListener('docpick', (e) => picks.push((e as DocPick).detail));
@@ -1109,12 +1095,12 @@ test('read-only: no bar and no lane in hand, nothing typed or carried, and a car
   const typed = new InputEvent('beforeinput', { inputType: 'insertText', data: 'x', bubbles: true, cancelable: true, composed: true });
   title(el, 1, 0).tx.dispatchEvent(typed);
   expect(typed.defaultPrevented).toBe(true);
-  // A card activated: a click on its title, Enter on it; the page is told which (the table's block, the card's row).
+  // A click on the title or Enter on it tells the page which card, by the table's block and the card's row.
   title(el, 1, 1).tx.click();
   expect(picks).toStrictEqual([{ at: 0, row: 2 }]);
   key(title(el, 0, 0).tx, 'Enter');
   expect(picks.at(-1)).toStrictEqual({ at: 0, row: 1 });
-  // A drag carries nothing.
+  // A drag moves nothing.
   const to = cards(el, 1)[0].getBoundingClientRect();
   drag(grip(el, 0, 0), to.left + 40, to.top + 4, 11);
   await settle(el);
@@ -1123,14 +1109,14 @@ test('read-only: no bar and no lane in hand, nothing typed or carried, and a car
   expect(el.value).toBe(BOARD);
 });
 
-test('pickable, a card activated while the board can be changed is picked with its table and its row; Shift and a click chooses it, a drag still carries it', async () => {
+test('on a pickable board a click picks a card, Shift and click selects it', async () => {
   const { el, last, heard } = await editor();
   const picks: Picked[] = [];
   el.addEventListener('docpick', (e) => picks.push((e as DocPick).detail));
   el.pickable = true;
   await settle(el);
   expect(el.hasAttribute('pickable')).toBe(true);
-  // A click on a card's fields, or on the card around them: picked, and not chosen.
+  // A click on a card's fields, or on the card around them, picks it without selecting it.
   cards(el, 1)[0].querySelector<HTMLElement>('.board-meta')!.click();
   cards(el, 0)[0].click();
   await settle(el);
@@ -1139,13 +1125,13 @@ test('pickable, a card activated while the board can be changed is picked with i
     { at: 0, row: 1 },
   ]);
   expect(ranged(el)).toEqual([]);
-  // A double click on a card opens nothing: the pick was the page's.
+  // A double click opens no dialog, because the page took the pick.
   cards(el, 1)[0]
     .querySelector('.board-meta')!
     .dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
   await settle(el);
   expect(el.querySelector<ToDialog>('to-dialog.board-dialog')!.dialog?.open).toBeFalsy();
-  // A title is still typed in: a click there is the caret's, Enter makes a card.
+  // A title is still editable: a click places the caret and Enter adds a card.
   await caretIn(el, title(el, 1, 1));
   title(el, 1, 1).tx.click();
   key(title(el, 1, 1).tx, 'Enter');
@@ -1154,7 +1140,7 @@ test('pickable, a card activated while the board can be changed is picked with i
   expect(drawn(el)[1]).toEqual(['Doing', ['Write the brief', 'Send invites', '']]);
   await undo(el);
   expect(last()).toBe(BOARD);
-  // From the keys: Escape in a title chooses its card, and Enter on it picks it; it stays chosen, nothing changed.
+  // Escape in a title selects its card, and Enter then picks it. The card stays selected.
   const board = el.querySelector<HTMLElement>('.board')!;
   await caretIn(el, title(el, 1, 1));
   key(title(el, 1, 1).tx, 'Escape');
@@ -1166,14 +1152,14 @@ test('pickable, a card activated while the board can be changed is picked with i
   expect(picks.at(-1)).toStrictEqual({ at: 0, row: 2 });
   expect(ranged(el)).toEqual(['Send invites']);
   expect(last()).toBe(BOARD);
-  // Shift and a click chooses the card (a click alone picks it), and Enter picks it.
+  // Shift and click selects the card, and Enter picks it.
   key(board, 'Escape');
   await settle(el);
   await tapGrip(el, 0, 0, { shiftKey: true });
   expect(ranged(el)).toEqual(['Book the room']);
   key(board, 'Enter');
   expect(picks.at(-1)).toStrictEqual({ at: 0, row: 1 });
-  // A drag carries it, told as ops, and picks nothing.
+  // A drag moves the card and picks nothing.
   const told = heard.length;
   const to = cards(el, 1)[1].getBoundingClientRect();
   drag(grip(el, 0, 0), to.left + 40, to.top + 4, 12);
@@ -1183,7 +1169,7 @@ test('pickable, a card activated while the board can be changed is picked with i
   expect(picks).toHaveLength(4);
 });
 
-test('not pickable, as a board is unless the page asks: a tap on a card chooses it and nothing is picked', async () => {
+test('a board that is not pickable selects a card on tap and picks nothing', async () => {
   const { el } = await editor();
   const picks: Picked[] = [];
   el.addEventListener('docpick', (e) => picks.push((e as DocPick).detail));
@@ -1196,7 +1182,7 @@ test('not pickable, as a board is unless the page asks: a tap on a card chooses 
   title(el, 0, 0).tx.click();
   key(title(el, 0, 0).tx, 'Enter');
   await settle(el);
-  // Enter on a card chosen whole is Edit, as ever: the caret back in its title.
+  // Enter on a selected card starts editing its title.
   await tapGrip(el, 1, 1);
   key(el.querySelector<HTMLElement>('.board')!, 'Enter');
   await settle(el);
@@ -1204,11 +1190,17 @@ test('not pickable, as a board is unless the page asks: a tap on a card chooses 
   expect(picks).toStrictEqual([]);
 });
 
-/** Every op the page was told, in order. */
+/** The ops the page received, in order. */
 const opsOf = (heard: Heard[]) => heard.flatMap((h) => (typeof h === 'string' ? [] : h.ops));
-/** An op a card's move makes (model.ts moveCard): its status cell (the second column, never forced), or its row taken out and put in again. */
+/**
+ * An op that a card move makes (moveCard in model.ts): a write to the status cell (the second column), or the card's
+ * row removed and inserted.
+ */
 const aMove = (op: Op) => (op.op === 'cells' && op.at === 0 && op.c === 1 && op.values.length === 1 && op.values[0].length === 1 && !op.force) || (op.op === 'rows' && op.at === 0 && op.n === 1);
-/** Ops told one after another on `text`, read as a host that takes only moves reads them: each a move's, and every row put in one taken out as it was. */
+/**
+ * Applies the ops in order to `text` as a host that accepts only moves would check them. Each must be part of a move,
+ * and an inserted row must equal a removed one.
+ */
 function movesOnly(text: string, ops: Op[]): boolean {
   let doc = parse(text);
   const out: string[] = [];
@@ -1225,7 +1217,7 @@ function movesOnly(text: string, ops: Op[]): boolean {
   return !out.length;
 }
 
-test('carried only: no bar and no lane in hand, the words shown and not typed; typing, Enter, a paste, a cut, Delete and Mod+D change nothing', async () => {
+test('a carried-only board ignores typing, Enter, paste, cut, Delete and Mod+D', async () => {
   const { el, heard } = await editor();
   el.carryOnly = true;
   await settle(el);
@@ -1234,13 +1226,13 @@ test('carried only: no bar and no lane in hand, the words shown and not typed; t
   await hold(el, 0);
   expect(el.querySelector('[data-shaping], .board-handle, .board-dots, .board-hand-tools')).toBeNull();
   for (const x of el.querySelectorAll<ToText>('to-text')) expect(x.tx.getAttribute('contenteditable')).toBe('false');
-  // Typed into a title or a lane's name: refused before it hears it.
+  // Input to a title or a lane's name is refused before it reaches the text.
   for (const x of [title(el, 1, 0), laneName(el, 0)]) {
     const typed = new InputEvent('beforeinput', { inputType: 'insertText', data: 'x', bubbles: true, cancelable: true, composed: true });
     x.tx.dispatchEvent(typed);
     expect(typed.defaultPrevented).toBe(true);
   }
-  // Enter in a title or in an empty lane's name adds no card; Backspace, Delete and Mod+D in a title change nothing.
+  // Enter in a title or an empty lane's name adds no card. Backspace, Delete and Mod+D in a title change nothing.
   await caretIn(el, title(el, 1, 0));
   key(title(el, 1, 0).tx, 'Enter');
   input(title(el, 1, 0), 'insertParagraph');
@@ -1248,16 +1240,16 @@ test('carried only: no bar and no lane in hand, the words shown and not typed; t
   input(title(el, 1, 0), 'deleteContentForward');
   key(title(el, 1, 0).tx, 'd', { ctrlKey: true });
   input(laneName(el, 2), 'insertParagraph');
-  // Lines pasted into a title; cards pasted, cut, deleted and duplicated where they are chosen.
+  // Pasting lines into a title, and pasting, cutting, deleting and duplicating selected cards.
   await clip(el, 'paste', title(el, 0, 0).tx, { 'text/plain': 'Buy pens\nBuy paper\n' });
   const board = el.querySelector<HTMLElement>('.board')!;
   await tapGrip(el, 1, 0);
-  // The bar under them holds what carries them, and Copy.
+  // The bar for selected cards has only the move buttons and Copy.
   expect([...el.querySelectorAll('.board-context button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Move up', 'Move down', 'Open', 'Move to…', 'Copy']);
   await clip(el, 'paste', board, { 'text/plain': 'Task | Status:option | Owner\n--- | --- | ---\nBuy pens | To do | Ana\n' });
   const cut = await clip(el, 'cut', board);
   expect(cut.getData('text/plain')).toBe('');
-  // Delete and Backspace take nothing away, and the card stays chosen, the bar under it up.
+  // Delete and Backspace remove nothing, and the card stays selected.
   key(board, 'Delete');
   key(board, 'Backspace');
   await settle(el);
@@ -1265,7 +1257,7 @@ test('carried only: no bar and no lane in hand, the words shown and not typed; t
   expect(el.querySelector('.board-context button')).not.toBeNull();
   key(board, 'd', { ctrlKey: true });
   await settle(el);
-  // A copy still copies: it changes nothing.
+  // Copy still works, since it changes nothing.
   await tapGrip(el, 0, 0);
   expect((await clip(el, 'copy', board)).getData('text/plain')).toContain('Book the room | To do | Ben');
   expect(heard).toStrictEqual([]);
@@ -1275,7 +1267,7 @@ test('carried only: no bar and no lane in hand, the words shown and not typed; t
     ['Doing', ['Write the brief', 'Send invites']],
     ['Done', []],
   ]);
-  // Not carried only again: the bar, the menus and the words typed come back.
+  // With carried-only off again, the bar, the menus and typing return.
   el.carryOnly = false;
   await settle(el);
   expect(el.querySelector('to-bar.board-bar')).not.toBeNull();
@@ -1284,7 +1276,7 @@ test('carried only: no bar and no lane in hand, the words shown and not typed; t
   for (const x of el.querySelectorAll<ToText>('.board-title')) expect(x.tx.getAttribute('contenteditable')).toBe('true');
 });
 
-test('a title focused is outlined, never given a field’s ground: typed, carried only and read-only alike', async () => {
+test('a focused title is outlined in all modes, with no field background', async () => {
   const look = async (el: ToBoardEditor) => {
     title(el, 0, 0).tx.focus();
     await settle(el);
@@ -1300,17 +1292,17 @@ test('a title focused is outlined, never given a field’s ground: typed, carrie
   expect(await look(el)).toEqual(['rgba(0, 0, 0, 0)', 'solid']);
 });
 
-test('carried only, a card is carried by a drag, the keys, Move to… and its dialog’s lane, and every op told is its move; an undo takes one back', async () => {
+test('on a carried-only board all ways of moving a card send only move ops', async () => {
   const { el, last, heard } = await editor();
   el.carryOnly = true;
   await settle(el);
-  // Mod+Alt+Right in a title: the card to the lane after.
+  // Mod+Alt+Right in a title moves the card to the next lane.
   await el.focusTitle(0);
   await settle(el);
   key(title(el, 1, 0).tx, 'ArrowRight', { altKey: true, ctrlKey: true });
   await settle(el);
   expect(drawn(el)[2]).toEqual(['Done', ['Write the brief']]);
-  // Mod+Left on a chosen card: to the lane before.
+  // Mod+Left on a selected card moves it to the previous lane.
   await tapGrip(el, 2, 0);
   key(el.querySelector<HTMLElement>('.board')!, 'ArrowLeft', { ctrlKey: true });
   await settle(el);
@@ -1322,12 +1314,12 @@ test('carried only, a card is carried by a drag, the keys, Move to… and its di
   el.querySelectorAll<HTMLButtonElement>('to-menu.board-moveto [role^=menuitem]')[0].click();
   await settle(el);
   expect(drawn(el)[0]).toEqual(['To do', ['Book the room', 'Write the brief']]);
-  // A drag, into Doing before Send invites.
+  // Drag into Doing, before Send invites.
   const to = cards(el, 1)[0].getBoundingClientRect();
   drag(grip(el, 0, 0), to.left + 40, to.top + 4, 13);
   await settle(el);
   expect(drawn(el)[1]).toEqual(['Doing', ['Book the room', 'Send invites']]);
-  // The dialog: every field shown, the lane alone changed; a field's words are never written, and there is no Delete.
+  // The dialog shows all fields but writes only the lane, and has no Delete.
   await el.focusTitle(Number(cards(el, 1)[1].dataset.row));
   await settle(el);
   key(title(el, 1, 1).tx, 'Enter', { altKey: true });
@@ -1352,24 +1344,24 @@ test('carried only, a card is carried by a drag, the keys, Move to… and its di
     ['Done', ['Send invites']],
   ]);
   expect(last()).toContain('\nSend invites | Done |\n');
-  // Every op told is a move's, and the ops make the board the page was told.
+  // Each op belongs to a move, and the ops give the board the page was told.
   const ops = opsOf(heard);
   expect(ops.length).toBeGreaterThan(0);
   expect(ops.filter((op) => !aMove(op))).toStrictEqual([]);
   expect(write(applyAll(parse(BOARD), ops))).toBe(last());
-  // An undo takes the last move back, as a move.
+  // Undo reverts the last move with move ops.
   const told = heard.length;
   await undo(el);
   expect(drawn(el)[1]).toEqual(['Doing', ['Book the room', 'Send invites']]);
   expect(opsOf(heard.slice(told)).filter((op) => !aMove(op))).toStrictEqual([]);
 });
 
-test('carried only, Mod+Z takes each move back as a move, the card and its row where they were; a redo makes it again; another’s ops are carried', async () => {
+test('on a carried-only board undo and redo are sent as moves', async () => {
   const FOUR = HEAD + 'A | To do | Ana\nB | Doing | Ben\nC | Doing |\nD | Done |\n';
   const { el, last, heard, applyRemote } = await editor(FOUR);
   el.carryOnly = true;
   await settle(el);
-  // B across with Mod+Alt+Right (its cell and its row), then along Done with Alt+Up (its row).
+  // Move B to the next lane with Mod+Alt+Right (its cell and its row), then up Done with Alt+Up (its row).
   await el.focusTitle(1);
   await settle(el);
   key(title(el, 1, 0).tx, 'ArrowRight', { altKey: true, ctrlKey: true });
@@ -1382,7 +1374,7 @@ test('carried only, Mod+Z takes each move back as a move, the card and its row w
     ['Doing', ['C']],
     ['Done', ['B', 'D']],
   ]);
-  // Mod+Z twice, as the page's keys: each move taken back as a move, the document as it was.
+  // Two undos restore the document, each sent as a move.
   const told = heard.length;
   key(title(el, 2, 0).tx, 'z', { ctrlKey: true });
   await settle(el);
@@ -1392,18 +1384,18 @@ test('carried only, Mod+Z takes each move back as a move, the card and its row w
   expect(last()).toBe(FOUR);
   expect(opsOf(heard.slice(told)).map((o) => o.op)).toEqual(['rows', 'rows', 'rows', 'rows', 'cells']);
   expect(movesOnly(moved, opsOf(heard.slice(told)))).toBe(true);
-  // Nothing more to take back: what the board was given is out of reach.
+  // Undo stops at the document the board was given.
   const none = heard.length;
   await undo(el);
   expect(heard.length).toBe(none);
-  // A redo makes each move again, as a move.
+  // Redo makes each move again, sent as a move.
   for (let i = 0; i < 2; i++) {
     el.dispatchEvent(new CustomEvent('docredo', { cancelable: true }));
     await settle(el);
   }
   expect(last()).toBe(moved);
   expect(movesOnly(FOUR, opsOf(heard.slice(none)))).toBe(true);
-  // Someone else carries C to To do; an undo here takes back B's last move alone, still as a move.
+  // Another person moves C to To do. Undo here reverts only B's last move.
   const remote = moveCard(parse(moved), 1, 'To do', 0);
   applyRemote(remote);
   await settle(el);
@@ -1419,7 +1411,7 @@ test('carried only, Mod+Z takes each move back as a move, the card and its row w
   expect(write(applyAll(parse(theirs), opsOf(heard.slice(mine))))).toBe(last());
 });
 
-test('carried only, an undo of an edit made before is refused; a new document’s history starts over', async () => {
+test('a carried-only board does not undo earlier edits, and a new document clears the history', async () => {
   const { el, last, heard } = await editor();
   await caretIn(el, title(el, 0, 0));
   await type(el, () => title(el, 0, 0), '!');
@@ -1431,7 +1423,7 @@ test('carried only, an undo of an edit made before is refused; a new document’
   await undo(el);
   expect(last()).toBe(typed);
   expect(heard.length).toBe(told);
-  // Given a new document, the board's moves are undone again.
+  // With a new document, moves can be undone again.
   el.value = BOARD;
   await settle(el);
   const to = lanes(el)[2].getBoundingClientRect();
@@ -1443,7 +1435,7 @@ test('carried only, an undo of an edit made before is refused; a new document’
   expect(opsOf(heard.slice(told)).filter((op) => !aMove(op))).toStrictEqual([]);
 });
 
-test('carried only and pickable: a click on a card, its title too, and Enter on its title pick it; Shift and a click chooses it, a drag carries it', async () => {
+test('a board can be carried only and pickable at once', async () => {
   const { el, last } = await editor();
   const picks: Picked[] = [];
   el.addEventListener('docpick', (e) => picks.push((e as DocPick).detail));
@@ -1461,7 +1453,7 @@ test('carried only and pickable: a click on a card, its title too, and Enter on 
   ]);
   await tapGrip(el, 0, 0, { shiftKey: true });
   expect(ranged(el)).toEqual(['Book the room']);
-  // Enter on it, chosen whole, picks it too.
+  // Enter on a selected card also picks it.
   key(el.querySelector<HTMLElement>('.board')!, 'Enter');
   expect(picks.at(-1)).toStrictEqual({ at: 0, row: 1 });
   const to = cards(el, 1)[1].getBoundingClientRect();
@@ -1471,7 +1463,7 @@ test('carried only and pickable: a click on a card, its title too, and Enter on 
   expect(picks).toHaveLength(4);
 });
 
-test('a card’s face by its columns’ types: the title, the line under it, its amount, its day, its owner’s initials; a lane sums its amounts', async () => {
+test("a card's face follows its column types, and a lane sums its amounts", async () => {
   const { el } = await editor((await def.templates!()).find((x) => x.id === 'pipeline')!.doc);
   const card = cards(el, 0)[0];
   expect(said(title(el, 0, 0))).toBe('Website redesign');
@@ -1481,31 +1473,31 @@ test('a card’s face by its columns’ types: the title, the line under it, its
   expect(card.querySelector<HTMLElement>('.board-date')!.title).toBe('Close: 2026-12-15');
   const person = card.querySelector<HTMLElement>('.board-person')!;
   expect([person.querySelector('[aria-hidden]')!.textContent, person.title]).toEqual(['MP', 'Owner: Maya Patel']);
-  // The same person, the same hue, on every card.
+  // A person has the same color on all cards.
   const hue = (c: HTMLElement) => c.querySelector<HTMLElement>('.board-person')!.style.getPropertyValue('--to-board-hue');
   expect(hue(cards(el, 1)[0])).toBe(hue(card));
   expect(hue(cards(el, 0)[1])).not.toBe(hue(card));
-  // The type: the title the largest and heaviest line, the line under it a second ink.
+  // The title is the largest and heaviest line. The line under it uses the secondary ink.
   const big = getComputedStyle(title(el, 0, 0).tx);
   const line = getComputedStyle(card.querySelector('.board-line')!);
   expect(parseFloat(big.fontSize)).toBeGreaterThan(parseFloat(line.fontSize));
   expect(Number(big.fontWeight)).toBeGreaterThanOrEqual(600);
   expect(line.color).not.toBe(big.color);
-  // Each lane its sum, said to a screen reader; Won and Lost too.
+  // Each lane shows its sum and gives it to screen readers, Won and Lost included.
   const sums = () => lanes(el).map((l) => l.querySelector('.board-sum [aria-hidden]')!.textContent);
   expect(sums()).toEqual(['$20,500', '$48,000', '$22,000', '$30,000', '$18,000', '$40,000']);
   expect(lanes(el)[0].querySelector('.board-sum .sr-only')!.textContent).toBe('Total $20,500');
-  // A card carried, the sums follow it.
+  // The sums update when a card moves.
   const to = lanes(el)[1].getBoundingClientRect();
   drag(meta(el, 0, 0), to.left + 40, to.bottom - 6, 51);
   await settle(el);
   expect(sums().slice(0, 2)).toEqual(['$8,500', '$60,000']);
-  // A board with no money column sums nothing.
+  // A board with no money column shows no sums.
   const { el: plain } = await editor();
   expect(plain.querySelector('.board-sum')).toBeNull();
 });
 
-test('a card’s fields as the page says (cardFields): which columns, in its order, and how; [] the title alone; null the defaults again', async () => {
+test("cardFields sets a card's columns and their order", async () => {
   const { el } = await editor((await def.templates!()).find((x) => x.id === 'pipeline')!.doc);
   el.cardFields = [{ column: 'Close' }, { column: 'owner', as: 'text' }, { column: 'Value', as: 'badge' }, { column: 'Company', as: 'person' }];
   await settle(el);
@@ -1524,7 +1516,7 @@ test('a card’s fields as the page says (cardFields): which columns, in its ord
   expect(card().querySelector('.board-line')!.textContent).toBe('Hudson Bakery');
 });
 
-test('a lane’s kind, as the page says it (laneTone): its tone drawn, won tinted and lost quieter, a kind of the page’s own on data-tone', async () => {
+test("laneTone sets a lane's tone, and unknown kinds go on data-tone", async () => {
   const { el } = await editor();
   el.laneTone = (name) => (name === 'Done' ? 'won' : name === 'To do' ? 'lost' : name === 'Doing' ? 'paused' : null);
   await settle(el);
@@ -1538,13 +1530,13 @@ test('a lane’s kind, as the page says it (laneTone): its tone drawn, won tinte
   expect(lanes(el).every((l) => !l.hasAttribute('data-tone'))).toBe(true);
 });
 
-test('Add lane after the last lane: a lane at the end, its name a field, told first; carried only, the page’s own lanes, told and made by none', async () => {
+test('Add lane adds a lane at the end with its name as a field', async () => {
   const { el, heard } = await editor();
   const told: unknown[] = [];
   el.addEventListener('laneadd', (e) => told.push((e as CustomEvent).detail));
   const add = () => el.querySelector<HTMLButtonElement>('.board-add-lane');
   expect(add()!.textContent!.trim()).toBe('Add lane');
-  // Last in the board, after the lanes.
+  // The button is last in the board, after the lanes.
   expect(add()!.previousElementSibling).toBe(lanes(el)[2]);
   add()!.click();
   await settle(el);
@@ -1553,7 +1545,7 @@ test('Add lane after the last lane: a lane at the end, its name a field, told fi
   expect(laneName(el, 3).tx.getAttribute('contenteditable')).toBe('true');
   await undo(el);
   await settle(el);
-  // Carried only, no lane is added here: no button, until the page makes its lanes itself.
+  // A carried-only board has no Add lane button unless the page makes the lanes itself.
   heard.length = 0;
   el.carryOnly = true;
   await settle(el);
@@ -1570,7 +1562,7 @@ test('Add lane after the last lane: a lane at the end, its name a field, told fi
   expect(add()).toBeNull();
 });
 
-test('startRename(i): lane i’s name a field, from a page’s own control; nothing where the lanes may not be changed', async () => {
+test("startRename(i) opens a lane's name as a field where lanes may change", async () => {
   const { el } = await editor();
   el.startRename(2);
   await settle(el);
@@ -1584,7 +1576,7 @@ test('startRename(i): lane i’s name a field, from a page’s own control; noth
   expect(carried.renaming).toBe(-1);
 });
 
-test('a lane’s name says how to rename it on this device; a finger’s double tap renames it, a single tap does not', async () => {
+test("a lane's name says how to rename it, and a double tap does so", async () => {
   const { el } = await editor();
   expect(laneName(el, 0).getAttribute('title')).toBe('Double-click to rename');
   const real = window.matchMedia;
@@ -1603,7 +1595,7 @@ test('a lane’s name says how to rename it on this device; a finger’s double 
   tap(14);
   await settle(el);
   expect(el.renaming).toBe(1);
-  // Two taps far apart are two taps.
+  // Two taps far apart in time are not a double tap.
   const other = (await editor()).el;
   const far = (x: number) => laneName(other, 1).dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', clientX: x, clientY: 10 }));
   far(10);
@@ -1612,7 +1604,7 @@ test('a lane’s name says how to rename it on this device; a finger’s double 
   expect(other.renaming).toBe(-1);
 });
 
-test('at phone width the bar’s every button is on the screen, Undo and Redo too, the count left to the lanes', async () => {
+test("at phone width all the bar's buttons are on the screen", async () => {
   await page.viewport(390, 844);
   try {
     const { el } = await editor();
@@ -1628,7 +1620,7 @@ test('at phone width the bar’s every button is on the screen, Undo and Redo to
 
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 const handleOf = (el: HTMLElement, i: number, edge: 'start' | 'end') => lanes(el)[i].querySelector<HTMLElement>(`.board-handle[data-edge="${edge}"]`)!;
-/** A handle pressed by a mouse and moved `dx` px, a step at a time; let go there unless `hold` says not. */
+/** Presses a handle with the mouse and moves it `dx` px in steps. Releases it unless `hold` is set. */
 async function pull(el: ToBoardEditor, i: number, edge: 'start' | 'end', dx: number, { id = 31, letGo = true } = {}) {
   const r = handleOf(el, i, edge).getBoundingClientRect();
   const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
@@ -1641,13 +1633,13 @@ async function pull(el: ToBoardEditor, i: number, edge: 'start' | 'end', dx: num
   await settle(el);
 }
 
-test('a lane in hand: a double click on its head, or a finger’s tap, puts it in hand, one at a time; its handles, its dots along the top, its buttons; no lane menu anywhere', async () => {
+test("a double click or a tap on a lane's head selects it, one at a time", async () => {
   const { el, last } = await editor();
   expect(el.querySelector('.board-more, to-menu.board-menu, to-menu.board-color-menu, .board-lane [aria-haspopup]')).toBeNull();
   expect(el.querySelector('[data-shaping], .board-handle, .board-dots, .board-hand-tools')).toBeNull();
   await hold(el, 1);
   expect(shaping(el)).toEqual([false, true, false]);
-  // The handles: a strip the lane's height at each edge, a separator the keys move.
+  // The handles are separators as tall as the lane, one at each edge, which arrow keys move.
   const lane = lanes(el)[1].getBoundingClientRect();
   expect(
     (['start', 'end'] as const).map((edge) => {
@@ -1664,7 +1656,7 @@ test('a lane in hand: a double click on its head, or a finger’s tap, puts it i
   expect(Math.abs(end.left + end.width / 2 - lane.right)).toBeLessThanOrEqual(2);
   expect(Math.abs(start.left + start.width / 2 - lane.left)).toBeLessThanOrEqual(2);
   expect(getComputedStyle(handleOf(el, 1, 'end')).cursor).toBe('ew-resize');
-  // The dots: no color, then the palette, the lane's own ringed, along the top of its head, over its name.
+  // The dots are along the top of the head: no color, then the palette, with the lane's own color ringed.
   const dots = [...lanes(el)[1].querySelectorAll<HTMLButtonElement>('.board-dots button')];
   expect(dots.map((d) => d.getAttribute('aria-label'))).toEqual(['No color', 'Blue', 'Green', 'Amber', 'Red', 'Violet', 'Teal', 'Gray']);
   expect(dots.map((d) => d.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false', 'false']);
@@ -1672,23 +1664,23 @@ test('a lane in hand: a double click on its head, or a finger’s tap, puts it i
   expect(dots[0].getBoundingClientRect().bottom).toBeLessThanOrEqual(laneName(el, 1).getBoundingClientRect().top + 1);
   expect(getComputedStyle(dots[1]).backgroundColor).not.toBe(getComputedStyle(dots[2]).backgroundColor);
   expect(toolNames(el, 1)).toEqual(['Move left', 'Move right', 'Add a card', 'Delete lane']);
-  // One lane at a time; out of hand a lane's head is its name and its count.
+  // One lane is selected at a time. An unselected lane's head has only its name and its count.
   await hold(el, 0);
   expect(shaping(el)).toEqual([true, false, false]);
   expect(lanes(el)[1].querySelector('.board-handle, .board-dots, .board-hand-tools')).toBeNull();
   expect([...lanes(el)[1].querySelector('.board-head')!.children].map((x) => x.className.trim())).toEqual(['board-lane-name', 'board-count']);
-  // A finger's tap on a head puts that lane in hand (the press elsewhere letting the other go).
+  // A tap on a head selects that lane and deselects the other.
   const count = lanes(el)[2].querySelector<HTMLElement>('.board-count')!;
   const c = count.getBoundingClientRect();
   pointer(count, 'pointerdown', c.left + 2, c.top + 2, 41, 'touch');
   pointer(count, 'pointerup', c.left + 2, c.top + 2, 41, 'touch');
   await settle(el);
   expect(shaping(el)).toEqual([false, false, true]);
-  // Putting a lane in hand writes nothing.
+  // Selecting a lane writes nothing.
   expect(last()).toBeUndefined();
 });
 
-test('a lane’s handles: dragged, it is as wide as the pointer makes it as it moves, written as a number of rem when let go; under 10rem it snaps to 8, under 5rem it folds, and a folded lane’s handle drawn out past 8rem opens it', async () => {
+test("a lane's handles resize it, snap at 8rem and fold it under 5rem", async () => {
   const { el, last } = await editor();
   const told: unknown[] = [];
   el.addEventListener('lanelook', (e) => told.push((e as CustomEvent).detail));
@@ -1696,7 +1688,7 @@ test('a lane’s handles: dragged, it is as wide as the pointer makes it as it m
   await hold(el, 1);
   const before = width(1);
   const other = width(0);
-  // The end handle 6rem out: the lane 6rem wider as the pointer moves, nothing written until it is let go.
+  // Drag the end handle 6rem out. The lane widens as the pointer moves, and the width is written on release.
   await pull(el, 1, 'end', 6 * rem(), { letGo: false });
   expect(Math.abs(width(1) - before - 6 * rem())).toBeLessThanOrEqual(1);
   expect(last()).toBeUndefined();
@@ -1710,21 +1702,21 @@ test('a lane’s handles: dragged, it is as wide as the pointer makes it as it m
   expect(handleOf(el, 1, 'end').getAttribute('aria-valuenow')).toBe('23');
   expect(told).toStrictEqual([{ name: 'Doing', look: { width: 23 } }]);
   expect(shaping(el)).toEqual([false, true, false]);
-  // Down to 9rem: it snaps to the least, 8rem.
+  // At 9rem it snaps to the minimum, 8rem.
   await pull(el, 1, 'end', (9 - 23) * rem());
   expect(parse(last()!).head['lane-looks']).toBe('Doing=8');
   expect(Math.abs(width(1) - 8 * rem())).toBeLessThanOrEqual(1);
-  // The start handle out (leftward, the language running left to right) widens it too.
+  // The start handle dragged left also widens it, in a left-to-right language.
   await pull(el, 1, 'start', -4 * rem());
   expect(parse(last()!).head['lane-looks']).toBe('Doing=12');
-  // Under 5rem it folds to its strip, still in hand, its handles on the strip; its width kept for when it opens.
+  // Under 5rem it folds to a strip. It stays selected, keeps its handles, and remembers its width.
   await pull(el, 1, 'end', (4 - 12) * rem());
   expect(lanes(el)[1].hasAttribute('data-collapsed')).toBe(true);
   expect(parse(last()!).head['lane-looks']).toBe('Doing=12 collapsed');
   expect(told.at(-1)).toStrictEqual({ name: 'Doing', look: { width: 12, collapsed: true } });
   expect(shaping(el)).toEqual([false, true, false]);
   expect(handleOf(el, 1, 'end').getClientRects()).toHaveLength(1);
-  // Drawn out short of 8rem it stays folded, and nothing is told; past 8rem it opens at 8rem.
+  // Dragged out to less than 8rem it stays folded and sends nothing. Past 8rem it opens at 8rem.
   const strip = width(1) / rem();
   const n = told.length;
   await pull(el, 1, 'end', (7 - strip) * rem());
@@ -1733,7 +1725,7 @@ test('a lane’s handles: dragged, it is as wide as the pointer makes it as it m
   await pull(el, 1, 'end', (9 - strip) * rem());
   expect(lanes(el)[1].hasAttribute('data-collapsed')).toBe(false);
   expect(parse(last()!).head['lane-looks']).toBe('Doing=8');
-  // Escape while a handle is dragged puts the width back, the lane still in hand.
+  // Escape during the drag restores the width, and the lane stays selected.
   const was = last();
   await pull(el, 1, 'end', 10 * rem(), { letGo: false });
   expect(width(1)).toBeGreaterThan(17 * rem());
@@ -1743,7 +1735,7 @@ test('a lane’s handles: dragged, it is as wide as the pointer makes it as it m
   expect(Math.abs(width(1) - 8 * rem())).toBeLessThanOrEqual(1);
   expect(last()).toBe(was);
   expect(shaping(el)).toEqual([false, true, false]);
-  // The keys: Right a rem wider at the end, Left a rem narrower; from the least, a step wider is the snap.
+  // Right widens by 1rem at the end handle and Left narrows. At the minimum, one step wider goes to the snap width.
   handleOf(el, 1, 'end').focus();
   key(handleOf(el, 1, 'end'), 'ArrowRight');
   await settle(el);
@@ -1754,12 +1746,12 @@ test('a lane’s handles: dragged, it is as wide as the pointer makes it as it m
   key(handleOf(el, 1, 'start'), 'ArrowRight');
   await settle(el);
   expect(parse(last()!).head['lane-looks']).toBe('Doing=10');
-  // Each a step of the undo.
+  // Each key press is one undo step.
   await undo(el);
   expect(parse(last()!).head['lane-looks']).toBe('Doing=11');
 });
 
-test('a lane in hand colored by a dot, renamed by a double click on its name; Escape, a press elsewhere or the focus in a card lets it go, its look kept', async () => {
+test('a dot colors the selected lane, and Escape or a click elsewhere deselects it', async () => {
   const { el, last } = await editor();
   const told: unknown[] = [];
   el.addEventListener('lanelook', (e) => told.push((e as CustomEvent).detail));
@@ -1775,11 +1767,11 @@ test('a lane in hand colored by a dot, renamed by a double click on its name; Es
   expect(dot('Amber').getAttribute('aria-pressed')).toBe('true');
   expect(dot('No color').getAttribute('aria-pressed')).toBe('false');
   expect(shaping(el)).toEqual([false, true, false]);
-  // A double click on its name: a field, the lane still in hand; Escape puts the name back and keeps it in hand.
+  // A double click on its name opens the field. Escape restores the name and the lane stays selected.
   await rename(el, 1);
   expect(laneName(el, 1).tx.getAttribute('contenteditable')).toBe('true');
   expect(shaping(el)).toEqual([false, true, false]);
-  // (The first Escape lets the words chosen go, the second the field, as a name's Escape does.)
+  // The first Escape clears the text selection, the second closes the field.
   key(laneName(el, 1).tx, 'Escape');
   await settle(el);
   expect(shaping(el)).toEqual([false, true, false]);
@@ -1787,7 +1779,7 @@ test('a lane in hand colored by a dot, renamed by a double click on its name; Es
   await settle(el);
   expect(el.renaming).toBe(-1);
   expect(shaping(el)).toEqual([false, true, false]);
-  // Renamed, kept on Enter: still in hand, by its new name.
+  // After a rename with Enter it is still selected, under the new name.
   await rename(el, 1);
   await type(el, () => laneName(el, 1), 'Active');
   input(laneName(el, 1), 'insertParagraph');
@@ -1795,12 +1787,12 @@ test('a lane in hand colored by a dot, renamed by a double click on its name; Es
   expect(said(laneName(el, 1))).toBe('Active');
   expect(parse(last()!).head['lane-looks']).toBe('Active=amber');
   expect(shaping(el)).toEqual([false, true, false]);
-  // Escape, the name shown: let go, the look as it was made.
+  // Escape with the name shown deselects the lane and keeps its color.
   key(laneName(el, 1).tx, 'Escape');
   await settle(el);
   expect(shaping(el)).toEqual([false, false, false]);
   expect(lanes(el)[1].dataset.tone).toBe('amber');
-  // A press elsewhere on the page lets it go; a press on its own head, its dots or its handles does not.
+  // A press elsewhere on the page deselects it. A press on its own head, dots or handles does not.
   await hold(el, 1);
   const head = lanes(el)[1].querySelector<HTMLElement>('.board-count')!;
   pointer(head, 'pointerdown', 0, 0, 51);
@@ -1811,7 +1803,7 @@ test('a lane in hand colored by a dot, renamed by a double click on its name; Es
   pointer(document.body, 'pointerdown', 1, 1, 53);
   await settle(el);
   expect(shaping(el)).toEqual([false, false, false]);
-  // Another lane pressed, or the focus in a card (its own lane's too), lets it go.
+  // Pressing another lane, or focusing any card, deselects it.
   await hold(el, 1);
   pointer(lanes(el)[0].querySelector('.board-head')!, 'pointerdown', 0, 0, 54);
   await settle(el);
@@ -1822,12 +1814,12 @@ test('a lane in hand colored by a dot, renamed by a double click on its name; Es
   expect(parse(last()!).head['lane-looks']).toBe('Active=amber');
 });
 
-test('a lane’s own from the drawer’s search, on the lane in hand or the caret’s: Narrow lane and Widen lane a step of 2rem, Collapse lane and Expand lane, Lane color… its dots, each told and written', async () => {
+test("the drawer's lane commands resize, fold and color the selected lane", async () => {
   const { el, last } = await editor();
   const told: unknown[] = [];
   el.addEventListener('lanelook', (e) => told.push((e as CustomEvent).detail));
   const cmd = (id: string) => COMMANDS.find((c) => c.id === `board.lane.${id}`)!;
-  // The caret's lane, none in hand.
+  // With none selected they use the caret's lane.
   await caretIn(el, title(el, 1, 0));
   await runLane(el, 'narrow');
   expect(parse(last()!).head['lane-looks']).toBe('Doing=15');
@@ -1843,14 +1835,14 @@ test('a lane’s own from the drawer’s search, on the lane in hand or the care
   expect(lanes(el)[1].hasAttribute('data-collapsed')).toBe(true);
   expect(labelOf(cmd('collapse'), el)).toBe('Expand lane');
   expect(cmd('narrow').disabled!(el)).toBe(true);
-  // Lane color…: the lane opened and put in hand, the focus on its own color's dot.
+  // Lane color… opens and selects the lane, and focuses the dot of its current color.
   await runLane(el, 'color');
   expect(lanes(el)[1].hasAttribute('data-collapsed')).toBe(false);
   expect(shaping(el)).toEqual([false, true, false]);
   expect(document.activeElement).toBe(lanes(el)[1].querySelector('.board-dot[aria-pressed="true"]'));
   expect(document.activeElement!.getAttribute('aria-label')).toBe('No color');
   expect(told.at(-1)).toStrictEqual({ name: 'Doing', look: { width: 8 } });
-  // Refused by the page: nothing changes.
+  // If the page refuses, nothing changes.
   el.addEventListener('lanelook', (e) => e.preventDefault());
   const was = last();
   await runLane(el, 'collapse');
@@ -1859,16 +1851,16 @@ test('a lane’s own from the drawer’s search, on the lane in hand or the care
   expect(lanes(el)[1].hasAttribute('data-collapsed')).toBe(false);
 });
 
-test('a lane’s look as the page says it (laneLook) over the document’s, laneTone winning for the color; a card’s tone and icon as the page says them (cardLook); the page’s own lanes are told a look and nothing is written', async () => {
+test("laneLook and cardLook override the document's looks", async () => {
   const { el } = await editor(BOARD.replace('lanes: To do, Doing, Done\n', 'lanes: To do, Doing, Done\nlane-looks: Doing=wide blue\n'));
-  // A width of before, in words, reads as its rem: wide is 24.
+  // The old word widths read as rem: wide is 24.
   expect(lanes(el)[1].dataset.width).toBe('24');
   expect(Math.abs(lanes(el)[1].getBoundingClientRect().width - 24 * rem())).toBeLessThanOrEqual(1);
   expect(lanes(el)[1].dataset.tone).toBe('blue');
   expect(lanes(el)[0].hasAttribute('data-tone')).toBe(false);
   el.laneLook = (name) => (name === 'Doing' ? { width: 'narrow' } : name === 'To do' ? { width: 20 } : name === 'Done' ? { collapsed: true, color: 'teal' } : null);
   await settle(el);
-  // The page's width over the document's (a word read as the document's is, a number as it is), the document's color kept under it.
+  // The page's width replaces the document's, as a word or a number. The document's color stays.
   expect(lanes(el)[1].dataset.width).toBe('11');
   expect(lanes(el)[0].dataset.width).toBe('20');
   expect(lanes(el)[1].dataset.tone).toBe('blue');
@@ -1878,14 +1870,14 @@ test('a lane’s look as the page says it (laneLook) over the document’s, lane
   await settle(el);
   expect(lanes(el)[2].dataset.tone).toBe('won');
   expect(lanes(el)[1].dataset.tone).toBe('blue');
-  // A card's tone: drawn and tinted, the others as they were.
+  // A card's tone is drawn and tinted, and the other cards do not change.
   const plainCard = getComputedStyle(cards(el, 0)[0]).backgroundColor;
   el.cardLook = (c) => (c.title === 'Book the room' ? { tone: 'amber' } : null);
   await settle(el);
   expect(cards(el, 0)[0].dataset.tone).toBe('amber');
   expect(getComputedStyle(cards(el, 0)[0]).backgroundColor).not.toBe(plainCard);
   expect(cards(el, 1).every((c) => !c.hasAttribute('data-tone'))).toBe(true);
-  // A card's icon: a picture before its title, beside it on one line; one that does not load is hidden.
+  // A card's icon is an image before its title, on the same line. One that fails to load is hidden.
   const dot = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="red"/></svg>');
   el.cardLook = (c) => (c.title === 'Book the room' ? { icon: dot } : c.lane === 1 ? { icon: 'data:image/png;base64,bm90IGEgcGljdHVyZQ==' } : null);
   await settle(el);
@@ -1901,7 +1893,7 @@ test('a lane’s look as the page says it (laneLook) over the document’s, lane
   await settle(el);
   expect(cards(el, 0)[0].hasAttribute('data-tone')).toBe(false);
   expect(cards(el, 0)[0].querySelector('.board-icon')).toBeNull();
-  // The page's own lanes: a look from a lane in hand is told, the look it would then have whole, and nothing is written here.
+  // With own-lanes, a look change on the selected lane sends the complete new look and writes nothing.
   Object.assign(el, { laneLook: null, laneTone: null, ownLanes: true });
   await settle(el);
   const told: unknown[] = [];
@@ -1914,7 +1906,7 @@ test('a lane’s look as the page says it (laneLook) over the document’s, lane
   expect(lanes(el)[1].hasAttribute('data-collapsed')).toBe(false);
 });
 
-test('a lane dragged by its head, by a mouse: a ghost of its head, a rule where it would land, let go a lanemove and the lane moved; let go where it was nothing; Escape lets it go; the page’s own lanes are told alone; carried only, no drag', async () => {
+test('a mouse drags a lane by its head to a new place', async () => {
   const { el, last, heard } = await editor();
   const told: unknown[] = [];
   el.addEventListener('lanemove', (e) => told.push((e as CustomEvent).detail));
@@ -1924,11 +1916,11 @@ test('a lane dragged by its head, by a mouse: a ghost of its head, a rule where 
   const h = head(2).getBoundingClientRect();
   const at = (type: string, x: number, y: number) => pointer(head(2), type, x, y, 21);
   at('pointerdown', h.left + 4, h.top + 4);
-  // The mouse's press is the board's: no words selected under it.
+  // The board takes the press, so no text is selected.
   const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX: h.left + 4, clientY: h.top + 4 });
   head(2).dispatchEvent(down);
   expect(down.defaultPrevented).toBe(true);
-  // Less than 6px is no drag.
+  // Less than 6px is not a drag.
   at('pointermove', h.left + 7, h.top + 5);
   await settle(el);
   expect(el.carryingLane).toBe(-1);
@@ -1943,7 +1935,7 @@ test('a lane dragged by its head, by a mouse: a ghost of its head, a rule where 
   expect([ghost.querySelector('.board-lane-name')!.textContent, ghost.querySelector('.board-count')!.textContent]).toEqual(['Done', '0']);
   expect(ghost.getAttribute('aria-hidden')).toBe('true');
   expect(Math.abs(ghost.getBoundingClientRect().width - rect(2).width)).toBeLessThan(6);
-  // Past the middle of the second lane only: between the first and the second.
+  // Past the middle of the second lane, it lands between the first and the second.
   at('pointermove', rect(0).right - 4, rect(0).top + 10);
   await settle(el);
   expect(el.overLane).toBe(1);
@@ -1956,11 +1948,11 @@ test('a lane dragged by its head, by a mouse: a ghost of its head, a rule where 
   expect(told).toStrictEqual([{ name: 'Done', from: 2, to: 0 }]);
   expect(drawn(el).map(([n]) => n)).toEqual(['Done', 'To do', 'Doing']);
   expect(parse(last()!).head.lanes).toBe('Done, To do, Doing');
-  // The click the drag ends with is no tap.
+  // The click that ends the drag does not count as a tap.
   const click = new MouseEvent('click', { bubbles: true, cancelable: true });
   head(0).dispatchEvent(click);
   expect(click.defaultPrevented).toBe(true);
-  // Past the last lane: a rule after it, and the lane goes to the end.
+  // Past the last lane, a line shows after it and the lane goes to the end.
   pointer(head(0), 'pointerdown', rect(0).left + 4, rect(0).top + 4, 22);
   pointer(head(0), 'pointermove', rect(2).right - 4, rect(2).top + 4, 22);
   await settle(el);
@@ -1970,13 +1962,13 @@ test('a lane dragged by its head, by a mouse: a ghost of its head, a rule where 
   await settle(el);
   expect(told.at(-1)).toStrictEqual({ name: 'Done', from: 0, to: 2 });
   expect(drawn(el).map(([n]) => n)).toEqual(['To do', 'Doing', 'Done']);
-  // Let go where it was: nothing told, nothing changed.
+  // Released where it started, it sends nothing.
   const n = heard.length;
   drag(head(1), rect(1).left + 30, rect(1).top + 4, 23);
   await settle(el);
   expect(heard).toHaveLength(n);
   expect(told).toHaveLength(2);
-  // Escape lets a drag go.
+  // Escape cancels a drag.
   pointer(head(1), 'pointerdown', rect(1).left + 4, rect(1).top + 4, 24);
   pointer(head(1), 'pointermove', rect(0).left + 10, rect(0).top + 10, 24);
   await settle(el);
@@ -1987,11 +1979,11 @@ test('a lane dragged by its head, by a mouse: a ghost of its head, a rule where 
   expect(el.carryingLane).toBe(-1);
   expect(told).toHaveLength(2);
   expect(drawn(el).map(([n]) => n)).toEqual(['To do', 'Doing', 'Done']);
-  // Undone: the first move taken back puts the order back.
+  // Undo restores the order.
   await undo(el);
   await undo(el);
   expect(parse(last()!).head.lanes).toBe('To do, Doing, Done');
-  // The page's own lanes: told, and nothing moved here.
+  // With own-lanes the move is announced and not made.
   el.ownLanes = true;
   await settle(el);
   const was = last();
@@ -2000,7 +1992,7 @@ test('a lane dragged by its head, by a mouse: a ghost of its head, a rule where 
   expect(told.at(-1)).toStrictEqual({ name: 'Done', from: 2, to: 0 });
   expect(last()).toBe(was);
   expect(drawn(el).map(([n]) => n)).toEqual(['To do', 'Doing', 'Done']);
-  // Carried only, without the page's own lanes, a lane is not carried.
+  // A carried-only board without own-lanes does not drag lanes.
   Object.assign(el, { ownLanes: false, carryOnly: true });
   await settle(el);
   expect(getComputedStyle(laneName(el, 2).tx).cursor).not.toBe('grab');
@@ -2013,7 +2005,7 @@ test('a lane dragged by its head, by a mouse: a ghost of its head, a rule where 
   expect(told).toHaveLength(3);
 });
 
-test('Add a card is under every lane’s cards, and an empty lane takes a click: an empty card at the lane’s end, the caret in its title, one undo; none read-only or carried only', async () => {
+test("Add a card, or a click in an empty lane, adds a card at the lane's end", async () => {
   const { el, last } = await editor();
   const adds = () => [...el.querySelectorAll<HTMLButtonElement>('.board-add-card')];
   expect(adds().map((b) => b.textContent!.trim())).toEqual(['Add a card', 'Add a card', 'Add a card']);
@@ -2028,7 +2020,7 @@ test('Add a card is under every lane’s cards, and an empty lane takes a click:
   expect(cards(el, 2)).toHaveLength(1);
   await undo(el);
   expect(cards(el, 2)).toHaveLength(0);
-  // A lane with cards is not added to by a click on the room in it.
+  // A click on the empty space in a lane that has cards adds nothing.
   lanes(el)[0].click();
   await settle(el);
   expect(cards(el, 0)).toHaveLength(1);

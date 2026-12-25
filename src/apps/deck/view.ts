@@ -657,7 +657,7 @@ export function side(pages: Page[], rows: number[][], o: { flip?: number[]; cut?
 }
 
 /** Sheets that are folded in half and nested as a booklet. */
-export function saddle(pages: Page[]): Page[] {
+function saddle(pages: Page[]): Page[] {
   const n = pages.length;
   return Array.from({ length: n / 4 }, (_, k) => [side(pages, [[n - 2 * k, 1 + 2 * k]]), side(pages, [[2 + 2 * k, n - 1 - 2 * k]])]).flat();
 }

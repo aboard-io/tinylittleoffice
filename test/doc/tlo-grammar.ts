@@ -1,32 +1,19 @@
 /**
- * TLO's grammar, written down once, and the generators the properties are
- * fuzzed from (test/doc/properties.test.ts, test/browser/paste-properties.test.ts,
- * scripts/dictionary.ts). Dev only: nothing here ships; the parser in
- * src/doc/tlo.ts is not generated from it. The grammar documents the parser,
- * and where the two disagree the property that finds it fails, naming the
- * text; docs/kernel.md (§2, "Grammar the kernel must preserve") decides which
- * one is wrong.
+ * TLO's grammar and the generators for the property tests (test/doc/properties.test.ts,
+ * test/browser/paste-properties.test.ts, scripts/dictionary.ts). None of this ships, and the parser in src/doc/tlo.ts
+ * is not generated from it. If the parser and the grammar disagree, a property fails and shows the text, and
+ * docs/kernel.md §2 decides which is wrong.
  *
- * Two generators, one for each side of the format:
+ * There are two generators:
+ * - textOf(rule) makes texts from the EBNF below, with lenient forms. The reader must accept them all, and what the
+ *   writer gives back is canonical.
+ * - arbitraryDoc() makes models of the kernel (src/doc/model.ts) that the format can express, for which parse(write(d))
+ *   is d. `sayable` lists what the format cannot express. With `edges` the models also have marks and links on spaces
+ *   at a run's ends, on spaces alone and on line breaks, as an editor may make. The format drops those (`sayableRuns`),
+ *   and so does the editor (`settle` in kit/text/textops.ts).
  *
- *   textOf(rule)    texts from the EBNF below, lenient forms and all: the
- *                   reader must take any of them, and what the writer gives
- *                   back is canonical (a fixpoint).
- *   arbitraryDoc()  models of the kernel (src/doc/model.ts) as far as the
- *                   format can say them: parse(write(d)) is d. What the
- *                   format cannot say is listed in `sayable`, one rule a
- *                   line, and the generator keeps to it. With `edges`, it
- *                   breaks the first rule as an editor would before the
- *                   format has its say: marks and links on the spaces at a
- *                   run's ends, on spaces alone and on a line break; the
- *                   format lets them go (`sayableRuns`), and so does the
- *                   editor as it edits (kit/text/textops.ts `settle`).
- *
- * Both are biased to the hard cases: marks at a block's edges, attributes
- * that look like words, "\{", "~~" beside a link, empty cells, items nested
- * deep, icons and emoji in names, right-to-left words, and spaces at a line's
- * ends and empty lines in a block (a space before "{.right}", an item whose
- * words are one space, a cell of spaces, a break at a paragraph's end).
+ * Both prefer the hard cases: marks at a block's edges, attributes that look like text, "\{", "~~" beside a link, empty
+ * cells, deep items, icons and emoji in names, right-to-left text, spaces at a line's ends and empty lines in a block.
  */
 import fc from 'fast-check';
 import { balanceNote, normalRuns, write, writeInline, type Attrs, type Block, type Column, type ColType, type Dir, type Doc, type Run } from '../../src/doc/index.ts';
@@ -35,11 +22,10 @@ import { apply as applyOp, cutsPair, runLength, type Op } from '../../src/doc/op
 /* ---------- the grammar ---------- */
 
 /**
- * TLO as text. ISO 14977 EBNF, read by `readGrammar` below: "=" defines,
- * "|" chooses, "," is optional between terms, [ ] is optional, { } is
- * repeated, ( ) groups, "…" is a literal (JSON's escapes: \n a new line,
- * \\ a backslash, \" a quote, \u0060 a backtick), ? name ? a pool of words in POOLS. The first choice of a
- * rule that recurses is the one that does not, so a deep generation ends.
+ * TLO as ISO 14977 EBNF, read by `readGrammar` below. "=" defines, "|" chooses, "," between terms is optional, [ ] is
+ * optional, { } is repeated, ( ) groups, "…" is a literal with JSON's escapes (\n a new line, \\ a backslash, \" a
+ * quote, \u0060 a backtick), and ? name ? is a pool of words in POOLS. In a recursive rule the first choice does not
+ * recurse, so that a deep generation ends.
  */
 export const TLO_EBNF = String.raw`
 document   = [ head ] , block , { "\n" , block } ;
@@ -85,7 +71,7 @@ note       = "^[" , line , "]" ;
 escape     = "\\" , ( "*" | "_" | "{" | "[" | "]" | "#" | "|" | "~" | "=" | ":" | "<" | "^" | "\\" | "\u0060" | " " ) ;
 `;
 
-/** The words the grammar's ? name ? terms are drawn from: plain ones, and the ones that have broken something. */
+/** The words for the grammar's ? name ? terms: ordinary ones, and ones that have caused bugs. */
 export const POOLS: Record<string, string[]> = {
   key: ['title', 'by', 'chart', 'lock', 'currency', 'zone', 'theme', 'mode', 'kind', 'x-y'],
   value: ['Hello', 'Two words', '"quoted"', 'bar', 'A1:B2', '$', 'Europe/London', 'שלום', '🚀 launch', 'a: b'],
@@ -132,7 +118,7 @@ export const POOLS: Record<string, string[]> = {
     'done.',
   ],
   url: ['https://x.y/', 'https://e.com/a_b?q=1&r=_2_', 'http://x.y/a*b*', 'mailto:a@b.c', 'https://x.y/~~s~~'],
-  // An address with a pair of brackets in it (Wikipedia's): read whole, written with the brackets escaped.
+  // An address with a pair of brackets, as in Wikipedia's. It is read whole and written with the brackets escaped.
   page: ['https://en.wikipedia.org/wiki/Grand_Concourse_(Bronx)', 'https://x.y/A_(b)_1.jpg', 'https://www.youtube.com/watch?v=eRVYwDtI2E8'],
   href: ['https://x.y/', 'https://e.com/a_b?q=1', 'mailto:a@b.c', 'tel:+1', '#top', 'https://x.y/a%20b'],
   icon: ['star', 'rocket', 'map-pin', 'x', 'a1'],
@@ -141,14 +127,14 @@ export const POOLS: Record<string, string[]> = {
   currency: ['£', 'GBP', 'R$', 'eur'],
   cell: ['1', '2.5', 'words', '=A1+B1', '=SUM(A1:B3)', 'a \\| b', 'x\\\\y', '1<br>2', '🚀', 'שלום', '| lead', '-', '#'],
   lang: ['sheet', 'Draw', 'js', 'qr', 'notes', 'image'],
-  // (A host-kept picture's body is its reference, one word: doc/image.ts.)
+  // The body of a host's picture is its reference, one word (doc/image.ts).
   body: ['a | b', '--- | ---', '```', '~~~', 'x', '', '# not a heading', '  indented', 'asset:abc', 'atlas:img_7Hq'],
   node: ['A', 'Web', 'Two words', '🚀', 'שלום', '#id', 'a-b'],
 };
 
 type Expr = { k: 'lit'; s: string } | { k: 'ref'; name: string } | { k: 'pool'; name: string } | { k: 'seq'; xs: Expr[] } | { k: 'alt'; xs: Expr[] } | { k: 'opt'; x: Expr } | { k: 'rep'; x: Expr };
 
-/** The tiny reader: EBNF text to rules. Throws on anything it does not know, naming where. */
+/** A small reader of EBNF. It throws on anything it does not know, with the place. */
 export function readGrammar(src: string): Map<string, Expr> {
   const toks = [...src.matchAll(/\s*(?:("(?:\\.|[^"\\])*")|(\?\s*[\w-]+\s*\?)|([\w-]+)|([=|,[\]{}();]))/gy)];
   if (
@@ -206,7 +192,9 @@ function check(e: Expr, rules: Map<string, Expr>): void {
 
 export const RULES = readGrammar(TLO_EBNF);
 
-/** Texts of one rule of the grammar (the whole document by default). Depth is bounded: past it, a choice takes its first. */
+/**
+ * Texts from one rule of the grammar, by default the whole document. Past the maximum depth the first choice is taken.
+ */
 export function textOf(rule = 'document'): fc.Arbitrary<string> {
   const arbs = fc.letrec<Record<string, string>>((tie) => {
     const out: Record<string, fc.Arbitrary<string>> = {};
@@ -234,17 +222,17 @@ export function textOf(rule = 'document'): fc.Arbitrary<string> {
   return arbs[rule];
 }
 
-/* ---------- the model, as far as the format can say it ---------- */
+/* ---------- models that the format can express ---------- */
 
 const pick = <T>(xs: readonly T[]) => fc.constantFrom(...xs);
 const MARK_KEYS = ['b', 'i', 'u', 's', 'h'] as const;
 
-/** Words for a run: the plain and the hard, now and then with spaces at their ends. */
+/** The text of a run: ordinary and hard words, sometimes with spaces at the ends. */
 const word = pick([...POOLS.words.filter((w) => w.trim() === w && w), 'one', 'two', 'three']);
 const spaces = pick(['', '', '', ' ', '  ']);
 const phrase = fc.tuple(spaces, fc.array(word, { minLength: 1, maxLength: 3 }), spaces).map(([a, ws, z]) => a + ws.join(' ') + z);
 
-/** A run of words with marks, an icon, or a footnote whose words are themselves runs written as inline Markdown. */
+/** A run: text with marks, an icon, or a footnote whose text is itself inline Markdown. */
 export const arbitraryRun = (notes = true): fc.Arbitrary<Run> =>
   fc.oneof(
     {
@@ -260,7 +248,7 @@ export const arbitraryRun = (notes = true): fc.Arbitrary<Run> =>
       : []),
   );
 
-/** One line of runs (no line break), as the format can say it. */
+/** One line of runs without a line break, as the format can express it. */
 const arbitraryLine = fc.array(arbitraryRun(), { minLength: 1, maxLength: 5 }).map((rs) => sayableLine(normalRuns(rs)));
 /** Lines of runs joined by '\n', some of them empty (a break at a block's end, two breaks). */
 const arbitraryLines = (max: number) =>
@@ -268,22 +256,21 @@ const arbitraryLines = (max: number) =>
     .array(fc.oneof({ weight: 4, arbitrary: arbitraryLine }, { weight: 1, arbitrary: fc.constant<Run[]>([]) }), { minLength: 1, maxLength: max })
     .map((ls) => normalRuns(ls.flatMap((l, i) => (i ? [{ t: '\n' }, ...l] : l))));
 
-/** Marks for a run an editor makes: the five and code, a link now and then. */
+/** Marks for a run made in an editor: the five and code, and sometimes a link. */
 const editorMarks = fc.record({ marks: fc.subarray([...MARK_KEYS, 'c' as const], { minLength: 1 }), href: fc.option(pick(POOLS.href), { nil: undefined, freq: 4 }) });
 const marked = (t: string, { marks, href }: { marks: readonly string[]; href?: string }): Run => Object.assign({ t }, ...marks.map((m) => ({ [m]: true })), href ? { href } : {}) as Run;
 /**
- * A run as an editor may hold it before the format has its say: any run the format can say, words with a mark on the
- * spaces at their ends ("a " bold before plain words: typed so, or left so when the words after went), and spaces
- * alone with a mark or a link (Mod+B over a space).
+ * A run as an editor may have it before it is written: any run the format can express, text with a mark on the spaces
+ * at its ends ("a " bold before plain text), or spaces alone with a mark or a link (Mod+B over a space).
  */
 const edgyRun: fc.Arbitrary<Run> = fc.oneof(
   { weight: 4, arbitrary: arbitraryRun() },
   { weight: 3, arbitrary: fc.tuple(pick([' ', '', '  ']), word, pick([' ', '  ', ''])).chain(([a, w, z]) => editorMarks.map((m) => marked(a + w + z, m))) },
   { weight: 1, arbitrary: fc.tuple(pick([' ', '  ']), editorMarks).map(([t, m]) => marked(t, m)) },
 );
-/** One line of runs with marks at their edges, as an editor may hold it. */
+/** One line of runs with marks at their edges. */
 const edgyLine = fc.array(edgyRun, { minLength: 1, maxLength: 5 }).map(normalRuns);
-/** Lines of them, a line break now and then carrying the marks of the words around it (Mod+B over two lines). */
+/** Lines of them. Sometimes a line break has the marks of the text around it (Mod+B over two lines). */
 const edgyLines = (max: number) =>
   fc
     .array(fc.tuple(fc.oneof({ weight: 4, arbitrary: edgyLine }, { weight: 1, arbitrary: fc.constant<Run[]>([]) }), fc.option(editorMarks, { nil: undefined, freq: 3 })), {
@@ -293,23 +280,17 @@ const edgyLines = (max: number) =>
     .map((ls) => normalRuns(ls.flatMap(([l, m], i) => (i ? [m ? marked('\n', m) : { t: '\n' }, ...l] : l))));
 
 /**
- * What the format cannot say, kept out of a generated model (each a fact of
- * Markdown's, not a bug; a rule here that turns out to be a bug is reported
- * and taken out, as "a line's words never begin or end with spaces" was on
- * 2026-10-10: the writer escapes them, "\ "):
- *   - a mark or a link never begins or ends with a space (it closes before
- *     trailing spaces, docs/kernel.md: "no space just inside a mark"), so a
- *     run of spaces carries no marks;
- *   - an empty text block is a paragraph's "<br>" only; a heading, an item
- *     or a quote with no words reads as one with none, which the generator
- *     makes as such.
+ * Changes a generated model to what the format can express. These are limits of Markdown and not bugs:
+ * - A mark or a link cannot begin or end with a space, so a run of spaces has no marks.
+ * - Only a paragraph can be an empty text block, written "<br>". A heading, an item or a quote with no text reads as
+ *   one with no runs, which is how the generator makes it.
  */
 export function sayableLine(runs: Run[]): Run[] {
   const out = runs.map((r): Run => {
     if (r.ic || r.fn !== undefined || r.t.trim()) return r;
     return { t: r.t };
   });
-  // Spaces just inside a mark move outside it.
+  // Moves spaces just inside a mark outside it.
   const spaced: Run[] = [];
   for (const r of out) {
     if (r.ic || r.fn !== undefined || !r.t.trim() || !(MARK_KEYS.some((k) => r[k]) || r.href)) {
@@ -325,7 +306,9 @@ export function sayableLine(runs: Run[]): Run[] {
 }
 
 const ident = pick(POOLS.ident);
-/** Attributes: an id, classes, keys and values (a value with spaces is quoted; one with a quote has it written as '). */
+/**
+ * Attributes: an id, classes, keys and values. A value with spaces is quoted, and a quote in a value is written as '.
+ */
 export const arbitraryAttrs: fc.Arbitrary<Attrs | undefined> = fc.option(
   fc
     .record({
@@ -337,7 +320,7 @@ export const arbitraryAttrs: fc.Arbitrary<Attrs | undefined> = fc.option(
       const out: Attrs = {};
       if (a.id) out.id = a.id;
       if (a.cls) out.cls = a.cls;
-      // (fast-check's dictionaries have no prototype; the parser's objects do.)
+      // fast-check's dictionaries have no prototype, and the parser's objects do.
       if (a.kv && Object.keys(a.kv).length) out.kv = { ...a.kv };
       return Object.keys(out).length ? out : undefined;
     }),
@@ -377,7 +360,7 @@ const arbitraryCell = pick([
   'two \n',
 ]);
 
-/** A table: typed columns, raw cells (empty ones too), rows as wide as the columns. */
+/** A table: typed columns, raw cells (some empty), and rows as wide as the columns. */
 export const arbitraryTable = (maxCols = 4, maxRows = 4): fc.Arbitrary<Extract<Block, { k: 'table' }>> =>
   fc
     .integer({ min: 1, max: maxCols })
@@ -387,7 +370,7 @@ export const arbitraryTable = (maxCols = 4, maxRows = 4): fc.Arbitrary<Extract<B
         .map(({ cols, rows, a }) => withA({ k: 'table' as const, cols, rows }, a)),
     );
 
-/** One block of any of the nine kinds, its words lines of `line` (a heading's one). */
+/** One block of any of the nine kinds, with its text made by `line`. A heading has one line. */
 const blockOf = (line: fc.Arbitrary<Run[]>, lines: (max: number) => fc.Arbitrary<Run[]>): fc.Arbitrary<Block> =>
   fc.oneof(
     {
@@ -425,29 +408,29 @@ const blockOf = (line: fc.Arbitrary<Run[]>, lines: (max: number) => fc.Arbitrary
         .map(({ label, a, ...e }): Block => withA({ k: 'edge', ...e, ...(label ? { label } : {}) }, a)),
     },
   );
-/** One block of any of the nine kinds, as the format can say it. */
+/** One block of any of the nine kinds, as the format can express it. */
 export const arbitraryBlock: fc.Arbitrary<Block> = blockOf(arbitraryLine, arbitraryLines);
-/** One block as an editor may hold it before the format has its say: marks at the edges of its words. */
+/** One block as an editor may have it before it is written, with marks at the edges of its text. */
 export const edgyBlock: fc.Arbitrary<Block> = blockOf(edgyLine, edgyLines);
 
-/** A head: the shell's keys and an app's, values on one line with no spaces at their ends. */
+/** A head with the shell's keys and an app's, and values on one line with no spaces at their ends. */
 const arbitraryHead = fc
   .dictionary(pick(['title', 'by', 'chart', 'lock', 'currency', 'zone', 'x-y']), pick(['Hello', 'Two words', 'bar', 'A1:B2', '$', 'שלום', '🚀 launch', 'a: b']), { maxKeys: 4 })
   .map((h) => ({ ...h }));
 
-/** A document of the kernel: a head and blocks, as the format can say them; with `edges`, marks at the edges of the words too. */
+/**
+ * A kernel document, a head and blocks, that the format can express. With `edges`, also with marks at the edges of the
+ * text.
+ */
 export const arbitraryDoc = (maxBlocks = 8, edges = false): fc.Arbitrary<Doc> =>
   fc.record({ head: arbitraryHead, blocks: fc.array(edges ? edgyBlock : arbitraryBlock, { maxLength: maxBlocks }) }).map(sayableDoc);
 
 /**
- * The rules between blocks, as the format has them (each one Markdown's or
- * the format's own way of reading, docs/kernel.md §2):
- *   - an item is at most one deeper than the item before it (a deeper one
- *     reads as the next depth: nesting is by indent, relative);
- *   - an item after a block that is no item begins at depth 0... unless it
- *     follows a fence, which leaves the list's nesting as it was;
- *   - consecutive quotes and consecutive paragraphs are written apart and
- *     read apart; a quote's attrs ride on its last line.
+ * Applies the format's rules between blocks (docs/kernel.md §2):
+ * - An item is at most one level deeper than the item before it, because nesting is by relative indent.
+ * - An item after a block that is not an item is at depth 0, except after a fence, which does not end the list.
+ * - Consecutive quotes and consecutive paragraphs are written and read separately, and a quote's attributes are on its
+ *   last line.
  */
 export function sayableDoc(d: Doc): Doc {
   const blocks: Block[] = [];
@@ -467,12 +450,12 @@ export function sayableDoc(d: Doc): Doc {
 
 /* ---------- operations over a document ---------- */
 
-/** An operation that applies to `doc`, of any of the eight kinds the document allows. */
+/** An op that applies to `doc`, of any of the eight kinds that the document allows. */
 export function arbitraryOp(doc: Doc): fc.Arbitrary<Op> {
   const n = doc.blocks.length;
   const texts = doc.blocks.flatMap((b, i) => ('runs' in b ? [i] : []));
   const tables = doc.blocks.flatMap((b, i) => (b.k === 'table' ? [i] : []));
-  /** The position, or the one before it when it cuts an emoji in two. */
+  /** The position, or the one before it if it would cut an emoji in two. */
   const whole = (at: number, i: number) => (cutsPair((doc.blocks[at] as Extract<Block, { runs: Run[] }>).runs, i) ? i - 1 : i);
   const ops: fc.Arbitrary<Op>[] = [
     fc.record({ key: pick(['title', 'lock', 'chart', 'new']), value: fc.option(pick(['x', 'A1:B2', 'bar']), { nil: undefined }) }).map(({ key, value }): Op => ({ op: 'head', key, value })),
@@ -539,7 +522,10 @@ export function arbitraryOp(doc: Doc): fc.Arbitrary<Op> {
   return fc.oneof(...ops);
 }
 
-/** A document and a run of operations that apply to it one after another; with `edges`, the document's words with marks at their edges, as an editor may hold them. */
+/**
+ * A document and several ops that apply to it one after another. With `edges`, the text has marks at its edges, as in
+ * an editor.
+ */
 export function arbitraryEdits(maxOps = 6, edges = false): fc.Arbitrary<{ doc: Doc; ops: Op[] }> {
   return arbitraryDoc(8, edges).chain((doc) => {
     const step = (d: Doc, left: number): fc.Arbitrary<Op[]> => (left ? arbitraryOp(d).chain((op) => step(applyOp(d, op), left - 1).map((rest) => [op, ...rest])) : fc.constant([]));
@@ -550,8 +536,8 @@ export function arbitraryEdits(maxOps = 6, edges = false): fc.Arbitrary<{ doc: D
   });
 }
 
-/** The text of a generated document, as the writer has it. */
+/** The text of a generated document, from the writer. */
 export const arbitraryText = (maxBlocks?: number): fc.Arbitrary<string> => arbitraryDoc(maxBlocks).map(write);
 
-/** How many runs a property makes: 200 by default, VITE_FUZZ_RUNS (npm run fuzz: 2,000) when asked, in node and in the browser alike. */
+/** The number of runs for a property: 200, or VITE_FUZZ_RUNS (npm run fuzz sets 2,000), in node and in the browser. */
 export const RUNS = Number((import.meta as { env?: Record<string, string | undefined> }).env?.VITE_FUZZ_RUNS) || 200;

@@ -1,8 +1,6 @@
-// Glossary drift: a product term said two ways in one language. For each language, each term of TERMS is aligned on
-// the messages whose English is the term alone (its word in that language), and then looked for in every short message
-// that holds it (test/glossary.ts says how). A term with two words, or a label that says it another way, fails, naming
-// the term, the words and the ids, unless ALLOW lists it, by id, with a reason. ALLOW began as the nine translators' glossaries (round
-// "languages", 2026-10-09: where a translator gave a term two words on purpose) and the senses they noted as other.
+// Checks that each language uses one word for each product term (test/glossary.ts explains how). A term with two words,
+// or a label that uses another word, fails with the term, the words and the ids, unless ALLOW lists it with a reason.
+// Many entries in ALLOW come from the translators' glossaries, where they chose two words on purpose.
 import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,22 +11,22 @@ import { TERMS } from '../scripts/terms.ts';
 
 const en = flatMessages(readFileSync(join(import.meta.dirname, '../src/i18n/en.ftl'), 'utf8'), 'en');
 
-/** Drift a language has on purpose: the term, the message's id (none: the term's two words), and why. */
+/** Allowed differences: the term, the message's id (if absent, the term's two words) and the reason. */
 const ALLOW: { lang: string; term: string; key?: string; why: string }[] = [
-  // The translators' glossaries.
+  // From the translators' glossaries.
   { lang: 'de', term: 'Download', key: 'export-download-ext', why: 'glossary: herunterladen as the verb' },
   { lang: 'it', term: 'Download', key: 'download-failed', why: 'the noun: Italian says "il download", Scarica is the verb on the button' },
   { lang: 'pt-br', term: 'Download', key: 'download-failed', why: 'the noun: Portuguese says "o download", Baixar is the verb on the button' },
   { lang: 'hi', term: 'Present', key: 'share-present-link', why: 'the verb bends: प्रेज़ेंट करें is the command, प्रेज़ेंट करने का लिंक the link for presenting' },
   { lang: 'ur', term: 'Present', key: 'share-present-link', why: 'the verb bends: پیش کریں is the command, پیش کرنے کا لنک the link for presenting' },
   { lang: 'fr', term: 'chart', key: 'cal-chart-scrolls-sideways', why: 'a Gantt chart: in French a diagramme de Gantt' },
-  // Counted things: Japanese counts cards with 枚 and does not say the word.
+  // Japanese counts cards with 枚 and leaves out the word.
   { lang: 'zh-hans', term: 'slide', key: 'deck-slide-n-of-total', why: 'counted with the counter 张 (第 {n} 张，共 {total} 张), the word left out' },
 ];
 
 const allowed = (lang: string, term: string, key?: string) => ALLOW.some((a) => a.lang === lang && a.term === term && a.key === key);
 
-test('the matcher: a term alone, a term held, a word found by its stem, by a character pair, by its root', () => {
+test('the matcher finds a word by stem, by a pair of characters and by root', () => {
   expect(alone('Share…', 'Share')).toBe(true);
   expect(alone('Key {fp}', 'key')).toBe(true);
   expect(alone('Slides', 'slide')).toBe(false);
@@ -47,8 +45,8 @@ test('the matcher: a term alone, a term held, a word found by its stem, by a cha
   expect(says('الأعمدة', 'العمود')).toBe(true);
 });
 
-test('the matcher in the scripts of the second nine: two words that match and one that does not, per script', () => {
-  // Devanagari (Hindi): by stem, a vowel sign and a virama kept with their consonant.
+test('the matcher works in Hindi, Bengali, Korean, Urdu, Chinese and by stem', () => {
+  // Hindi: by stem, with a vowel sign and a virama kept with their consonant.
   expect(stem('टेम्पलेट')).toBe('टेम्पले');
   expect(says('दस्तावेज़ों की सूची', 'दस्तावेज़')).toBe(true);
   expect(says('पंक्तियाँ जोड़ें', 'पंक्ति')).toBe(true);
@@ -57,31 +55,32 @@ test('the matcher in the scripts of the second nine: two words that match and on
   expect(says('ডকুমেন্টগুলো খুলুন', 'ডকুমেন্ট')).toBe(true);
   expect(says('নতুন সারি', 'সারি')).toBe(true);
   expect(says('লিংক কপি করুন', 'সারি')).toBe(false);
-  // Korean: the first syllable block or two, the particle off the end.
+  // Korean: the first one or two syllable blocks, without the particle.
   expect(stem('슬라이드를')).toBe('슬라');
   expect(says('링크를 복사', '링크')).toBe(true);
   expect(says('슬라이드 추가', '슬라이드')).toBe(true);
   expect(says('문서 열기', '템플릿')).toBe(false);
-  // Urdu: an Arabic-derived word by its root (صفحہ, صفحات: صفح), and so an English one with no long vowel (لنک in لنکس).
+  // Urdu: an Arabic word by its root (صفحہ, صفحات: صفح), and also an English one with no long vowel (لنک in لنکس).
   expect(says('صفحات', 'صفحہ')).toBe(true);
   expect(says('لنکس کاپی کریں', 'لنک')).toBe(true);
-  // A Hindustani word by its stem alone: کھولیں's root کھلں is not in کھولنا's کھلن, but its stem کھو is in کھولنا.
+  // A Hindustani word only by its stem: the root of کھولیں, کھلں, is not in کھولنا's کھلن, but its stem کھو is in
+  // کھولنا.
   expect(stem('کھولیں')).toBe('کھو');
   expect(says('کھولنا', 'کھولیں')).toBe(true);
-  // Neither: no root and no stem, with Urdu's letters and without.
+  // Neither root nor stem matches, with Urdu's letters and without.
   expect(says('لنکس کاپی کریں', 'کھولیں')).toBe(false);
   expect(says('صفحات', 'فائل')).toBe(false);
-  // Traditional Chinese: by a character pair.
+  // Traditional Chinese: by a pair of characters.
   expect(says('顯示為投影片', '第 {n} 張投影片')).toBe(true);
   expect(says('複製連結', '連結')).toBe(true);
   expect(says('複製連結', '範本')).toBe(false);
-  // Cyrillic (Russian, Ukrainian) and Polish, Haitian Creole: by stem.
+  // Russian, Ukrainian, Polish and Haitian Creole: by stem.
   expect(says('Скопировать ссылку', 'Ссылка')).toBe(true);
   expect(says('Копіювати посилання', 'Посилання')).toBe(true);
   expect(says('Kopiuj link', 'Szablon')).toBe(false);
 });
 
-test('the lint finds a term said two ways, and a label that says it otherwise', () => {
+test('the lint finds a term with two words, and a label that uses another word', () => {
   const base = { 'x-share': 'Share', 'x-share-this': 'Share this', 'x-share-link': 'Share the link', 'x-share-everyone': 'Share it with everyone you know today' };
   const es = { 'x-share': 'Compartir', 'x-share-this': 'Comparte esto', 'x-share-link': 'Enviar el enlace', 'x-share-everyone': 'Mándalo a todos' };
   const [d] = drift(base, es, [{ term: 'Share' }]);
@@ -97,7 +96,7 @@ test('the lint finds a term said two ways, and a label that says it otherwise', 
 const files = languageFiles(join(import.meta.dirname, '..')).filter(([code]) => code !== 'en');
 
 for (const [lang, path] of files) {
-  test(`${lang}: each product term said one way`, async () => {
+  test(`${lang}: each product term has one word`, async () => {
     const strings = flatMessages(readFileSync(path, 'utf8'), lang);
     const problems: string[] = [];
     const used = new Set<string>();

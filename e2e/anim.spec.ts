@@ -1,9 +1,9 @@
 /**
- * Motion on the built site, at desktop size in Chromium and at iPhone size in WebKit: a shape drawn in Draw mode
- * (Draw's own editor), then in Move mode at the last moment dragged somewhere else, which keys it there; the bar is
- * one row and nothing is wider than the screen. Run on its own:
+ * The Animator on the built site, on a desktop (Chromium) and at iPhone size (WebKit): a shape drawn in Draw mode and
+ * then dragged in Move mode at the last moment gets a keyframe there. The bar is one row, and nothing is wider than the
+ * screen. Run alone:
  *
- *   PW_PORT=4193 npx playwright test e2e/anim.spec.ts --workers=1
+ * PW_PORT=4193 npx playwright test e2e/anim.spec.ts --workers=1
  */
 import { test, expect, type Page } from '@playwright/test';
 import { tapBar } from './bar.ts';
@@ -22,14 +22,14 @@ const measure = (page: Page) =>
     };
   });
 
-test('motion: a shape drawn, then moved at the last moment, keys itself there', async ({ page }) => {
+test('a shape moved at the last moment gets a keyframe there', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/#/v1/anim');
-  // An empty stage opens in Draw mode, which is Draw itself.
+  // An empty stage opens in Draw mode, which is the Drawing Tool's editor.
   const canvas = page.locator('to-anim-editor svg.draw-canvas');
   await expect(canvas).toBeVisible();
-  // On a phone the bar comes with the focus (kit/ui/chrome.ts indoc): the canvas is touched before the bar is reached for.
+  // On a phone the bar shows only with the focus in the document (indoc in kit/ui/chrome.ts), so tap the canvas first.
   await canvas.click({ position: { x: 4, y: 4 } });
   await tapBar(page, 'draw.tool.r');
   const box = (await canvas.boundingBox())!;
@@ -37,8 +37,8 @@ test('motion: a shape drawn, then moved at the last moment, keys itself there', 
   await expect.poll(() => link(page)).toMatch(/#\/b2\/anim\/[wv]/);
   expect(await value(page)).toMatch(/^Kind \| X \| Y \| W \| H \| Style \| Label\n--- \| --- \| --- \| --- \| --- \| --- \| ---\nr \| \d+ \| \d+ \| 12 \| 6 \| 0 \|\n$/);
 
-  // Move mode: the last moment, then the rectangle dragged down and to the right. On a phone the chosen shape's bar is
-  // the bottom row and the app's bar steps aside under it (kit/ui/context.ts docked), so the shape is let go first.
+  // Move mode: go to the last moment and drag the rectangle down and to the right. On a phone a selected shape's bar
+  // takes the place of the app's bar (docked in kit/ui/context.ts), so deselect the shape first.
   await canvas.click({ position: { x: box.width - 4, y: box.height - 4 } });
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   const stage = page.locator('svg.anim-stage');
@@ -49,11 +49,12 @@ test('motion: a shape drawn, then moved at the last moment, keys itself there', 
   expect(first.wide).toBeLessThanOrEqual(0);
   await page.getByRole('slider', { name: 'Time' }).fill('23');
   const hit = stage.locator('g.hit rect').first();
-  // In the column, which scrolls: the shape brought into view before the finger goes to it.
+  // The column scrolls, so bring the shape into view before touching it.
   await hit.scrollIntoViewIfNeeded();
   const h = (await hit.boundingBox())!;
   const [x, y] = [h.x + h.width / 2, h.y + h.height / 2];
-  // (The rectangle drawn is still in hand, so its sliders are under the stage and the slider may have scrolled into view: from here the page stays put.)
+  // The rectangle is still selected, so its sliders are under the stage and the slider may have scrolled into view.
+  // From here on the page must not move.
   const top = await page.evaluate(() => document.querySelector('.to-main')!.scrollTop);
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -65,8 +66,8 @@ test('motion: a shape drawn, then moved at the last moment, keys itself there', 
   expect(after.bar).toBe(first.bar);
   expect(after.pageTop).toBe(top);
   expect(after.wide).toBeLessThanOrEqual(0);
-  // A key dot is drawn 14px, and a finger reaches it 18px from its centre.
-  // (The column scrolls: on a phone the keys can sit under its foot, so the dot is brought into view first.)
+  // A keyframe's dot is 14px wide and can be touched up to 18px from its center. On a phone it can be below the visible
+  // part of the column, so scroll to it first.
   const reached = await page.evaluate(() => {
     const dot = document.querySelector<HTMLElement>('.anim-keys .key')!;
     dot.scrollIntoView({ block: 'center' });
@@ -74,10 +75,10 @@ test('motion: a shape drawn, then moved at the last moment, keys itself there', 
     return document.elementFromPoint(r.left + r.width / 2 + 18, r.top + r.height / 2) === dot;
   });
   expect(reached).toBe(await page.evaluate(() => matchMedia('(pointer: coarse)').matches));
-  // The Turn slider is there beside Depth, Size and Spin.
+  // The Turn slider is beside Depth, Size and Spin.
   await expect(page.getByRole('slider', { name: /^Turn/ })).toBeVisible();
-  // The length is typed, the speed too, and the repeat chosen, in the sheet behind Settings (the shape let go first:
-  // on a phone its own row covers the bar): the head says so, and the seconds follow.
+  // The length, the speed and the repeat are set in the sheet behind Settings, after deselecting the shape, whose bar
+  // covers the app's bar on a phone. The document's head gets them, and the seconds change.
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('spinbutton', { name: 'Frames', exact: true }).fill('48');
@@ -93,15 +94,13 @@ test('motion: a shape drawn, then moved at the last moment, keys itself there', 
   expect(errors).toEqual([]);
 });
 
-test('motion: a tap chooses a shape and its contextual bar comes up under it, 44px to the finger and inside the screen; two taps type its words; an empty stage lets a finger scroll', async ({
-  page,
-}) => {
+test('a tap selects a shape and shows its bar, and two taps edit its text', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/#/v1/anim');
   const canvas = page.locator('to-anim-editor svg.draw-canvas');
   await expect(canvas).toBeVisible();
-  // On a phone the bar comes with the focus (kit/ui/chrome.ts indoc): the canvas is touched before the bar is reached for.
+  // On a phone the bar shows only with the focus in the document (indoc in kit/ui/chrome.ts), so tap the canvas first.
   await canvas.click({ position: { x: 4, y: 4 } });
   await tapBar(page, 'draw.tool.r');
   const box = (await canvas.boundingBox())!;
@@ -111,7 +110,8 @@ test('motion: a tap chooses a shape and its contextual bar comes up under it, 44
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   const stage = page.locator('svg.anim-stage');
   await expect(stage).toBeVisible();
-  // A finger on the empty stage scrolls; the browser never zooms it (a pinch there is the stage's own zoom, kit/ui/pinch.ts).
+  // A finger on the empty stage scrolls. The browser does not zoom there, because a pinch zooms the stage itself
+  // (kit/ui/pinch.ts).
   expect(await stage.evaluate((el) => getComputedStyle(el).touchAction)).toBe('pan-x pan-y');
   const hit = stage.locator('g.hit > rect').first();
   await hit.click();
@@ -123,12 +123,12 @@ test('motion: a tap chooses a shape and its contextual bar comes up under it, 44
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width).toBeLessThanOrEqual(vw);
   expect(b.y).toBeGreaterThanOrEqual(h.y + h.height - 1);
-  // On a touch screen, the bar's buttons and the size handle reach a finger's 44px.
+  // For touch, the bar's buttons and the size handle are at least 44px.
   const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
   if (coarse) for (const btn of await bar.locator('button').all()) expect((await btn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   const reach = (await stage.locator('[data-handle] .reach').boundingBox())!;
   expect(reach.width).toBeGreaterThanOrEqual(coarse ? 43 : 8);
-  // Two taps on the shape: its words, focused, in Draw's own editor.
+  // Two taps on the shape open its text with the focus, in the Drawing Tool's editor.
   await page.waitForTimeout(500);
   await hit.click();
   await hit.click();

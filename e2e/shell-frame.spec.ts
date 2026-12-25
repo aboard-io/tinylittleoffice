@@ -1,12 +1,9 @@
 /**
- * The document is the page (Paul, 2026-10-10): on a phone (WebKit, 390 by 844) the Word Processor's paper is as wide
- * as the screen with no border; the page never scrolls, the words scroll in a column (kit/ui/chrome.ts) with
- * the header and the bar holding still, the bar at the column's bottom; a tap in the words hides the header, the menu
- * button floating at the top right; a tap on the title opens it wide, its automatic name chosen whole. On a desktop the
- * words keep the page's measure, and the editor has the window's width, not a column: a wide sheet is never cut off. Run
- * on its own:
+ * The page around a document. On a phone (WebKit, 390 by 844) the Word Processor's paper is as wide as the screen, only
+ * the column scrolls (kit/ui/chrome.ts), a tap in the text hides the header, and a tap on the title opens it wide. On a
+ * desktop the text has the page's width, and the editor the window's. Run alone:
  *
- *   PW_PORT=4436 npx playwright test e2e/shell-frame.spec.ts --workers=1
+ * PW_PORT=4436 npx playwright test e2e/shell-frame.spec.ts --workers=1
  */
 import { test, expect } from '@playwright/test';
 import { encodeDoc } from '../src/kit/core/codec.ts';
@@ -14,7 +11,7 @@ import { settled } from './settled.ts';
 
 const LONG = `---\ntitle: Long\n---\n${Array.from({ length: 60 }, (_, i) => `Paragraph ${i + 1}, long enough to take a line or two of the page.`).join('\n\n')}\n`;
 
-test('phone: the paper edge to edge, the column scrolls under the header and the bar, a tap in the words hides the header, the title opens wide', async ({ page }, info) => {
+test('phone: only the column scrolls, a tap hides the header, the title opens wide', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -33,25 +30,27 @@ test('phone: the paper edge to edge, the column scrolls under the header and the
   expect(p.border).toBe('0px');
   expect(p.radius).toBe('0px');
   expect(p.shadow).toBe('none');
-  // The words keep an inset of 16 of the stylesheet's pixels (a rem is the size of everything, kit/ui/zoom.ts, × 16px).
+  // The text has a margin of 16 stylesheet pixels (a rem is 16px times the zoom, kit/ui/zoom.ts).
   const unit = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16);
   const words = (await page.locator('.write-page .write-text').boundingBox())!;
   expect(Math.round(words.x / unit)).toBe(16);
 
-  // The column scrolls, the window never: the header at the top, the bar at the column's bottom, both holding still.
+  // The column scrolls and the window does not. The header stays at the top and the bar at the bottom of the column.
   await page.locator('.to-main').evaluate((el) => (el.scrollTop = 1500));
   await settled(page);
   expect(await page.evaluate(() => [window.scrollY, document.querySelector('.to-main')!.scrollTop > 1000])).toEqual([0, true]);
   const header = (await page.locator('.to-header').boundingBox())!;
   expect(header.y).toBe(0);
-  // While reading the bar is away under the column's foot (on a phone it comes with the focus, kit/ui/chrome.ts indoc).
+  // While reading, the bar is hidden below the column. On a phone it shows only with the focus in the document (indoc
+  // in kit/ui/chrome.ts).
   expect(await page.locator('to-write-editor to-bar').evaluate((el) => (el as HTMLElement).inert)).toBe(true);
   const burger = page.locator('.to-burger');
   await expect(burger).toBeInViewport();
   const r = (await burger.boundingBox())!;
   expect(r.x + r.width).toBeGreaterThan(390 - 30);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  // A tap in the words: the header steps aside, the menu button floats at the column's top right, the bar stays at the bottom.
+  // A tap in the text hides the header. The menu button floats at the column's top right, and the bar stays at the
+  // bottom.
   await page.locator('.write-page .write-text p').nth(30).tap();
   await expect(page.locator('to-chrome')).toHaveAttribute('editing', '');
   await expect(page.locator('.to-header')).toBeHidden();
@@ -64,7 +63,7 @@ test('phone: the paper edge to edge, the column scrolls under the header and the
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await expect(page.locator('.to-header')).toBeVisible();
 
-  // A new document's title, tapped: the wide row, 20px, its name chosen whole so typing replaces it.
+  // A tap on a new document's title opens the wide row at 20px, with the name selected, so that typing replaces it.
   await page.goto('/#/v1/write');
   await expect(page.locator('to-write-editor to-text .tx')).toBeVisible();
   await page.locator('.to-title').tap();
@@ -72,7 +71,7 @@ test('phone: the paper edge to edge, the column scrolls under the header and the
   await settled(page);
   const field = page.locator('.to-title');
   const f = (await field.boundingBox())!;
-  // In the stylesheet's own pixels: on the screen a rem is the size of everything (kit/ui/zoom.ts) × 16px.
+  // In stylesheet pixels: on the screen a rem is 16px times the zoom (kit/ui/zoom.ts).
   const scale = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16);
   expect(Math.round(f.height / scale)).toBe(44);
   expect(f.width).toBeGreaterThan(340);
@@ -90,7 +89,7 @@ test('phone: the paper edge to edge, the column scrolls under the header and the
   expect(errors).toEqual([]);
 });
 
-test('desktop: no frame round the paper, and the words no wider than the page’s measure', async ({ page }, info) => {
+test("desktop: the paper has no frame, and the text has the page's width", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'desktop only');
   await page.goto(`/#/v1/write/${encodeDoc(LONG)}`);
   const paper = page.locator('.write-page');
@@ -98,14 +97,14 @@ test('desktop: no frame round the paper, and the words no wider than the page’
   expect(await paper.evaluate((el) => [getComputedStyle(el).borderLeftWidth, getComputedStyle(el).boxShadow])).toEqual(['0px', 'none']);
   const words = (await page.locator('.write-page .write-text').boundingBox())!;
   const unit = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize) / 16);
-  // A letter page is 816px with an inch (96px) each side: 624px of words, in the stylesheet's pixels.
+  // A letter page is 816px with an inch (96px) on each side, so 624px of text, in stylesheet pixels.
   expect(words.width / unit).toBeLessThanOrEqual(624.5);
   expect(words.width / unit).toBeGreaterThan(600);
 });
 
 const WIDE = `---\ntitle: Wide\n---\n${['Month', 'Rent', 'Food', 'Travel', 'Phone', 'Gym', 'Books', 'Gifts', 'Savings', 'Total'].join(' | ')}\n${Array(10).fill('---').join(' | ')}\n${Array.from({ length: 10 }, (_, i) => String(i + 1)).join(' | ')}\n`;
 
-test("desktop: a wide sheet at 1280 has the window's width, never a column, and the page does not scroll sideways", async ({ page }, info) => {
+test("desktop: a wide sheet has the window's width, and the page does not scroll", async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'desktop only');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/#/v1/sheet/${encodeDoc(WIDE)}`);
@@ -114,7 +113,7 @@ test("desktop: a wide sheet at 1280 has the window's width, never a column, and 
     const main = document.querySelector('.to-main')!.getBoundingClientRect();
     return { main: [main.left, main.width], page: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
-  // The editor's main is the window's width.
+  // The editor's main is as wide as the window.
   expect(m.main).toEqual([0, 1280]);
   expect(m.page).toBeLessThanOrEqual(0);
 });

@@ -1,7 +1,5 @@
-// A zip back in (Paul, 2026-10-11: "Let me download all my docs as a single zip file and upload them too"): a drop
-// takes a zip (the menu's Open a file… and Download everything are gone: Paul, 2026-10-12); under Saved its documents
-// are kept, under Private a dialog lists them and offers to keep them or open one; one document opens; and a zip as
-// Download everything wrote it, dropped on an empty device, gives the library it was written from.
+// A zip of documents dropped on the page. With Save in browser on, its documents are kept. With it off, a dialog lists
+// them and offers to keep them or open one. A zip of one document opens it.
 import { test, expect, afterEach, vi } from 'vitest';
 import { dropFile, mount, said, tick, until } from './helpers.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
@@ -26,7 +24,7 @@ const zipFile = (files: Record<string, string>) => new File([zip(files) as BlobP
 
 const shape = () => library().map(({ app, title, hash }) => ({ app, title, hash }));
 
-test('a zip as Download everything wrote it, dropped on an empty device: the same library, titles, apps, texts and order; dropped again, nothing doubled', async () => {
+test('a zip restores the library, and dropping it again adds nothing', async () => {
   setKeeping(true);
   const launch = '---\ntitle: Launch notes\n---\nGo.\n';
   const sheet = 'a | b\n--- | ---\n1 | 2\n';
@@ -48,16 +46,16 @@ test('a zip as Download everything wrote it, dropped on an empty device: the sam
     { app: 'write', title: '', hash: `#/b2/write/${locked}` },
     { app: 'outline', title: 'Errands', hash: `#/b2/outline/${encodeDoc(errands)}` },
   ]);
-  // The home page has them, nothing reloaded.
+  // The home page shows them without a reload.
   await until(() => shell.querySelector('.to-home')!.textContent!.includes('Launch notes'));
-  // The same zip again: nothing doubled.
+  // The same zip again adds no duplicates.
   say('');
   await until(() => toast() === '');
   dropFile(file);
   await until(() => toast() === '4 documents saved' && library().length === 4);
 });
 
-test('under Private a zip lists its documents by app and name: Open the first, a name, or Keep them on this device (Saved turned on, said so)', async () => {
+test('with Save in browser off, a zip lists its documents to open or keep', async () => {
   const docs = {
     'write/plan.tlo': '---\ntitle: Plan\n---\nFirst.\n',
     'sheet/costs.tlo': '---\ntitle: Costs\n---\na | b\n--- | ---\n1 | 2\n',
@@ -77,8 +75,8 @@ test('under Private a zip lists its documents by app and name: Open the first, a
   await until(() => location.hash.startsWith('#/b2/write/') && !dialog().dialog.open);
   expect(location.hash).toBe(`#/b2/write/${encodeDoc('---\ntitle: Plan\n---\nFirst.\n')}`);
   expect(keeping()).toBe(false);
-  await tick(50); // the hashchange heard before the next shell is mounted
-  // A name opens that one; one with no name of its own is called by its file's.
+  await tick(50); // wait for the hashchange before the next shell is mounted
+  // Choosing a name opens that document. One with no title is listed by its file name.
   await mount('');
   dropFile(zipFile(docs));
   await until(() => !!dialog()?.dialog?.open);
@@ -112,7 +110,7 @@ test('Cancel keeps nothing and opens nothing', async () => {
   expect(keeping()).toBe(false);
 });
 
-test('a zip of one document opens it, as that file would; a zip of none says so', async () => {
+test('a zip of one document opens it, and an empty one shows a message', async () => {
   setKeeping(true);
   await mount('');
   dropFile(zipFile({ 'sheet/costs.tlo': '---\ntitle: Costs\n---\na | b\n', 'README.txt': 'hi\n' }));
@@ -125,7 +123,7 @@ test('a zip of one document opens it, as that file would; a zip of none says so'
   expect(location.hash).toBe('');
 });
 
-test('a zip dropped on the page, under Saved: its documents kept', async () => {
+test("with Save in browser on, a dropped zip's documents are kept", async () => {
   setKeeping(true);
   await mount('');
   const dt = new DataTransfer();

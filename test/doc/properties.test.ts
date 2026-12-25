@@ -1,6 +1,6 @@
-// The kernel's properties, fuzzed from the grammar (test/doc/tlo-grammar.ts): the format read and written, every
-// operation and its inverse, pages, the formula engine and the link codec. Each is a fast-check property over 200
-// generated cases (2,000 under `npm run fuzz`); a failure names the shrunk counterexample.
+// Property tests of the kernel with fast-check, on documents generated from the grammar (test/doc/tlo-grammar.ts):
+// reading and writing, ops and their inverses, pages, the formula engine and the link codec. Each runs 200 cases, or
+// 2,000 under `npm run fuzz`, and a failure names the reduced counterexample.
 import fc from 'fast-check';
 import { expect, test } from 'vitest';
 import {
@@ -26,10 +26,10 @@ import { apply } from '../../src/doc/ops.ts';
 import { decodeDoc, encodeDoc, toBase62, unwrap } from '../../src/kit/core/codec.ts';
 import { arbitraryDoc, arbitraryEdits, arbitraryOp, arbitraryText, readGrammar, RULES, RUNS, TLO_EBNF, textOf } from './tlo-grammar.ts';
 
-/** Long enough for RUNS cases of the slowest property (deflate at level 9 twice a case). */
+/** Long enough for RUNS cases of the slowest property, which deflates at level 9 twice in each case. */
 const LONG = Math.max(5000, RUNS * 100);
 
-/** A property held over RUNS cases; the message carries the shrunk case, so the next builder starts from it. */
+/** Runs a property over RUNS cases. The message has the reduced case. */
 function holds<T>(name: string, arb: fc.Arbitrary<T>, pred: (x: T) => void, examples: T[] = []): void {
   const out = fc.check(
     fc.property(arb, (x) => (pred(x), true)),
@@ -41,19 +41,19 @@ function holds<T>(name: string, arb: fc.Arbitrary<T>, pred: (x: T) => void, exam
     );
 }
 
-test('the grammar reads: every rule defined, every name it uses has a rule or a pool', () => {
+test('the grammar can be read, and the names it uses are defined', () => {
   expect([...RULES.keys()]).toContain('document');
   expect(RULES.size).toBeGreaterThanOrEqual(30);
   expect(() => readGrammar('a = b ;')).toThrow(/no rule b/);
   expect(() => readGrammar('a = ? nothing ? ;')).toThrow(/no pool nothing/);
   expect(TLO_EBNF).toContain('block      = paragraph | heading | items | quote | rule | table | fence | edges ;');
-  // It makes texts of every kind of block.
+  // It makes texts with all kinds of blocks.
   const kinds = new Set(fc.sample(textOf('document'), { numRuns: 300, seed: 1 }).flatMap((t) => parse(t).blocks.map((b) => b.k)));
   expect([...kinds].sort()).toStrictEqual(['edge', 'fence', 'h', 'hr', 'li', 'p', 'quote', 'table']);
 });
 
 test(
-  'property: any text the grammar makes is read, and what is written of it is canonical: written again, it is itself',
+  'property: a generated text is read, and what is written is canonical',
   () => {
     holds('write(parse(x)) is a fixpoint', textOf(), (x) => {
       const once = write(parse(x));
@@ -64,7 +64,7 @@ test(
 );
 
 test(
-  'property: a lenient text and its canonical writing read as the same document',
+  'property: a lenient text and its canonical form read as the same document',
   () => {
     holds('parse(write(parse(x))) = parse(x)', textOf(), (x) => expect(parse(write(parse(x)))).toStrictEqual(parse(x)), FOUND);
   },
@@ -72,20 +72,19 @@ test(
 );
 
 /**
- * Texts the search found that once broke the round trip, checked every run and not only when the search happens on
- * them. CI on main, 2026-10-12 (run 38288524206, seed -1337209422, path 134:0:0:0:0:1:1:1): a link's escaped space at
- * a line's end was read as linked, though the writer writes a line's end spaces outside a link.
+ * Texts found by the search that did not survive a round trip, now checked in each run. For example, an escaped space
+ * at the end of a line inside a link was read as linked, but the writer puts such spaces outside the link.
  */
 const FOUND = [
   '###### ^[ ]\n\n# [\\ ](https://x.y/)',
   '# [a\\ ](https://x.y/)',
   '[\\ a](https://x.y/)',
-  // A mark on an escaped space, which the writer cannot say: found by 5,000 runs (seeds 501539243 and 630737916).
+  // A mark on an escaped space, which the writer cannot write.
   '### **word<u>**\\ \n',
   '### ^[word]<u>a\\ #\n',
 ];
 
-test("a space at a line's ends reads as its writing says: outside a link (a link of spaces alone let go), with no mark", () => {
+test('a space at the end of a line is outside a link and has no mark', () => {
   const read = (x: string) => parse(x).blocks;
   expect(read(FOUND[0])).toStrictEqual([
     { k: 'h', level: 6, runs: [{ t: '', fn: ' ' }] },
@@ -95,17 +94,17 @@ test("a space at a line's ends reads as its writing says: outside a link (a link
   expect(read(FOUND[1])).toStrictEqual([{ k: 'h', level: 1, runs: [{ t: 'a', href: 'https://x.y/' }, { t: ' ' }] }]);
   expect(write(parse(FOUND[1]))).toBe('# [a](https://x.y/)\\ \n');
   expect(read(FOUND[2])).toStrictEqual([{ k: 'p', runs: [{ t: ' ' }, { t: 'a', href: 'https://x.y/' }] }]);
-  // Inside a line a link keeps its spaces, and a quote's line its start.
+  // Inside a line a link keeps its spaces, as does the start of a quote's line.
   expect(read('x [\\ ](https://x.y/) y')).toStrictEqual([{ k: 'p', runs: [{ t: 'x ' }, { t: ' ', href: 'https://x.y/' }, { t: ' y' }] }]);
   expect(read('> [\\ a](https://x.y/)')).toStrictEqual([{ k: 'quote', runs: [{ t: ' a', href: 'https://x.y/' }] }]);
-  // A mark on an escaped space at a run's end is let go, as on any space there.
+  // A mark on an escaped space at a run's end is dropped, as on any space there.
   expect(read(FOUND[3])).toStrictEqual([{ k: 'h', level: 3, runs: [{ t: 'word', b: true }, { t: ' ' }] }]);
   expect(read(FOUND[4])).toStrictEqual([{ k: 'h', level: 3, runs: [{ t: '', fn: 'word' }, { t: 'a', u: true }, { t: ' ' }] }]);
   for (const x of FOUND) expect(parse(write(parse(x))), x).toStrictEqual(parse(x));
 });
 
 test(
-  'property: write(parse(x)) is x for every canonical text',
+  'property: write(parse(x)) is x for canonical text',
   () => {
     holds('write(parse(x)) = x', arbitraryText(), (x) => expect(write(parse(x))).toBe(x));
   },
@@ -113,22 +112,22 @@ test(
 );
 
 test(
-  'property: parse(write(d)) is d for every model the format can say',
+  'property: parse(write(d)) is d for models that the format can express',
   () => {
     holds('parse(write(d)) = d', arbitraryDoc(), (d) => expect(parse(write(d)), write(d)).toStrictEqual(d));
   },
   LONG,
 );
 
-/** A document's words as the format keeps them (sayableRuns), every other block as it is. */
+/** A document with its text as the format keeps it (sayableRuns), and its other blocks unchanged. */
 const said = (d: Doc): Doc => ({ ...d, blocks: d.blocks.map((b) => ('runs' in b ? { ...b, runs: sayableRuns(b.runs, b.k === 'quote') } : b)) });
 
 test(
-  "property: a model with marks at its words' edges reads back as the format keeps it, and that reads back as itself",
+  'property: a model with marks on edge spaces reads back as the format keeps it',
   () => {
-    // The generator breaks the rule that no mark holds a space at its ends, as an editor would before the format has
-    // its say (2026-10-17); sayableRuns is what the reader makes of the writing, so the editor that keeps its
-    // words so (kit/text/textops.ts settle) holds what any reader of the text holds.
+    // The generator puts marks on spaces at the edges, as an editor may before the text is written. sayableRuns gives
+    // what a reader makes of the written text. The editor keeps its text in that form too (settle in
+    // kit/text/textops.ts), so it always agrees with the text.
     holds('parse(write(d)) = said(d)', arbitraryDoc(8, true), (d) => {
       const kept = said(d);
       expect(parse(write(d)), write(d)).toStrictEqual(kept);
@@ -140,7 +139,7 @@ test(
 );
 
 test(
-  'property: every operation applied and then its inverse gives the document back',
+  'property: an op and then its inverse give the document back',
   () => {
     holds(
       'apply(apply(d, op), invert(d, op)) = d',
@@ -148,7 +147,7 @@ test(
       ({ doc, op }) => {
         const after = apply(doc, op);
         expect(applyAll(after, invert(doc, op))).toStrictEqual(doc);
-        // What one op touches is one block; the rest keep their identity.
+        // An op touches one block, and the others stay the same objects.
         if (op.op === 'head') expect(after.blocks).toBe(doc.blocks);
         else if (op.op !== 'splice' && op.op !== 'move') after.blocks.forEach((b, k) => k !== op.at && expect(b).toBe(doc.blocks[k]));
       },
@@ -158,7 +157,7 @@ test(
 );
 
 test(
-  'property: a run of operations, then the inverse of the run, gives the document back',
+  'property: several ops and then their inverses give the document back',
   () => {
     holds('applyAll(applyAll(d, ops), invertAll(d, ops)) = d', arbitraryEdits(), ({ doc, ops }) => {
       expect(applyAll(applyAll(doc, ops), invertAll(doc, ops))).toStrictEqual(doc);
@@ -168,12 +167,12 @@ test(
 );
 
 test(
-  'property: pages() never throws and never gives no pages',
+  'property: pages() does not throw and gives at least one page',
   () => {
     holds('pages(d.blocks).length >= 1', arbitraryDoc(12), (d) => {
       const ps = pages(d.blocks);
       expect(ps.length).toBeGreaterThanOrEqual(1);
-      // The pages are the blocks between rules, every other block in one of them, in order.
+      // The pages are the blocks between rules, in order, with no block lost.
       expect(ps.flat()).toStrictEqual(d.blocks.filter((b) => b.k !== 'hr'));
       expect(ps.length).toBe(d.blocks.filter((b) => b.k === 'hr').length + 1);
     });
@@ -189,7 +188,7 @@ const number = fc.oneof(fc.integer({ min: -1e6, max: 1e6 }), fc.double({ min: -1
 const close = (a: number, b: number, scale: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, scale);
 
 test(
-  'property: a + b = b + a, and (a + b) + c = a + (b + c) within float tolerance',
+  'property: addition is commutative, and associative within float tolerance',
   () => {
     holds('addition commutes and associates', fc.tuple(number, number, number), ([a, b, c]) => {
       const [row] = evaluateTable(table([[a, b, c, '=A1+B1', '=B1+A1', '=(A1+B1)+C1', '=A1+(B1+C1)', '=A1*B1', '=B1*A1']])).values;
@@ -204,7 +203,7 @@ test(
 );
 
 const COLS = 'ABCD';
-/** A cell: a number, words, nothing, or a formula over other cells of a 4×4 grid. */
+/** A cell: a number, text, nothing, or a formula over other cells of a 4×4 grid. */
 const arbitraryCell = fc.oneof(
   number,
   fc.constantFrom('', 'words', 'x'),
@@ -214,11 +213,11 @@ const arbitraryCell = fc.oneof(
 const arbitraryGrid = fc.array(fc.array(arbitraryCell, { minLength: 4, maxLength: 4 }), { minLength: 4, maxLength: 4 });
 
 test(
-  "property: a reference to a cell is the cell's value",
+  "property: a reference to a cell has the cell's value",
   () => {
     holds('=X equals X', arbitraryGrid, (rows) => {
       const refs = COLS.split('').map((c) => rows.map((_, r) => `=${c}${r + 1}`));
-      // A row of references to each cell of each column, below the grid.
+      // A row of references to the cells of each column, below the grid.
       const t = table([...rows, ...refs.map((col) => col)]);
       const { values } = evaluateTable(t);
       for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) expect(values[4 + c][r], `=${COLS[c]}${r + 1}`).toStrictEqual(values[r][c]);
@@ -228,9 +227,9 @@ test(
 );
 
 test(
-  'property: words written as a cell (asWords) are never a formula, the format keeps the cell, and it reads back as the words, whatever they start with, in every column',
+  'property: text written with asWords is not a formula and reads back the same',
   () => {
-    // Words that begin as a formula, a number, a date, an escape or a mark would, and words that do not.
+    // Text that starts like a formula, a number, a date, an escape or a mark, and text that does not.
     const lead = fc.constantFrom('', '=', "'", "''", "'=", '\\', '\\=', ' ', '$', '-', '+', '#', '0', '007', '1e3', '50%', '2027-03-01', '3/1/2027', 'today', 'x', '**', '[a](b)', '|');
     const words = fc
       .tuple(lead, fc.string({ maxLength: 6 }), fc.constantFrom('', ' ', '0', '%', '=', "'"))
@@ -244,10 +243,10 @@ test(
       const kept = (parse(write(doc)).blocks[0] as TableBlock).rows[0][0];
       expect(kept, 'the format keeps the cell').toBe(raw);
       const v = evaluateTable({ cols: [{ name: 'A', type }], rows: [[kept]], lock: [], chart: '' }).values[0][0];
-      // A rich cell is its inline Markdown, whose words are the words, a number alone or a date among them.
+      // A rich cell is inline Markdown, so its text is always text, even a number or a date alone.
       if (type === 'rich') expect([v, plainText(parseInline(kept))]).toStrictEqual([kept, w]);
       else expect(v).toBe(w);
-      // Words that read as themselves are written as they are.
+      // Text that needs no apostrophe is written without one.
       if (type !== 'rich' && !w.startsWith('=') && parseLiteral(w, type) === w) expect(raw).toBe(w);
     });
   },
@@ -255,9 +254,9 @@ test(
 );
 
 test(
-  'property: a cycle is reported, never followed for ever; a cell clear of cycles has its sum',
+  'property: a cycle gives #CIRC, and other cells have their sum',
   () => {
-    // Cells of references and numbers only: what a cell reaches through its references decides its value.
+    // Only references and numbers, so a cell's value depends on what its references reach.
     const cell = fc.oneof(
       fc.integer({ min: -100, max: 100 }).map(String),
       fc.array(fc.tuple(fc.integer({ min: 0, max: 3 }), fc.integer({ min: 0, max: 3 })), { minLength: 1, maxLength: 3 }).map((refs) => '=' + refs.map(([c, r]) => COLS[c] + (r + 1)).join('+')),
@@ -270,7 +269,7 @@ test(
               .split('+')
               .map((ref) => [Number(ref.slice(1)) - 1, COLS.indexOf(ref[0])] as const)
           : [];
-      // The truth, worked out by hand: a cell that reaches a cycle is #CIRC, any other its sum.
+      // The expected value: #CIRC for a cell that reaches a cycle, else its sum.
       const state = new Map<string, 'busy' | number | 'circ'>();
       const truth = (r: number, c: number): number | 'circ' => {
         const k = `${r},${c}`;
@@ -297,21 +296,22 @@ test(
   LONG,
 );
 
-test('the runs asked for are the runs made: VITE_FUZZ_RUNS reaches the properties', () => {
+test('VITE_FUZZ_RUNS sets the number of runs', () => {
   expect(RUNS).toBe(Number(process.env.VITE_FUZZ_RUNS) || 200);
 });
 
 /* ---------- the link codec ---------- */
 
 test(
-  "property: packing a document and reading it back is the document, and the packing is never longer than deflate's worst over the raw",
+  'property: a document survives packing, which adds little in the worst case',
   () => {
     const texts = fc.oneof(arbitraryText(), fc.string({ unit: 'grapheme', maxLength: 300 }));
     holds('decodeDoc(encodeDoc(x)) = x', texts, (x) => {
       const payload = encodeDoc(x);
       expect(decodeDoc(payload)).toBe(x);
       if (!x) return;
-      // v2 has no raw packing: what does not compress costs at most deflate's worst, nine bits a byte and a block's head.
+      // v2 has no uncompressed form, so incompressible text costs deflate's worst case: nine bits a byte and a block
+      // header.
       const most = Math.ceil((new TextEncoder().encode(x).length * 9) / 8) + 5;
       expect(unwrap(payload).bytes.length).toBeLessThanOrEqual(most);
       expect(payload.length).toBeLessThanOrEqual(1 + 3 + toBase62(new Uint8Array(most)).length);

@@ -1,6 +1,5 @@
-// The Download menu: the drawer's This document row (the header is the title), placed under its row at
-// every size, and a table of formats, each with view, share, download and copy link (kit/file/exports.ts exportItems,
-// kit/ui/menu.ts's rows of actions).
+// The Download menu in the drawer: a table with a row per format, each with view, share, download and copy link
+// (exportItems in kit/file/exports.ts).
 import { test, expect, afterEach, vi } from 'vitest';
 import { cdp, page } from 'vitest/browser';
 import { mount, openDrawerDoc, until } from './helpers.ts';
@@ -19,10 +18,10 @@ afterEach(() => {
 });
 
 const menu = (shell: HTMLElement) => shell.querySelector<HTMLElement>('.to-drawer-download [popover]')!;
-/** Download, from the drawer (opened first, unless it is). */
+/** Opens Download in the drawer, and first the drawer if it is closed. */
 async function openDownload(shell: ToShell) {
   if (!shell.querySelector('dialog.to-drawer[open]')) await openDrawerDoc(shell);
-  // This document is under the search and the apps: scrolled to the drawer's top, as a person scrolls down to it.
+  // This document is below the search and the apps, so scroll to it.
   const row = shell.querySelector<HTMLElement>('.to-drawer-download')!;
   const inner = shell.querySelector<HTMLElement>('.to-drawer-inner')!;
   inner.scrollTop += row.getBoundingClientRect().top - inner.getBoundingClientRect().top;
@@ -31,7 +30,7 @@ async function openDownload(shell: ToShell) {
   await until(() => !!menu(shell).style.top).catch(() => {});
 }
 
-test("at every size on a phone the drawer's Download row opens its menu under it, inside the screen, never off its left edge", async () => {
+test("on a phone the drawer's Download menu opens under its row, on the screen", async () => {
   await page.viewport(390, 844);
   for (const at of [1, 1.5, 2, 2.5]) {
     keepSize(at);
@@ -40,7 +39,7 @@ test("at every size on a phone the drawer's Download row opens its menu under it
     await openDownload(shell);
     const b = shell.querySelector('.to-drawer-download > button')!.getBoundingClientRect();
     const m = menu(shell).getBoundingClientRect();
-    // The row is the drawer's, under Share…; no Share or Download in the header.
+    // The row is in the drawer, under Share…. The header has neither.
     expect(shell.querySelector('.to-header .to-share, .to-header .to-download')).toBeNull();
     expect(b.top, `size ${at}`).toBeGreaterThanOrEqual(shell.querySelector('.to-drawer-share')!.getBoundingClientRect().bottom - 0.5);
     expect(m.top, `size ${at}`).toBeGreaterThanOrEqual(b.bottom - 1);
@@ -52,7 +51,7 @@ test("at every size on a phone the drawer's Download row opens its menu under it
   }
 });
 
-/** What copyText hands the clipboard, while `body` runs. */
+/** Runs `body` and returns what copyText wrote to the clipboard. */
 async function clipboard(body: (copied: () => string) => Promise<void>) {
   let copied = '';
   const clip = navigator.clipboard.writeText;
@@ -64,7 +63,7 @@ async function clipboard(body: (copied: () => string) => Promise<void>) {
   }
 }
 
-/** The files a download hands over (the <a download> path: no save picker here), by name. */
+/** The downloaded files by name. They go through <a download>, because there is no save picker here. */
 function downloads(): Map<string, File> {
   const got = new Map<string, File>();
   vi.stubGlobal('showSaveFilePicker', undefined);
@@ -76,7 +75,7 @@ function downloads(): Map<string, File> {
   return got;
 }
 
-/** A device whose share sheet takes files, while `body` runs; what it was handed. */
+/** Runs `body` with a stubbed share sheet that takes files, and returns the files it got. */
 async function shareSheet(body: (shared: ShareData[]) => Promise<void>) {
   const shared: ShareData[] = [];
   const nav = navigator as unknown as Record<string, unknown>;
@@ -95,7 +94,7 @@ const rows = (shell: HTMLElement) => [...shell.querySelectorAll<HTMLElement>('.t
 const row = (shell: HTMLElement, name: string) => rows(shell).find((r) => r.getAttribute('aria-label') === name)!;
 const acts = (r: HTMLElement) => [...r.querySelectorAll<HTMLButtonElement>('[role=menuitem]')];
 
-test("the Word Processor's Download menu is a row per format, each with view, download and copy link, and share where the device takes the file", async () => {
+test("the Word Processor's Download menu has a row of actions per format", async () => {
   await page.viewport(390, 844);
   let shell = await mount(NOTES);
   await until(() => !!shell.querySelector('to-write-editor'));
@@ -103,11 +102,12 @@ test("the Word Processor's Download menu is a row per format, each with view, do
   const items = [...menu(shell).children].map((el) => el.getAttribute('aria-label') ?? el.textContent!.trim());
   expect(items[0]).toContain('Print, or save as PDF');
   expect(rows(shell).map((r) => r.getAttribute('aria-label'))).toEqual(['PDF file', 'Picture (PNG)', 'Text (TLO)', 'Data (JSON)', 'Word (DOCX)', 'Markdown', 'Rich Text (RTF)', 'Web page (HTML)']);
-  // No share sheet here (a desktop browser): three actions; a .docx the browser cannot show has no View.
+  // With no share sheet (a desktop browser) there are three actions. A .docx has no View, because the browser cannot
+  // show it.
   expect(acts(row(shell, 'PDF file')).map((b) => b.getAttribute('aria-label'))).toEqual(['View the .pdf', 'Download the .pdf', 'Copy a link that downloads the .pdf']);
   expect(acts(row(shell, 'Word (DOCX)')).map((b) => b.getAttribute('aria-label'))).toEqual(['Download the .docx', 'Copy a link that downloads the .docx']);
   for (const b of acts(row(shell, 'PDF file'))) expect(b.title).toBe(b.getAttribute('aria-label'));
-  // Wider than a menu: the screen's width less the gutters on a phone.
+  // It is wider than a menu: on a phone, the screen without its gutters.
   expect(menu(shell).getBoundingClientRect().width).toBeGreaterThan(340);
   menu(shell).hidePopover();
   await shareSheet(async () => {
@@ -120,7 +120,7 @@ test("the Word Processor's Download menu is a row per format, each with view, do
   });
 });
 
-test('View opens the file in a new tab from a blob of its type; Share hands the share sheet the file; Download downloads it', async () => {
+test('View opens the file in a tab, Share shares it, and Download downloads it', async () => {
   await page.viewport(390, 844);
   const tab = { opener: window as Window | null, location: { href: '' }, close: vi.fn() };
   const open = vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
@@ -134,7 +134,7 @@ test('View opens the file in a new tab from a blob of its type; Share hands the 
   const blob = await (await fetch(tab.location.href)).blob();
   expect(blob.type).toBe('application/pdf');
   expect(new TextDecoder('latin1').decode(new Uint8Array(await blob.slice(0, 8).arrayBuffer()))).toBe('%PDF-1.4');
-  // Markdown is shown as the text it is.
+  // Markdown is shown as plain text.
   tab.location.href = '';
   await openDownload(shell);
   acts(row(shell, 'Markdown'))[0].click();
@@ -152,7 +152,7 @@ test('View opens the file in a new tab from a blob of its type; Share hands the 
     expect(file).toBeInstanceOf(File);
     expect(file.type).toBe('image/png');
     expect(file.name).toBe('notes.png');
-    // Download downloads, the share sheet being Share's.
+    // Download downloads even where there is a share sheet.
     const got = downloads();
     await openDownload(shell);
     acts(row(shell, 'Text (TLO)'))
@@ -163,7 +163,7 @@ test('View opens the file in a new tab from a blob of its type; Share hands the 
   });
 });
 
-test('Copy link gives the link that downloads the file, and opening it downloads the file (.pdf, .png, .md)', async () => {
+test('Copy link gives a link that downloads the file when opened', async () => {
   const shell = await mount(NOTES);
   await until(() => !!shell.querySelector('to-write-editor'));
   const links: Record<string, string> = {};
@@ -183,14 +183,14 @@ test('Copy link gives the link that downloads the file, and opening it downloads
   for (const ext of ['pdf', 'png', 'md']) {
     const opened = await mount(new URL(links[ext]).hash);
     await until(() => got.has(`notes.${ext}`), 8000);
-    // The document is shown behind, at its own link again.
+    // The document is shown behind, and the address is its own link again.
     await until(() => !!opened.querySelector('to-write-editor') && parseHash(location.hash).view === '');
   }
   expect(await got.get('notes.md')!.text()).toContain('# Notes');
   expect(got.get('notes.png')!.type).toBe('image/png');
 });
 
-test("the keys: Up and Down between rows, Left and Right between a row's actions, Enter acts, Home and End", async () => {
+test('arrow keys move between rows and actions, and Enter runs one', async () => {
   await page.viewport(390, 844);
   const shell = await mount(NOTES);
   await until(() => !!shell.querySelector('to-write-editor'));
@@ -213,13 +213,13 @@ test("the keys: Up and Down between rows, Left and Right between a row's actions
   expect(document.activeElement).toBe(pdf[0]);
   key('ArrowLeft');
   expect(document.activeElement).toBe(pdf.at(-1));
-  // Down from any action goes to the next row's first.
+  // Down from any action goes to the first action of the next row.
   key('ArrowDown');
   expect(document.activeElement).toBe(acts(row(shell, 'Picture (PNG)'))[0]);
   key('ArrowUp');
   key('ArrowUp');
   expect(document.activeElement).toBe(print);
-  // The stops: Print, each row's first action, then the hand-offs ("Open in"), each an item of its own.
+  // The stops: Print, the first action of each row, then the items under "Open in".
   const stops = [...menu(shell).querySelectorAll<HTMLElement>('[role^=menuitem]')].filter((el) => !el.closest('.to-menu-row') || el === acts(el.closest('.to-menu-row')!)[0]);
   expect(stops.length).toBeGreaterThan(rows(shell).length + 1);
   expect(stops[rows(shell).length]).toBe(acts(row(shell, 'Web page (HTML)'))[0]);
@@ -231,10 +231,10 @@ test("the keys: Up and Down between rows, Left and Right between a row's actions
   expect(document.activeElement).toBe(acts(row(shell, 'Web page (HTML)'))[0]);
   key('Home');
   expect(document.activeElement).toBe(print);
-  // A screen reader hears the row (a group named for the format), then the action.
+  // A screen reader hears the row, a group named after the format, and then the action.
   expect(row(shell, 'PDF file').getAttribute('role')).toBe('group');
   expect(menu(shell).getAttribute('role')).toBe('menu');
-  // Enter does the action in hand: the link copied, the menu closed, the focus back on the button.
+  // Enter runs the focused action: the link is copied, the menu closes, and the focus returns to the button.
   await clipboard(async (copied) => {
     key('ArrowDown');
     key('ArrowLeft');
@@ -243,14 +243,14 @@ test("the keys: Up and Down between rows, Left and Right between a row's actions
   });
   await until(() => !menu(shell).matches(':popover-open'));
   expect(document.activeElement).toBe(button);
-  // Escape closes.
+  // Escape closes it.
   button.click();
   await until(() => menu(shell).matches(':popover-open'));
   menu(shell).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await until(() => !menu(shell).matches(':popover-open'));
 });
 
-test('at size 2 the actions never overlap, each a whole target, and the table scrolls inside the popover', async () => {
+test('at the largest size the actions do not overlap and the table scrolls', async () => {
   await page.viewport(390, 844);
   keepSize(2);
   const shell = await mount(NOTES);
@@ -271,7 +271,7 @@ test('at size 2 the actions never overlap, each a whole target, and the table sc
   }
 });
 
-/** A row's actions, by what each does: view, share, download, link. */
+/** The actions of a row: view, share, download, link. */
 const kinds = (r: HTMLElement) =>
   acts(r).map((b) =>
     b
@@ -280,13 +280,13 @@ const kinds = (r: HTMLElement) =>
       .toLowerCase(),
   );
 
-test('the table reads each format: View where the browser shows the file, Share where the device takes it, Download and Copy link always (Write, Animator)', async () => {
+test('each format has View and Share only where the browser supports them', async () => {
   await page.viewport(390, 844);
   await shareSheet(async () => {
     let shell = await mount(NOTES);
     await until(() => !!shell.querySelector('to-write-editor'));
     await openDownload(shell);
-    // The share sheet here takes PDFs, pictures and texts: a .docx it does not, and the browser shows a .docx not at all.
+    // The stubbed share sheet takes PDFs, images and text, but not .docx, which the browser cannot show either.
     const want: Record<string, string[]> = {
       'PDF file': ['view', 'share', 'download', 'copy'],
       'Picture (PNG)': ['view', 'share', 'download', 'copy'],
@@ -318,7 +318,7 @@ test('the table reads each format: View where the browser shows the file, Share 
   });
 });
 
-test('a ".<ext>" link downloads any of the app\'s formats, a kit\'s or its own, and an extension it has not opens the document plainly', async () => {
+test('a ".<ext>" link downloads that format, or opens the document if there is none', async () => {
   const got = downloads();
   const payload = NOTES.slice('#/b2/write/'.length);
   for (const ext of ['tlo', 'docx']) {
@@ -328,15 +328,15 @@ test('a ".<ext>" link downloads any of the app\'s formats, a kit\'s or its own, 
   }
   expect(got.get('notes.docx')!.type).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   expect(await got.get('notes.tlo')!.text()).toContain('app: write');
-  // An animation's GIF, by its own link.
+  // The GIF of an animation.
   const anim = await mount(`#/b2/anim.gif/${encodeDoc(appOf('anim')!.blank())}`);
   await until(() => [...got.keys()].some((n) => n.endsWith('.gif')), 15000);
   await until(() => !!anim.querySelector('to-anim-editor'));
-  // Its video, by its own link: the link waits for the browser to say it can make one.
+  // Its video, after the browser has said that it can encode one.
   await mount(`#/b2/anim.webm/${encodeDoc(appOf('anim')!.blank())}`);
   await until(() => [...got.keys()].some((n) => n.endsWith('.webm')), 15000);
   expect([...got.values()].find((f) => f.name.endsWith('.webm'))!.type).toBe('video/webm');
-  // No such format: the document, and nothing else (no file, no word about it).
+  // An unknown format opens the document, with no file and no message.
   got.clear();
   const shell = await mount(`#/b2/write.nope/${payload}`);
   await until(() => !!shell.querySelector('to-write-editor') && parseHash(location.hash).view === '');
@@ -345,9 +345,9 @@ test('a ".<ext>" link downloads any of the app\'s formats, a kit\'s or its own, 
   expect(shell.querySelector('to-toast [role=status]')?.textContent ?? '').toBe('');
 }, 40_000);
 
-// The review of 2026-10-11: Print's keys are keys (exports.ts `keys`), not words of its name: under a mouse a <kbd>
-// hidden from a screen reader, which hears them as aria-keyshortcuts; under a finger with no keyboard no keys written.
-test("the Print row's keys are a kbd beside its name under a mouse, and are not written under a finger with no keyboard", async () => {
+// Print's keys are in a <kbd> that is hidden from screen readers, which get aria-keyshortcuts (`keys` in exports.ts).
+// On a touch screen with no keyboard they are not shown.
+test('the Print row shows its keys only where there is a keyboard', async () => {
   const print = async () => {
     const shell = await mount(NOTES);
     await until(() => !!shell.querySelector('to-write-editor'));
@@ -377,7 +377,7 @@ test("the Print row's keys are a kbd beside its name under a mouse, and are not 
   }
 });
 
-test("where the browser makes a WebM, the Animator's Download table has the video after the GIF and the Deck's its film after the GIF film", async () => {
+test('where the browser can encode WebM, Motion and the Deck offer a video', async () => {
   await page.viewport(390, 844);
   const anim = await mount(`#/b2/anim/${encodeDoc((await appOf('anim')!.templates())[0].doc)}`);
   await until(() => !!anim.querySelector('to-anim-editor'), 10_000);
@@ -395,7 +395,7 @@ test("where the browser makes a WebM, the Animator's Download table has the vide
   menu(deck).hidePopover();
 }, 30_000);
 
-test('Mod+Shift+D on a phone opens the drawer with This document’s Download row brought to its top and the table under it', async () => {
+test('on a phone Mod+Shift+D opens the drawer at Download with the table open', async () => {
   await page.viewport(390, 844);
   try {
     const shell = await mount(`#/b2/write/${encodeDoc('# Notes\n\nWords.\n')}`);

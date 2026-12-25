@@ -1,9 +1,9 @@
-// A document may name any Lucide icon (kit/draw/icons.ts): iconNames lists what a document names, ensureIcons loads the
-// rest of Lucide once when one of them is outside the starter set, and resolves at once when all are known.
+// A document can name any Lucide icon (kit/draw/icons.ts). iconNames lists the names in a document. ensureIcons loads
+// the rest of Lucide once if a name is not in the starter set, and otherwise resolves at once.
 import { expect, test } from 'vitest';
 import { ensureIcons, iconNamed, iconNames, iconsComplete, loadIcons, onIcons } from '../src/kit/draw/icons.ts';
 
-test('iconNames: ":name:" in words, ":name" at a label\'s start, each once; never a colon after a letter or digit', () => {
+test(`iconNames finds ":name:" in text and ":name" at a label's start, each once`, () => {
   expect(iconNames('A :rocket: and :car-front: and :rocket: again.\n')).toEqual(['rocket', 'car-front']);
   expect(iconNames(':rocket::star: side by side')).toEqual(['rocket', 'star']);
   expect(iconNames('- [ ] :truck Delivery\n~ :globe\n')).toEqual(['truck', 'globe']);
@@ -11,10 +11,10 @@ test('iconNames: ":name:" in words, ":name" at a label\'s start, each once; neve
   expect(iconNames('')).toEqual([]);
 });
 
-test('ensureIcons resolves at once for the starter set, and loads the rest of Lucide once for any other name', async () => {
+test('ensureIcons loads the rest of Lucide once, only for a name it lacks', async () => {
   expect(iconsComplete()).toBe(false);
   await ensureIcons(['rocket', 'car']);
-  // Known names alone load nothing.
+  // Known names load nothing.
   expect(iconsComplete()).toBe(false);
   expect(iconNamed('car-front')).toBeUndefined();
   let told = 0;
@@ -23,7 +23,7 @@ test('ensureIcons resolves at once for the starter set, and loads the rest of Lu
   expect(iconsComplete()).toBe(true);
   expect(iconNamed('car-front')).toBeDefined();
   expect(told).toBe(1);
-  // Once is once: no second load, no second word.
+  // It loads only once and notifies only once.
   await ensureIcons(['no-such-icon']);
   await loadIcons();
   expect(told).toBe(1);
@@ -31,7 +31,7 @@ test('ensureIcons resolves at once for the starter set, and loads the rest of Lu
   off();
 });
 
-test("a name of an Object's own, which a document may write between colons, names no icon, before and after the rest of Lucide loads", async () => {
+test('a name inherited from Object names no icon, before or after the load', async () => {
   for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) expect(iconNamed(name), name).toBeUndefined();
   await loadIcons();
   for (const name of ['constructor', 'toString', '__proto__']) expect(iconNamed(name), name).toBeUndefined();

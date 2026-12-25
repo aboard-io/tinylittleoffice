@@ -1,16 +1,15 @@
 /**
- * Draw on the built site, at desktop size in Chromium and at iPhone size in WebKit: a key and a click make a
- * shape that lands in the link, the bar is one row, nothing is wider than the screen; pixel mode paints a
- * square and "Use as background" writes the tile; a shape tapped has its contextual bar inside the screen, its words
- * are typed on it, a text is centred from the bar, and the bar's Delete takes it away. Run on its own:
+ * The Drawing Tool on the built site, on a desktop (Chromium) and at iPhone size (WebKit): shapes made by a key and a
+ * click, pixel mode and its background tile, a shape's context bar, typing on a shape, aligned text, and Delete. The
+ * bar is one row, and nothing is wider than the screen. Run alone:
  *
- *   PW_PORT=4184 npx playwright test e2e/draw.spec.ts --workers=1
+ * PW_PORT=4184 npx playwright test e2e/draw.spec.ts --workers=1
  */
 import { test, expect } from '@playwright/test';
 import { tapBar } from './bar.ts';
 import { link } from './link.ts';
 
-test('draw: a shape from a key and a click, then a pixel grid that becomes the background', async ({ page }) => {
+test('a key and a click make a shape, and a pixel grid becomes the background', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/#/b2/draw');
@@ -27,15 +26,15 @@ test('draw: a shape from a key and a click, then a pixel grid that becomes the b
         wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
-  // On a phone the bar comes with the focus (kit/ui/chrome.ts indoc): the canvas is touched before the bar is reached for.
+  // On a phone the bar shows only with the focus in the document (indoc in kit/ui/chrome.ts), so tap the canvas first.
   await canvas.click({ position: { x: 4, y: 4 } });
-  // (The bar glides in: measured once it has settled.)
+  // The bar slides in, so measure it once it has stopped.
   await expect.poll(async () => (await measure()).rows).toBe(1);
   const first = await measure();
   expect(first.rows).toBe(1);
   expect(first.bar).toBeLessThanOrEqual(56);
   expect(first.wide).toBeLessThanOrEqual(0);
-  // R, then a click: a rectangle of the default size, selected, and the link holds it.
+  // R and then a click make a rectangle of the default size, selected, and the link has it.
   await tapBar(page, 'draw.tool.r');
   const box = (await canvas.boundingBox())!;
   await canvas.click({ position: { x: box.width * 0.2, y: box.height * 0.3 } });
@@ -44,8 +43,8 @@ test('draw: a shape from a key and a click, then a pixel grid that becomes the b
   const after = await measure();
   expect(after.bar).toBe(first.bar);
   expect(after.pageTop).toBe(0);
-  // Pixel mode from the menu: a square painted, then the grid made the background. (On a phone the chosen shape's bar is
-  // the bottom row and the app's bar steps aside under it, kit/ui/context.ts docked: the shape is let go first.)
+  // Pixel mode from the menu: paint a square, then make the grid the background. On a phone a selected shape's bar
+  // takes the place of the app's bar (docked in kit/ui/context.ts), so deselect the shape first.
   await canvas.click({ position: { x: box.width - 4, y: box.height - 4 } });
   await tapBar(page, 'draw.mode');
   await page.getByRole('menuitemcheckbox', { name: 'Pixels 8×8' }).click();
@@ -61,7 +60,7 @@ test('draw: a shape from a key and a click, then a pixel grid that becomes the b
   expect(errors).toEqual([]);
 });
 
-test("draw: a shape tapped has its contextual bar inside the screen, and the bar's Delete takes the shape away", async ({ page }, info) => {
+test('a tapped shape has its context bar on the screen, with Delete', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/#/b2/draw');
@@ -70,9 +69,9 @@ test("draw: a shape tapped has its contextual bar inside the screen, and the bar
   const touch = !!info.project.use.hasTouch;
   const box = (await canvas.boundingBox())!;
   const at = (x: number, y: number) => ({ position: { x: (x / 640) * box.width, y: (y / 400) * box.height } });
-  // On a phone the bar comes with the focus (kit/ui/chrome.ts indoc): the canvas is touched before the bar is reached for.
+  // On a phone the bar shows only with the focus in the document (indoc in kit/ui/chrome.ts), so tap the canvas first.
   if (touch) await canvas.tap(at(600, 380));
-  // A rectangle at (192, 120), 96 by 48; a tap on nothing lets it go, a tap on it takes it again.
+  // A rectangle at (192, 120), 96 by 48. A tap on the empty canvas deselects it, and a tap on it selects it again.
   await tapBar(page, 'draw.tool.r');
   await canvas.click(at(192, 120));
   await expect(canvas.locator('[data-idx="0"]')).toHaveCount(1);
@@ -87,10 +86,10 @@ test("draw: a shape tapped has its contextual bar inside the screen, and the bar
   const width = page.viewportSize()!.width;
   expect(r.x).toBeGreaterThanOrEqual(0);
   expect(r.x + r.width).toBeLessThanOrEqual(width);
-  // Under the shape (or over it, where there is no room below): never on it.
+  // The bar is under the shape, or above it where there is no room below, and does not cover it.
   const shape = (await canvas.locator('[data-idx="0"]').boundingBox())!;
   expect(r.y >= shape.y + shape.height - 1 || r.y + r.height <= shape.y + 1).toBe(true);
-  // Its words, typed on the shape itself from the bar's Edit the words: the overlay has the focus at once.
+  // The bar's Edit the words opens the text on the shape, with the focus at once.
   const edit = bar.getByRole('button', { name: 'Edit text' });
   if (touch) await edit.tap();
   else await edit.click();
@@ -101,8 +100,8 @@ test("draw: a shape tapped has its contextual bar inside the screen, and the bar
   await expect(words).toBeHidden();
   await expect(canvas.locator('[data-idx="0"] text')).toHaveText('Hi there');
   await expect(bar).toBeVisible();
-  // The T tool and a tap: a text whose words are open at once, the focus in them (no mouse event after the touch takes it).
-  // On a phone the shape in hand has the bottom row, so it is let go before the bar's Text is reached for.
+  // The T tool and a tap make a text that is open for typing, with the focus. The mouse event after the touch must not
+  // take it. On a phone the selected shape's bar covers the app's bar, so deselect it before using the bar's Text.
   if (touch) await canvas.tap(at(600, 380));
   await tapBar(page, 'draw.tool.t');
   if (touch) await canvas.tap(at(400, 300));
@@ -111,7 +110,7 @@ test("draw: a shape tapped has its contextual bar inside the screen, and the bar
   await page.keyboard.type('Note');
   await page.keyboard.press('Enter');
   await expect(canvas.locator('[data-idx="1"] text')).toHaveText('Note');
-  // The text in hand: its Align, beside the sizes, centres it under a finger as under a mouse, and says so.
+  // With the text selected, Align in the bar centers it by touch as with a mouse, and shows it.
   const align = bar.getByRole('button', { name: 'Align: left' });
   if (touch) await align.tap();
   else await align.click();
@@ -121,7 +120,8 @@ test("draw: a shape tapped has its contextual bar inside the screen, and the bar
   else await canvas.click(at(240, 144));
   await expect(bar).toBeVisible();
   if (!touch) {
-    // A double click opens the words too, all chosen; Escape lets the choice go, and again leaves them as they were.
+    // A double click opens the text too, all selected. Escape collapses the selection, and again closes the text
+    // unchanged.
     await canvas.dblclick(at(240, 144));
     await expect(words).toBeFocused();
     await page.keyboard.press('Escape');
@@ -138,7 +138,7 @@ test("draw: a shape tapped has its contextual bar inside the screen, and the bar
   expect(errors).toEqual([]);
 });
 
-test("draw by finger: two taps on a shape type its words; the fitted canvas and a shape keep the finger; the bar's Undo brings back a deleted shape, chosen", async ({ page }, info) => {
+test('touch: two taps on a shape edit its text, and Undo restores a deleted shape', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/#/b2/draw');
@@ -147,18 +147,18 @@ test("draw by finger: two taps on a shape type its words; the fitted canvas and 
   const touch = !!info.project.use.hasTouch;
   const box = (await canvas.boundingBox())!;
   const at = (x: number, y: number) => ({ position: { x: (x / 640) * box.width, y: (y / 400) * box.height } });
-  // On a phone the bar comes with the focus (kit/ui/chrome.ts indoc): the canvas is touched before the bar is reached for.
+  // On a phone the bar shows only with the focus in the document (indoc in kit/ui/chrome.ts), so tap the canvas first.
   if (touch) await canvas.tap(at(600, 380));
   const hit = (x: number, y: number) => (touch ? canvas.tap(at(x, y)) : canvas.click(at(x, y)));
   await tapBar(page, 'draw.tool.r');
   await hit(192, 120);
   await expect(canvas.locator('[data-idx="0"]')).toHaveCount(1);
-  // While the drawing fits, a finger on the empty canvas draws the marquee rather than panning.
+  // While the drawing fits, a finger on the empty canvas draws the marquee and does not pan.
   expect(await canvas.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
   expect(await canvas.locator('[data-idx="0"]').evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
   const words = page.locator('.draw-words .tx');
   if (touch) {
-    // Two taps on the shape (no dblclick under a finger): its words open, the focus in them.
+    // Two taps on the shape (touch gives no dblclick) open its text with the focus.
     await hit(240, 144);
     await hit(240, 144);
     await expect(words).toBeFocused();
@@ -185,7 +185,7 @@ test("draw by finger: two taps on a shape type its words; the fitted canvas and 
   expect(errors).toEqual([]);
 });
 
-test("draw: the turn handle is in reach above a chosen shape and turns it; a finger's drag on the empty canvas with Select in hand chooses the shapes inside its box", async ({ page }, info) => {
+test('the turn handle turns a shape, and a drag with Select selects shapes in a box', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/#/b2/draw');
@@ -194,32 +194,33 @@ test("draw: the turn handle is in reach above a chosen shape and turns it; a fin
   const touch = !!info.project.use.hasTouch;
   const box = (await canvas.boundingBox())!;
   const at = (x: number, y: number) => ({ position: { x: (x / 640) * box.width, y: (y / 400) * box.height } });
-  // On a phone the bar comes with the focus (kit/ui/chrome.ts indoc): the canvas is touched before the bar is reached for.
+  // On a phone the bar shows only with the focus in the document (indoc in kit/ui/chrome.ts), so tap the canvas first.
   if (touch) await canvas.tap(at(600, 380));
   const hit = (x: number, y: number) => (touch ? canvas.tap(at(x, y)) : canvas.click(at(x, y)));
-  // Two rectangles, 96 by 48: at (96, 120) and (320, 120).
+  // Two rectangles, 96 by 48, at (96, 120) and (320, 120).
   for (const x of [96, 320]) {
-    // (On a phone the first, in hand, has the bottom row: it is let go before the bar's Rectangle is reached for.)
+    // On a phone the first is selected and its bar covers the app's bar, so deselect it before using the bar's
+    // Rectangle.
     if (touch && x !== 96) await hit(600, 380);
     await tapBar(page, 'draw.tool.r');
     await hit(x, 120);
   }
   await expect(canvas.locator('[data-idx]')).toHaveCount(2);
-  // The second is in hand: its round handle sits above the middle of its top, and is what a finger there finds.
+  // The second is selected. Its round handle is above the middle of its top, and is the topmost element there.
   const rotor = canvas.locator('.rotor circle:not(.rotor-hit)');
   await expect(rotor).toHaveCount(1);
   const r = (await rotor.boundingBox())!;
   const [rx, ry] = [r.x + r.width / 2, r.y + r.height / 2];
   expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.rotor'), [rx, ry])).toBe(true);
   if (touch) expect((await canvas.locator('.rotor-hit').boundingBox())!.width).toBeGreaterThanOrEqual(43);
-  // Dragged round to the right of the shape's centre: a quarter turn, in the link.
+  // Dragged to the right of the shape's center: a quarter turn, in the link.
   const c = [box.x + (368 / 640) * box.width, box.y + (144 / 400) * box.height];
   await page.mouse.move(rx, ry);
   await page.mouse.down();
   await page.mouse.move(c[0] + 60, c[1], { steps: 4 });
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => (document.querySelector('to-draw-editor') as HTMLElement & { value: string }).value)).toContain('| Rot\n');
-  // A finger's drag from the empty top left round both: both are chosen, and the bar is theirs.
+  // A drag from the empty top left around both selects both, and the bar acts on both.
   await page.evaluate(
     ([x0, y0, x1, y1]) => {
       const svg = document.querySelector('svg.draw-canvas')!;

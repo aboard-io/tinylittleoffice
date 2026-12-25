@@ -1,9 +1,8 @@
-// The YAML reader the workflow tests parse .github with (test/repository.test.ts, test/deploy.test.ts).
+// A small YAML reader for the tests of .github (test/repository.test.ts, test/deploy.test.ts).
 /**
- * The YAML a workflow, an issue form and dependabot.yml are written in: block mappings and sequences by indentation
- * (two spaces), plain, quoted and `|` block scalars, flow sequences of scalars, and a comment after a plain scalar
- * (`uses: actions/checkout@<hash> # v5.1.0`). Anything else throws, so a file
- * that parses here is YAML GitHub reads the same way.
+ * Reads the part of YAML that workflows, issue forms and dependabot.yml use: block mappings and sequences indented by
+ * two spaces, plain, quoted and `|` block scalars, flow sequences of scalars, and a comment after a plain scalar
+ * (`uses: actions/checkout@<hash> # v5.1.0`). Anything else throws.
  */
 export function yaml(text: string): unknown {
   const lines = text.split('\n');

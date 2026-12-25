@@ -1,6 +1,6 @@
-// What the shell holds round the document: search on the home page, Find in this document,
-// the shortcuts dialog, Mod+S, the skip link, the size of everything, another version kept here, the
-// Share dialog's head line with the rooms, the install line, and the Display Link's pages at paper width.
+// The shell around a document: search on the home page, Find in this document, the shortcuts dialog, Mod+S, the skip
+// link, the size setting, the notice about another version, the link's length in Share, installing the site, and the
+// Display Link's page width.
 import type { ToDialog } from '../../src/kit/ui/dialog.ts';
 import { test, expect, afterEach } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -35,7 +35,7 @@ afterEach(() => {
 
 const NOTES = encodeDoc('---\ntitle: Harbour notes\n---\n# The quay\n\nThe café opens at seven.\n\nThe ferry leaves the quay at nine; the café closes at five.\n');
 
-test('the home page searches the library: every word somewhere, the title and the lines that hold them, the words marked', () =>
+test("the home page searches the library's titles and text, and marks the matches", () =>
   saved(async () => {
     keep({ id: 'a', app: 'write', title: 'Harbour notes', hash: `${LINK}write/${NOTES}`, at: Date.now() - 1000 });
     keep({ id: 'b', app: 'outline', title: 'Errands', hash: `${LINK}outline/${encodeDoc('- [ ] Post the letter\n- [ ] Buy coffee for the café\n')}`, at: Date.now() });
@@ -49,7 +49,7 @@ test('the home page searches the library: every word somewhere, the title and th
     expect(found.map((li) => li.querySelector('b')!.textContent)).toEqual(['Errands', 'Harbour notes']);
     expect(found[1].querySelector('mark')!.textContent).toBe('café');
     expect(found[1].textContent).toContain('The café opens at seven.');
-    // The apps step aside while a search is on; every word must be there.
+    // The apps are hidden during a search. A document must contain all the words.
     expect(shell.querySelector<HTMLElement>('.to-apps')!.hidden).toBe(true);
     box.value = 'ferry café';
     box.dispatchEvent(new Event('input'));
@@ -57,7 +57,7 @@ test('the home page searches the library: every word somewhere, the title and th
     box.value = 'nowhere';
     box.dispatchEvent(new Event('input'));
     await until(() => shell.textContent!.includes('No documents match'));
-    // Enter opens the first found.
+    // Enter opens the first result.
     box.value = 'ferry';
     box.dispatchEvent(new Event('input'));
     await until(() => !!shell.querySelector('.to-found-docs a'));
@@ -65,12 +65,12 @@ test('the home page searches the library: every word somewhere, the title and th
     await until(() => location.hash === `${LINK}write/${NOTES}`);
   }));
 
-test('nothing kept, no search box', async () => {
+test('with nothing kept there is no search box', async () => {
   const shell = await mount('');
   expect(shell.querySelector('.to-search')).toBeNull();
 });
 
-test('Mod+F finds in the document: the words marked, next and previous, Escape closes and the marks go', async () => {
+test('Mod+F finds text in the document, and Escape closes the box', async () => {
   const shell = await mount(`${LINK}write/${NOTES}`);
   await until(() => !!shell.querySelector('to-write-editor to-text .tx p'));
   expect(key('f')).toBe(false);
@@ -78,7 +78,7 @@ test('Mod+F finds in the document: the words marked, next and previous, Escape c
   await until(() => !!find.querySelector('.to-find-input'));
   const input = find.querySelector<HTMLInputElement>('.to-find-input')!;
   expect(document.activeElement).toBe(input);
-  // Under the app's bar.
+  // It is under the app's bar.
   const bar = shell.querySelector('to-write-editor to-bar')!.getBoundingClientRect();
   expect(find.getBoundingClientRect().top).toBeGreaterThanOrEqual(bar.bottom);
   input.value = 'cafe';
@@ -99,7 +99,7 @@ test('Mod+F finds in the document: the words marked, next and previous, Escape c
   find.querySelector<HTMLButtonElement>('[aria-label=Previous]')!.click();
   await find.updateComplete;
   expect(find.querySelector('.to-find-count')!.textContent).toBe('2 of 2');
-  // Words not there are said so; the bar's own words are never found.
+  // A search with no match says so. The bar's own labels are not searched.
   input.value = 'zebra';
   input.dispatchEvent(new Event('input'));
   await find.updateComplete;
@@ -112,11 +112,11 @@ test('Mod+F finds in the document: the words marked, next and previous, Escape c
   await find.updateComplete;
   expect(find.querySelector('.to-find')).toBeNull();
   expect(CSS.highlights.has('to-find')).toBe(false);
-  // The focus is in the words, the match in hand chosen.
+  // The focus is in the text with the current match selected.
   expect(window.getSelection()!.toString()).toBe('quay');
 });
 
-test('Find in a sheet goes from matching cell to matching cell, the focus left in the bar', async () => {
+test('Find in a sheet goes from cell to cell and keeps the focus in its box', async () => {
   const sheet = encodeDoc('| Item | Cost:money |\n|---|---|\n| Café supplies | 300 |\n| Rent | 1200 |\n| Rental van | 90 |\n');
   const shell = await mount(`${LINK}sheet/${sheet}`);
   await until(() => !!shell.querySelector('to-sheet-editor #c0_0'));
@@ -138,7 +138,7 @@ test('Find in a sheet goes from matching cell to matching cell, the focus left i
   await until(() => document.activeElement?.id === 'c2_0');
 });
 
-test('Find closed with nothing found (Escape or Close) gives the focus back where it was, never to nothing (walks: text at a desktop, seed 1880387784)', async () => {
+test('closing Find with no match returns the focus to where it was', async () => {
   const shell = await mount(`${LINK}write/${NOTES}`);
   await until(() => !!shell.querySelector('to-write-editor to-text .tx p'));
   const words = shell.querySelector<HTMLElement>('to-write-editor to-text .tx')!;
@@ -158,7 +158,7 @@ test('Find closed with nothing found (Escape or Close) gives the focus back wher
   expect(document.activeElement).toBe(words);
 });
 
-test('Mod+/ and the menu open the keyboard shortcuts, read from the command registry: the app’s own, the words’, the page’s', async () => {
+test('Mod+/ and the menu open the list of keyboard shortcuts', async () => {
   const shell = await mount(`${LINK}draw`);
   await until(() => !!shell.querySelector('to-draw-editor'));
   expect(key('/')).toBe(false);
@@ -169,7 +169,7 @@ test('Mod+/ and the menu open the keyboard shortcuts, read from the command regi
   expect(dialog().textContent).toContain('Find in this document');
   expect(dialog().textContent).toContain('Rectangle');
   expect(dialog().querySelector('kbd')!.textContent).toBe('V');
-  // The alignment keys, as this device writes them: the Drawing Tool's, a row each.
+  // The Drawing Tool's alignment keys, as this device writes them, in a row each.
   const rows = (d: HTMLDialogElement) => [...d.querySelectorAll('.to-keys')[0].querySelectorAll('tr')].map((r) => [r.querySelector('kbd')!.textContent, r.querySelector('td')!.textContent]);
   const shift = (k: string) => keysText(`Mod+Shift+${k}`);
   expect(rows(dialog())).toContainEqual([shift('L'), 'Align: left']);
@@ -193,14 +193,14 @@ test('Mod+/ and the menu open the keyboard shortcuts, read from the command regi
     expect(rows(writeDialog())).toContainEqual(row);
   writeDialog().close();
   await until(() => !writeDialog().open);
-  // On the home page, found by the menu's search.
+  // On the home page, through the menu's search.
   const home = await mount('');
   await shortcutsFound(home);
   await until(() => home.querySelector<HTMLDialogElement>('to-dialog.to-keys-dialog dialog')!.open);
   expect([...home.querySelectorAll('.to-keys-dialog .to-keys caption')].map((c) => c.textContent)).toEqual(['Words', 'This page']);
 });
 
-/** The shortcuts dialog, as the menu's search finds it: the drawer opened, 'shortcuts' typed, its row chosen. */
+/** Opens the shortcuts dialog by typing 'shortcuts' in the drawer's search and choosing the row. */
 async function shortcutsFound(shell: HTMLElement) {
   shell.querySelector<HTMLButtonElement>('.to-burger')!.click();
   await until(() => !!shell.querySelector('dialog.to-drawer[open] .to-find'));
@@ -211,7 +211,7 @@ async function shortcutsFound(shell: HTMLElement) {
   shell.querySelector<HTMLButtonElement>('.to-found-cmd')!.click();
 }
 
-test('Mod+S keeps the document under Save in browser, and says why not while it is off', async () => {
+test('Mod+S keeps the document if Save in browser is on, and explains if it is off', async () => {
   const shell = await mount(`${LINK}write/${NOTES}`);
   await until(() => !!shell.querySelector('to-write-editor'));
   expect(key('s')).toBe(false);
@@ -226,14 +226,14 @@ test('Mod+S keeps the document under Save in browser, and says why not while it 
   });
 });
 
-test('the skip link is the first thing a Tab reaches, hidden until then, and takes the focus into the document', async () => {
+test('the skip link is the first stop of Tab and goes to the document', async () => {
   const shell = await mount(`${LINK}write/${NOTES}`);
   await until(() => !!shell.querySelector('to-write-editor to-text .tx p'));
   const skip = shell.querySelector<HTMLButtonElement>('.to-skip')!;
   expect(shell.firstElementChild).toBe(skip);
   expect(skip.textContent).toBe('Skip to the document');
   expect(skip.getBoundingClientRect().bottom).toBeLessThanOrEqual(0);
-  // The document opened with the focus in its words (docs/editing.md §1); from the top of the page again, a Tab.
+  // The document opened with the focus in its text. Go to the top of the page again and press Tab.
   await until(() => !!shell.querySelector('to-write-editor to-text')!.contains(document.activeElement));
   const top = document.createElement('span');
   top.tabIndex = -1;
@@ -247,12 +247,12 @@ test('the skip link is the first thing a Tab reaches, hidden until then, and tak
   expect(shell.querySelector('to-write-editor to-text')!.contains(document.activeElement) || document.activeElement?.localName === 'to-text').toBe(true);
 });
 
-test('the size of everything is under the menu’s Save in browser on the home page, and the search finds it by “zoom” and “reset”, with no key of its own; a new visit keeps it, saved or not', async () => {
+test('the size setting is in the menu, can be searched for, and is remembered', async () => {
   const shell = await mount('');
   shell.querySelector<HTMLButtonElement>('.to-burger')!.click();
   const drawer = () => shell.querySelector<HTMLDialogElement>('dialog.to-drawer')!;
   await until(() => drawer().open);
-  // On the home page under the language, What is this? and Save in browser, before anything else in the menu.
+  // On the home page it is after the language, What is this? and Save in browser.
   expect(shell.querySelector('.to-drawer-head')!.nextElementSibling!.classList.contains('to-drawer-manual')).toBe(true);
   expect(shell.querySelector('.to-drawer-manual')!.nextElementSibling!.classList.contains('to-drawer-save')).toBe(true);
   expect(shell.querySelector('.to-drawer-save')!.nextElementSibling!.classList.contains('to-size')).toBe(true);
@@ -268,14 +268,14 @@ test('the size of everything is under the menu’s Save in browser on the home p
     expect(row.querySelector('kbd')).toBeNull();
     (row as HTMLElement).click();
     await until(() => !drawer().open);
-    // The dialog's close event comes a task later; the next opening waits for it.
+    // The dialog's close event comes a task later, so wait for it before opening again.
     await tick(50);
   };
   await chosen('zoom in', 'Zoom in');
   await until(() => size() === 1.1);
   await chosen('zoom in', 'Zoom in');
   await until(() => size() === 1.2);
-  // Kept on the device though the visit is private, as the language is.
+  // It is stored on the device even with Save in browser off.
   expect(localStorage.getItem('tinyoffice.size')).toBe('1.2');
   await chosen('zoom out', 'Zoom out');
   await until(() => size() === 1.1);
@@ -284,7 +284,7 @@ test('the size of everything is under the menu’s Save in browser on the home p
   expect(localStorage.getItem('tinyoffice.size')).toBeNull();
 });
 
-test('the size of everything: 70% to 200% from the menu, on the root at 1.3 times itself, and a menu still opens under its button', async () => {
+test('the size goes from 70% to 200%, and a menu still opens under its button', async () => {
   const shell = await mount('');
   shell.querySelector<HTMLButtonElement>('.to-burger')!.click();
   await until(() => !!shell.querySelector('.to-size'));
@@ -302,7 +302,7 @@ test('the size of everything: 70% to 200% from the menu, on the root at 1.3 time
   for (let i = 0; i < 3; i++) (less.click(), await tick());
   expect(size()).toBe(0.7);
   expect(less.disabled).toBe(true);
-  // A popover placed by hand sits under its button at any size.
+  // A popover placed by code is under its button at all sizes.
   stepSize(1);
   stepSize(1);
   stepSize(1);
@@ -326,7 +326,7 @@ test('the size of everything: 70% to 200% from the menu, on the root at 1.3 time
   pop.remove();
 });
 
-test('opened from a link while the library keeps another version of the same document: a quiet line offers it', () =>
+test('a link to a document that the library has in another version offers that one', () =>
   saved(async () => {
     const newer = `${LINK}write/${encodeDoc('---\ntitle: Harbour notes\n---\nThe newer words.\n')}`;
     keep({ id: 'n', app: 'write', title: 'Harbour notes', hash: newer, at: Date.now() - 3600_000 });
@@ -337,7 +337,7 @@ test('opened from a link while the library keeps another version of the same doc
     expect(line.querySelector<HTMLAnchorElement>('.to-other-open')!.getAttribute('href')).toBe(newer);
     line.querySelector<HTMLButtonElement>('[aria-label=Close]')!.click();
     await until(() => !shell.querySelector('.to-other'));
-    // The kept version itself, or another name, says nothing.
+    // With the same version, or another title, nothing is shown.
     const same = await mount(newer);
     await until(() => !!same.querySelector('to-write-editor'));
     expect(same.querySelector('.to-other')).toBeNull();
@@ -346,9 +346,9 @@ test('opened from a link while the library keeps another version of the same doc
     expect(other.querySelector('.to-other')).toBeNull();
   }));
 
-test('a document kept from a v1 link opens by that link as itself: its address as it was, no other version offered', () =>
+test('a document kept from a v1 link opens by it with no notice', () =>
   saved(async () => {
-    // The line offering another version is decided as the document opens, from whether the library knows its link.
+    // The notice is decided on opening, by whether the library has the link.
     const text = '---\ntitle: Old notes\n---\nKept before links were v2.\n';
     const v1 = `#/v1/write/y${toBase64Url(deflateSync(strToU8(text), { level: 9, mem: 12, dictionary: DICTIONARY }))}`;
     keep({ id: 'old', app: 'write', title: 'Old notes', hash: v1, at: Date.now() - 3600_000 });
@@ -358,8 +358,8 @@ test('a document kept from a v1 link opens by that link as itself: its address a
     expect(location.hash).toBe(v1);
   }));
 
-test('a link from a newer Tiny Little Office says so, and is never read as a document, sealed or not', async () => {
-  // NOTES is a payload this codec reads; under #/v3/ it is another format's, and opening it would be a guess.
+test('a link from a newer version of the site says so and is not read', async () => {
+  // This version could decode NOTES, but under #/v3/ it is in a format it does not know.
   for (const hash of [`#/v3/write/${NOTES}`, '#/v3/write/eAbc12', `#/v9/write/${NOTES}?d`]) {
     const shell = await mount(hash);
     await shell.updateComplete;
@@ -370,7 +370,7 @@ test('a link from a newer Tiny Little Office says so, and is never read as a doc
   }
 });
 
-test('the Share dialog’s head line: where the link fits with Copy, Max Link Sizes on a tap, red past the limit', async () => {
+test('Share says where the link fits, and is red when it is too long', async () => {
   const shell = await mount(`${LINK}write/${NOTES}`);
   await until(() => !!shell.querySelector('to-write-editor'));
   await shell.openShare();
@@ -378,7 +378,7 @@ test('the Share dialog’s head line: where the link fits with Copy, Max Link Si
   expect(fit.classList.contains('over')).toBe(false);
   expect(fit.querySelector('.to-fit-words')!.textContent).toContain('fits in a text message');
   expect(fit.querySelector('.to-fit-copy')!.getAttribute('aria-label')).toBe('Copy link');
-  // A tap on the words opens Max Link Sizes in Share's place (Paul, 2026-10-16).
+  // A tap on the text opens Max Link Sizes in place of Share.
   const sizes = shell.querySelector<ToDialog>('to-dialog.to-rooms-dialog')!;
   expect(sizes.dialog.open).toBe(false);
   fit.querySelector<HTMLButtonElement>('.to-fit-words')!.click();
@@ -391,7 +391,7 @@ test('the Share dialog’s head line: where the link fits with Copy, Max Link Si
   expect(rows.map((r) => r.querySelector('th')!.textContent)).toContain('a link in Google Docs');
   expect(rooms.textContent).toContain('Yes, counts as 23 of 500');
   sizes.close();
-  // A document past the link's limit: the line in red, said in characters over.
+  // A document over the limit: the line is red and gives the excess in characters.
   const big = Array.from({ length: 3000 }, (_, i) => `${(i * 7919) % 10007}`).join(' ');
   const over = await mount(`${LINK}write/${encodeDoc(big)}`);
   await until(() => !!over.querySelector('to-write-editor'));
@@ -402,18 +402,18 @@ test('the Share dialog’s head line: where the link fits with Copy, Max Link Si
   expect(getComputedStyle(line.querySelector('.to-fit-words')!).color).not.toBe(getComputedStyle(over.querySelector('.to-share-links')!).color);
 });
 
-test('the Display Link draws a letter page at its paper’s width, centred, never stretched', async () => {
+test('the Display Link draws a letter page at its own width, centered', async () => {
   await page.viewport(1100, 800);
   const shell = await mount(`${LINK}write/${encodeDoc('Words on paper.\n')}?d`);
   await until(() => !!shell.querySelector('.to-display-page svg'));
   const svg = shell.querySelector('.to-display-page svg')!.getBoundingClientRect();
   const w = Number(shell.querySelector('.to-display-page svg')!.getAttribute('viewBox')!.split(' ')[2]);
-  // At its paper's width in the page's own lengths, sixteenths of a rem: on the screen, the size of everything times that.
+  // The paper's width is in rem (sixteenths), so on the screen it is scaled by the size.
   expect(Math.abs(svg.width / remScale() - w)).toBeLessThan(2);
   expect(Math.abs(svg.left + svg.width / 2 - document.documentElement.clientWidth / 2)).toBeLessThan(10);
 });
 
-test('where the browser offers to install the site, the menu has Add to home screen, and it asks the browser once', async () => {
+test('the menu has Add to home screen where the browser can install the site', async () => {
   const shell = await mount('');
   let asked = 0;
   const offer = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => void asked++ });

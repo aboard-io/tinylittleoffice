@@ -1,9 +1,6 @@
-// A bare page with the Board on it, as a page that is not Tiny Little Office's site holds one (docs/library.md, The
-// library's own apps): the editors' stylesheet and the Board's, the Board registered (src/board.ts), the
-// page's own column padded by the gutter (`--to-gutter`, as the site's column and a host's are: an editor's bar reaches
-// across it to the column's edges), and `board()`, an editor of it mounted by the editors' `mount` (kit/core/mount.ts) with the
-// page's own callbacks; and the waits every browser file uses (until a test holds, until the page is quiet), which are
-// conditions, never times (the suite's own, test/browser/wait.ts, and the page at rest).
+// Mounts the Board on a bare page as a host site would (docs/library.md): the editors' stylesheet and the Board's, a
+// column padded by `--to-gutter` (an editor's bar reaches across the padding to the column's edges), and `mount` from
+// kit/core/mount.ts with the page's own callbacks. The waits exported here wait for conditions, not for times.
 import '../../../editors.css';
 import { mount, type Own } from '../../../kit/core/mount.ts';
 import type { Op } from '../../../doc/index.ts';
@@ -19,9 +16,9 @@ document.head.append(column);
 export { tick, until } from '../../../../test/browser/wait.ts';
 
 /**
- * Until the page is quiet: the editor drawn, then every Lit element on the page drawn with nothing left to draw, twice
- * in a row, a frame and a task apart (a focus moved after a draw, a draw a frame asked for). The suite's tests waited
- * 30 ms here, which a loaded machine can outrun; this waits for what the 30 ms stood for, and says so if it never comes.
+ * Waits until the page is at rest: the editor is drawn, and no Lit element has an update pending in two checks a frame
+ * and a task apart. A single check misses a draw requested in a frame or a focus that moves after a draw. Throws if the
+ * page does not settle.
  */
 export async function settle(el: { updateComplete: Promise<boolean> }, ms = 3000): Promise<void> {
   const end = Date.now() + ms;
@@ -40,8 +37,8 @@ export async function settle(el: { updateComplete: Promise<boolean> }, ms = 3000
 export type Heard = { ops: Op[]; base: number } | string;
 
 /**
- * The Board mounted on an empty page holding `value`: the element, the last text the page was told, everything it
- * heard (ops and texts, in order), and `applyRemote`, which takes another's ops in.
+ * Mounts the Board with `value` on an empty page. Returns the element, the last text the page received, everything it
+ * received in order, and `applyRemote` for another person's ops.
  */
 export async function board(value: string, own: Own<unknown> = {}) {
   document.body.innerHTML = '';

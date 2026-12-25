@@ -1,17 +1,17 @@
-// The short-link client against the shortener itself, in one process: fetch is the Worker's handle().
+// The client for short links against the shortener's own handler, in one process.
 import { test, expect, vi, afterEach } from 'vitest';
 import { handle } from '../backends/tinier/tinier.ts';
 import { expiresLine, expiresSentence, shorten, shortLink, timeLeft, unshorten } from '../src/kit/share/short.ts';
 import { MemStore } from './memstore.ts';
 
-/** What a link costs at the shortener: its ciphertext, in base64url characters (AES-GCM adds a 16-byte tag). */
+/** A link's cost at the shortener: its ciphertext in base64url characters. AES-GCM adds a tag of 16 bytes. */
 const shortCost = (link: string): number => Math.ceil(((new TextEncoder().encode(link).length + 16) * 4) / 3);
 
 const AT = 'https://tinier.test/';
 const PAGE = '<p>{{id}}</p>';
 afterEach(() => vi.unstubAllGlobals());
 
-/** fetch, answered by the shortener with its rows in `store`; every request it saw is in `seen`. */
+/** Replaces fetch with the shortener's handler, with its rows in `store`. `seen` has the requests. */
 function serve(store: MemStore, ip = '1.2.3.4') {
   const seen: { method: string; body: string }[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -24,7 +24,7 @@ function serve(store: MemStore, ip = '1.2.3.4') {
 }
 const LONG = 'https://tinylittleoffice.com/text/#/v1/text/yAbCdEfGhIjKlMnOpQrStUv';
 
-test('shorten: one link, the key in its fragment; the service is sent ciphertext, a lifetime and nothing else', async () => {
+test("shorten sends only ciphertext and a lifetime, with the key in the link's fragment", async () => {
   const store = new MemStore();
   const seen = serve(store);
   const made = await shorten(LONG, 86400, AT);
@@ -41,16 +41,16 @@ test('shorten: one link, the key in its fragment; the service is sent ciphertext
   const got = (await (await fetch(`${AT}api/${made.id}`)).json()) as { c: string; iv: string };
   expect(Object.keys(got).sort()).toEqual(['c', 'exp', 'iv']);
   expect(await unshorten(got.c, got.iv, m[2])).toBe(LONG);
-  // Two links of the same document are two keys and two IVs.
+  // Two links to the same document have two keys and two IVs.
   const again = await shorten(LONG, 86400, AT);
   expect(again.short.split('#')[1]).not.toBe(m[2]);
   expect(store.rows.get(again.id)!.iv).not.toBe(store.rows.get(made.id)!.iv);
 });
 
-test('the daily brake and the size cap are said in words', async () => {
+test('the daily limit and the size limit give a message', async () => {
   const store = new MemStore();
   serve(store);
-  // Too long for the service: refused here, before anything is sent.
+  // A link that is too long is refused before anything is sent.
   const huge = LONG + 'x'.repeat(13 * 1024);
   await expect(shorten(huge, 3600, AT)).rejects.toThrow('This document is too long for a short link.');
   expect(shortCost(huge)).toBeGreaterThan(16 * 1024);
@@ -60,7 +60,7 @@ test('the daily brake and the size cap are said in words', async () => {
   await expect(shorten(LONG, 3600, AT)).rejects.toThrow('Limit reached: 100 short links a day per address. Try again tomorrow.');
 });
 
-test('how long a short link has left: days over a week are green, within a week amber, the last day red', () => {
+test('the time left is green over a week, amber within a week, red on the last day', () => {
   const now = Date.UTC(2026, 9, 9, 12);
   const day = 86_400_000,
     hour = 3_600_000;

@@ -1,7 +1,6 @@
-// The service worker (src/sw.ts) and its list (scripts/sw-manifest.ts), under node: the worker's own source, its types
-// stripped and its list filled as the build fills it, run in a scope of fakes (the caches, the network) and driven by
-// the events a browser sends. What it keeps at install, what it keeps once fetched, how a page is answered online and
-// offline, that a link's "?c=" page is never kept, and that a new build's worker deletes the old caches and no one else's.
+// The service worker (src/sw.ts) and its list of files (scripts/sw-manifest.ts), in node. The worker's source, with its
+// types stripped and its list filled in as by the build, runs with stub caches and a stub network, and gets the events
+// that a browser sends.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -12,7 +11,7 @@ import { fill, UNFILLED, writeWorker } from '../scripts/sw-manifest.ts';
 const SOURCE = stripTypeScriptTypes(readFileSync(new URL('../src/sw.ts', import.meta.url), 'utf8'));
 const ROOT = 'https://site.test/';
 
-/** The browser's caches, as a map of names to maps of addresses to responses. */
+/** The browser's caches as a map of names to maps of addresses to responses. */
 function fakeCaches() {
   const store = new Map<string, Map<string, Response>>();
   const key = (r: RequestInfo | URL) => (typeof r === 'string' ? r : r instanceof URL ? r.href : r.url);
@@ -40,7 +39,7 @@ function fakeCaches() {
   };
 }
 
-/** The worker started in a scope of fakes; `online` says whether the network answers. */
+/** Starts the worker with the stubs. `online` says whether the network answers. */
 function start(files: string[]) {
   const listeners = new Map<string, (e: unknown) => void>();
   const caches = fakeCaches();
@@ -63,7 +62,7 @@ function start(files: string[]) {
     listeners.get(type)!({ waitUntil: (q: Promise<unknown>) => (p = q) });
     await p;
   };
-  /** A request through the worker: its answer, or null where it lets the browser go to the network itself. */
+  /** Sends a request through the worker, and returns its answer, or null if it leaves the request to the browser. */
   const ask = async (url: string, init?: RequestInit): Promise<string | null> => {
     const answer: { r: Promise<Response> | null } = { r: null };
     listeners.get('fetch')!({ request: new Request(url, init), respondWith: (r: Promise<Response>) => (answer.r = r) });
@@ -73,7 +72,7 @@ function start(files: string[]) {
   return { caches, net, wait, ask, kept };
 }
 
-test('the build fills the worker’s list where the source leaves it, and says so when the source has none to fill', () => {
+test("the build fills in the worker's list, and fails if the source has no place for it", () => {
   expect(SOURCE).toContain(`'${UNFILLED}'`);
   const filled = fill(SOURCE, { cache: 'tlo-abc', files: ['', 'write/'] });
   expect(filled).not.toContain(UNFILLED);
@@ -84,7 +83,7 @@ test('the build fills the worker’s list where the source leaves it, and says s
 let dir = '';
 afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
 
-test('the list: the pages, the app file and the stylesheet, the manifest and icons, the Latin faces; the cache named by their bytes', () => {
+test('the list has the pages, app, styles, icons and Latin fonts, named by their hash', () => {
   dir = mkdtempSync(join(tmpdir(), 'tlo-sw-'));
   const put = (p: string, s = p) => (mkdirSync(join(dir, p, '..'), { recursive: true }), writeFileSync(join(dir, p), s));
   for (const p of ['index.html', 'write/index.html', 'assets/app-AAAAAAAA.js', 'assets/app-AAAAAAAA.css', 'assets/templates-write-AAAAAAAA.js', 'assets/lang-fr-AAAAAAAA.js', 'manifest.webmanifest'])
@@ -113,7 +112,7 @@ test('the list: the pages, the app file and the stylesheet, the manifest and ico
   ]);
   expect(build.cache).toMatch(/^tlo-[0-9a-f]{12}$/);
   expect(readFileSync(join(dir, 'sw.js'), 'utf8')).toBe(`var t=JSON.parse(${JSON.stringify(JSON.stringify(build))});`);
-  // Same bytes, same name; a page changed, a new name (so a deploy is a new worker).
+  // The same bytes give the same cache name, and a changed page a new one, so that a deploy installs a new worker.
   put('sw.js', `var t=JSON.parse(\`${UNFILLED}\`);`);
   expect(writeWorker(dir, ['write']).cache).toBe(build.cache);
   put('write/index.html', 'changed');
@@ -121,7 +120,7 @@ test('the list: the pages, the app file and the stylesheet, the manifest and ico
   expect(writeWorker(dir, ['write']).cache).not.toBe(build.cache);
 });
 
-test('installed, it keeps the list; a hashed file and a face are kept once fetched and served from the cache after', async () => {
+test('the list is cached at install, and hashed files and fonts when first loaded', async () => {
   const w = start(['', 'write/', 'assets/app-AAAAAAAA.js']);
   await w.wait('install');
   expect(w.kept()).toStrictEqual([ROOT, `${ROOT}write/`, `${ROOT}assets/app-AAAAAAAA.js`]);
@@ -132,11 +131,12 @@ test('installed, it keeps the list; a hashed file and a face are kept once fetch
   expect(w.kept()).toContain(`${ROOT}fonts/IBMPlexSansArabic-Regular.woff2`);
   w.net.online = false;
   expect(await w.ask(`${ROOT}assets/templates-write-BBBBBBBB.js`)).toBe(`fresh ${ROOT}assets/templates-write-BBBBBBBB.js`);
-  // Never fetched, not there: the page's import fails, and the page says so (kit/ui/home.ts).
+  // A file that was not loaded before is missing offline: the page's import fails, and the page says so
+  // (kit/ui/home.ts).
   await expect(w.ask(`${ROOT}assets/templates-sheet-CCCCCCCC.js`)).rejects.toThrow('Failed to fetch');
 });
 
-test('a page is the network’s while there is one, kept afresh at its address; offline the kept copy; a "?c=" page is never kept', async () => {
+test('pages come from the network, or offline from the cache, and ?c= is not cached', async () => {
   const w = start(['', 'write/']);
   await w.wait('install');
   expect(await w.ask(`${ROOT}write/`, { mode: 'same-origin' })).toBe(`fresh ${ROOT}write/`);
@@ -145,14 +145,14 @@ test('a page is the network’s while there is one, kept afresh at its address; 
   expect(w.kept()).toStrictEqual([ROOT, `${ROOT}write/`]);
   w.net.online = false;
   expect(await w.ask(`${ROOT}write/`)).toBe(`fresh ${ROOT}write/`);
-  // The card's words were never kept: offline, the page at its address answers, as the page with no card.
+  // The card's page was not cached, so offline the page at its address without the card answers.
   expect(await w.ask(`${ROOT}write/?c=abc123&lang=fr`)).toBe(`fresh ${ROOT}write/`);
-  // Not the site's, not a GET: the worker stays out of it.
+  // For other sites and requests that are not a GET, the worker does nothing.
   expect(await w.ask('https://tiles.openfreemap.org/planet/1/1/1.pbf')).toBeNull();
   expect(await w.ask(`${ROOT}card`, { method: 'POST', body: '{}' })).toBeNull();
 });
 
-test('activated, a new build’s worker deletes the caches of the builds before it, and no one else’s', async () => {
+test("a new build's worker deletes the older caches and leaves others alone", async () => {
   const w = start(['']);
   await w.caches.api.open('tlo-old');
   await w.caches.api.open('someone-else');

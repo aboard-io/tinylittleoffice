@@ -1,14 +1,12 @@
-// One modal at a time (the walks' first finding, `dialog-from-dialog`): a dialog opened from
-// inside another never stacks on it. The drawer hands over and does not come back: a row of it that opens a dialog
-// closes the drawer first, and when that dialog closes the focus is on the hamburger. Share hands over and comes
-// back: Password… closes Share, and when the password dialog closes (Cancel or done) Share is open again as it was,
-// the focus on Password….
+// Only one modal dialog may be open at a time. A dialog opened from the drawer closes the drawer first, and on closing
+// the focus goes to the menu button. A dialog opened from Share closes Share first, and on closing Share opens again as
+// it was, with the focus on the button.
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { mount, openDrawerDoc, openShare, tick, until } from './helpers.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
 
-/** Every showModal() made while another modal was open, by what was open and what opened over it. */
+/** Records each showModal() call made while another modal was open: the open one and the new one. */
 const stacked: string[] = [];
 const showModal = HTMLDialogElement.prototype.showModal;
 const named = (d: Element) => `${d.className || d.tagName.toLowerCase()}`;
@@ -25,7 +23,7 @@ afterEach(() => {
 });
 
 const modals = () => [...document.querySelectorAll('dialog')].filter((d) => d.matches(':modal'));
-/** The one modal open, once there is exactly one and it matches. */
+/** Waits until exactly one modal is open and it matches. */
 async function only(selector: string): Promise<HTMLDialogElement> {
   await until(() => modals().length === 1 && modals()[0].matches(selector));
   return modals()[0];
@@ -35,7 +33,7 @@ const doc = () => `#/v1/write/${encodeDoc('# Letter\n\nDear Ada,\n')}`;
 for (const row of [
   { name: 'About', press: (d: HTMLElement) => d.querySelector<HTMLElement>('.to-drawer-about')!, opens: 'to-dialog.to-about-dialog dialog', close: (m: HTMLDialogElement) => m.close() },
 ])
-  test(`${row.name} from the drawer: the drawer closes first, one modal at a time, and the focus comes back to the hamburger`, async () => {
+  test(`${row.name} from the drawer closes it, and the focus returns to the menu button`, async () => {
     const shell = await mount(doc());
     await until(() => !!shell.querySelector('to-write-editor to-text .tx p'));
     const drawer = (await openDrawerDoc(shell)).closest('dialog')!;
@@ -50,7 +48,7 @@ for (const row of [
     expect(modals()).toEqual([]);
   });
 
-test('a command from the drawer (under a finger, the app’s own: the calendar’s Time zone): the drawer closes first, and the focus comes back to the hamburger', async () => {
+test("an app's command run from the drawer closes it before its dialog opens", async () => {
   const real = window.matchMedia;
   window.matchMedia = (q: string) =>
     /^\(pointer: coarse\)$/.test(q.trim()) ? ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList) : real.call(window, q);
@@ -76,7 +74,7 @@ test('a command from the drawer (under a finger, the app’s own: the calendar�
   }
 });
 
-test('the templates from the home page are as they were: over the page, the focus back on their button', async () => {
+test('the templates list opens over the home page and returns the focus to its button', async () => {
   const shell = await mount('');
   const btn = shell.querySelector<HTMLElement>('to-home to-templates > button')!;
   btn.focus();
@@ -88,17 +86,17 @@ test('the templates from the home page are as they were: over the page, the focu
   expect(stacked).toEqual([]);
 });
 
-test('Password… from Share: Share closes, the password dialog alone is open; closed, Share is back as it was, the focus on Password…', async () => {
+test('Password from Share closes Share, which opens again as it was', async () => {
   const shell = await mount(doc());
   await until(() => !!shell.querySelector('to-write-editor to-text .tx p'));
   await openShare(shell);
   const share = await only('to-share dialog');
-  // State to keep: the QR code's Display Link chosen, the body scrolled.
+  // Set some state: choose the Display Link in the QR code and scroll the body.
   await until(() => !!share.querySelector('.to-share-qr .to-which'));
   share.querySelectorAll<HTMLElement>('.to-share-qr .to-which button')[1].click();
   await until(() => share.querySelectorAll('.to-share-qr .to-which button')[1].getAttribute('aria-pressed') === 'true');
-  // The body made shorter than what it holds, and scrolled part way down: kept across the step (the browser keeps a
-  // closed dialog's scroll, Chromium and WebKit alike, since nothing is drawn again).
+  // Make the body shorter than its content and scroll it partway. The position is kept, because the browser keeps a
+  // closed dialog's scroll when nothing is drawn again.
   const body = share.querySelector<HTMLElement>('.to-dialog-body')!;
   body.style.maxHeight = '12em';
   await until(() => body.scrollHeight > body.clientHeight + 100);
@@ -111,13 +109,13 @@ test('Password… from Share: Share closes, the password dialog alone is open; c
   const pw = await only('to-dialog.to-password-dialog dialog');
   expect(share.open).toBe(false);
   expect(stacked).toEqual([]);
-  // Cancel (its Close): Share is back.
+  // After Cancel, Share is back.
   pw.querySelector<HTMLElement>('.to-dialog-head button')!.click();
   await only('to-share dialog');
   await until(() => document.activeElement === share.querySelector('.to-password-open'));
   expect(share.querySelectorAll('.to-share-qr .to-which button')[1].getAttribute('aria-pressed')).toBe('true');
   expect(body.scrollTop).toBe(top);
-  // Escape, the commonest way out: Share is back the same.
+  // After Escape, Share is back too.
   share.querySelector<HTMLButtonElement>('.to-password-open')!.click();
   await only('to-dialog.to-password-dialog dialog');
   await userEvent.keyboard('{Escape}');
@@ -125,7 +123,7 @@ test('Password… from Share: Share closes, the password dialog alone is open; c
   await until(() => document.activeElement === share.querySelector('.to-password-open'));
   expect(body.scrollTop).toBe(top);
   expect(stacked).toEqual([]);
-  // Done (a password set): Share is back too, saying so.
+  // After a password is set, Share is back and shows it.
   share.querySelector<HTMLButtonElement>('.to-password-open')!.click();
   await only('to-dialog.to-password-dialog dialog');
   shell.querySelector<HTMLButtonElement>('.to-password-set')!.click();
@@ -133,8 +131,8 @@ test('Password… from Share: Share closes, the password dialog alone is open; c
   await until(() => share.querySelector('.to-share-protect .to-trust-line')!.textContent!.includes('Protected by a password'));
   await until(() => document.activeElement === share.querySelector('.to-password-open'));
   expect(stacked).toEqual([]);
-  // Share closed for good: it says so (to-close, which a step left behind would swallow), and the next Share begins
-  // afresh as before, its body drawn anew, not the one kept across the steps.
+  // When Share is closed for good it fires to-close, which a leftover step would block. The next Share starts fresh,
+  // with its body drawn again.
   const kept = share.querySelector('.to-share-qr')!;
   share.close();
   await until(() => modals().length === 0);
@@ -147,7 +145,7 @@ test('Password… from Share: Share closes, the password dialog alone is open; c
   await until(() => modals().length === 0);
 });
 
-test('no dialog opens another while it is open: every drawer row and every Share button that reaches a dialog hands over', async () => {
+test('all drawer rows and Share buttons that open a dialog close their own first', async () => {
   const shell = await mount(doc());
   await until(() => !!shell.querySelector('to-write-editor to-text .tx p'));
   const closeAll = async () => {
@@ -155,7 +153,7 @@ test('no dialog opens another while it is open: every drawer row and every Share
     await until(() => modals().length === 0);
     await tick(20);
   };
-  // The drawer's rows that open a dialog: Share… and About (the apps and their templates are found by search or on the home page; Paul, 2026-10-12).
+  // The drawer's rows that open a dialog are Share… and About.
   const rows = ['.to-drawer-share', '.to-drawer-about'];
   for (const sel of rows) {
     const drawer = (await openDrawerDoc(shell)).closest('dialog')!;
@@ -165,13 +163,13 @@ test('no dialog opens another while it is open: every drawer row and every Share
     await until(() => modals().length > 0 && !modals().some((m) => m.matches('.to-drawer')));
     await closeAll();
   }
-  // Share's buttons that open a dialog of their own.
+  // Share's buttons that open a dialog.
   await openShare(shell);
   await only('.to-share-dialog dialog');
   for (const b of document.querySelectorAll<HTMLElement>('.to-share-dialog dialog [aria-haspopup=dialog]')) {
     if (b.getAttribute('popovertarget')) continue;
     b.click();
-    // (Max Link Sizes is <to-share>'s too, beside Share's own dialog: what counts is that Share's is shut.)
+    // Max Link Sizes also belongs to <to-share>, but is a separate dialog. The check is that Share's is closed.
     await until(() => modals().length > 0 && !modals().some((m) => m.closest('.to-share-dialog')));
     modals()[0].close();
     await only('.to-share-dialog dialog');

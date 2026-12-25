@@ -1,7 +1,6 @@
-// A tag deploys, from GitHub Actions (Paul, 2026-10-11: "GitHub Actions can handle the
-// deploy to Cloudflare"): .github/workflows/deploy.yml runs scripts/deploy.mjs with the three secrets on a tag v*,
-// checks the live site against the build, and makes the release; every action any workflow uses is pinned by its
-// commit; and the deploy script refuses, with a sentence naming it, when a secret it needs is missing.
+// Deploys from GitHub Actions. .github/workflows/deploy.yml runs scripts/deploy.mjs on a tag v* with three secrets,
+// compares the live site with the build, and makes the release. Also checked: all actions are pinned to a commit, and
+// the script stops with a message when a secret is missing.
 import { test, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -35,22 +34,22 @@ interface Workflow {
   jobs: Record<string, Job>;
 }
 
-test('a tag v* deploys: the checks and the three Workers by npm run deploy with the three secrets, then the live site against the build, then the release', () => {
+test('a tag v* runs the deploy, then checks the live site, then makes the release', () => {
   const w = yaml(read('.github/workflows/deploy.yml')) as Workflow;
-  // A tag, or a run by hand for a tag already pushed; never a push to main, never a pull request.
+  // A tag, or a manual run for an existing tag. Not a push to main and not a pull request.
   expect(Object.keys(w.on).sort()).toEqual(['push', 'workflow_dispatch']);
-  // A beta's tag (v2.0.0-beta.1) never ships to the live site, pushed or by hand.
+  // A beta's tag (v2.0.0-beta.1) is not deployed to the live site, from a push or by hand.
   expect(w.on.push).toEqual({ tags: ['v*', '!v*-*'] });
   expect(w.jobs.deploy.steps.some((s) => s.run?.includes('"$TAG" != *-*'))).toBe(true);
   expect((w.on.workflow_dispatch as { inputs: Record<string, { required: boolean }> }).inputs.tag.required).toBe(true);
-  // One at a time, and a deploy under way is never cancelled by the next.
+  // One deploy runs at a time, and the next one does not cancel it.
   expect(w.concurrency).toEqual({ group: 'deploy', 'cancel-in-progress': false });
   expect(w.permissions).toEqual({ contents: 'read' });
 
   const deploy = w.jobs.deploy;
   expect(deploy['runs-on']).toBe('ubuntu-latest');
   expect(deploy.environment).toBe('production');
-  // The job that holds the Cloudflare and npm tokens may read the code and ask for an identity for provenance: nothing else.
+  // The job with the Cloudflare and npm tokens can only read the code and request an identity for provenance.
   expect(deploy.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
   const runs = deploy.steps.map((s) => s.run ?? '');
   const at = (cmd: string) => runs.findIndex((r) => r.split('\n').some((l) => l.trim().startsWith(cmd)));
@@ -59,16 +58,17 @@ test('a tag v* deploys: the checks and the three Workers by npm run deploy with 
   expect(at('npm ci')).toBeLessThan(at('npm run deploy'));
   expect(at('npm run deploy')).toBeLessThan(at('npm run verify-deploy'));
   expect(runs.join('\n')).toMatch(/apt-get install -y[^\n]*fonts-noto-core fonts-noto-cjk fonts-noto-extra/);
-  // The secrets go to the deploy step alone, by name; no other step and no job-wide env sees one.
+  // Only the deploy step gets the secrets, by name. No other step and no job-wide env has them.
   const ship = deploy.steps[at('npm run deploy')];
   expect(ship.env).toEqual(Object.fromEntries(SECRETS.map((k) => [k, `\${{ secrets.${k} }}`])));
   for (const s of deploy.steps.filter((s) => s !== ship)) expect(JSON.stringify(s), s.name).not.toMatch(/secrets\./);
   expect(JSON.stringify(deploy.env ?? {})).not.toMatch(/secrets\./);
-  // The tag is checked out with its history, so version.json names it and verify-deploy can find its commit.
+  // The tag is checked out with its history, so that version.json has its name and verify-deploy can find its commit.
   const checkout = deploy.steps.find((s) => s.uses?.startsWith('actions/checkout@'))!;
   expect(checkout.with).toMatchObject({ 'fetch-depth': 0 });
 
-  // The release, after the deploy: the tag's build attested, and the notes (scripts/release-notes.ts) as its body.
+  // The release comes after the deploy, with the tag's build attested and the notes from scripts/release-notes.ts as
+  // its text.
   const release = w.jobs.release;
   expect(release.needs).toBe('deploy');
   expect(release.permissions).toEqual({ contents: 'write', 'id-token': 'write', attestations: 'write' });
@@ -77,11 +77,11 @@ test('a tag v* deploys: the checks and the three Workers by npm run deploy with 
   expect(rel).toMatch(/gh release create [^\n]*--notes-file notes\.md/);
   expect(release.steps.some((s) => s.uses?.startsWith('actions/attest-build-provenance@'))).toBe(true);
   expect(JSON.stringify(release)).not.toMatch(/secrets\.(CLOUDFLARE|NPM)/);
-  // One workflow makes a release: the old release workflow is folded into this one.
+  // Only this workflow makes releases.
   expect(readdirSync(join(root, '.github/workflows')).sort()).toEqual(['ci.yml', 'dependencies.yml', 'deploy.yml', 'pages.yml']);
 });
 
-test('the mirror (docs/mirror.md): after a deploy that succeeded, or by hand, the tag built for GitHub Pages and published there, then its version.json checked', () => {
+test('the mirror is built and published after a deploy, or by hand, and checked', () => {
   const w = yaml(read('.github/workflows/pages.yml')) as Workflow & { env: Record<string, string> };
   expect(Object.keys(w.on).sort()).toEqual(['workflow_dispatch', 'workflow_run']);
   expect(w.on.workflow_run).toEqual({ workflows: ['Deploy'], types: ['completed'] });
@@ -92,7 +92,7 @@ test('the mirror (docs/mirror.md): after a deploy that succeeded, or by hand, th
   expect(job.if).toContain("github.event.workflow_run.conclusion == 'success'");
   expect(job.permissions).toEqual({ contents: 'read', pages: 'write', 'id-token': 'write' });
   expect(job.environment.name).toBe('github-pages');
-  // No secret: the mirror holds nothing of Cloudflare's or npm's.
+  // It has none of the Cloudflare or npm secrets.
   expect(read('.github/workflows/pages.yml')).not.toMatch(/secrets\./);
   const at = (what: string) => job.steps.findIndex((s) => s.uses?.startsWith(what) || (s.run ?? '').includes(what));
   const order = [
@@ -108,12 +108,12 @@ test('the mirror (docs/mirror.md): after a deploy that succeeded, or by hand, th
   order.forEach((what, i) => expect(at(what), what).toBeGreaterThan(i ? at(order[i - 1]) : -1));
   expect(job.steps[at('actions/checkout@')].with?.ref).toBe('refs/tags/${{ steps.tag.outputs.tag }}');
   expect(job.steps[at('actions/upload-pages-artifact@')].with).toEqual({ path: 'dist', 'include-hidden-files': true });
-  // The mirror's settings are one npm script's.
+  // The mirror's settings are in one npm script.
   const scripts = JSON.parse(read('package.json')).scripts as Record<string, string>;
   expect(scripts['build:mirror']).toBe('VITE_SITE_URL=https://aboard-io.github.io/tinylittleoffice/ VITE_CSP_META=1 VITE_CARDS=0 VITE_TINIER=https://tinier.tinylittleoffice.com/ npm run build');
 });
 
-test('every action a workflow uses is pinned by its full commit hash, with its version beside it, never by a tag', () => {
+test('workflow actions are pinned by commit hash, with the version beside it', () => {
   const dir = join(root, '.github/workflows');
   let seen = 0;
   for (const f of readdirSync(dir)) {
@@ -128,13 +128,13 @@ test('every action a workflow uses is pinned by its full commit hash, with its v
   expect(seen).toBeGreaterThanOrEqual(6);
 });
 
-test('CI runs on pushes to main and on pull requests, and by hand (after a Dependabot branch is given its dependencies page), with no secret', () => {
+test('CI runs on pushes to main, on pull requests and by hand, with no secret', () => {
   const ci = yaml(read('.github/workflows/ci.yml')) as Workflow;
   expect(ci.on).toEqual({ push: { branches: ['main'] }, pull_request: null, workflow_dispatch: null });
   expect(read('.github/workflows/ci.yml')).not.toMatch(/secrets\./);
 });
 
-test("Dependabot's pull requests are given the dependencies page its lockfile names, with no secret and no package's scripts, and CI run on that commit", () => {
+test("Dependabot's pull requests get an updated dependencies page and a CI run", () => {
   const w = yaml(read('.github/workflows/dependencies.yml')) as Workflow;
   expect(w.on).toEqual({ pull_request: { branches: ['main'] } });
   expect(w.permissions).toEqual({ contents: 'read' });
@@ -149,10 +149,10 @@ test("Dependabot's pull requests are given the dependencies page its lockfile na
 });
 
 /**
- * The deploy script, `--dry-run`, in an empty folder (no .env of this checkout's) with `env` and none of the three
- * secrets from this process. With `stub`, the folder is a git repository with one commit, and `npx`, `npm` and `node`
- * first on PATH are a stub that writes its command line and its environment to a log and runs nothing; `npx wrangler
- * secret list` prints `stub.list` (or fails when it is null). The log is returned as one entry per command.
+ * Runs the deploy script with `--dry-run` in an empty folder, so without this checkout's .env, and with `env` but none
+ * of the three secrets of this process. With `stub`, the folder is a git repository with one commit, and `npx`, `npm`
+ * and `node` are replaced on PATH by a stub that logs its command line and environment and runs nothing. `npx wrangler
+ * secret list` prints `stub.list`, or fails if it is null. Returns the log as one entry for each command.
  */
 function deploy(files: Record<string, string>, env: Record<string, string> = {}, stub?: { list: string | null }) {
   const dir = mkdtempSync(join(tmpdir(), 'tlo-deploy-'));
@@ -161,7 +161,8 @@ function deploy(files: Record<string, string>, env: Record<string, string> = {},
       mkdirSync(join(dir, path, '..'), { recursive: true });
       writeFileSync(join(dir, path), text);
     }
-    // Neither the secrets nor the runner's own identity (ACTIONS_ID_TOKEN_REQUEST_URL on GitHub, which turns provenance on) reach the dry run unless a test passes them.
+    // The secrets and the runner's own identity (ACTIONS_ID_TOKEN_REQUEST_URL on GitHub, which turns on provenance) are
+    // removed from the dry run unless a test passes them.
     const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRETS.includes(k) && !k.startsWith('ACTIONS_')));
     let PATH = clean.PATH ?? '';
     const log = join(dir, '..', `${dir.split('/').at(-1)}.log`);
@@ -194,15 +195,15 @@ function deploy(files: Record<string, string>, env: Record<string, string> = {},
   }
 }
 
-test('the deploy refuses, before any check, with a sentence naming each secret it needs and does not have', () => {
+test('with a secret missing the deploy stops before any check and names it', () => {
   const none = deploy({});
   expect(none.status).toBe(1);
   expect(none.stdout).not.toMatch(/▸/);
   expect(none.stderr).toMatch(/^Not deployed: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set\. /);
-  // While the command line's package is private there is nothing for npm, and no NPM_TOKEN is asked for.
+  // While the command line's package is private, nothing goes to npm and NPM_TOKEN is not needed.
   expect(none.stderr).not.toMatch(/NPM_TOKEN/);
 
-  // The environment first, this checkout's .env second; a published package needs NPM_TOKEN too. No value is printed.
+  // The environment comes before this checkout's .env. A public package needs NPM_TOKEN too. No value is printed.
   const pkg = JSON.stringify({ name: 'tinylittleoffice', version: '1.0.0' });
   const one = deploy({ '.env': 'CLOUDFLARE_API_TOKEN="cf-token-from-dotenv"\n', 'packages/doc/package.json': pkg }, { CLOUDFLARE_ACCOUNT_ID: 'an-account' });
   expect(one.status).toBe(1);
@@ -212,16 +213,16 @@ test('the deploy refuses, before any check, with a sentence naming each secret i
   expect(one.stdout + one.stderr).not.toMatch(/cf-token-from-dotenv|an-account/);
 });
 
-/** Stub values for the three secrets, and a command line's package that is published. */
+/** Stub values for the three secrets, and a public command line package. */
 const STUB = { CLOUDFLARE_API_TOKEN: 'stub-cf-token', CLOUDFLARE_ACCOUNT_ID: 'stub-cf-account', NPM_TOKEN: 'stub-npm-token' };
 const PUBLISHED = { 'packages/doc/package.json': JSON.stringify({ name: 'tinylittleoffice', version: '1.0.0' }) };
 
-test('the secrets are out of the environment of every check, and reach Wrangler alone', () => {
+test('only Wrangler gets the secrets, and the checks do not', () => {
   const r = deploy(PUBLISHED, STUB, { list: '[{"name":"BRAKE_KEY","type":"secret_text"}]' });
   expect(r.status, r.stderr).toBe(0);
   const checks = r.calls.filter((c) => /^(npm run|node) /.test(c.cmd));
   const wrangler = r.calls.filter((c) => c.cmd.startsWith('npx wrangler '));
-  // Every check ran: the types, the strings, the unit and browser tests, the smoke run, the policy and the version.
+  // All checks ran: types, strings, unit and browser tests, the smoke test, the policy and the version.
   expect(checks.map((c) => c.cmd)).toEqual(['npm run -s typecheck', 'npm run -s i18n:check', 'npm run -s test:unit', 'npm run -s test:browser', 'node scripts/check-build.ts']);
   expect(r.calls.some((c) => c.cmd.startsWith('npx playwright test'))).toBe(true);
   for (const c of r.calls.filter((c) => !c.cmd.startsWith('npx wrangler '))) for (const k of SECRETS) expect(c.env, `${c.cmd}: ${k}`).not.toMatch(new RegExp(`^${k}=`, 'm'));
@@ -236,7 +237,7 @@ test('the secrets are out of the environment of every check, and reach Wrangler 
   expect(r.stdout + r.stderr).not.toMatch(/stub-cf-token|stub-cf-account|stub-npm-token/);
 });
 
-test('the deploy stops before any check when a Worker has no BRAKE_KEY, or its secrets cannot be listed', () => {
+test('the deploy stops if a Worker has no BRAKE_KEY or its secrets cannot be listed', () => {
   const none = deploy({}, STUB, { list: '[]' });
   expect(none.status).toBe(1);
   expect(none.stderr).toMatch(/^Not deployed: the shortener has no BRAKE_KEY\. /);
@@ -249,7 +250,7 @@ test('the deploy stops before any check when a Worker has no BRAKE_KEY, or its s
   expect(failed.calls).toHaveLength(1);
 });
 
-test("a dry run lists the shipping: the shortener's migrations before either Worker, and npm with provenance only on a runner", () => {
+test('a dry run lists the steps, with npm provenance only on a GitHub runner', () => {
   const list = '[{"name":"BRAKE_KEY"}]';
   const here = deploy(PUBLISHED, STUB, { list });
   expect(here.status, here.stderr).toBe(0);
@@ -266,7 +267,7 @@ test("a dry run lists the shipping: the shortener's migrations before either Wor
   expect(runner.stdout).toMatch(/npm publish --access public --provenance=true$/m);
 });
 
-test('a beta is refused before anything runs: it would take the live site’s place and npm’s latest', () => {
+test("a beta is refused, because it would replace the live site and npm's latest", () => {
   const r = deploy({ ...PUBLISHED, 'package.json': JSON.stringify({ version: '2.0.0-beta.1' }) }, STUB, { list: '[{"name":"BRAKE_KEY"}]' });
   expect(r.status).toBe(1);
   expect(r.stderr).toContain('2.0.0-beta.1 is a beta');

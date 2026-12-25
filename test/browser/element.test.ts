@@ -1,5 +1,5 @@
-// DocElement, what every app's editor extends: the op log keeps a host's mark of the selection and hands it back to
-// undone(); firstAt() says where an entry begins; undoTools() is the bar's Undo and Redo, off with nothing to do.
+// DocElement, the base class of the editors: undo restores the host's selection mark, firstAt() gives the first block
+// an entry changed, and undoTools() makes the Undo and Redo buttons.
 import { expect, test } from 'vitest';
 import { html, render } from 'lit';
 import type { Doc, Op } from '../../src/doc/index.ts';
@@ -23,7 +23,7 @@ class Probe extends DocElement<Doc> {
 }
 customElements.define('to-probe', Probe);
 
-test("an edit carries the host's mark to undone(); firstAt is the lowest block the ops touch; Undo and Redo follow the log", async () => {
+test("undone() gets the edit's selection mark, and Undo and Redo follow the log", async () => {
   document.body.innerHTML = '';
   render(html`<to-probe .value=${'a\n\nb\n\nc\n'}></to-probe>`, document.body);
   const el = document.querySelector<Probe>('to-probe')!;
@@ -41,7 +41,7 @@ test("an edit carries the host's mark to undone(); firstAt is the lowest block t
   );
   await el.updateComplete;
   expect(undo.disabled).toBe(false);
-  // A press keeps the focus where it was (keep: true), and undoes.
+  // A press undoes and, with keep: true, leaves the focus alone.
   const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
   undo.dispatchEvent(down);
   expect(down.defaultPrevented).toBe(true);
@@ -59,7 +59,7 @@ test("an edit carries the host's mark to undone(); firstAt is the lowest block t
   expect(firstAt({ ops: [{ op: 'move', at: 4, n: 1, to: 2 }] })).toBe(2);
 });
 
-test("a docchange carries the edit's burst key, so a host holding the editor keeps its bursts; an undo carries none", async () => {
+test("docchange carries the edit's burst key, and undo has none", async () => {
   document.body.innerHTML = '';
   const host = document.body.appendChild(document.createElement('div'));
   render(html`<to-probe .value=${'a\n'}></to-probe>`, host);

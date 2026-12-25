@@ -1,8 +1,6 @@
-// The Board as a view of a table, each command as the ops it produces (applied, and inverted back), under Node with no
-// DOM: this file imports the model and the kernel and nothing else, so it is also the proof that a program builds a
-// board from its own records and moves its cards with `tinylittleoffice/board/model` alone. A card's title and fields as the
-// Spreadsheet shows their cells, and a title given as words written so it shows them, for any words in any column.
-// The drawing, the words, the files and the templates speak through the kit, which runs in a page: view.test.ts.
+// The Board's model: each command returns ops, which are applied and then inverted. The file runs under Node and
+// imports only the model and the kernel, so it also shows that a program can use `tinylittleoffice/board/model` without
+// a page. view.test.ts covers the parts that need the kit: drawing, words, files and templates.
 import fc from 'fast-check';
 import { expect, test } from 'vitest';
 import { applyAll, column, invertAll, isLocked, parse, tableAt, write, type Doc, type Op } from '../../../doc/index.ts';
@@ -59,32 +57,32 @@ const BOARD = [
 ].join('\n');
 
 const names = (d: Doc) => boardOf(d).lanes.map((l) => [l.name, l.cards.map((c) => c.title)]);
-/** The ops applied, then their inverse: the document comes back exactly. */
+/** Applies the ops and then their inverse, which must restore the document exactly. */
 function roundTrip(d: Doc, ops: Op[]): Doc {
   const after = applyAll(d, ops);
   expect(applyAll(after, invertAll(d, ops))).toStrictEqual(d);
   return after;
 }
 
-test('the model runs under Node with no DOM: no window, no document, no custom elements here', () => {
+test('the model runs under Node with no DOM', () => {
   expect([typeof window, typeof document, typeof customElements]).toStrictEqual(['undefined', 'undefined', 'undefined']);
   expect(names(parse(BOARD))[0]).toEqual(['To do', ['Book the room', 'Print badges']]);
 });
 
-test('the lane column: Status or Stage by name, else the first option column, else the last; the title the first of words', () => {
+test('finds the lane column by name, then by type, then takes the last column', () => {
   const board = (...h: string[]) => boardOf(parse(`| ${h.join(' | ')} |\n| ${h.map(() => '---').join(' | ')} |\n`));
   expect(board('Task', 'Priority:option', 'stage').laneCol).toBe(2);
   expect(board('Task', 'STATUS', 'Kind:option').laneCol).toBe(1);
   expect(board('Task', 'Kind:option', 'Owner').laneCol).toBe(1);
   expect(board('Task', 'Owner', 'Where').laneCol).toBe(2);
   expect(boardOf(parse('Words.\n')).laneCol).toBe(-1);
-  // The title: the first column of words that is not the lane's, else the first other one.
+  // The title is the first text column other than the lane's, or else the first other column.
   expect(board('Cost:money', 'Task', 'Status')).toMatchObject({ laneCol: 2, titleCol: 1 });
   expect(board('Cost:money', 'Status')).toMatchObject({ laneCol: 1, titleCol: 0 });
   expect(board('Status')).toMatchObject({ laneCol: 0, titleCol: -1 });
 });
 
-test('the lanes: in the order lanes: gives, an empty one kept; the rest as the rows first hold them; the nameless lane for empty cells', () => {
+test('lanes: sets the order of the lanes, and other lanes follow by first appearance', () => {
   const d = parse(BOARD);
   expect(names(d)).toEqual([
     ['To do', ['Book the room', 'Print badges']],
@@ -96,14 +94,14 @@ test('the lanes: in the order lanes: gives, an empty one kept; the rest as the r
   expect([v.laneCol, v.titleCol]).toEqual([2, 0]);
   expect(v.cards.map((c) => c.row)).toEqual([1, 4, 0, 2, 3]);
   expect(v.cards[0].fields).toEqual([{ col: 1, name: 'Owner', raw: 'Ben', shown: 'Ben', value: 'Ben' }]);
-  // Without lanes:, by first appearance; a row with no status is in the lane of no name.
+  // Without lanes: the order is by first appearance. A row with no status is in the unnamed lane.
   const loose = parse('Task | Stage\n--- | ---\na | Won\nb | \nc | Lost\nd | Won\n');
   expect(names(loose)).toEqual([
     ['Won', ['a', 'd']],
     ['', ['b']],
     ['Lost', ['c']],
   ]);
-  // No table: the head's lanes alone, an empty board.
+  // With no table, the board has the head's lanes and no cards.
   expect(names(parse('---\nlanes: A, B\n---\nWords.\n'))).toEqual([
     ['A', []],
     ['B', []],
@@ -111,7 +109,7 @@ test('the lanes: in the order lanes: gives, an empty one kept; the rest as the r
   expect(boardOf(parse('')).lanes).toEqual([]);
 });
 
-test('lanes: is names between commas, a comma in a name escaped; empty and repeated ones left out', () => {
+test('lanes: is split at commas, unescaped, with empty and repeated names dropped', () => {
   expect(lanesOf(' To do ,Doing,, Doing, Won\\, finally ')).toEqual(['To do', 'Doing', 'Won, finally']);
   expect(lanesText(['To do', 'Won, finally', 'a\\b'])).toBe('To do, Won\\, finally, a\\\\b');
   expect(lanesOf(lanesText(['To do', 'Won, finally', 'a\\b']))).toEqual(['To do', 'Won, finally', 'a\\b']);
@@ -120,10 +118,10 @@ test('lanes: is names between commas, a comma in a name escaped; empty and repea
   expect(lanesOf('a\\b, c')).toEqual(['a\\b', 'c']);
 });
 
-test('a blank board: To do, Doing and Done, a table of a title and a status with no cards; canonical; the suite’s text byte for byte', () => {
+test('a blank board has three lanes, a title and a status column, and no cards', () => {
   const b = blankBoard();
   expect(write(parse(b))).toBe(b);
-  // What the suite's blankBoard wrote in English, by hand.
+  // The expected text is written out by hand.
   expect(b).toBe('---\nlanes: To do, Doing, Done\n---\nTitle | Status:option\n--- | ---\n');
   expect(names(parse(b))).toEqual([
     ['To do', []],
@@ -131,13 +129,13 @@ test('a blank board: To do, Doing and Done, a table of a title and a status with
     ['Done', []],
   ]);
   expect(ENGLISH_LANES).toEqual(['To do', 'Doing', 'Done']);
-  // Given lanes and columns, in another language: the status column is typed `option` whatever it is called.
+  // With names given in another language, the status column is still typed `option`.
   const es = blankBoard(['Por hacer', 'En curso', 'Hecho'], boardColumns({ title: 'Título', status: 'Estado' }));
   expect(es).toBe('---\nlanes: Por hacer, En curso, Hecho\n---\nTítulo | Estado:option\n--- | ---\n');
   expect(boardOf(parse(es))).toMatchObject({ laneCol: 1, titleCol: 0 });
 });
 
-test('a board from a host’s own records: its lanes in order, an empty one kept, a card a row, read back by boardOf', () => {
+test("boardDoc builds a board from a host's records, and boardOf reads it back", () => {
   const stages = ['Inbound', 'Qualifying', 'Proposal, signed', 'Won'];
   const cols = [column('Deal'), column('Stage:option'), column('Value:money')];
   const doc = boardDoc(stages, cols, [
@@ -154,48 +152,48 @@ test('a board from a host’s own records: its lanes in order, an empty one kept
     ['Proposal, signed', ['Spring catalog']],
     ['Won', ['Annual retainer']],
   ]);
-  // A card moved is ops the server orders as any editor's, and the board they make reads as the host meant.
+  // A move is ordinary ops, which the host can order on a server and then read back.
   const ops = moveCard(doc, 0, 'Qualifying', 0);
   expect(names(roundTrip(doc, ops))[1]).toEqual(['Qualifying', ['Website redesign']]);
-  // No lanes given: none in the head, and the lanes are the rows'.
+  // With no lanes given, the head has none and the lanes come from the rows.
   expect(boardDoc([], cols, [['A', 'Won', '1']]).head).toEqual({});
 });
 
-test('moveCard: the lane cell and, where its place changes, the row out and in again beside the card it lands by', () => {
+test('moveCard writes the lane cell and moves the row only when needed', () => {
   const d = parse(BOARD);
   // Within a lane: Book the room after Print badges.
   const a = moveCard(d, 1, 'To do', 1);
   expect(a.map((o) => o.op)).toEqual(['rows', 'rows']);
   expect(names(roundTrip(d, a))[0]).toEqual(['To do', ['Print badges', 'Book the room']]);
-  // Across lanes between two cards whose rows it already sits between: only the cell.
+  // To another lane, where the row is already between the two cards: only the cell changes.
   const b = moveCard(d, 1, 'Doing', 1);
   expect(b.map((o) => o.op)).toEqual(['cells']);
   expect(names(roundTrip(d, b)).slice(0, 2)).toEqual([
     ['To do', ['Print badges']],
     ['Doing', ['Write the brief', 'Book the room', 'Send invites']],
   ]);
-  // To the first place: the row before the lane's first card's.
+  // To the first place: the row goes before the lane's first card's row.
   expect(names(roundTrip(d, moveCard(d, 1, 'Doing', 0)))[1]).toEqual(['Doing', ['Book the room', 'Write the brief', 'Send invites']]);
-  // To the end of another lane: the cell and the row after the lane's last card.
+  // To the end of another lane: the cell changes and the row goes after the lane's last card.
   const c = moveCard(d, 0, 'Done', 5);
   expect(c.map((o) => o.op)).toEqual(['cells', 'rows', 'rows']);
   const after = roundTrip(d, c);
   expect(names(after)[1]).toEqual(['Doing', ['Send invites']]);
   expect(names(after)[2]).toEqual(['Done', ['Order food', 'Write the brief']]);
-  // Into an empty lane the row stays where it is.
+  // Into an empty lane: the row stays where it is.
   expect(names(roundTrip(d, moveCard(d, 3, 'Blocked', 0)))[3]).toEqual(['Blocked', ['Order food']]);
-  // A card that is not there moves nothing.
+  // Moving a card that does not exist does nothing.
   expect(moveCard(d, 99, 'Done', 0)).toEqual([]);
 });
 
-test('a move that would reorder the lanes or lose one writes lanes: first, so no lane jumps or vanishes', () => {
+test('a move that would reorder or lose a lane writes lanes: first', () => {
   const d = parse('Task | Status\n--- | ---\na | Todo\nb | Doing\nc | Todo\n');
   expect(names(d).map(([n]) => n)).toEqual(['Todo', 'Doing']);
-  // a into Doing after b: the first row is then Doing's, which would put Doing first.
+  // With a moved to Doing after b, the first row would be Doing's, which would put Doing first.
   const ops = moveCard(d, 0, 'Doing', 1);
   expect(ops[0]).toEqual({ op: 'head', key: 'lanes', value: 'Todo, Doing' });
   expect(names(roundTrip(d, ops)).map(([n]) => n)).toEqual(['Todo', 'Doing']);
-  // The last card out of a lane: the lane stays, empty.
+  // The last card leaves a lane, and the lane stays, empty.
   const one = parse('Task | Status\n--- | ---\na | Todo\nb | Doing\n');
   expect(names(roundTrip(one, moveCard(one, 1, 'Todo', 1)))).toEqual([
     ['Todo', ['a', 'b']],
@@ -205,16 +203,16 @@ test('a move that would reorder the lanes or lose one writes lanes: first, so no
     ['Todo', ['a']],
     ['Doing', []],
   ]);
-  // A move that changes neither writes nothing to the head.
+  // A move that does neither leaves the head alone.
   expect(moveCard(d, 2, 'Todo', 0).some((o) => o.op === 'head')).toBe(false);
 });
 
-test('a locked cell is left as it is: a card whose lane cell is locked stays; elsewhere the lock follows the rows; #REF for a formula into a moved row', () => {
-  // The lock in the head (A1 the first row under the headings): the Status cells of Write the brief and Book the room, and Print badges' Task.
+test('moving cards leaves locked cells alone, and formulas into a moved row become #REF', () => {
+  // The lock in the head, where A1 is the first row under the headings, covers two Status cells and one Task.
   const d = parse(BOARD.replace('lanes: To do, Doing, Done, Blocked', 'lanes: To do, Doing, Done, Blocked\nlock: C1:C2, A5'));
   expect(moveCard(d, 0, 'Done', 0)).toEqual([]);
   expect(moveCard(d, 1, 'Doing', 0)).toEqual([]);
-  // Send invites (row 3) to the top of To do: before Book the room, so above it in the table; each locked cell keeps its words.
+  // Send invites (row 3) goes to the top of To do, above Book the room. The locked cells keep their text.
   const after = roundTrip(d, moveCard(d, 2, 'To do', 0));
   expect(names(after)[0]).toEqual(['To do', ['Send invites', 'Book the room', 'Print badges']]);
   expect(after.head.lock).toBe('C1, C3, A5');
@@ -223,12 +221,12 @@ test('a locked cell is left as it is: a card whose lane cell is locked stays; el
     return t.rows.flatMap((row, r) => row.flatMap((v, c) => (isLocked(tableAt(x, 0)!.lock, r, c) ? [v] : []))).sort();
   };
   expect(locked(after)).toEqual(locked(d));
-  // The lock on the table itself, `{lock=…}`: written back there.
+  // A lock on the table (`{lock=…}`) is written back to the table.
   const own = parse('Task | Status\n--- | ---\na | Todo\nb | Todo\nc | Doing\n{lock=A3}\n');
   const moved = roundTrip(own, moveCard(own, 2, 'Todo', 0));
   expect(names(moved)[0]).toEqual(['Todo', ['c', 'a', 'b']]);
   expect(write(moved)).toContain('{lock=A1}');
-  // A lane renamed leaves a card whose lane cell is locked under the old name.
+  // Renaming a lane leaves a card with a locked lane cell under the old name.
   expect(names(roundTrip(d, renameLane(d, 'To do', 'Next'))).map(([n, c]) => [n, c.length])).toEqual([
     ['Next', 1],
     ['Doing', 2],
@@ -236,14 +234,14 @@ test('a locked cell is left as it is: a card whose lane cell is locked stays; el
     ['Blocked', 0],
     ['To do', 1],
   ]);
-  // A formula that points into a row taken out and put in again: #REF, as a row cut and pasted.
+  // A formula that points into a removed and reinserted row becomes #REF, as after cut and paste.
   const f = parse('Task | Status | N:number\n--- | --- | ---\na | Todo | 1\nb | Todo | =C1+1\n');
   expect((roundTrip(f, moveCard(f, 0, 'Todo', 1)).blocks[0] as { rows: string[][] }).rows.map((r) => r[2])).toEqual(['=#REF+1', '1']);
 });
 
-// A formula pointing into a row that moves loses its reference (#REF): where the table holds one, the inverse is checked
-// and where the card lands is not. A card whose lane cell is locked moves nothing, and every locked cell keeps its words.
-test('for any board, moving a card anywhere and inverting gives the document back, and the card lands where it was sent', () => {
+// If the table has a formula into the moved row, only the inverse is checked, because the reference becomes #REF. A
+// card with a locked lane cell must not move, and locked cells must keep their text.
+test('for any board a moved card lands where it was sent, and the inverse restores the document', () => {
   fc.assert(
     fc.property(arbitraryBoard(), fc.nat(9), fc.nat(9), fc.nat(9), (d, which, lane, to) => {
       const v = boardOf(d);
@@ -255,7 +253,7 @@ test('for any board, moving a card anywhere and inverting gives the document bac
       expect(applyAll(after, invertAll(d, ops))).toStrictEqual(d);
       const lock = tableAt(d, v.at)!.lock;
       if (isLocked(lock, card.row, v.laneCol)) return void expect(ops).toEqual([]);
-      // A locked formula keeps its place but not its references into a row moved (#REF, as in the Spreadsheet): its words aside.
+      // A locked formula stays in place, but its references into a moved row become #REF, so its text is not compared.
       const lockedCells = (x: Doc) =>
         (x.blocks[v.at] as { rows: string[][] }).rows.flatMap((row, r) => row.filter((cell, c) => isLocked(tableAt(x, v.at)!.lock, r, c) && !cell.startsWith('='))).sort();
       expect(lockedCells(after)).toEqual(lockedCells(d));
@@ -264,7 +262,7 @@ test('for any board, moving a card anywhere and inverting gives the document bac
       const there = now.lanes.find((l) => l.name === target)!;
       const others = v.lanes.find((l) => l.name === target)!.cards.filter((c) => c.row !== card.row).length;
       expect(there.cards[Math.min(to, others)].title).toBe(card.title);
-      // The lanes keep their order (the nameless one aside, which goes when it empties).
+      // The lanes keep their order. The unnamed lane is left out, because it disappears when it is empty.
       const kept = (x: typeof v) => x.lanes.map((l) => l.name).filter(Boolean);
       expect(kept(now)).toEqual(kept(v));
     }),
@@ -273,10 +271,10 @@ test('for any board, moving a card anywhere and inverting gives the document bac
 });
 
 /**
- * What a host that reads only moves reads: ops that are each a status cell written (`cells` on the
- * lane column, never forced), `lanes:` or the lock written (`head`), or a row taken out or put in, every row put in
- * one that was taken out as it was (a formula aside, which rows moved around it point elsewhere); a splice only of a
- * table that keeps its own lock. Null where they are not.
+ * Checks ops as a host that accepts only moves would. Each must write a status cell (`cells` on the lane column, not
+ * forced), write `lanes:` or the lock (`head`), or remove or insert a row. An inserted row must equal a removed one,
+ * except for formulas, whose references can change. A splice is allowed only on a table that has its own lock. Returns
+ * null if any op is something else.
  */
 function onlyMoves(d: Doc, ops: Op[]): Op[] | null {
   const v = boardOf(d);
@@ -300,8 +298,8 @@ function onlyMoves(d: Doc, ops: Op[]): Op[] | null {
   return out.length ? null : ops;
 }
 
-test('moveBack: a move taken back as a move, the cell and the row where they were; lanes: and the lock as they were', () => {
-  // The reviewer's board: B moved across (cells, rows, rows), then along its lane (rows, rows); each taken back.
+test('moveBack restores the cell, the row, lanes: and the lock using only moves', () => {
+  // B moves to another lane (cells, rows, rows), then along it (rows, rows), and each move is taken back.
   const d = parse('---\nlanes: To do, Doing, Done\n---\nTask | Status\n--- | ---\nA | To do\nB | Doing\nC | Doing\nD | Done\n');
   for (const ops of [moveCard(d, 1, 'Done', 1), moveCard(d, 1, 'Doing', 1), moveCards(d, [1, 2], 'To do', 0)]) {
     const back = moveBack(d, ops);
@@ -310,12 +308,12 @@ test('moveBack: a move taken back as a move, the cell and the row where they wer
     expect(applyAll(applyAll(d, ops), back)).toStrictEqual(d);
   }
   expect(moveBack(d, moveCard(d, 1, 'Done', 1)).map((o) => o.op)).toEqual(['rows', 'rows', 'cells']);
-  // lanes: written by the move goes back as it was.
+  // lanes: goes back to what it was before the move.
   const part = parse('---\nlanes: To do\n---\nTask | Status\n--- | ---\nA | To do\nB | Doing\nC | Done\n');
   const across = moveCard(part, 1, 'Done', 1);
   expect(across[0].op).toBe('head');
   expect(applyAll(applyAll(part, across), moveBack(part, across))).toStrictEqual(part);
-  // The lock in the head and on the table itself: written again as it was.
+  // The lock is restored, both in the head and on the table.
   const head = parse(BOARD.replace('lanes: To do, Doing, Done, Blocked', 'lanes: To do, Doing, Done, Blocked\nlock: C1:C2, A5'));
   const own = parse('Task | Status\n--- | ---\na | Todo\nb | Todo\nc | Doing\n{lock=A3}\n');
   for (const [x, ops] of [
@@ -329,9 +327,8 @@ test('moveBack: a move taken back as a move, the cell and the row where they wer
   expect(moveBack(d, [])).toEqual([]);
 });
 
-// Where the table holds a formula, one pointing into a row taken out is left at #REF by the move and stays so: there
-// every other cell comes back where it was, and the formulas are not looked at.
-test('for any board, a move and the move taken back by moveBack are only moves, and the document comes back', () => {
+// A formula into a moved row stays #REF after the move is taken back, so tables with one compare only the other cells.
+test('for any board moveBack uses only moves and restores the document', () => {
   fc.assert(
     fc.property(arbitraryBoard(), fc.nat(9), fc.nat(9), fc.nat(9), fc.boolean(), (d, which, lane, to, two) => {
       const v = boardOf(d);
@@ -341,7 +338,7 @@ test('for any board, a move and the move taken back by moveBack are only moves, 
       const ops = two ? moveCards(d, [card.row, v.cards[(which + 1) % v.cards.length].row], target, to) : moveCard(d, card.row, target, to);
       const after = applyAll(d, ops);
       const back = moveBack(d, ops);
-      // The move itself is only moves too: a row put in again as it was taken out, its lane cell kept where it was not written.
+      // The move itself also passes the check for moves.
       expect(onlyMoves(d, ops)).toEqual(ops);
       expect(onlyMoves(after, back)).toEqual(back);
       const undone = applyAll(after, back);
@@ -354,7 +351,7 @@ test('for any board, a move and the move taken back by moveBack are only moves, 
   );
 });
 
-test('for any board, every command’s ops apply and invert back, and leave a board whose named lanes are kept or changed only as asked', () => {
+test("for any board each command's ops invert, and no named lane is lost by accident", () => {
   fc.assert(
     fc.property(arbitraryBoard(), fc.nat(9), fc.nat(9), fc.nat(5), (d, which, lane, at) => {
       const v = boardOf(d);
@@ -375,8 +372,8 @@ test('for any board, every command’s ops apply and invert back, and leave a bo
         pasteCards(d, name, at, 'One\nTwo\n').ops,
       ];
       for (const ops of all) roundTrip(d, ops);
-      // A card added in a lane is in it (titled, where the table has a column for a title); a lane added is there; no
-      // lane is lost by a card added.
+      // An added card is in its lane, with a title if the table has a title column. An added lane exists. Adding a card
+      // removes no lane.
       const kept = (x: Doc) =>
         boardOf(x)
           .lanes.map((l) => l.name)
@@ -394,7 +391,7 @@ test('for any board, every command’s ops apply and invert back, and leave a bo
   );
 });
 
-test('addCard: after the lane’s last card, or before the card at its place; the table born with a title and a status, named as given', () => {
+test("addCard adds at the lane's end or at a place, and creates a missing table", () => {
   const d = parse(BOARD);
   const a = roundTrip(d, addCard(d, 'Doing', 'Call the caterer'));
   expect(names(a)[1]).toEqual(['Doing', ['Write the brief', 'Send invites', 'Call the caterer']]);
@@ -403,9 +400,9 @@ test('addCard: after the lane’s last card, or before the card at its place; th
   // Into an empty lane: at the table's end.
   const c = roundTrip(d, addCard(d, 'Blocked', 'Waiting on legal'));
   expect(names(c)[3]).toEqual(['Blocked', ['Waiting on legal']]);
-  // A new lane: after the others.
+  // A new lane goes after the others.
   expect(names(roundTrip(d, addCard(d, 'Later', 'Someday'))).at(-1)).toEqual(['Later', ['Someday']]);
-  // No table: one is made, its columns English where no names are given, and the reader's where they are.
+  // With no table one is made. Its columns have the given names, or English ones.
   const none = parse('---\nlanes: A, B\n---\n');
   const made = roundTrip(none, addCard(none, 'B', 'Hello'));
   expect(write(made)).toBe('---\nlanes: A, B\n---\nTitle | Status:option\n--- | ---\nHello | B\n');
@@ -413,7 +410,7 @@ test('addCard: after the lane’s last card, or before the card at its place; th
   expect(write(french)).toBe('---\nlanes: A, B\n---\nTitre | Statut:option\n--- | ---\nBonjour | B\n');
 });
 
-test('removeCard, removeCards, duplicateCards, setTitle, moveCards: ops that apply and invert', () => {
+test('the other card commands give ops that apply and invert', () => {
   const d = parse(BOARD);
   expect(names(roundTrip(d, removeCards(d, [1, 4])))[0]).toEqual(['To do', []]);
   expect(names(roundTrip(d, removeCard(d, 0)))[1]).toEqual(['Doing', ['Send invites']]);
@@ -422,22 +419,23 @@ test('removeCard, removeCards, duplicateCards, setTitle, moveCards: ops that app
   const t = roundTrip(d, setTitle(d, 3, '  Order   lunch '));
   expect(boardOf(t).cards.find((c) => c.row === 3)!.title).toBe('Order lunch');
   expect(setTitle(d, 3, 'Order food')).toEqual([]);
-  // A table with no title column gets one, named as given (English where not).
+  // A table with no title column gets one, with the given name or an English one.
   const bare = parse('| Status |\n| --- |\n| Done |\n');
   expect(write(roundTrip(bare, setTitle(bare, 0, 'Pay')))).toBe('Title | Status\n--- | ---\nPay | Done\n');
   expect(write(roundTrip(bare, setTitle(bare, 0, 'Pagar', { title: 'Título', status: 'Estado' })))).toBe('Título | Status\n--- | ---\nPagar | Done\n');
-  // Several cards to another lane, in their order, after its cards.
+  // Several cards move to another lane in order, after its cards.
   const m = roundTrip(d, moveCards(d, [1, 4], 'Done', 1));
   expect(names(m)[0]).toEqual(['To do', []]);
   expect(names(m)[2]).toEqual(['Done', ['Order food', 'Book the room', 'Print badges']]);
 });
 
-test('a card’s title and fields as the Spreadsheet shows their cells: "\'007" as 007, a formula’s value, money in its currency; the cell as written beside', () => {
+test('a card shows its cells as the Spreadsheet does, with the raw text beside', () => {
   const d = parse(BOARD);
   const badges = boardOf(d).cards.find((c) => c.row === 4)!;
   expect([badges.title, badges.raw, badges.fields]).toEqual(['Print badges', 'Print badges', [{ col: 3, name: 'Cost', raw: '=D1*2', shown: '$240.00', value: 240 }]]);
   const shown = (text: string) => boardOf(parse(text)).cards.map((c) => [c.title, c.raw, c.fields.map((f) => [f.raw, f.shown])]);
-  // Words written as words ("'007", "'=1+1") show as they were typed; a formula shows its value; Markdown its words.
+  // Escaped text ("'007", "'=1+1") shows without the apostrophe, a formula shows its value, and Markdown shows its
+  // text.
   expect(shown("Task | Status | Due:date | Cost:money(GBP)\n--- | --- | --- | ---\n'007 | To do | 2027-03-01 | 5\n'=1+1 | To do | 3/2/2027 | =D1*2\n=1+1 | To do | | \n")).toEqual([
     [
       '007',
@@ -461,21 +459,21 @@ test('a card’s title and fields as the Spreadsheet shows their cells: "\'007" 
     ['Launch the site', '**Launch** the _site_', [['1200', '€1,200.00']]],
     ['=1+1', '\\=1+1', []],
   ]);
-  // No column of words: the title is the first other column, its value as that column shows it.
+  // With no text column, the title is the first other column, formatted by its type.
   expect(shown("Cost:money | Status\n--- | ---\n120 | To do\n'130 | To do\n")).toEqual([
     ['$120.00', '120', []],
     ['130', "'130", []],
   ]);
 });
 
-test('setTitle and addCard take words and write them as words, so the title shows them: 007 is "\'007", =1+1 never a formula', () => {
+test('setTitle and addCard escape text that would read as a number or formula', () => {
   const d = parse(BOARD);
   const titled = (x: Doc, row: number) => boardOf(x).cards.find((c) => c.row === row)!;
   const a = roundTrip(d, setTitle(d, 0, '007'));
   expect([titled(a, 0).title, titled(a, 0).raw]).toEqual(['007', "'007"]);
   const b = roundTrip(d, setTitle(d, 0, '=1+1'));
   expect([titled(b, 0).title, titled(b, 0).raw]).toEqual(['=1+1', "'=1+1"]);
-  // Words that read as themselves are written as they are; words a card already shows write nothing.
+  // Text that needs no escape is written as it is. Setting the title a card already shows writes nothing.
   expect(setTitle(d, 0, 'Plain words')).toEqual([{ op: 'cells', at: 0, r: 0, c: 0, values: [['Plain words']] }]);
   expect(setTitle(a, 0, '007')).toEqual([]);
   const c = roundTrip(d, addCard(d, 'Done', '=SUM(1)'));
@@ -483,18 +481,18 @@ test('setTitle and addCard take words and write them as words, so the title show
     ['Order food', 'Order food'],
     ['=SUM(1)', "'=SUM(1)"],
   ]);
-  // A rich title column: Markdown's own escape, its words shown as typed.
+  // A rich title column uses Markdown's own escapes.
   const rich = parse('Task:rich | Status\n--- | ---\n**Old** | Doing\n');
   const r = roundTrip(rich, setTitle(rich, 0, '=1+1 *not bold*'));
   expect([titled(r, 0).title, titled(r, 0).raw]).toEqual(['=1+1 *not bold*', '\\=1+1 \\*not bold\\*']);
-  // A title column of money (no column of words): the value shown formatted, and words typed written as words, shown as typed.
+  // A money column as the title shows formatted values, and typed text is written as text.
   const money = parse('Cost:money | Status\n--- | ---\n120 | To do\n');
   expect(titled(money, 0).title).toBe('$120.00');
   expect(setTitle(money, 0, '$120.00')).toEqual([]);
   const m = roundTrip(money, setTitle(money, 0, '130'));
   expect([titled(m, 0).title, write(m)]).toEqual(['130', "Cost:money | Status\n--- | ---\n'130 | To do\n"]);
   expect(titled(roundTrip(money, addCard(money, 'To do', 'Call back')), 1).title).toBe('Call back');
-  // A table born of a card, and a title column made for a table with none: words, as typed.
+  // The same when the command creates the table or the title column.
   const none = parse('---\nlanes: A\n---\n');
   expect(write(roundTrip(none, addCard(none, 'A', '007')))).toBe("---\nlanes: A\n---\nTitle | Status:option\n--- | ---\n'007 | A\n");
   const bare = parse('| Status |\n| --- |\n| Done |\n');
@@ -502,7 +500,7 @@ test('setTitle and addCard take words and write them as words, so the title show
   expect(write(roundTrip(bare, setTitle(bare, 0, '1e5')))).toBe("Title | Status\n--- | ---\n'1e5 | Done\n");
 });
 
-test('for any words and any title column type, a card added or retitled shows exactly those words, and its text reads back the same', () => {
+test('for any text and title column type, a card shows the text it was given', () => {
   const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
   fc.assert(
     fc.property(arbitraryWords(), fc.constantFrom(...ALL_TYPES), fc.nat(1), (words, type, at) => {
@@ -511,11 +509,11 @@ test('for any words and any title column type, a card added or retitled shows ex
       const after = roundTrip(d, addCard(d, 'To do', words, at));
       const made = boardOf(after).lanes[0].cards[at];
       expect(made.title).toBe(flat(words));
-      // Written and read back as text, it is the same document and the same title.
+      // The written text reads back as the same document with the same title.
       const text = write(after);
       expect(write(parse(text))).toBe(text);
       expect(boardOf(parse(text)).lanes[0].cards[at].title).toBe(flat(words));
-      // Retitled, the same; and split where a person presses Enter, each half shows its words.
+      // The same after a retitle, and after a split for both halves.
       expect(boardOf(roundTrip(d, setTitle(d, 0, words))).cards[0].title).toBe(flat(words));
       const cut = Math.floor(words.length / 2);
       const head = setTitle(d, 0, words.slice(0, cut));
@@ -526,7 +524,7 @@ test('for any words and any title column type, a card added or retitled shows ex
   );
 });
 
-test('setCells: a card’s cells from its dialog, each that changed, on one line; never its lane; a locked cell kept', () => {
+test('setCells writes the changed cells on one line, but no lane or locked cell', () => {
   const d = parse(BOARD);
   const ops = setCells(d, 0, { 0: 'Write the  brief', 1: 'Ana\nLee ', 2: 'Done', 3: '120' });
   expect(ops).toEqual([{ op: 'cells', at: 0, r: 0, c: 1, values: [['Ana Lee']] }]);
@@ -537,7 +535,7 @@ test('setCells: a card’s cells from its dialog, each that changed, on one line
   expect((applyAll(locked, setCells(locked, 0, { 1: 'Bo', 3: '99' })).blocks[0] as { rows: string[][] }).rows[0]).toEqual(['Write the brief', 'Ana', 'Doing', '99']);
 });
 
-test('lanes: added, moved, renamed and taken away, through lanes: and the cards’ cells', () => {
+test('lanes are added, moved, renamed and deleted through lanes: and the cells', () => {
   const d = parse(BOARD);
   expect(roundTrip(d, addLane(d, 'Review', 2)).head.lanes).toBe('To do, Doing, Review, Done, Blocked');
   expect(addLane(d, 'Doing')).toEqual([]);
@@ -547,13 +545,13 @@ test('lanes: added, moved, renamed and taken away, through lanes: and the cards�
   expect(names(r)[1]).toEqual(['In progress', ['Write the brief', 'Send invites']]);
   expect(r.head.lanes).toBe('To do, In progress, Done, Blocked');
   expect(renameLane(d, 'Doing', '  ')).toEqual([]);
-  // A name another lane has joins the two.
+  // Renaming a lane to another lane's name joins the two.
   expect(names(roundTrip(d, renameLane(d, 'To do', 'Done')))).toEqual([
     ['Done', ['Book the room', 'Order food', 'Print badges']],
     ['Doing', ['Write the brief', 'Send invites']],
     ['Blocked', []],
   ]);
-  // The nameless lane named: its cards' cells.
+  // Naming the unnamed lane writes its cards' cells.
   const loose = parse('Task | Stage\n--- | ---\na | Won\nb | \n');
   expect(names(roundTrip(loose, renameLane(loose, '', 'Open')))).toEqual([
     ['Won', ['a']],
@@ -567,7 +565,7 @@ test('lanes: added, moved, renamed and taken away, through lanes: and the cards�
   ]);
 });
 
-test('pasteCards: a table’s rows into the board’s columns by name, or a card a line of words; cardsTable is what a copy holds', () => {
+test('pasteCards matches columns by name, or makes a card from each line of text', () => {
   const d = parse(BOARD);
   const copied = write({ head: {}, blocks: [cardsTable(d, [3, 0])] });
   expect(copied).toBe('Task | Owner | Status:option | Cost:money\n--- | --- | --- | ---\nOrder food | Cy | Done | 300\nWrite the brief | Ana | Doing | 120\n');
@@ -576,13 +574,13 @@ test('pasteCards: a table’s rows into the board’s columns by name, or a card
   expect(names(roundTrip(d, p.ops))[3]).toEqual(['Blocked', ['Order food', 'Write the brief']]);
   const w = pasteCards(d, 'To do', 1, 'Buy pens\n\nBuy paper\n');
   expect(names(roundTrip(d, w.ops))[0]).toEqual(['To do', ['Book the room', 'Buy pens', 'Buy paper', 'Print badges']]);
-  // Another table's columns: by name, the title by its own title column.
+  // Columns of another table match by name, and its title column goes to this title column.
   const other = pasteCards(d, 'Done', 9, 'Name | Cost:money\n--- | ---\nGlue | 3\n');
   const row = boardOf(applyAll(d, other.ops)).lanes[2].cards[1];
   expect([row.title, row.fields.map((f) => f.raw)]).toEqual(['Glue', ['3']]);
   expect(pasteCards(d, 'Done', 0, '')).toEqual({ ops: [], n: 0 });
-  // A title pasted shows as it was shown: a cell written "'007" by name as it is; by the pasted table's own title
-  // column, its words as that table shows them, written as words; a line of words as typed.
+  // A pasted title looks the same as in its source. A column matched by name copies the raw cell. A title taken from
+  // the other table's title column, or from a line of text, is written as text.
   const quoted = (text: string) => boardOf(applyAll(d, pasteCards(d, 'Blocked', 0, text).ops)).lanes[3].cards.map((c) => [c.title, c.raw]);
   expect(quoted("Task | Status\n--- | ---\n'007 | x\n")).toEqual([['007', "'007"]]);
   expect(quoted("Name | Cost:money\n--- | ---\n'007 | 3\n=1+1 | 4\n")).toEqual([
@@ -593,7 +591,7 @@ test('pasteCards: a table’s rows into the board’s columns by name, or a card
     ['007', "'007"],
     ['=1+1', "'=1+1"],
   ]);
-  // Into a document with no table: one is born, named as given.
+  // With no table one is made, with the given names.
   const none = parse('---\nlanes: A\n---\n');
   const born = pasteCards(none, 'A', 0, 'One\nTwo\n', { title: 'Titel', status: 'Status' });
   expect(write(roundTrip(none, born.ops))).toBe('---\nlanes: A\n---\nTitel | Status:option\n--- | ---\nOne | A\nTwo | A\n');
@@ -612,7 +610,7 @@ const PIPELINE = [
   '',
 ].join('\n');
 
-test('a card’s fields by default: the first column of words its line, a person by the column’s name, then each by its type, at most four', () => {
+test('by default a card shows at most four fields, chosen by name and type', () => {
   const v = boardOf(parse(PIPELINE));
   expect(cardFieldsOf(v)).toEqual([
     { col: 2, as: 'line' },
@@ -621,16 +619,16 @@ test('a card’s fields by default: the first column of words its line, a person
     { col: 5, as: 'date' },
     { col: 6, as: 'badge' },
   ]);
-  // The fifth beyond the line (Hot, Notes) is left out; a board of a title and a status shows the title alone.
+  // Hot and Notes are past the limit and left out. A board with only a title and a status shows the title alone.
   expect(cardFieldsOf(boardOf(parse(blankBoard())))).toEqual([]);
-  // A column named Owner, Author, Assignee… is a person; any other words a quiet name and value once the line is taken.
+  // A column named Owner, Author or Assignee is a person. Text columns after the first show as a name and a value.
   expect(cardFieldsOf(boardOf(parse('Task | Status | Author | Where\n--- | --- | --- | ---\n')))).toEqual([
     { col: 2, as: 'person' },
     { col: 3, as: 'line' },
   ]);
 });
 
-test('a card’s fields as the host gives them: by name in any case or by place, in its order, how it says; the lane, the title, a stranger and a second line left out', () => {
+test("a host chooses a card's fields by name or index, and invalid ones are dropped", () => {
   const v = boardOf(parse(PIPELINE));
   expect(
     cardFieldsOf(v, [
@@ -652,17 +650,17 @@ test('a card’s fields as the host gives them: by name in any case or by place,
   expect(cardFieldsOf(v, [])).toEqual([]);
 });
 
-test('a lane’s sum of its first money column: every card’s amount worked out (a formula’s too), what is no number left out', () => {
+test('a lane sums its first money column, formulas included, and skips non-numbers', () => {
   const v = boardOf(parse(PIPELINE));
   expect(moneyColumn(v)).toBe(4);
   expect(v.lanes.map((_, i) => laneSum(v, i, 4))).toEqual([20500.5, 24000, 0]);
   expect(moneyColumn(boardOf(parse(blankBoard())))).toBe(-1);
-  // Each card holds its whole row worked out, for a table of the same cards.
+  // A card holds its whole evaluated row, so that a table of the cards can be made from them.
   expect(v.cards[0].values.slice(0, 5)).toEqual(['Website', 'Inbound', 'Hudson Bakery', 'Maya Patel', 12000]);
   expect(typeof v.cards[0].values[5]).toBe('number');
 });
 
-test('a cell changed as a table changes it: the lane’s a move to the end of that lane, the title words, the rest as written, each reversible', () => {
+test("setting a lane cell moves the card to that lane's end", () => {
   const d = parse(PIPELINE);
   const moved = roundTrip(d, setCell(d, 0, 1, 'Won'));
   expect(names(moved)).toEqual([
@@ -677,7 +675,7 @@ test('a cell changed as a table changes it: the lane’s a move to the end of th
   expect(setCell(d, 99, 2, 'x')).toEqual([]);
 });
 
-test('for any board, a card’s fields resolved hold each column once, never the lane’s or the title’s, and one line at most', () => {
+test('for any board the fields have no repeats, no lane or title, and one line at most', () => {
   fc.assert(
     fc.property(arbitraryBoard(), (d) => {
       const v = boardOf(d);
@@ -692,7 +690,7 @@ test('for any board, a card’s fields resolved hold each column once, never the
   );
 });
 
-test('lane-looks: looks by lane name, a width, collapsed and a color in any order and any case; a name escaped as lanes: escapes it, and an = too; written back canonical', () => {
+test('lane-looks: reads in any order and case, and is written in canonical form', () => {
   expect(laneLooksOf(undefined)).toStrictEqual({});
   expect(laneLooksOf('Doing=narrow, Won = Green WIDE, Lost=collapsed gray, Odd\\, one=blue, A\\=B=teal, Nothing=, Plain=normal, Doing=red, =amber, Who knows')).toStrictEqual({
     Doing: { width: 11 },
@@ -705,13 +703,13 @@ test('lane-looks: looks by lane name, a width, collapsed and a color in any orde
     'Doing=11, Odd\\, one=collapsed blue, Back\\\\slash=amber',
   );
   expect(laneLooksText({})).toBeUndefined();
-  // What is written is what is read.
+  // Reading the written form gives the same looks.
   const looks = { Doing: { width: 13 }, 'A=B, or so': { collapsed: true, color: 'violet' } };
   expect(laneLooksOf(laneLooksText(looks))).toStrictEqual(looks);
 });
 
-test('a lane’s width is a number of rem, from 8 to 36, whole; the words of before read as 11, 17 (the page’s own) and 24; written, a number', () => {
-  // A number as it is, a "rem" after it or not; past the ends, the end; a part of a rem, the nearest whole one.
+test("a lane's width is a whole number of rem from 8 to 36, or an old word", () => {
+  // A number, with or without "rem", is rounded to a whole rem and clamped to the limits.
   expect(laneLooksOf('A=23, B=12rem gray, C=3, D=99, E=19.6, F=wide, G=narrow blue, H=normal, I=0')).toStrictEqual({
     A: { width: 23 },
     B: { width: 12, color: 'gray' },
@@ -731,12 +729,13 @@ test('a lane’s width is a number of rem, from 8 to 36, whole; the words of bef
     undefined,
   ]);
   expect(LANE_REM).toStrictEqual({ narrow: 11, normal: 17, wide: 24 });
-  // Written, a width is its number, whatever it was read from.
+  // The width is written as a number even when it was read as a word.
   expect(laneLooksText({ A: { width: 'wide' }, B: { width: 23, collapsed: true }, C: { width: 'normal', color: 'teal' } })).toBe('A=24, B=23 collapsed, C=teal');
   const d = parse(BOARD.replace('lanes: To do, Doing, Done, Blocked', 'lanes: To do, Doing, Done, Blocked\nlane-looks: Doing=wide'));
   expect(boardOf(d).looks).toStrictEqual({ Doing: { width: 24 } });
   expect(roundTrip(d, setLaneLook(d, 'Doing', { width: 23 })).head['lane-looks']).toBe('Doing=23');
-  // A hand's width: under 5rem folded (to open at 8), under 10rem 8, else whole and no more than 36; folded, it opens once past 8.
+  // A dragged width folds the lane under 5rem and becomes 8 under 10rem. Otherwise it is rounded, with a maximum of 36.
+  // A folded lane opens past 8.
   expect([4.9, 5, 9.9, 10, 23.4, 40].map((r) => shapedLook(r))).toStrictEqual([
     { width: LANE_MIN, collapsed: true },
     { width: 8, collapsed: false },
@@ -752,7 +751,7 @@ test('a lane’s width is a number of rem, from 8 to 36, whole; the words of bef
   ]);
 });
 
-test('setLaneLook: a lane’s look whole, in lane-looks:, taken away by null or a plain one; a rename carries it, a delete takes it, a lane joined to one with its own leaves it; boardDoc takes the looks', () => {
+test("a lane's look follows a rename, goes with a delete, and is written by boardDoc", () => {
   const d = parse(BOARD);
   expect(boardOf(d).looks).toStrictEqual({});
   const narrow = roundTrip(d, setLaneLook(d, 'Doing', { width: 'narrow' }));
@@ -760,7 +759,8 @@ test('setLaneLook: a lane’s look whole, in lane-looks:, taken away by null or 
   expect(boardOf(narrow).looks).toStrictEqual({ Doing: { width: 11 } });
   const two = roundTrip(narrow, setLaneLook(narrow, 'Done', { color: 'green', collapsed: true }));
   expect(two.head['lane-looks']).toBe('Doing=11, Done=collapsed green');
-  // Whole: a field left out is none; what it has already is nothing; a lane it has not is nothing.
+  // The look is replaced whole, so a missing field is cleared. Setting the same look, or the look of a lane that does
+  // not exist, does nothing.
   const re = roundTrip(two, setLaneLook(two, 'Doing', { color: 'blue' }));
   expect(re.head['lane-looks']).toBe('Doing=blue, Done=collapsed green');
   expect(setLaneLook(re, 'Doing', { color: 'blue' })).toEqual([]);
@@ -769,14 +769,14 @@ test('setLaneLook: a lane’s look whole, in lane-looks:, taken away by null or 
   const gone = roundTrip(re, setLaneLook(re, 'Doing', null));
   expect(gone.head['lane-looks']).toBe('Done=collapsed green');
   expect(roundTrip(gone, setLaneLook(gone, 'Done', { width: 'normal', collapsed: false, color: '' })).head['lane-looks']).toBeUndefined();
-  // The look rides with its lane.
+  // The look follows its lane.
   expect(roundTrip(two, renameLane(two, 'Doing', 'In progress')).head['lane-looks']).toBe('In progress=11, Done=collapsed green');
   expect(roundTrip(two, renameLane(two, 'Doing', 'Done')).head['lane-looks']).toBe('Done=collapsed green');
   expect(roundTrip(two, renameLane(two, 'Done', 'Blocked')).head['lane-looks']).toBe('Doing=11, Blocked=collapsed green');
   expect(roundTrip(two, removeLane(two, 'Done')).head['lane-looks']).toBe('Doing=11');
   expect(roundTrip(two, removeLane(two, 'Doing')).head['lane-looks']).toBe('Done=collapsed green');
   expect(roundTrip(two, moveLane(two, 'Done', 0)).head['lane-looks']).toBe('Doing=11, Done=collapsed green');
-  // A board from a host's records, its lanes' looks with it; a plain look is left out.
+  // boardDoc writes the looks it is given and leaves out plain ones.
   const doc = boardDoc(['Inbound', 'Won'], boardColumns(), [], { Won: { color: 'green' }, Inbound: {} });
   expect(doc.head).toStrictEqual({ lanes: 'Inbound, Won', 'lane-looks': 'Won=green' });
   expect(boardOf(doc).looks).toStrictEqual({ Won: { color: 'green' } });

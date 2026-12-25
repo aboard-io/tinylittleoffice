@@ -1,7 +1,7 @@
-// What leaves the browser (docs/threat-model.md, "Checking it yourself"): every host the source names is on the
-// one list (src/kit/core/network.ts), src/ names a host only through that list, no analytics, error-reporting,
-// font-CDN or tag-manager host appears anywhere, and docs/network.md and /network are what the list says.
-// Builds are not run in tests, so this reads the source the build is made from.
+// What leaves the browser (docs/threat-model.md, "Checking it yourself"). The hosts named in the source must be in one
+// list (src/kit/core/network.ts), and src/ may name a host only through that list. No analytics, error-reporting, font
+// CDN or tag-manager host may appear. docs/network.md and /network must match the list. This reads the source and not a
+// build.
 import { test, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -15,15 +15,15 @@ const files = (dir: string): string[] =>
     .filter((f) => f.isFile() && TEXT.test(f.name) && !f.name.endsWith('.d.ts'))
     .map((f) => relative(root, join(f.parentPath, f.name)).replaceAll('\\', '/'));
 
-/** Tests hold made-up addresses (example.com, x.y) and are never shipped. */
+/** Tests have made-up addresses (example.com, x.y) and do not ship. */
 const isTest = (path: string) => /(^|\/)tests\/|\.test\.ts$/.test(path);
-/** XML namespaces: names in an SVG, a .docx, a .pptx, an .xlsx or a .gpx file, never fetched. */
+/** XML namespaces in SVG, .docx, .pptx, .xlsx and .gpx files, which are not fetched. */
 const NAMESPACES = ['www.w3.org', 'schemas.openxmlformats.org', 'purl.org', 'www.topografix.com'];
 const LOCAL = ['localhost', '127.0.0.1'];
-/** Words, not addresses: v2's link dictionary is the text of documents (a template's link among it), never fetched. */
+/** The link dictionary is text from documents, with a template's link in it, and is not fetched. */
 const WORDS = 'src/kit/core/dictionary-v2.ts';
 
-/** The source without its comments: a line that is a comment, a block comment, an HTML comment, and a trailing " // …". */
+/** The source without its comments: line comments, block comments, HTML comments, and a trailing " // …". */
 const code = (text: string) =>
   text
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -35,7 +35,7 @@ const hosts = (text: string) => [...text.matchAll(/https?:\/\/([a-z0-9-]+(?:\.[a
 
 const source = [...files('src'), ...files('backends')];
 
-test('every host the source reaches is on the list, or localhost, or a namespace', () => {
+test('the hosts in the source are in the list, localhost or a namespace', () => {
   const stray: string[] = [];
   for (const path of source) {
     if (isTest(path)) continue;
@@ -53,12 +53,12 @@ test('src/ names a host only through src/kit/core/network.ts', () => {
   expect(named).toEqual([]);
 });
 
-test('the exemptions are still needed: each namespace is still used', () => {
+test('the allowed namespaces are all still used', () => {
   const all = source.filter((p) => !isTest(p)).flatMap((p) => hosts(readFileSync(join(root, p), 'utf8')));
   for (const ns of NAMESPACES) expect(all, ns).toContain(ns);
 });
 
-/** Analytics, error reporting, fonts from a CDN, tag managers, session recording: none of it, anywhere. */
+/** Hosts for analytics, error reporting, fonts, tag managers and session recording, none of which may appear. */
 const DENY = [
   'google-analytics.com',
   'googletagmanager.com',
@@ -84,7 +84,7 @@ const DENY = [
   'cloudflareinsights.com',
 ];
 
-test('no telemetry: no analytics, error-reporting, font-CDN or tag-manager host anywhere in the site', () => {
+test('no host for analytics, error reporting, fonts or tag managers is used', () => {
   const everywhere = [...source, ...files('public'), 'index.html', 'vite.config.ts', 'backends/cloudflare/site/wrangler.jsonc'];
   const found: string[] = [];
   for (const path of everywhere) {
@@ -99,10 +99,10 @@ test('no telemetry: no analytics, error-reporting, font-CDN or tag-manager host 
     ).toBe(false);
 });
 
-test('the list: every entry says what, when, what it carries, what stops it and who asks; none is a picture, a frame or a film', () => {
+test('each entry says what, when, why and how to stop it, and none is a picture or frame', () => {
   for (const r of reaches()) for (const k of ['host', 'what', 'carries', 'stops', 'by'] as const) expect(r[k], `${r.host} ${k}`).toMatch(/\S/);
   for (const r of reaches()) for (const d of r.csp ?? []) expect(['img', 'connect'], r.host).toContain(d);
-  // No host on the list serves pictures: a map's picture is drawn here (apps/trip/picture.ts), from what MapLibre fetches.
+  // No host serves pictures. A map's picture is drawn here (apps/trip/picture.ts) from what MapLibre loads.
   expect(
     reaches()
       .filter((r) => r.csp?.includes('img'))
@@ -111,24 +111,25 @@ test('the list: every entry says what, when, what it carries, what stops it and 
 });
 
 test('hostMatches: a "*." name, "*" and an exact name', () => {
-  // A "*." name: every host under it, not the name itself; uppercase as lowercase.
+  // A "*." name matches the hosts under it and not the name itself. Case is ignored.
   expect(hostMatches('*.example.org', 'a.example.org')).toBe(true);
   expect(hostMatches('*.example.org', 'A.B.EXAMPLE.ORG')).toBe(true);
   expect(hostMatches('*.example.org', 'example.org')).toBe(false);
   expect(hostMatches('*.example.org', 'badexample.org')).toBe(false);
-  // "*" names no host, and an exact name only itself.
+  // "*" matches no host, and an exact name only itself.
   for (const h of ['*', 'example.org', '']) expect(hostMatches('*', h), h).toBe(false);
   expect(hostMatches('tiles.openfreemap.org', 'TILES.openfreemap.org')).toBe(true);
   expect(hostMatches('tiles.openfreemap.org', 'x.tiles.openfreemap.org')).toBe(false);
   expect(listed('tiles.openfreemap.org')).toBe(true);
-  // Nothing asks OpenStreetMap's tile servers, which are not for this (Paul, 2026-11-27).
+  // OpenStreetMap's own tile servers are not used, because their policy does not allow this kind of use.
   expect(listed('tile.openstreetmap.org')).toBe(false);
   expect(listed('upload.wikimedia.org')).toBe(false);
 });
 
-// That docs/network.md and public/network.html are current is test/lints.test.ts's (npm run docs:network writes them).
-test('docs/network.md and public/network.html name every host, and the page runs nothing', () => {
-  // The page runs nothing: no script, no request but the site's own icon.
+// test/lints.test.ts checks that docs/network.md and public/network.html are up to date (npm run docs:network writes
+// them).
+test('docs/network.md and public/network.html name all hosts', () => {
+  // The page has no script and requests only the site's icon.
   expect(networkPage()).not.toMatch(/<script/i);
   for (const r of reaches()) if (r.host !== '*') expect(networkDoc(), r.host).toContain(r.host);
 });

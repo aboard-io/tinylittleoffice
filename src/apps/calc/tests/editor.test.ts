@@ -1,9 +1,5 @@
-// The Calculator editor in a real browser: the tape from the document; typing and the keys put a line in, worked
-// out live; a line changed or taken away where it stands; an answer put back in the line; Up and Down recall;
-// Insert ▾; the engine's units; the graph mode; a loose document made a tape as it arrives; undo; at phone
-// width the keys a finger tall, the bar one row, the page never wider and never scrolled by typing; and the
-// editing standard (docs/editing.md): the tape's lines as rows, their keys, clipboard and drag, the focus an
-// undo puts back, and the line being typed keeping its own undo, its recall and its IME.
+// The Calculator editor in a real browser: typing lines and the on-screen keys, editing and selecting lines on the
+// tape, recall, undo and focus, the graph, and the phone layout.
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import '../../../styles.css';
@@ -58,7 +54,7 @@ async function pick(el: ToCalcEditor, opener: HTMLElement, label: string) {
   await settle(el);
 }
 
-test('the tape from the document: each line a box, its answer beside it; an empty one says what to do', async () => {
+test('draws each line of the tape with its answer, and a hint when empty', async () => {
   const { el } = await editor('a = 6\na * 7\nnope\n');
   expect(lines(el)).toEqual(['a = 6', 'a * 7', 'nope']);
   await until(() => hasEngine());
@@ -73,7 +69,7 @@ test('the tape from the document: each line a box, its answer beside it; an empt
   expect(bar(empty.el, 'Clear the tape').disabled).toBe(true);
 });
 
-test('a sentence on the tape is a note: words in the reading font, no answer beside it; a typo says what is not known', async () => {
+test('a sentence is a note with no answer, and a typo says what is unknown', async () => {
   const { el } = await editor('Check the dose with a pharmacist.\nweight = 18\nweight * 15\n3 inch to cmm\n');
   expect(lines(el)).toEqual(['Check the dose with a pharmacist.', 'weight = 18', 'weight * 15', '3 inch to cmm']);
   const rows = [...el.querySelectorAll<HTMLElement>('.calc-row')];
@@ -86,7 +82,7 @@ test('a sentence on the tape is a note: words in the reading font, no answer bes
   expect(getComputedStyle(rows[0].querySelector('.calc-line')!).fontFamily).not.toBe(getComputedStyle(rows[1].querySelector('.calc-line')!).fontFamily);
 });
 
-test('typing: the answer as it is typed, Enter puts the line on the tape; a name is kept for the lines after', async () => {
+test('the answer shows while typing, and Enter adds the line to the tape', async () => {
   const { el, last, changes } = await editor('');
   await typeIn(el, display(el), 'price = 2.5 * 4');
   expect(liveText(el)).toBe('= 10');
@@ -99,7 +95,7 @@ test('typing: the answer as it is typed, Enter puts the line on the tape; a name
   await press(el, display(el), 'Enter');
   expect(last()).toBe('price = 2.5 * 4\nprice * 3\n');
   expect(answers(el)).toEqual(['= 10', '= 30']);
-  // Up walks the tape back into the line, Down forward again; Escape clears it.
+  // Up recalls earlier lines, Down goes forward again, and Escape clears.
   await press(el, display(el), 'ArrowUp');
   expect(display(el).value).toBe('price * 3');
   await press(el, display(el), 'ArrowUp');
@@ -110,13 +106,13 @@ test('typing: the answer as it is typed, Enter puts the line on the tape; a name
   expect(display(el).value).toBe('');
 });
 
-test('the keys type where the caret is and never take the focus; ⌫, C and = do what they say', async () => {
+test('the on-screen keys type at the caret and leave the focus in the line', async () => {
   const { el, last } = await editor('');
   for (const k of ['1', '2', '+', '3']) key(el, k).click();
   await settle(el);
   expect(display(el).value).toBe('12+3');
   expect(liveText(el)).toBe('= 15');
-  // The caret between 1 and 2: a key goes there.
+  // With the caret between 1 and 2, the digit goes there.
   display(el).setSelectionRange(1, 1);
   key(el, '0').click();
   await settle(el);
@@ -133,7 +129,7 @@ test('the keys type where the caret is and never take the focus; ⌫, C and = do
   for (const k of ['6', '×', '7']) key(el, k).click();
   await settle(el);
   expect(liveText(el)).toBe('= 42');
-  // A key is a mousedown that is cancelled: it leaves the focus where it was.
+  // The key cancels its mousedown, so the focus stays in the line.
   const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
   key(el, '=').dispatchEvent(down);
   expect(down.defaultPrevented).toBe(true);
@@ -141,20 +137,20 @@ test('the keys type where the caret is and never take the focus; ⌫, C and = do
   await settle(el);
   expect(last()).toBe('6×7\n');
   expect(answers(el)).toEqual(['= 42']);
-  // ans: the answer before.
+  // ans is the previous answer.
   for (const k of ['Previous answer', '+', '1', '=']) key(el, k).click();
   await settle(el);
   expect(last()).toBe('6×7\nans+1\n');
   expect(answers(el)).toEqual(['= 42', '= 43']);
 });
 
-test('a sign typed or pressed right after = goes on from the answer; after C, or once something else is typed, it is only a sign', async () => {
+test('a sign typed right after = continues from the last answer', async () => {
   const { el, last } = await editor('');
   const say = async (s: string) => {
     await typeIn(el, display(el), s);
     return display(el).value;
   };
-  // Nothing worked out yet: a minus is a minus.
+  // With no answer yet, a minus is only a minus.
   expect(await say('-')).toBe('-');
   await say('80 + 20%');
   await press(el, display(el), 'Enter');
@@ -168,7 +164,7 @@ test('a sign typed or pressed right after = goes on from the answer; after C, or
   await settle(el);
   expect(last()).toBe('80 + 20%\nans*2\nans−1\n');
   expect(answers(el)).toEqual(['= 96', '= 192', '= 191']);
-  // C starts afresh; so do a digit and a recalled line taken back out.
+  // C, a digit, or a recalled line that was cleared all start a new line.
   key(el, 'Clear the line').click();
   expect(await say('-')).toBe('-');
   await say('5');
@@ -176,13 +172,13 @@ test('a sign typed or pressed right after = goes on from the answer; after C, or
   expect(await say('7')).toBe('7');
   await say('');
   expect(await say('-')).toBe('-');
-  // A line with no answer has none to go on from.
+  // A line with no answer has nothing to continue from.
   await say('nope');
   await press(el, display(el), 'Enter');
   expect(await say('+')).toBe('+');
 });
 
-test('a line with no answer says why beside it, whole on a phone', async () => {
+test('a line with no answer says why, in full on a phone', async () => {
   const { el } = await editor('5 kg to m\n5 +\n1/0\nfoo + 1\nlog(0)\n');
   await until(() => hasEngine());
   await settle(el);
@@ -191,11 +187,11 @@ test('a line with no answer says why beside it, whole on a phone', async () => {
   for (const x of el.querySelectorAll<HTMLElement>('.calc-why')) expect(x.scrollWidth).toBeLessThanOrEqual(x.clientWidth);
 });
 
-test('on a phone, the line and its keys stay under the finger as a long tape grows', async () => {
+test('on a phone, the line and the keys stay in place as the tape grows', async () => {
   await page.viewport(390, 700);
   try {
     const { el } = await editor(Array.from({ length: 14 }, (_, i) => `${i} + 1`).join('\n') + '\n');
-    // As on the page, the column scrolls, not the document.
+    // As on the site, the column scrolls and not the document.
     Object.assign(el.closest('main')!.style, { height: '700px', overflow: 'auto' });
     display(el).scrollIntoView({ block: 'center' });
     const top = () => display(el).getBoundingClientRect().top;
@@ -211,7 +207,7 @@ test('on a phone, the line and its keys stay under the finger as a long tape gro
   }
 });
 
-test('a line of the tape changed where it stands (the lines after follow), emptied or taken away; an answer goes back into the line', async () => {
+test('a tape line can be edited or deleted, and an answer inserted in the line', async () => {
   const { el, last } = await editor('a = 1\na + 1\na * 10\n');
   const second = el.querySelectorAll<HTMLInputElement>('.calc-line')[0];
   second.value = 'a = 5';
@@ -230,7 +226,7 @@ test('a line of the tape changed where it stands (the lines after follow), empti
   el.querySelector<HTMLButtonElement>('.calc-ans')!.click();
   await settle(el);
   expect(display(el).value).toBe('5');
-  // Undo brings each step back; Clear the tape takes it all.
+  // Undo reverts each step, and Clear the tape removes all lines.
   bar(el, 'Undo').click();
   await settle(el);
   expect(lines(el)).toEqual(['a = 5', 'a * 10']);
@@ -240,7 +236,7 @@ test('a line of the tape changed where it stands (the lines after follow), empti
   expect(lines(el)).toEqual([]);
 });
 
-test('Insert ▾ puts a function into the line at the caret; the engine reads units and algebra', async () => {
+test('Insert adds a function at the caret, and units and algebra work', async () => {
   const { el, last } = await editor('');
   await until(() => hasEngine());
   await pick(el, el.querySelector<HTMLButtonElement>('to-insert button')!, 'Sine');
@@ -255,13 +251,13 @@ test('Insert ▾ puts a function into the line at the caret; the engine reads un
   expect(answers(el)).toEqual(['= 7.62 cm']);
 });
 
-test('the graph: a mode in the head, the curves drawn above the tape, x on the key ans had', async () => {
+test('the graph mode draws curves above the tape and has a key for x', async () => {
   const { el, last } = await editor('2+2\n');
   bar(el, 'Graph').click();
   await settle(el);
   expect(last()).toBe('---\nmode: graph\n---\n');
   expect(bar(el, 'Graph').getAttribute('aria-pressed')).toBe('true');
-  // The mode chosen, the focus is in the line, to type the first curve.
+  // Choosing the mode focuses the line, ready for the first curve.
   expect(document.activeElement).toBe(display(el));
   expect(el.querySelector('.calc-graph svg')).not.toBeNull();
   expect(key(el, 'x').textContent).toBe('x');
@@ -273,11 +269,11 @@ test('the graph: a mode in the head, the curves drawn above the tape, x on the k
   expect(last()).toBe('---\nmode: graph\n---\nx^2\n');
   expect(el.querySelector('.calc-graph')!.innerHTML).toContain('y = x^2');
   expect(el.querySelectorAll('.calc-swatch')).toHaveLength(1);
-  // The same curve is not drawn twice.
+  // A repeated curve is not drawn twice.
   await typeIn(el, display(el), 'x^2');
   await press(el, display(el), 'Enter');
   expect(last()).toBe('---\nmode: graph\n---\nx^2\n');
-  // Back to the calculator; one undo brings the graph back.
+  // Back to the calculator. One undo restores the graph.
   bar(el, 'Calculator').click();
   await settle(el);
   expect(last()).toBe('');
@@ -286,11 +282,11 @@ test('the graph: a mode in the head, the curves drawn above the tape, x on the k
   expect(last()).toBe('---\nmode: graph\n---\nx^2\n');
 });
 
-test('a loosely written calculator arriving is made a tape, in one edit that undoes', async () => {
+test('plain text opened as a calculator becomes a tape in one undo step', async () => {
   const { el, changes } = await editor('# Sums\n\n- 2+2 = 4\n- a = 12\n');
   expect(changes).toEqual(['---\ntitle: Sums\n---\n2+2\na = 12\n']);
   expect(lines(el)).toEqual(['2+2', 'a = 12']);
-  // Undone, it stays loose; a command then makes it a tape first.
+  // After the undo it is plain text again, and the next command first makes it a tape.
   el.dispatchEvent(new CustomEvent('docundo', { cancelable: true }));
   await settle(el);
   expect(changes.at(-1)).toBe('# Sums\n\n- 2+2 = 4\n- a = 12\n');
@@ -299,7 +295,7 @@ test('a loosely written calculator arriving is made a tape, in one edit that und
   expect(changes.at(-1)).toBe('---\ntitle: Sums\n---\n2+2\na = 12\na / 4\n');
 });
 
-test('at phone width: keys and rows a finger tall, boxes 16px, the bar one row, nothing wider than the screen, and typing does not scroll the page', async () => {
+test('at phone width keys and rows are finger-sized and typing does not scroll', async () => {
   await page.viewport(390, 844);
   try {
     const { el } = await editor('food = 164.50\ndrinks = 58\ntip = (food + drinks) * 18%\n');
@@ -309,8 +305,8 @@ test('at phone width: keys and rows a finger tall, boxes 16px, the bar one row, 
       expect(box.width).toBeGreaterThanOrEqual(44);
     }
     for (const r of el.querySelectorAll<HTMLElement>('.calc-row')) expect(r.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    // The keys at the default size (a phone is 300 of the stylesheet's pixels wide): a grid, five a row, every row
-    // inside the screen.
+    // At the default size a phone is 300 stylesheet pixels wide. The keys are a grid of five to a row, inside the
+    // screen.
     const keys = [...el.querySelectorAll<HTMLElement>('.calc-key')].map((k) => k.getBoundingClientRect());
     const rows = new Map<number, DOMRect[]>();
     for (const k of keys) rows.set(Math.round(k.top), [...(rows.get(Math.round(k.top)) ?? []), k]);
@@ -326,7 +322,7 @@ test('at phone width: keys and rows a finger tall, boxes 16px, the bar one row, 
     expect(tops.size).toBe(1);
     expect(Math.round(barEl.getBoundingClientRect().height / remScale())).toBeLessThanOrEqual(56);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
-    // The keys are below the tape, the line just above them.
+    // The keys are below the tape, with the line just above them.
     expect(display(el).getBoundingClientRect().top).toBeGreaterThan(el.querySelector('.calc-tape')!.getBoundingClientRect().bottom);
     expect(el.querySelector('.calc-keys')!.getBoundingClientRect().top).toBeGreaterThan(display(el).getBoundingClientRect().bottom);
     for (const box of [display(el), ...el.querySelectorAll<HTMLInputElement>('.calc-line')]) expect(parseFloat(getComputedStyle(box).fontSize)).toBeGreaterThanOrEqual(16);
@@ -335,7 +331,7 @@ test('at phone width: keys and rows a finger tall, boxes 16px, the bar one row, 
     await settle(el);
     expect(document.scrollingElement!.scrollTop).toBe(0);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
-    // The graph fits the screen too.
+    // The graph also fits the screen.
     bar(el, 'Graph').click();
     await settle(el);
     expect(el.querySelector('.calc-graph svg')!.getBoundingClientRect().width).toBeLessThanOrEqual(390);
@@ -345,7 +341,7 @@ test('at phone width: keys and rows a finger tall, boxes 16px, the bar one row, 
   }
 });
 
-/* ---------- the editing standard (docs/editing.md) ---------- */
+/* ---------- the editing keys all editors share ---------- */
 
 const keyOn = (on: Element, k: string, o: KeyboardEventInit = {}) => {
   const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, composed: true, ...o });
@@ -376,7 +372,7 @@ async function tapGrip(el: ToCalcEditor, i: number) {
   g.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   await settle(el);
 }
-/** Whether a keydown reaches the window, where the shell turns Mod+Z into the document's undo. */
+/** Whether a keydown reaches the window, where the shell handles Mod+Z. */
 function reachesWindow(on: Element, o: KeyboardEventInit): boolean {
   let heard = false;
   const hear = () => (heard = true);
@@ -386,15 +382,15 @@ function reachesWindow(on: Element, o: KeyboardEventInit): boolean {
   return heard;
 }
 
-test('Mod+Z in a box holding words not yet on the tape is the box’s own; with nothing typed it goes on to the document', async () => {
+test('Mod+Z undoes in a box with uncommitted text, and in the document otherwise', async () => {
   const { el } = await editor('1+1\n2+2\n');
-  // The line being typed, empty: the key reaches the shell; with words, it stops at the box.
+  // With the line empty the key reaches the shell. With text in it, the box keeps the key.
   display(el).focus();
   expect(reachesWindow(display(el), { ctrlKey: true })).toBe(true);
   await typeIn(el, display(el), '3+');
   expect(reachesWindow(display(el), { ctrlKey: true })).toBe(false);
   expect(reachesWindow(display(el), { ctrlKey: true, shiftKey: true })).toBe(false);
-  // A tape line changed and not yet put down: the same; as the tape has it, the document's undo.
+  // The same for a tape line with an uncommitted change.
   const box = lineBox(el, 0);
   box.focus();
   expect(reachesWindow(box, { metaKey: true })).toBe(true);
@@ -402,7 +398,7 @@ test('Mod+Z in a box holding words not yet on the tape is the box’s own; with 
   expect(reachesWindow(box, { metaKey: true })).toBe(false);
 });
 
-test('undo puts the focus back where it was: a line taken away comes back focused; a line put on the tape gives the caret back to the line being typed', async () => {
+test('undo restores the focus to the line it changed', async () => {
   const { el, last } = await editor('a = 1\na + 1\na * 10\n');
   const x = el.querySelector<HTMLButtonElement>('button[aria-label="Delete line 2"]')!;
   x.focus();
@@ -413,7 +409,7 @@ test('undo puts the focus back where it was: a line taken away comes back focuse
   await settle(el);
   expect(lines(el)).toEqual(['a = 1', 'a + 1', 'a * 10']);
   expect(document.activeElement).toBe(lineBox(el, 1));
-  // A line changed in its box: the undo puts the caret back in that box.
+  // After an edit in a tape line, undo puts the caret back in it.
   const box = lineBox(el, 2);
   box.focus();
   box.value = 'a * 20';
@@ -426,7 +422,7 @@ test('undo puts the focus back where it was: a line taken away comes back focuse
   await settle(el);
   expect(lines(el)).toEqual(['a = 1', 'a + 1', 'a * 10']);
   expect(document.activeElement).toBe(lineBox(el, 2));
-  // From the line being typed: back to it.
+  // After an edit in the entry line, undo returns there.
   await typeIn(el, display(el), '7*6');
   await press(el, display(el), 'Enter');
   lineBox(el, 0).focus();
@@ -436,7 +432,7 @@ test('undo puts the focus back where it was: a line taken away comes back focuse
   expect(document.activeElement).toBe(display(el));
 });
 
-test('Shift, Alt and Mod with Up in the line being typed never recall the tape over what was typed; Escape clears only with no modifier', async () => {
+test('Up with a modifier does not recall, and Escape with one does not clear', async () => {
   const { el } = await editor('1+1\n2+2\n');
   await typeIn(el, display(el), '9*9');
   for (const o of [{ shiftKey: true }, { altKey: true }, { metaKey: true }, { ctrlKey: true }]) {
@@ -449,7 +445,7 @@ test('Shift, Alt and Mod with Up in the line being typed never recall the tape o
   expect(display(el).value).toBe('2+2');
 });
 
-test('the Enter that ends an IME composition commits nothing, in the line being typed or in a tape line', async () => {
+test('the Enter that ends an IME composition does not commit the line', async () => {
   const { el, changes } = await editor('1+1\n');
   await typeIn(el, display(el), '2+2');
   const e = keyOn(display(el), 'Enter', { isComposing: true });
@@ -464,7 +460,7 @@ test('the Enter that ends an IME composition commits nothing, in the line being 
   expect(document.activeElement).toBe(box);
 });
 
-test('a tape line: Escape puts back what it said, then chooses it; Enter is done (the caret to the line being typed); Up and Down go between lines', async () => {
+test('in a tape line, Escape cancels and then selects, and Enter commits', async () => {
   const { el, last, changes } = await editor('1+1\n2+2\n3+3\n');
   const box = lineBox(el, 1);
   box.focus();
@@ -477,13 +473,13 @@ test('a tape line: Escape puts back what it said, then chooses it; Enter is done
   await settle(el);
   expect(chosen(el)).toEqual([1]);
   expect(document.activeElement).toBe(tapeBox(el));
-  // Escape on the chosen line: back into its words.
+  // Escape on the selected line returns to its text.
   keyOn(tapeBox(el), 'Escape');
   await settle(el);
   expect(chosen(el)).toEqual([]);
   expect(document.activeElement).toBe(lineBox(el, 1));
   expect(changes).toEqual([]);
-  // Up and Down move between the lines, the caret where it was; Down from the last goes to the line being typed.
+  // Up and Down go between lines and keep the caret's column. Down from the last goes to the entry line.
   lineBox(el, 1).setSelectionRange(1, 1);
   keyOn(lineBox(el, 1), 'ArrowDown');
   await settle(el);
@@ -496,7 +492,7 @@ test('a tape line: Escape puts back what it said, then chooses it; Enter is done
   keyOn(lineBox(el, 2), 'ArrowUp');
   await settle(el);
   expect(document.activeElement).toBe(lineBox(el, 1));
-  // Enter: the change goes on the tape, the caret to the line being typed.
+  // Enter commits the change and moves the caret to the entry line.
   lineBox(el, 1).value = '2*2';
   keyOn(lineBox(el, 1), 'Enter');
   await settle(el);
@@ -504,7 +500,7 @@ test('a tape line: Escape puts back what it said, then chooses it; Enter is done
   expect(document.activeElement).toBe(display(el));
 });
 
-test('a tape line: Alt+Up/Down move it past its neighbour with the caret in it; Mod+D copies it under itself; Backspace on an empty line takes it away', async () => {
+test('in a tape line, keys move, duplicate and delete the line', async () => {
   const { el, last } = await editor('a = 2\nb = a * 3\nb + 1\n');
   const box = lineBox(el, 2);
   box.focus();
@@ -514,7 +510,7 @@ test('a tape line: Alt+Up/Down move it past its neighbour with the caret in it; 
   expect(last()).toBe('a = 2\nb + 1\nb = a * 3\n');
   expect(document.activeElement).toBe(lineBox(el, 1));
   expect(lineBox(el, 1).selectionStart).toBe(2);
-  // What was typed in it goes with it, in the same step.
+  // Uncommitted text moves with the line, in the same step.
   lineBox(el, 1).value = 'b + 2';
   keyOn(lineBox(el, 1), 'ArrowDown', { altKey: true });
   await settle(el);
@@ -523,12 +519,12 @@ test('a tape line: Alt+Up/Down move it past its neighbour with the caret in it; 
   el.dispatchEvent(new CustomEvent('docundo', { cancelable: true }));
   await settle(el);
   expect(lines(el)).toEqual(['a = 2', 'b + 1', 'b = a * 3']);
-  // Mod+D: a copy under it, the caret in the copy.
+  // Mod+D puts a copy under it, with the caret in the copy.
   keyOn(lineBox(el, 0), 'd', { ctrlKey: true });
   await settle(el);
   expect(last()).toBe('a = 2\na = 2\nb + 1\nb = a * 3\n');
   expect(document.activeElement).toBe(lineBox(el, 1));
-  // Backspace with nothing left in it: the line goes, the caret to the end of the one before.
+  // Backspace in an empty line removes it and puts the caret at the end of the line before.
   lineBox(el, 1).value = '';
   const e = keyOn(lineBox(el, 1), 'Backspace');
   await settle(el);
@@ -538,7 +534,7 @@ test('a tape line: Alt+Up/Down move it past its neighbour with the caret in it; 
   expect(lineBox(el, 0).selectionStart).toBe(5);
 });
 
-test('lines chosen whole: a tap on the grip, the bar in the standard order, Shift+arrows, Alt+arrows, Mod+D, Delete; Mod+A twice takes the tape; undo brings the range back', async () => {
+test('whole lines can be selected, moved, duplicated and deleted', async () => {
   const { el, last } = await editor('1+1\n2+2\n3+3\n4+4\n');
   await tapGrip(el, 1);
   expect(chosen(el)).toEqual([1]);
@@ -552,7 +548,7 @@ test('lines chosen whole: a tap on the grip, the bar in the standard order, Shif
   await settle(el);
   expect(last()).toBe('2+2\n3+3\n1+1\n4+4\n');
   expect(chosen(el)).toEqual([0, 1]);
-  // The bar's Move down, as a finger has it.
+  // The bar's Move down, for touch.
   contextButton('Move down').click();
   await settle(el);
   expect(last()).toBe('1+1\n2+2\n3+3\n4+4\n');
@@ -565,16 +561,16 @@ test('lines chosen whole: a tap on the grip, the bar in the standard order, Shif
   await settle(el);
   expect(last()).toBe('1+1\n2+2\n3+3\n4+4\n');
   expect(chosen(el)).toEqual([]);
-  // Undo: the lines and the range they were.
+  // Undo restores the lines and the selection.
   el.dispatchEvent(new CustomEvent('docundo', { cancelable: true }));
   await settle(el);
   expect(lines(el)).toHaveLength(6);
   expect(chosen(el)).toEqual([3, 4]);
-  // Typing with lines chosen does nothing to them.
+  // Typing with lines selected does nothing.
   keyOn(tapeBox(el), '7');
   await settle(el);
   expect(lines(el)).toHaveLength(6);
-  // Mod+A in a box: its words first; with them whole, the whole tape.
+  // Mod+A in a box selects its text, and again selects the whole tape.
   keyOn(tapeBox(el), 'Escape');
   await settle(el);
   const box = lineBox(el, 0);
@@ -587,7 +583,7 @@ test('lines chosen whole: a tap on the grip, the bar in the standard order, Shif
   expect(chosen(el)).toEqual([0, 1, 2, 3, 4, 5]);
 });
 
-test('copy, cut and paste: chosen lines go out as TLO and our HTML and come back in place; several lines pasted into a box make several lines in one step', async () => {
+test('lines copy as TLO and HTML, and several pasted lines are one undo step', async () => {
   const { el, last } = await editor('a = 2*3\nb = a + 1\nb^2\n');
   await tapGrip(el, 0);
   const { dt } = clip('copy', tapeBox(el));
@@ -598,19 +594,19 @@ test('copy, cut and paste: chosen lines go out as TLO and our HTML and come back
   await settle(el);
   expect(cut.getData('text/plain')).toBe('b^2\n');
   expect(last()).toBe('a = 2*3\nb = a + 1\n');
-  // Pasted over a chosen line: in its place.
+  // Pasted over a selected line, it replaces it.
   await tapGrip(el, 1);
   clip('paste', tapeBox(el), cut);
   await settle(el);
   expect(last()).toBe('a = 2*3\nb^2\n');
-  // Our own copy into the line being typed: the words as they are, not their escapes.
+  // Pasted into the entry line, our own copy gives plain text without escapes.
   display(el).focus();
   const own = clip('paste', display(el), dt);
   await settle(el);
   expect(own.e.defaultPrevented).toBe(true);
   expect(display(el).value).toBe('a = 2*3');
   await press(el, display(el), 'Escape');
-  // A column of sums: a line each on the tape, one undo takes them all.
+  // A pasted column of sums adds a line for each, and one undo removes them all.
   const column = new DataTransfer();
   column.setData('text/plain', '10 + 5\n20 * 2\n\n7 - 1 = 6\n');
   clip('paste', display(el), column);
@@ -620,7 +616,7 @@ test('copy, cut and paste: chosen lines go out as TLO and our HTML and come back
   el.dispatchEvent(new CustomEvent('docundo', { cancelable: true }));
   await settle(el);
   expect(lines(el)).toEqual(['a = 2*3', 'b^2']);
-  // Into a tape line, around the caret: the first joins the words before it, the rest come after.
+  // Into a tape line at the caret: the first joins the text before it, the rest go after.
   const box = lineBox(el, 1);
   box.focus();
   box.setSelectionRange(3, 3);
@@ -630,13 +626,13 @@ test('copy, cut and paste: chosen lines go out as TLO and our HTML and come back
   await settle(el);
   expect(last()).toBe('a = 2*3\nb^2+1\n5*5\n');
   expect(document.activeElement).toBe(lineBox(el, 2));
-  // Words alone are the box's own.
+  // A single line of text is left to the box.
   const one = new DataTransfer();
   one.setData('text/plain', '42');
   expect(clip('paste', display(el), one).e.defaultPrevented).toBe(false);
 });
 
-test('a line carried by its grip with a pointer lands after the line it is dropped on', async () => {
+test('a line dragged by its grip lands after the line it is dropped on', async () => {
   const { el, last } = await editor('1\n2\n3\n');
   const g = el.querySelectorAll<HTMLElement>('.calc-grip')[0];
   const from = mid(g);
@@ -651,7 +647,7 @@ test('a line carried by its grip with a pointer lands after the line it is dropp
   expect(last()).toBe('2\n3\n1\n');
 });
 
-test('the bar ends with Undo and Redo; the grip is the only thing a drag holds, and the editing surface never zooms on a double tap', async () => {
+test('the bar ends with Undo and Redo, and only the grip blocks touch scrolling', async () => {
   const { el } = await editor('1+1\n');
   const tools = [...el.querySelectorAll<HTMLButtonElement>('to-bar button')].map((b) => b.getAttribute('aria-label'));
   expect(tools.slice(-2)).toEqual(['Undo', 'Redo']);
@@ -661,7 +657,7 @@ test('the bar ends with Undo and Redo; the grip is the only thing a drag holds, 
   expect(getComputedStyle(g).touchAction).toBe('none');
 });
 
-test('§1 opens with the focus in the entry line, the page not scrolled', async () => {
+test('the editor opens with the focus in the entry line, not scrolled', async () => {
   const { el } = await editor('2 + 2\n');
   await el.focusFirst();
   expect(document.activeElement).toBe(display(el));

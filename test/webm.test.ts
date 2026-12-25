@@ -1,13 +1,11 @@
-// The kit's WebM writer (src/kit/file/webm.ts muxWebm), under node: a file muxed from three fake chunks, walked by a tiny
-// EBML reader of the test's own. The header says webm; one video track with its codec and size; the blocks at 0, 100
-// and 250 ms; the Info's duration; Cues pointing at the clusters of the key frames, and a SeekHead pointing at the
-// rest; and every element's declared size is its bytes, so nothing is written with an unknown size.
+// The WebM muxer (muxWebm in src/kit/file/webm.ts), in node: a file made from three made-up chunks is read with a small
+// EBML reader. The size of each element must be written and correct.
 import { test, expect } from 'vitest';
 import { muxWebm } from '../src/kit/file/webm.ts';
 
 interface El {
   id: number;
-  /** Where the element starts (its ID), where its data starts, and where it ends. */
+  /** Where the element's ID starts, where its data starts, and where it ends. */
   at: number;
   data: number;
   end: number;
@@ -16,19 +14,19 @@ interface El {
 
 const MASTER = new Set([0x1a45dfa3, 0x18538067, 0x114d9b74, 0x4dbb, 0x1549a966, 0x1654ae6b, 0xae, 0xe0, 0x1f43b675, 0x1c53bb6b, 0xbb, 0xb7]);
 
-/** A variable-length number at `p`: its value (with the length marker kept for an ID) and its length. */
+/** A variable-length number at `p`: its value (for an ID with the length marker) and its length. */
 function vint(b: Uint8Array, p: number, keepMarker: boolean): [number, number] {
   let len = 1;
   while (len <= 8 && !(b[p] & (0x80 >> (len - 1)))) len++;
   if (len > 8) throw new Error(`bad vint at ${p}`);
   let v = keepMarker ? b[p] : b[p] & (0xff >> len);
   for (let i = 1; i < len; i++) v = v * 256 + b[p + i];
-  // An all-ones size is "unknown": never written.
+  // A size with all bits set means "unknown", which the muxer must not write.
   if (!keepMarker && v === 2 ** (7 * len) - 1) throw new Error(`unknown size at ${p}`);
   return [v, len];
 }
 
-/** The elements from `p` to `end`, masters walked into; a child running past its parent throws. */
+/** The elements from `p` to `end`, with the contents of master elements. Throws if a child extends past its parent. */
 function walk(b: Uint8Array, p: number, end: number): El[] {
   const out: El[] = [];
   while (p < end) {
@@ -50,7 +48,7 @@ const str = (b: Uint8Array, e: El) => new TextDecoder().decode(b.subarray(e.data
 const kid = (e: El, id: number) => e.kids!.find((k) => k.id === id)!;
 const kids = (e: El, id: number) => e.kids!.filter((k) => k.id === id);
 
-test('a WebM of three chunks: the header, one track, the blocks at their times, the duration, and Cues at the key frames', () => {
+test('a WebM of three chunks has a header, a track, timed blocks, a duration and Cues', () => {
   const chunk = (n: number, fill: number) => new Uint8Array(n).fill(fill);
   const file = muxWebm(
     { codec: 'V_VP9', w: 640, h: 400 },
@@ -61,7 +59,7 @@ test('a WebM of three chunks: the header, one track, the blocks at their times, 
     ],
     400,
   );
-  // Every element's declared size is its bytes: the walk ends exactly at the end of the file.
+  // The sizes are correct: the reader ends exactly at the end of the file.
   const top = walk(file, 0, file.length);
   expect(top.map((e) => e.id)).toEqual([0x1a45dfa3, 0x18538067]);
   const [ebml, segment] = top;
@@ -81,7 +79,7 @@ test('a WebM of three chunks: the header, one track, the blocks at their times, 
   const video = kid(tracks[0], 0xe0);
   expect([uint(file, kid(video, 0xb0)), uint(file, kid(video, 0xba))]).toEqual([640, 400]);
 
-  // The blocks: a cluster per key frame, each block's time its cluster's plus its own (signed 16 bits).
+  // There is a cluster for each key frame. A block's time is its cluster's plus its own (signed 16 bits).
   const clusters = kids(segment, 0x1f43b675);
   expect(clusters).toHaveLength(2);
   const blocks = clusters.flatMap((c) =>
@@ -97,13 +95,13 @@ test('a WebM of three chunks: the header, one track, the blocks at their times, 
     { ms: 250, key: true, bytes: 200, first: 3 },
   ]);
 
-  // Cues: a point per key frame, at the cluster that holds it (positions from the Segment's data).
+  // Cues: a point for each key frame, at its cluster, as a position from the start of the Segment's data.
   const points = kids(kid(segment, 0x1c53bb6b), 0xbb);
   expect(points.map((p) => uint(file, kid(p, 0xb3)))).toEqual([0, 250]);
   expect(points.map((p) => segment.data + uint(file, kid(kid(p, 0xb7), 0xf1)))).toEqual(clusters.map((c) => c.at));
   expect(points.map((p) => uint(file, kid(kid(p, 0xb7), 0xf7)))).toEqual([1, 1]);
 
-  // The SeekHead says where the Info, the Tracks and the Cues are, so a player finds the Cues at the end.
+  // The SeekHead gives the places of the Info, the Tracks and the Cues, so that a player finds the Cues at the end.
   const seeks = kids(kid(segment, 0x114d9b74), 0x4dbb).map((s) => [uint(file, kid(s, 0x53ab)), segment.data + uint(file, kid(s, 0x53ac))]);
   const at = (id: number) => kid(segment, id).at;
   expect(seeks).toEqual([
@@ -113,7 +111,7 @@ test('a WebM of three chunks: the header, one track, the blocks at their times, 
   ]);
 });
 
-test('a long run of frames between key frames starts a new cluster before a block time leaves 16 bits', () => {
+test('a long run without a key frame starts a new cluster before the time overflows', () => {
   const chunks = Array.from({ length: 41 }, (_, i) => ({ data: new Uint8Array([i]), ms: i * 1000, key: i === 0 }));
   const file = muxWebm({ codec: 'V_VP8', w: 2, h: 2 }, chunks, 41_000);
   const segment = walk(file, 0, file.length)[1];

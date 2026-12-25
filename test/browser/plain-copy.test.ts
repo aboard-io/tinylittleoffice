@@ -1,12 +1,11 @@
-// A copy from a drawn page carries no colour (Paul, 2026-10-11: a copy from a midnight slide pasted white into Google
-// Docs): the shell takes every copy an editor did not, and puts the words on the clipboard as text and as plain
-// paragraphs, no style, no fill, no font.
+// Copying from a drawn page (not from an editor) leaves out the theme's colors. Otherwise text copied from a dark slide
+// pastes as white elsewhere. The shell puts plain text and plain paragraphs on the clipboard, with no styles.
 import { expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { mount, until } from './helpers.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
 
-test('a copy from a Display Link’s page: the words as text and as paragraphs, nothing of the theme’s colours', async () => {
+test('a copy from a Display Link has the text and paragraphs without colors', async () => {
   await page.viewport(900, 700);
   const shell = await mount(`#/v1/deck/${encodeDoc('---\ntheme: midnight\n---\n## Midnight words\n\n- First line here\n- Second line here\n')}?d`);
   await until(() => !!shell.querySelector('.to-display-page svg text'));
@@ -28,7 +27,7 @@ test('a copy from a Display Link’s page: the words as text and as paragraphs, 
   for (const bad of ['style=', 'fill=', 'color', '<svg', '<text', 'font-']) expect(html).not.toContain(bad);
 });
 
-test('for the instant of a copy the page is light, whatever the theme: a dark theme’s words are black on white while the browser takes its own rendering', async () => {
+test("during a copy the page is light, so the browser's own copy is black on white", async () => {
   await page.viewport(900, 700);
   const shell = await mount(`#/v1/write/${encodeDoc('Dark words\n')}`);
   await until(() => !!shell.querySelector('to-write-editor to-text .tx p'));

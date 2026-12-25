@@ -1,9 +1,7 @@
-// A pinch on a touch screen is the size of everything (kit/ui/pinch.ts, kit/ui/zoom.ts): two fingers spreading over the Word
-// Processor change the size live with a pill showing it, lifting keeps it to the nearest 5%, the nav stops at 120%
-// while the words go on to 200%, a pinch begun on a spatial canvas changes nothing, the paragraph under the fingers
-// stays in view, and at 200% on a 390px screen the home page, Write and Outline all fit. Every size is drawn at
-// BASE (1.3) times itself: the root's --to-doc is BASE × the size (a rem is that × 16px) and --to-nav the nav's, so a
-// font size or a length is read as it is, on the screen.
+// Pinch and zoom (kit/ui/pinch.ts, kit/ui/zoom.ts). A pinch on a text document changes the size of the whole interface,
+// from the 1.3 that is its normal zoom (BASE): it shows the size while pinching and is rounded to 5% on release. The
+// bar and header stop growing at 120%, while text goes on to 200%. On a canvas or a drawn page a pinch zooms the
+// picture. The scales are in the root's --to-doc and --to-nav, each BASE times the size.
 import { test, expect, afterEach } from 'vitest';
 import { page } from 'vitest/browser';
 import { mount, tick, until, openShare, pinch, settled } from './helpers.ts';
@@ -36,14 +34,14 @@ async function write(): Promise<ToShell> {
 }
 const pill = () => document.querySelector<HTMLElement>('.to-pinch-pill');
 
-test('two fingers spreading over the Word Processor change the size live, a pill says it, and lifting keeps it to the nearest 5%', async () => {
+test('a pinch changes the size live and is rounded to 5% when released', async () => {
   await page.viewport(390, 844);
   const shell = await write();
   const p = shell.querySelector<HTMLElement>('to-write-editor .tx p')!;
   const r = p.getBoundingClientRect();
   const y = r.top + 10;
   const lift = await pinch(p, [150, y], [240, y], [130, y], [260, y], true);
-  // 90px apart to 130px: the size follows, about 1.44, not yet kept.
+  // From 90px apart to 130px: the size is about 1.44 while the fingers are down.
   expect(size()).toBeGreaterThan(1.3);
   expect(size()).toBeLessThan(1.6);
   expect(Number(document.documentElement.style.getPropertyValue('--to-doc'))).toBeCloseTo(BASE * size(), 3);
@@ -56,16 +54,16 @@ test('two fingers spreading over the Word Processor change the size live, a pill
   expect(localStorage.length >= 0).toBe(true);
   await until(() => !pill()?.matches('.shown'), 'the size pill never went');
   expect(pill()?.matches('.shown')).toBe(false);
-  // The stepper moves in tens from there.
+  // The stepper then moves in tens.
   const was = size();
   expect(stepSize(1)).toBeCloseTo(Math.floor(was * 10 + 1e-6) / 10 + 0.1, 5);
   expect(stepSize(-1)).toBeCloseTo(Math.floor(was * 10 + 1e-6) / 10, 5);
-  // Pinching in brings it back down, never below the least.
+  // Pinching in reduces it, down to the minimum.
   await pinch(p, [100, y], [300, y], [190, y], [210, y]);
   expect(size()).toBe(0.7);
 });
 
-test('at 200% the bar and the burger are the size they are at 120%, while the words are twice their normal size', async () => {
+test('at 200% the bar is as large as at 120%, and the text twice its normal size', async () => {
   await page.viewport(390, 844);
   let shell = await write();
   const font = () => parseFloat(getComputedStyle(shell.querySelector('to-write-editor .tx p')!).fontSize);
@@ -86,7 +84,7 @@ test('at 200% the bar and the burger are the size they are at 120%, while the wo
   expect(burger.width).toBeCloseTo(44 * BASE * NAV_MAX, 1);
 });
 
-test('at 200% on a 390px screen the lengths are the scales’ own: a paragraph at 2 × 1.3 × its 17px, a bar button 1.2 × 1.3 × 44px tall, nothing zoomed', async () => {
+test('at 200% on a 390px screen, text and buttons have the lengths the scales give', async () => {
   await page.viewport(390, 844);
   keepSize(SIZE_MAX);
   const shell = await write();
@@ -96,7 +94,7 @@ test('at 200% on a 390px screen the lengths are the scales’ own: a paragraph a
   expect(root.style.zoom).toBe('');
   expect(getComputedStyle(root).zoom).toBe('1');
   const p = shell.querySelector<HTMLElement>('to-write-editor .tx p')!;
-  // The Word Processor's paper sets its words at 17 of the stylesheet's 16 (write/style.css), in rem.
+  // The Word Processor's text is 17/16 rem (write/style.css).
   expect(parseFloat(getComputedStyle(p).fontSize)).toBeCloseTo(2 * BASE * 17, 1);
   const button = shell.querySelector<HTMLElement>('.to-editor to-bar .to-btn')!;
   expect(button.getBoundingClientRect().height).toBeCloseTo(NAV_MAX * BASE * 44, 1);
@@ -105,7 +103,7 @@ test('at 200% on a 390px screen the lengths are the scales’ own: a paragraph a
   expect(burger.height).toBeCloseTo(NAV_MAX * BASE * 44, 1);
 });
 
-test('the same gesture begun inside a spatial element changes nothing', async () => {
+test('a pinch that begins in a spatial element does not change the size', async () => {
   await page.viewport(390, 844);
   const shell = await write();
   const canvas = document.createElement('div');
@@ -135,12 +133,12 @@ test('a pinch keeps the paragraph under the fingers in view', async () => {
   const after = p.getBoundingClientRect();
   expect(after.top).toBeLessThan(innerHeight);
   expect(after.bottom).toBeGreaterThan(0);
-  // About where it was: the point under the fingers is still in the paragraph.
+  // The point under the fingers is still in the paragraph.
   expect(after.top).toBeLessThanOrEqual(y + 1);
   expect(after.bottom).toBeGreaterThanOrEqual(y - 1);
 });
 
-/** One row of nav, at `nav` (the size it is said at), and nothing wider than the screen. */
+/** The bar and header are one row at the `nav` size, and nothing is wider than the screen. */
 function fits(shell: ToShell, where: string, nav = NAV_MAX) {
   expect(document.documentElement.scrollWidth, `${where}: no sideways scroll`).toBeLessThanOrEqual(innerWidth);
   const bar = shell.querySelector<HTMLElement>('.to-editor to-bar');
@@ -154,14 +152,17 @@ function fits(shell: ToShell, where: string, nav = NAV_MAX) {
     }
   }
   const burger = shell.querySelector<HTMLElement>('.to-burger')!.getBoundingClientRect();
-  // At the inline end (kit/ui/chrome.ts: the words begin at the other side).
+  // At the inline end, since the text starts at the other side (kit/ui/chrome.ts).
   expect(burger.right, `${where}: the burger at the right`).toBeGreaterThan(innerWidth - 40);
   expect(burger.right, `${where}: the burger inside the screen`).toBeLessThanOrEqual(innerWidth + 0.5);
   expect(burger.top, `${where}: the burger at the top`).toBeLessThan(60);
   expect(burger.width).toBeLessThan(80);
 }
 
-/** At the size kept now on a 390px screen (the nav at `nav`): the home page, the drawer, Write and its dialogs, and Outline all fit. */
+/**
+ * Checks that at the stored size, on a 390px screen, the home page, the drawer, Write with its dialogs, and Outline all
+ * fit.
+ */
 async function allFit(nav: number) {
   // The home page and the drawer.
   const home = await mount('');
@@ -179,12 +180,12 @@ async function allFit(nav: number) {
     const r = el.getBoundingClientRect();
     expect(r.right, `drawer: "${el.textContent!.trim().slice(0, 30)}" fits`).toBeLessThanOrEqual(edge.right + 0.5);
   }
-  // The size row is there and its steps reachable.
+  // The size row is there, and its buttons can be reached.
   const more = drawer.querySelector<HTMLElement>('.to-size-more')!.getBoundingClientRect();
   expect(more.right).toBeLessThanOrEqual(edge.right + 0.5);
   expect(drawer.querySelector('.to-size-now')!.textContent).toBe(`${Math.round(size() * 100)}%`);
   drawer.close();
-  // The templates list of an app's row fits the screen.
+  // The list of an app's templates fits the screen.
   home.querySelector<HTMLButtonElement>('.to-templates-btn')!.click();
   const list = home.querySelector<HTMLElement>('.to-listbox')!;
   await until(() => !!list.closest('dialog')?.open);
@@ -194,16 +195,16 @@ async function allFit(nav: number) {
   expect(lr.right).toBeLessThanOrEqual(innerWidth + 0.5);
   expect(lr.bottom).toBeLessThanOrEqual(innerHeight + 0.5);
   (list.closest('dialog') as HTMLDialogElement).close();
-  // Write: the words reflow to the width, the Share dialog fits with its buttons reachable.
+  // Write: the text wraps to the width, and the Share dialog fits with its buttons in reach.
   const shell = await write();
   fits(shell, 'write', nav);
   const p = shell.querySelector<HTMLElement>('to-write-editor .tx p')!;
   expect(p.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
-  // The bar reaches across the screen, and holds still under the header as the column scrolls, clear of the burger.
+  // The bar is as wide as the screen, stays under the header while the column scrolls, and is clear of the menu button.
   const bar = shell.querySelector<HTMLElement>('.to-editor to-bar')!;
   expect(bar.getBoundingClientRect().left).toBeCloseTo(0, 0);
   expect(bar.getBoundingClientRect().right).toBeCloseTo(innerWidth, 0);
-  // A menu in the bar opens right under its button, inside the screen.
+  // A menu in the bar opens under its button, on the screen.
   const menu = bar.querySelector<HTMLElement>('to-menu')!;
   const opener = menu.querySelector<HTMLButtonElement>(':scope > button')!;
   opener.click();
@@ -236,7 +237,7 @@ async function allFit(nav: number) {
     if (r.width) expect(r.right, `share: "${b.textContent!.trim()}" reachable`).toBeLessThanOrEqual(box.right + 0.5);
   }
   share.close();
-  // Outline: the rows reflow.
+  // Outline: the rows wrap.
   const outline = await mount(`#/v1/outline/${encodeDoc('- One long line about the harbour and the ferry that leaves at nine\n  - Two, under it, also long enough to wrap\n- Three\n')}`);
   await until(() => !!outline.querySelector('.to-editor to-bar button'));
   await settled();
@@ -244,20 +245,20 @@ async function allFit(nav: number) {
   for (const row of outline.querySelectorAll<HTMLElement>('to-text')) expect(row.getBoundingClientRect().right, 'outline: a row reflows').toBeLessThanOrEqual(innerWidth + 0.5);
 }
 
-test('at the normal size, nothing stored, on a 390px screen: the home page, the drawer, Write and its dialogs, and Outline all fit', async () => {
+test('at the normal size on a 390px screen, all pages and dialogs fit', async () => {
   await page.viewport(390, 844);
   stepSize(0);
   expect(size()).toBe(1);
   await allFit(1);
 });
 
-test('at 200% on a 390px screen: the home page, the drawer, Write and its dialogs, and Outline all fit', async () => {
+test('at 200% on a 390px screen, all pages and dialogs fit', async () => {
   await page.viewport(390, 844);
   keepSize(SIZE_MAX);
   await allFit(NAV_MAX);
 });
 
-test('at the normal size on a 1440×900 desktop (1108 wide to the layout): the home page keeps its column, the paper its measure, and the rail stands beside the slide', async () => {
+test('at the normal size on a 1440×900 desktop, columns keep their widths', async () => {
   await page.viewport(1440, 900);
   stepSize(0);
   const css = (px: number) => px / BASE;
@@ -267,7 +268,7 @@ test('at the normal size on a 1440×900 desktop (1108 wide to the layout): the h
   const column = home.querySelector<HTMLElement>('.to-home')!.getBoundingClientRect();
   expect(css(column.width)).toBeLessThanOrEqual(1080 + 0.5);
   for (const r of home.querySelectorAll<HTMLElement>('.to-app')) expect(Math.round(r.getBoundingClientRect().width)).toBe(Math.round(column.width));
-  // The Word Processor: the paper the window's width, its words a letter page's measure, in the middle.
+  // The Word Processor: the paper is as wide as the window, with the text as wide as on a letter page, centered.
   const write = await mount(WRITE);
   await until(() => !!write.querySelector('.write-page .write-text'));
   await tick(50);
@@ -276,7 +277,7 @@ test('at the normal size on a 1440×900 desktop (1108 wide to the layout): the h
   expect(css(words.width)).toBeLessThanOrEqual(624.5);
   expect(css(words.width)).toBeGreaterThan(600);
   expect(Math.abs(words.left + words.width / 2 - innerWidth / 2)).toBeLessThanOrEqual(2);
-  // The Presentation Builder: the rail at the right, level with the slide, beside it and inside the window.
+  // The Presentation Builder: the rail is at the right, level with the slide and inside the window.
   const deck = await mount(`#/v1/deck/${encodeDoc('## One\n\n- a point\n\n---\n\n## Two\n')}`);
   await until(() => !!deck.querySelector('.deck-rail') && !!deck.querySelector('.deck-canvas'));
   await settled();
@@ -289,13 +290,13 @@ test('at the normal size on a 1440×900 desktop (1108 wide to the layout): the h
   expect(canvas.width).toBeGreaterThan(rail.width * 2);
 });
 
-test('at 200% the context bar, the link box, the completion list and the find bar land where they belong', async () => {
+test('at 200% floating bars, boxes and lists are placed correctly', async () => {
   await page.viewport(390, 844);
   keepSize(SIZE_MAX);
   document.body.innerHTML = '<div id="words" tabindex="0" style="position:absolute;top:60px;left:30px;width:40px;height:16px;background:#ccc"></div>';
   const words = document.getElementById('words')!;
   const a = words.getBoundingClientRect();
-  // The context bar: centred under the words, inside the screen.
+  // The context bar: centered under the text, on the screen.
   const ctx = document.createElement('to-context') as ToContext;
   ctx.items = [{ label: 'Bold', text: 'B', does: () => {} }];
   document.body.append(ctx);
@@ -319,7 +320,7 @@ test('at 200% the context bar, the link box, the completion list and the find ba
   expect(Math.abs(l.left - Math.min(a.left, innerWidth - l.width - 4))).toBeLessThan(3);
   expect(l.right).toBeLessThanOrEqual(innerWidth + 0.5);
   link.hide();
-  // The completion list: under the words.
+  // The completion list: under the text.
   const list = document.createElement('to-complete') as ToComplete;
   document.body.append(list);
   await list.show(a, [{ kind: 'emoji', value: '☕', name: 'coffee' }]);
@@ -338,7 +339,7 @@ test('at 200% the context bar, the link box, the completion list and the find ba
   expect(Math.abs(find.getBoundingClientRect().top - (below + 4))).toBeLessThan(3);
 });
 
-/** Touches can be made here (Chromium; desktop WebKit has no Touch constructor). */
+/** Whether Touch objects can be constructed. Chromium can, and desktop WebKit cannot. */
 const touchable = (() => {
   try {
     return !!new Touch({ identifier: 0, target: document.body });
@@ -369,7 +370,7 @@ test.runIf(touchable)('fingers the browser takes to pan go on being read from th
   expect(size()).toBe(2);
 });
 
-test("WebKit's gesture events stand in where two pointers never arrive", async () => {
+test("WebKit's gesture events work where two pointers do not arrive", async () => {
   await page.viewport(390, 844);
   const shell = await write();
   const p = shell.querySelector<HTMLElement>('to-write-editor .tx p')!;
@@ -387,9 +388,9 @@ test("WebKit's gesture events stand in where two pointers never arrive", async (
   expect(size()).toBe(1.5);
 });
 
-// The reader's pages are a picture to two fingers (Paul, 2026-10-11: pinch zoom in view modes too): they zoom in place
-// about the fingers, kept in quarters when lifted, and the size of everything is untouched.
-test('two fingers over a Display Link’s pages zoom the pages in place, not the size of everything', async () => {
+// On a Display Link's pages a pinch zooms the pages in place, rounded to quarters on release, and leaves the
+// interface's size alone.
+test("a pinch over a Display Link's pages zooms only the pages", async () => {
   await page.viewport(390, 844);
   const was = size();
   const shell = await mount(`${WRITE}?d`);
@@ -406,14 +407,14 @@ test('two fingers over a Display Link’s pages zoom the pages in place, not the
   expect(page1.getBoundingClientRect().width).toBeGreaterThan(w0 * 1.5);
   expect(size()).toBe(was);
   expect(pill()?.classList.contains('shown') ?? false).toBe(false);
-  // The column scrolls sideways to the rest of a page wider than it.
+  // The column scrolls sideways when a page is wider than it.
   const main = shell.querySelector<HTMLElement>('main.to-display')!;
   expect(main.scrollWidth).toBeGreaterThan(main.clientWidth);
 });
 
-// The deck's show is a picture too (Paul, 2026-10-11): two fingers zoom the slide in place, the show scrolls to the
-// rest of it, and a tap after still turns to the next slide; the pinch itself never does.
-test('two fingers over a slide in the show zoom it in place, not the size of everything; a tap after goes on', async () => {
+// In a deck's show a pinch zooms the slide, which can then be scrolled. The pinch does not change the slide, and a
+// later tap does.
+test('a pinch over a slide in the show zooms it, and a later tap goes to the next', async () => {
   await page.viewport(390, 844);
   const was = size();
   const shell = await mount(`#/v1/deck/${encodeDoc('## The ferry leaves the quay at nine\n\n## The café closes at five\n')}?show`);
@@ -424,7 +425,7 @@ test('two fingers over a slide in the show zoom it in place, not the size of eve
   const r = frame().getBoundingClientRect();
   const y = r.top + r.height / 2;
   await pinch(frame(), [150, y], [240, y], [60, y], [330, y]);
-  // The tap the fingers leave as they lift turns nothing.
+  // The click that comes when the fingers lift does not change the slide.
   show.click();
   await tick(50);
   const zoom = Number(show.style.getPropertyValue('--deck-zoom'));
@@ -434,10 +435,10 @@ test('two fingers over a slide in the show zoom it in place, not the size of eve
   expect(frame().getBoundingClientRect().width).toBeGreaterThan(w0 * 1.5);
   expect(size()).toBe(was);
   expect(pill()?.classList.contains('shown') ?? false).toBe(false);
-  // The pinch turned nothing; the show scrolls sideways to the rest of the slide.
+  // The slide has not changed, and the show scrolls sideways.
   expect(show.querySelector('.pos')!.textContent).toMatch(/^1 \//);
   expect(show.scrollWidth).toBeGreaterThan(show.clientWidth);
-  // Zoomed, a finger drawn sideways pans the slide: it turns nothing.
+  // While zoomed, a sideways swipe scrolls and does not change the slide.
   await tick(400);
   const swipe = (type: string, x: number) =>
     show.dispatchEvent(new PointerEvent(type, { pointerId: 13, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true }));
@@ -445,7 +446,7 @@ test('two fingers over a slide in the show zoom it in place, not the size of eve
   swipe('pointerup', 100);
   await tick(400);
   expect(show.querySelector('.pos')!.textContent).toMatch(/^1 \//);
-  // A tap a moment later goes to the next slide, which arrives whole.
+  // A tap a moment later goes to the next slide, shown whole.
   show.click();
   await until(() => /^2 \//.test(show.querySelector('.pos')!.textContent!));
   expect(show.style.getPropertyValue('--deck-zoom')).toBe('');

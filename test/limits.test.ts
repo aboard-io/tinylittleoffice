@@ -1,11 +1,11 @@
-// Where a link fits: the costs the services charge, and the one line the Share dialog says it in.
+// Where a link fits: how each service counts a link, and the line in the Share dialog.
 import { test, expect, vi } from 'vitest';
 import { blueskyCost, CHROME_URL_MAX, FIREFOX_URL_MAX, fitLine, fitWords, limitWords, roomFor, shown, TARGETS } from '../src/kit/share/limits.ts';
 import { URL_LIMIT } from '../src/kit/core/codec.ts';
 import { QR_MAX_BYTES } from '../src/kit/draw/qr.ts';
 import { SHORT_LINK_MAX, SHORT_MAX, shorten } from '../src/kit/share/short.ts';
 
-/** What a link costs at the shortener: its ciphertext, in base64url characters (AES-GCM adds a 16-byte tag). */
+/** A link's cost at the shortener: its ciphertext in base64url characters. AES-GCM adds a tag of 16 bytes. */
 const shortCost = (link: string): number => Math.ceil(((new TextEncoder().encode(link).length + 16) * 4) / 3);
 
 test('Bluesky counts the host and sixteen characters of the rest', () => {
@@ -14,7 +14,7 @@ test('Bluesky counts the host and sixteen characters of the rest', () => {
   expect(blueskyCost('not a url')).toBe(9);
 });
 
-test('every target reports what is used and what is left', () => {
+test('each target gives what is used and what is left', () => {
   const url = 'https://tinylittleoffice.com/#/v1/text/' + 'y'.repeat(200);
   const rooms = roomFor(url);
   expect(rooms.length).toBe(TARGETS.length);
@@ -25,14 +25,14 @@ test('every target reports what is used and what is left', () => {
   expect(rooms.find((r) => r.target.id === 'link')!.left).toBe(2048 - url.length);
 });
 
-test('the short link is one of the rooms: the longest link whose ciphertext the shortener holds', async () => {
+test("the short link's limit is the longest link whose ciphertext the shortener takes", async () => {
   const url = 'https://tinylittleoffice.com/#/v1/text/' + 'y'.repeat(200);
   const short = roomFor(url).find((r) => r.target.id === 'short')!;
   expect(short.target.max).toBe(SHORT_LINK_MAX);
   expect(SHORT_LINK_MAX).toBe(Math.floor((SHORT_MAX * 3) / 4) - 16);
   expect(short.used).toBe(url.length);
   expect(short.left).toBe(SHORT_LINK_MAX - url.length);
-  // The inverse of shortCost: a link of exactly SHORT_LINK_MAX characters is sealed; one more is too long.
+  // The inverse of shortCost: a link of SHORT_LINK_MAX characters fits, and one more does not.
   const at = (n: number) => 'https://tinylittleoffice.com/#/v1/text/'.padEnd(n, 'y');
   expect(shortCost(at(SHORT_LINK_MAX))).toBeLessThanOrEqual(SHORT_MAX);
   expect(shortCost(at(SHORT_LINK_MAX + 1))).toBeGreaterThan(SHORT_MAX);
@@ -44,7 +44,7 @@ test('the short link is one of the rooms: the longest link whose ciphertext the 
   service.mockRestore();
 });
 
-test('one line: fits in a text message, or too long for the first place, from the roomiest down, it does not fit', () => {
+test('the line says that a link fits in a text message, or names where it does not', () => {
   const at = (n: number) => 'https://tinylittleoffice.com/#/v1/text/'.padEnd(n, 'y');
   expect(fitLine(at(120))).toBe('This link: 120 characters, fits in a text message');
   expect(fitLine(at(400))).toBe('This link: 400 characters, too long for a text message');
@@ -54,10 +54,10 @@ test('one line: fits in a text message, or too long for the first place, from th
   expect(fitLine(at(2500))).toBe('This link: 2,500 characters, too long for older browsers');
   expect(fitLine(at(3500))).toBe('This link: 3,500 characters, too long for a QR code');
   expect(fitLine(at(5000))).toBe('This link: 5,000 characters, too long for a link in Google Docs');
-  // What the shortener holds is the ciphertext, a third longer than the link: 12,273 characters is past it.
+  // The shortener stores ciphertext, a third longer than the link, so 12,273 characters is too long.
   expect(SHORT_LINK_MAX).toBe(12_272);
   expect(fitLine(at(12_272))).toMatch(/too long for a link in Google Docs$/);
-  // Telegram's 4,096 is the same room; Google Docs, the one that cut Paul's link, is the one named.
+  // Telegram also has 4,096. Google Docs, which cuts long links, is the one that is named.
   expect(
     roomFor(at(5000))
       .filter((r) => r.left === 4096 - 5000)
@@ -66,12 +66,12 @@ test('one line: fits in a text message, or too long for the first place, from th
   expect(fitLine(at(12_273))).toBe('This link: 12,273 characters, too long for a short link');
 });
 
-test('every limit is stated with its number and what it counts, beside whether the link fits (Paul, 2026-10-15, issue #8)', () => {
-  // The browsers' documented maximums: Chromium's kMaxURLChars and Firefox's network.standard-url.max-length.
+test('each limit gives its number, what it counts, and whether the link fits', () => {
+  // The browsers' documented limits: kMaxURLChars in Chromium and network.standard-url.max-length in Firefox.
   expect(CHROME_URL_MAX).toBe(2_097_152);
   expect(FIREFOX_URL_MAX).toBe(1_048_576);
   const max = Object.fromEntries(TARGETS.map((x) => [x.id, x.max]));
-  // One source of truth: each number the file that enforces it holds.
+  // Each number is read from the file that enforces it.
   expect(max).toMatchObject({ chrome: CHROME_URL_MAX, firefox: FIREFOX_URL_MAX, safari: Infinity, link: URL_LIMIT, qr: QR_MAX_BYTES, short: SHORT_LINK_MAX });
   const url = 'https://tinylittleoffice.com/#/v1/text/'.padEnd(2500, 'y');
   const words = Object.fromEntries(roomFor(url).map((r) => [r.target.id, [limitWords(r), fitWords(r)]]));
@@ -88,20 +88,21 @@ test('every limit is stated with its number and what it counts, beside whether t
     ntag216: ['888 bytes', 'No, 1,612 over'],
     ntag215: ['504 bytes', 'No, 1,996 over'],
     sms: ['160 characters', 'No, 2,340 over'],
-    // A post counts any link as a few characters, so the link's length is its own matter: Mastodon and Bluesky publish no
-    // longest link, X's t.co takes 4,096 (Paul, 2026-10-16: "Bluesky isn't 300 limit, because a URL counts as 23").
+    // A post counts any link as a few characters, so only the link's own length matters. Mastodon and Bluesky publish
+    // no limit for it, and X's t.co takes 4,096.
     mastodon: ['None published', 'Yes, counts as 23 of 500'],
     bluesky: ['None published', 'Yes, counts as 36 of 300'],
     x: ['4,096 characters', 'Yes, counts as 23 of 280'],
   });
-  // A link past t.co's ceiling does not fit X, whatever it counts.
+  // A link longer than t.co's limit does not fit on X, however few characters it counts as.
   expect(fitWords(roomFor('https://tinylittleoffice.com/#/v1/text/'.padEnd(5000, 'y')).find((r) => r.target.id === 'x')!)).toBe('No, 904 over');
-  // A browser counts the link as it holds it: a letter past ASCII is three characters, %XX.
+  // A browser counts the link in its encoded form, where a character outside ASCII takes three or more characters
+  // (%XX).
   const accented = 'https://tinylittleoffice.com/#/v1/text/é';
   expect(roomFor(accented).find((r) => r.target.id === 'chrome')!.used).toBe(accented.length + 5);
 });
 
-test('the table runs from the tightest place up, the places with no published limit after them, the browsers last (Paul, 2026-10-16)', () => {
+test('the table starts with the smallest limit and ends with the browsers', () => {
   const url = 'https://tinylittleoffice.com/#/v1/text/'.padEnd(2500, 'y');
   expect(shown(roomFor(url)).map((r) => r.target.id)).toEqual([
     'sms',

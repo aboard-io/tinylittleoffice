@@ -1,25 +1,22 @@
 /**
- * The rules of the code, read from the code: the pure readers test/lints.test.ts holds
- * the tree to, each run over a tiny bad file in test/fixtures/lints too, so a lint that stops catching is seen.
- *
- *   bareWords(source)    the words a person would read in an html`` or svg`` template that are not through t()
- *   importsOf(source)    a module's imports: static, type-only or lazy
- *   exportsOf(source)    a module's exports: the names it declares and lists, and the modules it exports whole
- *   graphProblems(mods)  the module graph's cycles and the edges its layers forbid
- *
- * Nothing here ships: it is read by the tests alone (test/dist-dev-only.test.ts holds the built site to that).
+ * Functions that read the code for the lints in test/lints.test.ts. Each is also run on a small bad file in
+ * test/fixtures/lints. Nothing here ships (test/dist-dev-only.test.ts).
+ * - bareWords(source): text that a person reads in html`` and svg`` templates and that is not through t().
+ * - importsOf(source): a module's imports, static, type-only or lazy.
+ * - exportsOf(source): the names that a module exports, and the modules it exports whole.
+ * - graphProblems(mods): cycles in the module graph, and imports that the layers forbid.
  */
 import { createScanner, SyntaxKind as K, computeLineStarts } from 'typescript/unstable/ast';
 
 /* ---------- The templates ---------- */
 
-/** A tagged template's static parts, each with the offset of its first character in the source. */
+/** The static parts of a tagged template, each with the offset of its first character in the source. */
 export interface Template {
   tag: string;
   parts: { text: string; at: number }[];
 }
 
-/** After these a `/` divides; after anything else it starts a regular expression. */
+/** After these tokens a `/` divides. After any other it starts a regular expression. */
 const ENDS = new Set([
   K.Identifier,
   K.NumericLiteral,
@@ -39,20 +36,21 @@ const ENDS = new Set([
 
 export interface Token {
   k: K;
-  /** As written. */
+  /** The token as written. */
   text: string;
-  /** A string's or a template part's value, unquoted. */
+  /** The value of a string or a template part, without quotes. */
   value: string;
   start: number;
-  /** A template part: the index of its template's first token (a NoSubstitutionTemplateLiteral or a TemplateHead). */
+  /**
+   * For a template part, the index of its template's first token (a NoSubstitutionTemplateLiteral or a TemplateHead).
+   */
   tpl?: number;
 }
 
 /**
- * A source's tokens, read with the TypeScript compiler's own scanner. The scanner reads one token without
- * knowing what came before, so two things are told it here: a `/` where an expression starts is a regular
- * expression's, and a `}` that closes a template's hole goes back into the template. With those, a backtick or
- * a word in a string, a comment or a regular expression is never taken for code.
+ * A source's tokens, from the TypeScript compiler's scanner. The scanner does not know the context of a token, so two
+ * cases are handled here: a `/` where an expression starts begins a regular expression, and a `}` that closes a
+ * template's hole continues the template. So text in a string, a comment or a regular expression is not taken for code.
  */
 export function tokensOf(source: string): Token[] {
   const s = createScanner(true, undefined, source);
@@ -80,7 +78,7 @@ export function tokensOf(source: string): Token[] {
   return out;
 }
 
-/** The line (from 1) of an offset in a source. */
+/** The line of an offset in a source, from 1. */
 function liner(source: string): (at: number) => number {
   const lines = computeLineStarts(source);
   return (at) => {
@@ -95,14 +93,14 @@ function liner(source: string): (at: number) => number {
   };
 }
 
-/** Every template literal in a source, with the identifier before it (its tag) or '' untagged, and its static parts. */
+/** The template literals in a source, each with its tag (or '') and its static parts. */
 export function templatesOf(source: string): Template[] {
   const toks = tokensOf(source);
   const byStart = new Map<number, Template>();
   const out: Template[] = [];
   toks.forEach((t, i) => {
     if (t.tpl === undefined) return;
-    // A part as written, less its backtick or `}` before and its `${` or backtick after.
+    // A part as written, without the backtick or `}` before it and the `${` or backtick after it.
     const part = { text: t.text.slice(1, t.k === K.TemplateHead || t.k === K.TemplateMiddle ? -2 : -1), at: t.start + 1 };
     if (t.tpl === i) {
       const before = toks[i - 1];
@@ -114,15 +112,15 @@ export function templatesOf(source: string): Template[] {
   return out;
 }
 
-/* ---------- Bare words ---------- */
+/* ---------- Text outside t() ---------- */
 
-/** The attributes a person reads (or hears read): every other attribute's value is the code's. */
+/** The attributes whose values a person reads or hears. The values of others belong to the code. */
 export const READ_ATTRS = new Set(['title', 'alt', 'placeholder', 'label', 'heading', 'aria-label', 'aria-description', 'aria-roledescription', 'aria-placeholder', 'aria-valuetext']);
 
-/** Words that are a word in no language: a file format's name, written so in every language (the Share dialog's QR code's PNG and SVG). Kept short. */
+/** Names of file formats, which are the same in all languages (PNG and SVG in the Share dialog). Keep this short. */
 export const NOT_WORDS = new Set<string>(['PNG', 'SVG']);
 
-/** Exact phrases allowed as they are, each with its reason. Kept short. */
+/** Exact phrases that are allowed, each with its reason. Keep this short. */
 export const ALLOWED: Record<string, string> = {
   'https://': 'the start of a web address, the link field’s placeholder: the same in every language',
   'mastodon.social': 'a Mastodon server’s address, the example in the field that asks for yours: a name, not words',
@@ -138,7 +136,7 @@ export interface Bare {
 
 const HOLE = '\u0001';
 
-/** The words of a piece of markup a person would read: letters outside holes and entities, trimmed. */
+/** The text in a piece of markup that a person would read: letters outside holes and entities, trimmed. */
 function wordsIn(text: string): string | null {
   const plain = text.replace(/&[#\w]+;/g, ' ');
   const words = plain.match(/\p{L}+/gu)?.filter((w) => !NOT_WORDS.has(w));
@@ -152,9 +150,9 @@ function wordsIn(text: string): string | null {
 }
 
 /**
- * The bare words of a source: in every html`` and svg`` template, the text between tags and the values of the
- * attributes a person reads (READ_ATTRS), outside `${…}`, comments, <style> and entities. A word through t() is
- * in a hole, so what is left is a word nobody can translate.
+ * The untranslated text in a source: in html`` and svg`` templates, the text between tags and the values of READ_ATTRS,
+ * outside `${…}`, comments, <style> and entities. Text through t() is in a hole, so what is found here cannot be
+ * translated.
  */
 export function bareWords(source: string): Bare[] {
   const lineOf = liner(source);
@@ -187,7 +185,7 @@ export function bareWords(source: string): Bare[] {
         continue;
       }
       if (!/[a-zA-Z/]/.test(src[lt + 1] ?? '')) {
-        // A "<" that opens no tag is a word's.
+        // A "<" that opens no tag is text.
         say(lt, lt + 1);
         i = lt + 1;
         continue;
@@ -239,17 +237,20 @@ export function bareWords(source: string): Bare[] {
 export interface Import {
   /** The specifier as written. */
   spec: string;
-  /** `import type`, `export type`: gone from the built code. */
+  /** `import type` or `export type`, which are not in the built code. */
   type: boolean;
-  /** `import('…')`: a chunk loaded when asked for. */
+  /** `import('…')`, which loads when it is called. */
   lazy: boolean;
 }
 
-/** A module's imports and re-exports, read from its tokens (so a word "import" in a string, a comment or a template is not one). */
+/**
+ * A module's imports and re-exports, read from its tokens, so that "import" in a string, a comment or a template is not
+ * counted.
+ */
 export function importsOf(source: string): Import[] {
   const toks = tokensOf(source).filter((t) => t.tpl === undefined || t.k === K.NoSubstitutionTemplateLiteral || t.k === K.TemplateHead);
   const out: Import[] = [];
-  /** From token i, the module named after the next `from` before a `;`, or none (`export const …`). */
+  /** The module named after the next `from` before a `;`, starting at token i, or none (`export const …`). */
   const from = (i: number, type: boolean) => {
     for (; i < toks.length && toks[i].k !== K.SemicolonToken; i++) {
       if (toks[i].k === K.FromKeyword && toks[i + 1]?.k === K.StringLiteral) {
@@ -264,7 +265,7 @@ export function importsOf(source: string): Import[] {
     if (t.k === K.ImportKeyword) {
       if (a?.k === K.OpenParenToken && b?.k === K.StringLiteral) out.push({ spec: b.value, type: false, lazy: true });
       else if (a?.k === K.StringLiteral) out.push({ spec: a.value, type: false, lazy: false });
-      // `import type X from`, `import type { … } from`; but `import type from '…'` imports a binding named "type".
+      // `import type X from` and `import type { … } from`. But `import type from '…'` imports a binding named "type".
       else if (a && a.k !== K.DotToken && a.k !== K.OpenParenToken) from(i + 1, a.k === K.TypeKeyword && b?.k !== K.FromKeyword && b?.k !== K.CommaToken);
     } else if (t.k === K.ExportKeyword) {
       const type = a?.k === K.TypeKeyword;
@@ -275,17 +276,23 @@ export function importsOf(source: string): Import[] {
   return out;
 }
 
-/** A module's exports: each name (`type` when only a type: gone from the built code), and each module it exports whole (`export * from`). */
+/**
+ * A module's exports: each name (`type` if it is only a type, which is not in the built code), and each module that it
+ * exports whole (`export * from`).
+ */
 export interface Exports {
   names: { name: string; type: boolean }[];
   all: string[];
 }
 
-/** The keywords that declare what follows them, after `export` (and `declare`, `async`, `abstract` before them). */
+/** Keywords that declare a name after `export`, or after `declare`, `async` or `abstract`. */
 const DECLARES = new Set([K.ConstKeyword, K.LetKeyword, K.VarKeyword, K.FunctionKeyword, K.ClassKeyword, K.InterfaceKeyword, K.TypeKeyword, K.EnumKeyword]);
 const BEFORE = new Set([K.DeclareKeyword, K.AsyncKeyword, K.AbstractKeyword]);
 
-/** A module's exports, read from its tokens: `export { a, b as c, type T } (from …)`, `export * (as n) from …`, and `export const|function|class|interface|type|enum x`. A default export is no name. */
+/**
+ * A module's exports, read from its tokens: `export { a, b as c, type T } (from …)`, `export * (as n) from …`, and
+ * `export const|function|class|interface|type|enum x`. A default export has no name.
+ */
 export function exportsOf(source: string): Exports {
   const toks = tokensOf(source).filter((t) => t.tpl === undefined || t.k === K.NoSubstitutionTemplateLiteral || t.k === K.TemplateHead);
   const out: Exports = { names: [], all: [] };
@@ -297,7 +304,7 @@ export function exportsOf(source: string): Exports {
     if (toks[j]?.k === K.OpenBraceToken) {
       for (j++; j < toks.length && toks[j].k !== K.CloseBraceToken; j++) {
         if (toks[j].k === K.CommaToken) continue;
-        // `type X`: the element's own word, unless the name itself is "type" (`export { type }`).
+        // `type X` in the braces, unless the name itself is "type" (`export { type }`).
         const own = toks[j].k === K.TypeKeyword && toks[j + 1]?.k !== K.CommaToken && toks[j + 1]?.k !== K.CloseBraceToken && toks[j + 1]?.k !== K.AsKeyword;
         if (own) j++;
         let name = toks[j].text;
@@ -323,12 +330,15 @@ export function exportsOf(source: string): Exports {
 }
 
 export interface Module {
-  /** Its path from the root, forward slashes: "src/kit/core/app.ts". */
+  /** Its path from the root with forward slashes: "src/kit/core/app.ts". */
   path: string;
   source: string;
 }
 
-/** A module's imports of other modules of the tree, resolved to their paths ("../../doc/index.ts" from src/kit/core/x.ts is src/doc/index.ts). */
+/**
+ * A module's imports of other modules in the tree, as paths ("../../doc/index.ts" from src/kit/core/x.ts is
+ * src/doc/index.ts).
+ */
 export function edgesOf(m: Module): (Import & { to: string })[] {
   const dir = m.path.split('/').slice(0, -1);
   return importsOf(m.source)
@@ -346,13 +356,14 @@ export function edgesOf(m: Module): (Import & { to: string })[] {
 const appOfPath = (p: string) => /^src\/apps\/([^/]+)\//.exec(p)?.[1];
 
 /**
- * The layers' rules, each a sentence the failure prints with the edge that breaks it:
- *   - no cycle among the modules' static imports (a type import is gone from the code; a lazy one is a chunk's door);
- *   - an app imports no other app (what two apps share lives in the kit or the kernel);
- *   - the kit imports the apps only in kit/core/apps.ts, the registry;
- *   - the kernel (src/doc) imports nothing of the kit or the apps;
- *   - a language (src/i18n) is loaded only by kit/core/i18n.ts, lazily.
- * `shared` names the app modules another app may still import, each with its reason (see SHARED below).
+ * The rules for imports. A failure prints the rule with the import that breaks it:
+ * - There is no cycle among static imports. Type imports and lazy imports do not count.
+ * - An app imports no other app. What two apps share belongs in the kit or the kernel.
+ * - Only kit/core/apps.ts, the registry, imports the apps from the kit.
+ * - The kernel (src/doc) imports nothing from the kit or the apps.
+ * - Only kit/core/i18n.ts loads the languages (src/i18n), lazily.
+ *
+ * `shared` names the app modules that another app may import (SHARED in test/lints.test.ts).
  */
 export function graphProblems(mods: Module[], shared: Record<string, string> = {}): string[] {
   const problems: string[] = [];
@@ -377,15 +388,15 @@ export function graphProblems(mods: Module[], shared: Record<string, string> = {
   return problems;
 }
 
-/** The kit's six folders, docs/kernel.md §11 saying what goes in each. */
+/** The kit's six folders. docs/kernel.md §11 says what belongs in each. */
 export const KIT_FOLDERS = ['core', 'ui', 'text', 'draw', 'file', 'share'];
 
 /**
- * The kit's place for each file (docs/kernel.md §11), each rule a sentence the failure prints with what breaks it:
- *   - no file sits at src/kit/ itself: every one is in one of the six folders;
- *   - no index.ts in the kit: no barrel hides what a file reaches for, and every import names its file;
- *   - every import of the kit names a module of the tree in one of the six folders, or a document kept there and
- *     imported as text (`./manual.tlo?raw`: the manual, kit/ui/manual.ts, compiled into its link at build).
+ * The rules for the kit's files (docs/kernel.md §11). A failure prints the rule with what breaks it:
+ * - No file is directly in src/kit/. Each is in one of the six folders.
+ * - There is no index.ts in the kit, so an import names the file it uses.
+ * - An import from the kit names a module in one of the six folders, or a document there that is imported as text
+ *   (`./manual.tlo?raw`, in kit/ui/manual.ts).
  */
 export function kitProblems(mods: Module[]): string[] {
   const problems: string[] = [];
@@ -401,7 +412,7 @@ export function kitProblems(mods: Module[]): string[] {
   return problems;
 }
 
-/** Each strongly connected group of more than one module (Tarjan's), as one cycle through it found by a walk. */
+/** For each strongly connected group of more than one module (Tarjan's algorithm), one cycle through it. */
 export function cyclesOf(graph: Map<string, string[]>): string[][] {
   let n = 0;
   const index = new Map<string, number>();
@@ -432,7 +443,7 @@ export function cyclesOf(graph: Map<string, string[]>): string[][] {
     }
   };
   for (const v of [...graph.keys()].sort()) if (!index.has(v)) visit(v);
-  // One cycle through each group: from its first module, the shortest way back to it within the group.
+  // A cycle through a group: the shortest way from its first module back to it.
   return groups.map((g) => {
     const inGroup = new Set(g);
     const start = [...g].sort()[0];
@@ -456,15 +467,15 @@ export function cyclesOf(graph: Map<string, string[]>): string[][] {
   });
 }
 
-/* ---------- The kernel holds no DOM ---------- */
+/* ---------- No DOM in the kernel ---------- */
 
 export const DOM_NAMES = new Set(['window', 'document', 'navigator', 'localStorage']);
-/** The page's address and its history: the host's to read (kit/core/host.ts), never an app's. */
+/** The page's address and history, which only the host may read (kit/core/host.ts), not an app. */
 export const ADDRESS_NAMES = new Set(['location', 'history']);
 
 /**
- * The lines of a source that name the browser's globals (not as a property, `x.document`, as a key,
- * `{ document: … }`, or as an optional member of a type, `document?: boolean`): `names`, the kernel's by default.
+ * The lines of a source that use browser globals, by default those forbidden in the kernel. A property (`x.document`),
+ * a key (`{ document: … }`) and an optional member of a type (`document?: boolean`) do not count.
  */
 export function domNames(source: string, names: Set<string> = DOM_NAMES): Bare[] {
   const lineOf = liner(source);
@@ -484,17 +495,20 @@ export function domNames(source: string, names: Set<string> = DOM_NAMES): Bare[]
 
 /* ---------- Encryption and randomness in one place ---------- */
 
-/** WebCrypto's words for a key, a cipher and a random byte: met away from `crypto` itself, a handle to it has been passed on. */
+/**
+ * WebCrypto's method names. If one is used on something other than `crypto`, a reference to `crypto` has been passed
+ * on.
+ */
 const CRYPTO_WORDS = new Set(['subtle', 'getRandomValues', 'randomUUID', 'importKey', 'deriveKey', 'deriveBits']);
 const CRYPTO_NAMES = new Set(['crypto', 'node:crypto', ...CRYPTO_WORDS]);
 
 /**
- * Where a source reaches for encryption or a random number: `crypto` with what is asked of it (`crypto.subtle.digest`),
- * one of its words on something else, either as a string (a module's name, `globalThis['crypto']`), `Math.random`, and
- * `Math` handed on whole. A page is read by its scripts.
+ * Where a source uses encryption or random numbers: `crypto` with its method (`crypto.subtle.digest`), one of its
+ * methods on something else, either as a string (a module's name, `globalThis['crypto']`), `Math.random`, and `Math`
+ * passed on whole. In an HTML page only the scripts are read.
  */
 export function cryptoUses(source: string, page = false): Bare[] {
-  // The markup made blank, its lines kept.
+  // The markup is replaced by spaces, so that line numbers stay the same.
   if (page) source = source.replace(/(^|<\/script>)[\s\S]*?(<script[^>]*>|$)/g, (markup) => markup.replace(/[^\n]/g, ' '));
   const lineOf = liner(source);
   const toks = tokensOf(source);
@@ -512,15 +526,15 @@ export function cryptoUses(source: string, page = false): Bare[] {
   return out;
 }
 
-/* ---------- A wait in a test is a condition ---------- */
+/* ---------- Timed waits in tests ---------- */
 
-/** The longest a timed wait in a test may be: a turn of the event loop or a frame, never a guess at how long something takes. */
+/** The longest timed wait allowed in a test: a turn of the event loop or a frame. */
 export const WAIT_MS = 50;
 
 /**
- * The lines of a test that wait a time longer than WAIT_MS: `tick(n)`, `setTimeout(…, n)` and Playwright's
- * `waitForTimeout(n)` with a number over it. (`test.setTimeout` sets a test's limit and waits for nothing.) Each is
- * given as its line, trimmed, which is how the allowlist names it.
+ * The lines of a test that wait longer than WAIT_MS: `tick(n)`, `setTimeout(…, n)` and Playwright's
+ * `waitForTimeout(n)`. `test.setTimeout` sets a limit and does not wait, so it does not count. Each is returned as its
+ * trimmed line, as in the allowlist.
  */
 export function timedWaits(source: string): Bare[] {
   const lineOf = liner(source);
@@ -532,7 +546,7 @@ export function timedWaits(source: string): Bare[] {
     const dotted = toks[i - 1]?.k === K.DotToken || toks[i - 1]?.k === K.QuestionDotToken;
     const which = t.text === 'waitForTimeout' ? 0 : t.text === 'tick' && !dotted ? 0 : t.text === 'setTimeout' && !dotted ? 1 : -1;
     if (which < 0) return;
-    // The call's arguments at its own depth, each as its tokens.
+    // The call's own arguments, each as its tokens.
     const args: Token[][] = [[]];
     for (let j = i + 2, depth = 0; j < toks.length; j++) {
       const k = toks[j].k;
@@ -550,14 +564,14 @@ export function timedWaits(source: string): Bare[] {
   return out;
 }
 
-/* ---------- Every element has a story ---------- */
+/* ---------- Stories for all elements ---------- */
 
-/** A source without its comments, so a tag a comment shows (src/kit.ts's example) is not counted. */
+/** A source without its comments, so that a tag in a comment (as in src/kit.ts) is not counted. */
 const uncommented = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
 /**
- * The tags a module defines: each `customElements.define(…)`'s first argument, a string or a constant the module
- * declares as one (`export const tag = 'to-write-editor'`).
+ * The tags that a module defines: the first argument of each `customElements.define(…)`, a string or a constant
+ * declared in the module (`export const tag = 'to-write-editor'`).
  */
 export function elementsOf(source: string): string[] {
   const code = uncommented(source);
@@ -565,7 +579,7 @@ export function elementsOf(source: string): string[] {
   return [...code.matchAll(/customElements\.define\(\s*(?:'([^']+)'|([\w$]+))\s*,/g)].map((m) => m[1] ?? consts.get(m[2]) ?? `?${m[2]}`);
 }
 
-/** The tags a stories file is about: its meta's `component`, and any other a story names in `parameters.covers`. */
+/** The tags that a stories file covers: the `component` of its meta, and those in a story's `parameters.covers`. */
 export function storiedOf(source: string): string[] {
   const code = uncommented(source);
   const one = [...code.matchAll(/\bcomponent:\s*'([^']+)'/g)].map((m) => m[1]);

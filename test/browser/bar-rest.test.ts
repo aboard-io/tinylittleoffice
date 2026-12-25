@@ -1,7 +1,5 @@
-// Checks each app's bar as drawn, at 1280, 1024 and 390 wide (docs/editing.md §7):
-// - at most eight controls, six on a phone, all in view, with Undo and Redo last;
-// - every command with `more` is under More ▾;
-// - More ▾ works by the keys and gives the focus back.
+// Each app's bar as drawn at widths of 1280, 1024 and 390 (docs/editing.md): the number of controls is limited,
+// commands marked `more` are under More ▾, and More ▾ works from the keyboard.
 import { afterEach, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { mount, settled, tapBar, until } from './helpers.ts';
@@ -12,7 +10,7 @@ import { cmdClass } from '../../src/kit/ui/bar.ts';
 import type { DocElement } from '../../src/kit/core/element.ts';
 import type { ToText } from '../../src/kit/text/text.ts';
 
-/** The most controls in a bar, including Insert ▾, More ▾, Undo and Redo. */
+/** The most controls a bar may show, with Insert ▾, More ▾, Undo and Redo counted. */
 const REST = 8;
 const REST_PHONE = 6;
 const WIDTHS = [
@@ -26,7 +24,7 @@ afterEach(() => page.viewport(414, 896));
 type Editor = DocElement<unknown>;
 async function opened(id: string, doc = ''): Promise<{ editor: Editor; bar: HTMLElement }> {
   const shell = await mount(`#/b2/${id}${doc && `/${encodeDoc(doc)}`}`);
-  // The Animator's bar in Draw mode belongs to the drawing editor inside it.
+  // In Draw mode the Animator's bar belongs to the Draw editor inside it.
   await until(() => !!shell.querySelector('.to-editor to-bar .cmd-kit-redo'), `${id} never drew its bar`);
   const bar = shell.querySelector<HTMLElement>('.to-editor to-bar')!;
   await settled();
@@ -39,12 +37,12 @@ const name = (b: Element) => b.getAttribute('aria-label') ?? b.textContent!.trim
 const more = (bar: HTMLElement) => bar.querySelector<HTMLButtonElement>('.to-more > button')!;
 const items = (bar: HTMLElement) => [...bar.querySelectorAll<HTMLElement>('.to-more .to-menu-item')];
 const isOpen = (bar: HTMLElement) => !!bar.querySelector('.to-more > [popover]:popover-open');
-/** The commands under More ▾ at this width that are in force in a context. */
+/** The enabled commands under More ▾ at this width, for a context. */
 const under = (scope: string, c: unknown): Command[] => registered().filter((cmd) => cmd.scope === scope && cmd.where.includes('bar') && inMore(cmd) && (!cmd.when || cmd.when(c)));
 
 for (const { id } of apps())
   for (const [w, h] of WIDTHS)
-    test(`${id} at ${w}: at most ${w < 760 ? REST_PHONE : REST} controls rest in the bar, all in view, Undo and Redo last; the rest is under More`, async () => {
+    test(`${id} at ${w}: the bar shows at most ${w < 760 ? REST_PHONE : REST} controls, the rest under More`, async () => {
       await page.viewport(w, h);
       const { editor, bar } = await opened(id);
       const rest = stops(bar);
@@ -63,7 +61,7 @@ for (const { id } of apps())
       expect(!!more(bar), 'More is there where there is something under it').toBe(want.length > 0);
     });
 
-test('a command with `more` is one of the bar’s: the field says nothing elsewhere', () => {
+test('only commands that appear in a bar set `more`', () => {
   expect(
     registered()
       .filter((cmd) => cmd.more && !cmd.where.includes('bar'))
@@ -71,10 +69,10 @@ test('a command with `more` is one of the bar’s: the field says nothing elsewh
   ).toEqual([]);
 });
 
-test('More ▾ by the keys: the bar’s arrows reach it, Enter opens it, Right goes into Align and Left comes back, a choice is made and the focus is back in the words or on More; Escape gives it back too', async () => {
+test('More works from the keyboard and returns the focus', async () => {
   await page.viewport(1280, 800);
   const { bar, editor } = await opened('write', 'Some words\n');
-  // Align acts on the block with the caret.
+  // Align changes the block with the caret.
   const text = editor.querySelector<ToText>('to-text')!;
   text.focus();
   text.sel = { anchor: { block: 0, offset: 2 }, focus: { block: 0, offset: 2 } };
@@ -84,7 +82,7 @@ test('More ▾ by the keys: the bar’s arrows reach it, Enter opens it, Right g
   expect(document.activeElement).toBe(more(bar));
   await userEvent.keyboard('{Enter}');
   await until(() => isOpen(bar) && document.activeElement === items(bar)[0]);
-  // Each heading is a group with a name.
+  // Each heading labels a group.
   expect([...bar.querySelectorAll('.to-more [role=group]')].length).toBeGreaterThan(1);
   // The menu is taller than the window here, so End must scroll it.
   await userEvent.keyboard('{End}');
@@ -103,7 +101,7 @@ test('More ▾ by the keys: the bar’s arrows reach it, Enter opens it, Right g
   await until(() => name(document.activeElement!).startsWith('Align left'));
   await userEvent.keyboard('{ArrowDown}{Enter}');
   await until(() => editor.value.includes('{.center}'));
-  // Align returns the focus to the words. Paper and Escape return it to More.
+  // Align returns the focus to the text. Paper and Escape return it to More.
   await until(() => !isOpen(bar) && text.hasFocus());
   more(bar).focus();
   await userEvent.keyboard('{Enter}');
@@ -121,7 +119,7 @@ test('More ▾ by the keys: the bar’s arrows reach it, Enter opens it, Right g
   await until(() => !isOpen(bar) && document.activeElement === more(bar));
 });
 
-test('a tool that rests under More is in the row while it is in hand, pressed, at a desktop and on a phone', async () => {
+test('an active tool from More is shown in the bar, pressed', async () => {
   for (const [w, h] of [WIDTHS[0], WIDTHS[2]]) {
     await page.viewport(w, h);
     const { bar, editor } = await opened('draw');
@@ -139,7 +137,7 @@ test('a tool that rests under More is in the row while it is in hand, pressed, a
   }
 });
 
-test('a window come to a phone’s width, or gone from it, draws the bar for it, the document kept', async () => {
+test('resizing across the phone width redraws the bar and keeps the document', async () => {
   await page.viewport(1280, 800);
   const { bar, editor } = await opened('write', 'Some words\n');
   expect(bar.querySelector(':scope > .cmd-write-title')).not.toBeNull();

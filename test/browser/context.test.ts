@@ -1,4 +1,4 @@
-// <to-context>: shown centred under its anchor inside the viewport, moved with it, its buttons keep the focus where it was, hidden on hide().
+// <to-context>, the bar for a selection: shown under its anchor inside the viewport, and closed by hide().
 import { expect, test } from 'vitest';
 import { Copy, Trash2 } from 'lucide';
 import { SEP, type ToContext } from '../../src/kit/ui/context.ts';
@@ -6,7 +6,7 @@ import { tick, until } from './helpers.ts';
 import '../../src/styles.css';
 import '../../src/kit/ui/context.ts';
 
-test('shows under the anchor, centred, follows it, keeps the focus, hides', async () => {
+test('shows centered under the anchor, follows it, keeps the focus, and hides', async () => {
   document.body.innerHTML = '<div id="box" tabindex="0" style="position:absolute;top:100px;left:100px;width:120px;height:40px;background:#ccc"></div>';
   const box = document.getElementById('box')!;
   box.focus();
@@ -34,7 +34,7 @@ test('shows under the anchor, centred, follows it, keeps the focus, hides', asyn
   expect(pop.getAttribute('role')).toBe('toolbar');
   expect(pop.querySelectorAll('button').length).toBe(4);
   expect(pop.querySelector('[role=separator]')).not.toBeNull();
-  // A press does the thing and the focus stays on the anchor.
+  // A press runs the action and leaves the focus on the anchor.
   const del = pop.querySelector<HTMLButtonElement>('button[aria-label="Delete"]')!;
   const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
   del.dispatchEvent(md);
@@ -43,11 +43,11 @@ test('shows under the anchor, centred, follows it, keeps the focus, hides', asyn
   expect(did).toEqual(['del']);
   expect(document.activeElement).toBe(box);
   expect(pop.querySelector<HTMLButtonElement>('button[aria-label="Red"]')!.getAttribute('aria-pressed')).toBe('true');
-  // The anchor moves: so does the bar.
+  // When the anchor moves the bar follows.
   box.style.top = '300px';
   ctx.refresh();
   expect(pop.getBoundingClientRect().top).toBeGreaterThanOrEqual(box.getBoundingClientRect().bottom);
-  // No room below: above.
+  // With no room below, it goes above.
   box.style.top = `${window.innerHeight - 50}px`;
   ctx.refresh();
   expect(pop.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.getBoundingClientRect().top);
@@ -55,7 +55,7 @@ test('shows under the anchor, centred, follows it, keeps the focus, hides', asyn
   expect(ctx.isOpen).toBe(false);
 });
 
-test('asked for, it sits above the anchor where there is room, and under it where there is none', async () => {
+test('it can be asked to sit above the anchor when there is room', async () => {
   document.body.innerHTML = '<div id="box" style="position:absolute;top:300px;left:200px;width:120px;height:40px"></div>';
   const box = document.getElementById('box')!;
   const ctx = document.createElement('to-context') as ToContext;

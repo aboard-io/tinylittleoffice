@@ -1,5 +1,5 @@
-// The home page's foot (Paul, 2026-10-12): one line, "An Aboard Foundry project. Made with respect in New York City. · Beta version · GitHub · Email",
-// Aboard Foundry a link to aboard.com, GitHub the repository, Email a mail link; the sites open in a new tab, in the page's language.
+// The home page: the footer and its links, the templates dialog, the layout of apps, kept documents and the wordmark,
+// the search, and presses that open the templates list.
 import { afterEach, expect, test, vi } from 'vitest';
 import { cdp, page } from 'vitest/browser';
 import { setLanguage } from '../../src/kit/core/i18n.ts';
@@ -15,17 +15,17 @@ afterEach(async () => {
   await page.viewport(1100, 800);
 });
 
-/** The foot's line, and the links in it. */
+/** The footer's text and links. */
 const foot = (shell: HTMLElement) => {
   const f = shell.querySelector<HTMLElement>('to-home footer.to-home-foot')!;
   return { f, lines: [...f.querySelectorAll('p')].map((p) => p.textContent!.trim()), links: [...f.querySelectorAll('a')] };
 };
 
-test('the home page ends with whose project it is and where it was made, then the beta, its source and how to write', async () => {
+test('the footer has the project, the version, the source and an email link', async () => {
   const shell = await mount('');
   await until(() => !!shell.querySelector('to-home footer.to-home-foot'));
   const { f, lines, links } = foot(shell);
-  // Below the apps, last in the page.
+  // It is below the apps, last on the page.
   expect(f.previousElementSibling!.classList.contains('to-apps')).toBe(true);
   expect(f.nextElementSibling).toBeNull();
   expect(lines).toEqual(['An Aboard Foundry project. Made with respect in New York City. · Beta version · GitHub · Email']);
@@ -34,7 +34,7 @@ test('the home page ends with whose project it is and where it was made, then th
     ['GitHub', 'https://github.com/aboard-io/tinylittleoffice', '_blank', 'noopener'],
     ['Email', 'mailto:hello+tlo@aboard.com', '', ''],
   ]);
-  // Quiet: the kit's muted ink, smaller than an app's name, its words aligned with the apps' names.
+  // It is in the muted color, smaller than an app's name, and starts at the same edge as the names.
   const style = getComputedStyle(f);
   const name = shell.querySelector<HTMLElement>('.to-app-name')!;
   expect(parseFloat(getComputedStyle(f.querySelector('p')!).fontSize)).toBeLessThan(parseFloat(getComputedStyle(name).fontSize));
@@ -47,7 +47,7 @@ test('the home page ends with whose project it is and where it was made, then th
   expect(Math.abs(f.querySelector('p')!.getBoundingClientRect().left - (open.getBoundingClientRect().left + parseFloat(getComputedStyle(open).paddingLeft)))).toBeLessThan(1);
 });
 
-test('the foot is said in the page’s language, the names Aboard and GitHub kept and still the links', async () => {
+test('the footer is translated, except the names Aboard and GitHub', async () => {
   const shell = await mount('');
   await setLanguage('fr');
   await until(() => document.documentElement.lang === 'fr');
@@ -61,23 +61,24 @@ test('the foot is said in the page’s language, the names Aboard and GitHub kep
   ]);
 });
 
-test('the foot’s links are the chrome’s own and open as they are; the mark that says so lets nothing else through', async () => {
+test("the footer's own links skip the guard, and other links do not", async () => {
   const shell = await mount('');
   await until(() => !!shell.querySelector('to-home footer.to-home-foot'));
   const followed: boolean[] = [];
-  // After the guard (capture, on the document) has had its say: whether the browser would follow, and then not.
+  // This listener runs after the guard's (on the document, in the capture phase). It records whether the browser would
+  // follow the link, and then prevents it.
   const see = (e: Event) => (followed.push(!e.defaultPrevented), e.preventDefault());
   document.addEventListener('click', see);
   try {
     for (const a of foot(shell).links) a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(followed).toEqual([true, true]);
     expect(document.querySelector('to-dialog.to-link-guard dialog[open]')).toBeNull();
-    // The same mark on a link anywhere else, to anywhere else, is asked about like any link that leaves.
+    // The same attribute on another link does not skip the guard.
     const forged = Object.assign(document.createElement('a'), { href: 'https://elsewhere.example/', target: '_blank' });
     forged.setAttribute('data-to-chrome', '');
     foot(shell).f.append(forged);
     forged.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-    // (The guard stops the click: nothing after it sees one.)
+    // The guard stops the click, so later listeners do not see it.
     expect(followed).toEqual([true, true]);
     await until(() => !!document.querySelector('to-dialog.to-link-guard dialog[open]'));
   } finally {
@@ -86,25 +87,26 @@ test('the foot’s links are the chrome’s own and open as they are; the mark t
   }
 });
 
-// The templates dialog (Paul, 2026-10-11: "Align the previews to the far left"): each preview is its row's first column,
-// flush with the dialog's content edge (the heading's), and at the top of its row beside the template's name, however
-// long the blurb under the name; the Blank row's highlight is the same row, so its preview lines up with the others.
+// In the templates dialog each preview is in the first column of its row, at the edge of the dialog's content and at
+// the top beside the template's name. The Blank row has the same layout.
 async function openTemplates(shell: HTMLElement, app: string) {
   await until(() => !!shell.querySelector('.to-app'));
   const tpl = shell.querySelector<HTMLElement>(`.to-app[aria-label="${app}"] to-templates`) as ToTemplates;
   tpl.show();
-  // Blank is drawn at once, its preview with it; the templates come with their file. Waiting on the first preview alone
-  // measured Blank by itself when the file was slow (main, 2026-10-12: "no blurb taller than its preview: 0/94"), so
-  // the wait is for the templates themselves, every one with its preview.
+  // Blank is drawn at once, and the templates come with their file. Wait for all templates and their previews, or only
+  // Blank may be measured.
   await until(() => {
     const options = tpl.querySelectorAll('dialog[open] [role=option]');
     return options.length > 1 && [...options].every((o) => !!o.querySelector('svg'));
   });
-  // Measured in the site's own type: the self-hosted faces are loaded before a height is read.
+  // Load the site's fonts before measuring heights.
   await document.fonts.ready;
   return tpl;
 }
-/** Each preview against the heading's edge (the left, or the right in a right-to-left language) and its name's top. */
+/**
+ * The distance of each preview from the heading's edge (left, or right in a right-to-left language) and from the top of
+ * its name.
+ */
 function previews(tpl: ToTemplates) {
   const rtl = getComputedStyle(tpl.dialog).direction === 'rtl';
   const h = tpl.dialog.querySelector('h2')!.getBoundingClientRect();
@@ -120,18 +122,19 @@ for (const [w, h] of [
   [390, 844],
   [1100, 800],
 ] as const)
-  test(`at ${w}px each template's preview sits at the dialog's content edge and at the top of its row, beside its name`, async () => {
+  test(`at ${w}px template previews line up at the left, beside the name`, async () => {
     await page.viewport(w, h);
     const tpl = await openTemplates(await mount(''), 'Word Processor');
     try {
       const rows = previews(tpl);
-      // A blurb taller than the preview is there to be beside (Cover letter's five lines on a phone).
+      // At least one blurb is taller than its preview, such as Cover letter's five lines on a phone.
       if (w === 390)
         expect(
           rows.some((r) => r.long),
           `no blurb taller than its preview: ${rows.map((r) => `${Math.round(r.blurb)}/${Math.round(r.thumb)}`).join(' ')}`,
         ).toBe(true);
-      // One column on a phone: every preview at the edge; two on a wide screen: the first column's.
+      // On a phone there is one column, with all previews at the edge. On a wide screen there are two, and the first
+      // column's are.
       const edges = rows.map((r) => Math.round(r.edge));
       if (w === 390) expect(edges.every((e) => Math.abs(e) < 1)).toBe(true);
       else expect(Math.abs(Math.min(...edges))).toBeLessThan(1);
@@ -141,7 +144,7 @@ for (const [w, h] of [
     }
   });
 
-test('right to left, the previews sit at the far right, at the top of their rows', async () => {
+test('right to left, the previews are at the right, at the top of their rows', async () => {
   await page.viewport(390, 844);
   const shell = await mount('');
   await setLanguage('ar');
@@ -158,9 +161,8 @@ test('right to left, the previews sit at the far right, at the top of their rows
   }
 });
 
-// The home page's rows (Paul, 2026-10-11: "Align the icons in the main menu to the top so they stay there when we zoom"):
-// at 200% an app's name wraps between its words, and its icon stays beside the first line.
-test('at the largest size on a phone, an app whose name wraps keeps its icon beside the first line', async () => {
+// At 200% an app's name wraps, and its icon stays beside the first line.
+test('at the largest size on a phone, a wrapped app name keeps its icon at the first line', async () => {
   await page.viewport(390, 844);
   keepSize(SIZE_MAX);
   const shell = await mount('');
@@ -170,27 +172,26 @@ test('at the largest size on a phone, an app whose name wraps keeps its icon bes
   expect(rows.filter((r) => !r.beside && !r.under)).toEqual([]);
 });
 
-// The search over the documents (Paul, 2026-10-12: "Get rid of 'search your documents' if there are no documents or we
-// are in private mode"): there only when Save in browser is on and something is kept.
-test('no search box under Private, a library in memory or not; none when Saved with nothing kept; the box once one is kept', async () => {
+// The home page has a search box only when Save in browser is on and a document is kept.
+test('the search box shows only when documents are kept', async () => {
   const { keep, forgetAll } = await import('../../src/kit/share/library.ts');
   const { setKeeping, store } = await import('../../src/kit/core/store.ts');
   const doc = { id: 'a', app: 'write', title: 'Plans', hash: `#/b2/write/${encodeDoc('---\ntitle: Plans\n---\nGo.\n')}`, at: Date.now() };
   try {
-    // Private, a list written to the visit's memory as an old build did.
+    // Save in browser is off, but the list of documents is in the visit's memory, as an old version wrote it.
     setKeeping(false);
     store.set('tinyoffice.library', JSON.stringify([doc]));
     let shell = await mount('');
     await until(() => !!shell.querySelector('.to-app'));
     expect(shell.querySelector('.to-search')).toBeNull();
     expect(shell.querySelector('.to-drive')).toBeNull();
-    // Saved, nothing kept.
+    // On, with nothing kept.
     setKeeping(true);
     forgetAll();
     shell = await mount('');
     await until(() => !!shell.querySelector('.to-app'));
     expect(shell.querySelector('.to-search')).toBeNull();
-    // Saved, one kept.
+    // On, with one document.
     keep(doc);
     shell = await mount('');
     await until(() => !!shell.querySelector('.to-search'));
@@ -201,9 +202,8 @@ test('no search box under Private, a library in memory or not; none when Saved w
   }
 });
 
-// The kept documents under an app line up with it (Paul, 2026-10-12: "The preview documents are supposed to be aligned
-// with the app names and icons. They're indented very much to the right"): a preview's edge on the icon's, the gap from
-// the preview to the words the gap from the icon to the name, and "n more" with them.
+// Kept documents under an app line up with it: the preview with the app's icon, and the title with the app's name. "n
+// more" lines up too.
 async function drive(lang: string | null) {
   const { keep, forgetAll } = await import('../../src/kit/share/library.ts');
   const { setKeeping } = await import('../../src/kit/core/store.ts');
@@ -220,7 +220,8 @@ async function drive(lang: string | null) {
   const app = shell.querySelector<HTMLElement>('.to-app:has(.to-drive)')!;
   const rtl = getComputedStyle(app).direction === 'rtl';
   const box = (sel: string) => app.querySelector(sel)!.getBoundingClientRect();
-  // The start edge (left, or right in a right-to-left language), and how far past `from`'s far edge `to` begins.
+  // The start edge (left, or right in a right-to-left language), and the gap between the end of `from` and the start of
+  // `to`.
   const start = (r: DOMRect) => (rtl ? -r.right : r.left);
   const after = (from: DOMRect, to: DOMRect) => (rtl ? from.left - to.right : to.left - from.right);
   const ico = box('.to-app-open > .to-icon');
@@ -260,9 +261,8 @@ for (const [w, h, lang] of [
     }
   });
 
-// The wordmark stands on the apps' edge (Paul, 2026-10-12: "On desktop, keep the logo aligned with the list of apps
-// below"): its first letter on the first app's icon's edge at every width, the header's start the column's start and the
-// wordmark's margin the row's inset; at 390 the header is still one row, the wordmark beside the menu button.
+// The wordmark's first letter lines up with the first app's icon at all widths. At 390 the header is still one row,
+// with the wordmark beside the menu button.
 for (const [w, h, lang] of [
   [1440, 900, null],
   [1100, 800, null],
@@ -288,7 +288,7 @@ for (const [w, h, lang] of [
     const ico = shell.querySelector('.to-app-open > .to-icon')!.getBoundingClientRect();
     const off = rtl ? ico.right - words.right : words.left - ico.left;
     expect(Math.abs(off), `the wordmark ${off}px off the icon's edge`).toBeLessThan(1);
-    // One row: the header its token's height, the words inside it and clear of the menu button.
+    // The header is one row: as tall as its token says, with the text inside it and clear of the menu button.
     const header = shell.querySelector<HTMLElement>('.to-header')!;
     const probe = document.createElement('i');
     probe.style.cssText = 'position:absolute;display:block;height:var(--to-header-h)';
@@ -303,10 +303,9 @@ for (const [w, h, lang] of [
     expect(rtl ? burger.right - words.left : words.right - burger.left, 'the wordmark runs under the menu button').toBeLessThanOrEqual(0);
   });
 
-// A press at the spot the templates list opened under is not a choice for the first moment (Paul, 2026-10-12: "Sometimes
-// when I click a template the link to an app underneath opens up"): the list's first rows land where the button was, and
-// a double tap, a slow tap or a finger that pressed again chose Blank and opened the app. Real presses, through the
-// browser's own input (touch emulated, as a phone's), at points in this frame mapped to the page's.
+// When the templates list opens, its first rows are where the button was. For a moment, presses at that spot are
+// ignored, so that a double or slow tap does not choose a template. The tests use real input events from the browser,
+// with touch emulated, at points in this frame converted to the page's.
 function onPage(x: number, y: number): { x: number; y: number } {
   const f = window.frameElement?.getBoundingClientRect();
   const s = f ? f.width / innerWidth : 1;
@@ -327,19 +326,22 @@ const middle = (el: Element): [number, number] => {
   const r = el.getBoundingClientRect();
   return [r.left + r.width / 2, r.top + r.height / 2];
 };
-/** A home page with the Outliner's list ready to open under a finger or a mouse, and what to read after a press. */
+/**
+ * A home page with the Outliner's templates ready to open by a finger or a mouse, and functions that read the result of
+ * a press.
+ */
 async function underPress(w: number, h: number) {
   await page.viewport(w, h);
   const shell = await mount('');
   await until(() => !!shell.querySelector('.to-app'));
   const tpl = shell.querySelector<HTMLElement>('.to-app[aria-label="Outliner"] to-templates') as ToTemplates;
-  // The templates are in before the press, so the list does not grow under the finger while the test reads it.
+  // The templates are loaded before the press, so that the list does not grow while the test reads it.
   await preloadTemplates(tpl.app);
   return { tpl, open: () => tpl.dialog.open, hash: () => location.hash };
 }
 const touch = (on: boolean) => cdp().send('Emulation.setTouchEmulationEnabled', on ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
 
-test('390×844 with a finger: taps again where the templates button was, 120, 300 and 700 ms on, choose nothing; a tap there 600 ms after the last chooses', async () => {
+test('390×844, touch: repeated taps on the templates button choose nothing', async () => {
   await touch(true);
   try {
     const { tpl, open, hash } = await underPress(390, 844);
@@ -347,7 +349,7 @@ test('390×844 with a finger: taps again where the templates button was, 120, 30
     await tap(x, y);
     await until(open, 'the list never opened');
     const at = performance.now();
-    // What the spot holds once the list is open: an option (Blank, on a phone), the one a second tap chose.
+    // The option now at that spot (Blank, on a phone), which a second tap would choose.
     expect(document.elementFromPoint(x, y)?.closest('[role=option]'), 'no option under the button').toBeTruthy();
     for (const gap of [120, 300, 700]) {
       await until(() => performance.now() - at >= gap, 2000);
@@ -356,7 +358,7 @@ test('390×844 with a finger: taps again where the templates button was, 120, 30
       expect(open(), `a tap ${gap} ms on closed the list`).toBe(true);
       expect(hash(), `a tap ${gap} ms on opened an app`).toBe('');
     }
-    // The rule lapses: the spot pressed again past the half second chooses the option there.
+    // After half a second the spot works again and a press chooses the option.
     await tick(600);
     await tap(x, y);
     await until(() => !open(), 'a tap 600 ms after the last chose nothing');
@@ -367,7 +369,7 @@ test('390×844 with a finger: taps again where the templates button was, 120, 30
   }
 });
 
-test('390×844 with a finger: a tap 120 ms after the list opened, on an option 40px or more away, chooses it', async () => {
+test('390×844, touch: a quick tap at least 40px away does choose an option', async () => {
   await touch(true);
   try {
     const { tpl, open, hash } = await underPress(390, 844);
@@ -375,7 +377,7 @@ test('390×844 with a finger: a tap 120 ms after the list opened, on an option 4
     await tap(x, y);
     await until(open, 'the list never opened');
     const at = performance.now();
-    // A template's row, not the one under the spot (Blank, whose middle may be that far along its row).
+    // Use a template's row, not the one at the spot (Blank is wide enough for its middle to be that far away).
     const under = document.elementFromPoint(x, y)?.closest('[role=option]');
     const away = [...tpl.dialog.querySelectorAll('[role=option]')]
       .filter((o) => o !== under)
@@ -390,7 +392,7 @@ test('390×844 with a finger: a tap 120 ms after the list opened, on an option 4
   }
 });
 
-test('1100 wide with a mouse: a double click on the templates button leaves the list open with nothing chosen', async () => {
+test('1100 wide, mouse: a double click on the templates button chooses nothing', async () => {
   const { tpl, open, hash } = await underPress(1100, 800);
   try {
     const [x, y] = middle(tpl.button);
@@ -399,7 +401,7 @@ test('1100 wide with a mouse: a double click on the templates button leaves the 
     await tick(40);
     expect(open()).toBe(true);
     expect(hash()).toBe('');
-    // A key still chooses at once: Enter on the option in hand.
+    // A key is not ignored: Enter chooses the focused option at once.
     tpl.listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     tpl.listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await until(() => !open(), 'Enter chose nothing');
@@ -409,8 +411,9 @@ test('1100 wide with a mouse: a double click on the templates button leaves the 
   }
 });
 
-// Last in the file: the version once read is kept (kit/core/version.ts running), so the foot of every mount after this would carry it.
-test('the foot ends with the build’s version once /version.json is read: its tag, or its commit’s first seven letters (Paul, 2026-10-12)', async () => {
+// This test is last, because the version is cached once read (kit/core/version.ts) and would then show in the footer in
+// later tests.
+test('the footer shows the version from /version.json, as a tag or a short commit', async () => {
   const real = globalThis.fetch;
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -430,7 +433,7 @@ test('the foot ends with the build’s version once /version.json is read: its t
   }
 });
 
-test('documents of two apps or more are one list above the apps, the newest five, each with its app; one app’s alone are under it only', async () => {
+test('with documents of two apps, the newest five are listed above the apps', async () => {
   const { keep, forgetAll } = await import('../../src/kit/share/library.ts');
   const { setKeeping } = await import('../../src/kit/core/store.ts');
   const put = (id: string, app: string, ago: number) => keep({ id, app, title: id, hash: `#/v2/${app}/${encodeDoc(`---\ntitle: ${id}\n---\nGo.\n`)}`, at: Date.now() - ago });
@@ -450,7 +453,7 @@ test('documents of two apps or more are one list above the apps, the newest five
     expect(shell.querySelector('.to-recent h2')!.textContent).toBe('Recent documents');
     expect(titles(shell)).toEqual(['Pitch', 'Letter', 'List 0', 'List 1', 'List 2']);
     expect(shell.querySelector('.to-recent small')!.textContent).toMatch(/^Slide Deck · |^Presentation Builder · /);
-    // Forgotten there, it is gone everywhere; a search puts the list away.
+    // A document that is forgotten there is gone from all lists. A search hides the list.
     shell.querySelector<HTMLButtonElement>('.to-recent li button')!.click();
     await until(() => titles(shell)[0] === 'Letter');
     expect(shell.textContent).not.toContain('Pitch');

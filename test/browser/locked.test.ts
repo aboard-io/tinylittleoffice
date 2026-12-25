@@ -1,7 +1,6 @@
-// A document locked with a password, placed inside another (kit/share/locked.ts, kit/ui/locked-doc.ts): the editor
-// draws the locked card, a tap asks for the password, and opened the card draws the document for this visit
-// while the outer link goes on holding the sealed one; a slide the same; the embed view of a locked link is
-// the locked card with Unlock, and of a broken one says it cannot be read.
+// A document locked with a password inside another document (kit/share/locked.ts, kit/ui/locked-doc.ts). It is drawn as
+// a locked card. After the password is given it is drawn for this visit, while the outer link still holds the
+// ciphertext. Also the embed view of a locked link and of a broken one.
 import { test, expect, afterEach } from 'vitest';
 import { mount, until } from './helpers.ts';
 import { decodeDoc, encodeDoc } from '../../src/kit/core/codec.ts';
@@ -21,10 +20,10 @@ afterEach(() => {
 });
 
 const inner = '---\ntitle: Salaries\n---\nThe secret words\n';
-/** A fresh seal each time: a password given in one test opens nothing in the next. */
+/** Encrypts anew each time, so that a password given in one test does not open the document in the next. */
 const sealed = async () => pack(inner, await lockWith('pw'));
 
-/** A password typed into the open unlock dialog, and Unlock. */
+/** Types a password in the open dialog and presses Unlock. */
 async function tryPassword(root: ParentNode, pw: string) {
   await until(() => !!root.querySelector('to-dialog.to-unlock-dialog dialog[open] .to-unlock-field'));
   const field = root.querySelector<HTMLInputElement>('to-dialog.to-unlock-dialog dialog[open] .to-unlock-field')!;
@@ -33,7 +32,7 @@ async function tryPassword(root: ParentNode, pw: string) {
   root.querySelector<HTMLButtonElement>('to-dialog.to-unlock-dialog dialog[open] .to-unlock-go')!.click();
 }
 
-test('the Word Processor: the locked card, a tap asks for the password, opened it draws the document; the link keeps the seal', async () => {
+test('in the Word Processor a locked card opens with its password, and the link keeps it locked', async () => {
   const payload = await sealed();
   const text = write({ head: {}, blocks: [{ k: 'p', runs: [{ t: 'Before' }] }, lockedFence('write', payload), { k: 'p', runs: [{ t: 'After' }] }] });
   const shell: ToShell = await mount(`#/b2/write/${encodeDoc(text)}`);
@@ -42,7 +41,7 @@ test('the Word Processor: the locked card, a tap asks for the password, opened i
   expect(card.querySelector('.to-locked-open svg')!.innerHTML).toContain('Locked with a password');
   expect(card.querySelector('figcaption')!.textContent).toContain('Locked document');
   expect(card.querySelector('figcaption small')!.textContent).toBe('Word Processor');
-  // Nothing asked until the card is tapped.
+  // Nothing asks until the card is tapped.
   expect(document.querySelector('to-dialog.to-locked-unlock')).toBeNull();
   card.querySelector<HTMLButtonElement>('.to-locked-open')!.click();
   await tryPassword(document, 'nope');
@@ -52,13 +51,13 @@ test('the Word Processor: the locked card, a tap asks for the password, opened i
   expect(document.querySelector('to-dialog.to-locked-unlock')).toBeNull();
   expect(card.querySelector('svg')!.innerHTML).toContain('The secret words');
   expect(card.querySelector('figcaption b')!.textContent).toBe('Salaries');
-  // The outer document still holds the sealed link, and nothing of what it opened to.
+  // The outer document still has the locked link and none of the decrypted text.
   const now = decodeDoc(parseHash(location.hash).payload);
   expect(now).toContain(`#/b2/write/${payload}`);
   expect(now).not.toContain('secret');
 });
 
-test('a slide: the locked card; a tap asks for the password, and opened, the slide draws the document', async () => {
+test('on a slide a locked card opens with its password too', async () => {
   const payload = await sealed();
   const text = write({ head: {}, blocks: [{ k: 'h', level: 2, runs: [{ t: 'Numbers' }] }, lockedFence('write', payload)] });
   const shell = await mount(`#/b2/deck/${encodeDoc(text)}`);
@@ -71,13 +70,13 @@ test('a slide: the locked card; a tap asks for the password, and opened, the sli
   expect(decodeDoc(parseHash(location.hash).payload)).not.toContain('secret');
 });
 
-test('the embed view of a locked link: the locked card and Unlock; the password shows the pages', async () => {
+test('the embed view of a locked link has Unlock, and then shows the pages', async () => {
   const payload = await sealed();
   const shell = await mount(`#/b2/write.embed/${payload}`);
   await until(() => !!shell.querySelector('.to-embed-locked .to-display-page svg'));
   expect(shell.querySelector('.to-embed-locked .to-display-page svg')!.innerHTML).toContain('Locked with a password');
   expect(shell.querySelector('.to-embed-title')!.textContent).toBe('Locked document');
-  // Framed on another site, nothing opens over the page until Unlock is pressed.
+  // In a frame on another site, no dialog opens until Unlock is pressed.
   expect(shell.querySelector('to-dialog.to-unlock-dialog dialog[open]')).toBeNull();
   shell.querySelector<HTMLButtonElement>('.to-embed-locked .to-unlock-open')!.click();
   await tryPassword(shell, 'pw');
@@ -86,14 +85,14 @@ test('the embed view of a locked link: the locked card and Unlock; the password 
   expect(shell.querySelector('.to-embed-title')!.textContent).toBe('Salaries');
 });
 
-test('the embed view of a link that cannot be read says so, rather than a blank page', async () => {
+test('the embed view of a broken link says that it cannot be read', async () => {
   const shell = await mount('#/b2/write.embed/zzzzzz');
   await until(() => !!shell.querySelector('.to-empty'));
   expect(shell.querySelector('.to-empty')!.textContent).toContain('can’t be read');
   expect(shell.querySelector('.to-embed .to-display-page')).toBeNull();
 });
 
-test('Edit: opened with its password, edited in its own app, sealed again under the same password', async () => {
+test('Edit opens a locked document in its app and locks it again with the same password', async () => {
   const { editFence } = await import('../../src/kit/ui/doc-dialog.ts');
   const { unlock } = await import('../../src/kit/share/privacy.ts');
   const payload = await sealed();
@@ -113,7 +112,7 @@ test('Edit: opened with its password, edited in its own app, sealed again under 
   expect((await unlock('pw', again.payload))?.text).toBe(inner.replace('secret', 'open'));
 });
 
-test('a sealed document, unlocked: the tab title and the library carry no title; the page itself still shows it', async () => {
+test("the tab's title and the library do not show a locked document's title", async () => {
   setKeeping(true);
   store.remove('tinyoffice.library');
   try {
@@ -134,7 +133,7 @@ test('a sealed document, unlocked: the tab title and the library carry no title;
   }
 });
 
-test('a locked document left while its last words are being sealed: they stay its own, and the document gone to keeps its link and its entry', async () => {
+test('leaving while the last edit is being encrypted does not mix two documents', async () => {
   setKeeping(true);
   store.remove('tinyoffice.library');
   try {
@@ -147,7 +146,7 @@ test('a locked document left while its last words are being sealed: they stay it
     const was = library()[0].hash;
     shell.querySelector('to-write-editor')!.dispatchEvent(new CustomEvent('docchange', { detail: inner.replace('words', 'and last words'), bubbles: true }));
     shell.flushLink();
-    // At once, as the back button does it: the seal is still being made.
+    // Leave at once, as the back button does, while the encryption is running.
     const other = `#/b2/write/${encodeDoc('Another document\n')}`;
     history.replaceState(null, '', other);
     window.dispatchEvent(new HashChangeEvent('hashchange'));

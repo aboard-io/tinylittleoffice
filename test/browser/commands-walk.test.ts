@@ -1,8 +1,8 @@
-// A walk over the command registry (src/kit/core/commands.ts): in each app, from a document of its own templates and from
-// the states its commands need (a card in hand, rows chosen, a slide presented, a shape chosen, a pen drawing, words
-// typed in a row, a thing open), every command in force is run as its bar, menu, context bar or key would run it. None
-// throws, nothing it starts is left failing, and the document stays one the kernel writes back byte for byte. The walk
-// is also what runs the commands no other test reaches, for the registry's lint that every command is run by a test.
+// Runs all the commands in the registry (src/kit/core/commands.ts). For each app, from its templates and in the states
+// its commands need (a selected card, selected rows, a presented slide, a selected shape, and so on), each enabled
+// command runs as its button, menu or key would run it. No command may throw or leave a rejected promise, and the
+// document must stay canonical. The registry's lint requires that a test runs each command, and for some this is the
+// only one.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { mount, tick, until } from './helpers.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
@@ -16,7 +16,7 @@ import type { ToShell } from '../../src/kit/core/shell.ts';
 import { setLoop } from '../../src/apps/anim/model.ts';
 import type { ToText } from '../../src/kit/text/text.ts';
 
-// What the walk opens that would leave the page: a new tab, the printer, a question.
+// Stubs for what would leave the page: a new tab, the printer, a question.
 beforeEach(() => {
   vi.spyOn(window, 'open').mockImplementation(() => null);
   vi.spyOn(window, 'print').mockImplementation(() => undefined);
@@ -29,19 +29,19 @@ afterEach(() => vi.restoreAllMocks());
 type Ed = any;
 interface State {
   name: string;
-  /** The template the walk begins from (an id of the app's templates). */
+  /** The id of the app's template to start from. */
   tpl: string;
-  /** What the commands of this state need, set on the editor. */
+  /** Sets up the editor for the commands of this state. */
   set?: (ed: Ed, shell: ToShell) => unknown;
 }
 
-/** Everything a command left open, closed: dialogs (their questions answered with nothing), menus, the drawer, the palette. */
+/** Closes whatever a command left open: dialogs, menus, the drawer and the search. Questions get no answer. */
 function closeAll() {
   for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close();
   for (const p of document.querySelectorAll<HTMLElement>('[popover]:popover-open')) if (!p.matches('.to-context')) p.hidePopover();
 }
 
-/** One state of one app: every command in force, run; what failed, by id. */
+/** Runs each enabled command in one state of one app, and returns the failures by id. */
 async function walk(app: string, s: State): Promise<string[]> {
   const def = appOf(app)!;
   const tpl = (await def.templates()).find((x) => x.id === s.tpl)!;
@@ -58,7 +58,8 @@ async function walk(app: string, s: State): Promise<string[]> {
   let current = '';
   const onError = (e: ErrorEvent | PromiseRejectionEvent) => {
     const reason = 'reason' in e ? e.reason : e.error;
-    // A clipboard the test browser refuses, and a picture or a map tile it cannot fetch, are the browser's, not the command's.
+    // Errors that come from the test browser and not the command: a refused clipboard, and images or map tiles that
+    // cannot load.
     if (/clipboard|Document is not focused|NotAllowedError|Failed to fetch|NetworkError/i.test(String(reason?.message ?? reason))) return;
     fail(current || 'between commands', reason);
   };
@@ -71,7 +72,7 @@ async function walk(app: string, s: State): Promise<string[]> {
     [KIT_COMMANDS.filter((c) => c.id !== 'kit.shortcuts'), () => shell.page],
   ];
   const original = ed.value as string;
-  /** Each command from the state as it was set: the document put back and the state set again, so no command's turn depends on the one before. */
+  /** The document and the state are reset before each command, so that commands do not affect each other. */
   const reset = async () => {
     closeAll();
     if (ed.value !== original) {
@@ -111,7 +112,7 @@ async function walk(app: string, s: State): Promise<string[]> {
   window.removeEventListener('error', onError);
   window.removeEventListener('unhandledrejection', onError);
   closeAll();
-  // The document as it is now is one the kernel writes back as it reads it.
+  // The document must be canonical: written, read and written again it is the same.
   const text = (shell.editor as Ed).value as string;
   if (write(parse(text)) !== text) failed.push(`${s.name}: the document no longer round-trips`);
   return failed;
@@ -192,7 +193,7 @@ const PLAN: Record<string, State[]> = {
 };
 
 for (const [app, states] of Object.entries(PLAN))
-  test(`every command of ${app} in force runs, in each of its states, and leaves a document the kernel keeps`, { timeout: 60000 }, async () => {
+  test(`all enabled commands of ${app} run and leave a canonical document`, { timeout: 60000 }, async () => {
     const failed: string[] = [];
     for (const s of states) failed.push(...(await walk(app, s)));
     expect(failed).toStrictEqual([]);

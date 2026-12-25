@@ -1,5 +1,5 @@
-// Every preview is the one 4:3 box whatever the page's shape, the page scaled to cover it and cropped from the top:
-// 96 by 72 in the templates list beside words that ellipsise, 72 by 54 for a kept document, 48 by 36 in the found list.
+// Thumbnails are the same 4:3 box for all page shapes. The page is scaled to cover the box and cropped from the top.
+// The box is 96 by 72 in the templates list, 72 by 54 for a kept document and 48 by 36 in search results.
 import { test, expect } from 'vitest';
 import { render, html } from 'lit';
 import '../../src/kit/ui/home.ts';
@@ -12,13 +12,13 @@ import { UI } from '../../src/kit/draw/icons.ts';
 import { until } from './helpers.ts';
 import { remScale } from '../../src/kit/ui/zoom.ts';
 
-/** A box on the screen in sixteenths of a rem, at the default size (a rem is kit/ui/zoom.ts BASE × 16px). */
+/** An element's size in sixteenths of a rem at the default size (a rem is BASE × 16px, kit/ui/zoom.ts). */
 const css = (r: DOMRect) => ({ width: r.width / remScale(), height: r.height / remScale() });
 import '../../src/styles.css';
 
 const SHAPES: Record<string, [number, number]> = { Letter: [85, 110], Slide: [1600, 900], Page: [400, 300], Strip: [1300, 240] };
 
-test('the templates list: every page, portrait, slide, wide or a strip, in the one 96 by 72 box, cropped to cover it; the view is asked for a thumbnail', async () => {
+test('in the templates list pages of all shapes fill the same 96 by 72 box', async () => {
   document.body.innerHTML = '<div id="box"></div>';
   const asked: (ViewOpts | undefined)[] = [];
   const long = 'A template whose name is far too long to sit beside a wide thumbnail on a phone, or beside one in the widest column a desktop gives it';
@@ -51,14 +51,14 @@ test('the templates list: every page, portrait, slide, wide or a strip, in the o
   const thumbs = [...el.listbox.querySelectorAll<HTMLElement>('.to-thumb')].map((x) => css(x.getBoundingClientRect()));
   expect(thumbs.map((r) => Math.round(r.width))).toEqual([96, 96, 96, 96, 96]);
   for (const r of thumbs) expect(Math.round(r.height)).toBe(72);
-  // The drawing covers the box and is cut, not letterboxed: the SVG fills the box and slices from the top.
+  // The SVG fills the box and is cropped from the top, with no empty bands.
   for (const svg of el.listbox.querySelectorAll<SVGSVGElement>('.to-thumb svg')) {
     expect(svg.getAttribute('preserveAspectRatio')).toBe('xMidYMin slice');
     const r = css(svg.getBoundingClientRect());
     expect([Math.round(r.width), Math.round(r.height)]).toEqual([94, 70]); // inside the box's 1px border
   }
   expect(asked.every((o) => o?.small && o.thumb)).toBe(true);
-  // The words beside the widest: the name on one line, cut with an ellipsis; nothing wider than the list.
+  // The name beside the widest one is one line, cut with an ellipsis, and nothing is wider than the list.
   const row = el.listbox.querySelectorAll<HTMLElement>('.to-option')[4];
   const name = row.querySelector<HTMLElement>('.to-option-words > span')!;
   expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
@@ -67,7 +67,7 @@ test('the templates list: every page, portrait, slide, wide or a strip, in the o
   el.hide();
 });
 
-test('a kept document’s preview: a slide and a portrait page are the same 72 by 54 box, and 48 by 36 in the found list', async () => {
+test("a kept document's thumbnail is 72 by 54, or 48 by 36 in search results", async () => {
   const slide = routeHash('deck', encodeDoc('# A talk\n\nWords on a slide\n'));
   const letter = routeHash('write', encodeDoc('# A letter\n\nDear Sam,\n'));
   document.body.innerHTML = `<div style="display:flex"><to-preview hash="${slide}"></to-preview><to-preview hash="${letter}"></to-preview></div><div class="to-found" style="display:flex"><to-preview hash="${slide}"></to-preview></div>`;

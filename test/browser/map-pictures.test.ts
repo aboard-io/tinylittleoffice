@@ -1,8 +1,6 @@
-// A trip's map drawn anywhere is a picture of the ground (Paul, 2026-10-12: "The map shows the locations but not the map
-// itself"), drawn by MapLibre from OpenFreeMap (apps/trip/picture.ts; Paul, 2026-11-27, off OpenStreetMap's tile
-// servers): a slide that holds a trip leaves a box under its places that the picture fills, and the plain ground with the
-// Map switch off; a preview card of a trip has it written in before it is drawn to pixels, and still comes when it does
-// not. The drawer is stubbed here (kit/draw/maps.ts drawsMaps): no network and no WebGL in a test.
+// A map image in exports and cards. MapLibre draws the map of a trip from OpenFreeMap (apps/trip/picture.ts): on a
+// slide it fills a box left under the pins, and on a preview card it is added before the card is turned into pixels.
+// The function that draws is stubbed here (drawsMaps in kit/draw/maps.ts), so the tests need no network or WebGL.
 import { afterEach, expect, test, vi } from 'vitest';
 import '../../src/styles.css';
 import '../../src/apps/deck/editor.ts';
@@ -18,7 +16,7 @@ import { until } from './helpers.ts';
 
 const HERE = 'Place | Lat:number | Lon:number\n--- | --- | ---\nGrand Army Plaza | 40.6741 | -73.9708\n';
 
-/** A 1 by 1 PNG of pure red, as a data: URL: the picture the stubbed drawer answers. */
+/** A 1 by 1 red PNG as a data: URL, which the stub returns. */
 async function redPixel(): Promise<string> {
   const c = new OffscreenCanvas(1, 1);
   const g = c.getContext('2d')!;
@@ -27,7 +25,7 @@ async function redPixel(): Promise<string> {
   const blob = await c.convertToBlob({ type: 'image/png' });
   return `data:image/png;base64,${btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())))}`;
 }
-/** The drawer stubbed: each box asked for, answered with `picture` (null: it cannot be drawn). */
+/** Stubs the map: records each box requested and answers with `picture`, or null when it cannot be drawn. */
 function drawer(picture: string | null) {
   const asked: string[] = [];
   drawsMaps(async (box) => (asked.push(box), picture));
@@ -53,7 +51,7 @@ async function deck(value: string): Promise<ToDeckEditor> {
 }
 const boxesOn = (el: HTMLElement) => [...el.querySelectorAll<SVGImageElement>('figure.deck-sub svg image[data-map]')];
 
-test('a slide that holds a trip leaves one box for its map, which the drawer fills once, with the credit; with the Map switch off, the plain ground', async () => {
+test('a trip on a slide has one map box, filled once, and none with the Map switch off', async () => {
   const red = await redPixel();
   const asked = drawer(red);
   installMaps();
@@ -64,7 +62,7 @@ test('a slide that holds a trip leaves one box for its map, which the drawer fil
   await until(() => boxes[0].getAttribute('href') === red);
   expect(asked).toEqual([boxes[0].dataset.map]);
   expect(document.querySelector('figure.deck-sub svg a')?.textContent).toBe('OpenFreeMap © OpenMapTiles © OpenStreetMap');
-  // Drawn again (the slide put on the page anew), the box is not drawn again: once a visit.
+  // When the slide is drawn again, the box is not requested again in the same visit.
   const again = await deck(slide);
   await until(() => boxesOn(again)[0]?.getAttribute('href') === red);
   expect(asked).toHaveLength(1);
@@ -74,7 +72,7 @@ test('a slide that holds a trip leaves one box for its map, which the drawer fil
   expect(off.querySelector('figure.deck-sub svg')!.innerHTML).not.toMatch(/OpenStreetMap|<image/);
 });
 
-/** The site's /card, stubbed: the card posted, as its pixels. */
+/** Stubs the site's /card and returns the posted card's pixels. */
 function cardStub() {
   const posted: string[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -85,7 +83,7 @@ function cardStub() {
   });
   return posted;
 }
-/** How many of a PNG's pixels are the stub's red. */
+/** The number of pixels in a PNG that are the stub's red. */
 async function reds(base64: string): Promise<number> {
   const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'image/png' }));
   const c = new OffscreenCanvas(bitmap.width, bitmap.height);
@@ -97,12 +95,12 @@ async function reds(base64: string): Promise<number> {
   return n;
 }
 
-test('a card of a trip: the map drawn and written in, so the picture is not blank where it is; a map that cannot be drawn leaves the ground, and the card still comes', async () => {
+test("a trip's card has the map, and is still made when the map cannot be drawn", async () => {
   const asked = drawer(await redPixel());
   const posted = cardStub();
   expect(await cardFor('/card', 'https://example.test/#a', trip, HERE, 'The walk')).toBe('c1');
   expect(asked).toHaveLength(1);
-  // The map's box, on its picture: a great part of the card is the picture's red.
+  // A large part of the card is the map's red.
   expect(await reds(posted[0])).toBeGreaterThan(50_000);
   vi.unstubAllGlobals();
   const failing = drawer(null);
@@ -112,14 +110,14 @@ test('a card of a trip: the map drawn and written in, so the picture is not blan
   expect(await reds(failed[0])).toBe(0);
 });
 
-test('a box is MapLibre’s view of the same ground: its centre the stops’ centre, one zoom out for 512-pixel tiles, its size', () => {
+test("a box is converted to MapLibre's center, zoom and size", () => {
   const v = readTrip(parse('Place | Lat:number | Lon:number\n--- | --- | ---\nProspect Park | 40.6602 | -73.969\nConey Island | 40.5749 | -73.9859\n'));
   const box = /data-map="([^"]+)"/.exec(mapSvg(v, 320, 180, Infinity, true))![1];
   const [z] = box.split('/').map(Number);
   const view = viewOf(box);
   expect(view).toMatchObject({ zoom: z - 1, w: 320, h: 180 });
   expect(view.lon).toBeCloseTo((-73.969 + -73.9859) / 2, 3);
-  // The centre in Web Mercator, between the two latitudes (nearer the pole's side than their plain mean).
+  // The center in Web Mercator is not the mean of the two latitudes but nearer the pole.
   expect(view.lat).toBeGreaterThan(40.5749);
   expect(view.lat).toBeLessThan(40.6602);
   expect(view.lat).toBeCloseTo((40.6602 + 40.5749) / 2, 2);

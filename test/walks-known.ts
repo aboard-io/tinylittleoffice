@@ -1,18 +1,20 @@
-// What the walks (test/browser/walks.test.ts) have found and left for later: each a rule broken, the words of
-// the break it excuses, why it is left, and a seed that replays it. A walk meeting one goes on walking; one not met in
-// any walk of a full run (`npm run walks`) is fixed and comes out of this list.
+// Problems found by the walks (test/browser/walks.test.ts) and not fixed yet: the rule, the text of the failure it
+// excuses, the reason, and a seed that reproduces it. A walk that meets one continues. If a full run (`npm run walks`)
+// does not meet it, remove it from this list.
 export interface Known {
   id: string;
-  /** The rule it breaks (walks.test.ts: focus, back, modal, window, link, bar, overflow, names, keystroke, errors). */
+  /**
+   * The rule that it breaks (walks.test.ts: focus, back, modal, window, link, bar, overflow, names, keystroke, errors).
+   */
   rule: string;
-  /** The break's words it excuses, and nothing else. */
+  /** The text of the failure that is excused. */
   matches: RegExp;
-  /** Why it is left, and what would fix it. */
+  /** Why it is not fixed, and what would fix it. */
   why: string;
-  /** VITE_WALK_SEED (and the family and size) that replays it. */
+  /** VITE_WALK_SEED, with the family and the size, to reproduce it. */
   replay: string;
 }
 
 export const KNOWN: Known[] = [
-  // None is left. A new finding goes here with its rule, its words and its seed.
+  // There are none now.
 ];

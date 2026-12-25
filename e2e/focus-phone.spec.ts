@@ -1,9 +1,9 @@
 /**
- * A document opens with the focus where a person starts (docs/editing.md §1), on a phone (WebKit, 390 by 844):
- * every app's new document, and a template from the home page, take the focus in the editor and never scroll the
- * page; the title box never has it. Run on its own:
+ * Where the focus is when a document opens on a phone (WebKit, 390 by 844; docs/editing.md). All apps' new documents,
+ * and a template from the home page, put the focus in the editor, not in the title box, and do not scroll the page. Run
+ * alone:
  *
- *   PW_PORT=4428 npx playwright test e2e/focus-phone.spec.ts --workers=1
+ * PW_PORT=4428 npx playwright test e2e/focus-phone.spec.ts --workers=1
  */
 import { test, expect } from '@playwright/test';
 
@@ -21,7 +21,7 @@ const START: [string, string][] = [
   ['trip', 'to-trip-editor .trip-map'],
 ];
 
-test('every app opens with the focus where a person starts, the page not scrolled', async ({ page }, info) => {
+test('all apps open with the focus in the document and the page not scrolled', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -51,19 +51,20 @@ test('every app opens with the focus where a person starts, the page not scrolle
   expect(errors).toEqual([]);
 });
 
-test('while typing, the menu button fades with an edge of its own, and at 200% it does not fade at all', async ({ page }, info) => {
+test('while typing, the menu button is translucent with a border, but not at 200%', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const burger = page.locator('.to-burger');
   const look = () => burger.evaluate((el) => ({ opacity: getComputedStyle(el).opacity, edge: getComputedStyle(el).borderTopWidth }));
   await page.goto('/#/v1/write');
-  // A person's own tap in the words: editing (kit/ui/chrome.ts), where the opening focus is reading.
+  // A tap in the text starts editing (kit/ui/chrome.ts). The focus given on opening does not.
   await page.locator('to-write-editor to-text .tx').tap();
   await expect(page.locator('to-chrome[editing]')).toHaveCount(1);
   await expect.poll(look).toEqual({ opacity: '0.55', edge: '1px' });
-  // The largest size, kept on the device though the visit is private (kit/ui/zoom.ts SIZE_MAX), and opened anew.
+  // Set the largest size (SIZE_MAX in kit/ui/zoom.ts), which is stored on the device even with Save in browser off, and
+  // open the page again.
   await page.evaluate(() => localStorage.setItem('tinyoffice.size', '2'));
   await page.reload();
-  // A person's own tap in the words: editing (kit/ui/chrome.ts), where the opening focus is reading.
+  // A tap in the text starts editing (kit/ui/chrome.ts). The focus given on opening does not.
   await page.locator('to-write-editor to-text .tx').tap();
   await expect(page.locator('to-chrome[editing]')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.hasAttribute('data-large'))).toBe(true);

@@ -1,9 +1,9 @@
-// A language, chosen in the drawer: the shell draws again in it, and <html lang> follows.
+// Choosing a language in the drawer draws the shell again and changes <html lang>.
 import { test, expect } from 'vitest';
 import { register, setLanguage } from '../../src/kit/core/i18n.ts';
 import { mount, until } from './helpers.ts';
 
-test('an in-memory Spanish file takes over the shell when chosen', async () => {
+test('choosing Spanish loads its messages and redraws the shell', async () => {
   register(
     'es',
     `common-tiny-little-office = Oficinita Diminuta
@@ -27,7 +27,7 @@ drawer-match-device = Como el dispositivo
   expect(document.documentElement.dir).toBe('ltr');
   await until(() => shell.querySelector<HTMLInputElement>('.to-find')!.placeholder === 'Buscar app, plantilla o comando');
   expect(shell.querySelector('.to-burger')!.getAttribute('aria-label')).toBe('Menú');
-  // The name itself is said in the language (Paul, 2026-10-10).
+  // The site's name is translated too.
   await until(() => shell.querySelector('.to-header .to-brand')!.textContent!.trim() === 'Oficinita Diminuta');
   await until(() => document.title === 'Oficinita Diminuta');
   expect(shell.querySelector('.to-app-name')!.textContent).toBe('Procesador de textos');

@@ -1,6 +1,5 @@
-// A document locked with a password, placed inside another (kit/share/locked.ts): it goes in as its sealed link, the
-// text keeps it byte for byte, and every drawing of the outer document draws the locked card, never blank; a
-// link that cannot be read draws "cannot be read".
+// A document locked with a password inside another document (kit/share/locked.ts). It is stored as its encrypted link,
+// unchanged by the text, and is drawn as a locked card. A link that cannot be read is drawn as "cannot be read".
 import { test, expect, beforeAll } from 'vitest';
 import '../src/kit/core/apps.ts';
 import { appOf } from '../src/kit/core/apps.ts';
@@ -22,7 +21,7 @@ beforeAll(async () => {
 const link = () => `https://tinylittleoffice.com/${routeHash('write', sealed)}`;
 const outer = () => write({ head: {}, blocks: [{ k: 'p', runs: [{ t: 'Before' }] }, linkToFence(link())!, { k: 'p', runs: [{ t: 'After' }] }] });
 
-test('a sealed link goes in as itself, in a "locked" fence the text keeps byte for byte', () => {
+test('an encrypted link is stored in a "locked" fence, unchanged by the text', () => {
   const f = linkToFence(link()) as Extract<Block, { k: 'fence' }>;
   expect(f).toEqual({ k: 'fence', lang: LOCKED_LANG, body: `${LINK}write/${sealed}` });
   expect(f).toEqual(lockedFence('write', sealed));
@@ -30,26 +29,26 @@ test('a sealed link goes in as itself, in a "locked" fence the text keeps byte f
   const text = outer();
   expect(text).toContain(`\`\`\`locked\n${LINK}write/e`);
   expect(write(parse(text))).toBe(text);
-  // Nothing of the document is in the outer one: not its title, not a word.
+  // The outer document has nothing of its content, not even the title.
   expect(text).not.toContain('Salaries');
   expect(text).not.toContain('secret');
   // Its address is its own link.
   expect(fenceLink(f.lang, f.body, 'https://tinylittleoffice.com/')).toBe(link());
 });
 
-test('the locked card: the lock, the words, the app, at the app’s own small size', () => {
+test("the locked card shows the lock, the text and the app at the app's small size", () => {
   const page = lockedPage(`#/v1/sheet/${sealed}`, { small: true });
   const blank = appOf('sheet')!.view(appOf('sheet')!.blank(), { small: true })[0];
   expect([page.w, page.h]).toEqual([blank.w, blank.h]);
   expect(page.svg).toContain('Locked with a password');
   expect(page.svg).toContain('Spreadsheet');
   expect(page.alt).toBe('A Spreadsheet document, locked with a password');
-  // A link that is not a sealed document's (cut short, or of no app here) cannot be read, and says so.
+  // A link that is not a complete locked document of a known app is shown as unreadable.
   expect(lockedPage('#/v1/write/').svg).toContain('This document cannot be read.');
   expect(lockedPage(`#/v1/nope/${sealed}`).svg).toContain('This document cannot be read.');
 });
 
-test('opened this visit: drawn open in an editor alone; the pages and the files keep the locked card', () => {
+test('after its password is given it is drawn open only in an editor', () => {
   setOpened(sealed, inner);
   try {
     const body = `#/v1/write/${sealed}`;
@@ -76,14 +75,14 @@ test('opened this visit: drawn open in an editor alone; the pages and the files 
   }
 });
 
-test('the registry knows the fence, as it knows a QR code; a plain link still goes in as its text', () => {
+test('the registry knows the fence, and a plain link still becomes its text', () => {
   expect(lookup.appOf(LOCKED_LANG)?.name).toBe('Locked document');
   expect(appOf(LOCKED_LANG)).toBeUndefined();
   const plain = linkToFence(`https://tinylittleoffice.com/${routeHash('write', encodeDoc('Hello\n'))}`);
   expect(plain).toEqual({ k: 'fence', lang: 'write', body: 'Hello\n' });
 });
 
-test('a link cut short by ten characters does not open with the right password, and the words say it may be cut short, not that the password is wrong', async () => {
+test('a link that was cut says so, and not that the password is wrong', async () => {
   const cut = sealed.slice(0, -10);
   expect(await unseal('pw', sealed)).not.toBeNull();
   expect(await unseal('pw', cut)).toBeNull();

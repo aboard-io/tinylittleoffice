@@ -1,7 +1,6 @@
-// The commands on a phone: the context bar is a row of the bottom bar, beginning
-// with Cut, Copy and Paste, and nothing floats over the words; on a fine pointer it floats as before. The bar comes with
-// a person's focus in the document and goes with it (the Calculator's always shows); what of it needs nothing in hand is
-// a row of the drawer's This document. And the command palette (point 6): Mod+K, filtered as typed, Enter runs.
+// Commands on a phone. Selecting text puts Cut, Copy, Paste and the marks in the bottom bar, where a desktop has a
+// floating bubble. The bar shows while the document has the focus, except in apps whose bar always shows. The drawer
+// lists the app's commands that need no selection. Mod+K opens the search over all commands.
 import { afterEach, expect, test, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { mount, tick, until } from './helpers.ts';
@@ -35,7 +34,7 @@ async function write(): Promise<{ shell: ToShell; text: ToText }> {
 const bar = () => document.querySelector<HTMLElement>('.to-editor to-bar')!;
 const shown = (el: HTMLElement) => getComputedStyle(el).opacity === '1' && getComputedStyle(el).transform === 'none';
 const bubble = (text: ToText) => text.querySelector<HTMLElement>(':scope > to-context.tx-bubble > .to-context')!;
-/** Some words selected, as a finger's drag leaves them: the second paragraph's first word. */
+/** Selects the first word of the second paragraph, as a drag by a finger leaves it. */
 async function choose(text: ToText) {
   text.tx.focus();
   text.sel = { anchor: { block: 1, offset: 4 }, focus: { block: 1, offset: 9 } };
@@ -44,7 +43,7 @@ async function choose(text: ToText) {
   await frame();
 }
 
-test('on a phone a selection puts Cut, Copy, Paste and the marks in the bottom bar’s row, nothing floats over the words, and the row goes when the selection collapses', async () => {
+test("on a phone the selection's commands are in the bottom bar and nothing floats", async () => {
   await page.viewport(390, 844);
   await coarse(true);
   const { text } = await write();
@@ -57,7 +56,7 @@ test('on a phone a selection puts Cut, Copy, Paste and the marks in the bottom b
   expect(names.slice(0, 3)).toStrictEqual(['Cut', 'Copy', 'Paste']);
   expect(names).toContain('Bold');
   expect(names).toContain('Link');
-  // The row is the bottom bar's: across the column's foot, under the words chosen, never over them.
+  // The row is at the bottom of the column, below the selected text.
   await settled();
   const r = row.getBoundingClientRect();
   const chrome = document.querySelector('to-chrome')!.getBoundingClientRect();
@@ -65,10 +64,10 @@ test('on a phone a selection puts Cut, Copy, Paste and the marks in the bottom b
   expect(r.width).toBeCloseTo(chrome.width, 0);
   const words = document.getSelection()!.getRangeAt(0).getBoundingClientRect();
   expect(r.top).toBeGreaterThanOrEqual(words.bottom);
-  // The app's bar has stepped aside under it.
+  // The app's bar is hidden under it.
   expect(document.documentElement.hasAttribute('data-context-row')).toBe(true);
   expect(shown(bar())).toBe(false);
-  // The selection collapsed: the row goes, and the bar's own comes back.
+  // When the selection collapses the row closes and the bar returns.
   text.sel = { anchor: { block: 1, offset: 9 }, focus: { block: 1, offset: 9 } };
   await text.updateComplete;
   await until(() => !row.matches(':popover-open'));
@@ -77,7 +76,7 @@ test('on a phone a selection puts Cut, Copy, Paste and the marks in the bottom b
   expect(shown(bar())).toBe(true);
 });
 
-test('Copy in the row puts our words and our HTML on the clipboard; Cut takes them; Paste refused says to use the keyboard’s', async () => {
+test('on a phone Copy and Cut work, and a refused Paste gives a hint', async () => {
   await page.viewport(390, 844);
   await coarse(true);
   const { text } = await write();
@@ -95,26 +94,27 @@ test('Copy in the row puts our words and our HTML on the clipboard; Cut takes th
   await choose(text);
   bubble(text).querySelector<HTMLButtonElement>('button[aria-label="Copy"]')!.click();
   await until(() => wrote.length === 1);
-  // What the keys' copy writes (kit/text/clipboard.ts copyData): the TLO of the words, and our HTML.
+  // The same formats as copying with the keys (copyData in kit/text/clipboard.ts): TLO and our HTML.
   expect(wrote[0]['text/plain'].trim()).toBe('words');
   expect(wrote[0]['text/html']).toContain(GENERATOR);
   expect(wrote[0]['text/html']).toContain('words');
-  // Cut: the same, and the words gone.
+  // Cut copies the same and deletes the text.
   bubble(text).querySelector<HTMLButtonElement>('button[aria-label="Cut"]')!.click();
   await until(() => wrote.length === 2);
   await until(() => !text.tx.textContent!.includes('The words of'));
-  // Paste where the browser refuses a page the clipboard: a line under the row says to use the keyboard's.
+  // If the browser refuses clipboard access, a line under the row says to use the keyboard's Paste.
   await choose(text);
   bubble(text).querySelector<HTMLButtonElement>('button[aria-label="Paste"]')!.click();
   await until(() => !!bubble(text).querySelector('.to-context-hint'));
   expect(bubble(text).querySelector('.to-context-hint')!.textContent).toContain('keyboard');
 });
 
-test('Paste in the row, where the browser allows it, reads our words and our HTML and puts them in through the editor’s paste', async () => {
+test("Paste in the row uses the editor's paste where the browser allows it", async () => {
   await page.viewport(390, 844);
   await coarse(true);
   const { text } = await write();
-  // What another document's Copy wrote (kit/text/clipboard.ts copyData): the TLO, and our HTML carrying the exact runs.
+  // The formats that Copy writes in another document (copyData in kit/text/clipboard.ts): TLO, and our HTML with the
+  // exact runs.
   const held = copyData(parse('Some **pasted** words\n').blocks, { anchor: { block: 0, offset: 0 }, focus: { block: 0, offset: 17 } });
   const read = vi
     .spyOn(navigator.clipboard, 'read')
@@ -122,14 +122,14 @@ test('Paste in the row, where the browser allows it, reads our words and our HTM
   await userEvent.click(text.tx.querySelector('p')!);
   await choose(text);
   bubble(text).querySelector<HTMLButtonElement>('button[aria-label="Paste"]')!.click();
-  // The words chosen are replaced by the words held, the mark kept: read from our HTML's runs, not the bare words.
+  // The selection is replaced and the pasted mark is kept, so our HTML was read and not the plain text.
   await until(() => text.tx.textContent!.includes('The Some pasted words of the plan'));
   expect(read).toHaveBeenCalled();
   expect(text.tx.querySelector('b')!.textContent).toBe('pasted');
   expect(bubble(text).querySelector('.to-context-hint')).toBeNull();
 });
 
-test('on a fine pointer the selection bubble floats under the words, as before, with no Cut, Copy or Paste of its own', async () => {
+test('with a mouse the bubble floats under the text, without Cut, Copy or Paste', async () => {
   await page.viewport(1200, 800);
   const { text } = await write();
   await choose(text);
@@ -144,19 +144,19 @@ test('on a fine pointer the selection bubble floats under the words, as before, 
   expect(shown(bar())).toBe(true);
 });
 
-test('on a phone the Word Processor shows no bar until the words are tapped, and hides it when the focus leaves', async () => {
+test('on a phone the Word Processor shows its bar only while the text has the focus', async () => {
   await page.viewport(390, 844);
   await coarse(true);
   const { text, shell } = await write();
-  // The paper meets the header's hairline: no strip of grey between the border and the document (Paul, 2026-10-10).
+  // The paper touches the header's border, with no gray strip between them.
   expect(shell.querySelector('.write-page')!.getBoundingClientRect().top).toBeCloseTo(shell.querySelector('.to-header')!.getBoundingClientRect().bottom, 0);
-  // Opened with the focus in the words (the page's own): reading, no bar.
+  // Opened with the focus in the text, the page is in reading mode with no bar.
   expect(text.hasFocus()).toBe(true);
   expect(shown(bar())).toBe(false);
   await userEvent.click(text.tx.querySelector('p')!);
   await settled();
   expect(shown(bar())).toBe(true);
-  // The focus gone from the document: the bar goes with it.
+  // When the focus leaves the document the bar hides.
   text.tx.blur();
   (document.activeElement as HTMLElement | null)?.blur();
   await tick(50);
@@ -164,7 +164,7 @@ test('on a phone the Word Processor shows no bar until the words are tapped, and
   expect(shown(bar())).toBe(false);
 });
 
-test('on a phone the Spreadsheet shows its bar with a cell chosen, and the Calculator and the Calendar always', async () => {
+test('on a phone the Calculator and the Calendar always show their bar', async () => {
   await page.viewport(390, 844);
   await coarse(true);
   const sheet = await mount(`#/v1/sheet/${encodeDoc('Item | Cost\n--- | ---\nRent | 1200\n')}`);
@@ -179,7 +179,7 @@ test('on a phone the Spreadsheet shows its bar with a cell chosen, and the Calcu
   (document.activeElement as HTMLElement | null)?.blur();
   await settled();
   expect(shown(bar())).toBe(true);
-  // The Calendar's bar is its way through the months (Paul, 2026-10-12): shown while reading, nothing in hand.
+  // The Calendar's bar changes the month, so it shows while reading too.
   const cal = await mount('#/v1/cal');
   await until(() => !!cal.querySelector('.cal-grid') && !!cal.querySelector('.to-editor to-bar button'));
   (document.activeElement as HTMLElement | null)?.blur();
@@ -187,7 +187,7 @@ test('on a phone the Spreadsheet shows its bar with a cell chosen, and the Calcu
   expect(shown(bar())).toBe(true);
 });
 
-test('on a phone the drawer’s This document has the app’s own rows that need nothing in hand: Present and Look in a deck, Look and Paper in a document', async () => {
+test("on a phone the drawer has the app's commands that need no selection", async () => {
   await page.viewport(390, 844);
   await coarse(true);
   const deck = await mount(`#/v1/deck/${encodeDoc('## One\n\n- a point\n')}`);
@@ -199,7 +199,7 @@ test('on a phone the drawer’s This document has the app’s own rows that need
   expect(deck.querySelector('.to-drawer-app')!.textContent).toBe('Presentation Builder');
   expect(rows().some((r) => r.startsWith('Present'))).toBe(true);
   expect(rows().some((r) => r.startsWith('Look:'))).toBe(true);
-  // Present from the drawer: the drawer closes and the show begins.
+  // Present in the drawer closes the drawer and starts the show.
   [...deck.querySelectorAll<HTMLButtonElement>('.to-drawer-doc button.to-drawer-cmd')].find((b) => b.textContent!.trim().startsWith('Present'))!.click();
   await until(() => !!deck.querySelector('.deck-show'));
   expect(deck.querySelector<HTMLDialogElement>('dialog.to-drawer')!.open).toBe(false);
@@ -213,10 +213,10 @@ test('on a phone the drawer’s This document has the app’s own rows that need
 });
 
 const drawer = () => document.querySelector<HTMLDialogElement>('dialog.to-drawer')!;
-test('the search for anything: Mod+K opens the drawer over every command in force, typing narrows it, Enter runs the first; in words Mod+K is Link, and the menu button finds the words’ commands', async () => {
+test('Mod+K outside text searches all enabled commands, and Enter runs the first', async () => {
   await page.viewport(1200, 800);
   const { shell, text } = await write();
-  // From the bar (not words): Mod+K.
+  // Mod+K with the focus in the bar.
   const heading = shell.querySelector<HTMLButtonElement>('to-bar button[aria-label="Heading"]')!;
   heading.focus();
   heading.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true, cancelable: true }));
@@ -233,10 +233,10 @@ test('the search for anything: Mod+K opens the drawer over every command in forc
   find.dispatchEvent(new Event('input', { bubbles: true }));
   await until(() => items().includes('Share…'));
   expect(items()).not.toContain('Find app, doc, template, or command');
-  // Each with its keys beside it.
+  // Each result shows its keys.
   const share = [...drawer().querySelectorAll('.to-found-cmd')].find((i) => i.textContent!.includes('Share…'))!;
   expect(share.querySelector('kbd')!.textContent).toMatch(/S$/);
-  // Typing narrows it to the commands with a word that starts so; Enter runs the first.
+  // Typing keeps the commands that have a word with that start, and Enter runs the first.
   find.value = '';
   find.dispatchEvent(new Event('input', { bubbles: true }));
   await userEvent.type(find, 'subh');
@@ -245,7 +245,7 @@ test('the search for anything: Mod+K opens the drawer over every command in forc
   await userEvent.keyboard('{Enter}');
   await until(() => !drawer().open);
   await until(() => !!text.tx.querySelector('h2'));
-  // In words Mod+K is Link: the link box, not the drawer.
+  // In text Mod+K opens the link box.
   text.tx.focus();
   text.sel = { anchor: { block: 1, offset: 4 }, focus: { block: 1, offset: 9 } };
   await text.updateComplete;
@@ -254,7 +254,7 @@ test('the search for anything: Mod+K opens the drawer over every command in forc
   expect(drawer().open).toBe(false);
   expect(text.querySelector<ToLinkPop>('to-link-pop')!.shown).toBe(true);
   for (const d of document.querySelectorAll<HTMLElement>('[popover]:popover-open')) d.hidePopover();
-  // The menu button, pressed from the words: the words' commands are found, and one runs on the words chosen.
+  // The menu button pressed from the text: the text's commands are found, and act on the selection.
   text.tx.focus();
   text.sel = { anchor: { block: 1, offset: 4 }, focus: { block: 1, offset: 9 } };
   await text.updateComplete;
@@ -266,19 +266,19 @@ test('the search for anything: Mod+K opens the drawer over every command in forc
   await until(() => !drawer().open);
   await until(() => !!text.tx.querySelector('b'));
   expect(text.tx.querySelector('b')!.textContent).toBe('words');
-  // Escape closes it, and a word nothing starts says so.
+  // A search with no results says so, and Escape closes the drawer.
   await userEvent.click(shell.querySelector<HTMLButtonElement>('.to-burger')!);
   await until(() => drawer().open);
   await userEvent.type(drawer().querySelector<HTMLInputElement>('.to-find')!, 'zzq');
   await until(() => drawer().querySelector('.to-drawer-apps .to-hint')?.textContent === 'No results');
-  // A search box's first Escape empties it (the browser's own), the next closes the menu.
+  // The first Escape clears the search box, as the browser does, and the second closes the drawer.
   await userEvent.keyboard('{Escape}');
   await until(() => drawer().querySelector<HTMLInputElement>('.to-find')!.value === '');
   await userEvent.keyboard('{Escape}');
   await until(() => !drawer().open);
 });
 
-test('Mod+K over a bar’s open menu (the menu closes) gives the focus back to the menu’s button on Escape, never to nothing (walks: grid at a desktop, seed -909624643)', async () => {
+test("Mod+K over an open menu, then Escape, returns the focus to the menu's button", async () => {
   await page.viewport(1440, 900);
   const shell = await mount(`#/v1/sheet/${encodeDoc('Item | Cost:money\n--- | ---\nRent | 1200\n')}`);
   await until(() => !!shell.querySelector('.to-editor to-bar to-menu:not([keep]) > button'));

@@ -1,7 +1,6 @@
-// One contract, every store: what tinier.ts, cards.ts and journal.ts count on of the place their rows live, asked of
-// each in turn: Maps (the model), node's SQLite, Cloudflare's D1 as wrangler runs it here, and a Postgres of its own
-// (test/postgres.ts). Then any run of operations, answered by each as the Maps answer it. A store of another kind is
-// held to it by a line in STORES.
+// What tinier.ts, cards.ts and journal.ts need from a store, tested on each kind: Maps (the model), node's SQLite,
+// Cloudflare's D1 as wrangler runs it locally, and Postgres (test/postgres.ts). After that, random operations must give
+// the same answers as the Maps. To test another kind of store, add a line to STORES.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { writeSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -25,11 +24,11 @@ interface Rows {
 }
 interface Kind {
   name: string;
-  /** What gives an empty database each time it is asked, and what to call after. */
+  /** Returns a new empty database each time it is called, and a function to call afterwards. */
   start(): Promise<{ empty(): Promise<Rows>; stop(): Promise<unknown> | void }>;
-  /** How many runs of the model a store has time for. */
+  /** The number of runs of the model, by the store's speed. */
   runs: number;
-  /** Maps take anything; a database refuses a row with a column missing, which is the failure injected below. */
+  /** Maps accept anything. A database refuses a row with a missing column, which is the failure used below. */
   refuses?: false;
 }
 const TABLES = ['entries', 'journals', 'cards', 'links', 'brakes'];
@@ -91,7 +90,7 @@ if (BIN)
     runs: 100,
     start: async () => {
       const db = await startPostgres(BIN);
-      // As several processes start at once on one empty database.
+      // As when several processes start at once on an empty database.
       const [store] = await Promise.all([postgres(db), postgres(db), postgres(db)]);
       const empty = async () => {
         await db.query(`TRUNCATE ${TABLES.join(', ')}`);
@@ -103,7 +102,7 @@ if (BIN)
 else {
   const missing = 'POSTGRES WAS NOT TESTED: no initdb on the path, in PG_BIN or in /usr/lib/postgresql (apt-get install postgresql)';
   if (process.env.PG_REQUIRED) throw new Error(missing);
-  // Past every reporter, some of which keep a passing file's console to themselves.
+  // Written to the terminal directly, because some reporters hide the console output of a file that passes.
   writeSync(2, `\n*** ${missing} ***\n`);
   test.skip(missing, () => {});
 }
@@ -114,7 +113,7 @@ const range = (n: number, from = 1) => Array.from({ length: n }, (_, i) => i + f
 const entry = (seq: number, c = `c${seq}`, kind: Entry['kind'] = seq === 1 ? 'snapshot' : 'ops'): Entry => ({ seq, kind, iv: 'i'.repeat(16), c });
 const journal = (id: string, exp = NOW, verifier = 'v'): Journal => ({ id, verifier, exp, last: 1, snapshot: 1, bytes: 2 });
 
-// D1 answers through workerd, some milliseconds a statement, and slower on a busy machine.
+// D1 answers through workerd, which takes some milliseconds for each statement, and more on a loaded machine.
 describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) => {
   let db: Awaited<ReturnType<Kind['start']>>;
   let links: LinkStore;
@@ -125,7 +124,7 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
   beforeEach(async () => ({ links, journals } = await db.empty()), 60_000);
   afterAll(() => db?.stop());
 
-  /** A journal whose row and entries say one thing: every seq from 1 to its last, its size theirs. */
+  /** A journal's row must agree with its entries: they have all seqs from 1 to its last, and their sizes add up. */
   const whole = async (id: string) => {
     const row = await journals.journal(id);
     const entries = await journals.read(id, 1);
@@ -134,21 +133,21 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
     return { row, entries };
   };
 
-  test('a link: kept as it came, its id never another’s, null once dropped', async () => {
+  test('a link is kept unchanged, its id is not reused, and a deleted one is null', async () => {
     const link = { c: 'abc~_', iv: 'iv', exp: NOW };
     expect(await links.get('aaaaaaa')).toBeNull();
     expect(await links.put('aaaaaaa', link)).toBe(true);
     expect(await links.put('aaaaaaa', { ...link, c: 'other' })).toBe(false);
     expect(await links.get('aaaaaaa')).toEqual(link);
     expect(await links.get('AAAAAAA')).toBeNull();
-    // Ten at once under one id: one is kept.
+    // Ten at once with the same id: one is kept.
     expect((await Promise.all(range(10).map((i) => links.put('bbbbbbb', { ...link, c: `c${i}` })))).filter(Boolean)).toHaveLength(1);
     await links.drop('aaaaaaa');
     await links.drop('aaaaaaa');
     expect(await links.get('aaaaaaa')).toBeNull();
   });
 
-  test('a card: its words in any script, its picture byte for byte up to the most one may be, its id never another’s', async () => {
+  test('a card keeps its text and its picture byte for byte, up to the largest size', async () => {
     const card = { app: 'deck', title: 'Ünï “q” ‘’ 日本 \u{1F600} \\ $1 ?', text: '', exp: NOW };
     const png = Uint8Array.from({ length: CARD_PNG_MAX }, (_, i) => (i * 7 + (i >> 8)) % 256);
     expect(await links.putCard('c1', { ...card, png })).toBe(true);
@@ -164,7 +163,7 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
     expect(await links.cardPng('c3')).toBeNull();
   });
 
-  test('the brake: of many at once, each of the first hundred is counted once and every one past it is over', async () => {
+  test('the daily limit counts requests made at once exactly', async () => {
     const counts = await Promise.all(range(DAILY + 30).map(() => links.count('h', TODAY)));
     expect(counts.filter((n) => n <= DAILY).sort((a, b) => a - b)).toEqual(range(DAILY));
     expect(await links.count('h', TODAY)).toBeGreaterThan(DAILY);
@@ -172,7 +171,7 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
     expect(await links.count('another', TODAY)).toBe(1);
   });
 
-  test('the sweep: what is past its time goes and what is not stays; the counts of today and yesterday stay', async () => {
+  test('the sweep deletes what has expired and keeps the counts of two days', async () => {
     for (const [id, exp] of Object.entries({ past: NOW - 1, now: NOW, later: NOW + 1 })) {
       await links.put(id, { c: 'c', iv: 'iv', exp });
       await links.putCard(id, { app: 'a', title: 't', text: 'x', png: new Uint8Array(1), exp });
@@ -187,12 +186,12 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
       expect([!!(await links.get(id)), !!(await links.card(id)), !!(await links.cardPng(id)), !!(await whole(id)).row], id).toEqual([there, there, there, there]);
     }
     for (const [day, n] of Object.entries({ '-2': 1, '-1': 2, 0: 2, 1: 1 })) expect(await links.count(`day${day}`, TODAY), day).toBe(n);
-    // An id swept is free again, and nothing of what it held comes back.
+    // An id that was swept is free again, and nothing of its old content comes back.
     expect(await journals.make(journal('past'), entry(1, 'new'))).toBe(true);
     expect((await whole('past')).entries).toEqual([entry(1, 'new')]);
   });
 
-  test('a journal is made once: of many at once under one id one is, and it is that one’s row and entry', async () => {
+  test('of many journals made at once with one id, one is made', async () => {
     const made = await Promise.all(range(10).map((i) => journals.make(journal('j', NOW + i, `v${i}`), entry(1, 'c'.repeat(i)))));
     expect(made.filter(Boolean)).toHaveLength(1);
     const i = made.indexOf(true) + 1;
@@ -202,7 +201,7 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
     expect(await journals.journal('k')).toBeNull();
   });
 
-  test('an entry is appended at the next seq and no other, to a journal that is there; a snapshot is where a reading starts', async () => {
+  test('an entry is appended only at the next seq of an existing journal', async () => {
     await journals.make(journal('j'), entry(1));
     for (const seq of [0, 1, 3, 2 ** 53 - 1]) expect(await journals.append('j', entry(seq), NOW + 9), String(seq)).toBe(false);
     expect(await journals.append('k', entry(2), NOW + 9)).toBe(false);
@@ -220,14 +219,14 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
     expect(await journals.journal('k')).toBeNull();
   });
 
-  test('the order under many writers: at one seq exactly one is appended, and it is the winner’s entry that is there', async () => {
+  test('with many writers at one seq, one entry is appended', async () => {
     await journals.make(journal('j'), entry(1));
     for (const seq of range(5, 2)) {
       const won = await Promise.all(range(12).map((w) => journals.append('j', entry(seq, `by${w}`), NOW)));
       expect(won.filter(Boolean)).toHaveLength(1);
       expect(await journals.read('j', seq)).toEqual([entry(seq, `by${won.indexOf(true) + 1}`)]);
     }
-    // Writers who each try until they are in: every entry is, once.
+    // Writers who retry until they succeed: each entry is there once.
     const all = range(4).flatMap((w) => range(3).map((n) => `w${w}n${n}`));
     const writer = async (w: number) => {
       for (const n of range(3)) while (!(await journals.append('j', entry((await journals.journal('j'))!.last + 1, `w${w}n${n}`), NOW)));
@@ -252,7 +251,7 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
     await whole('j');
   });
 
-  test('a sweep while others write: a journal is there with its entries or gone with them', async () => {
+  test('after a sweep during writes, a journal has its entries or is gone with them', async () => {
     for (const round of range(runs)) {
       const id = `j${round}`;
       await journals.make(journal(id, NOW - 1), entry(1));
@@ -261,12 +260,12 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
     }
   });
 
-  /** Any operations, on few ids so they meet, answered by this store as by the Maps. */
-  test('any run of operations is answered as the Maps answer it', async () => {
+  /** Random operations on a few ids must give the same answers here as on the Maps. */
+  test('random operations give the same answers as on the Maps', async () => {
     const id = fc.constantFrom('a', 'b', 'A');
     const at = fc.integer({ min: NOW - 3, max: NOW + 3 });
     const day = fc.integer({ min: TODAY - 3, max: TODAY + 2 });
-    // Any Unicode but U+0000, which no text column of Postgres holds and no service sends (cards.ts readCard).
+    // Any Unicode except U+0000, which Postgres text columns refuse and no service sends (readCard in cards.ts).
     const words = fc.string({ unit: 'binary', maxLength: 12 }).map((s) => s.replaceAll('\0', ''));
     const some = fc.record({ seq: fc.integer({ min: 1, max: 6 }), kind: fc.constantFrom('ops' as const, 'snapshot' as const), iv: words, c: words });
     type Op = (r: Rows) => Promise<unknown>;
@@ -297,7 +296,7 @@ describe.each(STORES)('$name', { timeout: 60_000 }, ({ start, runs, refuses }) =
               (r) =>
                 r.journals.make(journal(i, exp, v), { ...e, seq: 1 }),
           ),
-          // Mostly the next seq, so journals grow.
+          // Mostly the next seq, so that journals grow.
           fc.tuple(id, some, at, fc.boolean()).map(
             ([i, e, exp, next]) =>
               async (r) =>

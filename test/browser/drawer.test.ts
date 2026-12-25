@@ -1,4 +1,5 @@
-// The drawer: opens as a modal dialog, finds apps, closes on Escape with focus back on the menu button.
+// The drawer, a modal dialog opened by the menu button: its sections, its search, its settings, and what it does with
+// the focus and with keys.
 import { test, expect } from 'vitest';
 import { cdp } from 'vitest/browser';
 import { mount, openDrawerDoc, said, tick, until } from './helpers.ts';
@@ -13,7 +14,7 @@ import { firstLines } from './firstline.ts';
 import { manualHash } from '../../src/kit/ui/manual.ts';
 import { parseHash } from '../../src/kit/core/route.ts';
 
-/** The drawer, opened by the menu button, drawn whole. */
+/** Opens the drawer with the menu button and waits until it has drawn. */
 const openDrawer = async (shell: HTMLElement) => {
   shell.querySelector<HTMLButtonElement>('.to-burger')!.click();
   const dialog = shell.querySelector<HTMLDialogElement>('dialog.to-drawer')!;
@@ -28,7 +29,7 @@ const type = async (dialog: HTMLElement, words: string) => {
 };
 const headings = (dialog: HTMLElement) => [...dialog.querySelectorAll('.to-drawer-apps h3')].map((h) => h.textContent);
 
-test("the hamburger opens the drawer, the home page's drawer has no app rows, Find narrows what there is, Escape closes it", async () => {
+test('the menu button opens the drawer, Find filters it, and Escape closes it', async () => {
   const shell = await mount('');
   const burger = shell.querySelector<HTMLButtonElement>('.to-burger')!;
   burger.focus();
@@ -37,11 +38,11 @@ test("the hamburger opens the drawer, the home page's drawer has no app rows, Fi
   await until(() => dialog.open);
   expect(document.activeElement).toBe(shell.querySelector('.to-find'));
   const find = shell.querySelector<HTMLInputElement>('.to-find')!;
-  // Nothing kept (Save in browser off): apps, templates and commands are what there is to find.
+  // With Save in browser off, only apps, templates and commands can be found.
   expect(find.placeholder).toBe('Find app, template, or command');
-  // The drawer lists no apps anywhere (Paul, 2026-10-12: search finds them, and the home page is the list); Find still finds.
+  // The drawer lists no apps, because the home page is that list. Find still finds them.
   expect(shell.querySelectorAll('.to-drawer-apps .to-app-head').length).toBe(0);
-  // At home there is no way home in the head: the page is home.
+  // On the home page the head has no link to it.
   expect(shell.querySelector('.to-drawer-head .to-drawer-home')).toBeNull();
   find.value = 'zzz';
   find.dispatchEvent(new Event('input', { bubbles: true }));
@@ -55,14 +56,14 @@ test("the hamburger opens the drawer, the home page's drawer has no app rows, Fi
   // The switches and the selects are there.
   expect(shell.querySelectorAll('.to-drawer input[role=switch]').length).toBe(1);
   expect(shell.querySelectorAll('.to-drawer select').length).toBe(2);
-  // Escape closes a native dialog; focus goes back where it was.
+  // Escape closes a native dialog, and the focus returns to where it was.
   dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
   dialog.close();
   await until(() => !dialog.open);
   await until(() => document.activeElement === burger);
 });
 
-test('Find finds kept documents by title and templates by name or app, each under its heading; Enter opens the first', async () => {
+test('Find lists kept documents and templates, and Enter opens the first', async () => {
   const { setPrivate } = await import('../../src/kit/share/privacy.ts');
   const { keep } = await import('../../src/kit/share/library.ts');
   await setPrivate(false);
@@ -76,7 +77,7 @@ test('Find finds kept documents by title and templates by name or app, each unde
     expect(find.placeholder).toBe('Find app, doc, template, or command');
     find.value = 'meeting';
     find.dispatchEvent(new Event('input', { bubbles: true }));
-    // Find asks for every app's templates (a file an app, lazily) and the list grows as they arrive.
+    // Find loads the templates of all apps lazily, and the list grows as they arrive.
     await until(() => apps().every((a) => !!templatesOf(a)));
     await until(() => shell.querySelectorAll('.to-drawer-apps h3').length === 2);
     expect([...shell.querySelectorAll('.to-drawer-apps h3')].map((h) => h.textContent)).toEqual(['Documents', 'Templates']);
@@ -84,10 +85,10 @@ test('Find finds kept documents by title and templates by name or app, each unde
     const names = found.map((a) => a.querySelector('.to-found-words span')!.textContent);
     expect(names).toContain('Meeting notes');
     expect(found[names.indexOf('Meeting notes')].querySelector('small')!.textContent).toBe('Word Processor');
-    // The documents come before the templates, under their heading, each with its app.
+    // Documents come before templates, under their own heading, each with its app.
     expect(names[0]).toBe('Meeting with the printers');
     expect(found[0].getAttribute('href')).toBe('#/v1/write/ymeet');
-    // A document by the words in it, which it says under its title, as the home page's search does.
+    // A document is found by its text, which is shown under its title as on the home page.
     const inside = '#/v2/write/' + encodeDoc('---\ntitle: Shed\n---\nBuy marmalade and nails.\n');
     keep({ id: 'n', app: 'write', title: 'Shed', hash: inside, at: Date.now() });
     find.value = 'nails marmalade';
@@ -96,7 +97,7 @@ test('Find finds kept documents by title and templates by name or app, each unde
     const shed = shell.querySelector<HTMLAnchorElement>('.to-drawer-apps a.to-found')!;
     expect(shed.querySelector('small')!.innerText).toBe('Word Processor\nBuy marmalade and nails.');
     expect([...shed.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['marmalade', 'nails']);
-    // A template by its app's name: every Word Processor template, and the documents of that app.
+    // An app's name finds its templates and its documents.
     find.value = 'word processor';
     find.dispatchEvent(new Event('input', { bubbles: true }));
     const writes =
@@ -107,7 +108,7 @@ test('Find finds kept documents by title and templates by name or app, each unde
           .templates()
       ).length;
     await until(() => shell.querySelectorAll('.to-drawer-apps a.to-found').length === writes);
-    // Enter opens the first, and the drawer closes as the document opens.
+    // Enter opens the first result and closes the drawer.
     find.value = 'meeting notes';
     find.dispatchEvent(new Event('input', { bubbles: true }));
     await until(() => headings(dialog).join() === 'Templates');
@@ -115,7 +116,7 @@ test('Find finds kept documents by title and templates by name or app, each unde
     find.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     await until(() => location.hash === first);
     await until(() => !dialog.open);
-    // The document opened, and drawn: the shell is done with the address before the next test takes it.
+    // Wait until the document has opened, so that the shell is done with the address before the next test.
     await until(() => !!shell.querySelector('to-write-editor'));
   } finally {
     await setPrivate(true);
@@ -123,7 +124,7 @@ test('Find finds kept documents by title and templates by name or app, each unde
   }
 });
 
-test('inside an app the drawer lists no apps (Paul, 2026-10-12: search finds them, and the home page is the list); Find finds an app and its templates', async () => {
+test('in an app Find still finds other apps and their templates', async () => {
   const shell = await mount('#/v1/sheet');
   shell.querySelector<HTMLButtonElement>('.to-burger')!.click();
   const dialog = shell.querySelector<HTMLDialogElement>('dialog.to-drawer')!;
@@ -141,7 +142,7 @@ test('inside an app the drawer lists no apps (Paul, 2026-10-12: search finds the
   history.replaceState(null, '', location.pathname);
 });
 
-test('Save in browser turned on says so; Cancel on "Remove all files and settings from this browser?" leaves things kept and puts the switch back on', async () => {
+test('Save in browser reports when it is on, and Cancel keeps the saved files', async () => {
   const { setPrivate } = await import('../../src/kit/share/privacy.ts');
   const { keeping } = await import('../../src/kit/core/store.ts');
   await setPrivate(true);
@@ -151,7 +152,7 @@ test('Save in browser turned on says so; Cancel on "Remove all files and setting
   await until(() => !!shell.querySelector<HTMLDialogElement>('dialog.to-drawer')?.open);
   const box = shell.querySelector<HTMLInputElement>('dialog.to-drawer input[role=switch]')!;
   expect(box.checked).toBe(false);
-  // Turned on: nothing asked, kept from now on, and said.
+  // Turning it on asks nothing, starts saving, and shows a message.
   box.checked = true;
   box.dispatchEvent(new Event('change', { bubbles: true }));
   await until(() => keeping());
@@ -160,12 +161,12 @@ test('Save in browser turned on says so; Cancel on "Remove all files and setting
   const ask = window.confirm;
   window.confirm = () => false;
   try {
-    // What the browser does on a tap: the box flips, then change fires.
+    // What a tap does in the browser: the box changes, then `change` fires.
     box.checked = false;
     box.dispatchEvent(new Event('change', { bubbles: true }));
     await until(() => box.checked);
     expect(keeping()).toBe(true);
-    // Said yes: the device forgets, and the switch is off.
+    // After confirming, everything saved is deleted and the switch is off.
     window.confirm = () => true;
     box.checked = false;
     box.dispatchEvent(new Event('change', { bubbles: true }));
@@ -178,8 +179,8 @@ test('Save in browser turned on says so; Cancel on "Remove all files and setting
   }
 });
 
-test('About names the commit the site runs, from /version.json, asked when it opens, with a link to its source', async () => {
-  // The test server has no /version.json: let an ask still on its way from the test before come back empty (and be forgotten).
+test('About shows the commit from /version.json, with a link to its source', async () => {
+  // The test server has no /version.json. Wait for a request left from an earlier test to fail and be forgotten.
   await running(siteRoot());
   const real = window.fetch;
   const asked: string[] = [];
@@ -191,11 +192,11 @@ test('About names the commit the site runs, from /version.json, asked when it op
     return new Response(JSON.stringify({ commit, tag: 'v1.0.0', built: '2026-10-10T00:00:00Z', csp: { scripts: ['sha256-x'] } }), { headers: { 'Content-Type': 'application/json' } });
   }) as typeof fetch;
   try {
-    // A document's page: the home page asks for /version.json as it opens, for its foot's version (home.test.ts).
+    // Use a document's page, because the home page requests /version.json itself for its footer (home.test.ts).
     const shell = await mount('#/v1/write');
     shell.querySelector<HTMLButtonElement>('.to-burger')!.click();
     await until(() => !!shell.querySelector<HTMLDialogElement>('dialog.to-drawer')?.open);
-    // Nothing is asked until About opens.
+    // Nothing is requested until About opens.
     expect(asked).toEqual([]);
     shell.querySelector<HTMLButtonElement>('.to-drawer-about')!.click();
     await until(() => !!shell.querySelector('.to-about-dialog .to-about-version a'));
@@ -211,10 +212,10 @@ test('About names the commit the site runs, from /version.json, asked when it op
   }
 });
 
-test('a device with no pointer at all (neither fine nor coarse: keys alone) has the search focused; a finger has the dialog hold it', async () => {
+test('the search gets the focus on a device with no pointer, but not under a finger', async () => {
   const real = window.matchMedia;
   let pointer: 'none' | 'coarse' = 'none';
-  // The pointer media as such a device answers them; every other query as the browser does.
+  // Stubs the pointer media queries for a device with no pointer. Other queries go to the browser.
   window.matchMedia = (q: string) => {
     const m = /^\(pointer: (fine|coarse)\)$/.exec(q.trim());
     return m ? ({ matches: m[1] === pointer, media: q, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList) : real.call(window, q);
@@ -237,11 +238,10 @@ test('a device with no pointer at all (neither fine nor coarse: keys alone) has 
   }
 });
 
-// The review of 2026-10-11: "The drawer's buttons are named 'Share… Ctrl+Shift+S' … which VoiceOver speaks in full on a
-// phone with no keyboard", and Find in this document was reached on a phone only through a ⌘. Under a finger, until a
-// key with Ctrl, ⌘ or Alt is typed, no keys are written in the drawer, its menus or the commands its search finds; the
-// keys are each control's aria-keyshortcuts, never its name; Find in this document is a row of This document.
-test('under a finger with no keyboard the drawer, its menus and the commands it finds write no keys and name none; Find is a row', async () => {
+// Under a finger the drawer, its menus and the found commands show no keys until a key with Ctrl, ⌘ or Alt has been
+// pressed. The keys are in aria-keyshortcuts and not in a control's name, or VoiceOver would read them out. Find in
+// this document has a row, because it cannot depend on a key.
+test('under a finger with no keyboard the drawer shows no keys', async () => {
   const { keyboard } = await import('../../src/kit/core/commands.ts');
   const named = (el: Element): string =>
     el.getAttribute('aria-label') ??
@@ -259,17 +259,17 @@ test('under a finger with no keyboard the drawer, its menus and the commands it 
     expect(drawer.querySelectorAll('kbd').length).toBe(0);
     const controls = [...drawer.querySelectorAll('button, a, [role=menuitem], [role=menuitemcheckbox]')];
     for (const c of controls) expect(named(c)).not.toMatch(/Ctrl|⌘/);
-    // The keys are said as keys, apart from the name.
+    // The keys are given apart from the name.
     const share = doc.querySelector('.to-drawer-share')!;
     expect(named(share)).toBe('Share…');
     expect(share.getAttribute('aria-keyshortcuts')).toMatch(/^(Control|Meta)\+Shift\+S$/);
-    // Find in this document, under This document.
+    // Find in this document is under This document.
     const find = [...doc.querySelectorAll<HTMLButtonElement>('button')].find((b) => named(b) === 'Find in this document')!;
     expect(find).toBeTruthy();
     expect(find.getAttribute('aria-keyshortcuts')).toMatch(/^(Control|Meta)\+F$/);
     find.click();
     await until(() => !(drawer as HTMLDialogElement).open && !!shell.querySelector('to-find input:focus, to-find :focus'));
-    // The commands the search finds: named by their words alone, no keys written.
+    // The found commands are named by their label alone.
     await shell.findAnything();
     await type(drawer as HTMLElement, 's');
     await until(() => drawer.querySelectorAll('.to-found-cmd').length > 0);
@@ -278,7 +278,7 @@ test('under a finger with no keyboard the drawer, its menus and the commands it 
     expect([...drawer.querySelectorAll('.to-found-cmd')].find((o) => named(o) === 'Share…')!.getAttribute('aria-keyshortcuts')).toMatch(/Shift\+S$/);
     await type(drawer as HTMLElement, '');
     (drawer as HTMLDialogElement).close();
-    // A key with Ctrl is a keyboard: from then on the keys are written again (and still not part of a name).
+    // After a key with Ctrl, the keys are shown, still outside the names.
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true }));
     expect(keyboard.seen).toBe(true);
     const again = await openDrawerDoc(shell);
@@ -290,14 +290,12 @@ test('under a finger with no keyboard the drawer, its menus and the commands it 
   }
 });
 
-// Every row of the drawer that is an icon before its words keeps the icon beside the words' first line when they wrap
-// (Paul, 2026-10-11: "Align the icons in the main menu to the top so they stay there when we zoom"): This document's
-// rows, the apps', Theme, About. At the largest size the apps' names wrap on a phone.
+// When a row's text wraps, its icon stays beside the first line. At the largest size this happens on a phone.
 for (const [w, h] of [
   [390, 844],
   [1100, 800],
 ] as const)
-  test(`at the largest size at ${w}px, a drawer row whose words wrap has its icon beside their first line`, async () => {
+  test(`at the largest size at ${w}px, a wrapped row's icon is by its first line`, async () => {
     await page.viewport(w, h);
     keepSize(SIZE_MAX);
     try {
@@ -317,20 +315,19 @@ for (const [w, h] of [
     }
   });
 
-// Paul's hamburger notes of 2026-10-11: the language, Save in browser, the size with no words, one
-// search over apps, documents, templates and commands, then the rest (no rows of apps anywhere: Paul, 2026-10-12); no Privacy, no
-// Keyboard shortcuts, no palette of its own; Theme's first option Match device; About's body the version line alone.
+// The drawer's sections and their order. Theme starts with Match device, and About has the version line at the end.
+// There is no list of apps, no Privacy, no Keyboard shortcuts and no separate command palette.
 
-test("the drawer's sections in Paul's order: the language, What is this?, Save in browser, the size, the search, This document, the rest", async () => {
+test("the drawer's sections are in the expected order", async () => {
   const shell = await mount(`#/v1/write/${encodeDoc('# Plans\n\nWords.\n')}`);
   await until(() => !!shell.querySelector('to-write-editor'));
   const dialog = await openDrawer(shell);
   const order = ['.to-drawer-lang', '.to-drawer-manual', '.to-drawer-save', '.to-size', '.to-drawer-apps', '.to-drawer-doc', '.to-drawer-prefs'].map((s) => dialog.querySelector(s)!);
   for (const el of order) expect(el).not.toBeNull();
   for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  // No rows of apps, at home or away (Paul, 2026-10-12).
+  // There are no rows of apps.
   expect(dialog.querySelectorAll('.to-drawer-apps .to-app-head').length).toBe(0);
-  // The head, left to right: the language select, a little narrower than the row; the mark as the way home; Close (Paul, 2026-10-12).
+  // The head from left to right: the language select, narrower than the row; the logo, which links home; Close.
   const head = dialog.querySelector<HTMLElement>('.to-drawer-head')!;
   const [lang, home, close] = [
     head.querySelector<HTMLElement>('.to-drawer-lang select')!,
@@ -344,26 +341,26 @@ test("the drawer's sections in Paul's order: the language, What is this?, Save i
   expect(lang.getBoundingClientRect().right).toBeLessThanOrEqual(home.getBoundingClientRect().left);
   expect(home.getBoundingClientRect().right).toBeLessThanOrEqual(close.getBoundingClientRect().left + 0.5);
   expect(Math.round(home.getBoundingClientRect().height)).toBe(Math.round(close.getBoundingClientRect().height));
-  // The size: the eye, then the stepper, no words; its name for a screen reader alone.
+  // The size: an eye icon and the stepper, with a name for screen readers only.
   const sz = dialog.querySelector<HTMLElement>('.to-size')!;
   expect(sz.getAttribute('aria-label')).toBe('Zoom');
   expect(sz.querySelector('.to-field-words')).toBeNull();
   expect(sz.firstElementChild!.matches('svg, .to-icon')).toBe(true);
   expect([...sz.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()).length).toBe(0);
   expect(sz.querySelector('.to-size-step')!.textContent!.trim()).toBe('100%');
-  // Gone: Privacy, Keyboard shortcuts, the palette.
+  // These are not in the drawer: Privacy, Keyboard shortcuts, the palette.
   expect(dialog.querySelector('.to-drawer-privacy')).toBeNull();
   expect(dialog.querySelector('.to-drawer-keys')).toBeNull();
   expect(document.querySelector('to-palette')).toBeNull();
   expect(shell.querySelector('.to-palette-btn')).toBeNull();
-  // Theme's first option.
+  // The first option of Theme.
   const theme = dialog.querySelector<HTMLSelectElement>('.to-drawer-prefs select')!;
   expect(theme.options[0].textContent).toBe('Match device');
   dialog.close();
   history.replaceState(null, '', location.pathname);
 });
 
-test('one search, four kinds: Apps, Documents, Templates, Commands, each heading only with rows; a command runs and the drawer closes', async () => {
+test('one search finds apps, documents, templates and commands', async () => {
   const { keep } = await import('../../src/kit/share/library.ts');
   const { setPrivate } = await import('../../src/kit/share/privacy.ts');
   await setPrivate(false);
@@ -377,14 +374,14 @@ test('one search, four kinds: Apps, Documents, Templates, Commands, each heading
     await until(() => headings(dialog).includes('Templates'));
     expect(headings(dialog)).toEqual(['Apps', 'Documents', 'Templates']);
     expect(dialog.querySelector('.to-drawer-apps .to-found .to-found-words span')!.textContent).toBe('Word Processor');
-    // 'und': Undo, under Commands (the last heading), with its keys.
+    // 'und' finds Undo under Commands, the last heading, with its keys.
     await type(dialog, 'und');
     expect(headings(dialog).at(-1)).toBe('Commands');
     const undo = [...dialog.querySelectorAll<HTMLButtonElement>('.to-drawer-apps .to-found-cmd')].find((b) => b.querySelector('.to-found-words span')!.textContent === 'Undo')!;
     expect(undo).toBeTruthy();
     expect(undo.getAttribute('aria-keyshortcuts')).toMatch(/^(Control|Meta)\+Z$/);
     dialog.close();
-    // Chosen, Undo is asked of the editor (the kernel's history takes it from there), the drawer closed first.
+    // Choosing it closes the drawer and then sends Undo to the editor.
     const editor = shell.querySelector<HTMLElement>('to-write-editor')!;
     let undone = 0;
     editor.addEventListener('docundo', () => undone++);
@@ -393,7 +390,7 @@ test('one search, four kinds: Apps, Documents, Templates, Commands, each heading
     const row = [...again.querySelectorAll<HTMLButtonElement>('.to-found-cmd')].find((b) => b.querySelector('.to-found-words span')!.textContent === 'Undo')!;
     row.click();
     await until(() => !again.open && undone === 1);
-    // Nothing by that name: no headings at all.
+    // With no result there are no headings.
     const third = await openDrawer(shell);
     await type(third, 'zzqx');
     expect(headings(third)).toEqual([]);
@@ -404,7 +401,7 @@ test('one search, four kinds: Apps, Documents, Templates, Commands, each heading
   }
 });
 
-test('the search begins afresh each time the drawer opens: what was typed is gone, and what it found', async () => {
+test('the search is empty each time the drawer opens', async () => {
   const shell = await mount(`#/v1/write/${encodeDoc('# Plans\n\nWords.\n')}`);
   await until(() => !!shell.querySelector('to-write-editor'));
   const dialog = await openDrawer(shell);
@@ -420,7 +417,7 @@ test('the search begins afresh each time the drawer opens: what was typed is gon
   history.replaceState(null, '', location.pathname);
 });
 
-test('Mod+K opens the drawer with its search focused; the shortcuts list it by its new name', async () => {
+test('Mod+K opens the drawer with the search focused', async () => {
   const shell = await mount(`#/v1/write/${encodeDoc('# Plans\n\nWords.\n')}`);
   await until(() => !!shell.querySelector('to-write-editor'));
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -435,7 +432,7 @@ test('Mod+K opens the drawer with its search focused; the shortcuts list it by i
   history.replaceState(null, '', location.pathname);
 });
 
-test("the language select begins 'Default: ' and the device's language named in itself, Default in the page's language", async () => {
+test("the language select starts with the device's language", async () => {
   const { setLanguage } = await import('../../src/kit/core/i18n.ts');
   const real = Object.getOwnPropertyDescriptor(Navigator.prototype, 'languages')!;
   Object.defineProperty(navigator, 'languages', { configurable: true, get: () => ['fr-CA', 'en'] });
@@ -459,7 +456,7 @@ test("the language select begins 'Default: ' and the device's language named in 
   }
 });
 
-test('Save in browser: off by default, its line says what turning it on does; on, what turning it off does; off forgets', async () => {
+test('Save in browser is off by default, and its line says what a tap will do', async () => {
   const { keeping } = await import('../../src/kit/core/store.ts');
   const { setPrivate } = await import('../../src/kit/share/privacy.ts');
   const { keep, library } = await import('../../src/kit/share/library.ts');
@@ -491,7 +488,7 @@ test('Save in browser: off by default, its line says what turning it on does; on
   }
 });
 
-test("About's body is Paul's three sentences, Aboard, email us and the repository's issues their links, Ionesco's quotation, then the running commit line alone", async () => {
+test('About has its text, its links and the version line', async () => {
   const shell = await mount('');
   const dialog = await openDrawer(shell);
   shell.querySelector<HTMLButtonElement>('.to-drawer-about')!.click();
@@ -517,7 +514,7 @@ test("About's body is Paul's three sentences, Aboard, email us and the repositor
 });
 
 for (const scale of [1, 2])
-  test(`a select in the drawer is a button's height, at ${scale * 100}%`, async () => {
+  test(`at ${scale * 100}% a select in the drawer is as tall as a button`, async () => {
     keepSize(scale);
     try {
       const shell = await mount('');
@@ -530,9 +527,9 @@ for (const scale of [1, 2])
     }
   });
 
-// Paul, 2026-10-12: "Get rid of open a file and compare and zip download." A file still opens dropped on the page
-// (kit/file/open.ts); Compare is still the API's and the CLI's, and a #/compare link still opens it.
-test('the drawer has no Open a file…, no Compare… and no Download everything, at home or in a document', async () => {
+// Files open by dropping them on the page (kit/file/open.ts), and Compare by a #/compare link from the API or the CLI,
+// so the drawer has no row for them.
+test('the drawer has no Open a file, Compare or Download everything', async () => {
   for (const at of ['', `#/v1/write/${encodeDoc('# Plans\n\nWords.\n')}`]) {
     const shell = await mount(at);
     const dialog = await openDrawer(shell);
@@ -545,7 +542,7 @@ test('the drawer has no Open a file…, no Compare… and no Download everything
   history.replaceState(null, '', location.pathname);
 });
 
-test("What is this? is the drawer's first row, above Save in browser, and opens the manual: the deck kept in the tree (Paul, 2026-10-14)", async () => {
+test('What is this? is the first row and opens the manual', async () => {
   const shell = await mount('');
   const dialog = await openDrawer(shell);
   const row = dialog.querySelector<HTMLAnchorElement>('.to-drawer-manual a.to-drawer-whatis')!;
@@ -554,10 +551,10 @@ test("What is this? is the drawer's first row, above Save in browser, and opens 
   expect(row.querySelector('svg, .to-icon')).not.toBeNull();
   expect(row.getAttribute('href')).toBe(manualHash());
   expect(parseHash(manualHash()).app).toBe('deck');
-  // Under the head's line, above the switch.
+  // Under the head's border, above the switch.
   expect(dialog.querySelector('.to-drawer-head')!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(row.compareDocumentPosition(dialog.querySelector('.to-drawer-save')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  // A tap closes the drawer and opens the deck, "Introducing Tiny Little Office".
+  // A tap closes the drawer and opens the deck "Introducing Tiny Little Office".
   row.click();
   await until(() => !dialog.open);
   await until(() => !!shell.querySelector('to-deck-editor'));

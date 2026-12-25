@@ -1,9 +1,6 @@
-// Who did what and what was said about it, as components a host puts beside a mounted Word Processor (docs/library.md,
-// Tracked changes and comments for a host), on a bare page with the kit alone: the redraw that awaits the ghosts before
-// it paints (drawChanges), each person's color past the six, the selection as a quote and a comment pinned by where it
-// was taken from (quoteAt, pinComments), the review panel's Accept and Reject (<to-review-panel>), and the margin
-// (<to-comments>): its notes beside the words they quote, never meeting, placed again as the words move, here or by
-// another's ops, a thread opened, a reply and a new thread sent to the host, and on a phone a sheet.
+// Components for tracked changes and comments beside a mounted Word Processor (docs/library.md), on a bare page with
+// only the kit: drawChanges, colors for more than six people, quotes of a selection (quoteAt, pinComments),
+// <to-review-panel> with Accept and Reject, and <to-comments>, the notes in the margin, which on a phone is a sheet.
 import { expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../src/editors.css';
@@ -49,7 +46,7 @@ const drawing: Drawing = {
   restored: 'restored',
 };
 
-/** A Word Processor holding `text` beside a column for a component, on a bare page; its words. */
+/** Mounts a Word Processor with `text` beside a column for a component. Returns the editor and its text element. */
 async function mounted(text: string, readOnly = false) {
   document.body.innerHTML = '<div class="row" style="display:grid;grid-template-columns:minmax(0,1fr) 18rem;gap:1rem;align-items:start"><main></main><aside></aside></div>';
   const main = document.querySelector('main')!;
@@ -60,7 +57,7 @@ async function mounted(text: string, readOnly = false) {
 }
 const painted = (name: string) => [...(CSS.highlights.get(name) ?? [])].map((r) => (r as Range).toString());
 
-test('drawChanges: the ghosts drawn and awaited, then the paint, then "text-redline"; asked twice at once, the last asked is what is drawn', async () => {
+test('drawChanges draws the ghosts, then paints, and the latest call wins', async () => {
   const v: Step[] = [
     { author: A, text: 'Due in 30 days.\n', hash: 'v0' },
     { author: B, text: 'Due in 45 days.\n', hash: 'v1' },
@@ -77,7 +74,7 @@ test('drawChanges: the ghosts drawn and awaited, then the paint, then "text-redl
   unpaint();
 });
 
-test('past six people, each painted in a color of their own, the page given its highlight a rule in it', async () => {
+test('a ninth person has a color of their own', async () => {
   const people = Array.from({ length: 9 }, (_, i) => `p${i}@x.co`);
   let text = 'Start.\n';
   const v: Step[] = [{ author: people[0], text, hash: 'v0' }];
@@ -86,13 +83,13 @@ test('past six people, each painted in a color of their own, the page given its 
   await drawChanges(words, track(v), { drawing: { ...drawing, color: (w) => colorOf(w, people) }, order: people });
   expect(painted(`${PREFIX}8`).join('')).toBe(' w7');
   expect(document.querySelector('style[data-to-by]')!.textContent).toContain(`::highlight(${PREFIX}8)`);
-  // The lozenge of the ninth in their own color, readable on the paper.
+  // The lozenge of the ninth person is in that color and readable on the paper.
   const loz = [...words.querySelectorAll<HTMLElement>('.tx-loz')].at(-1)!;
   expect(getComputedStyle(loz).borderTopColor).not.toBe(getComputedStyle([...words.querySelectorAll<HTMLElement>('.tx-loz')][0]).borderTopColor);
   unpaint();
 });
 
-test('the selection as a quote, and a comment pinned where it was taken from when its words read twice', async () => {
+test('a comment is pinned to its own occurrence of repeated text', async () => {
   const { words, aside } = await mounted('Pay the rent.\n\nThe middle.\n\nPay the rent.\n');
   words.sel = { anchor: { block: 2, offset: 4 }, focus: { block: 2, offset: 12 } };
   await words.updateComplete;
@@ -105,13 +102,13 @@ test('the selection as a quote, and a comment pinned where it was taken from whe
   const top = (i: number) => els[i].getBoundingClientRect().top - aside.getBoundingClientRect().top;
   expect(Math.abs(plain.top - top(0))).toBeLessThan(4);
   expect(Math.abs(placed.top - top(2))).toBeLessThan(4);
-  // A selection across blocks: their words a line each.
+  // A selection across blocks gives a line for each.
   words.sel = { anchor: { block: 0, offset: 8 }, focus: { block: 1, offset: 3 } };
   expect(quoteAt(words)).toStrictEqual({ quote: 'rent.\nThe', block: 0, offset: 8 });
   unpin();
 });
 
-test('<to-review-panel>: changes by author in their colors, Accept and Reject one or all of a person’s, said and nothing changed', async () => {
+test('<to-review-panel> lists changes by author, and sends Accept and Reject', async () => {
   const v: Step[] = [
     { author: A, text: 'Due in 30 days.\n\nNotices by email.\n', hash: 'v0' },
     { author: B, text: 'Due in 45 days, net.\n\nNotices by post.\n', hash: 'v1' },
@@ -134,12 +131,13 @@ test('<to-review-panel>: changes by author in their colors, Accept and Reject on
     ['review-reject', ['v1:0', 'v1:1', 'v1:2']],
   ]);
   expect(panel.querySelector<HTMLButtonElement>('.to-review-accept-all')!.getAttribute('aria-label')).toBe('Accept all of Bob Brown’s changes');
-  // Reviewed as the host's server keeps it: Bob's first accepted, and where it stands said; the author's own, waiting for the others.
+  // With reviews as a host stores them: Bob's first change is accepted, and the panel says so. The author's own is
+  // waiting for the others.
   panel.reviews = [{ change_id: 'v1:0', by: A, verdict: 'accepted', at_seq: 1 }];
   panel.me = B;
   await panel.updateComplete;
   expect([...panel.querySelectorAll('.to-review-state')].map((x) => x.textContent)).toEqual(['Accepted by Alice Adams', 'Yours, waiting for the others', 'Yours, waiting for the others']);
-  // Who rejected, and two who accepted, named as a list; a verdict taken back names nobody.
+  // It names who rejected and who accepted. A withdrawn review names no one.
   panel.reviews = [
     { change_id: 'v1:*', by: A, verdict: 'accepted', at_seq: 1 },
     { change_id: 'v1:0', by: 'carol@x.co', verdict: 'accepted', at_seq: 1 },
@@ -151,7 +149,7 @@ test('<to-review-panel>: changes by author in their colors, Accept and Reject on
   panel.reviews = [{ change_id: 'v1:2', by: A, verdict: 'rejected', at_seq: 1 }];
   await panel.updateComplete;
   expect(panel.querySelector('[data-change="v1:2"] .to-review-state')!.textContent).toBe('Rejected by Alice Adams');
-  // The host's own standing, with no reviews: where it stands, by nobody.
+  // A state set by the host with no reviews is shown without a name.
   panel.reviews = [];
   panel.standing = () => 'settled';
   await panel.updateComplete;
@@ -160,7 +158,7 @@ test('<to-review-panel>: changes by author in their colors, Accept and Reject on
   panel.reviews = [{ change_id: 'v1:0', by: A, verdict: 'accepted', at_seq: 1 }];
   await panel.updateComplete;
   expect(panel.querySelectorAll('.to-review-accept')).toHaveLength(0);
-  // A reader who may not review: no Accept, no Reject.
+  // A reader who may not review sees no Accept or Reject.
   panel.canReview = false;
   await panel.updateComplete;
   expect(panel.querySelectorAll('button.to-btn')).toHaveLength(0);
@@ -174,7 +172,7 @@ const NOTES: Comment[] = [
 ];
 const TEXT = 'The first line.\n\nThe second line.\n\nAnd the third line.\n\nThe last.\n';
 
-/** The margin beside the words, given the notes and the reader, its notes placed. */
+/** Puts the margin beside the text with notes and a reader, and waits until the notes are placed. */
 async function margin(text = TEXT, comments = NOTES) {
   const m = await mounted(text);
   const el = document.createElement('to-comments') as ToComments;
@@ -185,7 +183,7 @@ async function margin(text = TEXT, comments = NOTES) {
 }
 const noteRect = (el: Element, id: string) => el.querySelector(`[data-thread="${id}"]`)!.getBoundingClientRect();
 
-test('<to-comments>: each thread a note at its words, the second on the same words under the first, never meeting; the gone and the replies said', async () => {
+test('<to-comments> places notes beside their text without overlap', async () => {
   await page.viewport(1100, 800);
   const { el, words } = await margin();
   const line = words.blockEls()[2].getBoundingClientRect().top;
@@ -195,18 +193,18 @@ test('<to-comments>: each thread a note at its words, the second on the same wor
   expect(el.querySelector('[data-thread="c1"] .to-note-more')!.textContent).toBe('1 reply');
   expect(el.querySelector('.to-comments-moved [data-thread="c4"]')).not.toBeNull();
   expect(new Set(painted(`${PREFIX}comment`))).toStrictEqual(new Set(['the third line']));
-  // The words move (a paragraph put in above them, by another's ops): the notes follow.
+  // After another person inserts a paragraph above, the notes move with the text.
   const { editor } = { editor: words.closest('.to-editor')! as HTMLElement & { applyRemote(ops: unknown[]): void } };
   editor.applyRemote([{ op: 'splice', at: 0, n: 0, blocks: [{ k: 'p', runs: [{ t: 'A new paragraph, long enough to take a line or two of its own at this width.' }] }] }]);
   const moved = () => Math.abs(noteRect(el, 'c1').top - words.blockEls()[3].getBoundingClientRect().top) < 6;
   await until(moved, 'the notes never followed their words');
-  // And the width: narrower words wrap, and the notes follow again.
+  // A narrower column wraps the text, and the notes move again.
   (document.querySelector('main') as HTMLElement).style.width = '280px';
   await until(moved, 'the notes never followed a new width');
   unpin();
 });
 
-test('<to-comments>: a thread opened, a reply sent to the host with its parent, resolved; a new thread from the bubble’s Comment on the words selected', async () => {
+test('<to-comments> opens threads and sends replies, resolve and new threads', async () => {
   await page.viewport(1100, 800);
   const { el, words } = await margin();
   const sent: CommentSend[] = [];
@@ -227,7 +225,7 @@ test('<to-comments>: a thread opened, a reply sent to the host with its parent, 
     ['comment-resolve', { thread_id: 'c1', resolved: true }],
     ['comment-delete', { id: 'c1' }],
   ]);
-  // The bubble's Comment, on words selected: the editor is marked for comments, and a box opens beside them.
+  // Comment in the bubble opens a box beside the selected text, if the editor allows comments.
   expect(words.closest('[data-comments]')).not.toBeNull();
   words.sel = { anchor: { block: 1, offset: 4 }, focus: { block: 1, offset: 10 } };
   words.dispatchEvent(new CustomEvent<Quote | null>('text-comment', { detail: quoteAt(words), bubbles: true }));
@@ -242,7 +240,7 @@ test('<to-comments>: a thread opened, a reply sent to the host with its parent, 
   unpin();
 });
 
-test('<to-comments> on a phone: a button counts the open threads and opens them as a sheet, in the order their words read', async () => {
+test('<to-comments> on a phone is a button with a count that opens a sheet', async () => {
   await page.viewport(390, 844);
   try {
     const { el } = await margin();
@@ -261,7 +259,7 @@ test('<to-comments> on a phone: a button counts the open threads and opens them 
   }
 });
 
-test('the bubble’s Comment says the words selected in "text-comment", as the margin keeps them', async () => {
+test('Comment in the bubble sends the selected text in "text-comment"', async () => {
   const { words } = await mounted('Pay the rent on time.\n');
   document.querySelector('main')!.dataset.comments = '';
   let heard: Quote | null = null;
@@ -272,7 +270,7 @@ test('the bubble’s Comment says the words selected in "text-comment", as the m
   expect(heard).toStrictEqual({ quote: 'the rent', block: 0, offset: 4 });
 });
 
-test('<to-comments>: Delete on the reader’s own, or on any the page allows (canDelete): an asker deletes the assistant’s reply', async () => {
+test("<to-comments>: Delete is on the reader's own comments and those canDelete allows", async () => {
   await page.viewport(1100, 800);
   const answered: Comment[] = [...NOTES, { id: 'c5', parent_id: 'c1', by: 'assistant', text: 'Tidied.', created_at: '2026-10-18T10:04:00Z' }];
   const { el } = await margin(TEXT, answered);
@@ -287,21 +285,21 @@ test('<to-comments>: Delete on the reader’s own, or on any the page allows (ca
   el.addEventListener('comment-delete', (e) => told.push((e as CustomEvent).detail));
   el.querySelector<HTMLButtonElement>('[data-comment="c5"] .to-comment-delete')!.click();
   expect(told).toStrictEqual([{ id: 'c5' }]);
-  // A reader who may not comment deletes nothing, whatever the page allows.
+  // A reader who may not comment can delete nothing.
   el.canComment = false;
   await el.updateComplete;
   expect(deletable()).toStrictEqual([]);
   unpin();
 });
 
-test('<to-comments>: beside or a sheet by the width of the frame it and the words share, not the screen’s; its button at the foot’s start or end', async () => {
+test("<to-comments>: the width of its frame, not the screen's, decides margin or sheet", async () => {
   await page.viewport(1100, 800);
   try {
     const { el } = await margin();
     const row = document.querySelector<HTMLElement>('.row')!;
     expect(el.hasAttribute('data-sheet')).toBe(false);
     expect(el.beside).toBe(true);
-    // The frame narrowed on a wide screen: a sheet.
+    // A narrow frame on a wide screen gives a sheet.
     row.style.width = '600px';
     await until(() => el.hasAttribute('data-sheet'), 'a narrow frame never made a sheet');
     const toggle = el.querySelector<HTMLButtonElement>('.to-comments-toggle')!;
@@ -312,7 +310,7 @@ test('<to-comments>: beside or a sheet by the width of the frame it and the word
     expect(toggle.getBoundingClientRect().left).toBeLessThan(40);
     el.style.setProperty('--to-comments-toggle-x', '5rem');
     expect(Math.round(toggle.getBoundingClientRect().left)).toBe(80);
-    // The page says: beside, however narrow.
+    // The page can ask for the margin at any width.
     el.style.setProperty('--to-comments-beside', '1');
     row.style.width = '590px';
     await until(() => !el.hasAttribute('data-sheet'), 'the page’s word was not kept');
@@ -322,7 +320,7 @@ test('<to-comments>: beside or a sheet by the width of the frame it and the word
   }
 });
 
-test('<to-comments> plain, a record’s thread: no words, no quotes, never a sheet; the threads in a column, the box at the foot, a new comment sent with no quote', async () => {
+test('<to-comments> plain is a list of threads with no quotes and no sheet', async () => {
   await page.viewport(420, 800);
   document.body.innerHTML = '<div id="frame" style="width: 20rem"></div>';
   const el = document.createElement('to-comments') as ToComments;
@@ -334,7 +332,7 @@ test('<to-comments> plain, a record’s thread: no words, no quotes, never a she
   Object.assign(el, { comments, people: PEOPLE, me: A, canComment: true, plain: true });
   document.querySelector('#frame')!.append(el);
   await el.updateComplete;
-  // Narrow, and still no sheet: the threads are in sight, with no toggle, no New comment and no heading for the whole document.
+  // In a narrow frame it is still a list, with no button, no New comment and no heading for the document.
   expect(el.hasAttribute('data-sheet')).toBe(false);
   expect(el.hasAttribute('plain')).toBe(true);
   expect(el.querySelector('.to-comments-toggle')).toBeNull();
@@ -343,7 +341,7 @@ test('<to-comments> plain, a record’s thread: no words, no quotes, never a she
   expect(getComputedStyle(el.querySelector('.to-comments-in')!).display).not.toBe('none');
   expect([...el.querySelectorAll('.to-comments-whole [data-thread]')].map((n) => n.getAttribute('data-thread'))).toStrictEqual(['r1', 'r3']);
   expect(el.querySelector('[data-thread="r1"] .to-note-more')!.textContent).toContain('1');
-  // The box at the foot, with no Cancel; a comment sent from it has no quote and no parent.
+  // The box is at the bottom with no Cancel, and its comment has no quote or parent.
   const box = el.querySelector('.to-comments-in > .to-draft to-comment-box')!;
   expect(box).not.toBeNull();
   expect(box.querySelector('.to-comment-cancel, [data-cancel]')).toBeNull();
@@ -358,7 +356,7 @@ test('<to-comments> plain, a record’s thread: no words, no quotes, never a she
   await userEvent.keyboard('Renewal may slip.{Control>}{Enter}{/Control}');
   await until(() => sent.length === 1, 'the comment was never sent');
   expect(sent[0]).toStrictEqual({ text: 'Renewal may slip.', parent_id: null, quote: null });
-  // A thread opened: its comments, no quote line, a reply box, Resolve.
+  // An open thread has its comments, a reply box and Resolve, and no quote.
   el.querySelector<HTMLButtonElement>('[data-thread="r1"] .to-note-open')!.click();
   await el.updateComplete;
   const open = el.querySelector('[data-thread="r1"]')!;

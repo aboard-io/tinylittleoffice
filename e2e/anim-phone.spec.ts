@@ -1,10 +1,9 @@
 /**
- * The Animator on a phone (WebKit, 390 by 844, a finger): Paul, 2026-10-11, "the interface is all over the place with
- * lots of white space". The stage first, the filmstrip right under it and the scrubber under that, all on the first
- * screen without scrolling; no word cut anywhere; Draw and Move one control in the row above the bar, the mode's hint
- * in full beside it; the length, the speed and the repeat behind Settings in the bar. Run on its own:
+ * The Animator on a phone (WebKit, 390 by 844, touch). The stage, the filmstrip and the scrubber are on the first
+ * screen without scrolling, and no text is cut off. Draw and Move are one control in the row above the bar, with a hint
+ * beside it. The length, the speed and the repeat are behind Settings in the bar. Run alone:
  *
- *   PW_PORT=4317 npx playwright test e2e/anim-phone.spec.ts --project phone --workers=1
+ * PW_PORT=4317 npx playwright test e2e/anim-phone.spec.ts --project phone --workers=1
  */
 import { test, expect, type Page } from '@playwright/test';
 import { encodeDoc } from '../src/kit/core/codec.ts';
@@ -14,7 +13,7 @@ const SHAPES = 'Kind | X | Y | W | H | Style | Label\n--- | --- | --- | --- | --
 const LIFT = '---\ntitle: Lift off\nframes: 24\nfps: 8\n---\n' + SHAPES + '\nShape | Keys\n--- | ---\n0 | 0,0,0,0,1,0; 23,0,-80,0,1,0,i\n1 | 0,0,0,0,1,0; 23,200,-200,80,1,-30,d\n';
 
 const value = (page: Page) => page.evaluate(() => (document.querySelector('to-anim-editor') as HTMLElement & { value: string }).value);
-/** The elements whose text is wider or taller than their box. Text hidden for screen readers (clip-path) is left out. */
+/** The elements whose text is wider or taller than their box, except text hidden for screen readers (clip-path). */
 const cut = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('to-anim-editor *')]
@@ -24,20 +23,20 @@ const cut = (page: Page) =>
       .map((el) => `${el.className || el.tagName}: ${el.textContent!.trim()}`),
   );
 
-test('the Animator on a phone: stage, filmstrip and scrubber on the first screen; nothing cut; Draw/Move in the row above the bar; the settings behind one button', async ({ page }, info) => {
+test('on a phone the stage, filmstrip and scrubber fit the first screen', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`/#/v1/anim/${encodeDoc(LIFT)}`);
   const stage = page.locator('svg.anim-stage');
   await expect(stage).toBeVisible();
-  // A finger on the stage: the bar comes with the focus.
+  // A tap on the stage gives it the focus, which shows the bar.
   await stage.tap({ position: { x: 4, y: 4 } });
   const bar = page.locator('to-anim-editor to-bar');
   await expect(bar).toBeVisible();
   await settled(page);
 
-  // The stage, the filmstrip and the scrubber, in that order, on the first screen, above the mode's row and the bar.
+  // The stage, the filmstrip and the scrubber are in that order on the first screen, above the mode's row and the bar.
   const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
   const [s, strip, scrub, row, b] = [await box('.anim-wrap'), await box('.anim-strip'), await box('.anim-scrub'), await box('.anim-row'), await box('to-anim-editor to-bar')];
   expect(await page.evaluate(() => document.querySelector('.to-main')!.scrollTop)).toBe(0);
@@ -46,17 +45,17 @@ test('the Animator on a phone: stage, filmstrip and scrubber on the first screen
   expect(scrub.y).toBeGreaterThanOrEqual(strip.y + strip.height - 1);
   expect(scrub.y + scrub.height).toBeLessThanOrEqual(row.y + 1);
   expect(row.y + row.height).toBeLessThanOrEqual(b.y + 1);
-  // The stage is the column's width less the gutter: no gray frame round it.
+  // The stage is as wide as the column less the gutter, with no gray frame.
   expect(s.width).toBeGreaterThan(390 - 40);
   expect(await page.locator('.anim-wrap').evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
-  // Every frame is in the strip with its number; the one in hand is marked.
+  // All frames are in the strip with their numbers, and the current one is marked.
   await expect(page.locator('.anim-strip .anim-frame')).toHaveCount(24);
   await expect(page.locator('.anim-strip .anim-frame[aria-pressed=true]')).toHaveCount(1);
-  // The time is at the scrubber's end: where it is of the whole length.
+  // The time at the scrubber's end gives the position and the length.
   await expect(page.locator('.anim-scrub .anim-clock')).toHaveText('0.0 s of 3.0 s');
 
-  // No words cut: not by their box; and the bar's whole row on the screen, none of it under the pinned Undo (on a phone
-  // the effects, which act on a chosen shape, are beside its sliders: the shape's own row covers the bar while one is chosen).
+  // No text is cut off by its box, and the bar's row is on the screen and not under the pinned Undo. On a phone the
+  // effects are beside a selected shape's sliders, because its context bar covers the app's bar.
   expect(await cut(page)).toEqual([]);
   const pin = await box('to-anim-editor to-bar .to-pin');
   for (const b of await page.locator('to-anim-editor to-bar > :not(.to-pin)').all()) {
@@ -67,7 +66,8 @@ test('the Animator on a phone: stage, filmstrip and scrubber on the first screen
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/anim-phone.png` });
 
-  // A shape chosen: its row of actions covers the bar, the mode's row stays above it, and the effects are beside its sliders.
+  // With a shape selected its context bar covers the app's bar, the mode's row stays above it, and the effects are
+  // beside the sliders.
   await stage.locator('g.hit[data-idx="1"] > rect').tap();
   await expect(page.locator('to-context.anim-context .to-context')).toBeVisible();
   await expect(page.locator('.anim-row .anim-hint')).toHaveText('Drag it to where it goes at 0.0 s.');
@@ -81,7 +81,7 @@ test('the Animator on a phone: stage, filmstrip and scrubber on the first screen
   await stage.tap({ position: { x: 4, y: 4 } });
   await expect(page.locator('to-context.anim-context .to-context')).toBeHidden();
 
-  // Draw and Move: one control in the row; Draw is Draw's editor, and the row stays for the way back.
+  // Draw and Move are one control in the row. Draw opens the Drawing Tool's editor, and the row stays, to go back.
   const draw = page.locator('.anim-row .anim-modes button', { hasText: 'Draw' });
   const move = page.locator('.anim-row .anim-modes button', { hasText: 'Move' });
   await expect(move).toHaveAttribute('aria-pressed', 'true');
@@ -94,7 +94,7 @@ test('the Animator on a phone: stage, filmstrip and scrubber on the first screen
   await expect(stage).toBeVisible();
   await expect(move).toHaveAttribute('aria-pressed', 'true');
 
-  // The settings: one button in the bar, a small sheet with the three fields and the length under them.
+  // The settings: a button in the bar opens a small sheet with three fields and the length below them.
   await stage.tap({ position: { x: 4, y: 4 } });
   await page.locator('to-anim-editor to-bar button[aria-label="Settings"]').tap();
   const sheet = page.locator('dialog.to-dialog[open]');

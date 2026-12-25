@@ -1,14 +1,13 @@
 /**
- * Write in a real engine: the arrows over a card (the browser's own caret, desktop Chromium and the phone's
- * WebKit alike), and on a phone (WebKit, 390 by 844, a finger) a table taken in hand by its corner handle
- * and taken out from the bar under it, a column's menu inside the screen, a table wider than the paper
- * scrolling in its own box. Run on its own:
+ * The Word Processor in real engines. In desktop Chromium and the phone's WebKit: arrow keys past a card, which use the
+ * browser's own caret. On a phone (WebKit, 390 by 844, touch): selecting and deleting a table with its corner handle
+ * and bar, a column's menu, and wide tables, which scroll in their own box. Run alone:
  *
- *   PW_PORT=4310 npx playwright test e2e/write-phone.spec.ts --workers=1
+ * PW_PORT=4310 npx playwright test e2e/write-phone.spec.ts --workers=1
  */
 import { test, expect, type Page } from '@playwright/test';
 
-/** The caret put at a place in the words, written to the page (a frame later in WebKit). */
+/** Puts the caret in the text. It reaches the page a frame later in WebKit. */
 async function caretAt(page: Page, block: number, offset: number) {
   await page.evaluate(
     ([b, o]) => {
@@ -20,7 +19,7 @@ async function caretAt(page: Page, block: number, offset: number) {
   await expect(page.locator('to-write-editor .tx')).toBeFocused();
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
-/** The block the editor's caret is in (it follows the browser's at selectionchange, a moment after the key). */
+/** The block with the editor's caret, which follows the browser's caret at selectionchange, a moment after the key. */
 const caretBlock = (page: Page) => page.evaluate(() => (document.querySelector('to-write-editor to-text') as HTMLElement & { sel: { focus: { block: number } } | null }).sel?.focus.block ?? -1);
 async function open(page: Page, text: string) {
   await page.goto('/#/v1/write');
@@ -33,11 +32,11 @@ async function open(page: Page, text: string) {
   };
 }
 
-test('write: the arrows go over a card to the words on its other side, and what is typed lands there', async ({ page }) => {
+test('arrow keys move past a card to the text on its other side', async ({ page }) => {
   const doc = await open(page, 'Before\n\nA | B\n--- | ---\n1 | 2\n\nAfter\n');
   const after = page.locator('to-write-editor .tx > p').nth(1);
   await expect(after).toHaveText('After');
-  // The caret at the start of "After", then up over the table.
+  // The caret is at the start of "After", then up over the table.
   await caretAt(page, 2, 0);
   await page.keyboard.press('ArrowUp');
   await expect.poll(() => caretBlock(page)).toBe(0);
@@ -53,7 +52,7 @@ test('write: the arrows go over a card to the words on its other side, and what 
   expect((await doc.value()).split('\n\n')[1]).toBe('A | B\n--- | ---\n1 | 2');
 });
 
-test('write: on a phone, a table is taken in hand by its handle and taken out from its bar; its menus stay inside the screen; the page never scrolls sideways', async ({ page }, info) => {
+test('on a phone, a table is selected by its handle and deleted from its bar', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -62,7 +61,7 @@ test('write: on a phone, a table is taken in hand by its handle and taken out fr
   await expect(table.locator('textarea').first()).toBeVisible();
   const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(await wide()).toBeLessThanOrEqual(0);
-  // A column's head: its menu opens inside the screen.
+  // A column's head: its menu opens on the screen.
   await table.locator('.wt-col').nth(1).tap();
   const colMenu = page.locator('to-menu.wt-colmenu [role=menu]');
   await expect(colMenu).toBeVisible();
@@ -71,7 +70,7 @@ test('write: on a phone, a table is taken in hand by its handle and taken out fr
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   await page.keyboard.press('Escape');
   await expect(colMenu).toBeHidden();
-  // The handle is 44px to a finger, and a tap takes the table in hand: the bar comes up inside the screen.
+  // The handle can be touched over 44px, and a tap selects the table and shows the bar on the screen.
   const hand = table.locator('.wt-hand');
   const h = (await hand.boundingBox())!;
   expect(h.height).toBeGreaterThanOrEqual(44);
@@ -88,7 +87,7 @@ test('write: on a phone, a table is taken in hand by its handle and taken out fr
   expect(errors).toEqual([]);
 });
 
-test("write: on a phone, a table column's menu picks Money, its currency asked in a dialog inside the screen, and the cells show it", async ({ page }, info) => {
+test("on a phone, a table column's menu sets Money and asks for its currency", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -115,7 +114,7 @@ test("write: on a phone, a table column's menu picks Money, its currency asked i
   expect(errors).toEqual([]);
 });
 
-test('write: on a phone, ":car" typed opens the icons and emoji inside the screen, and a tap on a row puts it in place of the words', async ({ page }, info) => {
+test('on a phone, ":car" typed offers icons and emoji, and a tap inserts one', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const doc = await open(page, 'Drive\n\nSlowly\n');
   await caretAt(page, 0, 5);
@@ -134,13 +133,13 @@ test('write: on a phone, ":car" typed opens the icons and emoji inside the scree
   await expect(page.locator('to-write-editor .tx')).toBeFocused();
 });
 
-test("write: on a phone, a table's cells wrap their words rather than cutting them short, and its heads break only between words", async ({ page }, info) => {
+test("on a phone, a table's cells wrap, and its heads break only between words", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   await open(page, 'Before\n\nQuestion | Drawing | Answer\n--- | --- | ---\nFirst, draw the water cycle and name its parts | Drawing | \n\nAfter\n');
   const table = page.locator('to-write-table');
   const first = table.getByRole('textbox', { name: 'A1', exact: true });
   await expect(first).toBeVisible();
-  // The whole question shows: nothing of it is past the cell's edge, and the cell is taller for it.
+  // The whole question is visible inside the cell, which is taller for it.
   const cell = await first.evaluate((el) => ({
     sw: el.scrollWidth,
     cw: el.clientWidth,
@@ -152,7 +151,7 @@ test("write: on a phone, a table's cells wrap their words rather than cutting th
   expect(cell.sw).toBeLessThanOrEqual(cell.cw);
   expect(cell.sh).toBeLessThanOrEqual(cell.ch + 1);
   expect(cell.h).toBeGreaterThan(cell.font * 2);
-  // Each head's words each on one line.
+  // Each word of a head is on one line.
   const heads = await table.locator('thead th').evaluateAll((ths) =>
     ths.flatMap((th) => {
       const out: string[] = [];

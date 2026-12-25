@@ -1,27 +1,24 @@
-// Each command's words, in each language, measured against the room its slot gives them: the source of the length rule
-// (src/i18n/en.ftl's head points here). The registry says where a command is drawn (kit/core/commands.ts `where`); the
-// stylesheet says how wide that place is; the box's own fonts say how wide the words are, measured with the font the
-// slot's words are drawn in (the canvas's measureText, given the slot's computed font: IBM Plex Sans, the site's own),
-// with the family of the language's script first where it is not Latin or Cyrillic (test/browser/fonts.ts: Plex Sans
-// Arabic and Devanagari, which the site serves, and the Noto of each script the device draws, which the box must have).
+// Measures each command's label in each language against the space it has. This is the length rule that src/i18n/en.ftl
+// refers to. The registry says where a command is drawn (`where` in kit/core/commands.ts), the stylesheet gives the
+// width of that place, and the canvas's measureText gives the label's width in the computed font, with the family of
+// the language's script first (test/browser/fonts.ts).
 //
-// The slots, and the room each gives:
-// - a bar button that shows its words (bar.ts cmdBtn, a menu with words, a <to-menu> labelled with a command):
-//   the English words' width and a third more (the bar is one row that scrolls sideways; a label a third longer keeps
-//   the row about as long as the English one, and the stylesheet sets the bar no max label width of its own);
-// - a menu row (menu.ts), also for a command under the bar's More ▾: the menu's widest (kit.css .to-menu, min(22.5em, 100vw - 1em)) less its padding, the row's,
-//   the icon and the keys, at a phone's 390px; the stylesheet lets a row's words wrap, so the room is as many lines
-//   as the English takes (one, nearly always: a translation may not wrap where the English does not);
-// - a dialog's button (the Share dialog's, drawn in English at 390px and read from the page): the English words' width,
-//   and what room the dialog leaves it, raised from the English width alone (the starting rule) since no language
-//   here met it: the button's own room past its words (a button as wide as the dialog has plenty), and its share of
-//   the room its line has to grow into (a row of buttons shares it; a field beside it gives way to 8em, no further).
-// A bar button that is an icon (cmdTool) and a context bar's are not measured: their words are a tooltip and a name
-// for a screen reader, never drawn in the bar. The drawer's rows are laid out at 390px by test/browser/languages.test.ts.
+// The places and the width each allows:
+// - A bar button with text (cmdBtn in bar.ts, a menu with words, a <to-menu> labeled with a command): the English
+//   label's width plus a third. The bar is one row that scrolls sideways, and this keeps it about as long as the
+//   English one.
+// - A menu row (menu.ts), also for a command under More ▾: the menu's greatest width at 390px (.to-menu in kit.css,
+//   min(22.5em, 100vw - 1em)) less the padding, the icon and the keys. The label may have as many lines as the English
+//   one, which is nearly always one.
+// - A dialog's button, taken from the Share dialog drawn in English at 390px: the English label's width plus the free
+//   space in the button, plus its share of the free space in its row. A field in the row can shrink to 8em.
 //
-// A label too wide fails, naming the language, the message's id, the command and slot, the measured and the allowed
-// widths. A translator shortens it where a shorter word with the meaning exists; where none does, RAISED below says so
-// with the reason, for that slot and id.
+// Icon buttons (cmdTool) and context bars are not measured, because their labels are only tooltips and names for screen
+// readers. test/browser/languages.test.ts checks the drawer's rows at 390px.
+//
+// A label that is too wide fails with the language, the message's id, the command, the place, and the measured and
+// allowed widths. Shorten the translation if the language has a shorter wording. If it does not, add it to RAISED below
+// with the reason.
 import { test, expect, beforeAll, afterAll } from 'vitest';
 import { page } from 'vitest/browser';
 import { html, render } from 'lit';
@@ -42,7 +39,7 @@ import.meta.glob('../../src/apps/*/commands.ts', { eager: true });
 const sources = import.meta.glob<string>(['../../src/apps/*/*.ts', '!../../src/apps/*/commands.ts'], { query: '?raw', import: 'default', eager: true });
 const files = import.meta.glob<string>(['../../src/i18n/*.ftl', '!../../src/i18n/en.ftl'], { query: '?raw', import: 'default' });
 const codeOf = (path: string) => path.replace(/^.*\/([^/]+)\.ftl$/, '$1');
-/** English's messages, id → words, and the id of each English (the first, where two say the same). */
+/** The English messages by id, and the id for each English text (the first, if two are the same). */
 const en = flatMessages(enSource, 'en');
 const idOf = new Map(
   Object.entries(en)
@@ -51,8 +48,8 @@ const idOf = new Map(
 );
 
 /**
- * The bar commands drawn with their words, read from the apps' code: cmdBtn(own('x')), cmdMenu(own('x'), …, { words:
- * true }), and a <to-menu> labelled labelOf(own('x')) that is not icon-only. Every other bar command is cmdTool's icon.
+ * The bar commands drawn with text, found by scanning the apps' code for cmdBtn(own('x')), cmdMenu(own('x'), …, {
+ * words: true }), and a <to-menu> labeled labelOf(own('x')) without icon-only. Other bar commands are icons.
  */
 function worded(): Set<string> {
   const out = new Set<string>();
@@ -60,7 +57,7 @@ function worded(): Set<string> {
     const app = path.replace(/^.*\/apps\/([^/]+)\/.*$/, '$1');
     const id = (m: RegExpMatchArray) => (m[1] ? `${app}.${m[1]}` : m[2]);
     const ref = String.raw`(?:own\('([\w.-]+)'\)|COMMANDS\.find\(\(c\) => c\.id === '([\w.-]+)'\)!)`;
-    // A call may be laid out over several lines (npm run format): its arguments run to the parenthesis that closes it.
+    // A call can span several lines, so read its arguments up to the matching parenthesis.
     const call = (from: number) => {
       let depth = 0;
       for (let i = from; i < text.length; i++) {
@@ -76,9 +73,12 @@ function worded(): Set<string> {
   return out;
 }
 
-/** Labels too long for their slot in languages that have no shorter words with the meaning: the message's id, the slot, the languages, why. */
+/**
+ * Labels that are too long in languages with no shorter wording: the message's id, the place, the languages and the
+ * reason.
+ */
 const RAISED: { key: string; slot: Slot; langs: string[]; why: string }[] = [
-  // The menus' rows: a second line where the words cannot be fewer.
+  // Menu rows that need a second line.
   {
     key: 'common-tiny-little-office-doc-ellipsis',
     slot: 'menu',
@@ -92,7 +92,7 @@ const RAISED: { key: string; slot: Slot; langs: string[]; why: string }[] = [
     langs: ['es', 'fr', 'it', 'pt-br'],
     why: 'the verb and the diagram’s name, both needed: the outline’s view menu offers the outline itself beside these',
   },
-  // Rows under More ▾ whose names are long in English too. They wrap to one more line.
+  // Rows under More ▾ whose names are long in English too. They may have one more line.
   { key: 'draw-join-two-shapes', slot: 'menu', langs: ['de', 'fr', 'ja', 'nl', 'pl', 'ru', 'uk', 'yi'], why: 'the act and the two shapes; its keys (K / Shift+K) take a third of the row' },
   { key: 'draw-add-alt-text-describe-this', slot: 'menu', langs: ['de'], why: 'a sentence that asks for the words and says who they are for' },
   {
@@ -109,7 +109,7 @@ const RAISED: { key: string; slot: Slot; langs: string[]; why: string }[] = [
     why: 'what a lock does, said whole: nothing else on the row says it',
   },
   { key: 'trip-join-stops-in-order', slot: 'menu', langs: ['de', 'fr', 'nl', 'ru', 'uk', 'yi'], why: 'the stops and their order, both needed' },
-  // The bar's buttons with words: the one-third rule is cruel to a word of four or five letters.
+  // Bar buttons. For an English word of four or five letters, a third more is very little.
   {
     key: 'outline-view-as',
     slot: 'bar',
@@ -117,7 +117,7 @@ const RAISED: { key: string; slot: Slot; langs: string[]; why: string }[] = [
     why: 'a verb and its preposition, short in English; drawn at a desktop’s width alone, where a bar of eight controls has the room',
   },
   { key: 'sheet-chart', slot: 'bar', langs: ['de', 'fr', 'nl', 'pl'], why: 'Diagramm, Graphique, Grafiek, Wykres: the glossary’s word for a chart, beside an English word Plex sets narrow' },
-  // Russian: its words run a third longer than English.
+  // Russian words are about a third longer than English ones.
   { key: 'outline-draw-as-family-tree', slot: 'menu', langs: ['ru'], why: 'Russian words are about a third longer than English; the glossary’s term has no shorter form with the meaning' },
   { key: 'sheet-chart', slot: 'bar', langs: ['ru'], why: 'Russian words are about a third longer than English; the glossary’s term has no shorter form with the meaning' },
   { key: 'write-page-break', slot: 'menu', langs: ['ru'], why: 'Russian words are about a third longer than English; the glossary’s term has no shorter form with the meaning' },
@@ -140,14 +140,17 @@ interface Measure {
   /** The message's id. */
   key: string;
   slot: Slot;
-  /** The font the slot's words are drawn in. */
+  /** The font in which the label is drawn. */
   font: string;
-  /** The room, in px: a menu row's line (as many lines as the English takes), or the English width times this (bar: 4/3). */
+  /**
+   * The space in px: a menu row's line (with as many lines as the English label), or for a bar button 4/3 of the
+   * English width.
+   */
   room: { line: number } | { times: number } | { px: number };
 }
 
 const ctx = document.createElement('canvas').getContext('2d')!;
-/** Words as drawn: placeholders filled alike in every language, a plural in its last form. */
+/** The label as drawn: placeholders get the same value in all languages, and a plural its last form. */
 const fill = (s: string) => s.replace(/\{(\w+)\|([^}]*)\}/g, (_, _n, f: string) => f.split('|').pop()!.replace(/#/g, '2')).replace(/\{\w+\}/g, 'Ab');
 function width(text: string, font: string): number {
   ctx.font = font;
@@ -155,14 +158,17 @@ function width(text: string, font: string): number {
 }
 const round = (n: number) => Math.round(n * 10) / 10;
 
-/** A command's words as a message's id: its label, or the id of what a function of the context says with nothing in hand. */
+/**
+ * The message id of a command's label. For a label that is a function of the context, the id it gives with no
+ * selection.
+ */
 function keyOf(cmd: Command): string | undefined {
   if (typeof cmd.label === 'string') return cmd.label in en ? cmd.label : undefined;
   const words = cmd.label(undefined);
   return typeof words === 'string' ? idOf.get(words) : undefined;
 }
 
-/** The room a slot gives this message's words in any language. */
+/** The space for this message in this place, in any language. */
 function allowedFor(m: Measure, words = en[m.key]): number {
   const english = width(words, m.font);
   if ('px' in m.room) return m.room.px;
@@ -172,12 +178,12 @@ function allowedFor(m: Measure, words = en[m.key]): number {
 let measures: Measure[] = [];
 let wordedIds = new Set<string>();
 
-/** Lays out a slot as the kit draws it, and reads its font and room. */
+/** Lays out one of the places as the kit draws it, and reads its font and width. */
 function slots(cmds: Command[]): Measure[] {
   const out: Measure[] = [];
   const host = document.createElement('div');
   document.body.append(host);
-  // A bar button with its words (bar.ts btn).
+  // A bar button with text (btn in bar.ts).
   render(html`<to-bar><button type="button" class="to-btn"><span>x</span></button></to-bar>`, host);
   const barFont = getComputedStyle(host.querySelector('to-bar .to-btn > span')!).font;
   for (const cmd of cmds) {
@@ -185,7 +191,7 @@ function slots(cmds: Command[]): Measure[] {
     if (!key) continue;
     if (cmd.where.includes('bar') && wordedIds.has(cmd.id)) out.push({ cmd: cmd.id, key, slot: 'bar', font: barFont, room: { times: 4 / 3 } });
     if (cmd.more || cmd.where.some((w) => w.startsWith('menu:'))) {
-      // A menu row (menu.ts): at the menu's widest, its icon (or swatch), the words, its keys and the check of a state.
+      // A menu row (menu.ts) at the menu's greatest width: its icon or swatch, label, keys and check mark.
       render(
         html`<div class="to-menu" style="width: 100vw; position: static"><button type="button" class="to-menu-item">${cmd.icon || cmd.swatch ? icon(UI.check, 18) : ''}<span class="to-menu-words"><span></span></span>${cmd.keys ? html`<kbd class="to-menu-keys">${keysText(cmd.keys)}</kbd>` : ''}${cmd.pressed ? icon(UI.check, 16, 'to-menu-check') : ''}</button></div>`,
         host,
@@ -198,7 +204,9 @@ function slots(cmds: Command[]): Measure[] {
   return out;
 }
 
-/** The room in a box past what it holds: its content box less its children (side by side, or the widest of a column), less the gaps. */
+/**
+ * The free width in a box: its content box less its children (their sum in a row, the widest in a column) and the gaps.
+ */
 function slack(box: HTMLElement): number {
   const floor = (el: Element) => el.getBoundingClientRect().width;
   const css = getComputedStyle(box);
@@ -210,7 +218,7 @@ function slack(box: HTMLElement): number {
   return Math.max(0, inner - used);
 }
 
-/** The Share dialog's buttons with words, drawn in English at 390px: each a key, its font, and its room (see the header). */
+/** The Share dialog's buttons with text, drawn in English at 390px: each one's message, font and space. */
 async function dialogButtons(): Promise<Measure[]> {
   const shell = await mount(`#/v1/write/${encodeDoc('Hello\n')}`);
   await until(() => !!shell.querySelector('to-write-editor'));
@@ -224,8 +232,8 @@ async function dialogButtons(): Promise<Measure[]> {
     const key = idOf.get(holder.textContent!.replace(/\s+/g, ' ').trim());
     if (!b.getClientRects().length || !key) continue;
     const font = getComputedStyle(holder).font;
-    // The run of things on the button's line: its row, where that is a flex row that does not wrap; else itself. The
-    // run may grow to the width of what holds it, its buttons sharing that, and a field in it gives way to 8em.
+    // The elements on the button's line: its row if that is a flex row that does not wrap, else the button alone. The
+    // row can grow to its container's width, which its buttons share, and a field in it can shrink to 8em.
     const parent = b.parentElement!;
     const pcss = getComputedStyle(parent);
     const run = pcss.display.endsWith('flex') && !pcss.flexDirection.startsWith('column') && pcss.flexWrap === 'nowrap' ? parent : b;
@@ -250,7 +258,7 @@ beforeAll(async () => {
   await document.fonts.ready;
 });
 
-test('the words are measured in Plex: every slot draws IBM Plex Sans first, and its face, Cyrillic too, is loaded', async () => {
+test('labels are measured in IBM Plex Sans, with its Cyrillic loaded', async () => {
   for (const font of new Set(measures.map((m) => m.font))) {
     const m = measures.find((x) => x.font === font)!;
     expect(firstFamily(font), `${m.cmd} (${m.slot}) is measured in ${firstFamily(font)}, not IBM Plex Sans: ${font}`).toBe('IBM Plex Sans');
@@ -260,24 +268,24 @@ test('the words are measured in Plex: every slot draws IBM Plex Sans first, and 
 });
 afterAll(() => page.viewport(1100, 800));
 
-test('the slots are found: the bar commands that show their words, the menus’ rows, each with a font and a room', () => {
-  // The scan of the apps' code finds the bar buttons with words; these are some it must find.
+test("the scan finds the bar's text buttons and the menu rows", () => {
+  // Some of the bar buttons that the scan must find.
   for (const id of ['outline.view', 'diagram.kind', 'sheet.chart', 'anim.draw', 'anim.move', 'anim.fx']) expect(wordedIds, id).toContain(id);
   const bar = measures.filter((m) => m.slot === 'bar');
   const menu = measures.filter((m) => m.slot === 'menu');
-  // The Animator's Effects are drawn beside the sliders, not in the bar.
+  // The Animator's Effects are beside the sliders and not in the bar.
   expect(bar.length).toBeGreaterThanOrEqual(3);
   expect(menu.length).toBeGreaterThan(50);
   for (const m of menu) {
-    // At 390px a menu is at most 374px, and its padding, an icon and keys leave the words less.
+    // At 390px a menu is at most 374px wide, and padding, icon and keys take some of that.
     const line = (m.room as { line: number }).line;
     expect(line, m.cmd).toBeGreaterThan(100);
     expect(line, m.cmd).toBeLessThan(374);
   }
   expect(bar[0].font).toMatch(/px/);
   expect(measures.filter((m) => m.slot === 'dialog').map((m) => m.key)).toEqual(expect.arrayContaining(['share-edit-link']));
-  // A row's words are its name alone, the instructions on its hint line (Paul, 2026-10-10): the pen's take one line,
-  // and a row whose English did take two would give every language two.
+  // A row's label is only its name, and instructions go in its hint. If an English label took two lines, all languages
+  // would be allowed two, so the pen's label must take one.
   const pen = menu.find((m) => m.cmd === 'draw.insert.pen')!;
   const line = (pen.room as { line: number }).line;
   expect(allowedFor(pen)).toBe(line);
@@ -286,7 +294,7 @@ test('the slots are found: the bar commands that show their words, the menus’ 
   expect(long % line).toBe(0);
 });
 
-test('the box has the type of every script it measures, so a width is a width and not a row of fallback boxes', () => {
+test('the machine has a font for each script that is measured', () => {
   const missing = FAMILIES.filter(([family, sample]) => !installed(family, sample)).map(([family]) => family);
   expect(missing, 'install fonts-noto-core, fonts-noto-cjk and fonts-noto-extra').toEqual([]);
   expect(fontIn('bn', '600 13.6px system-ui, sans-serif')).toBe("600 13.6px 'Noto Sans Bengali', system-ui, sans-serif");
@@ -295,10 +303,10 @@ test('the box has the type of every script it measures, so a width is a width an
 
 for (const path of Object.keys(files)) {
   const lang = codeOf(path);
-  test(`${lang}: every command's words fit their slot`, async () => {
+  test(`${lang}: all commands' labels fit`, async () => {
     const strings = flatMessages(await files[path](), lang);
-    // The face the language's script needs, loaded before a word is measured: a canvas measures in whatever has
-    // arrived, and under load a face on its way measured as the fallback (Russian's "Эффекты" at 88px against 82.7).
+    // Load the font for the language's script before measuring. The canvas uses whatever is loaded, so on a slow
+    // machine it would measure the fallback, which is wider for Russian.
     const sample = [...new Set(measures.map((m) => strings[m.key] ?? '').join(''))].join('');
     for (const font of new Set(measures.map((m) => fontIn(lang, m.font)))) await loadFont(font, sample || 'Aa');
     const over: string[] = [];

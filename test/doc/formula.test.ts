@@ -1,5 +1,5 @@
-// The formula engine over a table block: arithmetic, references, functions, typed columns and dates, names; and
-// evaluate(doc, at) over a Write document holding a table.
+// The formula engine over a table: arithmetic, references, functions, typed columns, dates and named cells, and
+// evaluate(doc, at) for a table inside a Write document.
 import { expect, test } from 'vitest';
 import {
   asWords,
@@ -20,7 +20,7 @@ import {
   type Table,
 } from '../../src/doc/index.ts';
 
-/** A table from rows of cells, its columns typed as given (text where not), with no names. */
+/** A table from rows of cells with unnamed columns of the given types, or text. */
 const grid = (rows: string[][], types: string[] = []): Table => {
   const n = Math.max(...rows.map((r) => r.length), types.length);
   return {
@@ -37,7 +37,7 @@ test('arithmetic and precedence', () => {
   expect(v.map((r) => r[0])).toStrictEqual([7, 9, 512, 4, 2.5, 0.5]);
 });
 
-test('refs, ranges and functions', () => {
+test('references, ranges and functions', () => {
   const v = values(
     grid([
       ['1', '2', '=A1+B1'],
@@ -65,7 +65,7 @@ test('errors', () => {
   expect(v[1]).toStrictEqual(['#CIRC', '#CIRC', '#NAME']);
   expect([v[2][0], v[2][1]]).toStrictEqual(['#CIRC', '#REF']);
   expect(v[3]).toStrictEqual(['#VALUE', '#ERR', '#ERR']);
-  // A column past the table's width is empty, as a row past its last is.
+  // A column past the table's width is empty, like a row past its end.
   expect(values(grid([['=Z9+1']]))[0][0]).toBe(1);
   expect(values(grid([['', '', '=A1+1']]))[0][2]).toBe(1);
 });
@@ -98,7 +98,7 @@ test('comparisons, logic and business functions', () => {
   expect(v[4].slice(1)).toStrictEqual([0, '#NUM', 0]);
 });
 
-test('typed columns: dates are numbers, and each type reads and shows its own way', () => {
+test('dates are numbers, and each column type reads and shows its own form', () => {
   expect(dateToSerial(1900, 3, 1)).toBe(61);
   expect(serialToIso(dateToSerial(2027, 3, 1))).toBe('2027-03-01');
   const doc = parse(
@@ -116,34 +116,34 @@ test('typed columns: dates are numbers, and each type reads and shows its own wa
   expect(formatCell(0, 'check')).toBe('☐');
   expect(formatCell(null, 'check')).toBe('');
   expect(formatCell('#REF', 'date')).toBe('#REF');
-  // Text columns are left alone: what looks like money or a percentage stays as typed.
+  // In text columns, what looks like money or a percentage stays as typed.
   expect(parseLiteral('$5')).toBe('$5');
   expect(parseLiteral('50%')).toBe('50%');
   expect(parseLiteral('2027-03-01')).toBe('2027-03-01');
   expect(parseLiteral('12', 'number')).toBe(12);
-  // A type the sheet has no use for reads as words.
+  // A type that the sheet does not use reads as text.
   expect(values(grid([['10:30', 'x']], ['time', 'icon']))[0]).toStrictEqual(['10:30', 'x']);
 });
 
-test('words that look like a formula, a number or a date are kept words by an apostrophe before them, as Excel and Sheets keep them', () => {
-  // The apostrophe is not among the words; before words that read as themselves it is theirs.
+test('an apostrophe before text keeps it from being a formula, a number or a date', () => {
+  // The apostrophe is not part of the text. Before text that needs none, it is.
   expect(values(grid([["'=SUM(1)", "'007", "'Tis", "''=x", "'", '=SUM(1)']], ['text', 'text', 'text', 'text', 'text', 'number']))[0]).toStrictEqual(['=SUM(1)', '007', "'Tis", "'=x", "'", 1]);
   expect(values(grid([["'2027-03-01", "'12.5%", "'x", "'5"]], ['date', 'percent', 'check', 'number']))[0]).toStrictEqual(['2027-03-01', '12.5%', 'x', '5']);
-  // asWords writes them so: an apostrophe only where the words would read as something else.
+  // asWords adds the apostrophe only where it is needed.
   expect(['=SUM(1)', '007', "'Tis", "'=x", 'Rent', '  '].map((w) => asWords(w))).toStrictEqual(["'=SUM(1)", "'007", "'Tis", "''=x", 'Rent', '  ']);
   expect([asWords('2027-03-01', 'date'), asWords('2027-03-01'), asWords('x', 'check')]).toStrictEqual(["'2027-03-01", '2027-03-01', "'x"]);
-  // A rich cell is inline Markdown, whose own escape keeps a "=" at its start from a formula.
+  // A rich cell is inline Markdown, where an escaped "=" at the start is not a formula.
   expect([asWords('=SUM(1)', 'rich'), asWords("'Tis", 'rich')]).toStrictEqual(['\\=SUM(1)', "'Tis"]);
   expect(values(grid([['\\=SUM(1)']], ['rich']))[0]).toStrictEqual(['\\=SUM(1)']);
-  // And its cell is words whatever they say, a number or a date alone among them; a formula is a formula.
+  // A rich cell is always text, even if it holds only a number or a date, except for a formula.
   expect([asWords('007', 'rich'), asWords('2027-03-01', 'rich')]).toStrictEqual(['007', '2027-03-01']);
   expect(values(grid([['007', '50%', '**12**', '=1+1']], ['rich', 'rich', 'rich', 'rich']))[0]).toStrictEqual(['007', '50%', '**12**', 2]);
-  // Through the format the cell is as it was written.
+  // The cell is unchanged after writing and reading.
   const doc = parse("A | B:date | C:rich\n--- | --- | ---\n'=SUM(1) | '2027-03-01 | \\\\=SUM(1)\n");
   expect(tableAt(doc, 0)!.rows[0]).toStrictEqual(["'=SUM(1)", "'2027-03-01", '\\=SUM(1)']);
 });
 
-test('date math, as of a given day', () => {
+test('date math relative to a given day', () => {
   const t = grid(
     [
       ['2027-01-31', '2027-03-01', '=B1-A1', '=A1+30', '=EDATE(A1, 1)', '=DAYS(B1, A1)'],
@@ -166,7 +166,7 @@ test('date math, as of a given day', () => {
   expect(evaluateTable(grid([['=TODAY()']])).values[0][0]).toBe(todaySerial());
 });
 
-test('named cells: a name column names the cell to its right, and a formula may say so', () => {
+test('a cell in a name column names the cell to its right for use in formulas', () => {
   const t = grid(
     [
       ['Visitors', 'Signups', '=visitors*signup_rate/100', 'Visitors', '20000'],
@@ -178,7 +178,7 @@ test('named cells: a name column names the cell to its right, and a formula may 
   );
   const v = values(t);
   expect([v[0][2], v[1][2], v[2][4]]).toStrictEqual([1200, 18800, 1200]);
-  // Case and spaces do not matter; a name nothing holds is #NAME; the name column itself is words.
+  // Case and spaces do not matter, an unknown name gives #NAME, and the name column itself is text.
   expect(v[3][4]).toBe('#NAME');
   expect(v[0][3]).toBe('Visitors');
   expect([...namedCells(t).keys()]).toStrictEqual(['VISITORS', 'SIGNUP_RATE', 'SIGNUPS', 'NOBODY']);
@@ -186,7 +186,7 @@ test('named cells: a name column names the cell to its right, and a formula may 
   expect([...evaluateTable(t).named.entries()][0]).toStrictEqual(['VISITORS', [0, 4]]);
 });
 
-test('SUMIF with no range to add up adds up the cells it tests', () => {
+test('SUMIF with no range to sum sums the cells it tests', () => {
   const v = values(
     grid([
       ['5', '=SUMIF(A1:A3, ">6")'],
@@ -197,7 +197,7 @@ test('SUMIF with no range to add up adds up the cells it tests', () => {
   expect([v[0][1], v[1][1]]).toStrictEqual([17, '#VALUE']);
 });
 
-test('SUMIF and COUNTIF: by words, by a cell, by a comparison; only the cells that match are worked out', () => {
+test('SUMIF and COUNTIF match text, a cell or a comparison', () => {
   const v = values(
     grid([
       ['Run', '5', '=SUMIF(A1:A4, "run", B1:B4)'],
@@ -210,7 +210,7 @@ test('SUMIF and COUNTIF: by words, by a cell, by a comparison; only the cells th
   expect([v[0][2], v[1][2], v[2][2], v[3][2], v[4][1], v[4][2]]).toStrictEqual([12.5, 2, 77.5, 30, 12.5, 3]);
 });
 
-test("evaluate(doc, at): a table inside a Write document is worked out in place, as the sheet document's is", () => {
+test('evaluate(doc, at) calculates a table inside a Write document', () => {
   const doc = parse(
     '# Invoice 0042 {.title}\n\nThank you for the work.\n\nWhat | Qty:number | Price:money | Amount:money\n--- | --- | --- | ---\nDesign | 12 | 150 | =B1*C1\nBuild | 20 | 140 | =B2*C2\nTotal | | | =SUM(D1:D2)\n\nPayment by bank transfer.\n\nQ | Sales:money\n--- | ---\nQ1 | 120\nQ2 | =B1+60\n',
   );
@@ -219,7 +219,7 @@ test("evaluate(doc, at): a table inside a Write document is worked out in place,
   expect(e.values.map((r) => r[3])).toStrictEqual([1800, 2800, 4600]);
   expect(e.values[2].slice(0, 3)).toStrictEqual(['Total', null, null]);
   expect(e.values[0].map((v, c) => formatCell(v, tableAt(doc, 2)!.cols[c].type))).toStrictEqual(['Design', '12', '$150.00', '$1,800.00']);
-  // The second table is its own sheet: B1 is its own first row.
+  // The second table is separate, so B1 is in its own first row.
   expect(evaluate(doc, 4)!.values).toStrictEqual([
     ['Q1', 120],
     ['Q2', 180],

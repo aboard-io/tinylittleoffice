@@ -1,6 +1,5 @@
-// Urdu reads in Nastaliq where the device has it (Paul, 2026-10-11: "choose the best path for colloquial speakers of
-// Urdu"): the stylesheet asks for the device's Nastaliq first under :lang(ur), the Arabic stack after it, so a device
-// without one sets Naskh as it did; and Nastaliq's taller letters get the taller line. Arabic is untouched.
+// Under :lang(ur) the stylesheet uses the device's Nastaliq font first, with the Arabic fonts as a fallback, and a
+// taller line height for its taller letters. Arabic is unchanged.
 import { test, expect, afterEach } from 'vitest';
 import '../../src/styles.css';
 
@@ -15,14 +14,14 @@ const style = (lang: string) => {
   return { font: body.fontFamily, line: parseFloat(body.lineHeight) / parseFloat(body.fontSize), label };
 };
 
-test('in Urdu the body is set in Nastaliq first, on the taller line; the labels’ line is the taller one too', () => {
+test('Urdu uses Nastaliq first and taller lines for text and labels', () => {
   const ur = style('ur');
   expect(ur.font).toMatch(/^"?Noto Nastaliq Urdu"?, "?Urdu Typesetting"?, "?Jameel Noori Nastaleeq"?, "?Awami Nastaliq"?, system-ui/);
   expect(ur.line).toBeCloseTo(1.9, 2);
   expect(ur.label).toBe('1.6');
 });
 
-test('in Arabic and in English neither: Plex’s stack and the line of every other language', () => {
+test('Arabic and English use IBM Plex and the normal line height', () => {
   for (const lang of ['ar', 'en']) {
     const s = style(lang);
     expect(s.font, lang).toMatch(/^"?IBM Plex Sans"?, /);
@@ -31,8 +30,8 @@ test('in Arabic and in English neither: Plex’s stack and the line of every oth
   }
 });
 
-// A footnote's words (<to-text class="to-note-words">) are body text too, so they take the line token: Nastaliq's
-// descenders are not clipped in Urdu, and every other language keeps the body's line.
+// A footnote's text (<to-text class="to-note-words">) uses the body's line height token, so that Nastaliq's descenders
+// are not cut off.
 const noteLine = (lang: string) => {
   document.documentElement.lang = lang;
   const words = document.createElement('to-text');
@@ -50,7 +49,7 @@ const noteLine = (lang: string) => {
   return line;
 };
 
-test('a footnote’s words take the line token: 1.9 in Urdu, the body’s line in Arabic and English', () => {
+test("a footnote's text has a line height of 1.9 in Urdu, and the body's elsewhere", () => {
   expect(noteLine('ur')).toBeCloseTo(1.9, 2);
   for (const lang of ['ar', 'en']) expect(noteLine(lang), lang).toBeCloseTo(1.5, 2);
 });

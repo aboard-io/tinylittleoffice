@@ -1,8 +1,7 @@
-// Every key in docs/editing.md's tables does what its row says, in at least one app: the rows are read from the
-// generated tables themselves (§10, `npm run commands`), each key is pressed where its row says it is heard (in words,
-// on the canvas, in a cell, on the rail, in the show…), from a state where its command is in force, and the command
-// the row names is the one that runs (src/kit/core/commands.ts `trace`). The browser's own keys (Copy, Cut, Paste: `native`)
-// raise their events, which the clipboard tests follow; they are not pressed here.
+// Presses each key in the tables of docs/editing.md and checks that the command in its row runs. The rows are read from
+// the generated tables (`npm run commands`), the key is pressed where the row says it works, and `trace` in
+// src/kit/core/commands.ts tells which command ran. Copy, Cut and Paste are the browser's own (`native`) and are left
+// to the clipboard tests.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import editing from '../../docs/editing.md?raw';
 import { mount, tick, until } from './helpers.ts';
@@ -22,7 +21,7 @@ afterEach(() => vi.restoreAllMocks());
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Ed = any;
 
-/** The rows of the generated tables: the scope a table is for, the keys written in the row, the command's words. */
+/** A row of a generated table: the table's scope, the keys as written, and the command's label. */
 function rows(): { scope: string; keys: string[]; label: string }[] {
   const part = editing.slice(editing.indexOf('<!-- commands:begin'), editing.indexOf('<!-- commands:end'));
   const out: { scope: string; keys: string[]; label: string }[] = [];
@@ -38,7 +37,7 @@ function rows(): { scope: string; keys: string[]; label: string }[] {
 }
 
 const CODES: Record<string, string> = { '.': 'Period', ',': 'Comma', '/': 'Slash', '[': 'BracketLeft', ']': 'BracketRight', '=': 'Equal', '-': 'Minus' };
-/** A key as the registry writes it, pressed: its key, its code, its modifiers (Mod is Ctrl here). */
+/** Presses a key given in the registry's form, with its key, code and modifiers. Mod is Ctrl here. */
 function press(at: EventTarget, spec: string) {
   const parts = spec.split('+');
   const k = parts.pop() || '+';
@@ -58,10 +57,10 @@ function press(at: EventTarget, spec: string) {
 }
 
 interface Place {
-  /** A template of the app to start from, and what to set first. */
+  /** The app's template to start from, and any setup. */
   tpl: string;
   set?: (ed: Ed) => unknown;
-  /** Where the key is pressed. */
+  /** The element that gets the key. */
   at: (ed: Ed, shell: ToShell) => EventTarget | null;
 }
 const words = (sel: string) => (ed: Ed) => {
@@ -69,21 +68,22 @@ const words = (sel: string) => (ed: Ed) => {
   tx?.focus();
   return tx;
 };
-/** The n-th of what a selector finds (from 0), its words focused when it is words. */
+/** The n-th match of a selector, from 0. If it is a text editor, its text is focused. */
 function nth(ed: Ed, sel: string, n: number): HTMLElement | null {
   const el = ed.querySelectorAll(sel)[n] as HTMLElement | undefined;
   const tx = el?.querySelector<HTMLElement>('.tx');
   tx?.focus();
   return tx ?? el ?? null;
 }
-/** For each scope and place (a command's `at`, '' for its scope's own), where its keys are pressed from. */
+/** Where to press the keys of each scope and place (a command's `at`, or '' for the scope itself). */
 const PLACES: Record<string, Record<string, Place[]>> = {
   kit: { '': [{ tpl: 'write:invoice', at: () => document.body }] },
   text: {
     '': [
       { tpl: 'write:invoice', set: (ed) => ed.focusFirst(), at: words('to-text.write-text') },
       { tpl: 'deck:talk', set: (ed) => ed.focusBox('words'), at: words('to-text.deck-words') },
-      // Words a host shows its changes among (docs/library.md): a lozenge at the start of each block, for Alt+Enter.
+      // Text with a host's tracked changes in it (docs/library.md): a lozenge at the start of each block, for
+      // Alt+Enter.
       {
         tpl: 'write:invoice',
         set: (ed) => (ed.focusFirst(), ed.text.showGhosts(() => [{ offset: 0, text: 'AB', tag: 'span', cls: 'tx-loz', id: 'edit:v1:0', covers: [0, 0] }])),
@@ -96,7 +96,7 @@ const PLACES: Record<string, Record<string, Place[]>> = {
   },
   write: {
     words: [{ tpl: 'write:invoice', set: (ed) => ed.focusFirst(), at: words('to-text.write-text') }],
-    // The table in hand (it has the focus as a card: cardAt), the keys pressed on it.
+    // The selected table, focused as a card (cardAt), which gets the keys.
     card: [{ tpl: 'write:invoice', set: (ed) => (ed.cardAt = ed.doc.blocks.findIndex((b: { k: string }) => b.k === 'table')), at: (ed) => ed.text.tx.children[ed.cardAt] }],
   },
   outline: {
@@ -183,7 +183,7 @@ const PLACES: Record<string, Record<string, Place[]>> = {
   },
 };
 
-/** Whether pressing this key, from this place, runs this command. */
+/** Whether this key, pressed from this place, runs this command. */
 async function tryKey(cmd: Command, key: string, place: Place): Promise<boolean> {
   const [app, tpl] = place.tpl.split(':');
   const def = appOf(app)!;
@@ -211,7 +211,7 @@ async function tryKey(cmd: Command, key: string, place: Place): Promise<boolean>
   return seen.includes(cmd.id);
 }
 
-test('every key in docs/editing.md’s tables runs the command its row names, pressed where it is heard', { timeout: 300000 }, async () => {
+test('each key in the tables of docs/editing.md runs its command', { timeout: 300000 }, async () => {
   const table = rows();
   expect(table.length).toBeGreaterThan(100);
   for (const a of apps()) register((await a.commands!()).default);

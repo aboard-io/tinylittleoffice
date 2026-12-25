@@ -1,6 +1,6 @@
-// A hostile document cannot freeze a page: a link may unpack to 4 MB, and reading, writing and drawing it takes time in
-// proportion to its length. Each case here took seconds or minutes when the reader searched the rest of a line again
-// from every bracket, mark or space.
+// A link can unpack to 4 MB, so the time to read, write and draw a document must grow in proportion to its length, or a
+// hostile link could freeze the page. Each case here took seconds or minutes when the reader searched the rest of the
+// line again from each bracket, mark or space.
 import { expect, test } from 'vitest';
 import { parse, write } from '../../src/doc/index.ts';
 import { clip, wrapText } from '../../src/kit/draw/draw.ts';
@@ -35,7 +35,7 @@ test.each(Object.entries(CASES))(
   60_000,
 );
 
-test('a long word cut and wrapped in time, and no emoji cut in half', () => {
+test('a long word is cut and wrapped quickly, without cutting an emoji in half', () => {
   const start = performance.now();
   expect(clip('['.repeat(N), 600, 17).length).toBeLessThan(200);
   expect(wrapText('x'.repeat(N), 600, 17).join('')).toBe('x'.repeat(N));
