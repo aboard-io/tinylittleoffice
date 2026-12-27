@@ -74,19 +74,19 @@
     "mathjs": "15.3.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.13.0",
+    "@axe-core/playwright": "4.14.1",
     "@fluent/syntax": "0.19.0",
-    "@playwright/test": "1.64.0",
+    "@playwright/test": "1.66.1",
     "@types/d3-sankey": "0.12.5",
-    "@types/node": "26.6.4",
-    "@vitest/browser-playwright": "5.0.5",
-    "fast-check": "4.10.2",
-    "playwright": "1.64.0",
-    "prettier": "^3.9.10",
-    "typescript": "7.0.2",
-    "vite": "8.3.4",
-    "vitest": "5.0.5",
-    "wrangler": "4.157.0"
+    "@types/node": "26.6.12",
+    "@vitest/browser-playwright": "5.1.2",
+    "fast-check": "5.0.1",
+    "playwright": "1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
   },
   "overrides": {
     "ws": "^8.23.1"
