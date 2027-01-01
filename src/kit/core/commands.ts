@@ -69,6 +69,11 @@ export interface Command<C = any> {
   heading?: Words<C>;
   /** A row of data (a theme, an ink, a new document of each app), not a command a person learns: drawn and offered by the drawer's search, but left out of the generated tables. */
   data?: boolean;
+  /**
+   * Only its keys can run it: it does what the key pressed says (an arrow), acts on the caret where it was pressed, or
+   * steps back as Escape does. The drawer's search leaves it out.
+   */
+  press?: true;
   /** Needs nothing in hand: shown in the drawer's This document too, so a phone reaches it while the bar is away (reading). */
   document?: boolean;
   /** The key is the browser's (Copy, Cut, Paste raise their own events): listed and drawn, but never taken from a keydown. */

@@ -35,6 +35,9 @@ describe('the registry is whole', () => {
     const crooked = all.filter((c) => c.keys && c.keys.split(' / ').some((k) => normalKey(k) !== k)).map((c) => `${c.id}: ${c.keys}`);
     expect(crooked, 'keys not written Mod+Alt+Shift+Key').toStrictEqual([]);
   });
+  test('a command that only its keys can run (`press`) has keys and is drawn nowhere', () => {
+    expect(all.filter((c) => c.press && (!c.keys || c.where.some((w) => w !== 'keys-only'))).map((c) => c.id)).toStrictEqual([]);
+  });
   test('a menu named in a where is a menu some command opens, and that command is drawn somewhere a person reaches', () => {
     const menus = new Set(all.filter((c) => c.menu).map((c) => `${c.scope}:${c.menu}`));
     const orphans = all.flatMap((c) => c.where.filter((w) => w.startsWith('menu:') && !menus.has(`${c.scope}:${w.slice(5)}`)).map((w) => `${c.id} in ${w}`));

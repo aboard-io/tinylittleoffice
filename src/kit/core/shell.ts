@@ -709,7 +709,7 @@ export class ToShell extends LitElement {
     if (editor && def)
       out.push(
         ...inScope(def.id)
-          .filter((c) => !c.menu && live(c, editor))
+          .filter((c) => !c.menu && !c.press && live(c, editor))
           .map((cmd) => ({ cmd, c: editor as unknown })),
       );
     out.push(...KIT_COMMANDS.filter((c) => c !== SEARCH && live(c, page)).map((cmd) => ({ cmd, c: page as unknown })));
