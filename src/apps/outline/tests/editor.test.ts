@@ -1021,20 +1021,22 @@ test('the editor opens with the caret at the end of the first row, not scrolled'
 // An item can have a task box and a status before its words, and a due date after them. A tap on the status sets the
 // next one. The box and the status are kept in step: Mod+Enter checks the box and sets the last status.
 test("an item's status, due date and task box are drawn and changed in the row", async () => {
-  const { el } = await editor('---\nstatuses: TODO=red, DOING=yellow, DONE=green\n---\n- Plan {status=TODO due=2027-03-01}\n  - [ ] Draft {status=DOING}\n  - Quotes\n');
+  // Next year, because the label leaves out the current one.
+  const due1 = `${new Date().getFullYear() + 1}-03-01`;
+  const { el } = await editor(`---\nstatuses: TODO=red, DOING=yellow, DONE=green\n---\n- Plan {status=TODO due=${due1}}\n  - [ ] Draft {status=DOING}\n  - Quotes\n`);
   const docOf = (x: ToOutlineEditor) => (x as unknown as { doc: Doc }).doc;
   const pills = () => [...el.querySelectorAll<HTMLButtonElement>('.ol-status')].map((b) => b.textContent!.trim());
   expect(pills()).toEqual(['TODO', 'DOING']);
   expect(el.querySelector<HTMLElement>('.ol-status')!.style.getPropertyValue('--chip')).toBe('#b3261e');
   const due = el.querySelector<HTMLButtonElement>('.ol-due')!;
   expect(due.textContent!.replace(/\s+/g, ' ').trim()).toMatch(/Mar 1/);
-  expect(due.getAttribute('aria-label')).toMatch(/^Due Mar 1, 2027\. Tap to change$/);
+  expect(due.getAttribute('aria-label')).toBe(`Due Mar 1, ${due1.slice(0, 4)}. Tap to change`);
   // A tap sets the next status and wraps at the end.
   el.querySelector<HTMLButtonElement>('.ol-status')!.click();
   await el.updateComplete;
   expect(pills()).toEqual(['DOING', 'DOING']);
   // Setting a status makes Plan a task, unchecked.
-  expect(write(docOf(el))).toContain('- [ ] Plan {status=DOING due=2027-03-01}');
+  expect(write(docOf(el))).toContain(`- [ ] Plan {status=DOING due=${due1}}`);
   el.querySelector<HTMLButtonElement>('.ol-status')!.click();
   el.querySelector<HTMLButtonElement>('.ol-status')!.click();
   await el.updateComplete;
