@@ -53,6 +53,8 @@ shell-nothing-to-keep-yet = 还没有可保存的内容
 shell-open-it = 打开
 # en: ef6e207cc7cea57220ad9a73fc6040b0085bf63e
 shell-save-in-browser-is-off = “在浏览器中保存”已关闭，因此不会保存任何内容。请在菜单中打开它。
+# en: d623bd339b8ae0d991941d94a2231761afcac817
+shell-storage-is-full = 此浏览器的存储空间已满，这个文档没有保存。请复制它的链接，或删除一个已保存的文档。
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = 跳到应用
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

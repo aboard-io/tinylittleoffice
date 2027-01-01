@@ -32,9 +32,16 @@ export const store = {
   get(key: string): string | null {
     return keeping() || DEVICE.includes(key) ? (local()?.getItem(key) ?? null) : (memory.get(key) ?? null);
   },
-  set(key: string, value: string) {
-    if (keeping() || DEVICE.includes(key)) local()?.setItem(key, value);
-    else memory.set(key, value);
+  /** Returns false when the browser's storage is full, and then the old value stays. */
+  set(key: string, value: string): boolean {
+    if (!keeping() && !DEVICE.includes(key)) memory.set(key, value);
+    else
+      try {
+        local()?.setItem(key, value);
+      } catch {
+        return false;
+      }
+    return true;
   },
   remove(key: string) {
     if (keeping() || DEVICE.includes(key)) local()?.removeItem(key);

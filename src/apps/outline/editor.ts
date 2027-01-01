@@ -46,7 +46,8 @@ import { dateWords } from '../../kit/core/dates.ts';
 import { noteMarks, type NoteMark, type ToNotes } from '../../kit/draw/notes.ts';
 import { askDocLink } from '../../kit/ui/insert-dialogs.ts';
 import type { MenuItem, ToMenu } from '../../kit/ui/menu.ts';
-import { parseHash, routeHash } from '../../kit/core/route.ts';
+import { opener } from '../../kit/core/open-doc.ts';
+import { parseHash } from '../../kit/core/route.ts';
 import type { NoteAt, Sel, TextOps, ToText } from '../../kit/text/text.ts';
 import { caret } from '../../kit/text/textops.ts';
 import {
@@ -860,7 +861,7 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
 
   /** The outline opened as another kind of document, in that app, in a new tab. */
   openAs(h: Handoff) {
-    window.open(location.pathname + routeHash(h.to, encodeDoc(handOff(h, write(this.doc)))), '_blank', 'noopener');
+    opener.open(h.to, handOff(h, write(this.doc)));
   }
   showPage() {
     this.showing = true;
@@ -1083,11 +1084,13 @@ export class ToOutlineEditor extends DocElement<OutlineView> {
     const body = it.doc!.slice(it.doc!.indexOf('\n') + 1);
     const locked = app === LOCKED_LANG;
     const href = placedLink(app, body, encodeDoc, location.pathname);
+    // Sealed by the shell when this document is locked.
+    const open = (e: MouseEvent) => (e.preventDefault(), opener.open(app, body));
     return html`<div class="ol-doc" tabindex="0" role="group" aria-label=${appOf(app) ? t('common-noun', { noun: appOf(app)!.noun }) : t('common-app-document', { app: appName(app) })} @paste=${(e: ClipboardEvent) => this.onDocPaste(it.at, e)}>
       <span class="ol-doc-kind">${locked ? icon(UI.lock, 16) : appOf(app) ? icon(appOf(app)!.icon, 16) : nothing}<b>${appName(app)}</b></span>
       <span class="ol-doc-gist">${locked ? t('common-with-password') : gist || t('outline-empty')}</span>
       ${locked || appOf(app) ? tool({ label: t('common-edit'), icon: UI.pen, cls: 'ol-doc-edit', does: () => void this.editRow(it.at) }) : nothing}
-      <a class="to-btn to-tool" href=${href} target="_blank" rel="noopener" aria-label=${t('common-open-in-new-tab')} title=${t('common-open-in-new-tab')}>${icon(UI.open, 16)}</a>
+      <a class="to-btn to-tool" href=${href} target="_blank" rel="noopener" aria-label=${t('common-open-in-new-tab')} title=${t('common-open-in-new-tab')} @click=${open}>${icon(UI.open, 16)}</a>
       ${tool({ label: t('outline-take-it-away'), icon: UI.close, does: () => this.removeRow(it.at) })}
     </div>`;
   }

@@ -52,6 +52,8 @@ shell-nothing-to-keep-yet = まだ保存するものがありません
 shell-open-it = 開く
 # en: ef6e207cc7cea57220ad9a73fc6040b0085bf63e
 shell-save-in-browser-is-off = 「ブラウザに保存」がオフなので、何も保存されません。メニューでオンにしてください。
+# en: d623bd339b8ae0d991941d94a2231761afcac817
+shell-storage-is-full = このブラウザの保存領域がいっぱいのため、このドキュメントは保存されていません。リンクをコピーするか、保存済みのドキュメントを削除してください。
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = アプリへ移動
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

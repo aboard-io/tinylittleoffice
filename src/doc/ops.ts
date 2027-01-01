@@ -18,7 +18,7 @@ import { inHead, isLocked, lockText, MAX_COLS, movedIn, movedOut, remapLock, rem
 
 /** The eight primitive edits. */
 export type Op =
-  | { op: 'head'; key: string; value?: string } // set or (undefined) remove a header key
+  | { op: 'head'; key: string; value?: string; before?: string } // set or (undefined) remove a header key; a new one goes before the key `before`, or last
   | { op: 'splice'; at: number; n: number; blocks: Block[] } // insert (n = 0), remove (blocks = []), replace
   | { op: 'move'; at: number; n: number; to: number } // a span of blocks moved before index `to` (in the doc without the span)
   | { op: 'text'; at: number; from: number; to: number; runs: Run[] } // in text block `at`: replace characters [from, to) with runs (atomic runs count 1)
@@ -72,13 +72,20 @@ function withMovedTable(doc: Doc, at: number, b: TableBlock, r: Moved, c: Moved)
   return withBlock(doc, at, { ...b, ...(a.id || a.cls || a.kv ? { a } : {}) });
 }
 
+/** A head with its last key, `key`, moved before the key `before`, or left last if there is no such key. */
+function placed(head: Doc['head'], key: string, before: string): Doc['head'] {
+  const rest = Object.entries(head).filter(([k]) => k !== key);
+  const at = rest.findIndex(([k]) => k === before);
+  return at < 0 ? head : Object.fromEntries([...rest.slice(0, at), [key, head[key]!], ...rest.slice(at)]);
+}
+
 /** The document with one operation applied. Pure: untouched blocks are the same objects. */
 export function apply(doc: Doc, op: Op): Doc {
   switch (op.op) {
     case 'head': {
       const head = { ...doc.head };
       op.value === undefined ? delete head[op.key] : (head[op.key] = op.value);
-      return { head, blocks: doc.blocks };
+      return { head: op.before === undefined || op.value === undefined || Object.hasOwn(doc.head, op.key) ? head : placed(head, op.key, op.before), blocks: doc.blocks };
     }
     case 'splice':
       return { head: doc.head, blocks: [...doc.blocks.slice(0, op.at), ...op.blocks, ...doc.blocks.slice(op.at + op.n)] };
@@ -142,6 +149,13 @@ export function apply(doc: Doc, op: Op): Doc {
 /** Operations applied one after another. */
 export const applyAll = (doc: Doc, ops: Op[]): Doc => ops.reduce(apply, doc);
 
+/** The op that puts a header key back as it is in `doc`: its value, and its place if `after` no longer has it. */
+function headBack(doc: Doc, key: string, after: Doc): Op {
+  const keys = Object.keys(doc.head);
+  const before = Object.hasOwn(after.head, key) || !keys.includes(key) ? undefined : keys[keys.indexOf(key) + 1];
+  return { op: 'head', key, value: doc.head[key], ...(before === undefined ? {} : { before }) };
+}
+
 /**
  * The operations that undo `op` applied to `doc`: usually one. Rows or
  * columns put in or taken out are undone by putting the table block back as
@@ -151,7 +165,7 @@ export const applyAll = (doc: Doc, ops: Op[]): Doc => ops.reduce(apply, doc);
 export function invert(doc: Doc, op: Op): Op[] {
   switch (op.op) {
     case 'head':
-      return [{ op: 'head', key: op.key, value: doc.head[op.key] }];
+      return [headBack(doc, op.key, apply(doc, op))];
     case 'splice':
       return [{ op: 'splice', at: op.at, n: op.blocks.length, blocks: doc.blocks.slice(op.at, op.at + op.n) }];
     case 'move':
@@ -171,7 +185,7 @@ export function invert(doc: Doc, op: Op): Op[] {
       const b = table(doc, op.at);
       const after = apply(doc, op);
       const back: Op[] = [{ op: 'splice', at: op.at, n: 1, blocks: [b] }];
-      if (after.head.lock !== doc.head.lock) back.push({ op: 'head', key: 'lock', value: doc.head.lock });
+      if (after.head.lock !== doc.head.lock) back.push(headBack(doc, 'lock', after));
       return back;
     }
     case 'col':

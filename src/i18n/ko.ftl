@@ -52,6 +52,8 @@ shell-nothing-to-keep-yet = 아직 저장할 내용이 없습니다
 shell-open-it = 열기
 # en: ef6e207cc7cea57220ad9a73fc6040b0085bf63e
 shell-save-in-browser-is-off = ‘브라우저에 저장’이 꺼져 있어 아무것도 저장되지 않습니다. 메뉴에서 켜세요.
+# en: d623bd339b8ae0d991941d94a2231761afcac817
+shell-storage-is-full = 이 브라우저의 저장 공간이 가득 차서 이 문서를 저장하지 못했습니다. 링크를 복사하거나 저장된 문서를 삭제하세요.
 # en: 3939d97295147954c5488340b1f427ebbfa51e69
 shell-skip-to-apps = 앱으로 건너뛰기
 # en: 286b3810e407b3cef40b582c8ca4b373a58445bf

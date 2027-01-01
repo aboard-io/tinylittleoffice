@@ -17,6 +17,7 @@ import {
   apply,
   evaluateTable,
   firstTable,
+  footRow,
   formatCell,
   inHead,
   lockText,
@@ -196,10 +197,10 @@ export function putRect(doc: Doc, cells: Cells, force?: true): Op[] {
   return trim(b).ops;
 }
 
-/** The rows in order of column c. */
+/** Sorts the rows by column c. A total row and the rows under it stay at the bottom. */
 export function sortBy(doc: Doc, c: number, descending = false): Op[] {
   const b = ensure(new Builder(doc), c + 1);
-  return b.push(...putRect(b.doc, sortRows(b.table, c, descending), true)).ops;
+  return b.push(...putRect(b.doc, sortRows(b.table, c, descending, evaluateTable(b.table).values, footRow(b.table)), true)).ops;
 }
 
 /** `n` blank rows put in before row r. Nothing to move when r is past the rows held. */

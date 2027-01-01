@@ -121,17 +121,25 @@ const ANIM: Command<A>[] = [
     keys: ', / .',
     at: 'stage',
     where: ['keys-only'],
+    press: true,
     does: (a, e) => a.seek(a.frame + (e instanceof KeyboardEvent && (e.key === ',' || e.key === '<') ? -1 : 1)),
   }),
-  cmd('ends', 'anim-first-frame-last', { keys: 'Home / End', at: 'stage', where: ['keys-only'], does: (a, e) => a.seek(e instanceof KeyboardEvent && e.key === 'Home' ? 0 : a.view.frames - 1) }),
+  cmd('ends', 'anim-first-frame-last', {
+    keys: 'Home / End',
+    at: 'stage',
+    where: ['keys-only'],
+    press: true,
+    does: (a, e) => a.seek(e instanceof KeyboardEvent && e.key === 'Home' ? 0 : a.view.frames - 1),
+  }),
   cmd('nudge', 'anim-nudge-shapes-in-hand-with', {
     keys: ['', 'Shift+', 'Mod+'].map((m) => ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].map((k) => m + k).join(' / ')).join(' / '),
     at: 'stage',
     where: ['keys-only'],
+    press: true,
     does: (a, e) => e instanceof KeyboardEvent && a.arrowKey(e),
   }),
   cmd('all', 'common-select-all-words-of-box', { keys: 'Mod+A', at: 'stage', where: ['keys-only'], does: (a) => a.selectAll() }),
-  cmd('out', 'common-step-out-close-collapse-let', { keys: 'Escape', at: 'stage', where: ['keys-only'], does: (a) => a.stepOut() }),
+  cmd('out', 'common-step-out-close-collapse-let', { keys: 'Escape', at: 'stage', where: ['keys-only'], press: true, does: (a) => a.stepOut() }),
 ];
 
 export default register(ANIM) as Command<A>[];

@@ -20,6 +20,8 @@ type C = ToCalEditor;
 const cmd = commandsOf<C>('cal');
 const gantt = (c?: C) => !!c?.view.gantt;
 const year = (c?: C) => !gantt(c) && c?.mode === 'year';
+/** Whether tasks are chosen. */
+const chosen = (c: C) => !!c.rows.span();
 const view = (id: 'month' | 'year' | 'gantt', label: string, icon: Command['icon'], hint?: string) =>
   cmd(`view.${id}`, label, { icon, hint, where: ['menu:view'], pressed: (c) => (id === 'gantt' ? gantt(c) : !gantt(c) && c.mode === id), does: (c) => c.setMode(id) });
 
@@ -52,14 +54,15 @@ const CAL: Command<C>[] = [
     takesFocus: true,
     does: (c) => c.openZones(),
   }),
-  cmd('earlier', 'cal-day-earlier', { at: 'rows', icon: ArrowLeft, keys: 'Mod+Alt+ArrowLeft', where: ['context'], does: (c) => c.nudgeChosen(-1) }),
-  cmd('later', 'cal-day-later', { at: 'rows', icon: ArrowRight, keys: 'Mod+Alt+ArrowRight', where: ['context'], does: (c) => c.nudgeChosen(1) }),
-  cmd('dates', 'cal-dates', { at: 'rows', icon: CalendarDays, keys: 'Alt+Enter', where: ['context'], takesFocus: true, does: (c) => c.datesChosen() }),
+  cmd('earlier', 'cal-day-earlier', { at: 'rows', icon: ArrowLeft, keys: 'Mod+Alt+ArrowLeft', where: ['context'], when: chosen, does: (c) => c.nudgeChosen(-1) }),
+  cmd('later', 'cal-day-later', { at: 'rows', icon: ArrowRight, keys: 'Mod+Alt+ArrowRight', where: ['context'], when: chosen, does: (c) => c.nudgeChosen(1) }),
+  cmd('dates', 'cal-dates', { at: 'rows', icon: CalendarDays, keys: 'Alt+Enter', where: ['context'], when: chosen, takesFocus: true, does: (c) => c.datesChosen() }),
   cmd('task.nest', 'common-indent-or-bring-out-in', {
     at: 'words',
     keys: 'Tab / Shift+Tab',
     when: (c) => c.here?.at !== undefined,
     where: ['keys-only'],
+    press: true,
     does: (c, e) => c.taskKey('nest', e),
   }),
   cmd('task.move', 'common-move-selected-items-up-or', {
@@ -67,9 +70,17 @@ const CAL: Command<C>[] = [
     keys: 'Alt+ArrowUp / Alt+ArrowDown',
     when: (c) => c.here?.at !== undefined,
     where: ['keys-only'],
+    press: true,
     does: (c, e) => c.taskKey('move', e),
   }),
-  cmd('task.step', 'common-next-or-one-before', { at: 'words', keys: 'ArrowUp / ArrowDown', when: (c) => c.here?.at !== undefined, where: ['keys-only'], does: (c, e) => c.taskKey('step', e) }),
+  cmd('task.step', 'common-next-or-one-before', {
+    at: 'words',
+    keys: 'ArrowUp / ArrowDown',
+    when: (c) => c.here?.at !== undefined,
+    where: ['keys-only'],
+    press: true,
+    does: (c, e) => c.taskKey('step', e),
+  }),
   cmd('task.duplicate', 'common-duplicate', { at: 'words', keys: 'Mod+D', when: (c) => c.here?.at !== undefined, where: ['keys-only'], does: (c, e) => c.taskKey('duplicate', e) }),
   cmd('task.tick', 'common-check-or-uncheck-task', { at: 'words', keys: 'Mod+Enter', when: (c) => c.here?.at !== undefined, where: ['keys-only'], does: (c, e) => c.taskKey('tick', e) }),
   cmd('task.earlier', 'cal-day-earlier', { at: 'words', keys: 'Mod+Alt+ArrowLeft', when: (c) => c.here?.at !== undefined, where: ['keys-only'], does: (c, e) => c.taskKey('earlier', e) }),
@@ -82,6 +93,7 @@ const CAL: Command<C>[] = [
     keys: 'ArrowLeft / ArrowRight / ArrowUp / ArrowDown / Shift+ArrowLeft / Shift+ArrowRight / Shift+ArrowUp / Shift+ArrowDown / Home / End / PageUp / PageDown',
     when: (c) => c.here?.day !== undefined,
     where: ['keys-only'],
+    press: true,
     does: (c, e) => e instanceof KeyboardEvent && c.walkDay(e),
   }),
   cmd('entry.delete', 'common-delete', { at: 'entry', keys: 'Delete / Backspace', when: (c) => !!c.here?.el, where: ['keys-only'], does: (c) => c.entryKey('delete') }),

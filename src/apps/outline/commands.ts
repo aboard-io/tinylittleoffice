@@ -89,7 +89,7 @@ const OUTLINE: Command<O>[] = [
   cmd('view.agenda', 'outline-agenda', { icon: ListChecks, where: ['menu:view'], document: true, does: (o) => o.showAgenda() }),
   cmd('view.status', 'outline-by-status', { icon: Tag, where: ['menu:view'], document: true, does: (o) => o.showByStatus() }),
   ...(def.handoffs ?? []).map((h, i) => cmd(`view.${h.to}${i}`, () => h.label(), { icon: appOf(h.to)?.icon, where: ['menu:view'], when: () => !!appOf(h.to), does: (o) => o.openAs(h) })),
-  cmd('tick', 'common-check-or-uncheck-task', { at: 'words', keys: 'Mod+Enter', where: ['keys-only'], does: (o, e) => o.tickAt(at(o, e)) }),
+  cmd('tick', 'common-check-or-uncheck-task', { at: 'words', keys: 'Mod+Enter', where: ['keys-only'], press: true, does: (o, e) => o.tickAt(at(o, e)) }),
   cmd('fold', 'outline-fold-unfold', {
     at: 'words',
     keys: 'Mod+Alt+ArrowUp / Mod+Alt+ArrowDown',
@@ -97,8 +97,14 @@ const OUTLINE: Command<O>[] = [
     does: (o, e) => o.fold(at(o, e), !(e instanceof KeyboardEvent) || e.key === 'ArrowUp'),
   }),
   cmd('duplicate', 'common-duplicate', { at: 'words', keys: 'Mod+D', where: ['keys-only'], does: (o, e) => o.duplicateRow(at(o, e)) }),
-  cmd('remove', 'common-delete', { at: 'words', keys: 'Delete / Backspace', where: ['keys-only'], does: (o, e) => o.removeDocRow(at(o, e), e) }),
-  cmd('step', 'common-next-or-one-before', { at: 'words', keys: 'ArrowUp / ArrowDown / ArrowLeft / ArrowRight', where: ['keys-only'], does: (o, e) => e instanceof KeyboardEvent && o.stepRow(e) }),
+  cmd('remove', 'common-delete', { at: 'words', keys: 'Delete / Backspace', where: ['keys-only'], press: true, does: (o, e) => o.removeDocRow(at(o, e), e) }),
+  cmd('step', 'common-next-or-one-before', {
+    at: 'words',
+    keys: 'ArrowUp / ArrowDown / ArrowLeft / ArrowRight',
+    where: ['keys-only'],
+    press: true,
+    does: (o, e) => e instanceof KeyboardEvent && o.stepRow(e),
+  }),
 ];
 
 export default register(OUTLINE) as Command<O>[];

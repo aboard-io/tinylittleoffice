@@ -55,7 +55,7 @@ const DIAGRAM: Command<G>[] = [
     group: 'own',
     when: (g) => !!hit(g),
     context: line,
-    disabled: (g) => line(g) && !moveThing(g.doc, hit(g)!, -1),
+    disabled: (g) => !moveThing(g.doc, hit(g)!, -1),
     does: (g) => g.move(hit(g)!, -1),
   }),
   cmd('down', 'common-move-down', {
@@ -66,7 +66,7 @@ const DIAGRAM: Command<G>[] = [
     group: 'own',
     when: (g) => !!hit(g),
     context: line,
-    disabled: (g) => line(g) && !moveThing(g.doc, hit(g)!, 1),
+    disabled: (g) => !moveThing(g.doc, hit(g)!, 1),
     does: (g) => g.move(hit(g)!, 1),
   }),
   cmd('add', (g) => (g && tree(g) ? t('diagram-add-under-it') : g && isListed(g.view.kind) ? t('diagram-add-one-more') : t('diagram-add-after-it')), {
@@ -147,12 +147,13 @@ const DIAGRAM: Command<G>[] = [
     at: 'thing',
     keys: 'ArrowUp / ArrowDown / ArrowLeft / ArrowRight',
     where: ['keys-only'],
+    press: true,
     when: (g) => !!g.here,
     does: (g, e) => e instanceof KeyboardEvent && g.nearestKey(e),
   }),
-  cmd('into', 'common-next-or-one-before', { at: 'picture', keys: 'ArrowDown / ArrowRight', where: ['keys-only'], when: (g) => !g.here, does: (g) => g.focusFirstThing() }),
+  cmd('into', 'common-next-or-one-before', { at: 'picture', keys: 'ArrowDown / ArrowRight', where: ['keys-only'], press: true, when: (g) => !g.here, does: (g) => g.focusFirstThing() }),
   cmd('stop', 'common-step-out-close-collapse-let', { at: 'picture', keys: 'Escape', where: ['keys-only'], when: (g) => g.joining !== null, does: (g) => void (g.joining = null) }),
-  cmd('done', 'common-done', { at: 'words', keys: 'Mod+Enter', where: ['keys-only'], does: (g) => g.shutAndFocus() }),
+  cmd('done', 'common-done', { at: 'words', keys: 'Mod+Enter', where: ['keys-only'], when: (g) => !!g.target, does: (g) => g.shutAndFocus() }),
 ];
 /** What the keys on the picture answer, and what they answer in the words (where the thing open is the thing). */
 export const PICTURE = DIAGRAM.filter((c) => c.keys && c.at !== 'words');
