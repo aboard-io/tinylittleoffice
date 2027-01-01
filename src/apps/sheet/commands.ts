@@ -48,6 +48,7 @@ const SHEET: Command<S>[] = [
   cmd('insert.below', 'sheet-row-below', { icon: Rows3, where: ['menu:insert'], does: (s) => s.insertRowsAt(true) }),
   cmd('insert.column', 'sheet-column-after', { icon: Columns3, where: ['menu:insert'], disabled: (s) => s.cols >= MAX_COLS, does: (s) => s.addColumn(s.sel[1] + 1) }),
   cmd('insert.chart', 'sheet-chart', {
+    words: 'search-chart',
     icon: ChartColumn,
     hint: (s) => (s?.view.table.chart ? t('sheet-has-one') : undefined),
     where: ['menu:insert'],
@@ -76,8 +77,9 @@ const SHEET: Command<S>[] = [
   }),
   cmd('fillright', 'sheet-fill-right-from-first-column', { icon: ArrowRightToLine, where: ['bar', 'context'], more: true, group: 'fill', disabled: (s) => !s.many, does: (s) => s.fill(false) }),
   cmd('fit', 'sheet-fit-columns-to-page', { icon: Maximize2, where: ['bar'], more: true, document: true, pressed: (s) => !s.widths, does: (s) => (s.widths = null) }),
-  cmd('showall', 'sheet-show-all-text', { icon: Scaling, where: ['bar'], more: true, document: true, pressed: (s) => !!s.widths, does: (s) => s.showAll() }),
+  cmd('showall', 'sheet-show-all-text', { words: 'search-wrap', icon: Scaling, where: ['bar'], more: true, document: true, pressed: (s) => !!s.widths, does: (s) => s.showAll() }),
   cmd('lock', (s) => (s && s.locked(s.sel[0], s.sel[1]) ? t('sheet-unlock-these-cells') : t('sheet-lock-these-cells-so-reader')), {
+    words: 'search-lock',
     icon: Lock,
     where: ['bar'],
     more: true,

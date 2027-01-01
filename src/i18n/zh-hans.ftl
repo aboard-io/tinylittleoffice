@@ -3548,3 +3548,42 @@ board-candidates-from-application-to-hire = 从投递到录用的候选人，附
 board-content-calendar = 内容日历
 # en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
 board-pieces-from-idea-to-published = 从创意到发布的内容，附渠道、作者和日期。
+
+## the drawer's search: other words people type for a command, separated by a comma and a space; nobody sees them, so put what people of your language type, however many
+
+# en: ff53a28a829db050c7e18748add9b18274914190
+search-share = 发送, 电子邮件, 邀请
+# en: 750d543be5a26a101882fa432437c6c0d8c020ad
+search-download = 导出, 文件, 备份
+# en: b3d1d1d4d1048ef07708e1080c37637d834b499d
+search-shortcuts = 热键, 键盘快捷键, 帮助
+# en: 18bfce5b2ae290b513869b3c7c16aa8ebabdda42
+search-find = 搜索, 查找
+# en: a90acc1d9f37839461376f69c190311dea043de6
+search-larger = 放大, 更大, 文字大小
+# en: 25c997190b7dfc5825bd2fe161aa3d482e1ee167
+search-smaller = 缩小, 更小, 文字大小
+# en: f4016ec5cb6c02e000a514c1cef14ec90103ad1a
+search-present = 演示, 全屏, 开始播放
+# en: 857946290a2de0b1eb784bfc258eea03e2e0eaee
+search-strike = 划掉, 删除线
+# en: dec58cde9c6467dd5f604d20209ef67bc799175d
+search-highlight = 荧光笔, 标记, 背景颜色
+# en: 91fe3e56bc9666ff6b346ae08a13e59bbcdf69a6
+search-footnote = 参考, 引用, 来源
+# en: 46aeee8912871a5cae10d3566f995822bd968884
+search-picture = 照片, 图像, 截图
+# en: 737aaf2e44232ecff155d6deb2c3b8884bc12f0a
+search-rule = 分隔线, 分割线, 横线
+# en: 44ce7b80a2ca67a15e00adab0160f89510241d31
+search-chart = 图形, 曲线图, 统计图
+# en: d6620e69849a83002c9772460dd9bc7315ea7903
+search-lock = 保护, 只读
+# en: 9b6e4f1ea5cc96c3bc084b93b2d907da8fa6526f
+search-wrap = 自动换行, 完整文字
+# en: e0068ba38a066bfc3e2be46420accd3d754dce30
+search-order = 图层, 顺序
+# en: 315d653100da5e5ec32be4b8b9f8c97222bbe7b8
+search-gantt = 甘特图, 项目计划, 时间线
+# en: 9fc2e70df9d2e46c59f9e465ea8debdd30e097be
+search-locate = GPS, 当前位置

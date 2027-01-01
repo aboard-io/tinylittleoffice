@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { keyList, keyOf, keysText, labelOf, normalKey, runKey, command, say } from '../src/kit/core/commands.ts';
+import { fold, startsAWord } from '../src/kit/share/search.ts';
 import { flatMessages } from '../scripts/ftl.ts';
 import { editingTables } from '../scripts/commands.ts';
 import { makeSkill } from '../scripts/make-skill.ts';
@@ -89,6 +90,20 @@ describe('the graph lints', () => {
       return literals_.length ? !literals_.every((k) => en.has(k)) : !english.has(labelOf(c));
     });
     expect(bad.map((c) => `${c.id}: "${labelOf(c)}"`)).toStrictEqual([]);
+  });
+
+  test("a command's other words for the search are a message of en.ftl, and not in its label", () => {
+    const en = flatMessages(read('src/i18n/en.ftl'), 'en');
+    const withWords = all.filter((c) => c.words);
+    expect(withWords.length).toBeGreaterThan(10);
+    expect(withWords.filter((c) => typeof c.words !== 'string' || !en[c.words]).map((c) => c.id)).toStrictEqual([]);
+    const found = withWords.flatMap((c) =>
+      en[c.words as string]
+        .split(', ')
+        .filter((w) => startsAWord(fold(w), labelOf(c)))
+        .map((w) => `${c.id} is found by "${w}" already`),
+    );
+    expect(found).toStrictEqual([]);
   });
 
   test('two commands of a scope at one place share no label, unless one is conditional', () => {

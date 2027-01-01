@@ -3604,3 +3604,42 @@ board-candidates-from-application-to-hire = קאנדידאטן פון דער א�
 board-content-calendar = אינהאלט קאלענדאר
 # en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
 board-pieces-from-idea-to-published = שטיקער פון א געדאנק ביז ארויסגעגעבן, מיט דעם קאנאל, דעם שרייבער און דעם דאטום.
+
+## the drawer's search: other words people type for a command, separated by a comma and a space; nobody sees them, so put what people of your language type, however many
+
+# en: ff53a28a829db050c7e18748add9b18274914190
+search-share = שיקן, בליצפּאָסט, פֿאַרבעטן
+# en: 750d543be5a26a101882fa432437c6c0d8c020ad
+search-download = עקספּאָרטירן, טעקע, באַקאַפּ
+# en: b3d1d1d4d1048ef07708e1080c37637d834b499d
+search-shortcuts = קלאַווישן, קיצורים, הילף
+# en: 18bfce5b2ae290b513869b3c7c16aa8ebabdda42
+search-find = זוכן, געפֿינען
+# en: a90acc1d9f37839461376f69c190311dea043de6
+search-larger = גרעסער, גרייס פֿון טעקסט, פֿאַרגרעסערן
+# en: 25c997190b7dfc5825bd2fe161aa3d482e1ee167
+search-smaller = קלענער, גרייס פֿון טעקסט, פֿאַרקלענערן
+# en: f4016ec5cb6c02e000a514c1cef14ec90103ad1a
+search-present = פֿולער עקראַן, שפּילן, אָנהייבן
+# en: 857946290a2de0b1eb784bfc258eea03e2e0eaee
+search-strike = אויסשטרײַכן, דורכשטרײַכן
+# en: dec58cde9c6467dd5f604d20209ef67bc799175d
+search-highlight = מאַרקירער, הינטערגרונט־קאָליר
+# en: 91fe3e56bc9666ff6b346ae08a13e59bbcdf69a6
+search-footnote = רעפֿערענץ, ציטאַט, מקור
+# en: 46aeee8912871a5cae10d3566f995822bd968884
+search-picture = פֿאָטאָ, עקראַן־בילד, אילוסטראַציע
+# en: 737aaf2e44232ecff155d6deb2c3b8884bc12f0a
+search-rule = צעטיילער, ליניע, שטריך
+# en: 44ce7b80a2ca67a15e00adab0160f89510241d31
+search-chart = גראַפֿיק, דיאַגראַמע
+# en: d6620e69849a83002c9772460dd9bc7315ea7903
+search-lock = באַשיצן, נאָר לייענען
+# en: 9b6e4f1ea5cc96c3bc084b93b2d907da8fa6526f
+search-wrap = איבערבראָך, גאַנצער טעקסט
+# en: e0068ba38a066bfc3e2be46420accd3d754dce30
+search-order = שיכט, סדר
+# en: 315d653100da5e5ec32be4b8b9f8c97222bbe7b8
+search-gantt = גאַנט, פּראָיעקטפּלאַן, צײַטליניע
+# en: 9fc2e70df9d2e46c59f9e465ea8debdd30e097be
+search-locate = GPS, איצטיקער אָרט

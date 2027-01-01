@@ -35,7 +35,7 @@ import { manualHash } from './manual.ts';
 import { focusBack, handBack, type ToDialog } from './dialog.ts';
 import type { MenuItem } from './menu.ts';
 import './menu.ts';
-import { coarse, drawnIn, inScope, labelOf, live, run, type Command } from '../core/commands.ts';
+import { coarse, drawnIn, inScope, labelOf, live, run, say, type Command } from '../core/commands.ts';
 import { keysAria, keysKbd } from './bar.ts';
 import { DOWNLOAD, KIT_COMMANDS, LARGER, NORMAL_SIZE, SHARE, SMALLER, type Page } from '../core/keys.ts';
 import { fold, startsAWord } from '../share/search.ts';
@@ -201,7 +201,7 @@ export class ToDrawer extends LitElement {
     for (const a of all) if (!arrivedTemplates(a)) void preloadTemplates(a).then(() => this.requestUpdate());
     const templates = all.flatMap((a) => (arrivedTemplates(a) ?? []).filter((tpl) => has(tpl.name, tpl.blurb, a.name)).map((tpl) => ({ a, tpl })));
     const docs = findKept(kept, want);
-    const cmds = this.offered.filter((o) => has(labelOf(o.cmd, o.c)));
+    const cmds = this.offered.filter((o) => has(labelOf(o.cmd, o.c), say(o.cmd.words, o.c) ?? ''));
     if (!found.length && !templates.length && !docs.length && !cmds.length) return html`<p class="to-hint">${t('drawer-nothing-by-that-name')}</p>`;
     const group = (heading: string, rows: TemplateResult[]) => (rows.length ? html`<h3 class="to-drawer-head3">${heading}</h3>${rows}` : nothing);
     const row = (href: string, ico: Parameters<typeof icon>[0], name: unknown, sub: unknown = '', preview = false) =>

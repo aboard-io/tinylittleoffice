@@ -58,7 +58,7 @@ const INSERTS: Command<D>[] = [
   cmd('insert.doc', 'common-tiny-little-office-doc-ellipsis', { icon: UI.insert, heading: onSlide, where: ['menu:insert'], does: (d) => d.insertDocument() }),
   cmd('insert.qr', 'common-qr-code-of-this-document', { icon: UI.qr, heading: onSlide, where: ['menu:insert'], does: (d) => d.insertQr() }),
   // Only where a host keeps images. The site keeps none.
-  cmd('insert.image', 'common-picture-ellipsis', { icon: UI.image, heading: onSlide, where: ['menu:insert'], when: () => imagesKept(), does: (d) => void d.insertImage() }),
+  cmd('insert.image', 'common-picture-ellipsis', { words: 'search-picture', icon: UI.image, heading: onSlide, where: ['menu:insert'], when: () => imagesKept(), does: (d) => void d.insertImage() }),
   ...apps()
     .filter((a) => a.id !== 'deck')
     .map((a) => cmd(`insert.app.${a.id}`, () => a.name, { icon: a.icon, data: true, heading: 'common-new-document', where: ['menu:insert'], does: (d) => d.insertApp(a.id) })),
@@ -68,6 +68,7 @@ const DECK: Command<D>[] = [
   cmd('insert', 'common-insert', { icon: UI.insert, menu: 'insert', where: ['bar'], takesFocus: true, does: () => undefined }),
   ...INSERTS,
   cmd('present', 'common-present', {
+    words: 'search-present',
     at: 'slide',
     icon: Play,
     keys: 'Mod+Alt+Enter',

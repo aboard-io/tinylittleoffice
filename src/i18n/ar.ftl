@@ -3782,3 +3782,42 @@ board-candidates-from-application-to-hire = المرشحون من التقديم
 board-content-calendar = تقويم المحتوى
 # en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
 board-pieces-from-idea-to-published = المواد من الفكرة حتى النشر، مع القناة والكاتب والتاريخ.
+
+## the drawer's search: other words people type for a command, separated by a comma and a space; nobody sees them, so put what people of your language type, however many
+
+# en: ff53a28a829db050c7e18748add9b18274914190
+search-share = إرسال, بريد إلكتروني, دعوة
+# en: 750d543be5a26a101882fa432437c6c0d8c020ad
+search-download = تصدير, ملف, نسخة احتياطية
+# en: b3d1d1d4d1048ef07708e1080c37637d834b499d
+search-shortcuts = مفاتيح, اختصارات لوحة المفاتيح, مساعدة
+# en: 18bfce5b2ae290b513869b3c7c16aa8ebabdda42
+search-find = بحث, ابحث
+# en: a90acc1d9f37839461376f69c190311dea043de6
+search-larger = تكبير, أكبر, حجم النص
+# en: 25c997190b7dfc5825bd2fe161aa3d482e1ee167
+search-smaller = تصغير, أصغر, حجم النص
+# en: f4016ec5cb6c02e000a514c1cef14ec90103ad1a
+search-present = ملء الشاشة, تشغيل, بدء
+# en: 857946290a2de0b1eb784bfc258eea03e2e0eaee
+search-strike = شطب, نص مشطوب
+# en: dec58cde9c6467dd5f604d20209ef67bc799175d
+search-highlight = قلم تحديد, لون الخلفية
+# en: 91fe3e56bc9666ff6b346ae08a13e59bbcdf69a6
+search-footnote = مرجع, اقتباس, مصدر
+# en: 46aeee8912871a5cae10d3566f995822bd968884
+search-picture = فوتوغرافية, لقطة شاشة, رسم
+# en: 737aaf2e44232ecff155d6deb2c3b8884bc12f0a
+search-rule = فاصل, خط
+# en: 44ce7b80a2ca67a15e00adab0160f89510241d31
+search-chart = رسم بياني, منحنى
+# en: d6620e69849a83002c9772460dd9bc7315ea7903
+search-lock = حماية, للقراءة فقط
+# en: 9b6e4f1ea5cc96c3bc084b93b2d907da8fa6526f
+search-wrap = التفاف النص, النص كاملا
+# en: e0068ba38a066bfc3e2be46420accd3d754dce30
+search-order = طبقة, ترتيب
+# en: 315d653100da5e5ec32be4b8b9f8c97222bbe7b8
+search-gantt = غانت, خطة المشروع, خط زمني
+# en: 9fc2e70df9d2e46c59f9e465ea8debdd30e097be
+search-locate = GPS, الموقع الحالي

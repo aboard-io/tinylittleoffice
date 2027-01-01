@@ -53,6 +53,8 @@ export interface Command<C = any> {
   id: string;
   /** The label: a message's id ('bar-bold'), or a function of the context ("Move slide up", "Pause"). */
   label: Words<C>;
+  /** Other words people type for it in the drawer's search ("photo" for Picture), separated by commas. They are never shown. */
+  words?: Words<C>;
   icon?: IconNode;
   /** A second line or a longer tooltip. Undefined when there is nothing to add. */
   hint?: Words<C, string | undefined>;

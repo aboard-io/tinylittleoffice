@@ -15,8 +15,8 @@ const chosen = (c: C) => !!c.rows.span();
 const cmd = commandsOf<C>('cal');
 const gantt = (c?: C) => !!c?.view.gantt;
 const year = (c?: C) => !gantt(c) && c?.mode === 'year';
-const view = (id: 'month' | 'year' | 'gantt', label: string, icon: Command['icon'], hint?: string) =>
-  cmd(`view.${id}`, label, { icon, hint, where: ['menu:view'], pressed: (c) => (id === 'gantt' ? gantt(c) : !gantt(c) && c.mode === id), does: (c) => c.setMode(id) });
+const view = (id: 'month' | 'year' | 'gantt', label: string, icon: Command['icon'], hint?: string, words?: string) =>
+  cmd(`view.${id}`, label, { icon, hint, words, where: ['menu:view'], pressed: (c) => (id === 'gantt' ? gantt(c) : !gantt(c) && c.mode === id), does: (c) => c.setMode(id) });
 
 const CAL: Command<C>[] = [
   cmd('prev', (c) => (gantt(c) ? t('cal-week-earlier') : year(c) ? t('cal-previous-year') : t('cal-previous-month')), { icon: ChevronLeft, where: ['bar'], document: true, does: (c) => c.page(-1) }),
@@ -25,7 +25,7 @@ const CAL: Command<C>[] = [
   cmd('view', 'common-view', { icon: CalendarDays, menu: 'view', where: ['bar'], document: true, takesFocus: true, does: () => undefined }),
   view('month', 'cal-month', CalendarDays),
   view('year', 'cal-year', Grid3x3),
-  view('gantt', 'cal-schedule', ChartGantt, 'cal-same-dates-as-gantt-chart'),
+  view('gantt', 'cal-schedule', ChartGantt, 'cal-same-dates-as-gantt-chart', 'search-gantt'),
   cmd('insert', 'common-insert', { icon: UI.insert, menu: 'insert', where: ['bar'], takesFocus: true, does: () => undefined }),
   cmd('insert.event', 'common-event', { icon: UI.plus, where: ['menu:insert'], when: (c) => !gantt(c), does: (c) => c.createEvent() }),
   cmd('insert.task', 'common-task', { icon: UI.plus, where: ['menu:insert'], when: gantt, does: (c) => c.createTask() }),

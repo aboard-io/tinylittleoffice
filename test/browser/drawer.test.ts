@@ -390,6 +390,17 @@ test('one search finds apps, documents, templates and commands', async () => {
     const row = [...again.querySelectorAll<HTMLButtonElement>('.to-found-cmd')].find((b) => b.querySelector('.to-found-words span')!.textContent === 'Undo')!;
     row.click();
     await until(() => !again.open && undone === 1);
+    // A command is also found by words that are not in its label (`words`), which are not shown.
+    const words = await openDrawer(shell);
+    for (const [typed, label] of [
+      ['export', 'Download'],
+      ['email', 'Share…'],
+      ['divider', 'Horizontal rule'],
+    ]) {
+      await type(words, typed);
+      expect([...words.querySelectorAll('.to-found-cmd .to-found-words')].map((x) => x.textContent!.trim())).toStrictEqual([label]);
+    }
+    words.close();
     // With no result there are no headings.
     const third = await openDrawer(shell);
     await type(third, 'zzqx');

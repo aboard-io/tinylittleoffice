@@ -44,9 +44,9 @@ const INSERTS: Command<W>[] = [
   cmd('insert.doc', 'common-tiny-little-office-doc-ellipsis', { icon: UI.insert, where: ['menu:insert'], does: (w) => w.insertDocument() }),
   cmd('insert.qr', 'common-qr-code-of-this-document', { icon: UI.qr, where: ['menu:insert'], does: (w) => w.insertQr() }),
   // Only where a host keeps images. The site keeps none.
-  cmd('insert.image', 'common-picture-ellipsis', { icon: UI.image, where: ['menu:insert'], when: () => imagesKept(), does: (w) => void w.insertImage() }),
+  cmd('insert.image', 'common-picture-ellipsis', { words: 'search-picture', icon: UI.image, where: ['menu:insert'], when: () => imagesKept(), does: (w) => void w.insertImage() }),
   cmd('insert.date', 'common-date', { icon: UI.calendar, where: ['menu:insert'], does: (w) => w.text.exec('date') }),
-  cmd('insert.rule', 'write-horizontal-rule', { icon: Minus, where: ['menu:insert'], does: (w) => w.insertBlock(rule()) }),
+  cmd('insert.rule', 'write-horizontal-rule', { words: 'search-rule', icon: Minus, where: ['menu:insert'], does: (w) => w.insertBlock(rule()) }),
   cmd('insert.break', 'write-page-break', {
     at: 'words',
     icon: SeparatorHorizontal,

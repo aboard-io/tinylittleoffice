@@ -21,8 +21,8 @@ const rich = (x: ToText) => !x.marksOnly;
 const lists = (x: ToText) => !x.marksOnly && x.shape !== 'line';
 
 /** A mark on the selected text. The bubble shows it too, so in the bar it is under More. */
-const mark = (m: Mark, name: string, label: string, icon: IconNode, keys: string): Command<ToText> =>
-  cmd(name, label, { icon, keys, where: ['bar', 'context'], more: true, heading: 'common-format', group: 'marks', pressed: (x) => !!x.sel && !!x.marks[m], does: (x) => x.exec(m) });
+const mark = (m: Mark, name: string, label: string, icon: IconNode, keys: string, words?: string): Command<ToText> =>
+  cmd(name, label, { words, icon, keys, where: ['bar', 'context'], more: true, heading: 'common-format', group: 'marks', pressed: (x) => !!x.sel && !!x.marks[m], does: (x) => x.exec(m) });
 
 const CUT = cmd('cut', 'common-cut', {
   icon: Scissors,
@@ -48,8 +48,8 @@ const PASTE = cmd('paste', 'common-paste', { icon: ClipboardPaste, keys: 'Mod+V'
 const BOLD = mark('b', 'bold', 'bar-bold', UI.bold, 'Mod+B');
 const ITALIC = mark('i', 'italic', 'bar-italic', UI.italic, 'Mod+I');
 const UNDERLINE = mark('u', 'underline', 'bar-underline', UI.underline, 'Mod+U');
-const STRIKE = mark('s', 'strike', 'bar-strikethrough', UI.strike, 'Mod+Shift+X');
-const HIGHLIGHT = mark('h', 'highlight', 'bar-highlight', UI.highlight, 'Mod+Shift+H');
+const STRIKE = mark('s', 'strike', 'bar-strikethrough', UI.strike, 'Mod+Shift+X', 'search-strike');
+const HIGHLIGHT = mark('h', 'highlight', 'bar-highlight', UI.highlight, 'Mod+Shift+H', 'search-highlight');
 export const CODE = mark('c', 'code', 'editor-code', UI.code, 'Mod+E');
 const LINK = cmd('link', 'common-link', {
   icon: UI.link,
@@ -63,6 +63,7 @@ const LINK = cmd('link', 'common-link', {
   does: (x) => x.exec('link'),
 });
 const FOOTNOTE = cmd('footnote', 'bar-footnote', {
+  words: 'search-footnote',
   icon: UI.footnote,
   where: ['bar', 'context'],
   more: true,

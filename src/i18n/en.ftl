@@ -128,6 +128,27 @@ drawer-add-to-home-screen = Add to home screen
 drawer-size-of-everything = Zoom
 drawer-to-add-tiny-little-office = To add Tiny Little Office to the home screen: Share, then Add to Home Screen.
 
+## the drawer's search: other words people type for a command, separated by a comma and a space; nobody sees them, so put what people of your language type, however many
+
+search-share = send, email, invite
+search-download = export, file, backup
+search-shortcuts = hotkeys, key bindings, help
+search-find = search, seek
+search-larger = bigger, text size, magnify
+search-smaller = shrink, text size
+search-present = slideshow, full screen, play
+search-strike = cross out
+search-highlight = marker, background color
+search-footnote = reference, citation, source
+search-picture = photo, image, screenshot
+search-rule = divider, separator, line
+search-chart = graph, plot
+search-lock = protect, read-only
+search-wrap = wrap text
+search-order = layer, order
+search-gantt = Gantt, project plan, timeline
+search-locate = GPS, current location
+
 ## links that leave the site (kit/ui/link-guard.ts)
 
 # The menu button's tooltip: the Office mark is the menu.

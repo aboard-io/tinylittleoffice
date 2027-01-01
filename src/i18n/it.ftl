@@ -3650,3 +3650,42 @@ board-candidates-from-application-to-hire = I candidati, dalla candidatura all�
 board-content-calendar = Calendario editoriale
 # en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
 board-pieces-from-idea-to-published = I contenuti, dall’idea alla pubblicazione, con il canale, l’autore e la data.
+
+## the drawer's search: other words people type for a command, separated by a comma and a space; nobody sees them, so put what people of your language type, however many
+
+# en: ff53a28a829db050c7e18748add9b18274914190
+search-share = inviare, email, invitare
+# en: 750d543be5a26a101882fa432437c6c0d8c020ad
+search-download = esportare, file, backup
+# en: b3d1d1d4d1048ef07708e1080c37637d834b499d
+search-shortcuts = tasti, tasti rapidi, aiuto
+# en: 18bfce5b2ae290b513869b3c7c16aa8ebabdda42
+search-find = cercare, ricerca
+# en: a90acc1d9f37839461376f69c190311dea043de6
+search-larger = ingrandire, più grande, dimensione del testo
+# en: 25c997190b7dfc5825bd2fe161aa3d482e1ee167
+search-smaller = rimpicciolire, più piccolo, dimensione del testo
+# en: f4016ec5cb6c02e000a514c1cef14ec90103ad1a
+search-present = schermo intero, avviare, riprodurre
+# en: 857946290a2de0b1eb784bfc258eea03e2e0eaee
+search-strike = barrare, testo barrato
+# en: dec58cde9c6467dd5f604d20209ef67bc799175d
+search-highlight = evidenziatore, colore di sfondo
+# en: 91fe3e56bc9666ff6b346ae08a13e59bbcdf69a6
+search-footnote = riferimento, citazione, fonte
+# en: 46aeee8912871a5cae10d3566f995822bd968884
+search-picture = foto, schermata, illustrazione
+# en: 737aaf2e44232ecff155d6deb2c3b8884bc12f0a
+search-rule = separatore, divisore, riga
+# en: 44ce7b80a2ca67a15e00adab0160f89510241d31
+search-chart = diagramma, curva, istogramma
+# en: d6620e69849a83002c9772460dd9bc7315ea7903
+search-lock = proteggere, sola lettura
+# en: 9b6e4f1ea5cc96c3bc084b93b2d907da8fa6526f
+search-wrap = testo a capo, testo intero
+# en: e0068ba38a066bfc3e2be46420accd3d754dce30
+search-order = livello, ordine
+# en: 315d653100da5e5ec32be4b8b9f8c97222bbe7b8
+search-gantt = Gantt, piano di progetto, cronologia
+# en: 9fc2e70df9d2e46c59f9e465ea8debdd30e097be
+search-locate = GPS, posizione attuale

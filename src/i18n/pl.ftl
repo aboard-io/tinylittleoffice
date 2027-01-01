@@ -3722,3 +3722,42 @@ board-candidates-from-application-to-hire = Kandydaci od zgłoszenia do zatrudni
 board-content-calendar = Kalendarz treści
 # en: 0f84e77fda32b99ff2b28eebd7adca162dcf5f93
 board-pieces-from-idea-to-published = Materiały od pomysłu do publikacji, z kanałem, autorem i datą.
+
+## the drawer's search: other words people type for a command, separated by a comma and a space; nobody sees them, so put what people of your language type, however many
+
+# en: ff53a28a829db050c7e18748add9b18274914190
+search-share = wyślij, e-mail, zaproś
+# en: 750d543be5a26a101882fa432437c6c0d8c020ad
+search-download = eksport, plik, kopia zapasowa
+# en: b3d1d1d4d1048ef07708e1080c37637d834b499d
+search-shortcuts = skróty klawiszowe, klawisze, pomoc
+# en: 18bfce5b2ae290b513869b3c7c16aa8ebabdda42
+search-find = szukaj, wyszukaj
+# en: a90acc1d9f37839461376f69c190311dea043de6
+search-larger = powiększ, większe, rozmiar tekstu
+# en: 25c997190b7dfc5825bd2fe161aa3d482e1ee167
+search-smaller = pomniejsz, mniejsze, rozmiar tekstu
+# en: f4016ec5cb6c02e000a514c1cef14ec90103ad1a
+search-present = pełny ekran, odtwórz, pokaz
+# en: 857946290a2de0b1eb784bfc258eea03e2e0eaee
+search-strike = skreśl, przekreśl
+# en: dec58cde9c6467dd5f604d20209ef67bc799175d
+search-highlight = zakreślacz, marker, kolor tła
+# en: 91fe3e56bc9666ff6b346ae08a13e59bbcdf69a6
+search-footnote = odwołanie, cytat, źródło
+# en: 46aeee8912871a5cae10d3566f995822bd968884
+search-picture = zdjęcie, fotografia, zrzut ekranu
+# en: 737aaf2e44232ecff155d6deb2c3b8884bc12f0a
+search-rule = separator, kreska, linia
+# en: 44ce7b80a2ca67a15e00adab0160f89510241d31
+search-chart = diagram, krzywa, słupki
+# en: d6620e69849a83002c9772460dd9bc7315ea7903
+search-lock = chroń, tylko do odczytu
+# en: 9b6e4f1ea5cc96c3bc084b93b2d907da8fa6526f
+search-wrap = zawijanie tekstu, cały tekst
+# en: e0068ba38a066bfc3e2be46420accd3d754dce30
+search-order = warstwa, kolejność
+# en: 315d653100da5e5ec32be4b8b9f8c97222bbe7b8
+search-gantt = Gantt, plan projektu, oś czasu
+# en: 9fc2e70df9d2e46c59f9e465ea8debdd30e097be
+search-locate = GPS, bieżąca lokalizacja
