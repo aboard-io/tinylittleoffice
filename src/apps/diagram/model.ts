@@ -485,7 +485,7 @@ function dropItem(l: Line, item: number): Op[] {
   return [{ op: 'text', at: l.at, from, to, runs: [] }];
 }
 
-/** The thing tapped, taken away: one thing of a list; a tree's item (its family comes out a level); a line; a lane and its steps; a thing of a network and its connections; a connection. */
+/** The thing tapped, taken away: one thing of a list; an item (what was under it comes out a level); a line; a lane and its steps; a thing of a network and its connections; a connection. */
 export function removeThing(doc: Doc, hit: Hit): Op[] {
   const kind = kindOf(doc);
   // A branch's line is not taken away, only made plain again: no arrow, no words.
@@ -493,7 +493,10 @@ export function removeThing(doc: Doc, hit: Hit): Op[] {
   if (hit.k === 'edge') return doc.blocks[hit.at]?.k === 'edge' ? [{ op: 'splice', at: hit.at, n: 1, blocks: [] }] : [];
   if (hit.k === 'lane') {
     const gone = linesOf(doc).filter((l) => (l.key?.words ?? '').toLowerCase() === hit.name.toLowerCase());
-    return gone.reverse().map((l): Op => ({ op: 'splice', at: l.at, n: 1, blocks: [] }));
+    return removeBlocks(
+      doc,
+      gone.map((l) => l.at),
+    );
   }
   if (hit.k === 'node') return removeNamed(doc, hit.name, -1);
   const b = doc.blocks[hit.at];
@@ -517,20 +520,20 @@ export function removeThing(doc: Doc, hit: Hit): Op[] {
     // Its branches come out a level, to sit where it was, as a tree's do.
     return steady(doc, [...gone, ...keep, ...removeItem(applyAll(doc, [...gone, ...keep]), hit.at)]);
   }
-  return [{ op: 'splice', at: hit.at, n: 1, blocks: [] }];
+  return removeItem(doc, hit.at);
 }
 
 /** A thing of a network taken out: its own line (if it has one) and every connection to it, from the last block back. */
 function removeNamed(doc: Doc, name: string, at: number): Op[] {
-  const gone = [
-    at,
-    ...edgesOf(doc)
-      .filter((e) => same(e.from, name) || same(e.to, name))
-      .map((e) => e.at),
-  ]
-    .filter((i) => i >= 0)
-    .sort((a, b) => b - a);
-  return gone.map((i): Op => ({ op: 'splice', at: i, n: 1, blocks: [] }));
+  const joined = edgesOf(doc).filter((e) => same(e.from, name) || same(e.to, name));
+  return removeBlocks(doc, [...(at < 0 ? [] : [at]), ...joined.map((e) => e.at)]);
+}
+
+/** Items and connections taken out, from the last back. What was under an item comes out a level. */
+function removeBlocks(doc: Doc, at: number[]): Op[] {
+  const b = new Builder(doc);
+  for (const i of at.sort((x, y) => y - x)) b.push(...(doc.blocks[i].k === 'li' ? removeItem(b.doc, i) : [{ op: 'splice', at: i, n: 1, blocks: [] } as Op]));
+  return b.ops;
 }
 
 /** Ops gathered in order, each applied to a running copy so the next sees what it did. */

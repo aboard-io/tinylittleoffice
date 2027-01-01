@@ -288,6 +288,15 @@ describe('commands as ops', () => {
     expect(run(net, removeThing(net, { k: 'node', name: 'API' }))).toBe('- Cache\n');
     expect(run(net, removeThing(net, { k: 'edge', at: 2 }))).toBe('- Cache\n\n~ API -> Cache\n');
   });
+  test('in a diagram that is no tree, what was under a deleted item also moves out one level', () => {
+    // Text pasted or written by a program can have levels in any kind.
+    for (const kind of ['timeline', 'venn', 'seating', 'net']) {
+      const d = doc(kind, '- Plan\n  - One\n    - Deep\n  - Two\n\n~ One -> Plan\n');
+      expect(run(d, removeThing(d, { k: 'line', at: 0, part: 'all' })), kind).toBe(`- One\n  - Deep\n- Two\n${kind === 'net' ? '' : '\n~ One -> Plan\n'}`);
+    }
+    const lanes = doc('lanes', '- Sales: Calls\n  - Shop: Sells\n  - Sales: Writes\n    - Shop: Packs\n');
+    expect(run(lanes, removeThing(lanes, { k: 'lane', name: 'Sales' }))).toBe('- Shop: Sells\n- Shop: Packs\n');
+  });
   test('dragging: under another in a tree; after a step and into its lane; a person to another table, beside another', () => {
     const tree = doc('mind', '- Root\n  - A\n  - B\n    - B1\n');
     expect(run(tree, dropOn(tree, { k: 'line', at: 2, part: 'all' }, { k: 'line', at: 1, part: 'all' }))).toBe('- Root\n  - A\n    - B\n      - B1\n');
