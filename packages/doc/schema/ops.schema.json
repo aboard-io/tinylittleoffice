@@ -293,7 +293,7 @@
       "description": "One of the eight edits, told apart by `op`. Every index counts from 0: `at` a block, `r` a table's row (the first under its header is 0), `c` a column, `from` and `to` characters.",
       "oneOf": [
         {
-          "description": "Set a head key (title, by, an app's setting), or take it out (no value).",
+          "description": "Set a head key (title, by, an app's setting), or take it out (no value). A key that is new goes before the key `before`, or last without one.",
           "type": "object",
           "properties": {
             "op": {
@@ -303,6 +303,9 @@
               "type": "string"
             },
             "value": {
+              "type": "string"
+            },
+            "before": {
               "type": "string"
             }
           },

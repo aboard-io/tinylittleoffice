@@ -171,6 +171,18 @@ test('invert undoes each kind of op, and invertAll a list', () => {
   expect(applyAll(applyAll(DOC, ops.slice(0, 3)), invertAll(DOC, ops.slice(0, 3)))).toStrictEqual(DOC);
 });
 
+test('a setting taken out and put back by an undo is where it was, so the text and its link are the same', () => {
+  const was = parse('---\ntitle: Ball\nloop: bounce\nalt: A ball\nby: Ann\n---\nWords.\n');
+  const undone = (...ops: Op[]) => write(applyAll(applyAll(was, ops), invertAll(was, ops)));
+  for (const key of Object.keys(was.head)) expect(undone({ op: 'head', key }), key).toBe(write(was));
+  expect(undone({ op: 'head', key: 'alt' }, { op: 'head', key: 'loop' }, { op: 'head', key: 'by' })).toBe(write(was));
+  expect(undone({ op: 'head', key: 'loop' }, { op: 'head', key: 'loop', value: 'once' })).toBe(write(was));
+  // Someone else took out the setting it goes before, or has set it since: it goes at the end, and theirs is kept.
+  const back = invert(was, { op: 'head', key: 'loop' });
+  expect(Object.keys(applyAll(was, [{ op: 'head', key: 'loop' }, { op: 'head', key: 'alt' }, ...back]).head)).toStrictEqual(['title', 'by', 'loop']);
+  expect(applyAll(was, [{ op: 'head', key: 'loop' }, { op: 'head', key: 'alt', value: 'Theirs' }, ...back]).head).toStrictEqual({ ...was.head, alt: 'Theirs' });
+});
+
 /**
  * A random document: text with marks, icons, notes and line breaks, a table of formulas with a lock in the header, and
  * a second table with its own lock.
@@ -275,7 +287,10 @@ test('property: apply then invert gives the document back', () => {
     const op = randomOp(doc, r);
     counts[op.op] = (counts[op.op] ?? 0) + 1;
     const after = apply(doc, op);
-    expect(applyAll(after, invert(doc, op)), JSON.stringify(op)).toStrictEqual(doc);
+    const back = applyAll(after, invert(doc, op));
+    expect(back, JSON.stringify(op)).toStrictEqual(doc);
+    // toStrictEqual ignores the order of keys, and a link does not.
+    expect(Object.keys(back.head), JSON.stringify(op)).toStrictEqual(Object.keys(doc.head));
     // An op touches one block, and all others stay the same objects. A head op touches none.
     if (op.op === 'head') expect(after.blocks).toBe(doc.blocks);
     else if (op.op !== 'splice' && op.op !== 'move') after.blocks.forEach((b, k) => k !== op.at && expect(b).toBe(doc.blocks[k]));

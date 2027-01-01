@@ -170,7 +170,7 @@ byte for byte.
 
 ```ts
 export type Op =
-  | { op: 'head'; key: string; value?: string }                              // set, or (undefined) remove, a head key
+  | { op: 'head'; key: string; value?: string; before?: string }             // set, or (undefined) remove, a head key; a new one goes before `before`, or last
   | { op: 'splice'; at: number; n: number; blocks: Block[] }                 // insert (n = 0), remove (blocks = []), replace
   | { op: 'move'; at: number; n: number; to: number }                        // blocks moved before index `to`, counted without them
   | { op: 'text'; at: number; from: number; to: number; runs: Run[] }        // characters [from, to) of block `at` replaced (an atomic run counts 1)

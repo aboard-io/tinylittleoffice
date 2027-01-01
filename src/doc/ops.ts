@@ -15,8 +15,8 @@ import { oneLine } from './tlo.ts';
 
 /** One of the eight edits, told apart by `op`. Every index counts from 0: `at` a block, `r` a table's row (the first under its header is 0), `c` a column, `from` and `to` characters. */
 export type Op =
-  /** Set a head key (title, by, an app's setting), or take it out (no value). */
-  | { op: 'head'; key: string; value?: string }
+  /** Set a head key (title, by, an app's setting), or take it out (no value). A key that is new goes before the key `before`, or last without one. */
+  | { op: 'head'; key: string; value?: string; before?: string }
   /** Blocks put in (n is 0), taken out (blocks is empty) or replaced, from `at`. */
   | { op: 'splice'; at: number; n: number; blocks: Block[] }
   /** `n` blocks from `at` moved before index `to`, counted in the document without them. */
@@ -133,6 +133,7 @@ export function checkOp(doc: Doc, op: Op): void {
   switch (op.op) {
     case 'head':
       keptHead(op.key, op.value);
+      if (op.before !== undefined) keptHead(op.before, undefined);
       return;
     case 'splice': {
       const at = whole(op.at, 'at');
@@ -209,6 +210,13 @@ export function checkOp(doc: Doc, op: Op): void {
   }
 }
 
+/** A head with its last key, `key`, moved before the key `before`, or left last if there is no such key. */
+function placed(head: Doc['head'], key: string, before: string): Doc['head'] {
+  const rest = Object.entries(head).filter(([k]) => k !== key);
+  const at = rest.findIndex(([k]) => k === before);
+  return at < 0 ? head : Object.fromEntries([...rest.slice(0, at), [key, head[key]!], ...rest.slice(at)]);
+}
+
 /** The document with one operation applied. Pure: untouched blocks are the same objects. Throws as checkOp does. */
 export function apply(doc: Doc, op: Op): Doc {
   checkOp(doc, op);
@@ -216,7 +224,7 @@ export function apply(doc: Doc, op: Op): Doc {
     case 'head': {
       const head = { ...doc.head };
       op.value === undefined ? delete head[op.key] : (head[op.key] = oneLine(op.value));
-      return { head, blocks: doc.blocks };
+      return { head: op.before === undefined || op.value === undefined || Object.hasOwn(doc.head, op.key) ? head : placed(head, op.key, op.before), blocks: doc.blocks };
     }
     case 'splice':
       return { head: doc.head, blocks: [...doc.blocks.slice(0, op.at), ...op.blocks, ...doc.blocks.slice(op.at + op.n)] };
@@ -282,6 +290,13 @@ export function apply(doc: Doc, op: Op): Doc {
 /** Applies operations one after another. */
 export const applyAll = (doc: Doc, ops: Op[]): Doc => ops.reduce(apply, doc);
 
+/** The op that puts a head key back as it is in `doc`: its value, and its place if `after` no longer has it. */
+function headBack(doc: Doc, key: string, after: Doc): Op {
+  const keys = Object.keys(doc.head);
+  const before = Object.hasOwn(after.head, key) || !keys.includes(key) ? undefined : keys[keys.indexOf(key) + 1];
+  return { op: 'head', key, value: doc.head[key], ...(before === undefined ? {} : { before }) };
+}
+
 /**
  * The operations that undo `op` on `doc`, usually one. For rows or columns the old table block is put back, with the
  * head's lock if it changed, because a formula that lost its reference cannot be remapped back.
@@ -290,7 +305,7 @@ export function invert(doc: Doc, op: Op): Op[] {
   checkOp(doc, op);
   switch (op.op) {
     case 'head':
-      return [{ op: 'head', key: op.key, value: doc.head[op.key] }];
+      return [headBack(doc, op.key, apply(doc, op))];
     case 'splice':
       return [{ op: 'splice', at: op.at, n: op.blocks.length, blocks: doc.blocks.slice(op.at, op.at + op.n) }];
     case 'move':
@@ -310,7 +325,7 @@ export function invert(doc: Doc, op: Op): Op[] {
       const b = table(doc, op.at);
       const after = apply(doc, op);
       const back: Op[] = [{ op: 'splice', at: op.at, n: 1, blocks: [b] }];
-      if (after.head.lock !== doc.head.lock) back.push({ op: 'head', key: 'lock', value: doc.head.lock });
+      if (after.head.lock !== doc.head.lock) back.push(headBack(doc, 'lock', after));
       return back;
     }
     case 'col':

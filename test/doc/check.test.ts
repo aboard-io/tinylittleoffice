@@ -68,6 +68,8 @@ describe('checkOp: the kind, the numbers, the ranges', () => {
     refused({ op: 'head', key: 'Title', value: 'x' }, /is no head key/);
     refused({ op: 'head', key: 'a b', value: 'x' }, /is no head key/);
     refused({ op: 'head', key: 'a', value: 7 }, /not a string/);
+    refused({ op: 'head', key: 'a', value: 'x', before: '__proto__' }, /is no head key/);
+    kept({ op: 'head', key: 'a', value: 'x', before: 'none' });
     refused({ op: 'head', key: 'a', value: 'two\nlines' }, /does not keep/);
     for (const value of [' lead', '"quoted"', '"Hamlet" and "Lear"', '"', '""', '" "', 'x\u00a0']) {
       kept({ op: 'head', key: 'title', value });
