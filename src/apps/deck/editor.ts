@@ -864,7 +864,7 @@ export class ToDeckEditor extends DocElement<Slide[]> {
   /** Mod+D: duplicates the slide. */
   duplicateKey(e?: Event): boolean | void {
     const el = e?.target as HTMLElement | null;
-    if (!el?.closest?.('to-text') && !el?.closest?.('.deck-canvas')) return false;
+    if (e && !el?.closest?.('to-text') && !el?.closest?.('.deck-canvas')) return false;
     this.duplicateSlide();
   }
   /** PageUp and PageDown on the rail: the slide before or after. */

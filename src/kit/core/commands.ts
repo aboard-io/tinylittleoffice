@@ -98,6 +98,11 @@ export interface Command<C = any> {
   host?: true;
   /** A row of data (a theme, a color, a new document of each app). It is drawn and searchable, but left out of the generated tables. */
   data?: boolean;
+  /**
+   * Only its keys can run it, because it does what the one pressed says (an arrow), acts on the caret where it was
+   * pressed, or steps back as Escape does. The drawer's search leaves it out.
+   */
+  press?: true;
   /** Needs no selection. It is also shown in the drawer's This document, so that a phone can reach it while the bar is hidden for reading. */
   document?: boolean;
   /** The browser handles the key (Copy, Cut and Paste fire their own events). It is listed and drawn, but not taken from a keydown. */

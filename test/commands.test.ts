@@ -36,6 +36,9 @@ describe('the registry is whole', () => {
     const crooked = all.filter((c) => c.keys && c.keys.split(' / ').some((k) => normalKey(k) !== k)).map((c) => `${c.id}: ${c.keys}`);
     expect(crooked, 'keys not written Mod+Alt+Shift+Key').toStrictEqual([]);
   });
+  test('a command that only its keys can run (`press`) has keys and is drawn nowhere', () => {
+    expect(all.filter((c) => c.press && (!c.keys || c.where.some((w) => w !== 'keys-only'))).map((c) => c.id)).toStrictEqual([]);
+  });
   test('a menu named in `where` is opened by a command that can be reached', () => {
     const g = graphOf(all);
     const opens = (c: (typeof all)[number], w: string) => openersOf(g, c.id).some((m) => `menu:${m.menu}` === w);

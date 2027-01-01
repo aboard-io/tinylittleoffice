@@ -548,6 +548,8 @@ keys, scope, where it is drawn and when it applies, beside the editor that runs 
 
 - Keys are written `Mod+Alt+Shift+Key`.
 - `at:` is where in the app the key works: the canvas, a cell, the thumbnails (`rail`), the show.
+- The drawer's search offers every command that applies now, except one that only its keys can run (`press: true`): an
+  arrow, a key at the caret, Escape.
 - Rows of data (`data: true`: a theme, a color, a new document of each app) are left out. So are menus of the document's own
   data, such as a sheet's column types.
 

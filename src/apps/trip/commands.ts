@@ -11,6 +11,7 @@ import type { ToTripEditor } from './editor.ts';
 
 type R = ToTripEditor;
 const cmd = commandsOf<R>('trip');
+const showing = (r: R) => r.presenting >= 0;
 const full = (r: R) => r.view.stops.length >= MAX_STOPS;
 const unit = (u: Units, label: string) => cmd(`units.${u}`, label, { where: ['menu:units'], pressed: (r) => r.view.units === u, does: (r) => r.edit(setUnits(r.doc, u)) });
 const by = (e?: Event) => (e instanceof KeyboardEvent && e.key === 'ArrowUp' ? -1 : 1);
@@ -36,30 +37,33 @@ const TRIP: Command<R>[] = [
   cmd('locate', 'trip-where-i-am', { icon: LocateFixed, takesFocus: true, where: ['bar'], more: true, document: true, disabled: (r) => !r.showMap, does: (r) => r.locate() }),
   cmd('map', 'trip-map', { icon: MapIcon, takesFocus: true, where: ['bar'], document: true, pressed: (r) => r.showMap, does: (r) => r.toggleMap() }),
   cmd('present', 'common-present', { icon: UI.play, keys: 'Mod+Alt+Enter', where: ['bar'], document: true, takesFocus: true, disabled: (r) => !r.view.stops.length, does: (r) => r.present() }),
-  cmd('show', 'trip-show-on-map', { at: 'rows', icon: Crosshair, where: ['context'], disabled: (r) => !r.hasMap, does: (r) => r.showChosen() }),
+  cmd('show', 'trip-show-on-map', { at: 'rows', icon: Crosshair, where: ['context'], when: (r) => !!r.rows.span(), disabled: (r) => !r.hasMap, does: (r) => r.showChosen() }),
   cmd('move', 'common-move-selected-items-up-or', {
     at: 'words',
     keys: 'Alt+ArrowUp / Alt+ArrowDown',
     where: ['keys-only'],
+    press: true,
     when: (r) => !!r.here,
     does: (r, e) => r.moveOne(r.here!.i, by(e), r.here!.field),
   }),
   cmd('duplicate', 'common-duplicate', { at: 'words', keys: 'Mod+D', where: ['keys-only'], when: (r) => !!r.here, does: (r) => r.duplicateOne(r.here!.i, r.here!.field) }),
-  cmd('step', 'common-next-or-one-before', { at: 'words', keys: 'ArrowUp / ArrowDown', where: ['keys-only'], when: (r) => !!r.here, does: (r, e) => r.stepStop(by(e)) }),
-  cmd('show.next', 'trip-presenting-next-stop', { at: 'show', keys: 'ArrowRight / Space / PageDown / Enter', where: ['keys-only'], does: (r) => r.goStop(r.presenting + 1) }),
-  cmd('show.back', 'trip-presenting-stop-before', { at: 'show', keys: 'ArrowLeft / PageUp / Backspace', where: ['keys-only'], does: (r) => r.goStop(r.presenting - 1) }),
+  cmd('step', 'common-next-or-one-before', { at: 'words', keys: 'ArrowUp / ArrowDown', where: ['keys-only'], press: true, when: (r) => !!r.here, does: (r, e) => r.stepStop(by(e)) }),
+  cmd('show.next', 'trip-presenting-next-stop', { at: 'show', keys: 'ArrowRight / Space / PageDown / Enter', where: ['keys-only'], when: showing, does: (r) => r.goStop(r.presenting + 1) }),
+  cmd('show.back', 'trip-presenting-stop-before', { at: 'show', keys: 'ArrowLeft / PageUp / Backspace', where: ['keys-only'], when: showing, does: (r) => r.goStop(r.presenting - 1) }),
   cmd('show.ends', 'trip-first-last', {
     at: 'show',
     keys: 'Home / End',
     where: ['keys-only'],
+    press: true,
     does: (r, e) => r.goStop(e instanceof KeyboardEvent && e.key === 'Home' ? 0 : r.view.stops.length - 1),
   }),
-  cmd('show.stop', 'common-stop-presenting', { at: 'show', icon: UI.close, keys: 'Escape', where: ['keys-only'], does: (r) => r.endPresenting() }),
+  cmd('show.stop', 'common-stop-presenting', { at: 'show', icon: UI.close, keys: 'Escape', where: ['keys-only'], when: showing, does: (r) => r.endPresenting() }),
   cmd('pin.nudge', 'common-nudge-shapes-in-hand', {
     at: 'pin',
     keys: 'ArrowLeft / ArrowRight / ArrowUp / ArrowDown / Shift+ArrowLeft / Shift+ArrowRight / Shift+ArrowUp / Shift+ArrowDown',
     when: (r) => r.pinAt >= 0,
     where: ['keys-only'],
+    press: true,
     does: (r, e) => e instanceof KeyboardEvent && r.nudgePin(e),
   }),
   cmd('pin.delete', 'common-delete', { at: 'pin', keys: 'Delete / Backspace', when: (r) => r.pinAt >= 0, where: ['keys-only'], does: (r) => r.deleteStops([r.pinAt]) }),
