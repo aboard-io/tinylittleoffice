@@ -114,7 +114,7 @@ Why runs in the model rather than text with runs derived: every view would other
 
 ```ts
 export type Op =
-  | { op: 'head'; key: string; value?: string }                              // set or (undefined) remove a header key
+  | { op: 'head'; key: string; value?: string; before?: string }             // set or (undefined) remove a header key; a new one goes before `before`, or last
   | { op: 'splice'; at: number; n: number; blocks: Block[] }                 // insert (n = 0), remove (blocks = []), replace
   | { op: 'move'; at: number; n: number; to: number }                        // a span of blocks moved before index `to` (in the doc without the span)
   | { op: 'text'; at: number; from: number; to: number; runs: Run[] }        // in text block `at`: replace characters [from, to) with runs (atomic runs count 1)

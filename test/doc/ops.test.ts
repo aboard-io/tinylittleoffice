@@ -254,6 +254,17 @@ function randomOp(doc: Doc, r: () => number): Op {
   }
 }
 
+test('a setting taken out and put back by an undo is where it was, so the text and its link are the same', () => {
+  const was = parse('---\ntitle: Ball\nloop: bounce\nalt: A ball\nby: Ann\n---\nWords.\n');
+  const undone = (...ops: Op[]) => write(applyAll(applyAll(was, ops), invertAll(was, ops)));
+  for (const key of Object.keys(was.head)) expect(undone({ op: 'head', key }), key).toBe(write(was));
+  expect(undone({ op: 'head', key: 'alt' }, { op: 'head', key: 'loop' }, { op: 'head', key: 'by' })).toBe(write(was));
+  expect(undone({ op: 'head', key: 'loop' }, { op: 'head', key: 'loop', value: 'once' })).toBe(write(was));
+  // With the setting it goes before gone too, it goes at the end.
+  const back = invert(was, { op: 'head', key: 'loop' });
+  expect(Object.keys(applyAll(was, [{ op: 'head', key: 'loop' }, { op: 'head', key: 'alt' }, ...back]).head)).toStrictEqual(['title', 'by', 'loop']);
+});
+
 test('property: apply then invert gives the document back, over random documents and operations, remaps and locks included', () => {
   const r = rng(23);
   let counts: Record<string, number> = {};
@@ -262,7 +273,10 @@ test('property: apply then invert gives the document back, over random documents
     const op = randomOp(doc, r);
     counts[op.op] = (counts[op.op] ?? 0) + 1;
     const after = apply(doc, op);
-    expect(applyAll(after, invert(doc, op)), JSON.stringify(op)).toStrictEqual(doc);
+    const back = applyAll(after, invert(doc, op));
+    expect(back, JSON.stringify(op)).toStrictEqual(doc);
+    // toStrictEqual ignores the order of keys, and a link does not.
+    expect(Object.keys(back.head), JSON.stringify(op)).toStrictEqual(Object.keys(doc.head));
     // What one op touches is one block; everything else keeps its identity (a head op touches none).
     if (op.op === 'head') expect(after.blocks).toBe(doc.blocks);
     else if (op.op !== 'splice' && op.op !== 'move') after.blocks.forEach((b, k) => k !== op.at && expect(b).toBe(doc.blocks[k]));
