@@ -1,32 +1,24 @@
 /**
- * The command registry: every thing a person can do from a bar, a menu, a context bar, the drawer or a key, declared
- * once. A command is an id, its words (through t()), an icon, its keys, the scope it is bound in, where it is drawn,
- * when it is in force, and what it does to its scope's context: the shell for 'kit', a <to-text> for 'text', an app's
- * editor element for that app's id. The kit's are keys.ts, the words' text-commands.ts, the rows' rows-commands.ts,
- * an app's its own commands.ts beside its editor (reached through AppDef.commands). Everything else is drawn or
- * checked from these:
+ * Central command registry: every action available from a toolbar, menu, context bar, drawer, or keyboard shortcut
+ * is declared once here. Each command defines its ID, localized label (`t()`), optional icon, shortcuts, scope
+ * (`'kit'`, `'text'`, `'rows'`, or an app ID), UI placement (`where`), availability guards (`when`/`disabled`),
+ * and handler (`does`).
  *
- * - the bars (bar.ts `cmdTool`), the menus (`menuOf`), the context bars and the selection bubble (`entryOf`);
- * - the keys: each scope's element answers its own keydown with `runKey(e, its commands, its context)`, inner first
- *   (the words inside an app inside the page), and a key an inner scope took is not an outer one's;
- * - the shortcuts dialog and the drawer's search for anything (kit/ui/drawer.ts), which read the registry as the page runs;
- * - docs/editing.md's tables and the skill's list of commands (scripts/commands.ts, `npm run commands`);
- * - the graph lints (test/commands.test.ts): no key bound twice in one chain of scopes unless allowed, every bar
- *   command reachable by its keys or the bar's arrows, every label a message of en.ftl, every command run by a test.
+ * Consumers read from this single registry:
+ * - toolbars (`kit/ui/bar.ts` `cmdTool`), menus (`drawnIn`), and context bars (`contextOf`);
+ * - scoped keyboard dispatch (`runKey`, inner scope before outer scope);
+ * - the shortcuts dialog and drawer search (`kit/ui/drawer.ts`, projected via `commandMap()` using `command-graph`);
+ * - generated reference docs (`scripts/commands.ts`, `docs/editing.md`, and skill command tables);
+ * - graph lints (`test/commands.test.ts`, using `command-graph`'s `clashes()`).
  *
- * A command's words are a message's id (src/i18n/en.ftl), put through t() when drawn (a function of the context only where they say what
- * is in hand), and a scope declares its commands through its maker (`commandsOf`), terse, since an app's load with it.
- * Rows that are data rather than commands (themes, inks, a new document of each app) are `data: true`: drawn and found
- * by the drawer's search, left out of the generated tables. Menus whose rows are the document's data and not commands
- * stay hand-built and are not to be moved here: the sheet's column kinds and formula functions, the deck's
- * slide-document menu, the outline's line menu, the calendar's date and time-zone dialogs, and themes and inks wherever they are
- * not rows of a menu here already.
+ * Data rows (themes, inks, new-document entries) set `data: true` so they appear in menus and search while staying
+ * out of generated keyboard tables. Menus whose entries are document data remain hand-built.
  *
- * Keys are written "Mod+Alt+Shift+Key" (Mod is ⌘ on Apple devices, Ctrl elsewhere), alternatives joined by " / ";
- * the key is a letter in capitals, a digit, a sign (".", ",", "[", "=", "/"), or a key's name (Enter, Escape, Tab,
- * Space, Delete, Backspace, ArrowUp…, Home, End, PageUp, PageDown, F2). keysText() is the one place they are spelled
- * for a person, a Mac's way or Windows'. Nothing here touches the DOM: the lints and the scripts read it under node.
+ * Shortcut notation is `"Mod+Alt+Shift+Key"` (`Mod` is Command on macOS, Ctrl elsewhere), with alternatives
+ * separated by `" / "`. `keysText()` formats shortcuts for display and `ariaKeys()` formats `aria-keyshortcuts`.
+ * This module has no DOM imports so scripts and Node tests can load it directly.
  */
+import { createCommandMap, type CommandMap } from 'command-graph';
 import type { IconNode } from 'lucide';
 import { t } from './i18n.ts';
 
@@ -269,6 +261,51 @@ export function contextOf<C>(cmds: readonly Command<C>[], c: C): (Drawn | '|')[]
     out.push(drawn(cmd, c));
   }
   return out;
+}
+
+/** Project active `{ cmd, c }` offers into a live `command-graph` CommandMap. */
+export function commandMap(offers: readonly { cmd: Command; c: unknown }[]): CommandMap {
+  const byId = new Map(offers.map((o) => [o.cmd.id, o]));
+  const commands = new Map(
+    offers.map(({ cmd, c }) => [
+      cmd.id,
+      {
+        id: cmd.id,
+        owner: cmd.scope,
+        command: { doc: say(cmd.hint, c) ?? labelOf(cmd, c), label: labelOf(cmd, c) },
+      },
+    ]),
+  );
+  return createCommandMap(
+    {
+      registry: { commands },
+      can: (id) => {
+        const o = byId.get(id);
+        if (!o) return 'Command is not available';
+        return live(o.cmd, o.c) ? true : `${labelOf(o.cmd, o.c)} is disabled`;
+      },
+      pressed: (id) => {
+        const o = byId.get(id);
+        return o?.cmd.pressed ? !!o.cmd.pressed(o.c) : null;
+      },
+      run: (id) => {
+        const o = byId.get(id);
+        if (!o) return { ok: false, why: 'Command is not available' };
+        if (!live(o.cmd, o.c)) return { ok: false, why: `${labelOf(o.cmd, o.c)} is disabled` };
+        run(o.cmd, o.c);
+        return { ok: true };
+      },
+    },
+    {
+      placements: offers.map(({ cmd, c }) => ({
+        key: cmd.id,
+        command: cmd.id,
+        group: cmd.scope,
+        label: labelOf(cmd, c),
+        tip: say(cmd.hint, c) ?? labelOf(cmd, c),
+      })),
+    },
+  );
 }
 
 /** Whether the pointer is a finger (a phone, a tablet): the context bar is a row of the bottom bar, and a bar comes with the focus. */

@@ -1,14 +1,14 @@
-// The command registry's lints (src/kit/core/commands.ts; docs/editing.md §10): each fails naming the command, the key or
-// the string that broke its rule. And what the registry writes (docs/editing.md's tables, the skill's keys) is current.
+// Command registry lints (src/kit/core/commands.ts; docs/editing.md §10) backed by `command-graph`.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { smells } from 'command-graph/testing';
 import { describe, expect, test } from 'vitest';
-import { keyList, keyOf, keysText, labelOf, normalKey, runKey, command } from '../src/kit/core/commands.ts';
+import { command, commandMap, keyList, keyOf, keysText, labelOf, normalKey, runKey } from '../src/kit/core/commands.ts';
 import { flatMessages } from '../scripts/ftl.ts';
 import { editingTables } from '../scripts/commands.ts';
 import { makeSkill } from '../scripts/make-skill.ts';
 import { apps } from '../src/kit/core/apps.ts';
-import { allCommands, collisions } from './commands-graph.ts';
+import { allCommands, commandClashes } from './commands-graph.ts';
 import { SHADOWS } from './commands-shadows.ts';
 
 const root = join(import.meta.dirname, '..');
@@ -53,17 +53,50 @@ describe('the registry is whole', () => {
 });
 
 describe('the graph lints', () => {
-  test('no key reaches two commands at once (the page, then the app, then the rows or the words, each at its place) unless listed with why', () => {
-    const found = collisions().map((c) => c.id);
-    const unlisted = collisions()
-      .filter((c) => !(c.id in SHADOWS))
-      .map((c) => `${c.key} binds ${c.id}`);
-    expect(unlisted, 'a key bound twice: give one of them its place (`at`), or list the pair in test/commands-shadows.ts with why').toStrictEqual([]);
-    expect(
-      Object.keys(SHADOWS).filter((id) => !found.includes(id)),
-      'an allowance for a pair that no longer meets',
-    ).toStrictEqual([]);
+  test('no key reaches two commands at once unless documented in test/commands-shadows.ts', () => {
+    const { twice, stale } = commandClashes(all, SHADOWS);
+    const unlisted = twice.map((c) => `${c.key} binds ${c.pair}`);
+    expect(unlisted, 'Shortcut clash: scope one command with `at`, or document the pair in test/commands-shadows.ts').toStrictEqual([]);
+    expect(stale, 'Stale entry in test/commands-shadows.ts').toStrictEqual([]);
     for (const [id, why] of Object.entries(SHADOWS)) expect(why.length, `${id} needs a reason`).toBeGreaterThan(20);
+  });
+
+  test('commandMap projects live command state and produces clean text with no undefined/null/NaN', () => {
+    let calls = 0;
+    const ctx = { on: true, flag: false };
+    const cmds = [
+      command<typeof ctx>({
+        id: 't.go',
+        scope: 't',
+        label: () => 'Run action',
+        hint: () => 'Runs the test action',
+        where: ['drawer'],
+        pressed: (c) => c.flag,
+        does: (c) => {
+          calls++;
+          c.flag = !c.flag;
+        },
+      }),
+      command<typeof ctx>({
+        id: 't.off',
+        scope: 't',
+        label: () => 'Unavailable action',
+        where: ['drawer'],
+        disabled: (c) => c.on,
+        does: () => undefined,
+      }),
+    ];
+    const map = commandMap(cmds.map((cmd) => ({ cmd, c: ctx })));
+    const items = map.read();
+    expect(items.map((i) => ({ key: i.key, enabled: i.enabled, pressed: i.pressed }))).toStrictEqual([
+      { key: 't.go', enabled: true, pressed: false },
+      { key: 't.off', enabled: false, pressed: undefined },
+    ]);
+    expect(map.run('t.go')).toStrictEqual({ ok: true });
+    expect(calls).toBe(1);
+    expect(map.run('t.off')).toMatchObject({ ok: false });
+    const text = items.map((i) => `${i.label}\n${i.tip}\n${i.why}`).join('\n');
+    expect(smells(text)).toStrictEqual([]);
   });
 
   test('every command in a bar or a menu has keys, or the bar’s arrows reach it (the bar is a toolbar; a menu’s items are walked by its arrows once it is open)', () => {

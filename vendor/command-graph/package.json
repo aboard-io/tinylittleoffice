@@ -1,0 +1,49 @@
+{
+  "name": "command-graph",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Declare an application's command map as data: atomic execution, undo/redo, deterministic replay, help, rehearsals, and state-space checks.",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./page": {
+      "types": "./page.d.ts",
+      "default": "./page.js"
+    },
+    "./rehearse": {
+      "types": "./rehearse.d.ts",
+      "default": "./rehearse.js"
+    },
+    "./testing": {
+      "types": "./testing.d.ts",
+      "default": "./testing.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "*.js",
+    "*.d.ts",
+    "README.md",
+    "TESTING.md",
+    "skills/rehearsal/SKILL.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "types": "tsc -p ."
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ftrain/command-graph.git"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}
