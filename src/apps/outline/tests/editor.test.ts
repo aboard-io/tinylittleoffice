@@ -1017,20 +1017,22 @@ test("§1 opens with the focus in the first row's words, the caret at their end,
 // The compound bullet (Paul, 2026-10-15): a status pill before the words in its color, a tap the next of the set; a due
 // chip after them; a task's box and the status keeping together (Mod+Enter checks the box and the status goes to the last).
 test('statuses: a pill before the words, tapped to the next; a due chip after them; Mod+Enter checks the box and the status follows', async () => {
-  const { el } = await editor('---\nstatuses: TODO=red, DOING=yellow, DONE=green\n---\n- Plan {status=TODO due=2027-03-01}\n  - [ ] Draft {status=DOING}\n  - Quotes\n');
+  // Next year, because the label leaves out the current one.
+  const due1 = `${new Date().getFullYear() + 1}-03-01`;
+  const { el } = await editor(`---\nstatuses: TODO=red, DOING=yellow, DONE=green\n---\n- Plan {status=TODO due=${due1}}\n  - [ ] Draft {status=DOING}\n  - Quotes\n`);
   const docOf = (x: ToOutlineEditor) => (x as unknown as { doc: Doc }).doc;
   const pills = () => [...el.querySelectorAll<HTMLButtonElement>('.ol-status')].map((b) => b.textContent!.trim());
   expect(pills()).toEqual(['TODO', 'DOING']);
   expect(el.querySelector<HTMLElement>('.ol-status')!.style.getPropertyValue('--chip')).toBe('#b3261e');
   const due = el.querySelector<HTMLButtonElement>('.ol-due')!;
   expect(due.textContent!.replace(/\s+/g, ' ').trim()).toMatch(/Mar 1/);
-  expect(due.getAttribute('aria-label')).toMatch(/^Due Mar 1, 2027\. Tap to change$/);
+  expect(due.getAttribute('aria-label')).toBe(`Due Mar 1, ${due1.slice(0, 4)}. Tap to change`);
   // A tap on the pill: the next status, round the end.
   el.querySelector<HTMLButtonElement>('.ol-status')!.click();
   await el.updateComplete;
   expect(pills()).toEqual(['DOING', 'DOING']);
   // (A status brings the task's box with it: Plan is a task now, unchecked.)
-  expect(write(docOf(el))).toContain('- [ ] Plan {status=DOING due=2027-03-01}');
+  expect(write(docOf(el))).toContain(`- [ ] Plan {status=DOING due=${due1}}`);
   el.querySelector<HTMLButtonElement>('.ol-status')!.click();
   el.querySelector<HTMLButtonElement>('.ol-status')!.click();
   await el.updateComplete;
