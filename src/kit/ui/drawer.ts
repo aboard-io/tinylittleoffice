@@ -51,7 +51,7 @@ import { manualHash } from './manual.ts';
 import { focusBack, handBack, type ToDialog } from './dialog.ts';
 import type { MenuItem } from './menu.ts';
 import './menu.ts';
-import { coarse, drawnIn, inScope, labelOf, live, run, type Command } from '../core/commands.ts';
+import { coarse, commandMap, drawnIn, inScope, labelOf, live, run, type Command } from '../core/commands.ts';
 import { keysAria, keysKbd } from './bar.ts';
 import { DOWNLOAD, KIT_COMMANDS, LARGER, NORMAL_SIZE, SHARE, SMALLER, type Page } from '../core/keys.ts';
 import { fold, startsAWord } from '../share/search.ts';
@@ -197,19 +197,9 @@ export class ToDrawer extends LitElement {
     if (open) inner.scrollTop += row.getBoundingClientRect().top - inner.getBoundingClientRect().top;
   };
 
-  /** A command found: the drawer closes, the focus goes back where it was, then it runs (a command on the words finds them selected as they were). */
-  private choose({ cmd, c }: Offer) {
-    this.close();
-    // A command on the words: the words have the focus again, as they had it before the menu button was pressed.
-    const back = c instanceof HTMLElement && c.localName === 'to-text' ? c : this.from;
-    back?.focus({ preventScroll: true });
-    void run(cmd, c);
-  }
-
   /**
-   * What the search finds, by one matching (search.ts startsAWord), under four headings in this order, each only with
-   * rows: Apps (by name and blurb), Documents kept here (by title), Templates (by name, blurb and app) and Commands (the
-   * offers as the drawer opened, by their words, each with its keys).
+   * Search across four headings using `startsAWord`: Apps, saved Documents, Templates, and live Commands
+   * projected through `commandMap()` (`command-graph`).
    */
   private renderFound(want: string, kept: ReturnType<typeof library>): TemplateResult {
     const q = fold(want);
@@ -220,13 +210,22 @@ export class ToDrawer extends LitElement {
     for (const a of all) if (!arrivedTemplates(a)) void preloadTemplates(a).then(() => this.requestUpdate());
     const templates = all.flatMap((a) => (arrivedTemplates(a) ?? []).filter((tpl) => has(tpl.name, tpl.blurb, a.name)).map((tpl) => ({ a, tpl })));
     const docs = kept.filter((k) => has(k.title)).flatMap((k) => all.filter((a) => a.id === k.app).map((a) => ({ a, k })));
-    const cmds = this.offered.filter((o) => has(labelOf(o.cmd, o.c)));
+    const map = commandMap(this.offered);
+    const byId = new Map(this.offered.map((o) => [o.cmd.id, o]));
+    const cmds = map.read().filter((item) => has(item.label));
     if (!found.length && !templates.length && !docs.length && !cmds.length) return html`<p class="to-hint">${t('drawer-nothing-by-that-name')}</p>`;
     const group = (heading: string, rows: TemplateResult[]) => (rows.length ? html`<h3 class="to-drawer-head3">${heading}</h3>${rows}` : nothing);
     const row = (href: string, ico: Parameters<typeof icon>[0], name: string, sub = '', preview = false) =>
       html`<a class="to-found" href=${href} @click=${() => this.close()}>${preview ? html`<to-preview hash=${href}></to-preview>` : icon(ico, 20)}<span class="to-found-words"><span>${name}</span>${sub ? html`<small>${sub}</small>` : nothing}</span></a>`;
-    const command = (o: Offer) =>
-      html`<button type="button" class="to-found to-found-cmd" ?disabled=${!!o.cmd.disabled?.(o.c as never)} aria-keyshortcuts=${keysAria(o.cmd.keys)} @click=${() => this.choose(o)}>${o.cmd.icon ? icon(o.cmd.icon, 20) : html`<span class="to-found-noicon"></span>`}<span class="to-found-words"><span>${labelOf(o.cmd, o.c)}</span></span>${keysKbd(o.cmd.keys)}</button>`;
+    const command = (item: ReturnType<typeof map.read>[number]) => {
+      const o = byId.get(item.key)!;
+      return html`<button type="button" class="to-found to-found-cmd" ?disabled=${!item.enabled} aria-keyshortcuts=${keysAria(o.cmd.keys)} @click=${() => {
+        this.close();
+        const back = o.c instanceof HTMLElement && o.c.localName === 'to-text' ? o.c : this.from;
+        back?.focus({ preventScroll: true });
+        void map.run(item.key);
+      }}>${o.cmd.icon ? icon(o.cmd.icon, 20) : html`<span class="to-found-noicon"></span>`}<span class="to-found-words"><span>${item.label}</span></span>${keysKbd(o.cmd.keys)}</button>`;
+    };
     return html`${group(
       t('drawer-apps'),
       found.map((a) => row(routeHash(a.id), a.icon, a.name)),
