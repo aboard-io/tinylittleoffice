@@ -1,5 +1,7 @@
 # Generated files (docs, the skill, llms.txt) stay as their scripts write them. Markdown and HTML are not formatted.
 node_modules/
+# A package copied as it is (vendor/command-graph/COPIED.md).
+vendor/
 dist/
 docs/
 skill/

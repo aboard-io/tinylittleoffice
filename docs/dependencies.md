@@ -8,8 +8,9 @@ enough, and what it adds to the site. Use a browser API where one does the job. 
 stale.
 
 "Adds" is the minified JavaScript in the build for that package and the packages it brings, with its own share in
-brackets where that differs. `npm run docs:deps -- --sizes` measures it by building the site. All code comes from npm
-through the committed lockfile, and none is copied into the repository.
+brackets where that differs. `npm run docs:deps -- --sizes` measures it by building the site. The code in
+the site comes from npm through the committed lockfile. Only `command-graph`, which the tests use, is a copy in this
+repository (`vendor/`).
 
 ## Built into the site
 
@@ -100,7 +101,7 @@ versions, under the Unicode license (Unicode-3.0).
 
 ## For building and testing
 
-None of these reaches the site. With what they bring, the lockfile holds 306 packages for development.
+None of these reaches the site. With what they bring, the lockfile holds 307 packages for development.
 
 | Package | Version | License | What it does, and why not the browser | Adds |
 | --- | --- | --- | --- | --- |
@@ -111,6 +112,7 @@ None of these reaches the site. With what they bring, the lockfile holds 306 pac
 | `@types/d3-sankey` | 0.12.5 | MIT | Types for d3-sankey, which ships none. Not built into the site. | not shipped |
 | `@types/node` | 26.6.4 | MIT | Types for the scripts and tests that run under node. Not built into the site. | not shipped |
 | `@vitest/browser-playwright` | 5.0.5 | MIT | Runs the DOM tests in a real Chromium through Playwright (test/browser/, src/apps/*/tests/). A simulated DOM passes things a browser fails. Tests only. | not shipped |
+| `command-graph` | 0.1.0 | MIT | Checks over the commands: one key bound twice (test/commands-graph.ts), and every command run from many states of each editor (test/browser/commands-states.test.ts). A copy of ftrain/command-graph in vendor/, with its commit in COPIED.md. Tests only. | not shipped |
 | `fast-check` | 4.10.2 | MIT | Property tests from TLO's grammar (test/doc/tlo-grammar.ts, test/doc/properties.test.ts) and random walks over the chrome (test/browser/walks.test.ts). It generates cases and shrinks a failure to its smallest. No browser or node API does either. Tests only. | not shipped |
 | `playwright` | 1.64.0 | Apache-2.0 | The browsers themselves (Chromium, WebKit) for the browser tests and e2e, pinned to @playwright/test's version. Tests only. | not shipped |
 | `prettier` | 3.9.10 | MIT | Formats the code (npm run format writes, npm run lint checks). Node has no formatter. Not built into the site. | not shipped |

@@ -49,7 +49,7 @@ export const FONTS: { family: string; from: string; version: string; for: string
   },
 ];
 
-type Lock = { packages: Record<string, { version?: string; license?: string; dependencies?: Record<string, string>; dev?: boolean }> };
+type Lock = { packages: Record<string, { version?: string; license?: string; dependencies?: Record<string, string>; dev?: boolean; link?: boolean; resolved?: string }> };
 type Pkg = { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
 
 const json = <T>(path: string): T => JSON.parse(readFileSync(resolve(root, path), 'utf8')) as T;
@@ -131,7 +131,9 @@ function dependenciesDoc(sizes: Record<string, string> = existsSync(DOC) ? sizes
   const entry = (name: string) => {
     const key = locate(lock, name);
     if (!key) throw new Error(`${name} is not in package-lock.json: run npm install.`);
-    return { key, version: lock.packages[key]!.version ?? '?', license: license(lock, key) };
+    // A package in this repository is a link in the lockfile to its own entry, which has the version.
+    const at = lock.packages[key]!;
+    return { key, version: (at.link && at.resolved ? lock.packages[at.resolved] : at)?.version ?? '?', license: license(lock, key) };
   };
   const row = (name: string, adds: string) => {
     const e = entry(name);
@@ -184,8 +186,9 @@ enough, and what it adds to the site. Use a browser API where one does the job. 
 stale.
 
 "Adds" is the minified JavaScript in the build for that package and the packages it brings, with its own share in
-brackets where that differs. \`npm run docs:deps -- --sizes\` measures it by building the site. All code comes from npm
-through the committed lockfile, and none is copied into the repository.
+brackets where that differs. \`npm run docs:deps -- --sizes\` measures it by building the site. The code in
+the site comes from npm through the committed lockfile. Only \`command-graph\`, which the tests use, is a copy in this
+repository (\`vendor/\`).
 
 ## Built into the site
 

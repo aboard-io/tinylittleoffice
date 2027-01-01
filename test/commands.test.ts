@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
+import { smells } from 'command-graph/testing';
 import { describe, expect, test } from 'vitest';
 import { keyList, keyOf, keysText, labelOf, normalKey, runKey, command, say } from '../src/kit/core/commands.ts';
 import { fold, startsAWord } from '../src/kit/share/search.ts';
@@ -10,7 +11,7 @@ import { flatMessages } from '../scripts/ftl.ts';
 import { editingTables } from '../scripts/commands.ts';
 import { makeSkill } from '../scripts/make-skill.ts';
 import { apps } from '../src/kit/core/apps.ts';
-import { allCommands, available, collisions, graphOf, onItsOwn, openersOf } from './commands-graph.ts';
+import { allCommands, available, graphOf, keyClashes, onItsOwn, openersOf } from './commands-graph.ts';
 import { SHADOWS } from './commands-shadows.ts';
 
 const root = join(import.meta.dirname, '..');
@@ -59,15 +60,12 @@ describe('the registry is whole', () => {
 
 describe('the graph lints', () => {
   test('no key reaches two commands at once, except the listed ones', () => {
-    const found = collisions().map((c) => c.id);
-    const unlisted = collisions()
-      .filter((c) => !(c.id in SHADOWS))
-      .map((c) => `${c.key} binds ${c.id}`);
-    expect(unlisted, 'a key bound twice: give one of them its place (`at`), or list the pair in test/commands-shadows.ts with why').toStrictEqual([]);
+    const { twice, stale } = keyClashes(all, SHADOWS);
     expect(
-      Object.keys(SHADOWS).filter((id) => !found.includes(id)),
-      'an allowance for a pair that no longer meets',
+      twice.map((c) => `${c.key} binds ${c.pair}`),
+      'a key bound twice: give one of them its place (`at`), or list the pair in test/commands-shadows.ts with why',
     ).toStrictEqual([]);
+    expect(stale, 'an allowance for a pair that no longer meets').toStrictEqual([]);
     for (const [id, why] of Object.entries(SHADOWS)) expect(why.length, `${id} needs a reason`).toBeGreaterThan(20);
   });
 
@@ -90,6 +88,11 @@ describe('the graph lints', () => {
       return literals_.length ? !literals_.every((k) => en.has(k)) : !english.has(labelOf(c));
     });
     expect(bad.map((c) => `${c.id}: "${labelOf(c)}"`)).toStrictEqual([]);
+  });
+
+  test('no label, hint or heading reads "undefined", "null" or "NaN" before there is a context', () => {
+    const text = (c: (typeof all)[number]) => [c.label, c.hint, c.heading, c.letter, c.words].map((w) => say(w) ?? '').join('\n');
+    expect(all.flatMap((c) => smells(text(c)).map((line) => `${c.id}: ${line}`))).toStrictEqual([]);
   });
 
   test("a command's other words for the search are a message of en.ftl, and not in its label", () => {
@@ -240,7 +243,7 @@ describe("a page's own commands (docs/library.md)", () => {
   });
   test('the key used in the browser test is not a key of the site', () => {
     expect(all.filter((c) => keyList(c.keys).includes('Mod+Shift+9')).map((c) => c.id)).toStrictEqual([]);
-    expect(collisions([...all, own]).filter((c) => c.a === own || c.b === own)).toStrictEqual([]);
+    expect(keyClashes([...all, own], SHADOWS).twice).toStrictEqual([]);
     expect(all.some((c) => c.scope === 'host')).toBe(false);
   });
 });

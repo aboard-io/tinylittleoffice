@@ -1,7 +1,8 @@
 // The command registry as a graph, for the lints (test/commands.test.ts) and the browser walks. The nodes are scopes,
 // commands and keys. The edges go from a scope to what is inside it (the page has the apps, an app has the text and the
 // rows, and each has its commands), from a menu's command to its items, and from a key to its commands. `available`
-// gives the commands that can be run in a context, and `collisions` the pairs of commands with the same key.
+// gives the commands that can be run in a context, and `keyClashes` the pairs of commands with the same key.
+import { clashes } from 'command-graph';
 import { keyList, live, type Command } from '../src/kit/core/commands.ts';
 import { allCommands, scopes } from '../scripts/commands.ts';
 
@@ -78,25 +79,18 @@ export function available(g: Graph, contexts: Record<string, unknown>): Set<stri
   return new Set([...g.commands.values()].filter((c) => can(c)).map((c) => c.id));
 }
 
-/** All pairs of commands that share a key at one place: `a ~ b`, with the ids in order, and the key. */
-export function collisions(cmds: Command[] = allCommands()): { id: string; key: string; a: Command; b: Command }[] {
-  const g = graphOf(cmds);
-  const bound = new Map<string, Command[]>();
-  for (const e of g.edges) if (e.kind === 'key') bound.set(e.from, [...(bound.get(e.from) ?? []), g.commands.get(e.to)!]);
-  // Two apps never share a context, since each works only in its own editor.
+/**
+ * The pairs of commands one key press can reach (`twice`), except the `known` ones, and the `known` pairs that no longer
+ * meet (`stale`). Two apps never meet, since each works only in its own editor.
+ */
+export function keyClashes(cmds: readonly Command[] = allCommands(), known: Record<string, string> = {}) {
   const apps = new Set(
     scopes()
       .map((s) => s.id)
       .filter((s) => s !== 'kit' && !INNER.includes(s)),
   );
-  const out = new Map<string, { id: string; key: string; a: Command; b: Command }>();
-  for (const [key, on] of bound)
-    on.forEach((a, i) => {
-      for (const b of on.slice(i + 1)) {
-        const id = [a.id, b.id].sort().join(' ~ ');
-        if (a === b || out.has(id) || !overlap(a, b) || (apps.has(a.scope) && apps.has(b.scope) && a.scope !== b.scope)) continue;
-        out.set(id, { id, key, a, b });
-      }
-    });
-  return [...out.values()];
+  return clashes(
+    cmds.map((c) => ({ ...c, keys: keyList(c.keys) })),
+    { known, meets: (a, b) => overlap(a as unknown as Command, b as unknown as Command) && !(apps.has(a.scope) && apps.has(b.scope) && a.scope !== b.scope) },
+  );
 }

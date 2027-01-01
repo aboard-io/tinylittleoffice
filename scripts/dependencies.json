@@ -18,6 +18,7 @@
   "vitest": "The unit and browser tests. node:test does not run in a browser, and one runner means one way to write a test. Not built into the site.",
   "wrangler": "Cloudflare's own tool to deploy the three Workers and run them locally (npm run deploy, tinier:dev). The alternative is its REST API by hand. Not built into the site.",
   "prettier": "Formats the code (npm run format writes, npm run lint checks). Node has no formatter. Not built into the site.",
+  "command-graph": "Checks over the commands: one key bound twice (test/commands-graph.ts), and every command run from many states of each editor (test/browser/commands-states.test.ts). A copy of ftrain/command-graph in vendor/, with its commit in COPIED.md. Tests only.",
   "fast-check": "Property tests from TLO's grammar (test/doc/tlo-grammar.ts, test/doc/properties.test.ts) and random walks over the chrome (test/browser/walks.test.ts). It generates cases and shrinks a failure to its smallest. No browser or node API does either. Tests only.",
   "storybook": "A catalog of the kit's elements and the editors, each alone on a page with controls and a theme toggle (npm run storybook, .storybook/, stories/). The browser has no such catalog. It has its own Vite config. Not built into the site.",
   "@storybook/web-components-vite": "Storybook's renderer for custom elements, on Vite. Not built into the site."
