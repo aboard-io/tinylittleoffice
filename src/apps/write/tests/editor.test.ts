@@ -84,6 +84,15 @@ test('typing is the document; the bar makes the block a title and marks the word
   button(el.querySelector('.write-bar')!, 'Code').click();
   await until(() => last() === '# **Hello** there {.title}\n');
   expect(el.querySelector('.write-foot')!.textContent).toContain('2 words');
+  // The look it has, chosen again, is no step of undo, and what was undone can still be redone.
+  const undo = (type = 'docundo') => el.dispatchEvent(new CustomEvent(type, { cancelable: true, bubbles: true }));
+  el.edit([{ op: 'head', key: 'look', value: 'serif' }]);
+  undo();
+  el.edit([{ op: 'head', key: 'look', value: undefined }]);
+  expect(el.canRedo).toBe(true);
+  undo('docredo');
+  expect(last()).toContain('look: serif');
+  undo();
   // The title the shell sets is a head op in the history, undone like any other.
   el.value = '---\ntitle: Named\n---\n# **Hello** there {.title}\n';
   await el.updateComplete;

@@ -695,7 +695,8 @@ test("the What field is one line: Markdown markers typed there stay words, and a
   expect(label().querySelector('.fn')).not.toBeNull();
   button(dialog(), 'Done').click();
   await settle(n.el);
-  expect(n.last()).toBe(noted);
+  expect(n.el.value).toBe(noted);
+  expect(n.last(), 'nothing changed, so nothing is told').toBeUndefined();
 });
 
 test("§1 opens with the focus on today's day, else the shown month's first; a Gantt chart in its first task's words; the page not scrolled", async () => {

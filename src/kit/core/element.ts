@@ -108,11 +108,18 @@ export abstract class DocElement<V> extends LitElement {
     }
   }
 
-  /** The document with these operations applied; the shell is told. `key` names a burst of typing that undoes as one; `mark` is handed back to `undone()`. */
+  /**
+   * The document with these operations applied; the shell is told. `key` names a burst of typing that undoes as one; `mark`
+   * is handed back to `undone()`. Operations that leave the document as it was (the look it has, chosen again) are no step
+   * of undo, and what can be redone stays.
+   */
   edit(ops: Op[], key?: string, mark?: unknown) {
     if (!ops.length) return;
+    const next = applyAll(this.doc, ops);
+    const text = write(next);
+    if (text === this.seen && JSON.stringify(next) === JSON.stringify(this.doc)) return this.requestUpdate();
     const inverse = invertAll(this.doc, ops);
-    this.doc = applyAll(this.doc, ops);
+    this.doc = next;
     const now = Date.now();
     const last = this.undo[this.undo.length - 1];
     if (key && last && last.key === key && now - last.at < BURST) {
@@ -122,12 +129,11 @@ export abstract class DocElement<V> extends LitElement {
     } else this.undo.push({ ops, inverse, key, at: now, ...(mark === undefined ? {} : { mark }) });
     if (this.undo.length > 500) this.undo.shift();
     this.redo = [];
-    this.emit(key);
+    this.emit(key, text);
   }
   /** The view read again and the text written out; the shell hears of the change. */
-  private emit(key?: string) {
+  private emit(key?: string, text = write(this.doc)) {
     this.view = this.read(this.doc);
-    const text = write(this.doc);
     this.seen = text;
     this.value = text;
     this.requestUpdate();
