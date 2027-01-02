@@ -1,15 +1,13 @@
-// Every browser test file: the commands it runs (src/kit/core/commands.ts `trace`) are added, when it ends, to the map the
+// Every browser test file: the commands it runs (src/kit/core/commands.ts, `engine.times`) are added, when it ends, to the map the
 // registry's lint reads (test/commands-covered.json; vitest.config.ts recordCommands).
 import { afterAll } from 'vitest';
 import { commands } from 'vitest/browser';
-import { trace } from '../../src/kit/core/commands.ts';
+import { engine } from '../../src/kit/core/commands.ts';
 import { size } from '../../src/kit/ui/zoom.ts';
 import { theme } from '../../src/kit/ui/theme.ts';
 
-const ran = new Set<string>();
-trace.ran = (id) => void ran.add(id);
 afterAll(async () => {
-  if (ran.size) await (commands as unknown as { recordCommands(ids: string[]): Promise<void> }).recordCommands([...ran]);
+  if (engine.times.size) await (commands as unknown as { recordCommands(ids: string[]): Promise<void> }).recordCommands([...engine.times.keys()]);
 });
 
 // The size of everything and the theme are kept on the device in either state (kit/core/store.ts), and this origin's

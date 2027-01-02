@@ -1,15 +1,17 @@
 /**
- * Central command registry: every action available from a toolbar, menu, context bar, drawer, or keyboard shortcut
- * is declared once here. Each command defines its ID, localized label (`t()`), optional icon, shortcuts, scope
- * (`'kit'`, `'text'`, `'rows'`, or an app ID), UI placement (`where`), availability guards (`when`/`disabled`),
- * and handler (`does`).
+ * Every action available from a toolbar, menu, context bar, drawer, or keyboard shortcut is a command of one engine
+ * (`command-graph`'s `createLive`, which runs commands over an app that keeps its own documents and undo). Each command
+ * defines its ID, localized label (`t()`), optional icon, shortcuts, scope (`'kit'`, `'text'`, `'rows'`, or an app ID),
+ * UI placement (`where`), availability guards (`when`/`disabled`), and handler (`does`).
+ *
+ * `run()` is the only way a command is done: the engine asks whether it is in force, then does it.
  *
  * Consumers read from this single registry:
  * - toolbars (`kit/ui/bar.ts` `cmdTool`), menus (`drawnIn`), and context bars (`contextOf`);
  * - scoped keyboard dispatch (`runKey`, inner scope before outer scope);
- * - the shortcuts dialog and drawer search (`kit/ui/drawer.ts`, projected via `commandMap()` using `command-graph`);
+ * - the shortcuts dialog and drawer search (`kit/ui/drawer.ts`, `commandMap()`);
  * - generated reference docs (`scripts/commands.ts`, `docs/editing.md`, and skill command tables);
- * - graph lints (`test/commands.test.ts`, using `command-graph`'s `clashes()`).
+ * - the lints (`test/commands.test.ts`) and the rules each app's commands are held to (`test/browser/commands-rules.test.ts`).
  *
  * Data rows (themes, inks, new-document entries) set `data: true` so they appear in menus and search while staying
  * out of generated keyboard tables. Menus whose entries are document data remain hand-built.
@@ -18,7 +20,7 @@
  * separated by `" / "`. `keysText()` formats shortcuts for display and `ariaKeys()` formats `aria-keyshortcuts`.
  * This module has no DOM imports so scripts and Node tests can load it directly.
  */
-import { createCommandMap, type CommandMap } from 'command-graph';
+import { createCommandMap, createLive, type CommandMap, type Live, type LiveCommand } from 'command-graph';
 import type { IconNode } from 'lucide';
 import { t } from './i18n.ts';
 
@@ -95,15 +97,55 @@ export const commandsOf =
 /** A command's words in this context. */
 export const labelOf = <C>(cmd: Command<C>, c?: C): string => say(cmd.label, c) as string;
 
-const all = new Map<string, Command>();
+/* ---------- the engine ---------- */
 
-/** Commands put in the registry (an app's when its editor loads; the kit's and the words' when their modules do). The same id again replaces it. */
+/** What the command being asked about or run now is given: its context, and the event that ran it. */
+let now: { c?: unknown; e?: Event } = {};
+
+/**
+ * The engine every command is in. An editor keeps its own document and undo, so a command acts on the context it is run
+ * with. What a command throws goes on to the console as it is, and no run is logged: a log would hold on to its editor.
+ */
+export const engine: Live = createLive({
+  join: '.',
+  holds: {},
+  context: () => now.c,
+  around: (f, how) => {
+    const was = now;
+    now = how as typeof now;
+    try {
+      return f();
+    } finally {
+      now = was;
+    }
+  },
+  log: 0,
+  fault: (f) => {
+    if ('cause' in f) throw f.cause;
+  },
+});
+
+/** A command as the engine reads it; `own` is the command itself. Its words are asked for when they are needed, in the language of then. */
+const entry = (cmd: Command): LiveCommand => ({
+  get doc() {
+    return say(cmd.hint, now.c) ?? labelOf(cmd, now.c);
+  },
+  get label() {
+    return labelOf(cmd, now.c);
+  },
+  ...(cmd.pressed ? { pressed: (c: unknown) => cmd.pressed!(c) } : {}),
+  can: (c: unknown) => live(cmd, c) || `${labelOf(cmd, c)} is not available here`,
+  acts: (c: unknown) => cmd.does(c, now.e),
+  own: cmd,
+});
+
+/** Commands put in the engine (an app's when its editor loads; the kit's and the words' when their modules do). The same id again replaces it. */
 export function register(cmds: readonly Command[]): readonly Command[] {
-  for (const c of cmds) all.set(c.id, c);
+  for (const c of cmds) engine.add(c.scope, { [c.id.slice(c.scope.length + 1)]: entry(c) }, { again: true });
   return cmds;
 }
 /** Every command registered so far. */
-export const registered = (): Command[] => [...all.values()];
+export const registered = (): Command[] => engine.ordered().map((e) => e.command.own as Command);
 /** The commands of one scope, in the order they were declared. */
 export const inScope = (scope: string): Command[] => registered().filter((c) => c.scope === scope);
 
@@ -112,13 +154,10 @@ export const inScope = (scope: string): Command[] => registered().filter((c) => 
 /** Whether a command is in force and may be done in this context. */
 export const live = <C>(cmd: Command<C>, c: C): boolean => (cmd.when ? cmd.when(c) : true) && !cmd.disabled?.(c);
 
-/** A hook the tests set to learn which commands ran (test/browser/setup.ts writes the coverage map from it); null in the page. */
-export const trace: { ran: ((id: string) => void) | null } = { ran: null };
-
-/** A command done in its context; what it returns (false: it did not apply). */
+/** A command done in its context; what it returns (false: it did not apply, or is not in force here). */
 export function run<C>(cmd: Command<C>, c: C, e?: Event): unknown {
-  trace.ran?.(cmd.id);
-  return cmd.does(c, e);
+  const r = engine.run(cmd.id, {}, { c, e });
+  return r.waits ?? (r.ok ? r.gave : false);
 }
 
 /* ---------- keys ---------- */
@@ -268,48 +307,17 @@ export function contextOf<C>(cmds: readonly Command<C>[], c: C): (Drawn | '|')[]
   return out;
 }
 
-/** Project active `{ cmd, c }` offers into a live `command-graph` CommandMap. */
+/** The commands offered where the person is, each with its own context, as a map the drawer's search reads and runs. */
 export function commandMap(offers: readonly { cmd: Command; c: unknown }[]): CommandMap {
-  const byId = new Map(offers.map((o) => [o.cmd.id, o]));
-  const commands = new Map(
-    offers.map(({ cmd, c }) => [
-      cmd.id,
-      {
-        id: cmd.id,
-        owner: cmd.scope,
-        command: { doc: say(cmd.hint, c) ?? labelOf(cmd, c), label: labelOf(cmd, c) },
-      },
-    ]),
-  );
+  const at = new Map(offers.map((o) => [o.cmd.id, { c: o.c }]));
   return createCommandMap(
     {
-      registry: { commands },
-      can: (id) => {
-        const o = byId.get(id);
-        if (!o) return 'Command is not available';
-        return live(o.cmd, o.c) ? true : `${labelOf(o.cmd, o.c)} is disabled`;
-      },
-      pressed: (id) => {
-        const o = byId.get(id);
-        return o?.cmd.pressed ? !!o.cmd.pressed(o.c) : null;
-      },
-      run: (id) => {
-        const o = byId.get(id);
-        if (!o) return { ok: false, why: 'Command is not available' };
-        if (!live(o.cmd, o.c)) return { ok: false, why: `${labelOf(o.cmd, o.c)} is disabled` };
-        run(o.cmd, o.c);
-        return { ok: true };
-      },
+      registry: engine.registry,
+      can: (id) => engine.can(id, {}, at.get(id)),
+      pressed: (id) => (offers.find((o) => o.cmd.id === id)?.cmd.pressed?.(at.get(id)!.c) ?? null) as boolean | null,
+      run: (id) => engine.run(id, {}, at.get(id)),
     },
-    {
-      placements: offers.map(({ cmd, c }) => ({
-        key: cmd.id,
-        command: cmd.id,
-        group: cmd.scope,
-        label: labelOf(cmd, c),
-        tip: say(cmd.hint, c) ?? labelOf(cmd, c),
-      })),
-    },
+    { placements: offers.map(({ cmd, c }) => ({ key: cmd.id, command: cmd.id, label: labelOf(cmd, c), tip: say(cmd.hint, c) ?? labelOf(cmd, c) })) },
   );
 }
 

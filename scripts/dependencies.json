@@ -1,5 +1,5 @@
 {
-  "command-graph": "Application command map, key-clash checking, and live command projection shared with Zoom Atlas.",
+  "command-graph": "The engine every command runs on (src/kit/core/commands.ts): whether it is in force, then doing it, and the drawer's search over them. Its rules and walks check every app's commands in the tests (test/browser/commands-rules.test.ts), and its key check finds clashes. A copy, in vendor/command-graph.",
   "d3-sankey": "Sankey charts (src/kit/draw/chart.ts). SVG draws the picture, but no browser API lays out a flow: placing the nodes in columns and relaxing the links so they cross least is the library's whole job.",
   "fflate": "The link codec and every zip (src/kit/core/codec.ts, src/kit/file/zip.ts). CompressionStream has no preset dictionary, which makes short documents 20 to 35 percent smaller, is asynchronous, and writes a gzip stream, not a zip archive (.docx, .xlsx, .pptx).",
   "maplibre-gl": "The Trip Planner's map (src/apps/trip/editor.ts), drawn from OpenFreeMap's vector tiles. The browser has no map: laying out and drawing vector tiles in WebGL, panning and pinch-zooming them, with markers and a route, is the library's whole job. A file of its own in the build, with its worker and its stylesheet, fetched with the first map and never part of the app file (Paul, 2026-10-15: \"hot-load it for that path\").",

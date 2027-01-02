@@ -8,7 +8,7 @@ import editing from '../../docs/editing.md?raw';
 import { mount, tick, until } from './helpers.ts';
 import { encodeDoc } from '../../src/kit/core/codec.ts';
 import { appOf, apps } from '../../src/kit/core/apps.ts';
-import { keyList, labelOf, register, registered, trace, type Command } from '../../src/kit/core/commands.ts';
+import { engine, keyList, labelOf, register, registered, type Command } from '../../src/kit/core/commands.ts';
 import type { ToShell } from '../../src/kit/core/shell.ts';
 import '../../src/kit/text/rows-commands.ts';
 
@@ -192,17 +192,15 @@ async function tryKey(cmd: Command, key: string, place: Place): Promise<boolean>
   await tick(30);
   const at = place.at(ed, shell);
   if (!at) return false;
-  const seen: string[] = [];
-  const was = trace.ran;
-  trace.ran = (id) => (seen.push(id), was?.(id));
+  // Counted as it starts: some wait (the trip's Present, for its map).
+  const was = engine.times.get(cmd.id) ?? 0;
   try {
     press(at, key);
     await tick(60);
   } finally {
-    trace.ran = was;
     for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close();
   }
-  return seen.includes(cmd.id);
+  return (engine.times.get(cmd.id) ?? 0) > was;
 }
 
 test('every key in docs/editing.md’s tables runs the command its row names, pressed where it is heard', { timeout: 300000 }, async () => {

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { smells } from 'command-graph/testing';
 import { describe, expect, test } from 'vitest';
-import { command, commandMap, keyList, keyOf, keysText, labelOf, normalKey, runKey } from '../src/kit/core/commands.ts';
+import { command, commandMap, keyList, keyOf, keysText, labelOf, normalKey, register, runKey } from '../src/kit/core/commands.ts';
 import { flatMessages } from '../scripts/ftl.ts';
 import { editingTables } from '../scripts/commands.ts';
 import { makeSkill } from '../scripts/make-skill.ts';
@@ -89,13 +89,14 @@ describe('the graph lints', () => {
         does: () => undefined,
       }),
     ];
+    register(cmds);
     const map = commandMap(cmds.map((cmd) => ({ cmd, c: ctx })));
     const items = map.read();
     expect(items.map((i) => ({ key: i.key, enabled: i.enabled, pressed: i.pressed }))).toStrictEqual([
       { key: 't.go', enabled: true, pressed: false },
       { key: 't.off', enabled: false, pressed: undefined },
     ]);
-    expect(map.run('t.go')).toStrictEqual({ ok: true });
+    expect(map.run('t.go')).toMatchObject({ ok: true });
     expect(calls).toBe(1);
     expect(map.run('t.off')).toMatchObject({ ok: false });
     const text = items.map((i) => `${i.label}\n${i.tip}\n${i.why}`).join('\n');
@@ -180,6 +181,7 @@ describe('the keys as the registry reads them', () => {
       command<typeof ctx>({ id: 't.b', scope: 't', label: () => 'b', keys: 'Tab', where: ['keys-only'], when: (c) => c.on, does: () => void log.push('b') }),
       command<typeof ctx>({ id: 't.c', scope: 't', label: () => 'c', keys: 'Mod+C', native: true, where: ['keys-only'], does: () => void log.push('c') }),
     ];
+    register(cmds);
     let prevented = false;
     const e = { ...ev('Tab'), defaultPrevented: false, isComposing: false, preventDefault: () => (prevented = true) } as unknown as KeyboardEvent;
     expect(runKey(e, cmds, ctx)).toBe(true);

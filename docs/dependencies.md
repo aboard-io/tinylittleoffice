@@ -18,7 +18,7 @@ vendored: every byte of code comes from npm through the committed lockfile; the 
 | Package | Version | License | The native API it beat, and why | Adds |
 | --- | --- | --- | --- | --- |
 | `@fluent/bundle` | 0.19.1 | Apache-2.0 | Every string a person sees (src/kit/core/i18n.ts reads src/i18n/<code>.ftl; Paul, 2026-10-15: "Use Fluent"). Intl picks a plural form (PluralRules), writes a number (NumberFormat) and names a language (DisplayNames), and Fluent uses each of them for that; what the browser does not have is a message format: stable ids, a translator's file with comments, and a plural or any other choice written by the translator in the language's own categories, which a hand-rolled syntax had done until then. Part of the one app file. | none (its own: not measured) |
-| `command-graph` | ? | MIT | Application command map, key-clash checking, and live command projection shared with Zoom Atlas. | none (its own: not measured) |
+| `command-graph` | ? | MIT | The engine every command runs on (src/kit/core/commands.ts): whether it is in force, then doing it, and the drawer's search over them. Its rules and walks check every app's commands in the tests (test/browser/commands-rules.test.ts), and its key check finds clashes. A copy, in vendor/command-graph. | none (its own: not measured) |
 | `d3-sankey` | 0.12.3 | BSD-3-Clause | Sankey charts (src/kit/draw/chart.ts). SVG draws the picture, but no browser API lays out a flow: placing the nodes in columns and relaxing the links so they cross least is the library's whole job. | 10.8 KB (its own: 6.8 KB) |
 | `fflate` | 0.8.3 | MIT | The link codec and every zip (src/kit/core/codec.ts, src/kit/file/zip.ts). CompressionStream has no preset dictionary, which makes short documents 20 to 35 percent smaller, is asynchronous, and writes a gzip stream, not a zip archive (.docx, .xlsx, .pptx). | 16.1 KB |
 | `lit` | 3.3.3 | BSD-3-Clause | Every element's drawing (the kit and the editors). Custom elements are native; lit adds the drawing of a template again with only its changed parts, which the browser does not do, and reactive properties that ask for it. | 18.1 KB (its own: none) |
@@ -108,7 +108,7 @@ the picker; neither source is a dependency.
 ## For building and testing
 
 None of these reaches the site; they build it, check it and deploy it. With what they bring, the lockfile
-holds 220 packages for development.
+holds 199 packages for development.
 
 | Package | Version | License | The native API it beat, and why | Adds |
 | --- | --- | --- | --- | --- |
