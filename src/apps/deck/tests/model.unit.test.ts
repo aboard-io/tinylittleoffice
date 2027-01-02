@@ -108,6 +108,7 @@ test('commands are ops: a slide added, removed, moved; a layout, an icon, a docu
   doc = applyAll(doc, setLayout(doc, s0, '2'));
   expect(slidesOf(doc)[2].layout).toBe('2');
   expect(slidesOf(doc)[2].pipe).toBeGreaterThan(0);
+  expect(setLayout(doc, slidesOf(doc)[2], '2'), 'the layout it has, chosen again').toEqual([]);
   doc = applyAll(doc, setLayout(doc, slidesOf(doc)[2], 'i'));
   expect([slidesOf(doc)[2].layout, slidesOf(doc)[2].pipe]).toEqual(['i', -1]);
   doc = applyAll(doc, setLayout(doc, slidesOf(doc)[2], ''));

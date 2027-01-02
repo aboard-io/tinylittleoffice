@@ -288,8 +288,9 @@ function headlineOps(doc: Doc, s: Slide, runs: Run[], layout: Layout): Op[] {
   return s.head >= 0 ? [{ op: 'splice', at: s.head, n: 1, blocks: [h] }] : [{ op: 'splice', at: s.from, n: 0, blocks: [h] }];
 }
 
-/** The slide given a layout: the class on its headline; two columns puts a "|" among the words (and leaving them takes it out). */
+/** The slide given a layout (none for the one it has): the class on its headline; two columns puts a "|" among the words (and leaving them takes it out). */
 export function setLayout(doc: Doc, s: Slide, layout: Layout): Op[] {
+  if (layout === s.layout && (layout === '2') === s.pipe >= 0) return [];
   const ops = headlineOps(doc, s, joinHeadline(s.icon, s.title), layout);
   // The words' indices shift by one when a headline is born.
   const shift = s.head < 0 ? 1 : 0;
