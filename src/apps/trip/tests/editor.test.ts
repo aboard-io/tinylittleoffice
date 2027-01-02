@@ -196,6 +196,9 @@ test('a tap on a pin chooses its stop; a focused pin is nudged by the arrows (on
   await settle(el);
   expect(ranged(el)).toEqual([1]);
   await until(() => pins(el)[1].classList.contains('sel'));
+  // The tap is the pin's, not the map's too, which would add a stop there.
+  await tick(400);
+  expect(names(el)).toEqual(['Lisbon', 'Coimbra', 'Porto']);
   pins(el)[2].focus();
   key(pins(el)[2], 'ArrowRight');
   await settle(el);

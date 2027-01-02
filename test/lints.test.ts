@@ -208,6 +208,12 @@ export const TIMED: { file: string; wait: string; n: number; why: string }[] = [
   },
   {
     file: 'src/apps/trip/tests/editor.test.ts',
+    wait: 'await tick(400);',
+    n: 1,
+    why: 'a tap on a pin adds no stop: the map waits 300ms for a second tap before it adds one',
+  },
+  {
+    file: 'src/apps/trip/tests/editor.test.ts',
     wait: 'await tick(450);',
     n: 1,
     why: 'a double tap zooms and adds no stop: past the gap that makes two taps one, nothing must happen: an absence has no moment to wait for, so what would come is given a while to come',

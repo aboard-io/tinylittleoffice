@@ -297,6 +297,8 @@ export class ToTripEditor extends DocElement<TripView> {
     // A tap adds a stop once it is sure not to be the first of a double tap, which zooms (§8): never two stops.
     map.on('click', (e) => {
       clearTimeout(this.tapping);
+      // (A tap on a pin comes here too: it is the pin's, which picks its stop.)
+      if ((e.originalEvent.target as Element).closest('.trip-pin')) return;
       const p = e.lngLat.wrap();
       this.tapping = window.setTimeout(() => this.add(p.lat, p.lng), DOUBLE);
     });
