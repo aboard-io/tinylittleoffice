@@ -17,7 +17,7 @@ import { list, named, plain, wrong } from './json.js';
  * @typedef {{ id: string, owner: string, name: string, command: Command, keys: readonly string[] }} Entry */
 
 const TOUCH = ['bar', 'more', 'tap', 'view', 'inner'];
-const COMMAND = ['doc', 'label', 'pressed', 'input', 'keys', 'touch', 'replaces', 'can', 'does', 'words', 'examples', 'needs', 'next', 'spares', 'goes'], EFFECT = ['doc', 'input', 'does'];
+const COMMAND = ['doc', 'label', 'pressed', 'input', 'keys', 'touch', 'replaces', 'roles', 'can', 'does', 'words', 'examples', 'needs', 'next', 'spares', 'goes'], EFFECT = ['doc', 'input', 'does'];
 const SETTING = ['doc', 'type', 'default', 'choices', 'least', 'most', 'address'];
 const SETTING_TYPES = ['boolean', 'number', 'text', 'choice'];
 const SAFE_NAME = /^[a-zA-Z0-9._-]+$/;
@@ -110,6 +110,9 @@ function register(parts, wanted = {}) {
       const help = /** @type {Record<string, unknown>} */ ({ ...c });
       for (const k of ['needs', 'next']) if (help[k] !== undefined && typeof help[k] !== 'function') bad('command.' + k, place, `${k} is not a function`, 'a function that gives a list', k === 'needs' ? `needs: ctx => [['open', {}]]` : `next: ctx => [{ command: 'close', why: '…' }]`);
       for (const k of ['words', 'spares']) if (help[k] !== undefined && !(Array.isArray(help[k]) && help[k].every((/** @type {unknown} */ w) => typeof w === 'string'))) bad('command.' + k, place, `${k} is not a list of text`, 'a list of text', `${k}: ['…']`);
+      if (help['roles'] !== undefined && !(Array.isArray(help['roles']) && help['roles'].every((/** @type {unknown} */ r) => typeof r === 'string' && r.trim().length > 0))) {
+        bad('command.roles', place, 'roles is not a list of non-empty role names', 'a list of non-empty role names', `roles: ['editor']`);
+      }
       if (c?.examples !== undefined && !list(c.examples)) bad('command.examples', place, 'examples is not a list', 'a list', `examples: [{ say: '…', args: {} }]`);
       else for (const x of c?.examples || []) {
         const why = typeof x?.say !== 'string' || !x.say ? 'it does not say what it is for' : wrong(c.input || { type: 'object' }, x.args ?? {});

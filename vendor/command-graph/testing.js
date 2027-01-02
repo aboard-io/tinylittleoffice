@@ -1,5 +1,6 @@
 // @ts-check
 // Small checks for an app's tests. MIT
+import { near } from './faults.js';
 
 /** @param {string} text */
 function smells(text) {
@@ -47,10 +48,27 @@ function residue(before, after, at = '') {
   return [...keys].flatMap(k => residue(a[k], b[k], `${at}/${k.replaceAll('~', '~0').replaceAll('/', '~1')}`));
 }
 
+/** Hold texts (a manual, the code of a page) against the commands that there are. `unknown`: a full name such as `cart:put` whose part is
+ * there and whose command is not. `absent`: public commands that no text names. A short name, as a part uses for its own, is not seen.
+ * @param {import('./index.js').CommandList} graph @param {Readonly<Record<string, string>>} texts by the name of each file
+ * @param {{ ignore?: readonly string[] }} [o] ignore: names that look like a command and are none
+ * @returns {import('./index.js').Mentions} */
+function mentions(graph, texts, { ignore = [] } = {}) {
+  const registry = 'registry' in graph ? graph.registry : graph, all = [...new Map([...registry.commands.values()].map(q => [q.id, q])).values()].filter(q => q.owner !== '');
+  const ids = new Set(all.map(q => q.id)), parts = [...new Set(all.map(q => q.owner))].sort((a, b) => b.length - a.length).map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  /** @type {import('./index.js').Mentions['unknown']} */ const unknown = [];
+  /** @type {Set<string>} */ const met = new Set();
+  if (parts.length) for (const [file, text] of Object.entries(texts)) for (const [i, line] of text.split(/\r\n?|\n/).entries()) for (const [id] of line.matchAll(new RegExp(`(?<![\\w:/.@-])(?:${parts.join('|')}):[A-Za-z_][\\w-]*`, 'g'))) {
+    if (ids.has(id)) met.add(id);
+    else if (!ignore.includes(id)) { const like = near(id, [...ids]); unknown.push({ id, file, line: i + 1, ...(like && { like }) }); }
+  }
+  return { unknown, absent: all.filter(q => q.command.touch !== 'inner' && !met.has(q.id) && !ignore.includes(q.id)).map(q => q.id) };
+}
+
 /** @param {1 | 2 | null} ab @param {1 | 2 | null} ba */
 function verdict(ab, ba) {
   if (ab === 1 && ba === 2) return 'A';
   if (ab === 2 && ba === 1) return 'B';
   return 'no difference';
 }
-export { agree, planted, ratchet, residue, smells, verdict };
+export { agree, mentions, planted, ratchet, residue, smells, verdict };

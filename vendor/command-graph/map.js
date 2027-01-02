@@ -38,8 +38,19 @@ function issue(field, value) {
   return wrong({ type: field.kind === 'text' ? 'string' : 'boolean' }, value, field.name);
 }
 
+/** Check whether an actor's role(s) may access a command declaring `roles`.
+ * Commands without `roles` (or empty `roles`) are unrestricted. Passing no `actor` applies no filter.
+ * A wildcard actor `'*'` matches any role.
+ * @param {readonly string[] | undefined} roles @param {string | readonly string[] | undefined} actor @returns {boolean} */
+function roleAllowed(roles, actor) {
+  if (!roles?.length || actor === undefined) return true;
+  const held = typeof actor === 'string' ? [actor] : actor;
+  if (held.includes('*')) return true;
+  return roles.some(r => held.includes(r));
+}
+
 /** @param {CommandMapSource} source @param {CommandMapOptions} [options] @returns {CommandMap} */
-function createCommandMap(source, { placements } = {}) {
+function createCommandMap(source, { placements, actor } = {}) {
   /** @param {string} [only] */
   function current(only) {
     const commands = source.registry.commands;
@@ -53,6 +64,7 @@ function createCommandMap(source, { placements } = {}) {
       if (!e || e.command.touch === 'inner') return [];
       if (!p.key || seen.has(p.key)) throw Error('Expected a unique placement key, got ' + p.key);
       seen.add(p.key);
+      if (!roleAllowed(e.command.roles, actor)) return [];
       if (only !== undefined && p.key !== only) return [];
       const scalar = single(e.command.input);
       const bind = p.bind || {}, fields = p.fields ?? source.fields?.(e.id, bind) ?? fieldsOf(e.command.input, bind);
@@ -61,6 +73,7 @@ function createCommandMap(source, { placements } = {}) {
       }
       const base = { key: p.key, command: e.id, group: p.group ?? e.owner, bind, fields,
         label: p.label ?? e.command.label ?? e.command.doc, tip: p.tip ?? e.command.doc,
+        ...(e.command.roles?.length ? { roles: [...e.command.roles] } : {}),
         ...(p.meta === undefined ? {} : { meta: p.meta }) };
       /** @param {JsonObject} values */
       function check(values) {
@@ -124,4 +137,4 @@ function selectCommands(map, select) {
   };
 }
 
-export { createCommandMap, selectCommands };
+export { createCommandMap, roleAllowed, selectCommands };

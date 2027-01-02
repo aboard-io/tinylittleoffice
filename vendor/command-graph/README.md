@@ -47,28 +47,110 @@ engine.run('cart:put', { n: 2 });               // { ok: false, why: 'There are 
 engine.run('undo');                             // restores { tea: 0 }
 replay({ parts: [cart] }, engine.log).slices;   // reproduces the exact state without side effects
 
-const graph = explore([cart]);                  // { whole: true, states: 10, broken: null, ... }
+const graph = explore([cart]);                  // { whole: true, states: [10 of them], broken: null, ... }
 ```
+
+## Two skills for agents
+
+- [`skills/sync`](skills/sync/SKILL.md) moves everything an app does into command-graph, or brings a Map back in step with the code, and installs a test that fails when they drift apart.
+- [`skills/rehearsal`](skills/rehearsal/SKILL.md) finds out how easy the app is to use, and makes it easier. Its [`CHECKS.md`](skills/rehearsal/CHECKS.md) lists every check by the question it answers.
+
+Copy both folders into your agent's skills directory, side by side.
 
 ## API overview
 
 | Export | Purpose |
 | --- | --- |
-| `createEngine`, `replay`, `part` | Run commands atomically with undo/redo, async effects, derived state, and deterministic log replay. `part()` infers TypeScript types directly from `state` and `input` schemas. |
-| `explore`, `fuzz`, `asItems` | Exhaustively visit reachable states (`explore`) or run seeded random fuzzing with minimal counterexample shrinking (`fuzz`). `asItems` converts a state graph into items for `zoom-atlas`. |
+| `createEngine`, `foretell`, `replay`, `part` | Run commands atomically with undo/redo, async effects, derived state, deterministic log replay, and pure speculative outcome preview (`engine.preview` / `foretell`). `part()` infers TypeScript types directly from `state` and `input` schemas. |
+| `createLive`, `store` | The same command Map for an app that keeps its own stores. A command `acts` on them in place of returning a new state. One registry that grows as files load, keys by page, questions asked first, trial runs that are put back, and rules held against every command. See [An app with its own stores](#an-app-with-its-own-stores). |
+| `judge`, `idle`, `manners`, `stepOf` | Rules as data, and a check that each of them can fail. `manners` are the ones that any app owes its user: no refusal without a reason, no refusal that changes something, nothing offered that is then refused, nothing done in silence. |
+| `explore`, `fuzz`, `sweep`, `asItems` | Exhaustively visit reachable states (`explore`), run seeded random fuzzing with minimal counterexample shrinking (`fuzz`), or sweep every reachable command via BFS and `needs()` chaining (`sweep`). `asItems` converts a state graph into items for `zoom-atlas`. |
+| `findPaths`, `goalPaths`, `matchGoals` | Compute shortest or k-shortest weighted simple paths over static directed Maps (`findPaths`), search a live engine for shortest command sequences reaching a Goal (`goalPaths`), and rank declared Goals by natural-language query (`matchGoals`). |
+| `components`, `measure` | Measure structural Map health: iterative Tarjan strongly connected components, cyclomatic complexity, unreachable/unfinishable vertices, dead ends, cycles, bridges, DAG depth, and actor handoffs. |
+| `checkTrace`, `auditTrace` | Evaluate temporal trace invariants (`before`, `never`, `within`, `eventually`) over ordered histories or directly inside `explore()` and `fuzz()` via the `trace` option. `explore` visits a state again when a rule remembers a different history. |
+| `checkup` | One call that runs every check needing only the parts. Returns `findings` (each a `bug` or a `look`, with the way there) and `next`: the checks this app still lacks, and why. |
+| `structure`, `traps`, `coupling`, `regroup` | Mark Goals and roles on an explored graph, find states where every Goal is lost, and find commands that sit in the wrong module. |
+| `habits`, `detour` | From real logs: which commands follow which, and how much longer people's Paths are than the shortest one. |
+| `outline`, `drift` | Save the shape of an app as JSON, and say what a change did to it. |
+| `clusterMap`, `connectedComponents`, `schedule` | Cluster any weighted graph into modules, and compute a critical-path schedule. Both work on data you pass in, not on the Map. |
 | `createHelp`, `vouch` | Search commands (`find`), inspect arguments and prerequisites (`about`), compute prerequisite paths (`way`), suggest valid next actions (`next`), and summarize session friction (`friction`). `vouch` verifies help metadata across reachable states. |
 | `createHand` | Model pointer actions (hover, press, double-press, drag, context-press, scroll, pinch) on named surfaces using domain coordinates rather than raw pixels. Works identically in Node and in the browser. |
 | `rehearse`, `compare`, `sheet` | Run tasks against a fresh application stage with simulated or LLM players, compare effort and pass/fail regressions across changes, and generate a public command reference sheet. |
-| `createCommandMap`, `selectCommands`, `compileMap`, `createPreview` | Project public commands into frozen JSON controls, scope them into Views, compile stable View plans, and manage cancellable latest-wins async previews. |
+| `createCommandMap`, `roleAllowed`, `selectCommands`, `compileMap`, `createPreview` | Project public commands into frozen JSON controls with optional `actor` role scoping, scope them into Views, compile stable View plans, and manage cancellable latest-wins async previews. |
 | `tour`, `follow`, `pairs` | Generate minimal gesture tours covering every state transition of a control (`tour`), execute them (`follow`), and compute pairwise condition coverage (`pairs`). |
 | `stroll`, `acts` | Run seeded random walks against a live application (Playwright, server, or async program), checking invariants after each step and shrinking failures. |
 | `clashes`, `keyOf`, `keyName` | Normalize keyboard events, format human-readable shortcut names, and detect conflicting shortcuts minus documented exceptions. |
-| `agree`, `planted`, `ratchet`, `residue`, `smells`, `verdict` | Focused test helpers from `command-graph/testing` for model/command agreement, mutation checks, shrinking budgets, round-trip diffs, rendered-text checks, and blind A/B judgments. |
+| `agree`, `mentions`, `planted`, `ratchet`, `residue`, `smells`, `verdict` | Focused test helpers from `command-graph/testing` for model/command agreement, stale command names in docs and code, mutation checks, shrinking budgets, round-trip diffs, rendered-text checks, and blind A/B judgments. |
 | `command-graph/page` | DOM invariant checks (`look()`): visible focus, single modal dialog, no horizontal overflow, accessible control names, and minimum target sizes. |
 
 External packages can contribute parts that plug straight into the same engine, log, and proofs. For example, [`zoom-atlas/earth`](https://github.com/ftrain/zoom-atlas/blob/main/docs/ZUI-EARTH.md) exports `earthPart`, a map-and-timeline part whose commands, shortcuts, and undo history share your engine.
 
 `explore` verifies your command state machine in isolation. Use `stroll` to verify the live UI or server that renders it.
+
+## An app with its own stores
+
+`createEngine` holds the state, and its commands are pure. That is the better way for new work, because `explore` can then visit every state. An app that already has a document store and a screen can have the same Map over them:
+
+```js
+import { createLive, manners } from 'command-graph';
+
+let doc = { name: 'Untitled' }, view = { page: 'list' };
+const engine = createLive({
+  holds: {
+    doc: { get: () => doc, put: d => { doc = d; } },
+    view: { get: () => view, put: v => { view = v; }, passing: true },   // where one is, and not what one made
+  },
+  context: () => ({ doc, view }),
+  rules: [...manners, { id: 'named', says: 'A document always has a name', always: s => !!s.doc.name, breaks: [{ after: { doc: { name: '' } } }] }],
+  check: true,                                                          // in tests
+});
+engine.add('doc', {
+  rename: {
+    doc: 'Give the document another name',
+    input: { type: 'object', properties: { to: { type: 'string', minLength: 1 } }, required: ['to'] },
+    can: (c, a) => c.doc.name !== a.to || 'It has that name',
+    acts: (c, a) => { doc = { ...doc, name: a.to }; },
+  },
+  print: { doc: 'Print it', outside: 'it goes to the printer', acts: () => 'printed' },
+});
+engine.run('doc:rename', { to: 'Plan' });       // { ok: true, changed: true }
+engine.run('doc:rename', { to: 'Plan' });       // { ok: false, why: 'It has that name', changed: false }
+engine.preview('doc:rename', { to: 'X' }).changes; // one change, and doc is still 'Plan'
+engine.preview('doc:print').why;                // 'doc:print cannot be only tried: it goes to the printer'
+```
+
+A rule looks at every state (`always`), at every step (`each`), or at a command as it is written (`written`, which `lint()` asks). Each carries `breaks`, cases that break it, and `idle(rules)` finds a rule that does not see its own. `manners` is what any app owes whoever asks. `undoing` is what undo owes, for a `history` that tells its `steps`.
+
+Rules need no long session to look at a command. `engine.check('doc:rename', { to: 'X' })` does it aside, undoes it, redoes it, holds every rule against what happened, and puts everything back. `engine.trial` gives the step itself. Run it for every command, in every document you have: it takes as long as the commands do.
+
+State that a part keeps for itself is a store too: `engine.hold('deck', { get, put, passing: true })`, when its file is read. What is in no store no rule can see, and no trial puts back.
+
+What is tried must not reach the world. Say `outside: 'what it reaches'` on a command that does, and have each door (a sound, a file, a dialog) ask first: `if (engine.reaches('printer')) return;`. It is true only while something is tried, and a command that reaches a door without saying so is a fault, `command.outside`. `light: what => what === 'repaint'` names the doors that do no harm. `own` on a command is for what only your app keeps with it.
+
+`createHelp(engine)`, `createCommandMap(engine)`, `createHand(engine)`, `sweep(engine)` and `acts(engine)` take it as it is. `explore`, `replay` and `fuzz` need pure parts.
+
+## Checking a whole Map
+
+Four checks answer four questions. Run them together in one test:
+
+```js
+import { explore, fuzz, measure, sweep } from 'command-graph';
+
+const order = {
+  node: s => s.order.status,        // names each state for the rules
+  trace: [{ id: 'paid-first', kind: 'before', step: 'shipped', by: 'order:pay' }],
+};
+const graph = explore(parts, order);
+assert.equal(graph.broken, null);                                // no rule is broken
+if (!graph.whole) assert.equal(fuzz(parts, { ...order, steps: 100, walks: 16 }).broken, null);
+const { defects, unreached } = sweep(parts);
+assert.deepEqual([defects, unreached], [[], []]);                // every command can be reached and does something
+assert.deepEqual(measure(graph).deadEnds, []);                   // nobody gets stuck
+```
+
+- A `trace` rule is about the order of steps: `before`, `never`, `within` or `eventually`. Two ways can lead to the same state and only one of them break the rule, so `explore` follows each rule along every way and returns the shortest that breaks it. When `whole` is false, some inputs or states were not tried. Give `words` for the inputs, or walk at random as well.
+- `fuzz` starts again from the beginning for each of its `walks`. Use many short ones: a long walk tries what comes first only once.
+- `sweep` reports a command that throws (`crash`), one that `can` allows and the engine refuses (`offered-refused`), and one that changes nothing, says nothing and begins nothing (`silent`). It tries each command with its `examples`, and with sample inputs from the schema where there are none.
 
 ## Derived state across views
 
@@ -159,6 +241,19 @@ help.next();                     // [{ command: 'cart:put', args: { n: 1 }, why:
 help.friction();                 // { asked: 9, made: 3, went: 4, refused: 2, again: [...], ... }
 ```
 
+To get from a sentence to commands, declare **Goals**. Each has a name, the words people use for it and a test of the state:
+
+```js
+const goals = [{ id: 'bought', name: 'Buy tea', words: ['purchase', 'order'], done: s => s.cart.paid }];
+
+const [hit] = matchGoals(goals, 'I want to order tea');   // { goal, score }
+goalPaths(engine, hit.goal, { most: 3 });                 // [{ steps: [['cart:put', { n: 1 }], ['cart:pay', {}]], cost: 2, slices }]
+```
+
+`goalPaths` tries commands aside, so the engine does not change. It returns different ways to the Goal, never one way with idle steps added to it. Give `weight(call)` to prefer some commands over others.
+
+`roles` on a command only filter what help, maps and sweeps show to an `actor`. `engine.run()` does not enforce them: check permission in the host or the server.
+
 - `part.hints(ctx)` returns context-sensitive next-step hints regardless of the previous command.
 - `help.next()` filters hints to commands that are currently valid.
 - `help.way(command, args)` computes a prerequisite Path using declared `needs`, falling back to a bounded breadth-first search over command examples if `engine.aside` is available.
@@ -198,7 +293,7 @@ Wrap keyboard shortcuts, scripts, or agent calls in `hand.apart(() => ...)` so c
 
 ## Rehearsals
 
-Copy the [`skills/rehearsal`](skills/rehearsal/) folder into your agent's skills directory to run rehearsals as a reusable workflow. See [`skills/rehearsal/SKILL.md`](skills/rehearsal/SKILL.md) for the full procedure and [`TESTING.md`](TESTING.md) for the full testing ladder.
+See [`skills/rehearsal/SKILL.md`](skills/rehearsal/SKILL.md) for the full procedure and [`TESTING.md`](TESTING.md) for the full testing ladder.
 
 A **tour** verifies that every transition of a control works. A **rehearsal** tests how well a player can accomplish a **Goal** using an authored **Plan** (or exploring on their own) across the **Map**, measuring the effort of the **Path** they take before and after a change.
 

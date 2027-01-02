@@ -10,6 +10,14 @@
       "types": "./index.d.ts",
       "default": "./index.js"
     },
+    "./clusters": {
+      "types": "./clusters.d.ts",
+      "default": "./clusters.js"
+    },
+    "./cpm": {
+      "types": "./cpm.d.ts",
+      "default": "./cpm.js"
+    },
     "./page": {
       "types": "./page.d.ts",
       "default": "./page.js"
@@ -29,21 +37,13 @@
     "*.d.ts",
     "README.md",
     "TESTING.md",
-    "skills/rehearsal/SKILL.md",
     "LICENSE"
   ],
-  "scripts": {
-    "test": "node --test \"test/*.test.js\"",
-    "types": "tsc -p ."
-  },
   "engines": {
     "node": ">=22"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ftrain/command-graph.git"
-  },
-  "devDependencies": {
-    "typescript": "7.1.2"
   }
 }

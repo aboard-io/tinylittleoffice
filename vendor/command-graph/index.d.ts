@@ -72,6 +72,8 @@ export interface Command<S = unknown, A = unknown, C = Context<S>, E = A, I = Sc
   touch?: 'bar' | 'more' | 'tap' | 'view' | 'inner';
   /** Fully qualified ID of an existing command that this command overrides (e.g. `'cart:add'`). */
   replaces?: string;
+  /** Optional role names permitted to run this command. Omit for unrestricted commands. */
+  roles?: readonly string[];
   /** Guard returning `true` when the command is allowed, or a refusal reason string otherwise. */
   can?(ctx: C, args: A): true | string;
   /** Pure state transition returning updates, follow-up calls, messages, async effects, and undo instructions. */
@@ -234,12 +236,39 @@ export type AnyContext = Context<unknown, unknown>;
 export type AnyExample = Example<unknown>;
 /** Transition result with erased state type. */
 export type AnyDone = Done<unknown>;
+/** One leaf field difference produced by `engine.preview()` / `foretell()`. */
+export interface FieldDiff {
+  readonly part: string;
+  /** JSON Pointer path within the part's state slice (e.g. `'/count'` or `'/items'`). */
+  readonly path: string;
+  readonly before: Json | undefined;
+  readonly after: Json | undefined;
+}
+/** Speculative outcome of running a command without mutating the engine. */
+export interface Foretold<P extends readonly Part[] = readonly Part[]> {
+  /** What it would do in the world outside the stores (a sound, a file), and did not. Only `createLive` tells. */
+  reached?: readonly string[];
+  readonly ok: boolean;
+  readonly why?: string;
+  readonly said?: string;
+  readonly slices: Slices<P>;
+  readonly changes: readonly FieldDiff[];
+  readonly calls: readonly Call[];
+  readonly later: readonly Waits[];
+  readonly canUndo: boolean;
+  /** Zero-argument public commands that were unavailable before and become available after. */
+  readonly enabled: readonly string[];
+  /** Zero-argument public commands that were available before and become unavailable after. */
+  readonly disabled: readonly string[];
+}
 export interface Entry { id: string; owner: string; name: string; command: Command; keys: readonly string[] }
 export interface Engine<P extends readonly Part[] = readonly Part[]> {
   /** Execute a command atomically (`undo` and `redo` are built-in). Pass the same `group` across a drag to undo it in one step. */
   run(command: string, args?: Json, o?: { group?: string }): Ran;
   /** Check availability without mutating state. Returns `true` or a refusal reason. */
   can(command: string, args?: Json): true | string;
+  /** Speculatively execute a command without mutating state, history, log, effects, or listeners. */
+  preview(command: string, args?: Json): Foretold<P>;
   /** Execute a command on behalf of the host, including `touch: 'inner'` commands hidden from public callers. */
   inner(command: string, args?: Json): Ran;
   /** Return the toggle state from `command.pressed()`, or `null` for non-toggle commands. */
@@ -265,6 +294,8 @@ export interface Engine<P extends readonly Part[] = readonly Part[]> {
 /** Notification emitted after a command or effect commits a state change. */
 export interface Change<P extends readonly Part[] = readonly Part[]> { command?: string; effect?: string; args?: Json; said: string; was: Slices<P>; now: Slices<P> }
 export function createEngine<const P extends readonly Part[]>(o: EngineOptions<P>): Engine<P>;
+/** Speculatively preview the full outcome of a command on an engine without mutating state. */
+export function foretell<const P extends readonly Part[]>(engine: Pick<Engine<P>, 'preview'>, command: string, args?: Json): Foretold<P>;
 /** Replay a recorded log from the initial state without executing effects. Throws if any line fails. */
 export function replay<const P extends readonly Part[]>(o: EngineOptions<P>, log: readonly LogLine[]): Engine<P>;
 
@@ -283,6 +314,10 @@ export interface WalkOptions<P extends readonly Part[] = readonly Part[]> {
   only?(command: string): boolean;
   /** Invariant checked in every reachable state. Return `true`/`undefined` when valid, or an error string. */
   always?(state: Slices<P>, waits: readonly Waits[]): boolean | string | void;
+  /** Rules about order. `explore` asks them of every way through the states it found, `fuzz` of the ways it walked. */
+  trace?: readonly TraceRule[];
+  /** Project a state into a node ID for `trace` invariants. Defaults to `JSON.stringify(state)`. */
+  node?(state: Slices<P>): string;
   /** Projection used for state deduplication. Omitted fields must not affect explored command behavior. */
   see?(state: Slices<P>): unknown;
   /** Maximum number of states to explore. Defaults to 5,000. */
@@ -314,8 +349,9 @@ export interface Graph<P extends readonly Part[] = readonly Part[]> {
  * Each command is also checked for determinism and clean undo. */
 export function explore<const P extends readonly Part[]>(parts: P, o?: WalkOptions<P>): Graph<P>;
 export interface Fuzzed { tried: number; refused: number; broken: Broken | null }
-/** Run a seeded random walk over the command state machine. On failure, shrinks the failing path to the minimal reproducer. */
-export function fuzz<const P extends readonly Part[]>(parts: P, o?: WalkOptions<P> & { seed?: number; steps?: number }): Fuzzed;
+/** Run seeded random walks over the command state machine: `walks` of them (default 1), of `steps` each, each from the start and with the next seed.
+ * One long walk tries little of what comes first, so a rule about order wants many short ones where `explore` cannot be whole. On failure, shrinks the failing path to the minimal reproducer. */
+export function fuzz<const P extends readonly Part[]>(parts: P, o?: WalkOptions<P> & { seed?: number; steps?: number; walks?: number }): Fuzzed;
 /** Convert an explored state graph into Atlas items with `data.to` edges (renderable with `zoom-atlas/flow`). */
 export function asItems(graph: Graph): { id: string; kind: string; name: string; note: string; data: { state: Slices; to: string[] } }[];
 
@@ -367,9 +403,14 @@ export function keyOf(e: Pick<KeyboardEvent, 'key'> & Partial<Pick<KeyboardEvent
 /** Format a canonical shortcut string for human display (e.g. `'Command Shift Z'`). */
 export function keyName(key: string, mac?: boolean): string;
 
+/** A command as help and the checks read it: what it is, and not how it is done. */
+export interface Listed extends Omit<Entry, 'keys' | 'command'> {
+  keys?: readonly string[];
+  command: Omit<Command, 'does' | 'can' | 'pressed' | 'needs' | 'next'> & { needs?(ctx: any, args: any): readonly Call[]; next?(ctx: any, args: any): readonly Hint[] };
+}
 /** Minimal interface required by `createHelp`. Satisfied by `Engine` and compatible host registries. */
 export interface HelpSource {
-  readonly registry: { readonly commands: ReadonlyMap<string, Omit<Entry, 'keys'> & { keys?: readonly string[] }> };
+  readonly registry: { readonly commands: ReadonlyMap<string, Listed> };
   can(command: string, args?: Json): true | string;
   context(part: string): Context;
   heard?(f: (q: Asked) => void): () => void;
@@ -377,6 +418,8 @@ export interface HelpSource {
   /** Snapshot used to detect visited states during prerequisite search. */
   readonly slices?: unknown;
   aside?(command: string, args?: Json): HelpSource | null;
+  /** What a command would do here, so that `sweep` can hear one that only speaks or begins an effect. */
+  preview?(command: string, args?: Json): Foretold;
 }
 export interface Found { id: string; label: string; doc: string; example?: Example }
 export interface About {
@@ -578,6 +621,11 @@ export function residue(before: Json | undefined, after: Json | undefined): stri
 /** Replace exactly one literal occurrence in `source`. Throws if absent, ambiguous, or unchanged. */
 export function planted(source: string, from: string, to: string): string;
 
+/** Result of `mentions`. `like` is the nearest command that exists. */
+export interface Mentions { unknown: { id: string; file: string; line: number; like?: string }[]; absent: string[] }
+/** Find command names in docs or UI code that no longer exist, and public commands that no text names. Full names only (`part:command`). */
+export function mentions(graph: CommandList, texts: Readonly<Record<string, string>>, o?: { ignore?: readonly string[] }): Mentions;
+
 /** Domain predicate paired with an optional command check. */
 export interface Relation<T> {
   says(thing: T): boolean;
@@ -610,17 +658,19 @@ export interface MapPlacement {
 /** Live snapshot of a command placement including computed availability, refusal reason, and editable fields. */
 export interface MapItem extends MapPlacement {
   group: string; bind: JsonObject; label: string; tip: string; fields: readonly MapField[];
-  enabled: boolean; why: string; pressed?: boolean;
+  enabled: boolean; why: string; pressed?: boolean; roles?: readonly string[];
 }
 /** Options for `createCommandMap`. Omit `placements` to expose every public command once. */
 export interface CommandMapOptions {
   placements?: readonly MapPlacement[] | (() => readonly MapPlacement[]);
+  /** Scope visible and runnable commands to this actor role or role set (`'*'` matches any role). */
+  actor?: string | readonly string[];
 }
 /** Host adapter interface read by `createCommandMap`. Implemented natively by `Engine`. */
 export interface CommandMapSource {
   readonly history?: History;
   registry: { commands: Pick<ReadonlyMap<string, {
-    id: string; owner: string; command: Pick<Command, 'doc' | 'label' | 'input' | 'touch'>;
+    id: string; owner: string; command: Pick<Command, 'doc' | 'label' | 'input' | 'touch' | 'roles'>;
   }>, 'get' | 'values'> };
   can(command: string, args?: Json): true | string;
   run(command: string, args?: Json, options?: { group?: string }): Ran | Promise<Ran>;
@@ -639,8 +689,271 @@ export interface CommandMap {
 }
 /** Create a live command Map projection for UI renderers, Views, or headless tests. */
 export function createCommandMap(source: CommandMapSource, options?: CommandMapOptions): CommandMap;
+/** Check whether an actor role or role set is permitted for a command's declared `roles`. */
+export function roleAllowed(roles: readonly string[] | undefined, actor: string | readonly string[] | undefined): boolean;
 /** Return a scoped live View over a `CommandMap`, preserving order, subscriptions, and shared undo history. */
 export function selectCommands(map: CommandMap, select: readonly string[] | ((item: MapItem) => boolean)): CommandMap;
+
+// ---- First-class Goals and weighted multi-path routing
+/** Directed transition edge used by `findPaths`. */
+export interface PathEdge {
+  readonly id: string;
+  readonly from: string;
+  readonly to: string;
+  readonly weight?: number;
+  readonly roles?: readonly string[];
+  readonly anyone?: boolean;
+  readonly auto?: boolean;
+  readonly can?: boolean;
+  readonly label?: string;
+}
+/** Options for `findPaths`. */
+export interface FindPathsOptions<E extends PathEdge = PathEdge> {
+  readonly from: string;
+  readonly goal: string | readonly string[] | ((edge: E, to: string) => boolean);
+  /** Maximum number of simple paths to return. Defaults to 1. */
+  readonly most?: number;
+  /** Maximum edges per path. Defaults to 32. */
+  readonly maxSteps?: number;
+  /** Optional actor role(s) used to flag blocked edges or forbid handoffs. */
+  readonly actor?: string | readonly string[];
+  /** When `false` and `actor` is set, only edges allowed for `actor` (plus `auto`/`anyone`) are traversed. Defaults to `true`. */
+  readonly allowHandoffs?: boolean;
+  /** Require at least one edge even when `from` matches a vertex `goal`. Defaults to `false`. */
+  readonly nonEmpty?: boolean;
+  /** Custom non-negative edge cost function receiving the edge and its 0-based outgoing index from `edge.from`. */
+  weight?(edge: E, index: number): number;
+}
+/** One weighted route computed by `findPaths`. */
+export interface Route<E extends PathEdge = PathEdge> {
+  readonly vertices: readonly string[];
+  readonly edges: readonly E[];
+  readonly cost: number;
+  readonly handoffs: number;
+  readonly blocked: readonly string[];
+}
+/** Find up to `most` shortest simple paths through a directed Map of edges. */
+export function findPaths<E extends PathEdge = PathEdge>(edges: readonly E[], options: FindPathsOptions<E>): Route<E>[];
+
+/** A named Goal that users or agents want to accomplish. */
+export interface Goal {
+  readonly id: string;
+  readonly name: string;
+  readonly words?: readonly string[];
+  done?(slices: Readonly<Record<string, JsonObject>>): boolean;
+}
+/** How far `goalPaths` looks, as whom, and what a call costs. */
+export interface GoalPathsOptions {
+  readonly most?: number;
+  readonly maxStates?: number;
+  readonly maxDepth?: number;
+  readonly actor?: string | readonly string[];
+  weight?(call: Call): number;
+  /** Calls to try besides the commands' own examples, such as those in a real log. */
+  readonly calls?: readonly Call[];
+}
+/** One command sequence reaching a Goal from the current engine state. */
+export interface GoalPath {
+  readonly steps: readonly Call[];
+  readonly cost: number;
+  readonly slices: Readonly<Record<string, JsonObject>>;
+}
+/** Find shortest valid command paths on a live engine/source to satisfy a Goal predicate without mutating state.
+ * A command is tried with its examples, or with some inputs its schema has where it has none. A path that is another with idle steps added is left out. */
+export function goalPaths(source: HelpSource, goal: Goal | ((slices: Readonly<Record<string, JsonObject>>) => boolean), options?: GoalPathsOptions): GoalPath[];
+/** Rank declared Goals against a natural-language query using stemming and synonym normalization. */
+export function matchGoals<G extends Goal = Goal>(goals: readonly G[], query: string, options?: { most?: number; synonyms?: Record<string, string> }): { goal: G; score: number }[];
+
+// ---- Structural Map health metrics
+/** A place that is measured. */
+export interface MeasureVertex {
+  readonly id: string;
+  readonly entry?: boolean;
+  readonly goal?: boolean;
+}
+/** A way from one place to another, and who may take it. */
+export interface MeasureEdge {
+  readonly id: string;
+  readonly from: string;
+  readonly to: string;
+  readonly roles?: readonly string[];
+  readonly anyone?: boolean;
+  readonly auto?: boolean;
+  readonly actor?: boolean;
+}
+/** The places and ways that are measured. */
+export interface MeasureGraph {
+  readonly vertices: readonly (string | MeasureVertex)[];
+  readonly edges: readonly MeasureEdge[];
+  readonly entries?: readonly string[];
+  readonly goals?: readonly string[];
+}
+/** The size and shape of a Map, and the places in it that cannot be reached or finished. */
+export interface MapMetrics {
+  readonly vertices: number;
+  readonly edges: number;
+  readonly entries: number;
+  readonly cyclomatic: number;
+  readonly unreachable: readonly string[];
+  readonly unfinishable: readonly string[];
+  readonly deadEnds: readonly string[];
+  readonly cycles: readonly (readonly string[])[];
+  readonly bridges: readonly string[];
+  readonly depth: number;
+  readonly handoffs: number;
+  readonly byActor: Readonly<Record<string, { readonly edges: number; readonly vertices: number }>>;
+}
+/** Strongly connected components via iterative Tarjan's algorithm (reverse topological order). */
+export function components(graph: MeasureGraph | Graph): string[][];
+/** Compute structural health metrics (reachability, finishability, dead ends, cycles, bridges, depth, handoffs). */
+export function measure(graph: MeasureGraph | Graph): MapMetrics;
+
+// ---- Temporal / trace invariants
+/** One step of a trace: where it went, and by what. */
+export interface TraceStep {
+  readonly to: string;
+  readonly by?: string;
+}
+/** A rule about the order of steps. */
+export type TraceRule =
+  | { readonly id?: string; readonly kind: 'before'; readonly step: string; readonly by: string }
+  | { readonly id?: string; readonly kind: 'never'; readonly step: string; readonly forbidden: string }
+  | { readonly id?: string; readonly kind: 'within'; readonly step: string; readonly targets: readonly string[]; readonly within: number }
+  | { readonly id?: string; readonly kind: 'eventually'; readonly step: string; readonly targets: readonly string[] };
+/** Whether a rule held, and the steps that show it. */
+export interface TraceResult {
+  readonly status: 'violation' | 'observed' | 'pending' | 'untested';
+  readonly index: number;
+  readonly witness: readonly TraceStep[];
+}
+/** Evaluate one temporal rule (`before`, `never`, `within`, `eventually`) over an ordered trace. */
+export function checkTrace(rule: TraceRule, trace: readonly TraceStep[], ended?: boolean): TraceResult;
+/** Evaluate a list of temporal rules over an ordered trace. */
+export function auditTrace(rules: readonly TraceRule[], trace: readonly TraceStep[], ended?: boolean): (TraceResult & { id?: string })[];
+
+// ---- Prerequisite-chaining coverage sweep
+/** What a sweep tries, how far it goes, and as whom. */
+export interface SweepOptions {
+  readonly words?: Record<string, readonly (string | number)[]>;
+  only?(command: string): boolean;
+  readonly maxStates?: number;
+  readonly maxDepth?: number;
+  readonly actor?: string | readonly string[];
+  /** Further engine options, such as `world` or `derive`, when `target` is a list of parts. */
+  readonly engine?: Partial<Omit<EngineOptions, 'parts' | 'check' | 'fault'>>;
+}
+/** A command that fails when it is tried, and the calls that lead to it. */
+export interface SweepDefect {
+  readonly command: string;
+  /** `crash`: it throws, or breaks what the engine proves of each command (found only when `target` is a list of parts, since a live
+   * engine reports a throw as a refusal). `offered-refused`: a host adapter's `can` says yes to what it then refuses (an `Engine` never does).
+   * `silent`: it succeeds and changes, says and starts nothing. */
+  readonly kind: 'crash' | 'offered-refused' | 'silent';
+  readonly why: string;
+  readonly way: readonly Call[];
+}
+/** What a sweep reached, what it did not, and what was wrong. */
+export interface SweepReport {
+  readonly total: number;
+  readonly reached: readonly string[];
+  readonly unreached: readonly string[];
+  readonly defects: readonly SweepDefect[];
+  readonly statesVisited: number;
+}
+/** Sweep a command Map or live engine using bounded BFS and `needs()` chaining to reach every reachable public command. */
+export function sweep(target: readonly Part[] | HelpSource, options?: SweepOptions): SweepReport;
+
+// ---- Insight: questions asked of an explored graph and of real logs
+/** One line of work: from `engine.log`, or as `engine.heard` tells it (which has the refusals too). */
+export type Logged = LogLine | (Pick<Asked, 'command' | 'args' | 'ok'> & Partial<Asked>);
+/** A weighted tie between two commands. */
+export interface Link { readonly from: string; readonly to: string; readonly weight: number }
+/** Turn an explored graph into the form `measure`, `components` and `findPaths` read, with Goals and roles marked.
+ * `node` folds states that mean the same into one named vertex. Omit it when looking for traps: a folded vertex can hide one. */
+export function structure(graph: Graph, o?: {
+  node?: (state: Readonly<Record<string, JsonObject>>) => string;
+  goals?: readonly Goal[];
+  roles?: (command: string) => readonly string[] | undefined;
+}): MeasureGraph;
+/** IDs of states from which no Goal can be reached any more without undo. */
+export function traps(graph: Graph, goals: readonly Goal[]): number[];
+/** Which commands open or close which others. `weight` is the share (0 to 1) of the first one's moves that change whether the second can be done. */
+export function coupling(graph: Graph): Link[];
+/** How often each command was used across sessions, and which was done right after which. `skip` leaves out commands such as navigation. */
+export function habits(logs: readonly (readonly Logged[])[], o?: { skip?: (command: string) => boolean }): { used: Record<string, number>; links: Link[] };
+/** Result of `regroup`. */
+export interface Regrouped {
+  /** Commands that belong together by their links. */
+  groups: string[][];
+  modularity: number;
+  /** Commands tied more to another group than to their own, strongest first. */
+  strays: { command: string; group: string; toward: string; pull: number; own: number }[];
+}
+/** Compare the present grouping of commands (their part, by default) with the one their links suggest. */
+export function regroup(links: readonly Link[], o?: { group?: (command: string) => string }): Regrouped;
+/** Result of `detour`. `extra` is `null` when the Goal was not reached or no way to it was found. */
+export interface Detour {
+  reached: boolean;
+  /** Public requests up to the Goal, including refused ones and undo. */
+  taken: number; refused: number; undone: number;
+  shortest: number | null; extra: number | null; way: readonly Call[] | null;
+}
+/** Measure how much longer a real log's Path to a Goal was than the shortest one. Replays without running effects. */
+export function detour(options: EngineOptions, log: readonly Logged[], goal: Goal | ((slices: Readonly<Record<string, JsonObject>>) => boolean), o?: GoalPathsOptions): Detour;
+/** The shape of an app as plain JSON, to commit and compare with `drift`. */
+export interface Outline {
+  whole: boolean;
+  commands: string[];
+  never: string[];
+  /** Fewest commands to each Goal, or `null` when it was not reached. */
+  goals: Record<string, number | null>;
+  /** Named states and the moves between them. Present when `node` was given. */
+  nodes?: string[]; moves?: string[];
+  /** Totals suited to `ratchet`. `stuck` leaves out states where a Goal is met. */
+  counts: { states: number; never: number; stuck: number; trapped: number };
+}
+export function outline(graph: Graph, o?: { goals?: readonly Goal[]; node?: (state: Readonly<Record<string, JsonObject>>) => string }): Outline;
+interface DriftSide { commands: string[]; nodes: string[]; moves: string[] }
+/** What differs between two outlines: what came, what went, and how far each goal is now. */
+export interface Drift {
+  same: boolean;
+  added: DriftSide; removed: DriftSide;
+  goals: { id: string; before: number | null; after: number | null }[];
+  /** What a user loses, in words. Empty when nothing is lost. */
+  worse: string[];
+}
+/** Compare two outlines, such as the committed one and the one a pull request makes. */
+export function drift(before: Outline, after: Outline): Drift;
+
+// ---- Checkup: every check that the parts alone can answer, and what to check next
+/** What `checkup` is told of the app besides its parts. */
+export interface CheckupOptions<P extends readonly Part[] = readonly Part[]> extends WalkOptions<P> {
+  /** What people come to do. Each needs `done` to be checked. */
+  goals?: readonly Goal[];
+  /** Real sessions, as `engine.heard` tells them. */
+  logs?: readonly (readonly Logged[])[];
+  /** The committed `outline` to compare with. */
+  saved?: Outline;
+  /** Seed, length and number of random walks made when the graph is too big to explore whole. */
+  seed?: number; steps?: number; walks?: number;
+}
+/** `bug`: wrong whatever the app is for. `look`: a person must judge. `way` is the shortest known way there. */
+export interface Finding { level: 'bug' | 'look'; check: string; what: string; way?: string[] }
+/** What `checkup` found, and what to check next. */
+export interface Checkup {
+  /** `true` when no finding is a `bug`. */
+  ok: boolean;
+  /** `false` when only part of the graph was seen, so that nothing found does not mean nothing there. */
+  whole: boolean;
+  findings: Finding[];
+  /** Checks to add, each with the reason this app needs it. */
+  next: { check: string; why: string }[];
+  outline: Outline;
+  /** Structural metrics over the named states. Present when `node` was given. */
+  shape?: MapMetrics;
+}
+/** Run every check that needs only the parts, and say what to check next. Start a test strategy here. */
+export function checkup<const P extends readonly Part[]>(parts: P, o?: CheckupOptions<P>): Checkup;
 
 // ---- Compiler hooks for declarative Studio View plans (data only; renderers attach externally)
 /** Declarative View specification pairing a stable key and label with command groups and an optional renderer role. */
@@ -677,3 +990,233 @@ export function createPreview<Input, Output>(hooks: {
   publish(output: Output, input: Input): void;
   failed(error: unknown, input: Input): void;
 }): Preview<Input>;
+
+export type { Cluster, ClusterEdge, ClusterResult, ClusterVertex } from './clusters.js';
+export { clusterMap, connectedComponents } from './clusters.js';
+export type { CpmDep, CpmResult, CpmTask, DepKind, ScheduledTask } from './cpm.js';
+export { schedule } from './cpm.js';
+
+// ---- An app that has its own stores
+
+/** One store that the app has. `get` gives plain JSON, and the same object as long as nothing changed. */
+export interface Hold<T = Json> {
+  get(): T;
+  /** Put this state in its place, as when something that was only tried is taken back. */
+  put(state: T): void;
+  /** It says where one is (a selection, a page), and not what was made. */
+  passing?: boolean;
+  /** A cheap value that is another one when the state is another. Defaults to `get()`. */
+  mark?(): unknown;
+}
+/** A command that acts on the app's own stores. The texts may be getters: they are read when they are needed. */
+export interface LiveCommand {
+  doc: string;
+  label?: string;
+  pressed?(ctx: any, args: any): unknown;
+  input?: Schema;
+  keys?: string | readonly string[];
+  /** Its keys work on this page, before those of everywhere. Omit for everywhere. */
+  page?: string;
+  /** Commands of everywhere whose key this one takes on its page, and is meant to. */
+  shadows?: readonly string[];
+  touch?: 'bar' | 'more' | 'tap' | 'view' | 'inner';
+  roles?: readonly string[];
+  /** `true`, or why not. */
+  can?(ctx: any, args: any): true | string;
+  /** Do it. A list is given to the engine's `write`, `false` is a refusal, and a promise is waited for. */
+  acts(ctx: any, args: any, how: LiveHow): unknown;
+  /** What must be asked of a person first, or nothing. Given to the engine's `ask`. */
+  asks?(ctx: any, args: any, how: LiveHow): unknown;
+  /** Why it cannot be only tried: what it reaches that cannot be put back (a file, a sound, a network). */
+  outside?: string;
+  words?: readonly string[];
+  examples?: readonly Example<any>[];
+  needs?(ctx: any, args: any): readonly Call[];
+  next?(ctx: any, args: any): readonly Hint[];
+  spares?: readonly string[];
+  goes?: boolean;
+  /** What the app itself keeps with it. The library does not look at it. */
+  own?: any;
+}
+export interface LiveEntry { id: string; owner: string; name: string; command: LiveCommand; keys: readonly string[]; page: string }
+/** How it is run. An app adds its own, which reach `around`, `write` and `acts`. */
+export interface LiveHow {
+  /** What is asked first has been answered. */
+  confirmed?: boolean;
+  /** Not something that was asked for: it is not heard, counted or held against the rules. */
+  quiet?: boolean;
+  /** What it would change must be this, or nothing is done. */
+  expect?(gave: readonly unknown[]): boolean;
+  /** Set by the engine when it is only asked whether it can be done. */
+  asking?: boolean;
+  [own: string]: unknown;
+}
+export type LiveRan = ({ ok: true; said?: string; why?: never } | { ok: false; why: string; said?: string }) & LiveMore;
+export interface LiveMore {
+  /** Something that was made is another now. */
+  changed: boolean;
+  /** What the command gave back. */
+  gave?: unknown;
+  /** A person was asked first, and it has not been done yet. */
+  asked?: boolean;
+  /** `how.expect` said no. */
+  unlike?: boolean;
+  /** What was thrown. */
+  cause?: unknown;
+  /** It goes on. This is what comes of it. */
+  waits?: Promise<LiveRan>;
+}
+export interface LiveOptions {
+  /** The app's stores by name. They are the engine's `slices`. */
+  holds: Readonly<Record<string, Hold<any>>>;
+  /** What a command of a part is given. */
+  context(owner: string): unknown;
+  /** Between a part's name and a command's. Defaults to `':'`. */
+  join?: string;
+  /** What is run is run inside this: for a command that acts somewhere else than where one is. */
+  around?(f: () => unknown, how: LiveHow, e: LiveEntry, args: unknown): unknown;
+  /** Why nothing but some commands can be done now, or ''. */
+  refuse?(e: LiveEntry, args: unknown, how: LiveHow): string | undefined;
+  /** Is told when `can` said no to something that was asked for. */
+  refused?(e: LiveEntry, args: unknown, why: string, how: LiveHow): void;
+  /** What it is given, made the app's own. */
+  read?(args: unknown): unknown;
+  /** What is wrong with what it was given, or ''. Without it, or for `undefined`, `input` decides. */
+  wrong?(e: LiveEntry, args: unknown, how: LiveHow): string | undefined;
+  /** Put what a command gave back in the app's document. Gives why it was not taken, or ''. False: it was not, and what was said is why. */
+  write?(changes: readonly unknown[], o: { entry: LiveEntry; args: unknown; how: LiveHow; ctx: unknown; late: boolean }): string | false;
+  /** A door that is no loss while a command is only tried (a note is not heard). Using any other, a command must say so (`outside`). */
+  light?(what: string): boolean;
+  /** Put a question to a person, and `go` on with the answer. */
+  ask?(question: unknown, go: (args?: unknown, how?: LiveHow) => LiveRan): void;
+  /** Is told just before a command acts. */
+  began?(e: LiveEntry, args: unknown, how: LiveHow): void;
+  /** Is told what a command threw. Gives what to say to a person. */
+  fell?(cause: unknown, e: LiveEntry, args: unknown, changed: boolean): string | undefined;
+  /** What those who listen are to know of how it stood before. */
+  note?(e: LiveEntry, args: unknown, how: LiveHow): object;
+  /** The same, when it is done. */
+  noted?(more: any): object;
+  /** Commands that are not themselves what is asked for, such as the movement of a pointer. */
+  quiet?(e: LiveEntry, how: LiveHow): boolean;
+  /** Run `f` with everything put back after it. Without it, each store is put back. */
+  aside?(f: () => unknown): unknown;
+  /** The order of the commands. */
+  rank?(id: string): number;
+  /** `steps`: how many can be undone. With it `trial` undoes and redoes. */
+  history?: History & { steps?(): number };
+  /** The command that takes back, so that those who listen know it. */
+  undo?: string;
+  parts?(): readonly Pick<Part, 'name' | 'hints'>[];
+  /** What must be so after every command, held against each with `check`. */
+  rules?: readonly Rule[];
+  check?: boolean;
+  fault?(f: Fault): void;
+  now?(): number;
+  /** How many of the last commands are kept. Defaults to 400. */
+  log?: number;
+  /** Going about: a command says all that the ones named after it said, so only the last of a row of them stays in the log. */
+  moves?: Record<string, readonly string[]>;
+}
+export interface Live extends HelpSource {
+  readonly registry: { readonly commands: ReadonlyMap<string, LiveEntry> };
+  /** More commands of a part, at any time. `again`: each takes the place of one that is there. */
+  add(owner: string, commands: Readonly<Record<string, LiveCommand>>, o?: { again?: boolean }): LiveEntry[];
+  /** One more store, which a part brings when its file is read. Rules see it, and what is only tried puts it back. */
+  hold(name: string, store: Hold<any>): void;
+  ordered(): LiveEntry[];
+  run(id: string, args?: unknown, how?: LiveHow): LiveRan;
+  can(id: string, args?: any, how?: LiveHow): true | string;
+  pressed(id: string, args?: unknown): boolean | null;
+  /** What it would do, done aside. A command with `outside`, or one that waits, is refused. */
+  preview(id: string, args?: any): Foretold;
+  aside(id: string, args?: any): HelpSource | null;
+  /** The command done aside, undone, redone, and (`again`) run once more, for rules to look at. Null when it reaches outside, waits or asks. */
+  trial(id: string, args?: any, o?: { again?: boolean }): RuleStep | null;
+  /** The rules that it breaks, with why. Nothing stays of it. */
+  check(id: string, args?: any, o?: { again?: boolean }): { id: string; why: string }[];
+  /** Run `f` and put everything back. Nothing in it is heard. */
+  apart<T>(f: () => T): T;
+  from(slices: Readonly<Record<string, Json>>): HelpSource;
+  readonly slices: Readonly<Record<string, Json>>;
+  /** The command that a key runs on a page, now. */
+  forKey(key: string, page?: string, fits?: (e: LiveEntry) => boolean): LiveEntry | null;
+  /** Each door to the world outside the stores asks this first. True: it is only being tried, so do nothing. */
+  reaches(what: string): boolean;
+  /** Words said to a person now are the answer of the command that runs. */
+  said(text: string): boolean;
+  heard(f: (q: Asked, more: any) => void): () => void;
+  /** All that is wrong with the commands as they are written. For a test. */
+  lint(): Fault[];
+  /** Only its keys: two commands for one on a page, or one that hides an everywhere key without saying so. */
+  clashes(): Fault[];
+  readonly log: readonly { at: number; command: string; args: unknown; how: LiveHow }[];
+  /** How often each was run. */
+  readonly times: ReadonlyMap<string, number>;
+  readonly faults: readonly Fault[];
+  /** What broke a rule, with `check`. */
+  readonly broken: readonly { command: string; args: unknown; rule: string; why: string }[];
+  blame(f: Fault): void;
+  readonly history?: History;
+  readonly trying: boolean;
+  readonly running: boolean;
+  close(): void;
+}
+/** An engine for an app that keeps its own stores. Its commands `act` on them. What is only tried is done and put back. */
+export function createLive(o: LiveOptions): Live;
+/** A store of one frozen JSON value, for an app that has none. */
+export function store<T>(first: T): { get(): T; put(state: T): void };
+
+// ---- Rules as data
+export interface RuleStep {
+  command: string; args: unknown;
+  /** What can() said before it. */
+  can: true | string;
+  ok: boolean; why?: string | undefined; said?: string | undefined; gave?: unknown;
+  changed: boolean; goes: boolean; outside: string;
+  /** The names of the slices that only say where one is. */
+  passing: readonly string[];
+  before: Readonly<Record<string, any>>; after: Readonly<Record<string, any>>;
+  /** What the app keeps with the command (`own`). */
+  own?: any;
+  /** For rules about how a command is `written`: the command. Then there is no step. */
+  entry?: LiveEntry;
+  // From `trial` only:
+  /** The light doors that it asked, where it would have gone had it not been only tried. */
+  reached?: readonly string[];
+  /** How long it took. */
+  ms?: number;
+  /** Whether its arguments were left as they were. */
+  kept?: boolean;
+  /** What it threw. */
+  threw?: string;
+  /** How many steps of undo it made, and the state when they are undone, and redone. */
+  steps?: number; undone?: Readonly<Record<string, any>>; redone?: Readonly<Record<string, any>>;
+  /** What came of the same command once more. */
+  again?: { ok: boolean; why?: string | undefined; after: Readonly<Record<string, any>> };
+}
+export interface Rule {
+  id: string;
+  /** What must be so, for a person. */
+  says: string;
+  /** Of every state. `true` or nothing when it is so, `false` or why not when it is not. */
+  always?(slices: Readonly<Record<string, any>>): boolean | string | void;
+  /** Of every step. */
+  each?(step: RuleStep): boolean | string | void;
+  /** Of every command, as it is written. `lint()` asks it. Its `breaks` are `{ entry }`. */
+  written?(entry: LiveEntry): boolean | string | void;
+  /** Cases that break it, so that a rule that cannot fail is found. */
+  breaks?: readonly Partial<RuleStep>[];
+  /** Cases that are right, and that it must let be. */
+  fits?: readonly Partial<RuleStep>[];
+}
+/** The rules that a step breaks, each with why. */
+export function judge(rules: readonly Rule[], step: RuleStep): { id: string; why: string }[];
+/** The rules that do not see their own `breaks`, or find fault with their `fits`. None is right. */
+export function idle(rules: readonly Rule[]): { id: string; why: string }[];
+/** A whole step from the part that a test cares about. */
+export function stepOf(step: Partial<RuleStep>): RuleStep;
+/** What is owed to whoever asks, in any app. */
+export const manners: readonly Rule[];
+/** What undo owes, in any app whose `history` tells its `steps`. */
+export const undoing: readonly Rule[];

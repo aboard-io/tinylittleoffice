@@ -23,7 +23,7 @@ import { tongue } from './tongue.js';
  * @typedef {import('./index.js').Waits} Later
  * @typedef {Later & { stop: AbortController, fn?: Effect['does'] | undefined }} Waiting
  * @typedef {import('./index.js').AnyEffect} Effect */
-/** @typedef {{ slices: Slices, say: string[], later: Later[], n: number, call: Partial<Doing>, looked: boolean, did: Record<string, Json> | null }} Work */
+/** @typedef {{ slices: Slices, say: string[], later: Later[], ran: Call[], n: number, call: Partial<Doing>, looked: boolean, did: Record<string, Json> | null }} Work */
 /** how many were passed over by an undo, and what each step of it came to @typedef {{ over: number, each: (Did | null)[] }} Turned */
 /** @typedef {import('./index.js').Change} Change */
 /** how it all stands @typedef {{ slices: Slices, past: Step[], future: Step[], begun: number, at: number, waiting: Iterable<[number, Later & { stop?: AbortController, fn?: Effect['does'] | undefined }]> }} Stand */
@@ -42,6 +42,18 @@ const NONE = Object.freeze({}), STEPS = 200, MOST = 1000, LINES = 2000;
 /** (no Error: a proof is refused a million times, and nobody reads where) */ class Refused { /** @type {string} */ message; constructor(/** @type {string} */ why) { this.message = why; } }
 /** @param {string} why @returns {never} */
 const refuse = why => { throw new Refused(why); };
+
+/** @param {string} part @param {Json | undefined} before @param {Json | undefined} after @param {string} at @param {import('./index.js').FieldDiff[]} out */
+function diffSlice(part, before, after, at, out) {
+  if (same(before, after)) return;
+  if (named(before) && named(after)) {
+    for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      diffSlice(part, before[k], after[k], `${at}/${k.replace(/~/g, '~0').replace(/\//g, '~1')}`, out);
+    }
+    return;
+  }
+  out.push({ part, path: at || '/', before, after });
+}
 
 /** @template [Kind=unknown]
  * @typedef {{ parts: readonly import('./registry.js').Part<Kind>[], thing?: (id: string) => unknown, data?: unknown, now?: () => number,
@@ -101,7 +113,7 @@ function createEngine(o) {
   /** (what is only asked leaves no faults) */ let quiet = false;
 
   /** @param {Partial<Doing>} [call] @returns {Work} */
-  const fresh = (call = {}) => ({ slices, say: [], later: [], n: 0, call, looked: false, did: null });
+  const fresh = (call = {}) => ({ slices, say: [], later: [], ran: [], n: 0, call, looked: false, did: null });
   /** @param {string} owner @param {Work} w @param {number} now */
   function context(owner, w, now) {
     const own = w.slices[''];
@@ -158,6 +170,7 @@ function createEngine(o) {
     }
     if (!named(gave)) return wrongly(e, 'command.done', 'does() gave ' + (JSON.stringify(gave) ?? 'nothing'), 'an object', 'return {}');
     /** @type {import('./index.js').AnyDone} */ const d = gave;
+    w.ran.push([e.id, args]);
     for (const k of Object.keys(d)) if (!DONE.includes(k)) wrongly(e, 'command.done', `"${k}" is not something a command gives back`, DONE.join(', '), near(k, DONE) || 'leave it out');
     if (o.check && !quiet && !was1 && !same(JSON.parse(JSON.stringify(d)), JSON.parse(JSON.stringify(does())))) {
       wrongly(e, 'command.pure', 'does() gave two answers to one question', 'the same answer each time', 'use ctx.now for the time, and no chance');
@@ -413,6 +426,61 @@ function createEngine(o) {
     }
     return quietly(() => work([{ command, args, at: now }], false)).why || true;
   }
+
+  /** Speculatively execute a command without mutating state, history, log, effects, or listeners.
+   * Reports whether it would succeed, exact field-level state diffs, nested calls, scheduled effects,
+   * undoability, and which zero-argument public commands would become enabled or disabled.
+   * @param {string} command @param {Json} [args] @returns {import('./index.js').Foretold} */
+  function preview(command, args) {
+    /** @param {string} why @returns {import('./index.js').Foretold} */
+    const denied = why => ({ ok: false, why, slices, changes: [], calls: [], later: [], canUndo: false, enabled: [], disabled: [] });
+    if (shut) return denied(t`This is closed`);
+    const no = o.refuse?.(slices[''], command);
+    if (no) return denied(no);
+    const now = Math.max(at, clock());
+    /** @type {{ w: Work | null, back: Call[], why: string }} */ let res;
+    if (command === 'undo' || command === 'redo') {
+      if (lent) return denied(t`Cannot preview external undo history`);
+      const turned1 = quietly(() => turn(command === 'undo', now));
+      res = { w: turned1.w, back: turned1.b, why: turned1.why };
+    } else {
+      res = quietly(() => work([{ command, args, at: now }], false));
+    }
+    if (!res.w) return denied(res.why);
+    const nextSlices = Object.freeze(res.w.slices);
+    /** @type {import('./index.js').FieldDiff[]} */ const changes = [];
+    for (const k of new Set([...Object.keys(slices), ...Object.keys(nextSlices)])) {
+      diffSlice(k, slices[k], nextSlices[k], '', changes);
+    }
+    const later = res.w.later.map(l => ({
+      ...l,
+      effect: full(l.owner, l.effect),
+      done: l.done === undefined ? undefined : reg.find(l.done, l.owner)?.id,
+      failed: l.failed === undefined ? undefined : reg.find(l.failed, l.owner)?.id,
+    }));
+    const pubs = [...new Map([...reg.commands.values()].filter(q => q.command.touch !== 'inner' && !q.command.input?.required?.length).map(q => [q.id, q])).keys()];
+    const afterView = api.from(nextSlices);
+    /** @type {string[]} */ const enabled = [];
+    /** @type {string[]} */ const disabled = [];
+    for (const id of pubs) {
+      const beforeOk = can(id, {}) === true;
+      const afterOk = afterView.can(id, {}) === true;
+      if (!beforeOk && afterOk) enabled.push(id);
+      else if (beforeOk && !afterOk) disabled.push(id);
+    }
+    const said = res.w.say.join('. ');
+    return {
+      ok: true,
+      ...(said ? { said } : {}),
+      slices: nextSlices,
+      changes,
+      calls: res.w.ran,
+      later,
+      canUndo: res.back.length > 0,
+      enabled,
+      disabled,
+    };
+  }
   const api = {
     run: (/** @type {string} */ command, /** @type {Json | undefined} */ args = undefined, /** @type {{ group?: string }} */ q = {}) => {
       const was = slices, r = run(command, args, q.group === undefined ? {} : { group: q.group });
@@ -423,6 +491,7 @@ function createEngine(o) {
     /** for the library alone: also what only commands run @param {string} command @param {Json} [args] */
     inner: (command, args) => run(command, args, { inner: true }),
     can,
+    preview,
     /** whether it is on, or null for what is not on or off @param {string} command @returns {boolean | null} */
     pressed(command) {
       const e = reg.find(command, '');
@@ -456,7 +525,7 @@ function createEngine(o) {
     /** the engine as it would answer in another state, on the side @param {Slices} at @returns {HelpSource} */
     from(at) {
       const there = /** @template T @param {() => T} f @returns {T} */ f => { const was = slices; slices = at; try { return f(); } finally { slices = was; } };
-      return { registry: reg, parts: o.parts, slices: at, context: (/** @type {string} */ owner) => there(() => api.context(owner)), can: (c, a) => there(() => can(c, a)),
+      return { registry: reg, parts: o.parts, slices: at, context: (/** @type {string} */ owner) => there(() => api.context(owner)), can: (c, a) => there(() => can(c, a)), preview: (c, a) => there(() => preview(c, a)),
         aside: (c, a) => { const to = quietly(() => api.after(at, c, a)).to; return to ? api.from(to) : null; } };
     },
     /** where one command leads, on the side, or null @param {string} command @param {Json} [args] @returns {HelpSource | null} */
@@ -514,4 +583,10 @@ function replay(o, log, base) {
   return e;
 }
 
-export { createEngine, replay };
+/** Preview the full effect of running a command on an engine without mutating state.
+ * @template {readonly import('./index.js').AnyPart[]} P
+ * @param {{ preview(command: string, args?: Json): import('./index.js').Foretold<P> }} engine
+ * @param {string} command @param {Json} [args] @returns {import('./index.js').Foretold<P>} */
+const foretell = (engine, command, args) => engine.preview(command, args);
+
+export { createEngine, foretell, replay };

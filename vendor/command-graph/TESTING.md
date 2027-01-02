@@ -4,6 +4,29 @@ A **Map** lists every command a user or agent can invoke in your application. Fo
 
 Run the cheapest check that can catch the bug you care about. Skip unrelated suites, and keep the browser closed during the core edit-and-verify loop.
 
+## Your app's strategy
+
+Start with one call. It runs every check that needs only your parts, and its `next` list says which checks your app still lacks and why:
+
+```js
+import { checkup } from 'command-graph';
+import { parts } from './src/map.js';
+
+const report = checkup(parts, { goals, node, trace, always, answers, words });
+report.findings; // `bug`: wrong whatever the app is for. `look`: judge it. Each has the shortest way there
+report.next;     // what to add, and the reason in this app
+report.whole;    // false: only part of the graph was seen, so do what `next` says before you trust it
+```
+
+Then add four layers, in this order:
+
+1. **Rules.** Say what must always hold (`always`), what must come first (`trace`), and what people come to do (`goals`). See [`skills/sync/WRITING-TESTS.md`](skills/sync/WRITING-TESTS.md).
+2. **A lock.** Copy [`skills/sync/sync.test.js`](skills/sync/sync.test.js) into your tests. It fails when the Map, the code, the docs and the list of what the app does no longer agree.
+3. **The interface.** Tour each control, and walk the live page (sections 2 and 3 below).
+4. **Effort.** Rehearse the Goals, and look at real logs.
+
+To choose a single check by the question it answers, read [`skills/rehearsal/CHECKS.md`](skills/rehearsal/CHECKS.md). To have an agent do all of this, give it the [`sync`](skills/sync/SKILL.md) skill, which also has a block for your `AGENTS.md`.
+
 ## 1. Test commands directly in Node
 
 Exercise each command with its examples and schema-generated arguments. Verify that every call either succeeds or returns a clear refusal reason (`can` returns `true` or an explanation string).
@@ -28,6 +51,8 @@ assert.equal(graph.history.canUndo, false);
 ```
 
 For small state spaces, call `explore([notes])` to exhaustively visit every reachable state. Inspect `broken` for counterexamples and `some` for inputs that were sampled rather than enumerated.
+
+When steps must come in an order, pass `trace` rules to `explore` instead of writing walks by hand. Call `sweep([notes])` to see that every command can be reached and does something. [Checking a whole Map](README.md#checking-a-whole-map) has one test with all four checks.
 
 For larger apps, use [`stroll`](walk.js) to run a seeded random walk and check invariants after every step. `acts(graph)` turns the engine's commands into randomized actions:
 
@@ -117,7 +142,7 @@ When a document stores one representation and displays another (for example, loc
 
 ### Keep documentation in sync with the Map
 
-Compare command IDs and UI labels in the Map against your manual and reference docs, and report mismatches on either side. Fail the docs build on broken command links.
+`mentions(engine, { 'help.md': text })` reports names of commands that no longer exist, with the likely new one, and commands that no text names. Write the reference itself from `sheet(engine)`. [`skills/sync/sync.test.js`](skills/sync/sync.test.js) does both.
 
 ## 2. Test controls and gestures in Node
 

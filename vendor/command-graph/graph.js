@@ -4,6 +4,7 @@
 // `fuzz` runs seeded random walks and shrinks any counterexample to a minimal path.
 // Domain-agnostic and DOM-free; hosts supply external events via `outside`. MIT
 import { createEngine } from './engine.js';
+import { checkTrace, standing } from './invariants.js';
 import { chance, made, range } from './json.js';
 /** @typedef {import('./index.js').WalkOptions} Options */
 /** @typedef {import('./index.js').Step} Step */
@@ -14,7 +15,7 @@ import { chance, made, range } from './json.js';
 /** @typedef {readonly import('./registry.js').Part[]} Parts */
 /** @typedef {{ slices: Slices, waits: readonly Waits[] }} State what is so, and the effects that have not answered yet */
 /** @typedef {{ to?: State, why?: string, broken?: string }} Went */
-const TRIES = 200, NEAR = 24;
+const TRIES = 200, NEAR = 24, STUCK = 50;
 
 /** Inputs that a schema has: each choice, each number of a short range, and where there are too many the least and the most, with and without
  * what may be left out @param {Schema | undefined} s @param {(name: string) => readonly (string | number)[] | undefined} named what somebody said to try for a name
@@ -60,6 +61,15 @@ function model(parts, o) {
     try { const r = o.always?.(s.slices, s.waits); return r === undefined || r === true ? '' : r || 'what must always be so is not'; }
     catch (x) { return String(x); }
   };
+  const nodeOf = o.node ?? ((/** @type {Slices} */ s) => JSON.stringify(s));
+  /** @param {readonly import('./index.js').TraceStep[]} trace @param {boolean} ended */
+  const traceWrong = (trace, ended) => {
+    for (const rule of o.trace || []) {
+      const res = checkTrace(rule, trace, ended);
+      if (res.status === 'violation') return `trace invariant violated (${rule.id || rule.kind})`;
+    }
+    return '';
+  };
   /** @param {State} s @param {Step} c @returns {Went} */
   function go(s, c) {
     if (c.outside) return next(s, s.waits, c.outside, c.args, true);
@@ -81,7 +91,7 @@ function model(parts, o) {
   }
   /** what the world may answer, and what it may say of itself @param {State} s @returns {Step[]} */
   const answers = s => [...(o.outside?.(s.slices) || []).map(([outside, args = {}]) => ({ outside, args })), ...s.waits.flatMap((q, wait) => [...(o.answers?.[q.effect] ?? [null]).map(answer => ({ effect: q.effect, wait, answer })), { effect: q.effect, wait, why: 'failed' }])];
-  return { start: /** @type {State} */ ({ slices: e.slices, waits: [] }), commands, named, word, go, answers, wrongIn };
+  return { start: /** @type {State} */ ({ slices: e.slices, waits: [] }), commands, named, word, go, answers, wrongIn, nodeOf, traceWrong };
 }
 
 /** Every state, from the first one out, so that what is found is found by the shortest way
@@ -90,7 +100,9 @@ function explore(parts, o = {}) {
   const m = model(parts, o), most = o.most ?? 5000, first = m.wrongIn(m.start);
   /** @type {{ state: State, by: Step | null, up: number }[]} */ const states = [{ state: m.start, by: null, up: -1 }];
   /** @type {(Step & { from: number, to: number })[]} */ const steps = [], able = /** @type {Set<string>} */ (new Set());
-  const key = (/** @type {State} */ s) => JSON.stringify([o.see ? o.see(s.slices) : s.slices, s.waits]), seen = new Map([[key(m.start), 0]]);
+  // (with trace rules, the same state reached by another history is another state where a rule remembers the difference)
+  const key = (/** @type {State} */ s, /** @type {readonly import('./index.js').TraceStep[]} */ trace) => JSON.stringify([o.see ? o.see(s.slices) : s.slices, s.waits, ...(o.trace ?? []).map(q => standing(q, trace))]);
+  const seen = new Map([[key(m.start, [{ to: m.nodeOf(m.start.slices) }]), 0]]);
   /** inputs of which only some were tried @type {Set<string>} */ const some = new Set();
   let whole = true, refused = 0;
   const calls = m.commands.flatMap(q => {
@@ -100,15 +112,33 @@ function explore(parts, o = {}) {
     return l.slice(0, TRIES).map(args => ({ command: q.id, args }));
   });
   const way = (/** @type {number} */ i) => { const l = /** @type {Step[]} */ ([]); for (let at = states[i]; at?.by; at = states[at.up]) l.unshift(at.by); return l; };
+  /** @param {number} i @returns {import('./index.js').TraceStep[]} */
+  const traceOf = i => {
+    /** @type {import('./index.js').TraceStep[]} */ const l = [];
+    for (let at = states[i]; at; at = at.up >= 0 ? states[at.up] : undefined) {
+      const by = at.by ? (at.by.command ?? at.by.effect ?? at.by.outside) : undefined;
+      l.unshift({ to: m.nodeOf(at.state.slices), ...(by !== undefined ? { by } : {}) });
+    }
+    return l;
+  };
   const graph = (/** @type {import('./index.js').Broken | null} */ broken) => { const leads = new Set(steps.flatMap(q => q.from === q.to ? [] : [q.from])); return { states: states.map((s, i) => ({ id: i, state: s.state.slices, waits: s.state.waits.length, by: s.by })), steps, refused, whole: whole && !broken, some: [...some], broken,
     never: m.commands.map(q => q.id).filter(id => !able.has(id)), stuck: broken || !whole ? [] : states.flatMap((_, i) => leads.has(i) ? [] : [i]) }; };
-  if (first) return graph({ why: first, way: [] });
+  const startBroken = first || (o.trace?.length ? m.traceWrong([{ to: m.nodeOf(m.start.slices) }], false) : '');
+  if (startBroken) return graph({ why: startBroken, way: [] });
   for (const [i, { state }] of states.entries()) for (const c of [...calls, ...m.answers(state)]) {
     const r = m.go(state, c);
     if (r.broken) return graph({ why: r.broken, way: [...way(i), c] });
     if (!r.to) { ++refused; continue; }
+    /** @type {import('./index.js').TraceStep[]} */ let trace = [];
+    if (o.trace?.length) {
+      const s1 = /** @type {Step} */ (c);
+      const by = s1.command ?? s1.effect ?? s1.outside;
+      trace = [...traceOf(i), { to: m.nodeOf(r.to.slices), ...(by !== undefined ? { by } : {}) }];
+      const tb = m.traceWrong(trace, false);
+      if (tb) return graph({ why: tb, way: [...way(i), c] });
+    }
     if (c.command) able.add(c.command);
-    const k = key(r.to);
+    const k = key(r.to, trace);
     let to = seen.get(k);
     if (to === undefined) {
       if (states.length >= most) { whole = false; continue; }
@@ -116,6 +146,14 @@ function explore(parts, o = {}) {
       states.push({ state: r.to, by: c, up: i });
     }
     steps.push({ from: i, to, ...c });
+  }
+  if (o.trace?.length && whole) {
+    const leads = new Set(steps.flatMap(q => q.from === q.to ? [] : [q.from]));
+    for (let i = 0; i < states.length; ++i) {
+      if (leads.has(i)) continue;
+      const tb = m.traceWrong(traceOf(i), true);
+      if (tb) return graph({ why: tb, way: way(i) });
+    }
   }
   return graph(null);
 }
@@ -128,31 +166,67 @@ function* smaller(l) {
   for (let i = l.length; i--;) for (let j = i; j--;) { const less = l.toSpliced(i, 1).toSpliced(j, 1); yield less; yield less.map((c, n) => n >= j && c.wait ? { ...c, wait: c.wait - 1 } : c); }
 }
 
-/** Far, by chance, where there are too many states to try all. The same seed goes the same way
- * @param {Parts} parts @param {Options & { seed?: number, steps?: number }} [o] @returns {import('./index.js').Fuzzed} */
+/** Far, by chance, where there are too many states to try all. The same seed goes the same way, and each of the `walks` has the next seed
+ * @param {Parts} parts @param {Options & { seed?: number, steps?: number, walks?: number }} [o] @returns {import('./index.js').Fuzzed} */
 function fuzz(parts, o = {}) {
-  const m = model(parts, o);
-  let s = m.start, refused = 0;
-  const rnd = chance(o.seed ?? 1);
-  /** @template T @param {readonly T[]} l */
-  const one = l => l[Math.floor(rnd() * l.length)];
+  const m = model(parts, o), { seed = 1, steps = 1000, walks = 1 } = o;
+  let refused = 0;
   /** what breaks when these are done one after another, and those that are refused are left out @param {readonly Step[]} l */
-  const breaks = l => { let q = m.start; for (const c of l) { const r = m.go(q, c); if (r.broken) return r.broken; if (r.to) q = r.to; } return ''; };
-  /** @type {Step[]} */ let way = [];
-  for (let n = 0; n < (o.steps ?? 1000); ++n) {
-    const waits = m.answers(s);
-    if (!m.commands.length && !waits.length) break;
-    const q = !m.commands.length || waits.length && rnd() < 0.4 ? null : one(m.commands);
-    const c = q ? { command: q.id, args: made(q.command.input, rnd, name => one(m.word(name)) ?? 'x') } : one(waits);
-    if (!c) break;
-    const r = m.go(s, c);
-    if (!r.broken) { if (r.to) { s = r.to; way.push(c); } else ++refused; continue; }
-    way.push(c);
-    for (let i = way.length - 2; i >= 0; --i) { const less = way.toSpliced(i, 1); if (breaks(less)) way = less; }
-    for (let less = smaller(way).find(breaks); less; less = smaller(way).find(breaks)) way = less;
-    return { tried: n + 1, refused, broken: { why: breaks(way), way } };
+  const breaks = l => {
+    let q = m.start;
+    /** @type {import('./index.js').TraceStep[]} */ const tr = o.trace?.length ? [{ to: m.nodeOf(q.slices) }] : [];
+    if (o.trace?.length) { const tb = m.traceWrong(tr, false); if (tb) return tb; }
+    for (const c of l) {
+      const r = m.go(q, c);
+      if (r.broken) return r.broken;
+      if (r.to) {
+        q = r.to;
+        if (o.trace?.length) {
+          const by = c.command ?? c.effect ?? c.outside;
+          tr.push({ to: m.nodeOf(q.slices), ...(by !== undefined ? { by } : {}) });
+          const tb = m.traceWrong(tr, false);
+          if (tb) return tb;
+        }
+      }
+    }
+    return '';
+  };
+  const first = breaks([]);
+  if (first) return { tried: 0, refused: 0, broken: { why: first, way: [] } };
+  for (let w = 0; w < walks; ++w) {
+    const rnd = chance(seed + w);
+    /** @template T @param {readonly T[]} l */
+    const one = l => l[Math.floor(rnd() * l.length)];
+    let s = m.start, row = 0;
+    /** @type {Step[]} */ let way = [];
+    /** @type {import('./index.js').TraceStep[]} */ let trace = [{ to: m.nodeOf(s.slices) }];
+    for (let n = 0; n < steps; ++n) {
+      const waits = m.answers(s);
+      if (!m.commands.length && !waits.length) break;
+      const q = !m.commands.length || waits.length && rnd() < 0.4 ? null : one(m.commands);
+      const c = q ? { command: q.id, args: made(q.command.input, rnd, name => one(m.word(name)) ?? 'x') } : one(waits);
+      if (!c) break;
+      const r = m.go(s, c);
+      let broken = r.broken || '';
+      if (!broken && r.to && o.trace?.length) {
+        const by = c.command ?? c.effect ?? c.outside;
+        trace.push({ to: m.nodeOf(r.to.slices), ...(by !== undefined ? { by } : {}) });
+        broken = m.traceWrong(trace, false);
+      }
+      if (!broken) {
+        if (r.to) { s = r.to; way.push(c); row = 0; continue; }
+        ++refused;
+        // (where nothing goes any more, as when the work is finished, the rest of the steps are spent on another try from the start)
+        if (++row >= STUCK) { s = m.start; way = []; row = 0; trace = trace.slice(0, 1); }
+        continue;
+      }
+      way.push(c);
+      for (let i = way.length - 2; i >= 0; --i) { const less = way.toSpliced(i, 1); if (breaks(less)) way = less; }
+      for (let less = smaller(way).find(breaks); less; less = smaller(way).find(breaks)) way = less;
+      return { tried: w * steps + n + 1, refused, broken: { why: breaks(way), way } };
+    }
   }
-  return { tried: o.steps ?? 1000, refused, broken: null };
+  return { tried: walks * steps, refused, broken: null };
 }
 
 /** A graph as things for an atlas: each state feeds those that it leads to (flow.js) @param {ReturnType<typeof explore>} g */
