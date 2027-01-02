@@ -460,7 +460,7 @@ export function nextThing(doc: Doc, hit: Hit): Draft | null {
   if (isListed(kind)) return appendTo(doc, l);
   // A step's next is its sibling, after its branches, in its lane.
   if (kind === 'lanes') return draftOf(family(doc, l.at), 0, li(l.depth, [...laneRuns(linesOf(doc), laneOf(linesOf(doc), l.at)), { t: ': ' }]));
-  return draftOf(l.at + 1, 0, li(0, []));
+  return draftOf(family(doc, l.at), 0, li(l.depth, []));
 }
 
 /** One thing more under a tree's item (its last child), or in a line's list. */
@@ -1218,7 +1218,8 @@ export function pasteThings(doc: Doc, hit: Hit | null, blocks: Block[], beside =
     const root = linesOf(doc).find((l) => l.depth === 0);
     // At a tree's root, under it (as Enter there makes a branch); at anything else, beside it.
     if (line && isTree(kind)) [to, depth] = [family(doc, at), line.depth === 0 && !beside ? 1 : line.depth];
-    else if (line) to = at + 1;
+    // What is under it stays under it, in any kind.
+    else if (line) [to, depth] = [family(doc, at), line.depth];
     else if (hit?.k === 'lane')
       to =
         (linesOf(doc)
@@ -1228,7 +1229,7 @@ export function pasteThings(doc: Doc, hit: Hit | null, blocks: Block[], beside =
     else to = afterLines(doc);
     const low = Math.min(...lis.map((b) => b.depth));
     const lane = kind === 'lanes' ? (line?.key ? keyRuns(line) : hit?.k === 'lane' && hit.name ? [{ t: `${escapeWords(hit.name, { colon: true })}: ` }] : []) : [];
-    const put = lis.map((b) => li(isTree(kind) ? b.depth - low + depth : 0, lane.length && !lineOf(b, 0).key ? [...lane, ...b.runs] : b.runs));
+    const put = lis.map((b) => li(isTree(kind) ? b.depth - low + depth : depth, lane.length && !lineOf(b, 0).key ? [...lane, ...b.runs] : b.runs));
     bd.push({ op: 'splice', at: to, n: 0, blocks: put });
     first = lineHit(kind, to);
   }

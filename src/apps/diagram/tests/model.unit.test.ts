@@ -297,6 +297,14 @@ describe('commands as ops', () => {
     const lanes = doc('lanes', '- Sales: Calls\n  - Shop: Sells\n  - Sales: Writes\n    - Shop: Packs\n');
     expect(run(lanes, removeThing(lanes, { k: 'lane', name: 'Sales' }))).toBe('- Shop: Sells\n- Shop: Packs\n');
   });
+  test('in a diagram that is no tree, a thing added or duplicated goes after what is under the one in hand, at its level', () => {
+    const line = (at: number): Hit => ({ k: 'line', at, part: 'all' });
+    const nested = parse('---\nkind: timeline\n---\n- Plan\n  - One\n    - Deep\n  - Two\n');
+    expect(run(nested, duplicateThing(nested, line(1)).ops)).toBe('- Plan\n  - One\n    - Deep\n  - One\n  - Two\n');
+    expect(run(nested, commitDraft(nextThing(nested, line(1))!, { k: 'li', depth: 1, runs: [{ t: 'New' }] }))).toBe('- Plan\n  - One\n    - Deep\n  - New\n  - Two\n');
+    const lanes = parse('---\nkind: lanes\n---\n- Plan\n  - One\n    - Deep\n  - Two\n');
+    expect(run(lanes, duplicateThing(lanes, line(1)).ops)).toBe('- Plan\n  - One\n    - Deep\n  - One\n  - Two\n');
+  });
   test('dragging: under another in a tree; after a step and into its lane; a person to another table, beside another', () => {
     const tree = doc('mind', '- Root\n  - A\n  - B\n    - B1\n');
     expect(run(tree, dropOn(tree, { k: 'line', at: 2, part: 'all' }, { k: 'line', at: 1, part: 'all' }))).toBe('- Root\n  - A\n    - B\n      - B1\n');
